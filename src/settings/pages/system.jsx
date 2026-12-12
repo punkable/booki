@@ -84,6 +84,7 @@ export function SystemPage({ cfg, set, store }) {
           options={LANG_OPTIONS.map((o) => ({ value: o.value, label: o.key ? t(o.key) : o.label }))} />
       </Row>
       <Autostart cfg={cfg} set={set} />
+      <Toggle label={t("guide.title")} checked={cfg.homeTips !== false} onChange={(homeTips) => set({ homeTips })} />
     </SettingsSection>
 
     <SettingsSection icon="keyboard" title={t("tab.shortcuts")}>

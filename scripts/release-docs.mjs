@@ -79,7 +79,7 @@ export function checkReleaseDocs() {
   }
   const manifest = JSON.parse(readFileSync(join(root, "docs/presentation/release-captures.json"), "utf8"));
   validateCaptures(manifest, { version, source: sourceFingerprint(), hash });
-  console.log(`Release documentation, download buttons and 12 screenshots match ${version}.`);
+  console.log(`Release documentation, download buttons and ${Object.keys(manifest.files).length} screenshots match ${version}.`);
 }
 export function validateCaptures(manifest, expected) {
   if (manifest.version !== expected.version || manifest.source !== expected.source || manifest.edition !== "official") throw new Error("Screenshots do not match this version/source/edition; run npm run release:prepare");

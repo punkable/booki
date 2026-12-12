@@ -30,13 +30,13 @@ watchLongTasks("settings");
 
 // [id, label, glyph, tile colour]
 const PAGES = [
-  ["home", "overhaul.home", "grid", "var(--accent)"],
-  ["dock", "tab.dock", "app", "#5e7bff"],
-  ["widgets", "tab.widgets", "zap", "#ff4f7b"],
-  ["apps", "overhaul.appsFolders", "folder", "#ff9a2e"],
-  ["plugins", "plugins.title", "sparkles", "#409c91"],
-  ["system", "overhaul.system", "settings", "#8d8a93"],
-  ["about", "ab.title", "info", "#6b69d6"],
+  ["home", "overhaul.home", "home"],
+  ["dock", "tab.dock", "dock"],
+  ["widgets", "tab.widgets", "widgets"],
+  ["apps", "overhaul.appsFolders", "folder"],
+  ["plugins", "plugins.title", "plugins"],
+  ["system", "overhaul.system", "settings"],
+  ["about", "ab.title", "info"],
 ];
 const PAGE_IDS = PAGES.map(([id]) => id);
 /** Pages from older builds (the dock, saved state, search) → where they live now. */
@@ -87,7 +87,11 @@ function useRevealSetting(page, target) {
     let frame, timer;
     const byLabel = (label) => [...document.querySelectorAll("[data-setting-label]")].find((el) => el.dataset.settingLabel === label);
     // A row hidden by another setting falls back to the control that shows it.
-    const find = () => byLabel(target.label) || (SEARCH_PARENT[target.key] ? byLabel(t(SEARCH_PARENT[target.key])) : undefined);
+    const find = () => {
+      let el = byLabel(target.label);
+      for (let key = SEARCH_PARENT[target.key]; !el && key; key = SEARCH_PARENT[key]) el = byLabel(t(key));
+      return el;
+    };
     frame = requestAnimationFrame(() => {
       // Open only the collapsed groups that contain the target.
       for (let parent = find()?.parentElement; parent; parent = parent.parentElement) {
@@ -189,14 +193,14 @@ function App() {
       </div>
       <Search onChoose={(result) => { navigate(result.tab); setSearchTarget(result); }} />
       <nav className="nav" aria-label={t("nav.label")}>
-        {PAGES.map(([id, label, glyph, hue]) => <button key={id} type="button" className="nav-item" aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
-          <span className="nav-icon" style={{ "--hue": hue }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(glyph) }} />
+        {PAGES.map(([id, label, glyph]) => <button key={id} type="button" className="nav-item" aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
+          <span className="nav-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(glyph) }} />
           <span>{t(label)}</span>
         </button>)}
       </nav>
       <div className="sidebar-foot">
         <button type="button" className="nav-item nav-quit" onClick={async () => { if (await store.settled()) dockApi.quit(); }}>
-          <span className="nav-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon("x") }} /><span>{t("act.quit")}</span>
+          <span className="nav-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon("exit") }} /><span>{t("act.quit")}</span>
         </button>
       </div>
     </aside>

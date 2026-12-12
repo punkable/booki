@@ -1,19 +1,16 @@
-<p align="center">
-  <img src="assets/brand/svg/isotype.svg" alt="Booki capybara" height="84" />
-</p>
+<p align="center"><img src="assets/brand/svg/isotype.svg" alt="Booki capybara" height="72" /></p>
 
 <h1 align="center">Booki</h1>
 
-<h3 align="center">Your dock, finally alive.</h3>
-
-<p align="center">A beautiful dock for Windows 11. Your apps, groups and live widgets in one calm bar:<br/>the song that's playing, your open windows and your day, right where your apps are.<br/>Free, private and open source.</p>
+<p align="center"><strong>A customizable dock for Windows 10 and 11</strong><br/>
+Launch apps, group project files and check live widgets from any screen edge.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.0.2/Booki_1.0.2_x64-setup.exe"><b>Download for Windows v1.0.2 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.0.2/Booki_1.0.2_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.0.2/Booki_1.0.2_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.0.2.md">What's new v1.0.2</a>
+  <a href="https://github.com/punkable/booki/releases/download/v1.1.0/Booki_1.1.0_x64-setup.exe"><b>Download for Windows v1.1.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.1.0/Booki_1.1.0_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.1.0/Booki_1.1.0_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v1.1.0.md">What's new v1.1.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -24,120 +21,96 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license" /></a>
 </p>
 
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="#everyday-controls">Controls</a> ·
+  <a href="#privacy-and-your-data">Privacy</a> ·
+  <a href="#development">Build from source</a>
+</p>
+
 <p align="center"><img src="docs/presentation/hero-real-en.jpg" width="1000" alt="Booki on a Windows desktop: the dock with a browser and music player shown as live cards and an open group with clock, battery, devices, system, focus and weather widgets" /></p>
 
-<table align="center">
-<tr>
-<td align="center" width="25%"><b>⚡ Light</b><br/><sub>Native Rust core. Widgets pause when the dock hides.</sub></td>
-<td align="center" width="25%"><b>🔒 Private</b><br/><sub>No accounts, no telemetry, no cloud.</sub></td>
-<td align="center" width="25%"><b>🪟 Native</b><br/><sub>Windows 11 acrylic, light and dark. Any edge.</sub></td>
-<td align="center" width="25%"><b>🧡 Open</b><br/><sub>MIT licensed. Built in the open.</sub></td>
-</tr>
-</table>
+<!-- booki:news:start -->
+## What's new in 1.1.0
 
-<p align="center"><img src="docs/presentation/anatomy-en.jpg" width="1000" alt="The parts of Booki, labelled on the actual interface: the notch showing Claude working, the Devices widget panel, and the dock with apps, groups and live widgets" /></p>
+Pin from the gallery and choose when the notch steps aside.
 
----
+- Home puts quick settings and optional tips first. Preview glass opacity before applying it.
+- Drag a widget from the dock gallery or click to pin it. Drop a pin on the removal target to unpin it.
+- Choose separate rules for video playback and maximized windows. Hover previews are optional.
+- All 50 notes are kept when a widget fills up. A failed device reading no longer triggers a disconnect alert.
 
-<h2 align="center">Groups that work like a widget board.</h2>
+[Full release notes](docs/releases/v1.1.0.md)
+<!-- booki:news:end -->
 
-<p align="center">Put widgets and apps in the same group and it opens like the Windows Widgets board:<br/>live cards in three sizes, apps beside them, in whatever order you drag them.</p>
+## Get started
 
-<p align="center"><img src="docs/presentation/desk-hub.jpg" width="1000" alt="An open Booki group on a photo desktop: clock, battery, devices, system, focus and weather cards" /></p>
+1. Install the **x64** build for an Intel or AMD PC, or **ARM64** for Windows on Arm. The per-user installer fetches WebView2 if needed.
+2. Launch Booki. Choose **Add widget** to open the gallery, then click a widget or drag it onto the bar. You can skip this step.
+3. Hover over the end of the dock to add another widget. Right-click the dock to open Settings, or drag an app or folder from Explorer to pin it.
 
-<h2 align="center">Apps that show what they're doing.</h2>
+Windows may show a SmartScreen warning because the installers do not have Authenticode signatures. Booki verifies updater signatures before applying an update. Your pins and settings carry over.
 
-<p align="center">Turn a pinned app into a live card: your music player shows the song and its controls,<br/>your browser how many windows are open with a button for a new or private one.</p>
+## Set up your workspace
 
-<p align="center"><img src="docs/presentation/desk-dark.jpg" width="1000" alt="A dark Booki dock on a mountain wallpaper with the notch showing Claude working: browser card with two windows, music card playing, clock, system and focus widgets" /></p>
+<p align="center"><img src="docs/presentation/settings-en.jpg" width="1000" alt="Current Booki Settings home with example dock" /></p>
 
-<h2 align="center">Smooth at any refresh rate.</h2>
+**Home** brings together visibility, style, color mode, screen edge, notch shape and icon size. Select a pin in the live preview to edit it. To hide the suggestions, dismiss the tip on Home. You can restore them in **System**.
 
-<p align="center">Icons grow under your pointer with time-based motion: just as quick at 60, 144 or 240 Hz, only smoother on faster screens, with no overshoot.<br/>Pick glass (Windows 11 acrylic, light or dark), the taskbar's own look, or solid.</p>
+<p align="center"><img src="docs/presentation/clip-gallery.webp" width="900" alt="In Booki's Widgets settings, Add widget opens the gallery, Weather is added and its colour is changed with a live preview" /></p>
+
+**Widgets** lets you search the catalog and configure each copy separately. Try a device battery card next to your music controls, or keep a timer and notes in a project group.
+
+<p align="center"><img src="docs/presentation/groups-en.jpg" width="1000" alt="Booki group flyout with search, selectable density and example app icons" /></p>
+
+Drag an app onto another one to create a group. Give it a name and an icon, then use the search field to find a member. Press **Escape** to return to the pin.
+
+<details>
+<summary>Explore the dock, motion and dark mode</summary>
 
 <p align="center"><img src="docs/presentation/hero-en.jpg" width="1000" alt="Booki dock with example apps, a group, clock, system readings, focus timer and Collector" /></p>
 
 <p align="center"><img src="docs/presentation/clip-magnify.webp" width="900" alt="The pointer moves along the Booki dock and the icons grow and settle under it" /></p>
 
-<h2 align="center">Widgets that open with one click.</h2>
+<p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="Current Booki Dock settings in dark mode" /></p>
 
-<p align="center">Clock, calendar, weather, system, battery, devices, AI usage, media, volume, notes, clipboard, focus, Collector, updates and lighting.<br/>One click opens a widget's details; right-click or its gear opens its settings.</p>
+Under **Dock**, choose a finish and adjust the glass opacity in the preview. Choose **Apply** to save or **Cancel** to restore the previous value. Native blur depends on Windows version, graphics support and system transparency settings.
+
+</details>
+
+## Check devices and local activity
 
 <p align="center"><img src="docs/presentation/clip-widgets.webp" width="900" alt="Clicking the Devices widget opens a panel with the battery of a mouse, a keyboard and headphones" /></p>
 
 <p align="center"><img src="docs/presentation/widgets-en.jpg" width="1000" alt="Booki live widget panel and Collector session queue" /></p>
 
-<h2 align="center">A gallery to make them yours.</h2>
-
-<p align="center">Your widgets sit on top as compact cards. <b>Add widget</b> opens the gallery: search, browse by category, add one in a click.<br/>Then tune it with a live preview: content, look and colour.</p>
-
-<p align="center"><img src="docs/presentation/clip-gallery.webp" width="900" alt="In Booki's Widgets settings, Add widget opens the gallery, Weather is added and its colour is changed with a live preview" /></p>
-
-<p align="center"><img src="docs/presentation/settings-en.jpg" width="1000" alt="Current Booki Settings home with example dock" /></p>
-
-<h2 align="center">The notch that tells you things.</h2>
-
-<p align="center">A quiet capsule at the top of your screen for your focus timer, the song that's playing, a low battery,<br/>or your AI coding agents: working, waiting for you, done.</p>
+The Devices widget shows reported battery levels. Pin a specific headset to keep it separate from other devices. AI usage is optional and depends on local data from supported tools.
 
 <p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The Booki notch shows Claude working, then waiting, then Codex working, then Claude done" /></p>
 
+When the dock hides, its notch can show playback, a timer, battery alerts and supported agent activity. Set separate rules for maximized windows and playing video. Move to the edge to bring it back. If a player does not publish its playback status to Windows, automatic detection can miss it.
+
+<details>
+<summary>See agent states and local data sources</summary>
+
 <p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="Claude Code, Cursor and Codex with working, waiting and finished states in the compact Booki notch" /></p>
-
-<h2 align="center">Groups that look like yours.</h2>
-
-<p align="center">Pin apps, folders, files and websites, then gather them into groups with a colour and an icon.<br/>Search inside a group and switch between list and icon sizes with Ctrl + wheel.</p>
-
-<p align="center"><img src="docs/presentation/groups-en.jpg" width="1000" alt="Booki group flyout with search, selectable density and example app icons" /></p>
-
-<h2 align="center">At home in the dark.</h2>
-
-<p align="center">Follows your Windows theme and accent. When a game or video goes fullscreen, Booki steps aside.</p>
-
-<p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="Current Booki Dock settings in dark mode" /></p>
-
----
-
-<h2 align="center">Private by design.</h2>
-
-<p align="center">No accounts. No telemetry. No cloud sync. Your tasks, notes and usage stay on your PC.<br/>Weather asks only for the city you choose — never your location.</p>
 
 <p align="center"><img src="docs/presentation/privacy-en.jpg" width="1000" alt="AI usage stays on your PC: Booki reads only local session logs, Claude Code's status line if you opt in, agent event kinds and file sizes; never sign-ins, tokens, credential files, the network or made-up quotas. The actual AI usage panel sits in the middle." /></p>
 
+</details>
+
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.0.2, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v1.1.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
-
-<!-- booki:news:start -->
-## What's new in 1.0.2
-
-Booki 1.0.2: a notch that keeps you company on any monitor and simpler settings.
-
-- A video or game on another monitor no longer silences the main notch: music and agents keep showing.
-- Music in the notch: Brief (a few seconds per song) or While playing.
-- The Claude desktop app shows in the notch while it answers. Booki only watches a local file's size; it never reads your conversations.
-- What the notch shows, its hover delay and the Exceptions apps are now kept after a restart.
-- The notch gets its own section in Settings, and the Dock page drops repeated options: opacity sits under Glass and presets are buttons beside the style.
-- Buttons that appear on hover no longer cover text (clipboard, files in groups, position picker).
-
-[Full release notes](docs/releases/v1.0.2.md)
-<!-- booki:news:end -->
-
-## Get started
-
-1. Open [Releases](https://github.com/punkable/booki/releases/latest) and pick `Booki_*_x64-setup.exe` (Intel/AMD) or `Booki_*_arm64-setup.exe` (Windows on ARM). An x64 MSI is also available.
-2. Launch **Booki** from the Start menu. The installer is per-user and fetches WebView2 if it's missing.
-3. Drag an app or folder onto the dock, or right-click the dock to add items.
-
-Booki needs Windows 10 or 11. The installer isn't Authenticode-signed yet, so SmartScreen may warn you. Updates are signature-checked and keep your settings. The new background updater applies to the registered per-user setup installation; MSI/portable copies should use the same installer type from Releases.
 
 <!-- booki:history:start -->
 ## Recent updates
 
 | Version | What changed |
 |---|---|
+| [1.0.2](docs/releases/v1.0.2.md) | Booki 1.0.2: a notch that keeps you company on any monitor and simpler settings. |
 | [1.0.1](docs/releases/v1.0.1.md) | Booki 1.0.1: polish where you spend your day. Groups that stay open, a volume mixer with real names and clearer editors. |
 | [1.0.0](docs/releases/v1.0.0.md) | Booki 1.0: your dock, finally alive. Groups that work as a widget board, apps that show what they're doing and a dynamic notch in every mode. |
-| [0.98.0](docs/releases/v0.98.0.md) | Clearer Settings, like Windows 11: each widget and dock item gets its own page, colours use Booki's palette, and the dock no longer blocks clicks on half the screen. |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
@@ -148,7 +121,8 @@ Booki needs Windows 10 or 11. The installer isn't Authenticode-signed yet, so Sm
 |---|---|
 | Click a pin | Launch it or focus its window |
 | Drag desktop → dock | Pin an app, folder, file or image; ordinary pinning preserves the original |
-| Drag a pin out | Unpin, or return a shortcut to the desktop |
+| Drop a pin on the removal target | Unpin with Undo, or confirm a desktop shortcut move |
+| Release away from the target and the bar | Keep the pin |
 | Right-click the dock | Add items, choose a profile or open Settings |
 | Middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
@@ -215,7 +189,21 @@ This downloads the public assets, checks GitHub hashes, verifies updater signatu
 
 Releases are built from version tags through [release.yml](.github/workflows/release.yml). Publishing requires the complete signed updater asset set and matching versions. The workflow uploads and re-downloads the draft assets for integrity checks before publication, preserving older releases for rollback.
 
+## Meet Booki
+
+<p align="center">
+  <img src="docs/mascot/happy-motion.webp" width="100" alt="Booki nods hello" />
+  <img src="docs/mascot/content-motion.webp" width="100" alt="Content" />
+  <img src="docs/mascot/excited-motion.webp" width="100" alt="Excited" />
+  <img src="docs/mascot/surprised.webp" width="100" alt="Surprised" />
+  <img src="docs/mascot/sad.webp" width="100" alt="Sad" />
+</p>
+
+The [Blender portraits](tools/mascot/README.md) are documentation artwork. The app and installers use the original 2D capybara.
+
 ## License and credits
+
+[Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) © Microsoft Corporation, [MIT](assets/licenses/fluent-system-icons.txt).
 
 [MIT](LICENSE) · [Terms of use and plugin notice](TERMS.md). Booki by [Punkable](https://github.com/punkable) · [@0xPunki](https://x.com/0xPunki).
 

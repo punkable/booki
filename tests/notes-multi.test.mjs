@@ -45,3 +45,9 @@ test("notes can be added, switched and deleted from the dock", async () => {
   assert.deepEqual(after.pinned[0].style.notes.map((note) => note.text), ["First note"]);
   assert.deepEqual(errors, []); await page.close();
 });
+
+test("adding a note at capacity keeps the oldest note and selection intact", () => {
+  const full = { notes: Array.from({ length: 50 }, (_, i) => ({ id: String(i), text: String(i) })), activeNote: "0" };
+  assert.equal(withNewNote(full, "extra"), full);
+  assert.equal(activeNote(full).text, "0");
+});

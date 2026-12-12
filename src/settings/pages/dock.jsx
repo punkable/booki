@@ -25,10 +25,13 @@ export function DockPage({ cfg, set }) {
   const vertical = cfg.edge === "left" || cfg.edge === "right";
   const style = resolveSurfaceStyle(cfg);
   const seeThrough = translucent(cfg);
+  const [strength, setStrength] = useState(null);
+  useEffect(() => { setStrength(null); }, [style, seeThrough, cfg.materialStrength]);
+  const preview = strength == null ? cfg : { ...cfg, materialStrength: strength };
 
   return <>
     <PageHeader title={t("tab.dock")}>{t("dock.pageHint")}</PageHeader>
-    <div className="sticky-preview"><DockPreview cfg={cfg} stage /></div>
+    <div className="sticky-preview"><DockPreview cfg={preview} stage /></div>
 
 
     {/* What most people change, in the order they reach for it. Everything
@@ -58,6 +61,9 @@ export function DockPage({ cfg, set }) {
       {cfg.notchTrigger === "hover" && <Row label={t("beh.revealDelay")} hint={t("beh.revealDelayHint")}>
         <Slider value={cfg.revealDelay ?? 300} min={0} max={1000} step={50} fmt={seconds} onChange={(v) => set({ revealDelay: v })} />
       </Row>}
+      {!vertical && cfg.notchTrigger !== "hover" && <Toggle label={t("presence.preview")}
+        checked={cfg.notchLive?.hoverPreview === true}
+        onChange={(hoverPreview) => set({ notchLive: { ...cfg.notchLive, hoverPreview } })} />}
       <Row label={t("beh.live")} hint={vertical ? t("beh.liveSide") : t("beh.liveHint")} stack>
         <div className="live-toggles">
           {["media", "timer", "battery", "volume"].map((key) => <React.Fragment key={key}>
@@ -73,6 +79,9 @@ export function DockPage({ cfg, set }) {
       </Row>
       <Toggle label={t("be.notchPresence")} hint={t("be.notchPresenceHint")} checked={cfg.notchVisibility !== "always"}
         onChange={(v) => set({ notchVisibility: v ? "auto" : "always" })} />
+      {cfg.notchVisibility !== "always" && ["hideVideo", "hideMaximized"].map((key) =>
+        <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
+          onChange={(v) => set({ notchLive: { ...cfg.notchLive, [key]: v } })} />)}
     </SettingsSection>}
 
     <SettingsSection icon="shield" title={t("beh.exceptions")}>
@@ -107,7 +116,16 @@ export function DockPage({ cfg, set }) {
       </Row>
       <Row label={t("finish.title")} stack><FinishPicker cfg={cfg} set={(patch) => set(patch, afterSurface)} /></Row>
       {style === "glass" && seeThrough && <Row label={t("dock.intensity")} hint={t("dock.intensityHint")}>
-        <Slider value={cfg.materialStrength ?? 60} min={0} max={100} step={1} fmt={(v) => `${v}%`} onChange={(v) => set({ materialStrength: v }, afterSurface)} />
+        <div className="strength-preview">
+          <Slider value={strength ?? cfg.materialStrength ?? 60} min={0} max={100} step={1} fmt={(v) => `${v}%`} onChange={setStrength} />
+          {strength != null && strength !== (cfg.materialStrength ?? 60) && <div className="preset-buttons">
+            <button type="button" className="button" onClick={() => setStrength(null)}>{t("clip.cancel")}</button>
+            <button type="button" className="button button-accent" onClick={() => {
+              set({ materialStrength: strength }, afterSurface);
+              setStrength(null);
+            }}>{t("prof.apply")}</button>
+          </div>}
+        </div>
       </Row>}
       {/* Presets are shortcuts to a whole look, beside the style they set. */}
       <Row label={t("refine.presets")} hint={t("refine.presetsHint")}>

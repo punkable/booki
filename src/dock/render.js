@@ -87,6 +87,15 @@ export async function render() {
     hint.addEventListener("click", () => deps.openAddPanel(hint));
     hint.addEventListener("contextmenu", (e) => deps.openBackgroundMenu(e));
     dockEl.appendChild(hint);
+  } else {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "gallery-edge";
+    add.setAttribute("aria-label", t("overhaul.addWidget"));
+    add.innerHTML = icon("plus");
+    add.addEventListener("pointerdown", (event) => event.stopPropagation());
+    add.addEventListener("click", () => deps.openAddPanel(add, "widgets"));
+    dockEl.appendChild(add);
   }
   dockKeys.sync();
 

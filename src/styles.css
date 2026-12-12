@@ -567,12 +567,8 @@ body[data-ink="light"] .rename-pop-input {
 body.edge-top .coach::after { top: -7px; bottom: auto; rotate: 225deg; }
 body.edge-left .coach::after { left: -7px; top: 50%; bottom: auto; translate: 0 -50%; rotate: 135deg; }
 body.edge-right .coach::after { left: auto; right: -7px; top: 50%; bottom: auto; translate: 0 -50%; rotate: -45deg; }
-.coach-emoji { font-size: 18px; line-height: 1; }
 .coach-text { min-width: 0; padding-top: 2px; }
 .coach-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-right: -26px; }
-.coach-dots { display: flex; gap: 6px; }
-.coach-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--strong-stroke, var(--ink-3)); transition: width var(--dur-2) var(--ease), background var(--dur-2) var(--ease); }
-.coach-dots i.on { width: 16px; border-radius: 3px; background: var(--accent); }
 .coach-btn {
   min-width: 96px;
   border: 1px solid transparent;
@@ -585,9 +581,6 @@ body.edge-right .coach::after { left: auto; right: -7px; top: 50%; bottom: auto;
 }
 .coach-btn:hover { background: color-mix(in srgb, var(--accent) 90%, var(--ink)); }
 .coach-btn:active { opacity: 0.85; }
-.coach-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--ink-2); background: transparent; border: 0; border-radius: var(--r-control, 4px); cursor: pointer; }
-.coach-close:hover { background: var(--hover); color: var(--ink); }
-.coach-close svg { width: 14px; height: 14px; }
 .coach :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 
 /* Symmetric exit: popovers leave along the path they entered. Added as .closing by dismissPop() in dock.js just before removal. */
@@ -2352,7 +2345,7 @@ body.settings-body::before {
 /* Bundled Fluent emoji images (crisp, aligned with the text baseline). The
    explicit sizes beat the generic `.tile img` icon rules — emojis inside
    widget cards / flyouts must stay small, never balloon to app-icon size. */
-img.emo, .emo img, .w-ico img, .coach-emoji img, .tp-emoji img, .notch-toast-mark {
+img.emo, .emo img, .w-ico img, .tp-emoji img, .notch-toast-mark {
   display: inline-block;
   vertical-align: -0.2em;
   object-fit: contain;
@@ -2360,7 +2353,6 @@ img.emo, .emo img, .w-ico img, .coach-emoji img, .tp-emoji img, .notch-toast-mar
   -webkit-user-drag: none;
 }
 .stack-glyph img.emo { width: 26px !important; height: 26px !important; }
-.coach-emoji img.emo { width: 22px; height: 22px; }
 .tp-emoji img.emo { width: 24px; height: 24px; }
 
 /* Profiles: saved config snapshots (Behavior tab). */
@@ -2863,9 +2855,9 @@ body.surface-glass.native-material :is(.productivity-panel, .note-editor.note-wo
 .clip-guide[hidden] { display: none; }
 .stack-head { gap: 8px; }
 .stack-head .stack-title { min-width: 0; flex: 1; }
-.stack-head .stack-close { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; }
+.stack-head .stack-close { flex: none; width: 32px; height: 32px; border-radius: var(--r-control); }
 .group-toolbar { gap: 8px; padding: 0 0 10px; }
-.group-search-field, .group-view-field { min-width: 0; display: flex; align-items: center; gap: 7px; border: 1px solid var(--stroke); border-radius: 9px; padding-inline: 9px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.group-search-field, .group-view-field { min-width: 0; display: flex; align-items: center; gap: 7px; border: 1px solid var(--stroke); border-radius: var(--r-control); padding-inline: 9px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .group-search-field { flex: 1; }
 .group-search-field > span, .group-view-field > span { display: flex; color: var(--ink-2); }
 .group-toolbar svg { width: 14px; height: 14px; flex: none; }
@@ -2989,3 +2981,58 @@ body.stack-open .dock-tip { opacity: 0 !important; visibility: hidden; }
 .group-view-option[aria-selected="true"]::before { content: ""; position: absolute; left: 4px; top: 50%; width: 3px; height: 14px; translate: 0 -50%; border-radius: 2px; background: var(--accent); }
 @keyframes group-view-in { from { opacity: 0; translate: 0 -4px; } }
 @media (prefers-reduced-motion: reduce) { .group-view-list { animation: none; } }
+
+/* Keep the compact agent hit area stable from its first visible frame.
+   Animate colour and opacity without interpolating its layout dimensions. */
+body.notch-body.peekable.live:is(.act-agent, .act-agent-waiting, .act-agent-error, .act-agent-done):not(.card):not(.away) .notch-pill {
+  transition-property: background-color, box-shadow, opacity, translate;
+}
+
+.unpin-zone {
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  min-width: 124px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--r-overlay);
+  background: var(--layer-strong);
+  color: var(--ink);
+  border: 1px dashed var(--ink-2);
+  box-shadow: var(--shadow-flyout);
+  font-size: 14px;
+  font-weight: 600;
+}
+.unpin-zone.active { background: #a12431; color: white; border-color: white; }
+
+.coach-skip { border: 0; background: transparent; color: var(--ink-2); cursor: pointer; font: inherit; }
+.gallery-edge {
+  position: absolute;
+  z-index: 101; /* Magnified pins top out at 100. */
+  display: grid;
+  place-items: center;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-control);
+  opacity: 0;
+  color: var(--ink);
+  background: var(--layer-strong);
+  box-shadow: var(--shadow-flyout);
+  cursor: pointer;
+  transition: opacity var(--dur-2) var(--ease);
+  overflow: hidden;
+}
+.gallery-edge svg { width: 17px; height: 17px; }
+.gallery-edge:is(:hover,:focus-visible) { opacity: 1; width: 30px; }
+:is(.edge-left,.edge-right) .gallery-edge { top: auto; bottom: 0; right: 50%; transform: translateX(50%); width: 32px; height: 8px; }
+:is(.edge-left,.edge-right) .gallery-edge:is(:hover,:focus-visible) { height: 30px; }
+.dock.dragging .gallery-edge { display: none; }
+.widget-ghost { position: fixed; z-index: 10000; transform: translate(-50%, -50%); pointer-events: none; }
+.dock.widget-target { outline: 3px solid var(--accent); outline-offset: 2px; }

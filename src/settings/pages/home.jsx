@@ -57,7 +57,7 @@ function SetupCard({ cfg, set, apps, navigate }) {
   return <section className="card setup-card" aria-labelledby="setup-title">
     <header className="setup-head">
       <h2 id="setup-title">{t("setup.title")}</h2>
-      <button type="button" className="button setup-dismiss" aria-label={t("setup.dismiss")} title={t("setup.dismiss")} onClick={dismiss}><Icon name="x" /></button>
+      <button type="button" className="icon-button setup-dismiss" aria-label={t("setup.dismiss")} title={t("setup.dismiss")} onClick={dismiss}><Icon name="x" /></button>
     </header>
     <ol className="setup-steps">
       <li data-done={appsDone}>
@@ -108,6 +108,24 @@ function UsageCard() {
   </section>;
 }
 
+function Guide({ counts, navigate, set, toDock }) {
+  const [index, setIndex] = useState(0);
+  const tips = [
+    ["guide.widget", "overhaul.addWidget", "widgets:add"],
+    ["guide.group", "overhaul.apps", "apps"],
+    ["guide.finish", "finish.title", "dock"],
+  ];
+  const start = !counts.widgets ? 0 : counts.apps >= 2 && !counts.groups ? 1 : 2;
+  const [message, action, route] = tips[(start + index) % tips.length];
+  return <aside className="card home-guide" aria-label={t("guide.title")}>
+    <img src="/brand/svg/isotype.svg" alt="" width="42" height="42" />
+    <span className="guide-copy" aria-live="polite">{t(message)}</span>
+    <button type="button" className="button" onClick={route === "dock" ? toDock("tab.appearance") : () => navigate(route)}>{t(action)}</button>
+    <button type="button" className="icon-button" onClick={() => setIndex(index + 1)} title={t("guide.next")} aria-label={t("guide.next")}><Icon name="chevron-right" /></button>
+    <button type="button" className="icon-button" onClick={() => set({ homeTips: false })} title={t("guide.hide")} aria-label={t("guide.hide")}><Icon name="x" /></button>
+  </aside>;
+}
+
 export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
   const counts = countContent(cfg.pinned);
   const scenario = LAYOUT_SCENARIOS.find((s) => s.id === (cfg.autoHideMode || "smart"));
@@ -115,9 +133,24 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
   // Each tile opens the Dock page at the control it summarises.
   const toDock = (key) => () => (reveal ? reveal("dock", key) : navigate("dock"));
   return <>
-    <PageHeader title={t("overhaul.home")}>{t("overhaul.welcome")}</PageHeader>
+    <PageHeader title={t("overhaul.home")} meta={
+        <div className="home-actions">
+          <button type="button" className="button" onClick={() => navigate("widgets:add")}><Icon name="widgets" />{t("overhaul.addWidget")}</button>
+          <button type="button" className="button button-accent" onClick={() => navigate("apps")}><Icon name="plus" />{t("premium.addApps")}</button>
+        </div>
+    }>{t("overhaul.welcome")}</PageHeader>
 
-    <SetupCard cfg={cfg} set={set} apps={counts.apps} navigate={navigate} />
+    <h2 className="ui-group-title home-subtitle">{t("home.atGlance")}</h2>
+    <div className="quick-grid">
+      <QuickTile glyph="eye" hue="#6b69d6" label={t("dock.behavior")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
+      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={t(`finish.${activeFinish(cfg)}`)} onClick={toDock("tab.appearance")} />
+      <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme")} />
+      <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
+      <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={toDock("be.notchMode")} />
+      <QuickTile glyph="grid" hue="#29766b" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize")} />
+    </div>
+
+    {cfg.homeTips !== false && <Guide toDock={toDock} counts={counts} navigate={navigate} set={set} />}
 
     <section className="card home-hero" aria-label={t("overhaul.preview")}>
       <DockPreview cfg={cfg} large stage actual onSelect={counts.apps + counts.widgets + counts.groups > 0 ? onSelect : undefined} />
@@ -128,22 +161,11 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
           <span>{t("tab.widgets")} <strong>{counts.widgets}</strong></span>
           <span>{t("overhaul.groups")} <strong>{counts.groups}</strong></span>
         </div>
-        <div className="home-actions">
-          <button type="button" className="button" onClick={() => navigate("widgets:add")}><Icon name="zap" />{t("overhaul.addWidget")}</button>
-          <button type="button" className="button button-accent" onClick={() => navigate("apps")}><Icon name="plus" />{t("premium.addApps")}</button>
-        </div>
+
       </div>
     </section>
 
-    <h2 className="ui-group-title home-subtitle">{t("home.atGlance")}</h2>
-    <div className="quick-grid">
-      <QuickTile glyph="eye" hue="#6b69d6" label={t("dock.behavior")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
-      <QuickTile glyph="palette" hue="#e3008c" label={t("finish.title")} value={t(`finish.${activeFinish(cfg)}`)} onClick={toDock("tab.appearance")} />
-      <QuickTile glyph="sun" hue="#f7630c" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme")} />
-      <QuickTile glyph="app" hue="#00b7c3" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
-      <QuickTile glyph="sparkles" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={toDock("be.notchMode")} />
-      <QuickTile glyph="grid" hue="#13a10e" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize")} />
-    </div>
+    <SetupCard cfg={cfg} set={set} apps={counts.apps} navigate={navigate} />
 
     <UsageCard />
 

@@ -205,6 +205,8 @@ pub struct Config {
     pub revision: u64,
     #[serde(default = "default_true")]
     pub usage_recommendations_enabled: bool,
+    #[serde(default = "default_true")]
+    pub home_tips: bool,
     #[serde(default)]
     pub ignored_app_suggestions: Vec<String>,
     #[serde(default)]
@@ -471,6 +473,7 @@ impl Default for Config {
         Config {
             revision: 0,
             usage_recommendations_enabled: true,
+            home_tips: true,
             ignored_app_suggestions: Vec::new(),
             pinned: Vec::new(),
             edge: default_edge(),
@@ -588,6 +591,15 @@ pub fn load() -> Config {
         return Config::default();
     };
     load_locked()
+}
+
+/// Monitor polling only needs one integer. Avoid copying every pin and note.
+pub(crate) fn selected_monitor() -> i32 {
+    let cached = CACHE
+        .read()
+        .ok()
+        .and_then(|g| g.as_ref().map(|cfg| cfg.monitor));
+    cached.unwrap_or_else(|| load().monitor)
 }
 
 fn load_locked() -> Config {

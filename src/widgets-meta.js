@@ -36,7 +36,7 @@ export const WIDGET_ICONS = {
 /** Line glyph (icons.js) drawn in the dock cell and the add panel. */
 export const WIDGET_GLYPHS = {
   clock: "clock", calendar: "calendar", weather: "cloud-sun", system: "cpu",
-  battery: "battery", devices: "battery", ai: "sparkles", media: "music", volume: "volume", notes: "note",
+  battery: "battery", devices: "headphones", ai: "activity", media: "music", volume: "volume", notes: "note",
   clipboard: "clipboard", focus: "timer", collector: "download", updates: "refresh", lighting: "lightbulb",
   wifi: "wifi", bluetooth: "bluetooth", winsettings: "settings",
   // Metric glyphs inside the system widget.

@@ -185,12 +185,12 @@ async function shootPanel(locale, type, theme = 'dark') {
 const COPY = {
   en: {
     note: PREVIEW ? `Branch preview · base v${VERSION} · example icons and data` : `v${VERSION} · actual interface · example icons and data`,
-    hero: [['Your desktop,', 'calmer.'], 'One beautiful dock for your apps, folders and live widgets. Free and open source for Windows 11.'],
-    widgets: [['One click,', 'the whole story.'], 'Every widget opens into its details: the battery of each device, your AI plan with its reset times.'],
-    island: [['The notch that', 'tells you things.'], 'Claude, Codex and Cursor: working, waiting for you or done. Read from local signals only.'],
-    groups: [['Find. Move.', 'Make it yours.'], 'Groups with their own colour and icon. Search inside one and switch icon sizes with Ctrl + wheel.'],
-    settings: [['Settings you', 'actually enjoy.'], 'Clear pages for your dock, notch, widgets and apps, with a live preview of your dock.'],
-    dark: [['At home in', 'the dark.'], 'Taskbar, glass or solid. Light or dark. Booki follows Windows.'],
+    hero: [['One dock for', 'your day.'], 'Pin the apps, files and live widgets you use most. Free and open source for Windows 10 and 11.'],
+    widgets: [['Check in', 'with one click.'], 'See individual battery levels or review local AI usage without leaving the app you’re in.'],
+    island: [['A glance at', 'your agents.'], 'See when a supported local agent is working, waiting for input or finished.'],
+    groups: [['Keep a project', 'together.'], 'Group files, apps and widgets. Search inside the group or scroll with Ctrl to resize the icons.'],
+    settings: [['Start with', 'Home.'], 'Jump to a setting, open the widget gallery or select a pin in the preview to edit it.'],
+    dark: [['Tune the', 'dock.'], 'Choose a finish and try glass opacity in the preview. Apply it when it feels right.'],
   },
   es: {
     note: PREVIEW ? `Vista previa · base v${VERSION} · iconos y datos de ejemplo` : `v${VERSION} · interfaz real · iconos y datos de ejemplo`,
@@ -205,15 +205,15 @@ const COPY = {
 
 const WALLPAPER = {
   light: `radial-gradient(900px 700px at 8% 0%, rgba(255, 196, 140, .85), transparent 70%),
-    radial-gradient(900px 700px at 96% 4%, rgba(190, 210, 255, .95), transparent 70%),
-    radial-gradient(1100px 520px at 55% 108%, rgba(245, 200, 225, .8), transparent 70%), #f4efe9`,
-  dark: `radial-gradient(900px 640px at 14% 0%, rgba(98, 52, 140, .7), transparent 70%),
-    radial-gradient(800px 760px at 92% 34%, rgba(26, 72, 150, .6), transparent 70%),
+    radial-gradient(900px 700px at 96% 4%, rgba(171, 219, 211, .95), transparent 70%),
+    radial-gradient(1100px 520px at 55% 108%, rgba(249, 216, 181, .8), transparent 70%), #f4efe9`,
+  dark: `radial-gradient(900px 640px at 14% 0%, rgba(129, 70, 45, .7), transparent 70%),
+    radial-gradient(800px 760px at 92% 34%, rgba(25, 87, 94, .6), transparent 70%),
     radial-gradient(1200px 440px at 50% 108%, rgba(20, 90, 80, .45), transparent 70%), #0e0d12`,
 };
 const INK = {
-  light: { main: '#16161a', soft: '#8f8a86', body: '#55524f', note: '#77736f' },
-  dark: { main: '#f6f5f2', soft: '#7c7a80', body: '#c4c3c8', note: '#8c8b92' },
+  light: { main: '#16161a', soft: '#775134', body: '#55524f', note: '#77736f' },
+  dark: { main: '#f6f5f2', soft: '#e1b185', body: '#c4c3c8', note: '#8c8b92' },
 };
 const dataUri = (file) => `data:image/png;base64,${readFileSync(file).toString('base64')}`;
 const font = readFileSync(fontPath).toString('base64');
@@ -231,7 +231,7 @@ function windowFrame(shot, { left, top, width, crop, theme }) {
   const height = crop ?? shot.height * k;
   const edge = theme === 'dark' ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.08)';
   const shadow = theme === 'dark' ? '0 40px 90px rgba(0,0,0,.55)' : '0 40px 90px rgba(80,60,40,.18), 0 8px 24px rgba(80,60,40,.08)';
-  return `<div style="position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-radius:${16 * k}px;overflow:hidden;box-shadow:${shadow},0 0 0 1px ${edge}">
+  return `<div style="position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-radius:${8 * k}px;overflow:hidden;box-shadow:${shadow},0 0 0 1px ${edge}">
     <img src="${dataUri(shot.file)}" style="display:block;width:${width}px"></div>`;
 }
 function headline([main, soft], body, { theme, align, width, size = 118, bodySize = 30 }) {

@@ -1,4 +1,4 @@
-/* Settings building blocks, macOS System Settings style.
+/* Shared settings controls and keyboard behaviour.
  *
  * A page is a title over grouped inset lists; each group is a rounded panel
  * of rows; each row is a label (and optional hint) on the left and one
@@ -328,17 +328,8 @@ export function useModalControls(onClose) {
       body.style.overflow = prev;
     };
   }, []);
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  const dismiss = useRef(onClose);
+  dismiss.current = onClose;
   useEffect(() => {
     const prevFocus = document.activeElement;
     const modals = document.querySelectorAll(".modal");
@@ -348,11 +339,18 @@ export function useModalControls(onClose) {
     const sel = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
     const focusables = () =>
       Array.from(modal.querySelectorAll(sel)).filter((el) => !el.disabled && el.offsetParent !== null);
-    (focusables()[0] || modal).focus();
+    (modal.querySelector("[data-initial-focus]") || focusables()[0] || modal).focus({ preventScroll: true });
     const onKey = (e) => {
-      if (e.key !== "Tab") return;
+      if (e.key !== "Tab" && e.key !== "Escape") return;
       const all = document.querySelectorAll(".modal");
       if (all[all.length - 1] !== modal) return; // a newer dialog is on top
+      if (e.key === "Escape") {
+        if (document.querySelector(".fluent-select-pop")) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        dismiss.current();
+        return;
+      }
       const list = focusables();
       if (!list.length) { e.preventDefault(); modal.focus(); return; }
       const first = list[0];
@@ -364,7 +362,7 @@ export function useModalControls(onClose) {
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
-      if (prevFocus && typeof prevFocus.focus === "function") prevFocus.focus();
+      if (prevFocus?.isConnected) prevFocus.focus({ preventScroll: true });
     };
   }, []);
 }

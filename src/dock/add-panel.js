@@ -52,6 +52,54 @@ export function buildAddPanel(root, deps) {
   let frequent = [];
   let loaded = false;
   let disposed = false;
+  let stopDrag = null;
+  function allowDrag(cell) {
+    let suppressClick = false;
+    cell.addEventListener("pointerdown", (down) => {
+      if (down.button !== 0 || !down.isPrimary || cell.disabled || !deps.dock) return;
+      stopDrag?.();
+      suppressClick = false;
+      const controller = new AbortController();
+      const opts = { signal: controller.signal };
+      let ghost;
+      const over = (e) => {
+        const r = deps.dock.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+      };
+      const stop = () => {
+        controller.abort();
+        ghost?.remove();
+        deps.dock.classList.remove("widget-target");
+        if (cell.hasPointerCapture(down.pointerId)) cell.releasePointerCapture(down.pointerId);
+        stopDrag = null;
+      };
+      stopDrag = stop;
+      cell.setPointerCapture(down.pointerId);
+      cell.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== down.pointerId) return;
+        if (!ghost) {
+          if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 7) return;
+          suppressClick = true;
+          ghost = cell.querySelector(".add-wglyph").cloneNode(true);
+          ghost.classList.add("widget-ghost");
+          document.body.appendChild(ghost);
+        }
+        ghost.style.left = `${e.clientX}px`;
+        ghost.style.top = `${e.clientY}px`;
+        deps.dock.classList.toggle("widget-target", over(e));
+      }, opts);
+      cell.addEventListener("pointerup", (e) => {
+        if (e.pointerId !== down.pointerId) return;
+        stop();
+        if (ghost && over(e) && !disposed) cell.click();
+      }, opts);
+      cell.addEventListener("lostpointercapture", stop, opts);
+      window.addEventListener("blur", stop, opts);
+    });
+    cell.addEventListener("click", (e) => {
+      if (suppressClick && e.detail) e.stopImmediatePropagation();
+    }, true);
+  }
   let identities = {};
   let failures = false;
   let rowLimit = MAX_ROWS;
@@ -257,6 +305,7 @@ export function buildAddPanel(root, deps) {
       cell.innerHTML = `<span class="add-wglyph">${icon(WIDGET_GLYPHS[type] || "sparkles")}</span><span class="add-wname"></span><span class="add-state"></span>`;
       cell.querySelector(".add-wname").textContent = deps.widgetLabel(type);
       markState(cell, pinned);
+      if (!pinned) allowDrag(cell);
       cell.addEventListener("click", async () => {
         if (cell.classList.contains("pinned")) return;
         body.querySelector(".add-error")?.remove();
@@ -355,7 +404,7 @@ export function buildAddPanel(root, deps) {
   return {
     focus: () => { if (!disposed) search.focus(); },
     refreshPins: draw,
-    dispose: () => { disposed = true; loadGeneration++; observer?.disconnect(); },
+    dispose: () => { stopDrag?.(); disposed = true; loadGeneration++; observer?.disconnect(); },
   };
 }
 

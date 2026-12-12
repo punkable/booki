@@ -69,8 +69,11 @@ function AddWidgetDialog({ onClose, children }) {
   useModalControls(onClose);
   return createPortal(<div className="modal-scrim" onClick={onClose}>
     <div className="modal widget-add-dialog" role="dialog" aria-modal="true" aria-label={t("gallery.explore")} onClick={(event) => event.stopPropagation()}>
+      <header className="modal-head">
+        <h2 id="widgets-explore-title">{t("gallery.explore")}</h2>
+        <button type="button" className="icon-button" aria-label={t("stack.close")} title={t("stack.close")} onClick={onClose}><Icon name="x" /></button>
+      </header>
       <div className="modal-body">{children}</div>
-      <footer className="modal-foot"><button type="button" className="button" onClick={onClose}>{t("stack.close")}</button></footer>
     </div>
   </div>, document.body);
 }
@@ -161,8 +164,7 @@ export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
     {adding && <AddWidgetDialog onClose={() => setAdding(false)}>
       <section className="widgets-explore" aria-labelledby="widgets-explore-title">
         <div className="widgets-explore-head">
-          <h2 id="widgets-explore-title">{t("gallery.explore")}</h2>
-          <label className="search-field"><Icon name="search" /><input type="search" autoFocus aria-label={t("design.widgetsSearch")} placeholder={t("design.widgetsSearch")} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} /></label>
+          <label className="search-field"><Icon name="search" /><input type="search" data-initial-focus aria-label={t("design.widgetsSearch")} placeholder={t("design.widgetsSearch")} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} /></label>
         </div>
         <div className="widget-pivot" role="group" aria-label={t("tab.widgets")}>
           {CATEGORIES.map(([value, key, glyphName]) => <button key={value} type="button" className="pivot-item" aria-pressed={category === value} onClick={() => setCategory(value)}><Icon name={glyphName} />{t(key)}</button>)}

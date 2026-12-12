@@ -42,20 +42,46 @@ export function exitEdit() {
 }
 
 export function onPointerDown(e, el, item) {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || S.press) return;
   S.press = { el, item, startX: e.clientX, startY: e.clientY, moved: false, pointerId: e.pointerId };
   // Long-press on an app/folder enters edit mode (iOS-style).
   if (item.kind !== "separator" && !S.editMode) {
     S.press.longTimer = setTimeout(enterEdit, 550);
   }
   window.addEventListener("pointermove", onPressMove);
-  window.addEventListener("pointerup", onPressUp, { once: true });
+  window.addEventListener("pointerup", onPressUp);
 }
 
 let mergeEl = null; // tile currently armed as a folder (merge) target
 let mergeArm = 0; // timestamp hovering the current target's center began
 let dragClone = null; // floating copy of the tile that follows the pointer
-let willUnpin = false; // pointer pulled far from the bar → release = unpin
+let willUnpin = false;
+let unpinZone = null;
+
+function showUnpinZone() {
+  const zone = document.createElement("div");
+  zone.className = "unpin-zone";
+  zone.textContent = t("m.remove");
+  document.body.appendChild(zone);
+  const pos = placeBesideBar({
+    bar: dockEl.getBoundingClientRect(), box: { width: zone.offsetWidth, height: zone.offsetHeight },
+    edge: S.cfg.edge, along: isVertical() ? S.press.startY : S.press.startX,
+    gap: 76, viewport: { width: innerWidth, height: innerHeight },
+  });
+  zone.style.left = `${pos.left}px`;
+  zone.style.top = `${pos.top}px`;
+  unpinZone = zone;
+}
+
+function overZone(e) {
+  const r = unpinZone?.getBoundingClientRect();
+  return !!r && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+}
+
+function hideUnpinZone() {
+  unpinZone?.remove();
+  unpinZone = null;
+}
 
 let mergeArmTimer = null;
 const MERGE_ARM_MS = 160;
@@ -92,6 +118,7 @@ export function mergeTargetAt(sibs, x, y) {
 }
 
 function killClone() {
+  hideUnpinZone();
   if (dragClone) dragClone.remove();
   dragClone = null;
   willUnpin = false;
@@ -112,6 +139,7 @@ function pullDistance(e) {
 let pressMoveRaf = 0;
 let pressMoveEv = null;
 function onPressMove(e) {
+  if (e.pointerId !== S.press?.pointerId) return;
   pressMoveEv = e;
   if (pressMoveRaf) return;
   pressMoveRaf = requestAnimationFrame(() => {
@@ -133,8 +161,8 @@ function processMove(e) {
     dockEl.classList.add("dragging");
     S.press.el.classList.add("dragging");
     // Capture the pointer so moves keep firing even once the cursor leaves the
-    // dock's small window — otherwise the "pull far out to unpin" gesture could
-    // never reach its threshold with a mouse (mice get no implicit capture).
+    // window. Releasing outside the target must leave the pin intact.
+    showUnpinZone();
     try { S.press.el.setPointerCapture(S.press.pointerId); } catch (_) {}
     // A floating copy follows the pointer; the real tile stays as a ghost slot,
     // so you SEE what you're moving instead of it teleporting between slots.
@@ -152,16 +180,16 @@ function processMove(e) {
     dragClone.style.top = `${e.clientY - S.press.grabY}px`;
   }
 
-  // Pulled clearly out of the bar's window → dropping here
-  // unpins (macOS-style). Reachable now that the pointer is captured.
-  const pulling = pullDistance(e) > 64;
+  const pulling = overZone(e);
+  unpinZone?.classList.toggle("active", pulling);
   if (pulling !== willUnpin) {
     willUnpin = pulling;
     if (dragClone) dragClone.classList.toggle("will-unpin", willUnpin);
     S.press.el.classList.toggle("unpin-slot", willUnpin);
   }
-  if (willUnpin) {
+  if (willUnpin || pullDistance(e) > 30) {
     clearMerge();
+    if (!willUnpin) { placeHint(null); return; }
     placeHint(/\.lnk$/i.test(S.press.item.path || "") ? t("shortcut.unpinHint") : t("m.remove"), S.press.el);
     return; // no reordering/merging while aiming outside the bar
   }
@@ -238,6 +266,13 @@ function flipReorder(mutate) {
 }
 
 async function onPressUp(e) {
+  if (e.pointerId !== S.press?.pointerId) return;
+  window.removeEventListener("pointerup", onPressUp);
+  // Release coordinates win even if the last move is queued for the next frame.
+  if (S.dragging && !overZone(e) && pullDistance(e) > 30) return cancelDrag();
+  if (S.dragging && pressMoveRaf) processMove(e);
+  willUnpin = overZone(e);
+  hideUnpinZone();
   window.removeEventListener("pointermove", onPressMove);
   cancelAnimationFrame(pressMoveRaf);
   pressMoveRaf = 0;
@@ -254,7 +289,7 @@ async function onPressUp(e) {
     p.el.classList.remove("unpin-slot");
     const armed = mergeEl && mergeEl.classList.contains("merge-target") ? mergeEl.dataset.id : null;
     clearMerge();
-    // Released far from the bar → unpin with a little poof.
+    // A deliberate drop on the visible target keeps the existing undo flow.
     if (willUnpin) {
       if (dragClone) {
         const c = dragClone;

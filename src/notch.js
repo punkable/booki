@@ -92,7 +92,7 @@ async function applyLook() {
     readVolume();
     paintActivity();
     applyMaterial(look);
-    paintPresence();
+    paintScene();
     scheduleHitReport();
   } catch (_) {
     /* keep defaults */
@@ -269,15 +269,12 @@ const NUDGE_MS = 4000;
 function wantsAway(now = Date.now()) {
   // The pointer at the edge, an open card, or a drag means they want Booki.
   if (pointerNear || cardOpen || drag || draggingNotch) return false;
-  if (presenceMode === "always" && !videoForeground && place !== "game") return false;
-  // A player or a streaming page owns the picture, even in a normal window
-  // and even if the notch is set to stay visible. Leaving the edge hides it.
+  if (presenceMode === "always") return false;
   if (videoForeground || scene === "game") return true;
   // A creative app keeps the notch even when its window is maximized.
   if (place === "creative") return false;
-  if (presenceMode === "always") return false;
   if (document.body.classList.contains("toast") || now < nudgeUntil) return false;
-  return presenceMode === "edge" || screenBusy;
+  return presenceMode === "edge" || (screenBusy && liveOn.hideMaximized !== false);
 }
 
 function paintPresence() {
@@ -291,12 +288,13 @@ function paintPresence() {
 }
 
 function paintScene() {
-  // The streaming window itself, not "something is playing somewhere".
-  // A creative app stays, even maximized. A game, or any other maximized
-  // window, steps aside. Music on the desktop is not a video scene.
-  const watching = place === "video";
+  // A streaming title alone can also mean browsing or paused playback.
+  // Windows reports global playback, so this is a hint, not a tab identity.
+  const auto = presenceMode !== "always";
+  const watching = auto && liveOn.hideVideo !== false && place === "video" && !!media?.playing;
+  videoForeground = watching;
   const creative = place === "creative";
-  const game = place === "game" || (screenBusy && !watching && !creative && !codeForeground);
+  const game = auto && place === "game";
   const next = watching ? "video" : game ? "game" : creative ? "creative" : codeForeground ? "code" : "desk";
   const changed = next !== scene;
   scene = next;
@@ -322,12 +320,11 @@ async function pollForeground() {
   try {
     place = String(await invoke("foreground_place") || "desk");
     codeForeground = place === "code";
-    videoForeground = place === "video";
   } catch (_) {
     place = "desk";
     codeForeground = false;
-    videoForeground = false;
   }
+  if (!canLive && place === "video" && !mediaTimer) pollMedia();
   paintScene();
 }
 pollForeground();
@@ -344,7 +341,6 @@ function nudgePresence(ms = NUDGE_MS) {
 onScreenBusy((value) => {
   screenBusy = value;
   paintScene();
-  paintPresence();
 });
 onNotchNear((value) => {
   clearTimeout(nearLinger);
@@ -548,6 +544,10 @@ function idleActivity(now) {
   const done = agentsOn ? nextAgentDone(now) : null;
   if (done) return { kind: "agent-done", provider: done.provider, since: done.since, until: done.until };
   if (liveOn.battery && chargeFlash && chargeFlash.until > now) return { kind: "charging", level: chargeFlash.level, until: chargeFlash.until };
+  // Urgency decides the order: a nearly flat battery outranks the music, a
+  // merely low one waits behind it.
+  const low = liveOn.battery && battery && !battery.charging && battery.level >= 0 ? battery.level : 101;
+  if (low <= 10) return { kind: "battery", level: low };
   // Music gets a brief introduction, including while an editor is focused.
   // Afterwards it remains available on hover without occupying the capsule.
   if (liveOn.media && media?.playing && (musicWhilePlaying || mediaPeekUntil > now)) return { kind: "media", until: musicWhilePlaying ? now + MEDIA_PEEK_MS : mediaPeekUntil };
@@ -563,10 +563,7 @@ function idleActivity(now) {
     const next = (Array.isArray(ended.tasks) ? ended.tasks : []).find((task) => !task.done)?.text || "";
     return { kind: "done", next, until: Number(ended.endsAt) + FOCUS_DONE_MS };
   }
-  // Urgency decides the order: a nearly flat battery outranks the music, a
-  // merely low one waits behind it.
-  const low = liveOn.battery && battery && !battery.charging && battery.level >= 0 ? battery.level : 101;
-  if (low <= 10) return { kind: "battery", level: low };
+
   if (scene === "code" && agent) return { kind: "agent", provider: agent.provider, since: agent.since };
   // Music opens the notch for a few seconds when it starts or the track
   // changes, then lets it settle; it stays in the card on hover.
@@ -782,8 +779,10 @@ function agentElapsed(since, now = Date.now()) {
 // the WinRT session query is cheap but not free.
 const pollMedia = singleFlight(async () => {
   clearTimeout(mediaTimer);
-  if (!canLive || !inTauri) {
+  mediaTimer = null;
+  if ((!canLive && place !== "video") || !inTauri) {
     media = null;
+    paintScene();
     paintMedia();
     return;
   }
@@ -819,7 +818,7 @@ const readVolume = singleFlight(async () => {
   paintActivity();
 });
 
-observeSystem(dockApi, { foreground: pollForeground, media: () => { if (canLive) pollMedia(); }, volume: readVolume, power: () => pollBattery() }, (support) => { nativeSupport = support; });
+observeSystem(dockApi, { foreground: pollForeground, media: () => { if (canLive || place === "video") pollMedia(); }, volume: readVolume, power: () => pollBattery() }, (support) => { nativeSupport = support; });
 
 // Hit rects must follow the morph while its width/height transition runs.
 function followMorph(ms = 520) { // --dur-spring
@@ -890,9 +889,9 @@ onMaterialSettled((shapes) => {
 // Intent delay in, a short grace out: brushing past the edge does nothing,
 // and leaving by a pixel does not snap it shut.
 pill.addEventListener("pointerenter", () => {
-  if (!hoverTrigger) return;
+  if (!canPeek || liveOn.hoverPreview !== true) return;
   clearTimeout(cardTimer);
-  cardTimer = setTimeout(openCard, 350);
+  cardTimer = setTimeout(() => { if (pill.matches(":hover")) openCard(); }, 350);
 });
 pill.addEventListener("pointerleave", () => {
   clearTimeout(cardTimer);

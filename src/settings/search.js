@@ -10,6 +10,7 @@ import { t } from "../i18n.js";
 // result can scroll to it.
 const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["be.reveal", "dock"], ["be.notchMode", "dock"], ["be.notchPresence", "dock"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
+  ["presence.preview", "dock"], ["presence.hideVideo", "dock"], ["presence.hideMaximized", "dock"],
   ["notch.section", "dock"], ["beh.live", "dock"], ["notch.music", "dock"], ["be.notchAgents", "dock"], ["refine.presets", "dock"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["tab.appearance", "dock"], ["ap.theme", "dock"], ["look.source", "dock"], ["dock.intensity", "dock"], ["finish.title", "dock"], ["surface.color", "dock"],
@@ -17,7 +18,7 @@ const SEARCH_INDEX = [
   ["dock.more", "dock"], ["be.magnify", "dock"], ["be.zoom", "dock"], ["be.anim", "dock"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "dock"], ["be.showIndicators", "dock"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
-  ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
+  ["guide.title", "system"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "system"], ["sc.positions", "system"],
   ["ab.updates", "system"], ["tab.profiles", "system"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
   ["overhaul.diagnostics", "system"], ["faq.title", "about"], ["ab.title", "about"], ["act.reset", "system"],
@@ -27,6 +28,8 @@ const SEARCH_INDEX = [
 // magnification, a picked colour…). When the row is hidden, the result goes
 // to the section or switch that controls it instead of doing nothing.
 export const SEARCH_PARENT = {
+  "notch.section": "dock.behavior", "presence.preview": "notch.section",
+  "presence.hideVideo": "be.notchPresence", "presence.hideMaximized": "be.notchPresence",
   "be.reveal": "notch.section", "be.notchMode": "notch.section", "be.notchPresence": "notch.section", "beh.live": "notch.section", "notch.music": "beh.live", "be.notchAgents": "notch.section", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
   "dock.intensity": "tab.appearance", "surface.color": "tab.appearance",
@@ -36,6 +39,7 @@ export const SEARCH_PARENT = {
 const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system" };
 
 const SEARCH_ALIASES = {
+  "ab.updates": "actualizar booki buscar actualizaciones update updates",
   "plugins.title": "plugins complementos instalar quitar configurar headsetcontrol audio yt-dlp descargas winget actualizaciones openrgb iluminacion librehardwaremonitor sensores temperaturas",
   "ap.theme": "tema theme claro oscuro light dark modo mode",
   "ap.accent": "color colour acento accent fondo wallpaper pantone paleta palette",
@@ -53,8 +57,8 @@ const SEARCH_ALIASES = {
   "be.position": "posicion position borde edge arriba abajo izquierda derecha",
   "be.magnify": "zoom ampliar enlargement magnify",
   "be.reveal": "revelar reveal sacar volver mostrar hover cursor click clic notch",
-  "overhaul.appsFolders": "aplicaciones programas pinned apps ancladas grupo group carpeta folder web sitio papelera trash",
-  "tab.widgets": "widget reloj clock cpu ram disco red sistema bateria media musica volumen nota portapapeles clipboard enfoque focus temporizador timer tareas tasks calendario clima weather",
+  "overhaul.appsFolders": "aplicaciones programas pinned apps ancladas anclar grupos grupo groups group carpeta folder web sitio papelera trash",
+  "tab.widgets": "widget añadir agregar anclar galeria notas notes ia ai agentes agents claude codex chatgpt opencode hermes dispositivos devices audifonos bluetooth reloj clock cpu ram disco red sistema bateria media musica volumen nota portapapeles clipboard enfoque focus temporizador timer tareas tasks calendario clima weather",
   "sc.toggle": "atajo shortcut hotkey teclado keyboard",
   "tab.profiles": "perfil profile configuracion setup respaldo backup exportar importar export import",
 };

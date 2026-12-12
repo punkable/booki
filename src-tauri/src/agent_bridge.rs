@@ -608,7 +608,11 @@ fn edit_config(
     change: impl FnOnce(&mut Map<String, Value>) -> Result<(), String>,
 ) -> Result<(), String> {
     let path = agent.config_path().ok_or("not installed")?;
-    let original = std::fs::read(&path).ok();
+    let original = match std::fs::read(&path) {
+        Ok(bytes) => Some(bytes),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+        Err(err) => return Err(err.to_string()),
+    };
     let mut doc = match &original {
         Some(bytes) if !bytes.iter().all(u8::is_ascii_whitespace) => {
             serde_json::from_slice::<Value>(bytes).map_err(|_| {

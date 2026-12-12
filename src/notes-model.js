@@ -28,7 +28,9 @@ export function withNoteText(style = {}, noteId, text, at = Date.now()) {
 }
 
 export function withNewNote(style = {}, id) {
-  const notes = [...notesOf(style), { id, text: "", at: Date.now() }].slice(-MAX_NOTES);
+  const notes = notesOf(style);
+  if (notes.length >= MAX_NOTES) return style;
+  notes.push({ id, text: "", at: Date.now() });
   return { ...style, notes, note: notes[0]?.text || "", activeNote: id };
 }
 

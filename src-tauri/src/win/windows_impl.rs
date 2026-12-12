@@ -841,7 +841,6 @@ pub(crate) fn looks_like_video(title: &str, exe: &str) -> bool {
         "disney plus",
         "prime video",
         "crunchyroll",
-        "hbo",
         "vimeo",
         "dailymotion",
         "pluto tv",
@@ -853,7 +852,11 @@ pub(crate) fn looks_like_video(title: &str, exe: &str) -> bool {
         " - kick",
         "| kick",
     ];
-    MARKS.iter().any(|mark| title.contains(mark))
+    // "dashboard" contains "hbo". Only match the standalone channel name.
+    title
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| word == "hbo")
+        || MARKS.iter().any(|mark| title.contains(mark))
 }
 
 /// A creative app stays in front of the notch even when its window is maximized.
@@ -2431,6 +2434,8 @@ mod video_tests {
         ));
         assert!(looks_like_video("stranger things - netflix", "msedge.exe"));
         assert!(looks_like_video("a film", "vlc.exe"));
+        assert!(looks_like_video("a film - hbo max", "msedge.exe"));
+        assert!(!looks_like_video("my dashboard", "msedge.exe"));
         assert!(!looks_like_video("album - spotify", "spotify.exe"));
         assert!(!looks_like_video("document - word", "winword.exe"));
         // Video is matched on its own. foreground_place asks this before

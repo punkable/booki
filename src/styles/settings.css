@@ -2,8 +2,7 @@
 
    A warm, quiet workspace: the dock is the hero, shown on a little desktop
    scene; everything else sits on calm cards with clear section headers.
-   Each page has its own colour, used for its sidebar tile and section
-   icons, so you always know where you are. Mica shows through on Windows 11
+   The navigation indicator and section icons identify the active page. Mica shows through on Windows 11
    (body.settings-mica).
 
    Text sizes are multiplied by --os-text-scale, the Windows Accessibility >
@@ -140,16 +139,17 @@
 .search-target { animation: search-target 2.4s var(--ease); border-radius: var(--r-card); }
 @keyframes search-target { 0%, 60% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 
-/* Navigation: coloured tiles, like the pages they open. */
+/* NavigationView-style selection rail. */
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-item { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 10px 0 8px; color: var(--ink); font: inherit; font-weight: 400; text-align: left; background: transparent; border: 0; border-radius: var(--r-control); cursor: pointer; transition: background var(--dur-1) var(--ease); }
 .nav-item:hover { background: var(--subtle-hover); }
 .nav-item:active { background: var(--subtle-pressed); color: var(--ink-2); }
 /* NavigationView selection: SubtleFillColorSecondary and a 3x16 accent pill. */
-.nav-item[aria-current="page"] { background: var(--subtle-hover); }
 .nav-item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; background: var(--accent); border-radius: 2px; }
-.nav-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: #fff; background: var(--hue, var(--accent)); border-radius: var(--r-control); }
-.nav-icon svg { width: 14px; height: 14px; }
+.nav-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--ink-2); border-radius: var(--r-control); }
+.nav-icon svg { width: 20px; height: 20px; }
+.nav-item[aria-current="page"] .nav-icon { color: var(--ink); }
+.nav-item[aria-current="page"] { background: color-mix(in srgb, var(--accent) 14%, var(--subtle-hover)); font-weight: 600; }
 .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--divider); }
 .nav-quit { color: var(--ink-2); }
 .nav-quit .nav-icon { color: var(--ink-2); background: var(--subtle-hover); box-shadow: none; }
@@ -462,13 +462,19 @@
 .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-bottom: 28px; }
 .quick-tile { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 14px; color: var(--ink); font: inherit; text-align: left; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); box-shadow: var(--card-shadow); cursor: pointer; transition: background var(--dur-1) var(--ease); }
 .quick-tile:hover { background: var(--card-hover); }
-.quick-tile:active { transform: scale(0.99); }
-.quick-icon { flex: none; width: 32px; height: 32px; color: #fff; background: var(--hue); border-radius: var(--r-control); }
+.quick-tile:active { background: var(--subtle-pressed); }
+.quick-icon { flex: none; width: 32px; height: 32px; color: color-mix(in srgb, var(--hue) 55%, var(--ink)); background: color-mix(in srgb, var(--hue) 12%, transparent); border-radius: var(--r-card); }
 .quick-icon svg { width: 18px; height: 18px; }
 .quick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .quick-label { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
 .quick-value { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quick-chev { color: var(--ink-3); }
+.quick-chev { color: var(--ink-2); transition: translate var(--dur-2) var(--ease); }
+.quick-tile:hover .quick-chev { translate: 2px 0; }
+.quick-tile:active .quick-chev { translate: 0; }
+.page-home .ui-page-head { flex-wrap: wrap; align-items: center; }
+.page-home .home-actions { flex-wrap: wrap; }
+.home-hero .home-hero-bar { justify-content: center; padding: 10px 16px; }
+.home-hero .home-stats { gap: 24px; }
 .whats-new { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; }
 .whats-new-badge { padding: 4px 10px; color: var(--accent-contrast); font-weight: 600; font-size: calc(12px * var(--os-text-scale, 1)); background: var(--accent); border-radius: 999px; }
 .whats-new-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }
@@ -565,7 +571,7 @@
 .modal-body { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 16px; -webkit-user-select: text; user-select: text; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 20px 24px; background: var(--card); border-top: 1px solid var(--divider); }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes modal-in { from { opacity: 0; transform: scale(1.04); } }
+@keyframes modal-in { from { opacity: 0; transform: scale(1.025); } }
 .release-meta { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
 .release-headline { margin: 0 0 16px; font-size: calc(16px * var(--os-text-scale, 1)); line-height: calc(22px * var(--os-text-scale, 1)); font-weight: 600; }
 .release-section h3 { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: calc(14px * var(--os-text-scale, 1)); font-weight: 600; }
@@ -1247,8 +1253,8 @@
 .catalog-card, .plugin-card, .widgets-on-dock-item { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .live-preview-scene.stage .live-preview-caption { backdrop-filter: none; background: rgba(0, 0, 0, 0.42); }
 /* WinUI page entrance: the new section rises 28px into place and fades in. */
-.page-enter { animation: page-enter .3s cubic-bezier(0, 0, 0, 1) both; }
-@keyframes page-enter { from { opacity: 0; transform: translateY(28px); } }
+.page-enter { animation: page-enter var(--dur-4) var(--ease-out) both; }
+@keyframes page-enter { from { opacity: 0; transform: translateY(14px); } }
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
 
 /* ── InfoBar (WinUI) ── tinted strip, filled severity badge, message, action. */
@@ -1265,9 +1271,9 @@
 .info-bar-body { flex: 1 1 220px; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 8px; }
 .info-bar-title { font-weight: 600; }
 .info-bar-action { display: flex; gap: 8px; }
-.info-bar-close { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0; color: var(--ink-2); background: transparent; border: 0; border-radius: var(--r-control, 4px); cursor: pointer; }
+.info-bar-close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -6px -6px 0; padding: 0; color: var(--ink-2); background: transparent; border: 0; border-radius: var(--r-control, 4px); cursor: pointer; }
 .info-bar-close:hover { background: var(--hover); }
-.info-bar-close svg { width: 14px; height: 14px; }
+.info-bar-close svg { width: 16px; height: 16px; }
 :root[data-high-contrast] .info-bar { background: Canvas; border-color: CanvasText; }
 :root[data-high-contrast] .info-bar-badge { color: Canvas; background: CanvasText; }
 
@@ -1434,13 +1440,14 @@
 .widgets-on-dock-item .on-dock-name:only-of-type, .widgets-on-dock-item:not(:has(.on-dock-group)) .on-dock-name { grid-row: 1 / 3; align-self: center; }
 .widgets-empty { display: grid; justify-items: start; gap: 8px; }
 .widget-add-dialog { width: min(980px, 100%); height: min(780px, 100%); max-height: min(780px, 100%); }
-.widget-add-dialog .modal-body { padding: 20px 24px 16px; overflow: auto; }
-.widget-add-dialog .widgets-explore-head { position: sticky; top: -20px; z-index: 1; padding-top: 4px; background: var(--layer-strong, var(--bg)); }
+.widget-add-dialog .modal-body { padding: 0 24px 16px; overflow: auto; }
+.widget-add-dialog .widgets-explore-head .search-field { width: 100%; }
+.widget-add-dialog .widgets-explore-head { position: sticky; top: 0; z-index: 1; padding-top: 4px; background: var(--layer-strong, var(--bg)); }
 /* Like a WinUI ContentDialog: an opaque surface, so a scrolled gallery or the
    page behind never shows through its header. */
 .widget-add-dialog, .library-add-dialog { background: var(--card); }
 .widget-add-dialog .widgets-explore-head, .widget-add-dialog .widget-pivot { background: var(--card); }
-.widget-add-dialog .widget-pivot { position: sticky; top: 34px; z-index: 1; }
+.widget-add-dialog .widget-pivot { position: sticky; top: 36px; z-index: 1; }
 
 /* Group editor hero — Windows 11 folder style */
 .group-hero { position: relative; display: flex; align-items: center; gap: 16px; padding: 20px 16px 16px; }
@@ -1457,3 +1464,31 @@
 .group-hero-look { position: absolute; z-index: 20; top: calc(100% - 8px); left: 16px; min-width: 280px; padding: 12px; display: grid; gap: 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--divider); box-shadow: 0 8px 24px rgb(0 0 0 / .22); }
 @media (max-width: 560px) { .group-hero { flex-wrap: wrap; } .group-hero-actions { width: 100%; justify-content: flex-end; } }
 .preset-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.home-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background-image: linear-gradient(105deg, #da914622, transparent 65%);
+}
+.home-guide .guide-copy { flex: 1 1 190px; line-height: 1.45; }
+/* Dismiss and next are quiet actions, separate from the primary command. */
+:is(.modal-head, .home-guide, .setup-head) .icon-button {
+  flex: none;
+  min-height: 32px;
+  padding: 0;
+  color: var(--ink);
+  border-color: transparent;
+  background: transparent;
+}
+:is(.modal-head, .home-guide, .setup-head) .icon-button:hover { background: var(--subtle-hover); }
+:is(.modal-head, .home-guide, .setup-head) .icon-button:active { background: var(--subtle-pressed); color: var(--ink-2); }
+:is(.modal-head, .home-guide, .setup-head) .icon-button svg { transition: scale var(--dur-1) var(--ease); }
+:is(.modal-head, .home-guide, .setup-head) .icon-button:active svg { scale: .9; }
+@media (prefers-reduced-motion: reduce) {
+  .quick-tile:hover .quick-chev { translate: none; }
+  :is(.modal-head, .home-guide, .setup-head) .icon-button:active svg { scale: none; }
+}

@@ -603,6 +603,7 @@ export function openAddPanel(anchorEl = dockEl, tab = "apps") {
   stackEl.setAttribute("aria-label", t("add.title"));
   const place = () => placeStackNear(anchorEl?.isConnected ? anchorEl : dockEl);
   const panel = buildAddPanel(stackEl, {
+    dock: dockEl,
     t,
     tab,
     pinned: () => flattenPinned(S.cfg.pinned),
@@ -697,6 +698,8 @@ let stackCloseTimer = null;
 let stackDispose = null;
 export function closeStack() {
   if (!S.stackOpen) return;
+  const restoreFocus = S.stackItemId && stackEl.contains(document.activeElement);
+  const opener = restoreFocus && dockEl.querySelector(`.tile[data-id="${CSS.escape(S.stackItemId)}"]`);
   S.stackOpen = false;
   clearTimeout(S.clipSearchTimer);
   S.clipSearchTimer = null;
@@ -708,6 +711,7 @@ export function closeStack() {
   document.body.classList.remove("stack-open");
   stackEl.classList.remove("open", "just-opened", "add-mode", "launcher-mode", "group-stack", "clipboard-stack");
   delete stackEl.dataset.id;
+  if (opener) opener.focus({ preventScroll: true });
   reportDockMaterial(); // its blur goes with it, before the window shrinks
   cacheWidgetEls();
   syncPolls({ repaint: false });

@@ -227,7 +227,12 @@ function paintDevices(list) {
 }
 const pollDevices = singleFlight(async () => {
   let list = [];
-  try { list = (await deviceReading.refresh()) || []; } catch (_) { list = []; }
+  try { list = await deviceReading.refresh(); } catch (_) { list = null; }
+  // An unavailable reading is not a disconnect.
+  if (!Array.isArray(list)) {
+    if (knownDevices === null) paintDevices([]);
+    return;
+  }
   paintDevices(list); syncRotation(); warnLowDevices(list); announceDeviceChanges(list);
 });
 

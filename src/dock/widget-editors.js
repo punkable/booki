@@ -14,7 +14,7 @@ import { setPreviewSubText } from "./widget-view.js";
 import { S } from "./state.js";
 import { findPinnedById, widgetLabel, findWidgetPin } from "./helpers.js";
 import { dockEl, liveDockRect } from "./dom.js";
-import { notesOf, activeNote, noteTitle, draftKey, withNoteText, withNewNote, withoutNote } from "../notes-model.js";
+import { MAX_NOTES, notesOf, activeNote, noteTitle, draftKey, withNoteText, withNewNote, withoutNote } from "../notes-model.js";
 import { scheduleHitReport } from "./hit-regions.js";
 import { reframe, applyFrame } from "./frame.js";
 import { eachWidget, tickProductivity, cacheWidgetEls, syncPolls } from "./live-widgets.js";
@@ -262,6 +262,9 @@ export async function editNote(item) {
   };
   function drawStrip() {
     const list = notesOf(styleNow());
+    add.disabled = list.length >= MAX_NOTES;
+    add.title = add.disabled ? t("notes.full").replace("{n}", String(MAX_NOTES)) : t("notes.new");
+    add.setAttribute("aria-label", add.title);
     strip.hidden = list.length < 2;
     strip.replaceChildren(...list.map((note) => {
       const chip = document.createElement("button"); chip.type = "button"; chip.className = "note-chip"; chip.setAttribute("role", "tab");
@@ -272,9 +275,15 @@ export async function editNote(item) {
     }));
   }
   add.addEventListener("click", async () => {
-    if (!recoveryPending && !(await saver.flush())) return;
-    const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    if (await commitStyle(withNewNote(styleNow(), id))) open(id);
+    if (add.disabled) return;
+    add.disabled = true;
+    try {
+      if (!recoveryPending && !(await saver.flush())) return;
+      const style = styleNow();
+      if (notesOf(style).length >= MAX_NOTES) return;
+      const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      if (await commitStyle(withNewNote(style, id))) await open(id);
+    } finally { drawStrip(); }
   });
   // Deleting asks for a second click within three seconds.
   let armed = 0;

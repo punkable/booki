@@ -88,8 +88,8 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
         let mut since = std::time::Instant::now();
         loop {
             std::thread::sleep(std::time::Duration::from_millis(350));
-            let cfg = config::load();
-            if cfg.monitor != FOLLOW_POINTER {
+            if config::selected_monitor() != FOLLOW_POINTER {
+                candidate.clear();
                 continue;
             }
             let Some(dock) = app.get_webview_window("dock") else {
@@ -108,6 +108,11 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
                 continue;
             }
             if since.elapsed() < std::time::Duration::from_millis(900) {
+                continue;
+            }
+            let cfg = config::load();
+            if cfg.monitor != FOLLOW_POINTER {
+                candidate.clear();
                 continue;
             }
             *FOLLOWED.lock().unwrap() = candidate.clone();

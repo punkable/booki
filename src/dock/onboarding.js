@@ -1,9 +1,8 @@
 /* First-run tips and the changelog after an update. */
 
 import { dock as dockApi } from "../api.js";
-import { emo } from "../emoji.js";
 import { t } from "../i18n.js";
-import { icon } from "../icons.js";
+import { openAddPanel } from "./stack.js";
 import { S } from "./state.js";
 import { reframe } from "./frame.js";
 import { setHidden, scheduleHide } from "./autohide.js";
@@ -53,63 +52,44 @@ export async function checkChangelog() {
   } catch (_) {}
 }
 
-// First-run tips: three small coach bubbles, shown once ever.
+// One optional first action. The real gallery handles clicks and drags.
 export async function maybeOnboard() {
   if (S.cfg.onboarded) return;
   await seedFirstDock();
-  const steps = [
-    { emoji: emo("pointer", 22), text: t("ob.step1") },
-    { emoji: emo("card", 22), text: t("ob.step2") },
-    { emoji: emo("beaver", 22), text: t("ob.step3") },
-  ];
-  let i = 0;
-  S.pinnedReveal = true; // keep the dock open during the tour
-  setHidden(false); // the tips are useless if the dock booted tucked away
+  S.pinnedReveal = true;
+  setHidden(false);
   const pop = document.createElement("div");
   pop.className = "coach";
   pop.setAttribute("role", "dialog");
-  placePop(pop);
-  let btn = null;
-  // Escape ends the tour the same way the last button does.
-  pop.addEventListener("keydown", (e) => { if (e.key === "Escape" && btn) { i = steps.length - 1; btn.click(); } });
-  const showStep = () => {
-    const last = i === steps.length - 1;
-    // WinUI TeachingTip: content, then a footer with progress and the action,
-    // a close button in the corner and a tail pointing at the bar.
-    pop.innerHTML =
-      `<span class="coach-emoji">${steps[i].emoji}</span>` +
-      `<span class="coach-text">${steps[i].text}</span>` +
-      `<span class="coach-foot"><span class="coach-dots" aria-hidden="true">${steps.map((_, k) => `<i${k === i ? ' class="on"' : ""}></i>`).join("")}</span></span>`;
-    pop.setAttribute("aria-label", `${i + 1} / ${steps.length}`);
-    const close = document.createElement("button");
-    close.className = "coach-close";
-    close.setAttribute("aria-label", t("ob.done"));
-    close.innerHTML = icon("x");
-    close.addEventListener("click", () => { i = steps.length - 1; btn.click(); });
-    pop.appendChild(close);
-    btn = document.createElement("button");
-    btn.className = "coach-btn";
-    btn.textContent = last ? t("ob.done") : t("ob.next");
-    btn.addEventListener("click", async (e) => {
-      if (last) e.currentTarget.disabled = true; // a second click must not finish twice
-      i += 1;
-      if (i < steps.length) {
-        showStep();
-      } else {
-        dismissPop(pop, () => {
-          document.body.classList.remove("pop-open");
-          reframe();
-        });
-        S.cfg.onboarded = true;
-        S.cfg.settingsIntroSeen = true;
-        await persist();
-        S.pinnedReveal = false;
-        scheduleHide();
-        checkChangelog();
-      }
+  pop.setAttribute("aria-label", t("overhaul.addWidget"));
+  pop.innerHTML = '<img src="/brand/svg/isotype.svg" width="40" height="40" alt="">' +
+    '<span class="coach-text"></span><span class="coach-foot"><button type="button" class="coach-skip"></button>' +
+    '<button type="button" class="coach-btn"></button></span>';
+  pop.querySelector(".coach-text").textContent = t("guide.first");
+  const skip = pop.querySelector(".coach-skip");
+  const add = pop.querySelector(".coach-btn");
+  skip.textContent = t("guide.skip");
+  add.textContent = t("overhaul.addWidget");
+  const finish = async (gallery) => {
+    if (add.disabled) return;
+    add.disabled = skip.disabled = true;
+    S.cfg.onboarded = true;
+    S.cfg.settingsIntroSeen = true;
+    await persist();
+    dismissPop(pop, () => {
+      document.body.classList.remove("pop-open");
+      S.pinnedReveal = false;
+      reframe();
+      if (gallery) openAddPanel(undefined, "widgets");
+      else scheduleHide();
+      checkChangelog();
     });
-    pop.querySelector(".coach-foot").appendChild(btn);
-    btn.focus();
   };
-  showStep();
+  pop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); finish(false); }
+  });
+  skip.addEventListener("click", () => finish(false));
+  add.addEventListener("click", () => finish(true));
+  placePop(pop);
+  add.focus();
 }
