@@ -135,6 +135,10 @@ pub fn capabilities() -> Capabilities {
 
 /// Mica is applied only to the Settings HWND; floating dock geometry stays independent.
 pub fn settings_backdrop(hwnd: isize, enabled: bool, dark: bool) -> bool {
+    system_backdrop(hwnd, enabled, dark, false)
+}
+
+pub fn system_backdrop(hwnd: isize, enabled: bool, dark: bool, acrylic: bool) -> bool {
     unsafe {
         let value = BOOL::from(dark);
         let _ = DwmSetWindowAttribute(
@@ -146,7 +150,9 @@ pub fn settings_backdrop(hwnd: isize, enabled: bool, dark: bool) -> bool {
     }
     let caps = capabilities();
     let allowed = enabled && caps.system_backdrop && caps.transparency;
-    let value = if allowed {
+    let value = if allowed && acrylic {
+        windows::Win32::Graphics::Dwm::DWMSBT_TRANSIENTWINDOW
+    } else if allowed {
         DWMSBT_MAINWINDOW
     } else {
         DWMSBT_NONE

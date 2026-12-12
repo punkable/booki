@@ -56,14 +56,18 @@ export function effectiveSurface(cfg) {
   return transparencyReduced(cfg) ? "solid" : resolveSurfaceStyle(cfg);
 }
 
-/** Every style but solid sits on Windows' blur. */
+export function glassEffect(cfg) {
+  return effectiveSurface(cfg) === "glass" && ["mica", "acrylic", "translucent"].includes(cfg?.glassEffect)
+    ? cfg.glassEffect : "glass";
+}
+
 export function translucent(cfg) {
   return effectiveSurface(cfg) !== "solid";
 }
 
 /** Only the translucent styles ask Windows for a native blur. */
 export function nativeBlurWanted(cfg) {
-  return cfg?.nativeMaterial !== false && translucent(cfg);
+  return cfg?.nativeMaterial !== false && translucent(cfg) && glassEffect(cfg) !== "translucent";
 }
 
 /** Fill opacity over the blur. Glass follows the opacity slider, the
@@ -77,7 +81,8 @@ export function surfaceAlpha(cfg) {
   // over any wallpaper (the system flyouts sit around 0.6-0.8), and at the
   // default strength still thinner than the taskbar style.
   const strength = Math.max(0, Math.min(100, Number(cfg?.materialStrength ?? 60))) / 100;
-  return Math.round((0.42 + strength * 0.4) * 100) / 100;
+  const [base, range] = { mica: [0.30, 0.4], acrylic: [0.38, 0.38], translucent: [0.50, 0.4], glass: [0.42, 0.4] }[glassEffect(cfg)];
+  return Math.round((base + strength * range) * 100) / 100;
 }
 
 /** Menus and flyouts carry text, so they never get thinner than this. */
@@ -142,6 +147,7 @@ export function applySurfaceVars(cfg, roots = [document.documentElement, documen
     }
   }
   const body = document.body;
+  body.dataset.effect = glassEffect(cfg);
   body.classList.toggle("surface-glass", style !== "solid");
   body.classList.toggle("surface-solid", style === "solid");
   for (const s of SURFACE_STYLES) body.classList.toggle(`look-${s}`, s === style);

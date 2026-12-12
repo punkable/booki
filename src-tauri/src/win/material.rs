@@ -70,6 +70,7 @@ struct Piece {
     /// Screen rect and four radii in physical px, to skip moves that change nothing.
     placed: Option<(i32, i32, i32, i32, [i32; 4])>,
     blurred: bool,
+    system: Option<(bool, bool)>,
     /// Drawn by the composition backdrop (Windows 11) rather than blur-behind.
     composed: bool,
 }
@@ -336,14 +337,15 @@ fn hide(piece: &mut Piece) {
 
 /// A material window: the rounded acrylic backdrop where Windows offers it,
 /// blur-behind otherwise.
-fn new_piece() -> Option<Piece> {
-    if composition_available() {
+fn new_piece(system: bool) -> Option<Piece> {
+    if !system && composition_available() {
         if let Some(hwnd) = create_window(true) {
             if attach_backdrop(hwnd) {
                 return Some(Piece {
                     hwnd: hwnd.0 as isize,
                     placed: None,
                     blurred: false,
+                    system: None,
                     composed: true,
                 });
             }
@@ -358,6 +360,7 @@ fn new_piece() -> Option<Piece> {
         hwnd: hwnd.0 as isize,
         placed: None,
         blurred: false,
+        system: None,
         composed: false,
     })
 }
@@ -370,9 +373,26 @@ pub fn apply(
     key: &str,
     shapes: &[crate::surface_geometry::MaterialShape],
     dpr: f64,
+    effect: &str,
+    dark: bool,
 ) -> bool {
+    // A composition target cannot be repurposed as a system frame.
+    // Reuse at most two bounded pools per owner across mode switches.
+    let system = matches!(effect, "mica" | "acrylic");
+    let system_key = format!("{key}:system");
+    let (active, inactive) = if system {
+        (system_key.as_str(), key)
+    } else {
+        (key, system_key.as_str())
+    };
     let mut map = surfaces().lock().unwrap();
-    let surface = map.entry(key.to_string()).or_insert_with(|| Surface {
+    if let Some(old) = map.get_mut(inactive) {
+        old.pieces
+            .iter_mut()
+            .filter(|p| p.placed.is_some())
+            .for_each(hide);
+    }
+    let surface = map.entry(active.to_string()).or_insert_with(|| Surface {
         owner_at: None,
         owner,
         pieces: Vec::new(),
@@ -388,7 +408,7 @@ pub fn apply(
     }
     let shapes = &shapes[..shapes.len().min(MAX_PIECES)];
     while surface.pieces.len() < shapes.len() {
-        let Some(piece) = new_piece() else {
+        let Some(piece) = new_piece(system) else {
             surface.pieces.iter_mut().for_each(hide);
             return false;
         };
@@ -409,7 +429,7 @@ pub fn apply(
         };
         let (x, y, w, h) = (x + il, y + it, w - il - ir, h - it - ib);
         if w <= 0 || h <= 0 {
-            // Too small to hold a blur once inset: leave this piece out.
+            hide(piece);
             continue;
         }
         let r = [
@@ -422,6 +442,11 @@ pub fn apply(
         let rect = (origin.left + x, origin.top + y, w, h, r);
         // Color/opacity are CSS-only; do not reset the compositor effect
         // on every tint or opacity edit.
+        let frame = (dark, effect == "acrylic");
+        if system && piece.system != Some(frame) {
+            piece.blurred = super::platform::system_backdrop(piece.hwnd, true, dark, frame.1);
+            piece.system = Some(frame);
+        }
         if !piece.blurred && !piece.composed {
             if !apply_blur(hwnd) {
                 surface.pieces.iter_mut().for_each(hide);

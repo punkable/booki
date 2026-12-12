@@ -26,8 +26,10 @@ export function DockPage({ cfg, set }) {
   const style = resolveSurfaceStyle(cfg);
   const seeThrough = translucent(cfg);
   const [strength, setStrength] = useState(null);
-  useEffect(() => { setStrength(null); }, [style, seeThrough, cfg.materialStrength]);
-  const preview = strength == null ? cfg : { ...cfg, materialStrength: strength };
+  const [effect, setEffect] = useState(null);
+  const resetFinish = () => { setStrength(null); setEffect(null); };
+  useEffect(resetFinish, [style, seeThrough, cfg.materialStrength, cfg.glassEffect]);
+  const preview = { ...cfg, materialStrength: strength ?? cfg.materialStrength ?? 60, glassEffect: effect ?? (cfg.glassEffect || "glass") };
 
   return <>
     <PageHeader title={t("tab.dock")}>{t("dock.pageHint")}</PageHeader>
@@ -79,13 +81,16 @@ export function DockPage({ cfg, set }) {
       </Row>
       <Toggle label={t("be.notchPresence")} hint={t("be.notchPresenceHint")} checked={cfg.notchVisibility !== "always"}
         onChange={(v) => set({ notchVisibility: v ? "auto" : "always" })} />
-      {cfg.notchVisibility !== "always" && ["hideVideo", "hideMaximized"].map((key) =>
+      {cfg.notchVisibility !== "always" && ["hideVideo", "hideMaximized", "predict"].map((key) =>
         <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
           onChange={(v) => set({ notchLive: { ...cfg.notchLive, [key]: v } })} />)}
     </SettingsSection>}
 
     <SettingsSection icon="shield" title={t("beh.exceptions")}>
       <Toggle label={t("be.hideInFullscreen")} hint={t("be.hideInFullscreenHint")} checked={cfg.hideInFullscreen !== false} onChange={(v) => set({ hideInFullscreen: v })} />
+      {cfg.hideInFullscreen !== false && ["criticalPower", "urgentAgents"].map(key =>
+        <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
+          onChange={value => set({ notchLive: { ...cfg.notchLive, [key]: value } })} />)}
       <AppExceptions apps={cfg.hideForApps || []} onChange={(list) => set({ hideForApps: list })} />
     </SettingsSection>
 
@@ -115,14 +120,16 @@ export function DockPage({ cfg, set }) {
           options={["system", "light", "dark", "auto"].map((value) => ({ value, label: t(`theme.${value}`) }))} />
       </Row>
       <Row label={t("finish.title")} stack><FinishPicker cfg={cfg} set={(patch) => set(patch, afterSurface)} /></Row>
-      {style === "glass" && seeThrough && <Row label={t("dock.intensity")} hint={t("dock.intensityHint")}>
+      {style === "glass" && seeThrough && <Row label={t("dock.intensity")} hint={t("material.hint")}>
         <div className="strength-preview">
+          <Select label={t("material.mode")} value={preview.glassEffect} onChange={setEffect}
+            options={["glass", "mica", "acrylic", "translucent"].map(value => ({ value, label: { glass: "Glass", mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[value] }))} />
           <Slider value={strength ?? cfg.materialStrength ?? 60} min={0} max={100} step={1} fmt={(v) => `${v}%`} onChange={setStrength} />
-          {strength != null && strength !== (cfg.materialStrength ?? 60) && <div className="preset-buttons">
-            <button type="button" className="button" onClick={() => setStrength(null)}>{t("clip.cancel")}</button>
+          {(preview.materialStrength !== (cfg.materialStrength ?? 60) || preview.glassEffect !== (cfg.glassEffect || "glass")) && <div className="preset-buttons">
+            <button type="button" className="button" onClick={resetFinish}>{t("clip.cancel")}</button>
             <button type="button" className="button button-accent" onClick={() => {
-              set({ materialStrength: strength }, afterSurface);
-              setStrength(null);
+              set({ materialStrength: preview.materialStrength, glassEffect: preview.glassEffect }, afterSurface);
+              resetFinish();
             }}>{t("prof.apply")}</button>
           </div>}
         </div>

@@ -32,7 +32,7 @@ function stabilityRelease() {
   ] };
 }
 
-export function previousReleases() { return [release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
+export function previousReleases() { return [release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
 function surfaceRelease() {
   return { version: "0.70.2", date: "2026-10-05", headline: t("surfaces.headline"), sections: [
     { icon: "sparkles", title: t("surfaces.design"), notes: [t("surfaces.unified"), t("surfaces.opacity"), t("surfaces.motion")] },
@@ -217,6 +217,13 @@ function release97() {
 }
 
 export function currentRelease() {
+  return { version: "1.2.0", date: "2026-12-12", headline: t("release120.headline"), sections: [
+    { icon: "palette", title: t("tab.appearance"), notes: [t("release120.finish")] },
+    { icon: "widgets", title: t("tab.widgets"), notes: [t("release120.sessions")] },
+    { icon: "notch", title: t("notch.section"), notes: [t("release120.notch")] },
+  ] };
+}
+function release110() {
   return { version: "1.1.0", date: "2026-12-12", headline: t("release110.headline"), sections: [
     { icon: "settings", title: t("overhaul.home"), notes: [t("release110.home"), t("release110.dock")] },
     { icon: "performance", title: t("notch.section"), notes: [t("release110.notch")] },

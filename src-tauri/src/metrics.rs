@@ -146,6 +146,27 @@ pub(crate) fn collect_system_stats() -> SystemStats {
     };
     let gb = 1024 * 1024 * 1024;
 
+    let (battery, charging) = battery_status();
+
+    SystemStats {
+        cpu,
+        mem,
+        mem_used_mb: used / 1024 / 1024,
+        mem_total_mb: total / 1024 / 1024,
+        net_down_kbps: (down as f64 / secs / 1024.0) as u64,
+        net_up_kbps: (up as f64 / secs / 1024.0) as u64,
+        disk,
+        disk_used_gb: dused / gb,
+        disk_total_gb: dtotal / gb,
+        uptime_secs: sysinfo::System::uptime(),
+        battery,
+        charging,
+    }
+}
+
+/// Fullscreen alerts should not wake CPU, network and disk collectors.
+#[tauri::command]
+pub(crate) fn battery_status() -> (i32, bool) {
     // Battery (Windows only). -1 = no battery (e.g. a desktop).
     #[cfg(windows)]
     let (battery, charging) = unsafe {
@@ -163,18 +184,5 @@ pub(crate) fn collect_system_stats() -> SystemStats {
     #[cfg(not(windows))]
     let (battery, charging) = (-1i32, false);
 
-    SystemStats {
-        cpu,
-        mem,
-        mem_used_mb: used / 1024 / 1024,
-        mem_total_mb: total / 1024 / 1024,
-        net_down_kbps: (down as f64 / secs / 1024.0) as u64,
-        net_up_kbps: (up as f64 / secs / 1024.0) as u64,
-        disk,
-        disk_used_gb: dused / gb,
-        disk_total_gb: dtotal / gb,
-        uptime_secs: sysinfo::System::uptime(),
-        battery,
-        charging,
-    }
+    (battery, charging)
 }

@@ -13,7 +13,7 @@ import { AccentPicker } from "../controls.jsx";
 import { BreadcrumbHeader, Icon, PageHeader, Row, SegmentedControl, useModalControls } from "../ui.jsx";
 
 const name = (widget) => widgetDisplayName(widget, t);
-const CATEGORIES = [["all", "design.allWidgets", "grid"], ["time", "widgets.time", "clock"], ["system", "overhaul.system", "cpu"], ["media", "w.media", "music"], ["tools", "design.utilityWidgets", "sliders"]];
+const CATEGORIES = [["all", "design.allWidgets", "grid"], ["available", "gallery.available", "plus"], ["time", "widgets.time", "clock"], ["system", "overhaul.system", "cpu"], ["media", "w.media", "music"], ["tools", "design.utilityWidgets", "sliders"]];
 const glyph = (widget) => ({ __html: icon(WIDGET_GLYPHS[widget] || "sparkles") });
 
 /** Settings of one widget copy: a pivot of tabs, the live preview always in view. */
@@ -124,8 +124,8 @@ export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
   };
   const fold = (value) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const words = fold(query).trim().split(/\s+/).filter(Boolean);
-  const widgets = WIDGET_ORDER.filter((widget) => (category === "all" || WIDGET_META[widget].category === category)
-    && words.every((word) => fold(`${name(widget)} ${t(WIDGET_META[widget].desc)}`).includes(word)));
+  const widgets = WIDGET_ORDER.filter((widget) => (category === "all" || (category === "available" && !widgetRefs(cfg.pinned, widget).length) || WIDGET_META[widget].category === category)
+    && words.every((word) => fold(`${name(widget)} ${t(WIDGET_META[widget].desc)} ${widget === "ai" ? "ChatGPT Claude Codex OpenCode Hermes Cursor " + t("sessions.activity") : widget === "devices" ? "USB Bluetooth" : ""}`).includes(word)));
   const instances = selected ? pinnedWidgetInstances(cfg.pinned, selected.widget) : [];
   // Windows Settings: a chosen widget opens as its own page, full width,
   // with "Widgets › name" to go back. Nothing is squeezed into a side column.
@@ -169,6 +169,10 @@ export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
         <div className="widget-pivot" role="group" aria-label={t("tab.widgets")}>
           {CATEGORIES.map(([value, key, glyphName]) => <button key={value} type="button" className="pivot-item" aria-pressed={category === value} onClick={() => setCategory(value)}><Icon name={glyphName} />{t(key)}</button>)}
         </div>
+        {(query || category !== "all") && <div className="gallery-result">
+          <span role="status">{t("tab.widgets")} · {widgets.length}</span>
+          <button className="button" type="button" onClick={() => { setQuery(""); setCategory("all"); }}>{t("gallery.resetFilters")}</button>
+        </div>}
         <div className="catalog-grid">
           {widgets.map((widget) => {
             const refs = widgetRefs(cfg.pinned, widget);

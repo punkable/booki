@@ -1,6 +1,6 @@
 /* Auto-hide: when the bar tucks into the notch and when it comes back. */
 
-import { dock as dockApi } from "../api.js";
+import { dock as dockApi, invoke } from "../api.js";
 import { decideVisible, wantsHidden } from "./visibility-policy.js";
 import { t } from "../i18n.js";
 import { S } from "./state.js";
@@ -21,11 +21,6 @@ let occRevealTimer = null; // debounce for the smart-mode auto-reveal
 let hiddenBeforeFullscreen = false;
 const SMART_REVEAL_DELAY = 1100;
 
-// Fullscreen game/movie/presentation → get completely out of the way: flash a
-// brief toast, then hide BOTH the bar and the notch. Restore when it ends.
-const FS_TOAST_HOLD_MS = 1500;
-const FS_TOAST_FADE_MS = 260;
-
 function hideInFullscreenEnabled() {
   return S.cfg.hideInFullscreen !== false;
 }
@@ -39,40 +34,55 @@ function clearFsTimers() {
   S.hideTimer = null;
 }
 
+let alertUntil = 0;
+let powerTimer;
+let powerEpoch = 0;
+let low = false;
+
+export function fullscreenAlert(kind, message) {
+  if (!S.fullscreen || S.cfg.notchLive?.[kind] === false || S.captureActive) return;
+  if (kind !== "criticalPower" && Date.now() < alertUntil) return;
+  alertUntil = Date.now() + 3000;
+  clearTimeout(blackoutTimer);
+  dockApi.notchToast(message, "").catch(() => {});
+  blackoutTimer = setTimeout(() => {
+    if (S.fullscreen) dockApi.hideAll().catch(() => {});
+  }, 3000);
+}
+
+async function checkPower(epoch) {
+  if (epoch !== powerEpoch || !S.fullscreen) return;
+  try {
+    const [percent, charging] = await invoke("battery_status");
+    if (epoch !== powerEpoch || !S.fullscreen) return;
+    const critical = !charging && Number.isFinite(percent) && percent >= 0 && percent <= 10;
+    if (critical && !low) fullscreenAlert("criticalPower", t("notch.batteryLow"));
+    low = critical;
+  } catch (_) { /* retry a transient reading */ }
+  if (epoch === powerEpoch && S.fullscreen) powerTimer = setTimeout(() => checkPower(epoch), 60000);
+}
+
 export function onFullscreenSignal(value) {
   if (value && S.cfg.captureVisible && S.captureActive) return;
+  if (!!value === !!S.fullscreen) return;
   clearFsTimers();
   if (value) {
-    // Already blacked out — ignore repeat signals.
-    if (S.fullscreen) return;
     // Opt-out: stay visible. Do NOT set `fullscreen` or pinOpen/tryTuck break.
     if (!hideInFullscreenEnabled()) return;
     S.fullscreen = true;
+    low = false;
     hiddenBeforeFullscreen = S.hiddenState;
     S.pinnedReveal = false;
     S.hiddenState = true;
     stopPolls(); // fullscreen game/movie → go fully idle
     document.body.classList.add("tucked");
-    // Already tucked into the notch → skip the toast chip; blackout quietly.
-    if (hiddenBeforeFullscreen) {
-      blackoutTimer = setTimeout(() => {
-        if (S.fullscreen) dockApi.hideAll();
-      }, 320);
-      return;
-    }
-    // Calm two-line status on the notch, then fade into full blackout.
-    dockApi.notchToast(t("fs.hiddenTitle"), t("fs.hiddenSub"));
-    blackoutTimer = setTimeout(() => {
-      if (!S.fullscreen) return;
-      dockApi.notchToastDismiss().catch(() => {});
-      blackoutTimer = setTimeout(() => {
-        if (S.fullscreen) dockApi.hideAll();
-      }, FS_TOAST_FADE_MS);
-    }, FS_TOAST_HOLD_MS);
+    dockApi.hideAll().catch(() => {});
+    if (S.cfg.notchLive?.criticalPower !== false) void checkPower(++powerEpoch);
   } else {
-    // Never entered a blackout (hide was off) — nothing to restore.
-    if (!S.fullscreen) return;
     S.fullscreen = false;
+    powerEpoch++;
+    clearTimeout(powerTimer);
+    alertUntil = 0;
     const wasTucked = hiddenBeforeFullscreen;
     hiddenBeforeFullscreen = false;
     document.body.classList.remove("tucked");

@@ -230,7 +230,7 @@ fn show_toast_frame(
             let _ = notch.set_position(PhysicalPosition::new(x, y));
         }
         let _ = notch.show();
-        let _ = notch.set_ignore_cursor_events(false);
+        let _ = notch.set_ignore_cursor_events(FULLSCREEN_BLACKOUT.load(Ordering::Relaxed));
         crate::CURSOR_RESYNC.store(true, Ordering::Release);
         let _ = app.emit(
             "booki://notch-toast",

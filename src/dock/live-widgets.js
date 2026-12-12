@@ -185,9 +185,14 @@ function syncRotation() {
   rotationTimer = setInterval(() => {
     if (S.hiddenState || S.displayOff) return;
     // Hold still while the pointer rests on the card, so it can be read.
-    if (document.querySelector('.tile.widget[data-widget="devices"]:hover, .tile.widget[data-widget="ai"]:hover')) return;
-    deviceTurn++; aiTurn++;
-    paintDevices(deviceReading.last || []); paintAi(aiReading.last || []);
+    if (deviceReading.last?.length > 1 && !document.querySelector('.tile.widget[data-widget="devices"]:is(:hover,:focus-within)')) {
+      deviceTurn++;
+      paintDevices(deviceReading.last);
+    }
+    if (aiReading.last?.length > 1 && !document.querySelector('.tile.widget[data-widget="ai"]:is(:hover,:focus-within)')) {
+      aiTurn++;
+      paintAi(aiReading.last);
+    }
   }, 6000);
 }
 function paintDevices(list) {
@@ -291,16 +296,37 @@ function aiHintLines(p) {
 // rotating repaints the cached reading, it never reads the logs again.
 let aiTurn = 0;
 const aiStages = new Map();
-onAgentActivity(({ provider, state }) => {
+let stageRevision = 0;
+function updateStage({ provider, state }) {
   if (["working", "waiting", "error"].includes(state)) aiStages.set(provider, state);
   else aiStages.delete(provider);
+}
+onAgentActivity(event => {
+  stageRevision++;
+  updateStage(event);
   aiTurn = 0;
-  if (aiReading.last) paintAi(aiReading.last);
-});
-const PROVIDER_ICON = { claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", cursor: "ai-cursor", opencode: "ai-opencode" };
+  paintAi(aiReading.last || []);
+}).catch(() => {});
+const PROVIDER_ICON = { "claude-app": "ai-claude-app", claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", cursor: "ai-cursor", opencode: "ai-opencode" };
 function paintAi(providers) {
   eachWidget("ai", (el) => {
     const style = findWidgetPin(el.dataset.id)?.style || {};
+    if (style.aiView === "activity" || style.aiView === "both") {
+      const active = [...aiStages].filter(([id]) => !style.provider || id === style.provider || (id === "claude-app" && style.provider === "claude"));
+      const urgent = active.filter(([, state]) => state !== "working");
+      if (active.length || style.aiView === "activity" || !providers.some(p => p.detected !== false && (!style.provider || p.id === style.provider))) {
+        const [id, state] = urgent[0] || active[0] || [];
+        const name = style.privateActivity ? "" : ({ "claude-app": "Claude", chatgpt: "ChatGPT", opencode: "OpenCode", hermes: "Hermes Agent" }[id] || (id ? id[0].toUpperCase() + id.slice(1) : t("sessions.activity")));
+        const label = state ? t(state === "waiting" ? "notch.agentPaused" : state === "error" ? "notch.agentError" : "notch.agentWorking").replace("{agent}", name) : t("sessions.idle");
+        setWidgetAvailable(el, true);
+        setCornerGlyph(el, PROVIDER_ICON[id] || "activity", "session-" + (id || "idle"));
+        setText(el, label.trim(), String(active.length));
+        el.classList.toggle("needs-attention", urgent.length > 0);
+        setTileLabel(el, label);
+        el.dataset.tone = urgent.length ? "low" : "good";
+        return;
+      }
+    }
     const quota = (provider) => !style.quotaOnly || (provider.windows || []).length > 0;
     // "Only with quota" hides the rest without removing them: one that starts
     // reporting its plan appears again by itself.
@@ -385,6 +411,19 @@ function noteUsage(providers) {
   flushUsage();
 }
 const pollAi = singleFlight(async () => {
+  const revision = stageRevision;
+  const stages = await invoke("agent_activity").catch(() => null);
+  if (revision === stageRevision && Array.isArray(stages)) {
+    aiStages.clear();
+    stages.forEach(updateStage);
+    paintAi(aiReading.last || []);
+  }
+  // Optional reset notifications also use this reading without a tile.
+  let needUsage = S.cfg?.notchAgents !== false;
+  eachWidget("ai", el => {
+    if (findWidgetPin(el.dataset.id)?.style?.aiView !== "activity") needUsage = true;
+  });
+  if (!needUsage) { paintAi([]); return; }
   let providers = [];
   try { providers = (await aiReading.fresh(300000)) || []; } catch (_) { return; }
   if (!Array.isArray(providers)) return;

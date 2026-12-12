@@ -99,7 +99,7 @@ import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
 import { updateEdgePreview, enterEdgeMove, endEdgeMove } from "./dock/edge-move.js";
 import { placeUpdatePill, checkUpdates } from "./dock/updates.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
-import "./dock/agent-notices.js";
+import { onAgentAttention } from "./dock/agent-notices.js";
 import { enableFluentSelects } from "./fluent-select.js";
 enableFluentSelects();
 import { enableFluentTooltips } from "./fluent-tooltip.js";
@@ -150,10 +150,10 @@ async function boot() {
     dockApi.onSystemChange("display-on", () => onDisplayPower(true));
     dockApi.onSystemChange("resume", () => onDisplayPower(true));
     dockApi.onSystemChange("energy-saver", (event) => onEnergySaver(!!event?.payload));
-    dockApi.onSystemChange("attention", (event) => setAttention(event?.payload));
+    dockApi.onSystemChange("attention", (event) => { setAttention(event?.payload); void onAgentAttention(event?.payload); });
     if (isTauri) {
       dockApi.powerStatus().then((s) => { if (s) { onEnergySaver(!!s.energySaver); onDisplayPower(s.displayOn !== false); } }).catch(() => {});
-      dockApi.attentionWindows().then(setAttention).catch(() => {});
+      dockApi.attentionWindows().then(handles => { setAttention(handles); void onAgentAttention(handles, true); }).catch(() => {});
     }
     onOcclusion(onOcclusionSignal);
     onDesktop(onDesktopSignal);

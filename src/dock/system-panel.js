@@ -13,6 +13,7 @@ import { addWidget } from "./pin-ops.js";
 import { buildCollectorPanel } from "./collector-panel.js";
 import { deviceReading, aiReading, statsReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
 import { refreshUpdates, refreshDevices, paintLighting, refreshConnectivity } from "./live-widgets.js";
+import { mountSessions } from "./sessions.js";
 import { notify } from "./notices.js";
 import { mediaSourcePin, openMediaSource } from "./app-widgets.js";
 
@@ -21,7 +22,9 @@ function text(tag, value, className = "") {
 }
 export function buildSystemPanel(item, { close }) {
   const panel = document.createElement("section"); panel.className = "productivity-panel system-widget-panel";
-  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", t(`w.${item.widget}`));
+  const showSessions = item.widget === "ai" && ["activity", "both"].includes(item.style?.aiView);
+  const panelTitle = showSessions ? t("sessions.title") : t(`w.${item.widget}`);
+  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", panelTitle);
   let disposed = false;
   const unsubscribe = [];
   panel.dispose = () => { disposed = true; unsubscribe.forEach((off) => off()); };
@@ -30,7 +33,7 @@ export function buildSystemPanel(item, { close }) {
   done.innerHTML = icon("x"); done.setAttribute("aria-label", t("stack.close")); done.addEventListener("click", close);
   const heading = document.createElement("div"); heading.className = "widget-panel-title";
   const headingIcon = text("span", "", "widget-panel-icon"); headingIcon.innerHTML = icon(WIDGET_GLYPHS[item.widget] || "sparkles");
-  heading.append(headingIcon, text("strong", t(`w.${item.widget}`))); head.append(heading, done); panel.append(head);
+  heading.append(headingIcon, text("strong", panelTitle)); head.append(heading, done); panel.append(head);
   const body = document.createElement("div"); body.className = "system-widget-sections"; panel.append(body);
   // Panel-wide actions live in the header as icons, beside settings and close.
   const headAction = (glyph, label, action) => {
@@ -83,7 +86,7 @@ export function buildSystemPanel(item, { close }) {
     if (box) { b.disabled = true; box.addEventListener("change", () => { b.disabled = !box.checked; }); }
     return b;
   };
-  const section = (title) => { const el = document.createElement("section"); el.className = "productivity-section"; if (title !== t(`w.${item.widget}`)) el.append(text("strong", title)); body.append(el); return el; };
+  const section = (title) => { const el = document.createElement("section"); el.className = "productivity-section"; if (title !== panelTitle) el.append(text("strong", title)); body.append(el); return el; };
   const reads = new WeakMap();
   const load = async (container, action, paint) => {
     const request = Symbol(); reads.set(container, request);
@@ -170,7 +173,14 @@ export function buildSystemPanel(item, { close }) {
       cards(battery, [{ name: t(stats.charging ? "dev.charging" : "panelFlow.onBattery"), glyph: "battery", value: `${stats.battery}%`, bars: [{ label: "", percent: stats.battery, tone: batteryTone(stats.battery, !!stats.charging) }] }]);
     });
   }
-  if (item.widget === "ai") {
+  const showUsage = item.style?.aiView !== "activity";
+  let sessions;
+  if (showSessions) {
+    sessions = mountSessions(section(t("sessions.activity")), item.style, close);
+    unsubscribe.push(sessions.dispose);
+    if (!showUsage) headAction("refresh", t("plugins.refresh"), sessions.refresh);
+  }
+  if (item.widget === "ai" && showUsage) {
     const ai = section(t("w.ai"));
     const icons = { claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", cursor: "ai-cursor", opencode: "ai-opencode" };
     const windowName = (label) => (label === "week" ? t("w.aiWeek") : label);
@@ -210,8 +220,8 @@ export function buildSystemPanel(item, { close }) {
 
     });
   }
-  if (item.widget === "ai") {
-    headAction("refresh", t("plugins.refresh"), () => aiReading.refresh());
+  if (item.widget === "ai" && showUsage) {
+    headAction("refresh", t("plugins.refresh"), () => Promise.all([aiReading.refresh(), sessions?.refresh()]));
     const guide = document.createElement("details"); guide.className = "widget-diagnostics";
     guide.append(text("summary", t("panelFlow.aiDetection")), text("p", t("panelFlow.aiSources")), text("p", t("w.aiLocal"))); body.append(guide);
   }

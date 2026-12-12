@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// In-memory copy of what is on disk.
@@ -20,7 +20,7 @@ static WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// there is exactly one place to keep in sync. The trade-off is that editing
 /// `config.json` by hand while Booki is running no longer takes effect until
 /// restart — it never really did, since the app rewrites the file constantly.
-static CACHE: RwLock<Option<Config>> = RwLock::new(None);
+static CACHE: RwLock<Option<Arc<Config>>> = RwLock::new(None);
 
 fn default_kind() -> String {
     "app".into()
@@ -268,6 +268,8 @@ pub struct Config {
     /// "glass" (a light frost) or "solid". A saved "clear" becomes glass.
     #[serde(default = "default_surface_style")]
     pub surface_style: String,
+    #[serde(default)]
+    pub glass_effect: String,
     /// Real blurred material behind the dock and notch (win/material.rs).
     /// A switch so it can be turned off if a system renders it badly.
     #[serde(default = "default_true")]
@@ -494,6 +496,7 @@ impl Default for Config {
             notch_position: default_notch_position(),
             notch_mode: default_notch_mode(),
             surface_style: default_surface_style(),
+            glass_effect: String::new(),
             native_material: true,
             always_on_top: true,
             magnify_style: default_anim(),
@@ -585,7 +588,7 @@ pub fn load() -> Config {
     // save(), which takes the write lock. Holding a guard across that would
     // deadlock.
     if let Some(cfg) = CACHE.read().ok().and_then(|g| g.clone()) {
-        return cfg;
+        return (*cfg).clone();
     }
     let Ok(_guard) = WRITE_LOCK.lock() else {
         return Config::default();
@@ -593,22 +596,28 @@ pub fn load() -> Config {
     load_locked()
 }
 
-/// Monitor polling only needs one integer. Avoid copying every pin and note.
+/// Pollers keep one immutable revision. A save swaps the Arc only after
+/// the disk write succeeds. Do not hold the read guard across load().
+pub(crate) fn snapshot() -> Arc<Config> {
+    let cached = CACHE.read().ok().and_then(|cfg| cfg.clone());
+    cached.unwrap_or_else(|| Arc::new(load()))
+}
+
+pub(crate) fn watch_agent_activity() -> bool {
+    snapshot().notch_agents
+}
+
 pub(crate) fn selected_monitor() -> i32 {
-    let cached = CACHE
-        .read()
-        .ok()
-        .and_then(|g| g.as_ref().map(|cfg| cfg.monitor));
-    cached.unwrap_or_else(|| load().monitor)
+    snapshot().monitor
 }
 
 fn load_locked() -> Config {
     if let Some(cfg) = CACHE.read().ok().and_then(|g| g.clone()) {
-        return cfg;
+        return (*cfg).clone();
     }
     let cfg = load_from_disk();
     if let Ok(mut w) = CACHE.write() {
-        *w = Some(cfg.clone());
+        *w = Some(Arc::new(cfg.clone()));
     }
     cfg
 }
@@ -793,6 +802,12 @@ fn migrate_look_v11(cfg: &mut Config) {
 
 /// Only known styles and fills reach disk, whatever an older frontend sent.
 pub fn canonical_look(cfg: &mut Config) {
+    if !matches!(
+        cfg.glass_effect.as_str(),
+        "glass" | "mica" | "acrylic" | "translucent"
+    ) {
+        cfg.glass_effect.clear();
+    }
     let style = cfg.surface_style.trim().to_ascii_lowercase();
     if style == "clear" {
         cfg.surface_style = "glass".into();
@@ -964,7 +979,7 @@ fn save_locked(config: &Config) -> Result<(), String> {
         .read()
         .ok()
         .and_then(|g| g.clone())
-        .or_else(|| read_config(&config_path()));
+        .or_else(|| read_config(&config_path()).map(Arc::new));
     to_write.revision = existing
         .as_ref()
         .map_or(1, |saved| saved.revision.saturating_add(1));
@@ -976,7 +991,7 @@ fn save_locked(config: &Config) -> Result<(), String> {
             to_write.settings_intro_seen = true;
         }
         if to_write.seen_version.is_empty() && !existing.seen_version.is_empty() {
-            to_write.seen_version = existing.seen_version;
+            to_write.seen_version.clone_from(&existing.seen_version);
         }
     }
     let text = serde_json::to_string_pretty(&to_write).map_err(|e| e.to_string())?;
@@ -998,7 +1013,7 @@ fn save_locked(config: &Config) -> Result<(), String> {
     // one-way progress flags above are restored from disk). Caching the input
     // would let the cache drift from the file.
     if let Ok(mut w) = CACHE.write() {
-        *w = Some(to_write);
+        *w = Some(Arc::new(to_write));
     }
     // Keep a redundant last-good copy so a later corruption of config.json can be
     // healed on the next load without losing the user's setup. Best-effort.
@@ -1039,9 +1054,17 @@ mod tests {
             super::invalidate_cache();
             cfg = super::load();
             assert_eq!(serde_json::to_value(&cfg.pinned).unwrap(), original);
+            let first = super::snapshot();
+            assert!(std::sync::Arc::ptr_eq(&first, &super::snapshot()));
             cfg.theme = "light".into();
+            cfg.surface_style = "glass".into();
+            cfg.glass_effect = "mica".into();
             super::save(&cfg).unwrap();
+            assert!(!std::sync::Arc::ptr_eq(&first, &super::snapshot()));
+            assert_eq!(super::snapshot().glass_effect, "mica");
+            assert!(first.glass_effect.is_empty());
             super::invalidate_cache();
+            assert_eq!(super::snapshot().glass_effect, "mica");
             assert_eq!(
                 serde_json::to_value(super::load().pinned).unwrap(),
                 original

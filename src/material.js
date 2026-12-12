@@ -8,8 +8,9 @@
  */
 import { physicalMaterialShapes, containedShape } from "./material-geometry.js";
 import { invoke, isTauri } from "./api.js";
-import { applySurfaceVars, nativeBlurWanted, resolveGlassTint, surfaceAlpha } from "./surface.js";
+import { glassEffect, applySurfaceVars, nativeBlurWanted, resolveGlassTint, surfaceAlpha } from "./surface.js";
 
+let finish = "glass", darkMode = true;
 let lastSig = "";
 let generation = 0;
 let retryAfter = 0;
@@ -129,10 +130,10 @@ function pumpMaterial() {
     retryTimer = setTimeout(pumpMaterial, retryAfter - Date.now());
     return;
   }
-  const { list, sig, revision, color } = desired;
+  const { list, sig, revision, color, effect, dark } = desired;
   lastSig = sig;
   inFlight = true;
-  invoke("set_material", { shapes: list, tint: color })
+  invoke("set_material", { shapes: list, tint: color, effect, dark })
     .then((ok) => {
       if (revision !== generation) return;
       // An empty report while enabled is a surface in motion or away for a
@@ -165,8 +166,8 @@ function pumpMaterial() {
 export function reportMaterial(shapes) {
   if (!isTauri) return;
   const list = enabled && document.visibilityState !== "hidden" ? shapes.filter(Boolean).map(containedShape).filter(Boolean) : [];
-  const sig = tint + JSON.stringify([devicePixelRatio, screenX, screenY, physicalMaterialShapes(list, devicePixelRatio)]);
-  if (desired?.sig !== sig) desired = { list, sig, revision: ++generation, color: tint };
+  const sig = finish + darkMode + tint + JSON.stringify([devicePixelRatio, screenX, screenY, physicalMaterialShapes(list, devicePixelRatio)]);
+  if (desired?.sig !== sig) desired = { list, sig, revision: ++generation, effect: finish, dark: darkMode, color: tint };
   else if (desired.revision !== generation) desired = { ...desired, revision: generation, color: tint };
   if (sig === appliedSig && !inFlight) settled(list.length);
   pumpMaterial();
@@ -200,6 +201,8 @@ export function followFrames(report, ms = 460) {
  * and theme changes. */
 export function applyMaterial(cfg) {
   applySurfaceVars(cfg);
-  setMaterialTint(materialTint(cfg));
+  finish = glassEffect(cfg);
+  darkMode = isDark();
+  setMaterialTint(materialTint(cfg, darkMode));
   setMaterialEnabled(nativeBlurWanted(cfg));
 }

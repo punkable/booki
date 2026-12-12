@@ -7,10 +7,10 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.1.0/Booki_1.1.0_x64-setup.exe"><b>Download for Windows v1.1.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.1.0/Booki_1.1.0_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.1.0/Booki_1.1.0_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.1.0.md">What's new v1.1.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v1.2.0/Booki_1.2.0_x64-setup.exe"><b>Download for Windows v1.2.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.2.0/Booki_1.2.0_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.2.0/Booki_1.2.0_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v1.2.0.md">What's new v1.2.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -31,16 +31,15 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 <p align="center"><img src="docs/presentation/hero-real-en.jpg" width="1000" alt="Booki on a Windows desktop: the dock with a browser and music player shown as live cards and an open group with clock, battery, devices, system, focus and weather widgets" /></p>
 
 <!-- booki:news:start -->
-## What's new in 1.1.0
+## What's new in 1.2.0
 
-Pin from the gallery and choose when the notch steps aside.
+A more personal dock and a quieter notch
 
-- Home puts quick settings and optional tips first. Preview glass opacity before applying it.
-- Drag a widget from the dock gallery or click to pin it. Drop a pin on the removal target to unpin it.
-- Choose separate rules for video playback and maximized windows. Hover previews are optional.
-- All 50 notes are kept when a widget fills up. A failed device reading no longer triggers a disconnect alert.
+- Preview Glass, Mica, Acrylic or Translucent and set the opacity before applying.
+- Choose Activity, Usage or Both in the AI widget. Switch to a window from Activity.
+- Control approach detection and urgent alerts in full screen.
 
-[Full release notes](docs/releases/v1.1.0.md)
+[Full release notes](docs/releases/v1.2.0.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -74,7 +73,16 @@ Drag an app onto another one to create a group. Give it a name and an icon, then
 
 <p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="Current Booki Dock settings in dark mode" /></p>
 
-Under **Dock**, choose a finish and adjust the glass opacity in the preview. Choose **Apply** to save or **Cancel** to restore the previous value. Native blur depends on Windows version, graphics support and system transparency settings.
+Under **Dock → Appearance**, select **Glass** and try a material and opacity together. **Apply** saves the pair. **Cancel** restores your previous settings. The preview simulates the tint. Windows draws the actual backdrop.
+
+| Material | What appears behind the dock |
+|---|---|
+| Glass | A rounded composition backdrop where supported, with blur as a fallback |
+| Mica | A system background based on the wallpaper and theme |
+| Acrylic | A system backdrop that blurs the windows behind the dock |
+| Translucent | Tint with no native blur |
+
+Mica and Acrylic require Windows 11 build 22621 or newer and enabled system transparency. On older builds Booki requests blur instead. Reduced transparency uses an opaque fill.
 
 </details>
 
@@ -84,11 +92,17 @@ Under **Dock**, choose a finish and adjust the glass opacity in the preview. Cho
 
 <p align="center"><img src="docs/presentation/widgets-en.jpg" width="1000" alt="Booki live widget panel and Collector session queue" /></p>
 
-The Devices widget shows reported battery levels. Pin a specific headset to keep it separate from other devices. AI usage is optional and depends on local data from supported tools.
+The Devices widget shows reported battery levels. Pin a specific headset to keep it separate from other devices. Filter the gallery to **Unpinned** or search for Bluetooth to find the card.
+
+### Switch between desktop agents
+
+Add the optional AI widget, open **Content** and choose **Activity**, **Usage** or **Both**. Activity lists recognized desktop windows, including ChatGPT, Claude, OpenCode and Hermes Agent. Select a row to return to its window. If two windows belong to the same app, Booki numbers them. A Windows attention signal can identify a specific window. A general provider status stays separate when several windows match.
+
+The picker omits window titles and conversation text. Use **Show only icons and status in Activity** for presentations. Recognition depends on the executable name. A recognized window does not imply access to usage data or agent progress. Quotas and activity depend on the local sources available for each provider.
 
 <p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The Booki notch shows Claude working, then waiting, then Codex working, then Claude done" /></p>
 
-When the dock hides, its notch can show playback, a timer, battery alerts and supported agent activity. Set separate rules for maximized windows and playing video. Move to the edge to bring it back. If a player does not publish its playback status to Windows, automatic detection can miss it.
+When the dock hides, its notch can show playback, a timer, battery alerts and supported agent activity. Set separate rules for maximized windows and playing video. Move to the edge to bring it back. Approach detection can anticipate a short movement toward the notch. In full screen, choose whether critical battery and urgent agent requests can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
 
 <details>
 <summary>See agent states and local data sources</summary>
@@ -100,7 +114,7 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.1.0, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v1.2.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:history:start -->
@@ -108,9 +122,9 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 
 | Version | What changed |
 |---|---|
+| [1.1.0](docs/releases/v1.1.0.md) | Pin from the gallery and choose when the notch steps aside. |
 | [1.0.2](docs/releases/v1.0.2.md) | Booki 1.0.2: a notch that keeps you company on any monitor and simpler settings. |
 | [1.0.1](docs/releases/v1.0.1.md) | Booki 1.0.1: polish where you spend your day. Groups that stay open, a volume mixer with real names and clearer editors. |
-| [1.0.0](docs/releases/v1.0.0.md) | Booki 1.0: your dock, finally alive. Groups that work as a widget board, apps that show what they're doing and a dynamic notch in every mode. |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

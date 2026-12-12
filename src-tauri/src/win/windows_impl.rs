@@ -523,6 +523,47 @@ pub fn set_clipboard_text(text: &str) -> bool {
 
 // ─────────────────────── Window enumeration ────────────────────────
 
+unsafe fn is_application_window(hwnd: HWND) -> bool {
+    IsWindowVisible(hwnd).as_bool()
+        && GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 == 0
+        && GetWindow(hwnd, GW_OWNER).unwrap_or_default().is_invalid()
+}
+
+/// Enumerate only recognized agents. Never fetch a window title here.
+/// A process with several windows needs a single image-path query per scan.
+pub fn agent_windows() -> Vec<(&'static str, isize)> {
+    #[derive(Default)]
+    struct Scan {
+        by_pid: std::collections::HashMap<u32, Option<&'static str>>,
+        rows: Vec<(&'static str, isize)>,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> BOOL {
+        if !is_application_window(hwnd) || GetWindowTextLengthW(hwnd) <= 0 {
+            return TRUE;
+        }
+        let scan = &mut *(param.0 as *mut Scan);
+        let mut pid = 0;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        let id = scan.by_pid.entry(pid).or_insert_with(|| {
+            process_image_path(pid)
+                .as_deref()
+                .and_then(crate::agent_windows::provider)
+        });
+        if let Some(provider) = *id {
+            scan.rows.push((provider, hwnd.0 as isize));
+        }
+        TRUE
+    }
+    let mut scan = Scan::default();
+    unsafe {
+        let _ = EnumWindows(Some(visit), LPARAM(&mut scan as *mut _ as isize));
+    }
+    // Z-order changes on activation. Keep picker numbers stable while the
+    // same windows are alive.
+    scan.rows.sort_unstable();
+    scan.rows
+}
+
 /// List visible, top-level application windows (skips tool/owned windows).
 pub fn list_windows() -> Vec<WindowInfo> {
     let mut out: Vec<WindowInfo> = Vec::new();
@@ -535,14 +576,7 @@ pub fn list_windows() -> Vec<WindowInfo> {
 unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let out = &mut *(lparam.0 as *mut Vec<WindowInfo>);
 
-    if !IsWindowVisible(hwnd).as_bool() {
-        return TRUE;
-    }
-    let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-    if ex_style & WS_EX_TOOLWINDOW.0 != 0 {
-        return TRUE;
-    }
-    if !GetWindow(hwnd, GW_OWNER).unwrap_or_default().is_invalid() {
+    if !is_application_window(hwnd) {
         return TRUE;
     }
 
@@ -1142,19 +1176,23 @@ pub fn foreground_maximized_on(notch: isize) -> bool {
 /// True when the cursor is within `pad` physical px of the window's rect,
 /// visible or not. Lets a notch that stepped aside come back on approach.
 pub fn cursor_near_window(hwnd: isize, pad: i32) -> bool {
+    cursor_distance(hwnd).is_some_and(|distance| distance <= pad)
+}
+
+pub fn cursor_distance(hwnd: isize) -> Option<i32> {
     use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-    let handle = HWND(hwnd as *mut c_void);
+    let mut p = POINT::default();
+    let mut r = RECT::default();
     unsafe {
-        let mut p = POINT::default();
-        if GetCursorPos(&mut p).is_err() {
-            return false;
-        }
-        let mut r = RECT::default();
-        if GetWindowRect(handle, &mut r).is_err() {
-            return false;
-        }
-        p.x >= r.left - pad && p.x <= r.right + pad && p.y >= r.top - pad && p.y <= r.bottom + pad
+        GetCursorPos(&mut p).ok()?;
+        GetWindowRect(HWND(hwnd as *mut c_void), &mut r).ok()?;
     }
+    Some(
+        0.max(r.left - p.x)
+            .max(p.x - r.right)
+            .max(r.top - p.y)
+            .max(p.y - r.bottom),
+    )
 }
 
 /// True if a fullscreen game / movie / presentation is running — so Booki can get

@@ -45,7 +45,7 @@ const SEARCH_ALIASES = {
   "ap.accent": "color colour acento accent fondo wallpaper pantone paleta palette",
   "look.source": "color colour windows barra tareas taskbar fondo pantalla wallpaper acento accent automatico automatic tema theme",
   "tab.appearance": "acabado finish surface fondo background mica acrylic acrilico tintado tinted solido solid material cristal vidrio glass",
-  "dock.intensity": "intensidad solidez opacity opacidad translucidez translucency cristal vidrio glass",
+  "dock.intensity": "intensidad solidez opacity opacidad translucidez translucency translucent mica acrylic material cristal vidrio glass",
   "surface.color": "color cristal tint tinta fondo glass tint surface background barra tareas taskbar wallpaper",
   "finish.title": "estilo style acabado finish barra tareas taskbar vidrio glass claro clear solido solid acrilico acrylic transparencia",
   "ap.translucency": "transparencia translucidez opacity material strength",

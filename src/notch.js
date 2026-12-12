@@ -194,6 +194,7 @@ function clearNotchToast() {
   clearTimeout(toastTimer);
   toastTimer = null;
   document.body.classList.remove("toast", "toast-out");
+  paintPresence();
   if (toastTitleEl) toastTitleEl.textContent = "";
   if (toastSubEl) {
     toastSubEl.textContent = "";
@@ -209,6 +210,7 @@ function showNotchToast(payload) {
   const detail = (payload && payload.detail) || "";
   document.body.classList.remove("toast-out");
   document.body.classList.add("toast");
+  paintPresence();
   if (toastTitleEl) toastTitleEl.textContent = title;
   if (toastSubEl) {
     toastSubEl.textContent = detail;
@@ -268,7 +270,7 @@ const NUDGE_MS = 4000;
 
 function wantsAway(now = Date.now()) {
   // The pointer at the edge, an open card, or a drag means they want Booki.
-  if (pointerNear || cardOpen || drag || draggingNotch) return false;
+  if (document.body.classList.contains("toast") || pointerNear || cardOpen || drag || draggingNotch) return false;
   if (presenceMode === "always") return false;
   if (videoForeground || scene === "game") return true;
   // A creative app keeps the notch even when its window is maximized.
@@ -279,7 +281,7 @@ function wantsAway(now = Date.now()) {
 
 function paintPresence() {
   const away = wantsAway();
-  const preparing = !away && (videoForeground || scene === "game") && !cardOpen;
+  const preparing = !away && !document.body.classList.contains("toast") && (videoForeground || scene === "game") && !cardOpen;
   const changed = document.body.classList.contains("away") !== away
     || document.body.classList.contains("preparing") !== preparing;
   document.body.classList.toggle("away", away);
@@ -446,7 +448,7 @@ const AGENT_NAMES = {
 };
 const AGENT_ICONS = {
   claude: "ai-claude", codex: "ai-openai", cursor: "ai-cursor", opencode: "ai-opencode",
-  gemini: "ai-gemini", windsurf: "ai-windsurf", goose: "ai-goose", cline: "ai-cline", continue: "ai-continue", "claude-app": "ai-claude",
+  gemini: "ai-gemini", windsurf: "ai-windsurf", goose: "ai-goose", cline: "ai-cline", continue: "ai-continue", "claude-app": "ai-claude-app",
 };
 const AGENT_DONE_MS = 5000;
 // Several live states take turns at this pace; one waiting on you stays put.

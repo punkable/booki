@@ -5,8 +5,12 @@
 
 mod agent_activity;
 mod agent_bridge;
+#[cfg(any(windows, test))]
+mod agent_windows;
 mod ai_usage;
 mod app_catalog;
+#[cfg(any(windows, test))]
+mod approach;
 mod apps;
 mod clipboard;
 mod clipboard_storage;
@@ -443,6 +447,14 @@ async fn list_windows() -> Vec<win::WindowInfo> {
         .unwrap_or_default()
 }
 
+// Return handles and provider IDs only. Window titles never cross this bridge.
+#[tauri::command]
+async fn agent_windows() -> Vec<(&'static str, isize)> {
+    tauri::async_runtime::spawn_blocking(win::agent_windows)
+        .await
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 fn focus_window(hwnd: i64) -> bool {
     win::focus_window(hwnd as isize)
@@ -566,6 +578,8 @@ async fn set_material(
     window: tauri::WebviewWindow,
     shapes: Vec<surface_geometry::MaterialShape>,
     tint: String,
+    effect: Option<String>,
+    dark: Option<bool>,
 ) -> bool {
     // The frontend still sends its tint, but the native surface is a pure
     // blur and the tint is painted in CSS, so it is accepted and ignored.
@@ -581,7 +595,14 @@ async fn set_material(
         let (tx, rx) = std::sync::mpsc::channel();
         if app
             .run_on_main_thread(move || {
-                let _ = tx.send(win::material::apply(owner, &key, &shapes, dpr));
+                let _ = tx.send(win::material::apply(
+                    owner,
+                    &key,
+                    &shapes,
+                    dpr,
+                    effect.as_deref().unwrap_or("glass"),
+                    dark.unwrap_or(true),
+                ));
             })
             .is_err()
         {
@@ -593,7 +614,7 @@ async fn set_material(
     }
     #[cfg(not(windows))]
     {
-        let _ = (app, window, shapes, tint);
+        let _ = (app, window, shapes, tint, effect, dark);
         false
     }
 }
@@ -1198,7 +1219,7 @@ fn export_diagnostics(window: WebviewWindow, path: String) -> Result<(), String>
         "dock": { "edge": cfg.edge, "autoHideMode": cfg.auto_hide_mode,
             "hideInFullscreen": cfg.hide_in_fullscreen, "notchTrigger": cfg.notch_trigger,
             "iconSize": cfg.icon_size, "overflowMode": cfg.overflow_mode,
-            "surfaceStyle": cfg.surface_style, "reduceTransparency": cfg.reduce_transparency,
+            "surfaceStyle": cfg.surface_style, "glassEffect": cfg.glass_effect, "reduceTransparency": cfg.reduce_transparency,
             "pinCount": cfg.pinned.len() }
     });
     let bytes = serde_json::to_vec_pretty(&payload).map_err(|e| e.to_string())?;
@@ -1705,6 +1726,7 @@ pub fn run() {
             app_icon,
             app_identities,
             list_windows,
+            agent_windows,
             focus_window,
             toggle_window,
             reposition_dock,
@@ -1786,6 +1808,7 @@ pub fn run() {
             start_fresh_config,
             system_accent,
             system_stats,
+            battery_status,
             app_usage,
             fetch_favicon,
             set_autostart,
@@ -1844,18 +1867,15 @@ pub fn run() {
             dock_window::start_monitor_follow(app.handle().clone());
             {
                 let handle = app.handle().clone();
-                agent_activity::start(
-                    || config::load().notch_agents,
-                    move |activity| {
-                        let _ = handle.emit(agent_activity::EVENT, activity);
-                    },
-                );
+                agent_activity::start(config::watch_agent_activity, move |activity| {
+                    let _ = handle.emit(agent_activity::EVENT, activity);
+                });
             }
             #[cfg(windows)]
             {
                 let handle = app.handle().clone();
                 win::system_events::start(std::sync::Arc::new(move |kind| {
-                    if kind == "clipboard" && clipboard_feature_active(&config::load()) {
+                    if kind == "clipboard" && clipboard_feature_active(&config::snapshot()) {
                         // The writing app may still hold OpenClipboard when the
                         // notification arrives. Retry briefly on this worker,
                         // never on the message pump or UI thread.
@@ -1864,7 +1884,7 @@ pub fn run() {
                                 std::thread::sleep(std::time::Duration::from_millis(delay));
                             }
                             if let Some(text) = win::clipboard_get_text() {
-                                if clipboard_feature_active(&config::load()) {
+                                if clipboard_feature_active(&config::snapshot()) {
                                     clip_remember(&text);
                                 }
                                 break;
@@ -2027,6 +2047,7 @@ pub fn run() {
                         // the notch answers an approach within one tick).
                         let mut busy = (false, false, 0u8);
                         let mut near_last = false;
+                        let mut approach = approach::Approach::default();
                         let mut capture_last = false;
                         fn n_scale(w: Option<&tauri::WebviewWindow>) -> f64 {
                             w.and_then(|w| w.scale_factor().ok()).unwrap_or(1.0)
@@ -2049,7 +2070,7 @@ pub fn run() {
                         // Hot edge: cached config (re-read every ~3 s, not every
                         // tick), a 2-tick streak so a fast swipe-by can't trigger
                         // it, and a cooldown so it fires once per push.
-                        let mut cfg_cache = config::load();
+                        let mut cfg_cache = config::snapshot();
                         let mut tick: u32 = 0;
                         let mut edge_streak: u8 = 0;
                         let mut edge_cooldown: u8 = 0;
@@ -2063,7 +2084,7 @@ pub fn run() {
                                 let _ = handle.emit("booki://capture-session", capturing);
                             }
                             if tick % 10 == 0 {
-                                cfg_cache = config::load();
+                                cfg_cache = config::snapshot();
                                 // Some apps create their own topmost window after Booki
                                 // and can slide above the dock/notch. Re-assert topmost
                                 // status every few seconds so both stay reachable.
@@ -2151,8 +2172,20 @@ pub fn run() {
                                         .map(|h| {
                                             let pad =
                                                 (40.0 * n_scale(notch.as_ref())).round() as i32;
-                                            win::cursor_near_window(h.0 as isize, pad)
-                                                || win::cursor_at_edge(&cfg_cache.edge)
+                                            win::cursor_distance(h.0 as isize).is_some_and(
+                                                |distance| {
+                                                    approach.near(
+                                                        distance,
+                                                        pad,
+                                                        cfg_cache
+                                                            .notch_live
+                                                            .get("predict")
+                                                            .and_then(|v| v.as_bool())
+                                                            .unwrap_or(true),
+                                                        std::time::Instant::now(),
+                                                    )
+                                                },
+                                            ) || win::cursor_at_edge(&cfg_cache.edge)
                                         })
                                         .unwrap_or(false);
                                     if near != near_last {
@@ -2185,7 +2218,7 @@ pub fn run() {
                 {
                     std::thread::spawn(move || {
                         let mut last: Option<String> = None;
-                        let mut active = clipboard_feature_active(&config::load());
+                        let mut active = clipboard_feature_active(&config::snapshot());
                         let mut since_cfg: u8 = 0;
                         loop {
                             // When clipboard memory is off, sleep longer and only
@@ -2212,7 +2245,7 @@ pub fn run() {
                             };
                             if since_cfg >= cfg_every {
                                 since_cfg = 0;
-                                active = clipboard_feature_active(&config::load());
+                                active = clipboard_feature_active(&config::snapshot());
                             }
                             if !active {
                                 last = None;
@@ -2368,7 +2401,7 @@ pub fn run() {
                         // When Some, waiting to apply a "drop" (taskbar hid again).
                         let mut pending_drop: Option<(std::time::Instant, (i32, i32, i32, i32))> =
                             None;
-                        let mut cfg = config::load();
+                        let mut cfg = config::snapshot();
                         let mut cfg_tick: u8 = 0;
 
                         /// True when `next` means the dock must move inward
@@ -2438,7 +2471,7 @@ pub fn run() {
                                 5
                             };
                             if cfg_tick % cfg_every == 0 {
-                                cfg = config::load();
+                                cfg = config::snapshot();
                             }
                             if blackout {
                                 // A fullscreen game/video owns the screen; both

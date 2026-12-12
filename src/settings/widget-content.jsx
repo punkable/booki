@@ -86,9 +86,16 @@ export function WidgetContent({ item, cfg, set, patch }) {
     {widget === "devices" && <DeviceSelection style={style} patch={patch} />}
     {["media", "battery", "devices", "ai"].includes(widget) && <Toggle label={t("overhaul.relevant")} hint={t("overhaul.relevantHint")} checked={!!style.hideWhenUnavailable} onChange={(hideWhenUnavailable) => patch({ hideWhenUnavailable })} />}
     {widget === "ai" && <>
-      <Row label={t("widgetFlow.provider")}><Select label={t("widgetFlow.provider")} value={style.provider || "auto"} onChange={(value) => patch({ provider: value === "auto" ? null : value })} options={[{ value: "auto", label: t("widgetFlow.allProviders") }, ...["claude", "codex", "cursor", "opencode"].map((value) => ({ value, label: { claude: "Claude", codex: "Codex", chatgpt: "ChatGPT", cursor: "Cursor", opencode: "OpenCode" }[value] }))]} /></Row>
-      {!style.provider && <Toggle label={t("widgetFlow.rotate")} checked={style.rotate !== false} onChange={(rotate) => patch({ rotate })} />}
-      <Toggle label={t("ai.quotaOnly")} hint={t("ai.quotaOnlyHint")} checked={!!style.quotaOnly} onChange={(quotaOnly) => patch({ quotaOnly })} />
+      <Row label={t("sessions.view")}><Select label={t("sessions.view")} value={style.aiView || "usage"}
+        options={["activity", "usage", "both"].map(value => ({ value, label: t(`sessions.${value}`) }))}
+        onChange={(aiView) => patch({ aiView, provider: aiView === "usage" && ["chatgpt", "hermes"].includes(style.provider) ? null : style.provider })} /></Row>
+      <Row label={t("widgetFlow.provider")}><Select label={t("widgetFlow.provider")} value={style.provider || "auto"} onChange={(value) => patch({ provider: value === "auto" ? null : value })} options={[{ value: "auto", label: t("widgetFlow.allProviders") }, ...["claude", "codex", "cursor", "opencode", ...(["activity", "both"].includes(style.aiView) ? ["chatgpt", "hermes"] : [])].map((value) => ({ value, label: { hermes: "Hermes Agent", claude: "Claude", codex: "Codex", chatgpt: "ChatGPT", cursor: "Cursor", opencode: "OpenCode" }[value] }))]} /></Row>
+      {["activity", "both"].includes(style.aiView) && <>
+        <Toggle label={t("sessions.private")} checked={!!style.privateActivity} onChange={privateActivity => patch({ privateActivity })} />
+        <p className="inline-note">{t("sessions.info")}</p>
+      </>}
+      {!style.provider && style.aiView !== "activity" && <Toggle label={t("widgetFlow.rotate")} checked={style.rotate !== false} onChange={(rotate) => patch({ rotate })} />}
+      {style.aiView !== "activity" && <Toggle label={t("ai.quotaOnly")} hint={t("ai.quotaOnlyHint")} checked={!!style.quotaOnly} onChange={(quotaOnly) => patch({ quotaOnly })} />}
       <p className="inline-note"><Icon name="lock" />{t("widget.aiPrivacy")}</p><details className="inline-details"><summary>{t("panelFlow.aiDetection")}</summary><p className="inline-note">{t("panelFlow.aiSources")}</p></details>
       <AgentBridge />
     </>}
