@@ -14,7 +14,7 @@ import { buildCollectorPanel } from "./collector-panel.js";
 import { batteryState, bluetoothState, mediaState, statsState, volumeState, wifiState } from "../live-state.js";
 import { interest } from "./interest.js";
 import { clockTime } from "../clock-time.js";
-import { history, traceSvg } from "./trace.js";
+import { history, remember, traceSvg } from "./trace.js";
 import { imageSrc } from "../image-src.js";
 import { seekBar } from "../seek-bar.js";
 import { deviceReading, aiReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
@@ -333,6 +333,7 @@ export function buildSystemPanel(item, { close }) {
     unsubscribe.push(looking.release);
     live(native, { subscribe: statsState.subscribe, get last() { return statsState.value; }, fresh: statsState.refresh }, 0, (stats) => {
       if (!stats) { native.append(text("p", t("plugins.noData"))); return; }
+      remember(stats); // the panel can be open with no card on the bar
       const values = { cpu: stats.cpu, ram: stats.mem, disk: stats.disk };
       const traces = { cpu: () => traceSvg(history((s) => s.cpu), 100), ram: () => traceSvg(history((s) => s.mem), 100), net: () => traceSvg(history((s) => (s.net_down_kbps || 0) + (s.net_up_kbps || 0))) };
       // Same cards as the other panels: a meter per load, the rates as text.

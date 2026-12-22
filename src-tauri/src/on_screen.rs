@@ -121,7 +121,7 @@ fn run(app: &AppHandle, wake: &Receiver<Wake>) {
                 match kind {
                     // The load is never twice the same.
                     Shown::Stats => {
-                        let _ = app.emit("booki://stats-changed", metrics::collect_system_stats());
+                        let _ = app.emit("booki://stats-changed", metrics::system_stats_now());
                     }
                     Shown::Wifi => {
                         if !watching_wifi {

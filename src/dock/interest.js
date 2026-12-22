@@ -14,7 +14,8 @@ function tell() {
 /** One place that shows them: the bar, or an open panel. */
 export function interest() {
   const holder = { kinds: [] };
-  holders.add(holder);
-  const want = (kinds) => { holder.kinds = kinds.filter(Boolean); tell(); };
-  return { want, release: () => want([]) };
+  return {
+    want: (kinds) => { holder.kinds = kinds.filter(Boolean); holders.add(holder); tell(); },
+    release: () => { holders.delete(holder); tell(); },
+  };
 }

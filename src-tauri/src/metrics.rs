@@ -94,17 +94,35 @@ pub(crate) struct SystemStats {
     pub(crate) charging: bool,
 }
 
-/// Sample CPU/memory/network. Keeps persistent handles so CPU usage and network
-/// deltas are measured between calls (the dock polls this every couple seconds,
-/// and only while it's visible — so idle cost stays near zero).
+/// The last sample, with when it was taken.
+static LAST: Mutex<Option<(SystemStats, std::time::Instant)>> = Mutex::new(None);
+
+/// CPU and network are measured between two samples; two in the same instant
+/// would show a load that never was.
+const APART: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The load now, for a card or panel that just opened. While one is on the
+/// screen, `on_screen` keeps sending it.
 #[tauri::command]
 pub(crate) async fn system_stats() -> Result<SystemStats, String> {
-    tauri::async_runtime::spawn_blocking(collect_system_stats)
+    tauri::async_runtime::spawn_blocking(system_stats_now)
         .await
         .map_err(|error| error.to_string())
 }
 
-pub(crate) fn collect_system_stats() -> SystemStats {
+/// A new sample, or the last one if it was taken just now.
+pub(crate) fn system_stats_now() -> SystemStats {
+    let mut last = LAST.lock().unwrap();
+    if let Some((stats, _)) = last.as_ref().filter(|(_, at)| at.elapsed() < APART) {
+        return stats.clone();
+    }
+    let stats = collect_system_stats();
+    *last = Some((stats.clone(), std::time::Instant::now()));
+    stats
+}
+
+/// Keeps its handles, so CPU and network are measured since the last call.
+fn collect_system_stats() -> SystemStats {
     let mut guard = SYS.lock().unwrap();
     let sys = guard.get_or_insert_with(sysinfo::System::new);
     sys.refresh_cpu_usage();

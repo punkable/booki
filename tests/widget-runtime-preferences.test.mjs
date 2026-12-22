@@ -29,23 +29,23 @@ test('the volume wheel uses the configured increment without changing appearance
   assert.deepEqual(errors,[]);await page.close();
 });
 
-test('grouped System details show selected metrics, refresh while open and release their timer on close',async()=>{
+test('grouped System details show selected metrics, follow the load while open and let it go on close',async()=>{
   const cfg=makeConfig({pinned:[{id:'g',kind:'group',name:'Tools',children:[{id:'system',kind:'widget',widget:'system',style:{metrics:['disk','net']}}]}]});
-  const {page,errors}=await openPage(browser,port,'index.html',{cfg,initScript:`const old=window.__TAURI__.core.invoke;window.level=33;window.reads=0;window.__TAURI__.core.invoke=(cmd,args)=>{if(cmd==='system_stats'){window.reads++;return Promise.resolve({cpu:11,mem:22,disk:window.level,net_down_kbps:44,net_up_kbps:55,battery:50});}return old(cmd,args);};`});
+  const {page,errors}=await openPage(browser,port,'index.html',{cfg,initScript:`const old=window.__TAURI__.core.invoke;window.level=33;window.followed=[];window.__TAURI__.core.invoke=(cmd,args)=>{if(cmd==='follow_readings')window.followed.push(args.kinds);if(cmd==='system_stats'){return Promise.resolve({cpu:11,mem:22,disk:window.level,net_down_kbps:44,net_up_kbps:55,battery:50});}return old(cmd,args);};`});
   await page.locator('[data-id=g]').click();await page.locator('#stack [data-id=system]').click();
   await waitForAsyncCondition(page,()=>document.querySelector('.reading-cards')?.textContent.includes('33%'));
   assert.equal(await page.locator('.reading-cards .reading-card').count(),2);
   assert.doesNotMatch(await page.locator('.reading-cards').innerText(),/CPU|RAM/);
-  await page.clock.install();await page.evaluate(()=>{window.level=71;});
-  // A refresh can join a read already in flight with the old value; the next tick brings the new one.
-  for(let i=0;i<6&&!(await page.evaluate(()=>document.querySelector('.reading-cards')?.textContent.includes('71%')));i++){await page.clock.fastForward(5500);await page.waitForTimeout(100);}
+  // Rust sends the load while the panel says it is being looked at.
+  const following=()=>page.evaluate(()=>window.followed.at(-1)?.join());
+  assert.equal(await following(),'stats');
+  await page.evaluate(()=>{for(const cb of window.__listeners['booki://stats-changed'])cb({payload:{cpu:11,mem:22,disk:71,net_down_kbps:44,net_up_kbps:55}});});
   await waitForAsyncCondition(page,()=>document.querySelector('.reading-cards')?.textContent.includes('71%'));
   assert.equal(await page.locator('.reading-cards').count(),1);
   // Closing the panel goes back to the group it was opened from; closing the group then stops the reads.
-  await page.keyboard.press('Escape');await page.clock.fastForward(1000);
-  await page.keyboard.press('Escape');await page.clock.fastForward(1000);
-  const reads=await page.evaluate(()=>window.reads);await page.clock.fastForward(6000);
-  assert.equal(await page.evaluate(()=>window.reads),reads);
+  await page.keyboard.press('Escape');await page.locator('#stack.open').waitFor();
+  await page.keyboard.press('Escape');
+  await waitForAsyncCondition(page,()=>window.followed.at(-1)?.length===0);
   assert.deepEqual(errors,[]);await page.close();
 });
 
