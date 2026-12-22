@@ -524,7 +524,6 @@ export const dock = {
   clearUsage: () => invoke("clear_app_usage"),
   appIdentities: (paths) => invoke("app_identities", { paths }),
   imageDataUri: (path) => invoke("image_data_uri", { path }),
-  reposition: (edge) => invoke("reposition_dock", { edge }),
   setDockFrame: (edge, width, height, hidden = false, homeWidth = null, homeHeight = null) =>
     invoke("set_dock_frame", {
       edge,
@@ -539,7 +538,6 @@ export const dock = {
   setHitRects: (rects, all = false) => invoke("set_hit_rects", { rects, all }),
   // Same contract for the notch window — only the painted pill (or toast) is
   // interactive; transparent padding stays click-through.
-  setNotchHitRects: (rects, all = false) => invoke("set_notch_hit_rects", { rects, all }),
   // Backend cursor watcher: fires when the OS cursor enters/leaves the dock's
   // live regions (DOM events can't see it once the window ignores the mouse).
   onCursorInside: (cb) => {

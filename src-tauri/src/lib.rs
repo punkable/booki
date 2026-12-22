@@ -484,7 +484,6 @@ pub fn run() {
             agent_windows,
             focus_window,
             toggle_window,
-            reposition_dock,
             set_dock_frame,
             set_hit_rects,
             set_notch_hit_rects,

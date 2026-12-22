@@ -239,17 +239,6 @@ pub(crate) fn position_dock(window: &WebviewWindow, edge: &str) -> Result<(), St
         .map_err(|e| e.to_string())
 }
 
-/// Re-anchor the dock window to the given screen edge. Settings calls this
-/// too, so it targets the dock by label rather than the calling window (which
-/// used to move the Settings window onto the dock's spot).
-#[tauri::command]
-pub(crate) fn reposition_dock(app: AppHandle, edge: String) -> Result<(), String> {
-    let dock = app
-        .get_webview_window("dock")
-        .ok_or_else(|| "dock window not found".to_string())?;
-    position_dock(&dock, &edge)
-}
-
 /// Frame commands size and move the window that calls them, so only the dock may.
 fn require_dock(window: &WebviewWindow) -> Result<(), String> {
     if window.label() == "dock" {
