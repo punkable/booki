@@ -278,7 +278,7 @@ pub(super) fn save_locked(config: &Config) -> Result<(), String> {
         f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())?;
     }
-    fs::rename(&tmp_path, &final_path).map_err(|e| e.to_string())?;
+    crate::snapshot::replace(&tmp_path, &final_path).map_err(|e| e.to_string())?;
     // Cache what was actually persisted, not the caller's value: the two differ
     // (notch_mode is normalized, multi_notch_enabled forced off, and the
     // one-way progress flags above are restored from disk). Caching the input

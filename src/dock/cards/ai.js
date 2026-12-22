@@ -4,7 +4,7 @@ import { curLang, t } from "../../i18n.js";
 import { usageResets, usageSnapshot } from "../../usage-reset.js";
 import { singleFlight } from "../async-cache.js";
 import { findWidgetPin } from "../helpers.js";
-import { notify, quiet } from "../notices.js";
+import { notify, pictureBusy, quiet } from "../notices.js";
 import { aiReading, tokenText, TONE_COLORS, usageTone } from "../readings.js";
 import { S } from "../state.js";
 import { setTileLabel } from "../tooltip.js";
@@ -129,10 +129,6 @@ try {
 const usageQueue = [];
 let usageRetry = 0;
 let usageFlushing = false;
-async function pictureBusy() {
-  try { return ["video", "game"].includes(String(await invoke("foreground_place") || "")); }
-  catch (_) { return false; }
-}
 async function flushUsage() {
   if (usageFlushing) return;
   if (S.cfg?.notchAgents === false) usageQueue.length = 0;

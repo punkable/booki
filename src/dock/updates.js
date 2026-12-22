@@ -1,11 +1,11 @@
 /* The update pill beside the bar. */
 
-import { dock as dockApi, invoke } from "../api.js";
+import { dock as dockApi } from "../api.js";
 import { checkForUpdate } from "../update.js";
 import { t } from "../i18n.js";
 import { placeDockNotices } from "./notice-layout.js";
 import { showErrorToast } from "./undo-toast.js";
-import { quiet } from "./notices.js";
+import { pictureBusy, quiet } from "./notices.js";
 
 // ─────────────────── Update check ───────────────────
 
@@ -14,13 +14,6 @@ export const placeUpdatePill = placeDockNotices;
 let toldVersion = "";
 let waitingUpdate = null;
 let updateRetry = 0;
-
-async function pictureBusy() {
-  try {
-    const place = String(await invoke("foreground_place") || "");
-    return place === "video" || place === "game";
-  } catch (_) { return false; }
-}
 
 function showUpdate(update) {
   const pill = document.getElementById("update-pill");

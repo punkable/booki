@@ -23,6 +23,12 @@ async function show(title, detail, actions = []) {
 
 export const quiet = () => isFocusing() || dndActive();
 
+/** A video or a game is in front: what is not urgent waits. */
+export async function pictureBusy() {
+  try { return ["video", "game"].includes(String(await invoke("foreground_place") || "")); }
+  catch (_) { return false; }
+}
+
 export async function notify(title, detail = "", { critical = false, actions = [] } = {}) {
   if (!critical) await checkDnd();
   if (!critical && quiet()) {
@@ -33,8 +39,6 @@ export async function notify(title, detail = "", { critical = false, actions = [
   }
   await show(title, detail, actions);
 }
-
-/** Notices held so far (for tests and the Focus card). */
 
 function flushHeld() {
   if (quiet() || !held.length) return;

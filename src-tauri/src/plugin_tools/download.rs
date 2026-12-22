@@ -389,6 +389,6 @@ pub(super) fn direct_file(
         let _ = std::fs::remove_file(&partial);
         return Err(error);
     }
-    std::fs::rename(&partial, &path).map_err(|e| e.to_string())?;
+    crate::snapshot::replace(&partial, &path).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
 }
