@@ -1,4 +1,6 @@
-/* Notch window styles: the same tokens and surface rules as the dock. */
-@layer tokens, dock;
+/* Notch window styles: the surfaces it shares with the dock, and its own. */
+@layer tokens, notch;
 @import "./styles/tokens.css" layer(tokens);
-@import "./styles.css" layer(dock);
+@import "./styles/surfaces.css" layer(notch);
+@import "./styles/notch.css" layer(notch);
+@import "./styles/finish.css" layer(notch);

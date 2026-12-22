@@ -91,7 +91,6 @@ body:not(.surface-glass) .menu { -webkit-backdrop-filter: none; backdrop-filter:
   font-weight: 600;
   color: var(--ink-2);
 }
-.menu .ctx-recents:empty { display: none; }
 
 /* The dock's style, one click away: four painted samples in a row. */
 .menu .menu-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 2px 6px 4px; }

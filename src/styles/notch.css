@@ -1,0 +1,732 @@
+.notch-pill {
+  --ink: var(--surface-ink);
+  --ink-2: color-mix(in srgb, var(--ink) 72%, transparent);
+  color: var(--ink);
+}
+
+/* ─────────── Notch window (the always-reliable "home pill") ─────────── */
+/* Its own tiny window shown when the dock is tucked away; clicking it brings the
+   dock back. A real window → the click target and repaint are rock-solid. */
+body.notch-body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100vh;
+  padding: 4px;
+  /* The OS window is sized bigger than the visible pill on purpose (room for
+     the hover-grow animation and soft shadow). CSS pointer-events alone cannot
+     pass clicks through on WebView2 — the backend notch hit watcher toggles
+     ignore_cursor_events from the pill rect reported by notch.js. Keep body
+     non-interactive as a belt-and-suspenders for in-page hits. */
+  pointer-events: none;
+}
+body.notch-body.vertical { align-items: center; }
+.notch-pill { pointer-events: auto; }
+.notch-pill {
+  /* Same --surf-* tokens as the dock — one material, different shape. */
+  --glass: var(--surf-fill);
+  position: relative;
+  flex: 0 0 auto;
+  width: 118px;
+  height: 13px;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 999px;
+  background: var(--surf-fill);
+  -webkit-backdrop-filter: blur(var(--surf-blur)) saturate(var(--surf-sat));
+  backdrop-filter: blur(var(--surf-blur)) saturate(var(--surf-sat));
+  border: 1px solid var(--surf-stroke);
+  box-shadow:
+    inset 0 1px 0 var(--surf-inset-lit),
+    inset 0 -1px 0 var(--surf-inset-shade);
+  --pill-gx: 1.18;
+  --pill-gy: 1.28;
+  transition:
+    width var(--dur-5) var(--ease-out),
+    height var(--dur-5) var(--ease-out),
+    border-radius var(--dur-5) var(--ease-out),
+    scale var(--dur-2) var(--ease-out),
+    background var(--dur-3) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out),
+    translate var(--dur-3) var(--ease-out),
+    border-color var(--dur-3) var(--ease-out);
+}
+/* `backwards` only: once the entrance ends it must stop holding opacity at
+   1, or the tab could never fade out of the way ("away" below) and would
+   slide out of its window half visible, cut by the window edge. */
+.notch-pill.notch-enter {
+  animation: notch-enter var(--dur-2) linear backwards;
+}
+@keyframes notch-enter {
+  /* The bar has slid into its edge; the tab simply fades in where it sits. */
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notch-pill.notch-enter { animation: none; }
+}
+/* Out of the way while an app owns the screen (notch.js presence): the tab
+   tucks into its edge and fades; the backend brings it back on approach. */
+body.notch-body.away .notch-pill {
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 70%;
+  animation: none;
+  transition: opacity var(--dur-4) var(--ease-out), translate var(--dur-4) var(--ease-out), visibility 0s linear var(--dur-4);
+}
+body.notch-body.away.edge-top .notch-pill { translate: 0 -70%; }
+body.notch-body.away.edge-left .notch-pill { translate: -70% 0; }
+body.notch-body.away.edge-right .notch-pill { translate: 70% 0; }
+@media (prefers-reduced-motion: reduce) {
+  body.notch-body.away .notch-pill { translate: none; }
+}
+/* Over a maximized window (notch.js wantsSlim): it stays where it is, smaller
+   and fainter, so it never covers a browser's tabs yet the song and the
+   battery are still a glance away. Full strength as the pointer nears. */
+body.notch-body.slim .notch-pill {
+  opacity: 0.6;
+  scale: 0.82;
+  transform-origin: 50% 100%;
+}
+body.notch-body.slim.edge-top .notch-pill { transform-origin: 50% 0; }
+body.notch-body.slim.edge-left .notch-pill { transform-origin: 0 50%; }
+body.notch-body.slim.edge-right .notch-pill { transform-origin: 100% 50%; }
+@media (hover: hover) and (pointer: fine) {
+  .notch-pill:hover { scale: var(--pill-gx) var(--pill-gy); }
+}
+.notch-pill:active { cursor: grabbing; scale: 1 0.88; }
+.notch-pill:hover:active { scale: var(--pill-gx) calc(var(--pill-gy) * 0.88); }
+body.notch-body.vertical .notch-pill:active { scale: 0.88 1; }
+body.notch-body.vertical .notch-pill:hover:active { scale: calc(var(--pill-gx) * 0.88) var(--pill-gy); }
+body.notch-body.vertical .notch-pill {
+  width: 13px;
+  height: 118px;
+  --pill-gx: 1.32;
+  --pill-gy: 1.2;
+}
+
+/* Peek style: a tab that emerges from behind the taskbar. The window slides a
+   few px past the work area into the taskbar band (backend), and the pill sits
+   flush against that edge with only its outward corners rounded — so it reads
+   as part of the bar, and growing on hover never clips (window > hover size). */
+body.notch-body.peek { padding: 0; }
+body.notch-body.peek.edge-top { align-items: flex-start; }
+body.notch-body.peek.edge-left { justify-content: flex-start; }
+body.notch-body.peek.edge-right { justify-content: flex-end; }
+body.notch-body.peek .notch-pill {
+  --pill-gx: 1.18;
+  --pill-gy: 1.36;
+  width: 112px;
+  height: 12px;
+  border-radius: 11px 11px 0 0;
+  border-bottom: 0;
+  transform-origin: center bottom;
+}
+
+/* iPhone-notch corner fillets: small concave curves that blend the tab into the
+   taskbar edge, so it reads as part of the bar instead of a floating chip. */
+body.notch-body.peek .notch-pill::before,
+body.notch-body.peek .notch-pill::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+}
+/* The fillet squares OVERLAP the pill by 1px (-8 offset for a 9px square) so
+   fractional DPI scaling (125/150%) can't open a seam between curve and pill. */
+body.notch-body.peek .notch-pill::before,
+body.notch-body.peek .notch-pill::after { width: 10px; height: 10px; }
+body.notch-body.peek.edge-bottom .notch-pill::before {
+  left: -8px; bottom: 0;
+  background: radial-gradient(circle 10px at 0 0, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-bottom .notch-pill::after {
+  right: -8px; bottom: 0;
+  background: radial-gradient(circle 10px at 100% 0, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-top .notch-pill::before {
+  left: -8px; top: 0;
+  background: radial-gradient(circle 10px at 0 100%, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-top .notch-pill::after {
+  right: -8px; top: 0;
+  background: radial-gradient(circle 10px at 100% 100%, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-left .notch-pill::before {
+  top: -8px; left: 0;
+  background: radial-gradient(circle 10px at 100% 0, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-left .notch-pill::after {
+  bottom: -8px; left: 0;
+  background: radial-gradient(circle 10px at 100% 100%, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-right .notch-pill::before {
+  top: -8px; right: 0;
+  background: radial-gradient(circle 10px at 0 0, transparent 9px, var(--glass) 9.5px);
+}
+body.notch-body.peek.edge-right .notch-pill::after {
+  bottom: -8px; right: 0;
+  background: radial-gradient(circle 10px at 0 100%, transparent 9px, var(--glass) 9.5px);
+}
+
+/* Solid notch: no blur, slight squaring — matches solid dock. */
+body.notch-body.surface-solid .notch-pill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: 6px;
+}
+body.notch-body.surface-solid.peek .notch-pill {
+  border-radius: 6px 6px 0 0;
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+body.notch-body.surface-solid .notch-pill::before,
+body.notch-body.surface-solid .notch-pill::after { display: none; }
+
+/* Peek: keep outer shadows tight so the small window never clips the tab. */
+body.notch-body.peek .notch-pill {
+  box-shadow: inset 0 1px 0 var(--surf-inset-lit);
+}
+body.notch-body.peek.edge-top .notch-pill { border-radius: 0 0 14px 14px; border-bottom: 1px solid rgba(255,255,255,0.20); border-top: 0; transform-origin: center top; }
+body.notch-body.peek.vertical .notch-pill {
+  width: 12px;
+  height: 112px;
+  --pill-gx: 1.36;
+  --pill-gy: 1.18;
+}
+body.notch-body.peek.edge-left .notch-pill { border-radius: 0 14px 14px 0; border-left: 0; transform-origin: left center; }
+body.notch-body.peek.edge-right .notch-pill { border-radius: 14px 0 0 14px; border-right: 0; transform-origin: right center; }
+/* The concave corner fillets blend the tab into the *taskbar* — that only makes
+   sense on the bottom edge. On the sides (and top) they read as odd stray curves,
+   so drop them and keep the clean rounded pill. */
+body.notch-body.peek.edge-left .notch-pill::before,
+body.notch-body.peek.edge-left .notch-pill::after,
+body.notch-body.peek.edge-right .notch-pill::before,
+body.notch-body.peek.edge-right .notch-pill::after { display: none; }
+
+/* Floating notch: inset capsule with soft depth — not glued to the edge. */
+body.notch-body.floating, body.notch-body.smart {
+  /* FLOATING_PAD in notch_window.rs takes this off the window's margin. */
+  padding: 6px;
+}
+body.notch-body.floating.edge-top, body.notch-body.smart.edge-top { align-items: flex-start; }
+body.notch-body.floating.edge-left, body.notch-body.smart.edge-left { justify-content: flex-start; }
+body.notch-body.floating.edge-right, body.notch-body.smart.edge-right { justify-content: flex-end; }
+body.notch-body.floating .notch-pill {
+  width: 128px;
+  height: 16px;
+  border-radius: 999px;
+  /* Its window is only a few pixels larger than the pill: a wide drop
+     shadow was cut off by the window edge and showed as a hard band below
+     it. A short, tight shadow fits, and the outline carries the edge. */
+  box-shadow:
+    0 1px 3px color-mix(in srgb, #000 20%, transparent),
+    inset 0 1px 0 var(--surf-inset-lit),
+    inset 0 -1px 0 var(--surf-inset-shade);
+}
+body.notch-body.floating.vertical .notch-pill {
+  width: 16px;
+  height: 128px;
+}
+body.notch-body.floating .notch-pill::before,
+body.notch-body.floating .notch-pill::after { display: none; }
+
+/* The toast needs breathing room even in peek mode (its window is repositioned). */
+body.notch-body.toast { padding: 4px; }
+.notch-toast-mark {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  opacity: 0.92;
+}
+.notch-toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+.notch-toast-title {
+  font: 650 12.5px/1.2 var(--font);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.notch-toast-sub {
+  font: 500 11px/1.25 var(--font);
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notch-toast-sub[hidden] { display: none !important; }
+/* Toast replaces the notch entirely — never leave the pill/fillets visible. */
+body.notch-body.toast .notch-pill {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+  transform: none !important;
+}
+body.notch-body.toast .notch-pill::before,
+body.notch-body.toast .notch-pill::after { display: none !important; }
+body.notch-body.toast .notch-toast {
+  display: flex;
+  opacity: 1;
+  transform: none;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+body.notch-body.toast.toast-out .notch-toast {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+}
+
+/* ── Live notch: tab → live activity → card ────────────────────────────────
+   The pill itself changes size; its two content layers cross-fade inside it.
+   Width/height ride a spring curve so the morph overshoots a hair and
+   settles, the way a physical thing would. Hover no longer scales the tab
+   when it can open into a card: the card IS the hover response. */
+.nl, .nc { position: absolute; inset: 0; display: flex; align-items: center; opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out); }
+body.notch-body.peekable .notch-pill {
+  transition:
+    width var(--dur-4) cubic-bezier(0, 0, 0, 1),
+    height var(--dur-4) cubic-bezier(0, 0, 0, 1),
+    border-radius 0.4s var(--ease-out),
+    background var(--dur-3) var(--ease-out),
+    box-shadow var(--dur-3) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out),
+    translate var(--dur-3) var(--ease-out);
+}
+body.notch-body.peekable.away .notch-pill { transition: opacity var(--dur-4) var(--ease-out), translate var(--dur-4) var(--ease-out), visibility 0s linear var(--dur-4); }
+@media (hover: hover) and (pointer: fine) {
+  body.notch-body.peekable .notch-pill:hover { scale: none; }
+}
+body.notch-body.peekable .notch-pill:active { scale: none; }
+
+/* Live activity: a slightly taller, wider tab with the cover and a level meter. */
+body.notch-body.peekable.live .notch-pill {
+  width: 150px;
+  height: 18px;
+}
+body.notch-body.peekable.live:not(.card) .nl { opacity: 1; }
+.nl { justify-content: space-between; padding: 0 8px; }
+.nl-art {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.nl-art img, .nc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nl-art img:not([src]), .nc-art img:not([src]) { display: none; }
+.nl-eq { display: flex; align-items: center; gap: 2px; height: 10px; }
+.nl-eq i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--accent);
+  transform-origin: center;
+  animation: nl-eq 0.9s var(--ease-in-out) infinite alternate;
+}
+.nl-eq i:nth-child(2) { animation-duration: 0.7s; animation-delay: -0.3s; }
+.nl-eq i:nth-child(3) { animation-duration: 1.1s; animation-delay: -0.6s; }
+@keyframes nl-eq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .nl-eq i { animation: none; transform: scaleY(0.6); } }
+
+/* Each activity shows its own lead and trail inside the live tab. */
+.nl-ring, .nl-text { display: none; }
+.nl-ring { width: 12px; height: 12px; transform: rotate(-90deg); }
+.nl-ring-track, .nl-ring-fill { fill: none; stroke-width: 2.4; }
+.nl-ring-track { stroke: color-mix(in srgb, var(--ink) 18%, transparent); }
+.nl-ring-fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset 1s linear; }
+.nl-text { font: 650 11px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink); }
+body.notch-body.act-timer .nl-art, body.notch-body.act-timer .nl-eq,
+body.notch-body.act-battery .nl-art, body.notch-body.act-battery .nl-eq,
+body.notch-body.act-charging .nl-art, body.notch-body.act-charging .nl-eq { display: none; }
+body.notch-body.act-timer .nl-ring, body.notch-body.act-timer .nl-text,
+body.notch-body.act-battery .nl-text,
+body.notch-body.act-charging .nl-text { display: block; }
+body.notch-body.act-volume .nl-art, body.notch-body.act-volume .nl-eq,
+body.notch-body.act-done .nl-art, body.notch-body.act-done .nl-eq { display: none; }
+body.notch-body.act-volume .nl-ring, body.notch-body.act-volume .nl-text,
+body.notch-body.act-done .nl-text { display: block; }
+body.notch-body.act-volume .nl-ring-fill { transition: stroke-dashoffset var(--dur-2) var(--ease); }
+body.notch-body.act-done .nl { justify-content: center; gap: 6px; }
+body.notch-body.act-done .nl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+body.notch-body.act-battery .nl { justify-content: center; gap: 6px; }
+body.notch-body.act-battery .nl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+body.notch-body.act-battery .nl-text { color: var(--danger-text); }
+/* Charger plugged in: Windows' success green, for a moment. */
+body.notch-body.act-charging .nl { justify-content: center; gap: 6px; }
+body.notch-body.act-charging .nl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #6ccb5f; }
+
+/* AI agents: a status mark and the name. The longer phrase stays on the
+   tooltip and in the card. Working spins the mark; waiting and done hold still. */
+.nl-agent, .nl-dots { display: none; }
+.nl-agent { width: 12px; height: 12px; flex: none; color: var(--ink); }
+.nl-agent svg { width: 12px; height: 12px; display: block; }
+.nl-state { display: none; width: 12px; height: 12px; flex: none; }
+.nl-state svg { width: 12px; height: 12px; display: block; }
+body.notch-body:is(.act-agent, .act-agent-waiting, .act-agent-done, .act-agent-error, .act-usage) .nl-state { display: block; }
+body.notch-body:is(.act-agent-done, .act-agent-error, .act-usage) .nl-state { color: var(--success, #30a46c); }
+body.notch-body.act-agent-waiting .nl-state { color: #e8a317; }
+.nl-dots { align-items: center; gap: 2px; flex: none; }
+.nl-dots i { width: 3px; height: 3px; border-radius: 50%; background: var(--agent-tint, var(--accent)); animation: nl-dots 1.2s var(--ease-in-out) infinite; }
+.nl-dots i:nth-child(2) { animation-delay: 0.2s; }
+.nl-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes nl-dots { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+body.notch-body:is(.agent-claude, .agent-claude-app) { --agent-tint: #D97757; }
+body.notch-body.agent-codex { --agent-tint: #10a37f; }
+body.notch-body.agent-cursor { --agent-tint: #7c6aef; }
+body.notch-body.agent-opencode { --agent-tint: #3dbeb3; }
+body.notch-body.agent-gemini { --agent-tint: #8ab4f8; }
+body.notch-body.agent-windsurf { --agent-tint: #3dceb6; }
+body.notch-body.agent-goose { --agent-tint: #e2b340; }
+body.notch-body.agent-cline { --agent-tint: #c084fc; }
+body.notch-body.agent-continue { --agent-tint: #7aa2f7; }
+body.notch-body.act-media .notch-pill {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+body.notch-body.act-agent .nl-art, body.notch-body.act-agent .nl-eq,
+body.notch-body.act-agent-waiting .nl-art, body.notch-body.act-agent-waiting .nl-eq,
+body.notch-body.act-agent-error .nl-art, body.notch-body.act-agent-error .nl-eq,
+body.notch-body.act-agent-done .nl-art, body.notch-body.act-agent-done .nl-eq { display: none; }
+body.notch-body.act-agent .nl-agent, body.notch-body.act-agent-waiting .nl-agent, body.notch-body.act-agent-done .nl-agent, body.notch-body.act-agent-error .nl-agent { display: block; }
+body.notch-body.act-agent .nl-text, body.notch-body.act-agent-waiting .nl-text, body.notch-body.act-agent-done .nl-text,
+body.notch-body.act-agent-error .nl-text,
+body.notch-body.act-usage .nl-text {
+  display: block;
+  flex: 0 1 auto;
+  overflow: visible;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+body.notch-body.act-agent .nl-dots { display: none; }
+body.notch-body.act-usage .nl-art, body.notch-body.act-usage .nl-eq { display: none; }
+body.notch-body.act-usage .nl-agent { display: block; }
+body.notch-body.act-agent .nl, body.notch-body.act-agent-waiting .nl, body.notch-body.act-agent-done .nl,
+body.notch-body.act-agent-error .nl,
+body.notch-body.act-usage .nl { justify-content: flex-start; gap: 6px; padding-inline: 8px; }
+@keyframes nl-spin { to { transform: rotate(360deg); } }
+body.notch-body.act-agent .nl-state { animation: nl-spin 0.9s linear infinite; }
+body.notch-body.act-agent .notch-pill,
+body.notch-body.act-agent-done .notch-pill {
+  border-color: var(--agent-tint, var(--accent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--agent-tint, var(--accent)) 70%, transparent), 0 0 14px color-mix(in srgb, var(--agent-tint, var(--accent)) 35%, transparent);
+}
+body.notch-body.act-agent-waiting .notch-pill {
+  border-color: #e8a317;
+  box-shadow: 0 0 0 1px #e8a317, 0 0 16px color-mix(in srgb, #e8a317 50%, transparent);
+  animation: nl-wait-border 1.8s var(--ease-in-out) infinite;
+}
+@keyframes nl-wait-border { 0%, 100% { box-shadow: 0 0 0 1px #e8a317, 0 0 8px color-mix(in srgb, #e8a317 30%, transparent); } 50% { box-shadow: 0 0 0 1px #e8a317, 0 0 18px color-mix(in srgb, #e8a317 65%, transparent); } }
+body.notch-body.peekable.live.act-agent .notch-pill,
+body.notch-body.peekable.live.act-agent-done .notch-pill,
+body.notch-body.peekable.live.act-agent-waiting .notch-pill,
+body.notch-body.peekable.live.act-agent-error .notch-pill,
+body.notch-body.peekable.live.act-usage .notch-pill { width: 112px; height: 24px; }
+@media (prefers-reduced-motion: reduce) {
+  .nl-dots i { animation: none; opacity: 0.7; }
+  body.notch-body.act-agent .nl-state,
+  body.notch-body.act-agent-waiting .notch-pill,
+  body.notch-body.preparing .nl-rest { animation: none; }
+}
+
+/* Smart notch: a quiet dot at rest that becomes a capsule for an activity
+   and a card on hover — the same morph as the tab, from a smaller start. */
+body.notch-body.scene-code { --scene-tint: #7c9cff; }
+body.notch-body.scene-creative { --scene-tint: #e0a06a; }
+body.notch-body.scene-game { --scene-tint: #8fd18a; }
+body.notch-body.scene-video { --scene-tint: #d5d5d5; }
+body.notch-body.smart .notch-pill { width: 18px; height: 18px; border-radius: 999px; }
+body.notch-body.smart:not(.live):not(.card) .notch-pill {
+  box-shadow: inset 0 0 0 1px var(--scene-tint, transparent);
+}
+body.notch-body.preparing .nl-rest { animation: nl-prepare 1.4s var(--ease-in-out) infinite; }
+@keyframes nl-prepare { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+.nl-rest { display: none; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 70%, transparent); }
+body.notch-body.smart:not(.live):not(.card) .nl { opacity: 1; justify-content: center; padding: 0; }
+body.notch-body.smart:not(.live):not(.card) .nl-art,
+body.notch-body.smart:not(.live):not(.card) .nl-eq,
+body.notch-body.smart:not(.live):not(.card) .nl-agent,
+body.notch-body.smart:not(.live):not(.card) .nl-text,
+body.notch-body.smart:not(.live):not(.card) .nl-dots,
+body.notch-body.smart:not(.live):not(.card) .nl-ring { display: none !important; }
+body.notch-body.smart:not(.live):not(.card) .nl-rest { display: block; }
+body.notch-body.smart .notch-pill::before,
+body.notch-body.smart .notch-pill::after { display: none; }
+body.notch-body.smart.peekable.live .notch-pill { width: 112px; height: 24px; }
+body.notch-body.smart.peekable.live.act-agent .notch-pill,
+body.notch-body.smart.peekable.live.act-agent-waiting .notch-pill,
+body.notch-body.smart.peekable.live.act-agent-done .notch-pill,
+body.notch-body.smart.peekable.live.act-usage .notch-pill { width: 112px; height: 24px; }
+body.notch-body.smart.peekable.card .notch-pill { width: 300px; height: 54px; border-radius: 22px; }
+/* The tab, the live capsule and the dot are too small for Windows' blur
+   (notch.js reports it only for the card), so they take the bar's denser
+   panel fill. */
+body.notch-body:not(.card) .notch-pill {
+  --glass: var(--panel-fill);
+  background: var(--glass);
+}
+
+/* Card: the tab opens into a small glance of what is playing (or the time). */
+body.notch-body.peekable.card .notch-pill {
+  width: 300px;
+  height: 54px;
+  /* The card nearly fills its window (300×54 in 320×60): a 32 px shadow was
+     cut into a hard box by the window edge. A tight one fits. */
+  box-shadow:
+    inset 0 1px 0 var(--surf-inset-lit),
+    0 1px 3px color-mix(in srgb, #000 22%, transparent);
+}
+body.notch-body.peekable.peek.edge-bottom.card .notch-pill { border-radius: 18px 18px 0 0; }
+body.notch-body.peekable.peek.edge-top.card .notch-pill { border-radius: 0 0 18px 18px; }
+body.notch-body.peekable.floating.card .notch-pill { border-radius: 20px; }
+body.notch-body.peekable.card .nc {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--dur-3) var(--ease-out) 0.12s;
+}
+.nc {
+  gap: 10px;
+  padding: 0 10px;
+  text-align: left;
+}
+.nc-art {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+body.notch-body.card-clock .nc-art,
+body.notch-body:not(.has-art) .nc-art { display: none; }
+.nc-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nc-title {
+  font: 600 13px/1.2 var(--font);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nc-sub {
+  font: 500 11px/1.25 var(--font);
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.notch-body.card-clock .nc-copy { align-items: center; }
+body.notch-body.card-clock .nc-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.nc-play {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+.nc-play[hidden] { display: none; }
+.nc-play:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.nc-play:active { transform: scale(0.92); }
+/* The fillets belong to the slim tab; on the card they would read as stray curves. */
+body.notch-body.peekable.card .notch-pill::before,
+body.notch-body.peekable.card .notch-pill::after { opacity: 0; }
+
+/* Edge picker (mini screen) */
+/* Notch position picker: a mini screen with clickable tab slots on ALL FOUR
+   edges (3 per edge). One click = edge + position. The strip marks where the
+   dock currently lives. */
+/* Bundled Fluent emoji images (crisp, aligned with the text baseline). The
+   explicit sizes beat the generic `.tile img` icon rules — emojis inside
+   widget cards / flyouts must stay small, never balloon to app-icon size. */
+.notch-toast-mark {
+  display: inline-block;
+  vertical-align: -0.2em;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .notch-pill {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .notch-pill { background: var(--glass-tint, var(--surface-tint)); }
+}
+@media (prefers-contrast: more) {
+  .notch-pill {
+    background: var(--bg);
+    border-color: var(--ink-2);
+  }
+}
+
+/* ─────────── Native material (src/material.js + win/material.rs) ───────────
+   When the backend draws Windows' real blur behind a surface, the page
+   stops faking it: no CSS blur (it could only blur the page itself), and the
+   CSS keeps the configured fill, radius and single border. No second native
+   tint or thinner replacement fill is applied. Borders,
+   the lit top edge and shadows stay — they are what makes it read as glass.
+   The CSS fill carries the colour and solidity settings in both paths. */
+body.native-material .notch-pill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* CSS owns the single fill and outline; native windows supply only blur. */
+body.notch-body .notch-pill { box-shadow: none; }
+body.notch-body.floating .notch-pill, body.notch-body.smart .notch-pill { box-shadow: 0 1px 3px #0003; }
+@media (forced-colors: active) {
+  .notch-pill {
+    --surface-ink: CanvasText;
+    --ink: CanvasText;
+    --ink-2: CanvasText;
+    --ink-3: CanvasText;
+    --bg: Canvas;
+    --layer: Canvas;
+    --layer-strong: Canvas;
+    --surface-tint: Canvas;
+    --surf-fill: Canvas;
+    --panel-fill: Canvas;
+    --hover: Canvas;
+    --pressed: Canvas;
+    --stroke: CanvasText;
+    --stroke-strong: CanvasText;
+    --surf-stroke: CanvasText;
+    --accent: Highlight;
+    --accent-contrast: HighlightText;
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .notch-pill:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .notch-pill::after {
+    background: CanvasText;
+    box-shadow: none;
+  }
+}
+:root[data-high-contrast] .notch-pill {
+  --surface-ink: CanvasText;
+  --ink: CanvasText;
+  --ink-2: CanvasText;
+  --ink-3: CanvasText;
+  --bg: Canvas;
+  --layer: Canvas;
+  --layer-strong: Canvas;
+  --surface-tint: Canvas;
+  --surf-fill: Canvas;
+  --panel-fill: Canvas;
+  --hover: Canvas;
+  --pressed: Canvas;
+  --stroke: CanvasText;
+  --stroke-strong: CanvasText;
+  --surf-stroke: CanvasText;
+  --accent: Highlight;
+  --accent-contrast: HighlightText;
+  color: CanvasText;
+  background: Canvas;
+  border-color: CanvasText;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-high-contrast] .notch-pill:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+:root[data-high-contrast] .notch-pill::after {
+  background: CanvasText;
+  box-shadow: none;
+}
+
+/* Windows "Do not disturb" is on: a quiet moon at the end of the tab. */
+.notch-dnd { display: none; position: absolute; right: 7px; top: 50%; width: 9px; height: 9px; translate: 0 -50%; color: var(--ink); opacity: 0.55; pointer-events: none; }
+.notch-dnd svg { display: block; width: 100%; height: 100%; }
+body.notch-body.dnd .notch-dnd { display: block; }
+body.notch-body.dnd.live .notch-dnd,
+body.notch-body.smart .notch-dnd,
+body.notch-body.floating .notch-dnd,
+body.notch-body.card .notch-dnd { display: none !important; }
+/* On the round notch the moon does not fit: it read as a stray glyph.
+   A hairline is enough to say Do not disturb is on. */
+body.notch-body.smart.dnd:not(.live):not(.card) .notch-pill {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+body.notch-body.act-agent-error .nl-state { color: var(--danger-text); }
+
+body.notch-body.peekable.live.act-usage:not(.card) .notch-pill { width: min(296px, calc(100vw - 16px)); }
+body.notch-body.act-usage .nl-text { overflow: hidden; text-overflow: ellipsis; }
+/* A compact logo and state; the full accessible label stays on the capsule. */
+body.notch-body:is(.act-agent, .act-agent-waiting, .act-agent-error, .act-agent-done):not(.card) .nl-text { display: none; }
+body.notch-body.peekable.live:is(.act-agent, .act-agent-waiting, .act-agent-error, .act-agent-done):not(.card) .notch-pill { width: 64px; }
+
+/* Finished-download actions use the same transient notch surface. */
+body.notch-body.toast.toast-actionable .notch-toast { display: grid; grid-template-columns: 16px minmax(0, 1fr); width: calc(100vw - 16px); border-radius: var(--r-card); gap: 10px; }
+.notch-toast-actions:not([hidden]) { grid-column: 1 / -1; display: flex; gap: 6px; }
+.notch-toast-actions[hidden] { display: none; }
+.notch-toast-actions button { pointer-events: auto; flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; font: 12px/18px var(--font); color: var(--ink); background: var(--ctrl-fill); border: 1px solid var(--ctrl-stroke); border-bottom-color: var(--ctrl-stroke-bottom); border-radius: var(--r-control); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.notch-toast-actions button:hover { background: var(--ctrl-fill-hover); }
+.notch-toast-actions button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.notch-toast-actions button svg { width: 16px; height: 16px; vertical-align: middle; }
+/* Notch card: a thin level bar under the text (focus, battery, volume). */
+.nc-bar { display: block; width: 100%; min-width: 90px; height: 3px; margin-top: 5px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.nc-bar[hidden] { display: none; }
+.nc-bar i { display: block; height: 100%; transform-origin: left center; border-radius: inherit; background: var(--accent); transition: transform .4s var(--ease); }
+.nc-bar[data-tone="charging"] i { background: #30a46c; }
+.nc-bar[data-tone="low"] i { background: #e5484d; }
+@media (prefers-reduced-motion: reduce) { .nc-bar i { transition: none; } }
+.nc-agent { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--agent-tint, var(--ink)); background: color-mix(in srgb, var(--agent-tint, var(--ink)) 16%, transparent); }
+.nc-agent[hidden] { display: none; }
+.nc-agent svg { width: 16px; height: 16px; display: block; }
+.nc-bar[data-tone="media"] i { background: var(--ink-2); }
+/* The song's bar can be dragged: a taller target than what is painted, and a
+   handle that appears under the pointer. */
+.nc-bar.can-seek { position: relative; overflow: visible; cursor: pointer; touch-action: none; transition: height var(--dur-2) var(--ease-out), margin var(--dur-2) var(--ease-out); }
+.nc-bar.can-seek::before { content: ""; position: absolute; inset: -7px 0; }
+.nc-bar.can-seek::after { content: ""; position: absolute; left: calc(var(--seek, 0) * 100%); top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); translate: -50% -50%; scale: 0; transition: scale var(--dur-2) var(--ease-out); pointer-events: none; }
+.nc-bar.can-seek:hover, .nc-bar.is-seeking, .nc-bar.can-seek:focus-visible { height: 5px; margin-top: 4px; margin-bottom: -1px; outline: none; }
+.nc-bar.can-seek:hover::after, .nc-bar.is-seeking::after, .nc-bar.can-seek:focus-visible::after { scale: 1; }
+.nc-bar.is-seeking i { transition: none; }
+/* The notch card wears the solid fill until Windows' blur is behind it, and
+   while it waits for the blur to leave before shrinking (notch.js). */
+body.notch-body.surface-glass.native-material.card .notch-pill.mat-wait { background-color: var(--glass-tint, var(--surface-tint)) !important; }
+
+/* Keep the compact agent hit area stable from its first visible frame.
+   Animate colour and opacity without interpolating its layout dimensions. */
+body.notch-body.peekable.live:is(.act-agent, .act-agent-waiting, .act-agent-error, .act-agent-done):not(.card):not(.away) .notch-pill {
+  transition-property: background-color, box-shadow, opacity, translate;
+}

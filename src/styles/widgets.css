@@ -469,9 +469,6 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 /* Widget details keep native readings and optional providers together. */
 .system-widget-sections { max-height: min(65vh, 520px); overflow-y: auto; }
 .system-widget-sections p { margin: 8px 0; line-height: 1.5; color: var(--ink-2); }
-.system-widget-readings { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
-.system-widget-readings dt { overflow-wrap: anywhere; }
-.system-widget-readings dd { margin: 0; font-variant-numeric: tabular-nums; }
 /* Device and AI readings as cards: one per device or provider. */
 .reading-cards { display: grid; gap: 8px; }
 .reading-card { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-card); background: color-mix(in srgb, var(--ink) 4%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -556,11 +553,8 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 
 /* Downloads panel: the link, then the two choices, then progress. */
 .download-form { display: grid; gap: 10px; }
-.download-ask { margin: 0; font-weight: 600; color: var(--ink); }
 .download-form input[type="url"] { width: 100%; padding: 8px 10px; border-radius: var(--r-control); border: 1px solid var(--stroke-strong); background: var(--layer); color: var(--ink); font: inherit; }
 .download-form .productivity-button.primary { background: var(--accent); color: var(--accent-contrast, #fff); }
-.download-status { display: grid; gap: 8px; margin-top: 12px; }
-.download-status:empty { display: none; }
 .device-offer-copy { display: grid; gap: 4px; min-width: 0; }
 .device-offer-copy small { font-size: 0.75rem; line-height: 1.35; opacity: 0.8; }
 .device-offer-copy .link { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.75rem; cursor: pointer; }
@@ -583,7 +577,6 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .system-widget-panel .productivity-section > strong { font-size: 1rem; font-weight: 600; }
 .download-form input[type="url"]:focus { outline: none; }
 .download-form input[type="url"]:focus-visible { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
-.download-ask { font-weight: 400; font-size: 0.8125rem; color: var(--ink-2); }
 .rgb-profiles > .productivity-button:nth-last-child(2) { margin-inline-start: auto; }
 .tile.widget .w-label { text-overflow: ellipsis; }
 
@@ -692,7 +685,6 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .system-widget-panel details > p { font-size: 0.8125rem; line-height: 1.45; }
 .system-widget-panel .productivity-section p { color: var(--ink-2); }
 .system-widget-panel details > summary { cursor: pointer; color: var(--ink-2); }
-.system-widget-panel .volume-row label, .system-widget-panel .volume-row span { font-size: 0.8125rem; }
 /* The settings gear sits with the close button, never mid-header. */
 .productivity-head .widget-settings-action { margin-left: auto; }
 .productivity-head .widget-settings-action + * { margin-left: 4px; }
@@ -723,27 +715,15 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .productivity-head > :first-child { margin-right: auto; }
 .productivity-head .widget-settings-action { margin-left: 0; }
 /* Windows 11 toggle switch for on/off options inside dock panels. */
-.productivity-panel .focus-option { display: flex; min-height: 0; margin: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 2px; font-size: 0.8125rem; cursor: pointer; }
-.productivity-panel .focus-option .win-switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 20px; margin: 0; border: 1px solid var(--ctrl-strong-stroke, var(--ink-2)); border-radius: 999px; background: transparent; cursor: pointer; transition: background var(--dur-1, .12s) ease; }
-.productivity-panel .focus-option .win-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink-2); transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), width 0.12s ease; }
-.productivity-panel .focus-option .win-switch:hover::after { width: 14px; height: 14px; top: 2px; }
-.productivity-panel .focus-option .win-switch:checked { background: var(--accent); border-color: var(--accent); }
-.productivity-panel .focus-option .win-switch:checked::after { transform: translateX(20px); background: var(--accent-contrast, #fff); }
-.productivity-panel .focus-option .win-switch:checked:hover::after { transform: translateX(18px); }
-.productivity-panel .focus-option .win-switch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* Expandable cards keep the primary ink for their names, like the others. */
 details.reading-card > summary { color: var(--ink); }
 details.reading-card > summary .reading-card-names strong { color: var(--ink); }
 /* An expanded reading card stacks its parts full width: the name row stays
    on top instead of collapsing into a zero-width grid column. */
 details.reading-card > * { grid-column: 1 / -1; min-width: 0; }
-details.reading-card .system-widget-readings { font-size: 0.8125rem; gap: 4px 16px; }
-details.reading-card .system-widget-readings dt { color: var(--ink-2); }
 /* An expanded reading card stacks its parts full width: the name row stays
    on top instead of collapsing into a zero-width grid column. */
 details.reading-card > * { grid-column: 1 / -1; min-width: 0; }
-details.reading-card .system-widget-readings { font-size: 0.8125rem; gap: 4px 16px; }
-details.reading-card .system-widget-readings dt { color: var(--ink-2); }
 /* A card's own action: a quiet icon button beside its value. */
 .reading-card-action { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: 4px; padding: 0; color: var(--ink-2); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
 .reading-card-action svg { width: 15px; height: 15px; }

@@ -1,0 +1,16 @@
+/* ═══════════════════════ Settings window (React) ═══════════════════════ */
+
+/* Persistent Settings surfaces stay opaque and calm, like Windows Settings.
+   Acrylic remains reserved for transient menus, dialogs and dock surfaces. */
+body.settings-body {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 97%, var(--accent));
+}
+body.surface-glass :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-editor.note-workspace, .trash-pop, .undo-toast, .coach, .notch-toast) {
+  background-image: var(--acrylic-noise) !important;
+  background-size: 128px 128px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  body.surface-glass :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-editor.note-workspace, .trash-pop, .undo-toast, .coach, .notch-toast) { background-image: none !important; }
+}
+body[data-effect="translucent"] :is(.dock,.stack,.menu,.notch-pill,.trash-pop,.coach,.dock-tip,.productivity-panel) { backdrop-filter:none; }

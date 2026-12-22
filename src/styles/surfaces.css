@@ -1,0 +1,230 @@
+body.edge-bottom { align-items: flex-end; justify-content: center; }
+body.edge-top { align-items: flex-start; justify-content: center; }
+body.edge-left { align-items: center; justify-content: flex-start; }
+body.edge-right { align-items: center; justify-content: flex-end; }
+
+/* Surface tokens live on body so dock, notch, flyouts and menus share one
+   style. surface.js sets body.surface-glass (any translucent style) or
+   body.surface-solid, body.look-\3c style>, and --glass-alpha / --panel-alpha /
+   --glass-tint; nothing else decides how a surface is filled.
+
+   No sheen, no gloss gradient, no inner highlight band: like Windows 11
+   acrylic, a surface is the blurred backdrop, one tint and one hairline. */
+body {
+  --surf-fill: var(--glass-tint, var(--surface-tint));
+  --surf-blur: 0px;
+  --surf-sat: 100%;
+  --surf-stroke: color-mix(in srgb, var(--stroke) 85%, transparent);
+  --surf-inset-lit: transparent;
+  --surf-inset-shade: transparent;
+  --panel-blur: 0px;
+  --panel-sat: 100%;
+  --panel-fill: var(--surf-fill);
+  --panel-radius: 8px;
+  --lit-x: 0; --lit-y: 1px;
+  --shade-x: 0; --shade-y: -1px;
+}
+/* Translucent styles: Windows blurs what is behind (material.js); the page
+   adds the tint, and a CSS blur only as a fallback before that lands. */
+body.surface-glass {
+  --surf-fill: color-mix(in srgb, var(--glass-tint, var(--surface-tint)) calc(var(--glass-alpha, 0.6) * 100%), transparent);
+  --surf-blur: 30px;
+  --surf-sat: 125%;
+  --surf-stroke: color-mix(in srgb, var(--stroke-light) 55%, transparent);
+  --panel-blur: 30px;
+  --panel-sat: 125%;
+  --panel-fill: color-mix(in srgb, var(--glass-tint, var(--surface-tint)) calc(var(--panel-alpha, 0.85) * 100%), transparent);
+}
+body.surface-glass.native-material { --surf-blur: 0px; --panel-blur: 0px; }
+/* The taskbar's own hairline: barely there, like the line above the taskbar. */
+body.look-taskbar { --surf-stroke: color-mix(in srgb, var(--ink) 9%, transparent); }
+/* Clear glass shows the blurred desktop, so its edge carries the shape. */
+body.look-clear { --surf-stroke: color-mix(in srgb, #fff 26%, transparent); }
+/* Solid needs no rule: it is the body default. */
+
+:root { --surface-ink: var(--ink); }
+#edge-overlay {
+  position: fixed; inset: 0; z-index: 40;
+  pointer-events: none;
+  animation: edge-ov-in var(--dur-3) var(--ease);
+}
+#edge-overlay.hidden { display: none; }
+@keyframes edge-ov-in { from { opacity: 0; } to { opacity: 1; } }
+.edge-zone {
+  position: absolute;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--r-overlay);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  transition: background var(--dur-3) ease, border-color var(--dur-3) ease, transform var(--dur-3) var(--ease);
+}
+.edge-zone-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  transition: transform var(--dur-3) var(--ease), background var(--dur-3) ease;
+}
+.edge-zone.active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
+}
+.edge-zone.active .edge-zone-dot { background: var(--accent); transform: scale(1.33); }
+.edge-ghost {
+  position: absolute;
+  border-radius: var(--dock-r, 18px);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow-flyout);
+  transition: top var(--dur-4) var(--ease), left var(--dur-4) var(--ease),
+              width var(--dur-4) var(--ease), height var(--dur-4) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  #edge-overlay { animation: none; }
+  .edge-zone, .edge-ghost, .edge-zone-dot { transition: none; }
+}
+
+/* Calm fullscreen status chip on the notch (replaces the pill briefly). */
+.notch-toast {
+  display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px 9px 12px;
+  border-radius: 14px;
+  background: var(--surf-fill, var(--layer-strong));
+  border: 1px solid var(--surf-stroke, var(--stroke-light));
+  box-shadow:
+    0 1px 3px color-mix(in srgb, #000 16%, transparent),
+    inset 0 1px 0 var(--surf-inset-lit, rgba(255, 255, 255, 0.18));
+  -webkit-backdrop-filter: blur(var(--surf-blur, 20px)) saturate(var(--surf-sat, 150%));
+  backdrop-filter: blur(var(--surf-blur, 20px)) saturate(var(--surf-sat, 150%));
+  color: var(--ink);
+  /* Transition-driven so re-triggers retarget smoothly; exit mirrors entry. */
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+  transition: opacity var(--dur-4) var(--ease), transform var(--dur-4) var(--ease),
+    display var(--dur-4) allow-discrete;
+}
+
+/* ───────────────────────── Context menu ───────────────────────── */
+
+.hidden { display: none !important; }
+body.settings-body::before {
+  content: none;
+}
+#root { position: relative; z-index: 1; height: 100%; }
+
+.muted { color: var(--ink-2); font-size: 0.8125rem; }
+.modal {
+  width: min(520px, calc(100vw - 28px)); max-height: 80vh; overflow-y: auto; padding: 18px 20px;
+  background: var(--layer-strong); border: 1px solid var(--stroke-light); border-radius: var(--r-overlay);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4); -webkit-backdrop-filter: blur(34px); backdrop-filter: blur(34px);
+  animation: pop-in var(--dur-3) var(--ease);
+  overscroll-behavior: contain;
+}
+@keyframes pop-in { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.muted {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.42;
+}
+
+/* ─────────── Accessibility: transparency & contrast preferences ─────────── */
+/* Frost the glass solid when the OS asks for reduced transparency: raise the
+   background to opaque and drop the blur on every translucent surface. */
+@media (prefers-reduced-transparency: reduce) {
+  .notch-toast, .modal {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .notch-toast, .modal { background: var(--bg); }
+}
+/* High contrast: solid surfaces with a clearly defined border. */
+@media (prefers-contrast: more) {
+  .modal {
+    background: var(--bg);
+    border-color: var(--ink-2);
+  }
+}
+
+/* ─────────── Windows high contrast ───────────
+   forced-colors is how WebView2 reports a Windows contrast theme. The same
+   rules repeat under [data-high-contrast], which platform-preferences.js sets
+   from the backend, in case the media query does not match. Surfaces go solid
+   (no glass, no sheen), every tile and panel gets a visible edge, and focus,
+   selection and running state use the system Highlight colours. */
+@media (forced-colors: active) {
+  .notch-toast {
+    --surface-ink: CanvasText;
+    --ink: CanvasText;
+    --ink-2: CanvasText;
+    --ink-3: CanvasText;
+    --bg: Canvas;
+    --layer: Canvas;
+    --layer-strong: Canvas;
+    --surface-tint: Canvas;
+    --surf-fill: Canvas;
+    --panel-fill: Canvas;
+    --hover: Canvas;
+    --pressed: Canvas;
+    --stroke: CanvasText;
+    --stroke-strong: CanvasText;
+    --surf-stroke: CanvasText;
+    --accent: Highlight;
+    --accent-contrast: HighlightText;
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+:root[data-high-contrast] .notch-toast {
+  --surface-ink: CanvasText;
+  --ink: CanvasText;
+  --ink-2: CanvasText;
+  --ink-3: CanvasText;
+  --bg: Canvas;
+  --layer: Canvas;
+  --layer-strong: Canvas;
+  --surface-tint: Canvas;
+  --surf-fill: Canvas;
+  --panel-fill: Canvas;
+  --hover: Canvas;
+  --pressed: Canvas;
+  --stroke: CanvasText;
+  --stroke-strong: CanvasText;
+  --surf-stroke: CanvasText;
+  --accent: Highlight;
+  --accent-contrast: HighlightText;
+  color: CanvasText;
+  background: Canvas;
+  border-color: CanvasText;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ─────────── Fluent acrylic, one recipe for every floating surface ───────────
+   WinUI's acrylic is the blurred backdrop (Windows draws it: material.js),
+   a tint, a faint grain and a hairline, with the flyout elevation shadow.
+   The grain is what keeps a translucent fill from reading as flat plastic;
+   the shadow is the same 8/16 px elevation Windows gives its own flyouts. */
+:root {
+  --acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+  /* Reaches 8 px above and 16 px below: flyouts keep 16 px to the window
+     edge (placeBesideBar), so the shadow is never cut. */
+  --shadow-flyout: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --shadow-flyout: 0 4px 12px rgba(0, 0, 0, 0.3); } }
+:root[data-theme="dark"] { --shadow-flyout: 0 4px 12px rgba(0, 0, 0, 0.3); }
+
+.edge-move-hint { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 10px 16px; color: var(--ink); background: var(--layer-strong); border: 1px solid var(--stroke); border-radius: var(--r-card); pointer-events: none; font: 13px/20px var(--font); }
+
+body.surface-glass[data-effect="translucent"] { --surf-blur:0px; --panel-blur:0px; }
