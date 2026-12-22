@@ -172,6 +172,8 @@
   border-radius: calc(var(--w-r) * 0.6);
 }
 .w-pv-ico svg { width: 55%; height: 55%; }
+.w-pv-ico.has-picture { background: var(--w-accent) center / cover no-repeat; }
+.w-pv-ico.has-picture svg { display: none; }
 .tile.widget[data-widget="notes"] .w-pv-ico { color: #1d1d1f; }
 .w-pv-count {
   position: absolute;

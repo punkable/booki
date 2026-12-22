@@ -164,6 +164,7 @@ export function ClipboardPolicy({ cfg, set }) {
   return <>
     {storageFailed && <InfoBar severity="error">{t("clip.storageFailed")}</InfoBar>}
     <Toggle label={t("clip.memory")} hint={t("clip.memoryHint")} checked={!!cfg.clipboardPersist} onChange={(v) => set({ clipboardPersist: v })} />
+    <Toggle label={t("clip.images")} hint={t("clip.imagesHint")} checked={cfg.clipboardImages !== false} onChange={(v) => set({ clipboardImages: v })} />
     <Toggle label={t("clip.sensitive")} hint={t("clip.sensitiveHint")} checked={cfg.clipboardSensitiveGuard !== false} onChange={(v) => set({ clipboardSensitiveGuard: v })} />
     <Toggle label={t("clip.compact")} hint={t("clip.compactHint")} checked={!!cfg.clipboardCompact} onChange={(v) => set({ clipboardCompact: v })} />
     <Row label={t("clip.retention")} hint={t("clip.retentionHint")} stack>

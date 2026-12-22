@@ -1483,6 +1483,12 @@ body.edge-right .stack.open { transform: none; }
 .clip-row:focus-within .clip-acts,
 .clip-row.editing .clip-acts { display: flex; }
 .clip-list.compact { gap: 4px; }
+/* A copied picture, whole and never taller than a few lines of text. */
+.clip-picture { position: relative; max-width: 100%; max-height: 132px; min-height: 28px; align-self: flex-start; overflow: hidden; border-radius: 6px; background: repeating-conic-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 0 25%, transparent 0 50%) 0 0 / 12px 12px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.clip-picture img { display: block; width: 100%; height: 100%; object-fit: contain; animation: clip-picture-in var(--dur-4) var(--ease-out); }
+@keyframes clip-picture-in { from { opacity: 0; } }
+.clip-list.compact .clip-picture { max-height: 64px; }
+@media (prefers-reduced-motion: reduce) { .clip-picture img { animation: none; } }
 .clip-list.compact .clip-row { padding-top: 7px; padding-bottom: 7px; }
 .clip-list.compact .clip-text { -webkit-line-clamp: 1; line-clamp: 1; }
 .clip-row.editing { flex-direction: row; align-items: flex-start; cursor: default; }

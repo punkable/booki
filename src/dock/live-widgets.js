@@ -591,18 +591,24 @@ export function adjustVolumeFromWheel(deltaY, sourceTile) {
 // Clipboard-history widget: the bar card shows a live PREVIEW of the most
 // recent copy (not just a bare count) — reads at a glance, like a real
 // notification card. The full list is fetched once, when the flyout opens.
-function renderClipboardSummary(count, preview) {
+function renderClipboardSummary({ count, preview, image }, picture) {
   eachWidget("clipboard", (el) => {
-    const shown = preview ? dockPreviewSnippet(preview) : t("clip.empty");
-    setPreviewSubText(el, shown, !preview);
+    const shown = image ? t("clip.image") : preview ? dockPreviewSnippet(preview) : t("clip.empty");
+    setPreviewSubText(el, shown, !preview && !image);
+    // A copied picture is its own icon.
+    const face = el.querySelector(".w-pv-ico");
+    face?.classList.toggle("has-picture", !!picture);
+    if (face) face.style.backgroundImage = picture ? `url("${picture}")` : "";
     const badge = el.querySelector(".w-pv-count");
     if (badge) badge.textContent = count > 0 ? (count > 99 ? "99+" : String(count)) : "";
     setTileLabel(el, widgetLabel("clipboard"));
   });
 }
+let lastPicture = { id: undefined, src: null };
 const pollClipboard = singleFlight(async () => {
-  const s = await dockApi.clipboardSummary().catch(() => ({ count: 0, preview: null }));
-  renderClipboardSummary(s.count, s.preview);
+  const now = await dockApi.clipboardSummary().catch(() => ({ count: 0, preview: null }));
+  if (now.image !== lastPicture.id) lastPicture = { id: now.image, src: now.image ? await dockApi.clipboardImage(now.image).catch(() => null) : null };
+  renderClipboardSummary(now, lastPicture.src);
 });
 
 // ONE poll loop drives every live widget on its own cadence — a single timer

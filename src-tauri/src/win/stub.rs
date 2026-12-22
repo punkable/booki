@@ -263,3 +263,11 @@ pub fn app_id_known_folders() -> Vec<(String, String)> {
 pub fn jump_list_recent(_app_id: &str, _cap: usize) -> Vec<(String, String)> {
     Vec::new()
 }
+
+pub fn clipboard_get_image() -> Option<crate::clipboard_images::Copied> {
+    None
+}
+
+pub fn set_clipboard_image(_png: &[u8]) -> bool {
+    false
+}

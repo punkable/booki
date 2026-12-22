@@ -149,6 +149,10 @@ fn default_clipboard_retention_days() -> u32 {
 fn default_clipboard_history_limit() -> u32 {
     60
 }
+fn default_clipboard_images() -> bool {
+    true
+}
+
 fn default_clipboard_sensitive_guard() -> bool {
     true
 }
@@ -453,6 +457,9 @@ pub struct Config {
     /// Local-only privacy guard: skip obvious secrets/tokens from clipboard history.
     #[serde(default = "default_clipboard_sensitive_guard")]
     pub clipboard_sensitive_guard: bool,
+    /// Keep copied pictures too, not only texts.
+    #[serde(default = "default_clipboard_images")]
+    pub clipboard_images: bool,
     /// Denser clipboard flyout rows for long histories.
     #[serde(default)]
     pub clipboard_compact: bool,
@@ -583,6 +590,7 @@ impl Default for Config {
             clipboard_retention_days: default_clipboard_retention_days(),
             clipboard_history_limit: default_clipboard_history_limit(),
             clipboard_sensitive_guard: default_clipboard_sensitive_guard(),
+            clipboard_images: default_clipboard_images(),
             clipboard_compact: false,
             capture_visible: false,
             plugin_terms: 0,

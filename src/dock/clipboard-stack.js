@@ -141,7 +141,9 @@ async function renderClipboardList(grid, foot) {
   const rawCount = items.length;
   const q = clipStackQuery.trim().toLowerCase();
   if (q) {
-    items = items.filter((entry) => (entry.text || "").toLowerCase().includes(q));
+    // Pictures have no words: they answer to "image" and to their size.
+    const words = (entry) => entry.image ? `${t("clip.image")} ${sizeOf(entry.image)}` : entry.text || "";
+    items = items.filter((entry) => words(entry).toLowerCase().includes(q));
   }
   grid.innerHTML = "";
   foot.innerHTML = "";
@@ -169,13 +171,15 @@ async function renderClipboardList(grid, foot) {
     row.className = "clip-row" + (entry.favorite ? " favorite" : "") + (entry.private ? " private" : "");
     row.tabIndex = 0;
     row.style.setProperty("--i", Math.min(i, 6));
-    const text = document.createElement("div");
-    text.className = "clip-text";
-    text.textContent = entry.text;
-    row.appendChild(text);
+    if (entry.image) row.append(pictureOf(entry.image)); else {
+      const text = document.createElement("div");
+      text.className = "clip-text";
+      text.textContent = entry.text;
+      row.appendChild(text);
+    }
     const info = document.createElement("div");
     info.className = "clip-info";
-    info.append(clipAgo(entry.ts));
+    info.append([clipAgo(entry.ts), entry.image && sizeOf(entry.image)].filter(Boolean).join(" · "));
     if (entry.private) {
       const badge = document.createElement("span");
       badge.className = "clip-badge";
@@ -209,7 +213,7 @@ async function renderClipboardList(grid, foot) {
       await dockApi.clipboardPrivate(entry.id, !entry.private);
       await renderClipboardList(grid, foot);
     }));
-    act("pencil", t("clip.edit"), () => startClipEdit(row, entry, grid, foot));
+    if (!entry.image) act("pencil", t("clip.edit"), () => startClipEdit(row, entry, grid, foot));
     act("trash", t("clip.delete"), () => clipAction(async () => {
       await dockApi.clipboardDelete(entry.id);
       refreshClipboard();
@@ -218,7 +222,8 @@ async function renderClipboardList(grid, foot) {
     row.appendChild(acts);
 
     const copy = () => clipAction(async () => {
-      await dockApi.clipboardCopy(entry.text);
+      if (entry.image) { if (!await dockApi.clipboardCopyImage(entry.image.id)) throw new Error("picture not copied"); }
+      else await dockApi.clipboardCopy(entry.text);
       refreshClipboard();
       row.classList.add("copied");
       setTimeout(() => row.classList.remove("copied"), 700);
@@ -238,6 +243,21 @@ async function renderClipboardList(grid, foot) {
   meta.textContent = String(rawCount); meta.title = t("clip.countHint").replace("{n}", rawCount);
   foot.appendChild(meta);
   if (S.pendingReplace) requestAnimationFrame(S.pendingReplace);
+}
+
+const sizeOf = ({ width, height }) => `${width} × ${height}`;
+
+// Once per picture: the list is drawn again after every action in it.
+const pictures = new Map();
+function pictureOf({ id, width, height }) {
+  const frame = document.createElement("div");
+  frame.className = "clip-picture";
+  frame.style.aspectRatio = `${width} / ${height}`;
+  const image = document.createElement("img");
+  image.alt = t("clip.image"); image.draggable = false;
+  if (!pictures.has(id)) pictures.set(id, dockApi.clipboardImage(id).catch(() => null));
+  pictures.get(id).then((src) => { if (src) { image.src = src; frame.append(image); } else pictures.delete(id); });
+  return frame;
 }
 
 /** "5 min ago", in the dock's language; empty for an unknown time. */

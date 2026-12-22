@@ -79,6 +79,7 @@ const DEMO_CONFIG = {
   clipboardRetentionDays: 7,
   clipboardHistoryLimit: 60,
   clipboardSensitiveGuard: true,
+  clipboardImages: true,
   clipboardCompact: false,
   captureVisible: false,
   pluginTerms: 0,
@@ -160,6 +161,8 @@ async function mockInvoke(cmd, args) {
         ...demoClipboard.filter((e) => e.text !== args.text),
       ].slice(0, 60);
       return true;
+    case "clipboard_image": return "";
+    case "clipboard_copy_image": return true;
     case "clipboard_delete":
       demoClipboard = demoClipboard.filter((e) => e.id !== args.id);
       return null;
@@ -565,6 +568,8 @@ export const dock = {
   clipboardFavorite: (id, favorite) => invoke("clipboard_favorite", { id, favorite }),
   clipboardPrivate: (id, value) => invoke("clipboard_private", { id, private: value }),
   clipboardClear: () => invoke("clipboard_clear"),
+  clipboardImage: (id) => invoke("clipboard_image", { id }),
+  clipboardCopyImage: (id) => invoke("clipboard_copy_image", { id }),
   openWith: (path) => invoke("open_with", { path }),
   // Native OLE drag-out: drag a file from the folder flyout into Explorer or
   // any other app. The OS runs the drag, the target decides copy vs move.

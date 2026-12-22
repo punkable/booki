@@ -12,6 +12,17 @@ pub fn payload(
         None => Ok([b"booki-json-v1\n".as_slice(), text].concat()),
     }
 }
+
+/// The other way round. None when it is damaged or another Windows user's.
+pub fn open(bytes: &[u8], unprotect: impl Fn(&[u8]) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    if let Some(body) = bytes.strip_prefix(b"booki-dpapi-v1\n".as_slice()) {
+        return unprotect(body);
+    }
+    bytes
+        .strip_prefix(b"booki-json-v1\n".as_slice())
+        .map(<[u8]>::to_vec)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

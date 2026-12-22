@@ -16,6 +16,7 @@ mod apps;
 mod auto_profile;
 mod capture_use;
 mod clipboard;
+mod clipboard_images;
 mod clipboard_storage;
 mod clock;
 mod config;
@@ -1688,6 +1689,8 @@ pub fn run() {
             clipboard_count,
             clipboard_summary,
             clipboard_copy,
+            clipboard_copy_image,
+            clipboard_image,
             clipboard_delete,
             clipboard_favorite,
             clipboard_private,

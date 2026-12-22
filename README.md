@@ -142,8 +142,11 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 | Middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
 | Right-click a widget, or its gear | Open the settings of that copy |
+| Open all, in a group | Start everything in it; right-click → **Open all with one click** makes it the click (`Shift` looks inside) |
 | Right-click a group → Customize | Edit name, icon and color; expand a picker only when needed, then Apply or Cancel |
 | `Ctrl` + wheel over a widget | Change its look |
+| Drop files on the notch | Keep them there and drag them out later, or hold them over **To the dock** |
+| Write a task ending in a time (`Call Ana 17:30`) | Get a reminder; click its bell to repeat it on some days |
 | Drag the song's progress bar | Move through the song, in the notch card or the Media panel, if the player allows it |
 | `Ctrl` + wheel inside a group | Switch between list and icon sizes |
 | Drag from a group | See the shortcut and destination; `Escape` cancels |
@@ -162,10 +165,11 @@ Collector supports video, audio, files and galleries: paste one link per line to
 - The AI usage widget only reads, read-only, the local session logs of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions` and `archived_sessions`, or `CODEX_HOME`). For Cursor and OpenCode it only checks that their folders exist. Booki never reads, uses, stores or sends sign-ins, tokens or credential files, keeps no message content and makes no network request for it. Claude's logs hold no plan limits, so the widget shows tokens used; Codex's logs include its plan percentages; a missing allowance is shown as unknown, never estimated.
 - Optional, off by default: **Real Claude plan usage** lets Claude Code pass its 5-hour and 7-day percentages to Booki through its status line (your own status line keeps running), and **Exact agent states** adds a Booki hook to Claude Code, Codex, Gemini CLI or Cursor so the notch knows when an agent is working, waiting for permission or done. Booki only writes those percentages and event kinds to `%LOCALAPPDATA%\Booki\agents`, backs up each agent's config once and removes only its own entries when you turn it off. No credentials, no network.
 - Optional, off by default: **Windows notifications on the notch** reads the notification centre while it is on, and shows only the apps you choose. Booki keeps the text in memory only: it is not saved, logged or sent.
+- The notch can say which app is using the microphone or the camera. Windows keeps that list in its privacy settings; Booki reads only the app's name, never sound or image. The notch's file tray keeps the location of the files you drop on it, not copies.
 - Device batteries come from Windows itself, from Logitech receivers over USB, and, if you installed it, from HeadsetControl running on your PC. Nothing leaves your computer.
 - Plugins live in `%LOCALAPPDATA%\Booki\plugins`; removing one in Settings deletes its folder. Booki tells you when a newer pinned version is available, and updating keeps your widgets as they are. They are independent third-party tools under their own licenses, installed only when you choose to; you are responsible for using them lawfully. See the [terms of use](TERMS.md).
 - App recommendations read Windows' local usage record and local successful Booki launches (`app-usage.json`). Usage is not uploaded.
-- Clipboard history is local. Restart persistence is off by default; when enabled, it is protected for your Windows user and can expire.
+- Clipboard history is local, including the pictures you copy (up to 96 MB; **Keep images** turns them off). Restart persistence is off by default; when enabled, it is protected for your Windows user and can expire.
 - Compatible captures hide the dock by default. Enable **Visible in captures** in Settings when recording it.
 - Uninstall preserves settings unless you select **Delete app data**. Normal uninstall removes the startup entry and Explorer shell actions.
 

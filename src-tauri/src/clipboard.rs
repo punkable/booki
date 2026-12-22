@@ -2,6 +2,8 @@
 //! commands the clipboard widget calls.
 
 use super::*;
+use crate::clipboard_images::{self, ClipImage, Copied};
+use std::collections::HashSet;
 
 /// One clipboard-history entry (newest first). `text` is capped to keep the
 /// list light; ids are monotonic so the frontend can key list items stably.
@@ -14,6 +16,9 @@ pub(crate) struct ClipEntry {
     pub(crate) favorite: bool,
     #[serde(default)]
     pub(crate) private: bool,
+    /// A picture instead of a text (clipboard_images.rs has it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) image: Option<ClipImage>,
 }
 
 pub(crate) const CLIP_HISTORY_MAX: usize = 60;
@@ -60,6 +65,21 @@ pub(crate) fn clip_prune_locked(hist: &mut Vec<ClipEntry>, cfg: &Config) -> bool
         let cutoff = clip_now_ms().saturating_sub(max_age);
         hist.retain(|entry| entry.favorite || entry.ts >= cutoff);
     }
+    // Pictures share one allowance: the oldest go, favorites last.
+    let mut room = clipboard_images::MAX_TOTAL;
+    let mut over = HashSet::new();
+    for favorite in [true, false] {
+        for entry in hist.iter().filter(|e| e.favorite == favorite) {
+            let Some(image) = &entry.image else { continue };
+            match room.checked_sub(image.bytes) {
+                Some(left) => room = left,
+                None => {
+                    over.insert(entry.id);
+                }
+            }
+        }
+    }
+    hist.retain(|entry| !over.contains(&entry.id));
     let limit = clip_limit(cfg);
     if hist.len() > limit {
         // Favorites stay first in line for a slot, but the list keeps its
@@ -101,6 +121,17 @@ pub(crate) fn clip_persist(cfg: &Config) {
     let _write = CLIP_PERSIST.lock().unwrap_or_else(|e| e.into_inner());
     let snapshot = CLIP_HISTORY.lock().unwrap().clone();
     clip_write_disk(&snapshot, cfg);
+    let names = |keep: &dyn Fn(&ClipEntry) -> bool| -> HashSet<String> {
+        snapshot
+            .iter()
+            .filter(|entry| keep(entry))
+            .filter_map(|entry| Some(entry.image.as_ref()?.id.clone()))
+            .collect()
+    };
+    clipboard_images::settle(
+        &names(&|_| true),
+        &names(&|entry| cfg.clipboard_persist && !entry.private),
+    );
 }
 
 /// Encrypt (DPAPI) and write one copy of the history. Only `clip_persist`
@@ -269,19 +300,36 @@ pub(crate) fn clip_remember(text: &str) {
     if cfg.clipboard_sensitive_guard && clip_looks_sensitive(&text) {
         return;
     }
+    clip_push(&cfg, text, None);
+}
+
+/// Add or move to front a copied picture.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn clip_remember_image(copied: &Copied) {
+    let cfg = config::load();
+    if !cfg.clipboard_images {
+        return;
+    }
+    if let Some(image) = clipboard_images::remember(copied) {
+        clip_push(&cfg, String::new(), Some(image));
+    }
+}
+
+fn clip_push(cfg: &Config, text: String, image: Option<ClipImage>) {
+    let same = |entry: &ClipEntry| entry.text == text && entry.image == image;
     let should_write = {
         let mut hist = CLIP_HISTORY.lock().unwrap();
-        let pruned = clip_prune_locked(&mut hist, &cfg);
-        if hist.first().map(|e| e.text == text).unwrap_or(false) {
+        let pruned = clip_prune_locked(&mut hist, cfg);
+        if hist.first().is_some_and(same) {
             // Already the most recent entry — nothing changed.
             pruned || !cfg.clipboard_persist
         } else {
             let (favorite, private) = hist
                 .iter()
-                .find(|entry| entry.text == text)
+                .find(|entry| same(entry))
                 .map(|entry| (entry.favorite, entry.private))
                 .unwrap_or((false, false));
-            hist.retain(|e| e.text != text); // de-dupe: re-copying an older entry moves it up
+            hist.retain(|e| !same(e)); // de-dupe: re-copying an older entry moves it up
             hist.insert(
                 0,
                 ClipEntry {
@@ -290,14 +338,15 @@ pub(crate) fn clip_remember(text: &str) {
                     ts: clip_now_ms(),
                     favorite,
                     private,
+                    image,
                 },
             );
-            clip_prune_locked(&mut hist, &cfg);
+            clip_prune_locked(&mut hist, cfg);
             true
         }
     };
     if should_write {
-        clip_persist(&cfg);
+        clip_persist(cfg);
     }
 }
 
@@ -316,11 +365,17 @@ pub(crate) fn clip_sample() -> bool {
     if sequence != 0 && CLIP_SEEN.load(Ordering::Relaxed) == sequence {
         return true;
     }
-    let Some(text) = win::clipboard_get_text() else {
+    // A table or a formatted text also carries a picture of itself: the text wins.
+    if let Some(text) = win::clipboard_get_text() {
+        CLIP_SEEN.store(sequence, Ordering::Relaxed);
+        clip_remember(&text);
+        return true;
+    }
+    let Some(copied) = win::clipboard_get_image() else {
         return false;
     };
     CLIP_SEEN.store(sequence, Ordering::Relaxed);
-    clip_remember(&text);
+    clip_remember_image(&copied);
     true
 }
 
@@ -374,6 +429,8 @@ pub(crate) async fn clipboard_count() -> usize {
 pub(crate) struct ClipSummary {
     pub(crate) count: usize,
     pub(crate) preview: Option<String>,
+    /// The newest one is a picture: its id.
+    pub(crate) image: Option<String>,
 }
 
 /// Count + the newest entry's text in ONE round trip — the bar widget shows a
@@ -386,6 +443,9 @@ pub(crate) async fn clipboard_summary() -> ClipSummary {
         ClipSummary {
             count: hist.len(),
             preview: hist.first().map(|e| e.text.clone()),
+            image: hist
+                .first()
+                .and_then(|e| Some(e.image.as_ref()?.id.clone())),
         }
     })
     .await
@@ -401,6 +461,32 @@ pub(crate) async fn clipboard_copy(text: String) -> bool {
         let ok = win::set_clipboard_text(&text);
         if ok {
             clip_remember(&text);
+        }
+        ok
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// A picture of the history, small enough for the list.
+#[tauri::command]
+pub(crate) async fn clipboard_image(id: String) -> Option<String> {
+    util::blocking(move || clipboard_images::thumbnail(&id))
+        .await
+        .ok()
+        .flatten()
+}
+
+/// Put a picture of the history back on the clipboard.
+#[tauri::command]
+pub(crate) async fn clipboard_copy_image(id: String) -> bool {
+    util::blocking(move || {
+        let Some(png) = clipboard_images::bytes(&id) else {
+            return false;
+        };
+        let ok = win::set_clipboard_image(&png);
+        if ok {
+            clip_remember_image(&Copied::Png(png.to_vec()));
         }
         ok
     })
@@ -460,7 +546,34 @@ mod prune_tests {
             ts: clip_now_ms(),
             favorite,
             private: false,
+            image: None,
         }
+    }
+
+    #[test]
+    fn pictures_share_one_allowance_and_the_oldest_leave_first() {
+        let cfg = Config {
+            clipboard_retention_days: 0,
+            ..Config::default()
+        };
+        let picture = |id: u64, favorite: bool| ClipEntry {
+            image: Some(ClipImage {
+                id: id.to_string(),
+                width: 1,
+                height: 1,
+                bytes: clipboard_images::MAX_TOTAL / 2,
+            }),
+            ..entry(id, favorite)
+        };
+        let mut hist = vec![
+            entry(5, false),
+            picture(4, false),
+            picture(3, false),
+            picture(2, true),
+        ];
+        assert!(clip_prune_locked(&mut hist, &cfg));
+        let ids: Vec<u64> = hist.iter().map(|e| e.id).collect();
+        assert_eq!(ids, vec![5, 4, 2]);
     }
 
     #[test]

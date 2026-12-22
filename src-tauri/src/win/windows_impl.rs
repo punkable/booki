@@ -536,6 +536,88 @@ pub fn assoc_executable(ext: &str) -> Option<String> {
 }
 
 /// Put plain text on the Windows clipboard (CF_UNICODETEXT).
+/// A copied picture: PNG when the app offers it, else its bitmap.
+pub fn clipboard_get_image() -> Option<crate::clipboard_images::Copied> {
+    use crate::clipboard_images::Copied;
+    use windows::core::w;
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+        RegisterClipboardFormatW,
+    };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    const CF_DIB: u32 = 8;
+    const LARGEST: usize = 256 * 1024 * 1024;
+    unsafe fn copy_of(format: u32) -> Option<Vec<u8>> {
+        IsClipboardFormatAvailable(format).ok()?;
+        let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
+        let size = GlobalSize(memory);
+        let from = GlobalLock(memory) as *const u8;
+        if from.is_null() {
+            return None;
+        }
+        let bytes =
+            (size > 0 && size <= LARGEST).then(|| std::slice::from_raw_parts(from, size).to_vec());
+        let _ = GlobalUnlock(memory);
+        bytes
+    }
+    unsafe {
+        OpenClipboard(None).ok()?;
+        let found = if clipboard_is_off_limits() {
+            None
+        } else {
+            let png = RegisterClipboardFormatW(w!("PNG"));
+            copy_of(png)
+                .map(Copied::Png)
+                .or_else(|| copy_of(CF_DIB).map(Copied::Dib))
+        };
+        let _ = CloseClipboard();
+        found
+    }
+}
+
+/// Put a picture on the clipboard, as PNG and as a bitmap.
+pub fn set_clipboard_image(png: &[u8]) -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::{GlobalFree, HANDLE};
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    const CF_DIB: u32 = 8;
+    unsafe fn put(format: u32, bytes: &[u8]) -> bool {
+        let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
+            return false;
+        };
+        let to = GlobalLock(memory) as *mut u8;
+        if to.is_null() {
+            let _ = GlobalFree(Some(memory));
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), to, bytes.len());
+        let _ = GlobalUnlock(memory);
+        // The clipboard owns the memory after a successful set.
+        let ok = SetClipboardData(format, Some(HANDLE(memory.0))).is_ok();
+        if !ok {
+            let _ = GlobalFree(Some(memory));
+        }
+        ok
+    }
+    let Some(dib) = crate::clipboard_images::dib_of(png) else {
+        return false;
+    };
+    unsafe {
+        if OpenClipboard(None).is_err() {
+            return false;
+        }
+        let _ = EmptyClipboard();
+        let as_png = put(RegisterClipboardFormatW(w!("PNG")), png);
+        let as_dib = put(CF_DIB, &dib);
+        let _ = CloseClipboard();
+        as_png || as_dib
+    }
+}
+
 pub fn set_clipboard_text(text: &str) -> bool {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::DataExchange::{
