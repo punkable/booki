@@ -1,6 +1,6 @@
 /* Automatic profiles: pick which saved profile Booki switches to with an
-   external monitor, during a schedule and the rest of the time. The dock
-   does the switching (src/profile-rules.js). */
+   external monitor, during a schedule and the rest of the time. Rust
+   does the switching (src-tauri/src/auto_profile.rs). */
 import React, { useEffect, useState } from "react";
 import { dock as dockApi } from "../api.js";
 import { curLang, t } from "../i18n.js";

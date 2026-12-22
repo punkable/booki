@@ -136,15 +136,19 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 | Click a pin | Launch it or focus its window |
 | Drag desktop → dock | Pin an app, folder, file or image; ordinary pinning preserves the original |
 | Drop a pin on the removal target | Unpin with Undo, or confirm a desktop shortcut move |
+| Drop an app that is already pinned | Moves it instead of adding it twice |
 | Release away from the target and the bar | Keep the pin |
 | Right-click the dock | Add items, choose a profile or open Settings |
 | Middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
 | Right-click a widget, or its gear | Open the settings of that copy |
 | Right-click a group → Customize | Edit name, icon and color; expand a picker only when needed, then Apply or Cancel |
+| `Ctrl` + wheel over a widget | Change its look |
+| Drag the song's progress bar | Move through the song, in the notch card or the Media panel, if the player allows it |
 | `Ctrl` + wheel inside a group | Switch between list and icon sizes |
 | Drag from a group | See the shortcut and destination; `Escape` cancels |
 | `Alt` + `1…9` | Launch the corresponding pin; the modifier is configurable |
+| Your own shortcut | Open any group, widget or app from anywhere; record it in its Settings page |
 | Push the cursor to the edge | Reveal a hidden dock when edge/hover behavior is enabled |
 | Wheel over Media, if enabled | Change system volume |
 | Hover a widget | Its hint lists the details (every device's battery, every AI usage window and when it resets) |
