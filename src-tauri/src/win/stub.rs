@@ -248,7 +248,7 @@ pub fn set_app_user_model_id(_id: &str) -> bool {
     false
 }
 
-pub fn show_toast(_app_id: &str, _xml: &str) -> Result<(), String> {
+pub fn show_toast(_app_id: &str, _xml: &str, _popup: bool) -> Result<(), String> {
     Err("toasts are unavailable: Windows only".into())
 }
 

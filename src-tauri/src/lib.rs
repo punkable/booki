@@ -17,6 +17,7 @@ mod auto_profile;
 mod capture_use;
 mod clipboard;
 mod clipboard_storage;
+mod clock;
 mod config;
 mod config_document;
 mod config_transaction;
@@ -43,6 +44,7 @@ mod profiles;
 mod readings;
 mod recent_files;
 mod recovery;
+mod reminders;
 mod running;
 mod shortcuts;
 mod snapshot;
@@ -1822,6 +1824,7 @@ pub fn run() {
             hotkeys::start(app.handle());
             readings::start(app.handle());
             focus::start();
+            reminders::start(app.handle());
             app_notices::start(app.handle());
             #[cfg(windows)]
             capture_use::start(app.handle());

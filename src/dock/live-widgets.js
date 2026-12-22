@@ -5,6 +5,7 @@ import { dock as dockApi, invoke, onAgentActivity } from "../api.js";
 import { usageResets, usageSnapshot } from "../usage-reset.js";
 import { setTileLabel } from "./tooltip.js";
 import { timerSeconds, formatTimer, tasksSummary } from "./productivity.js";
+import { taskDone } from "./remind-model.js";
 import { recoveryInterval } from "./system-observer.js";
 import { singleFlight } from "./async-cache.js";
 import { paintDownloads } from "./collector.js";
@@ -100,7 +101,7 @@ export function tickProductivity() {
     const style = item.style || {};
     const seconds = timerSeconds(style);
     const finished = !!style.endsAt && seconds === 0;
-    const summary = tasksSummary(style.tasks);
+    const summary = tasksSummary(style.tasks, taskDone);
     if (style.endsAt) setText(el, finished ? t("focus.finished") : summary.next || t("w.focus"), formatTimer(seconds));
     else if (summary.total) setText(el, summary.next || t("focus.allDone"), `${summary.done}/${summary.total}`);
     else setText(el, t("w.focus"), formatTimer(seconds));

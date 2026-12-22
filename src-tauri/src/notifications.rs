@@ -23,7 +23,12 @@ pub(crate) async fn notify(title: String, body: Option<String>) -> Result<(), St
 
 /// Blocks while Windows takes the toast; not for the UI thread.
 pub(crate) fn show(title: &str, body: &str) -> Result<(), String> {
-    win::show_toast(APP_USER_MODEL_ID, &toast_xml(title, body)?)
+    win::show_toast(APP_USER_MODEL_ID, &toast_xml(title, body)?, true)
+}
+
+/// Leave it in the notification centre; `popup` also shows it on the screen.
+pub(crate) fn keep(title: &str, body: &str, popup: bool) -> Result<(), String> {
+    win::show_toast(APP_USER_MODEL_ID, &toast_xml(title, body)?, popup)
 }
 
 /// The ToastGeneric document for a title and body, with the text escaped.

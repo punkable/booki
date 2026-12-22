@@ -452,6 +452,26 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .focus-task-remove { opacity: 0; width: 28px; height: 28px; }
 .focus-task:hover .focus-task-remove, .focus-task-remove:focus-visible { opacity: 1; }
 @media (hover: none) { .focus-task-remove { opacity: 1; } }
+.task-words { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.task-words .task-edit { width: 100%; }
+.task-words:has(.task-when) .task-edit { padding-bottom: 1px; }
+.task-when { display: inline-flex; align-items: center; gap: 4px; padding: 0 0 6px; border: 0; background: none; font: inherit; font-size: 11px; color: var(--ink-2); cursor: pointer; }
+.task-when svg { width: 12px; height: 12px; color: var(--accent); }
+.task-when:hover { color: var(--ink); }
+.focus-task label:has(input:checked) .task-when { opacity: 0.6; }
+.task-remind { display: grid; gap: 8px; margin: 2px 0 6px; padding: 8px; border-radius: var(--r-control); background: var(--hover); animation: remind-in var(--dur-3) var(--ease-out); }
+@keyframes remind-in { from { opacity: 0; transform: translateY(-4px); } }
+.task-remind-top, .task-remind-foot { display: flex; align-items: center; gap: 8px; }
+.productivity-panel .task-remind-time { flex: 0 0 62px; padding: 5px 0; text-align: center; font: 600 15px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.task-remind-time[aria-invalid] { border-color: var(--danger-text) !important; }
+.task-remind-days { display: flex; flex: 1; justify-content: space-between; }
+.task-remind-days button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; font: 600 11px/1 var(--font); color: var(--ink-2); background: none; cursor: pointer; transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.task-remind-days button:hover { background: var(--hover); }
+.task-remind-days button[aria-pressed="true"] { color: var(--accent-contrast); background: var(--accent); }
+.task-remind-foot small { flex: 1; font-size: 11px; color: var(--ink-2); }
+.task-remind-foot .productivity-button { padding: 4px 10px; }
+.task-remind-foot .is-primary { color: var(--accent-contrast); background: var(--accent); border-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .task-remind { animation: none; } }
 .focus-add-task { display: flex; align-items: center; gap: 6px; padding: 3px 3px 3px 10px; border: 1px solid var(--stroke); border-radius: var(--r-control); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .focus-add-task:focus-within { border-color: color-mix(in srgb, var(--ink) 55%, transparent); }
 .productivity-panel .focus-add-task input { flex: 1; min-width: 0; padding: 7px 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: 13px; outline: none; }

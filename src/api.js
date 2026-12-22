@@ -839,6 +839,12 @@ export async function onAppNotice(cb) {
   return T.event.listen("booki://app-notice", (event) => { if (event.payload && typeof event.payload === "object") cb(event.payload); });
 }
 
+/** A task's time has come: { widget, task, text, at }. */
+export async function onReminder(cb) {
+  if (!T?.event?.listen) return () => {};
+  return T.event.listen("booki://reminder", (event) => { if (event.payload?.task) cb(event.payload); });
+}
+
 /** A notice action resolves only against callbacks already registered by dock. */
 export async function onNoticeAction(cb) {
   if (!T?.event?.listen) return () => {};

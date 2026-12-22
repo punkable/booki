@@ -1,13 +1,14 @@
 //! Focus blocks: Windows' Do not disturb while one runs and the notification
 //! when it ends. The widget only writes when a block ends (`style.endsAt`);
 //! this keeps the promise, whatever happens to the dock's page meanwhile.
+use crate::clock::now_ms;
 use crate::config::{self, PinnedApp};
 use crate::readings::{refresh, Reading};
 use crate::{dnd, native_text, notifications};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 /// A block that ended while Booki was closed is still worth saying for this long.
 const LATE_MS: i64 = 10 * 60 * 1000;
@@ -73,13 +74,6 @@ fn look(blocks: &[Block], told: &BTreeMap<String, i64>, now: i64) -> Now {
         dnd: running().any(|b| b.dnd),
         next_end: running().map(|b| b.ends_at).min(),
     }
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }
 
 fn told_path() -> PathBuf {

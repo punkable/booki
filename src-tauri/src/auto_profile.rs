@@ -1,6 +1,7 @@
 //! Automatic profiles: switch by connected monitors and by schedule. Applied
 //! only when the answer changes, so a profile picked by hand stays until the
 //! next change of schedule or monitors.
+use crate::clock::{self, Moment};
 use crate::config::{self, ProfileRules};
 use crate::profiles;
 use std::sync::mpsc::RecvTimeoutError;
@@ -9,27 +10,11 @@ use tauri::{AppHandle, Manager};
 
 const LOOK: Duration = Duration::from_secs(30);
 
-/// Minutes after midnight for "HH:MM".
-fn clock(text: &str) -> Option<u32> {
-    let (h, m) = text.trim().split_once(':')?;
-    if h.is_empty() || h.len() > 2 || m.len() != 2 {
-        return None;
-    }
-    let (h, m) = (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?);
-    (h < 24 && m < 60).then_some(h * 60 + m)
-}
-
-/// A local moment: day of the week (0 = Sunday) and minutes after midnight.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Moment {
-    day: u8,
-    minute: u32,
-}
-
 /// A range that ends before it starts (22:00 to 06:00) runs overnight, and
 /// counts for the day it started.
-fn in_schedule(rules: &ProfileRules, now: Moment) -> bool {
-    let or = |text: &str, default: &str| clock(if text.is_empty() { default } else { text });
+fn in_schedule(rules: &ProfileRules, now: &Moment) -> bool {
+    let or =
+        |text: &str, default: &str| clock::minutes_of(if text.is_empty() { default } else { text });
     let (Some(from), Some(to)) = (
         or(&rules.schedule_from, "09:00"),
         or(&rules.schedule_to, "18:00"),
@@ -50,7 +35,7 @@ fn in_schedule(rules: &ProfileRules, now: Moment) -> bool {
 
 /// The profile the rules want: an external monitor first, then the schedule,
 /// then the fallback. Empty when they ask for nothing; a deleted one is nothing.
-fn wanted(rules: &ProfileRules, now: Moment, monitors: usize, known: &[String]) -> String {
+fn wanted(rules: &ProfileRules, now: &Moment, monitors: usize, known: &[String]) -> String {
     let real = |name: &str| !name.is_empty() && known.iter().any(|k| k == name);
     if !rules.enabled {
         return String::new();
@@ -67,28 +52,6 @@ fn wanted(rules: &ProfileRules, now: Moment, monitors: usize, known: &[String]) 
     String::new()
 }
 
-#[cfg(windows)]
-fn local_now() -> Moment {
-    let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-    Moment {
-        day: now.wDayOfWeek as u8,
-        minute: u32::from(now.wHour) * 60 + u32::from(now.wMinute),
-    }
-}
-
-/// Only for running the interface elsewhere while developing: UTC.
-#[cfg(not(windows))]
-fn local_now() -> Moment {
-    let minutes = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() / 60)
-        .unwrap_or(0);
-    Moment {
-        day: ((minutes / 1440 + 4) % 7) as u8,
-        minute: (minutes % 1440) as u32,
-    }
-}
-
 pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
     let changes = config::changes();
@@ -103,7 +66,7 @@ pub(crate) fn start(app: &AppHandle) {
                     .map_or(1, |list| list.len());
                 let want = wanted(
                     &live.profile_rules,
-                    local_now(),
+                    &clock::local_now(),
                     monitors,
                     &profiles::names(),
                 );
@@ -152,11 +115,12 @@ mod tests {
         Moment {
             day,
             minute: h * 60 + m,
+            date: String::new(),
         }
     }
     fn ask(rules: &ProfileRules, now: Moment, monitors: usize) -> String {
         let known = ["Desk", "Work", "Home"].map(String::from);
-        wanted(rules, now, monitors, &known)
+        wanted(rules, &now, monitors, &known)
     }
 
     #[test]
@@ -176,10 +140,10 @@ mod tests {
             schedule_days: vec![5],
             ..rules()
         };
-        assert!(in_schedule(&r, at(5, 23, 0)));
-        assert!(in_schedule(&r, at(6, 2, 0)));
-        assert!(!in_schedule(&r, at(6, 23, 0)));
-        assert!(!in_schedule(&r, at(5, 2, 0)));
+        assert!(in_schedule(&r, &at(5, 23, 0)));
+        assert!(in_schedule(&r, &at(6, 2, 0)));
+        assert!(!in_schedule(&r, &at(6, 23, 0)));
+        assert!(!in_schedule(&r, &at(5, 2, 0)));
     }
 
     #[test]
@@ -194,8 +158,8 @@ mod tests {
             ..rules()
         };
         assert_eq!(ask(&gone, at(6, 10, 0), 1), "");
-        assert_eq!(clock("09:30"), Some(570));
-        assert_eq!(clock("24:00"), None);
-        assert_eq!(clock("nine"), None);
+        assert_eq!(clock::minutes_of("09:30"), Some(570));
+        assert_eq!(clock::minutes_of("24:00"), None);
+        assert_eq!(clock::minutes_of("nine"), None);
     }
 }

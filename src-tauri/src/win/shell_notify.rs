@@ -58,7 +58,7 @@ pub fn set_app_user_model_id(id: &str) -> bool {
 
 /// Show a toast built from `xml` for `app_id`. Errors when Windows refuses
 /// toasts for the app (turned off by the user, policy, or no registration).
-pub fn show_toast(app_id: &str, xml: &str) -> Result<(), String> {
+pub fn show_toast(app_id: &str, xml: &str, popup: bool) -> Result<(), String> {
     let unavailable = |e: windows::core::Error| format!("toasts are unavailable: {}", e.message());
     let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))
         .map_err(unavailable)?;
@@ -83,6 +83,8 @@ pub fn show_toast(app_id: &str, xml: &str) -> Result<(), String> {
         .LoadXml(&HSTRING::from(xml))
         .map_err(|e| format!("invalid toast content: {}", e.message()))?;
     let toast = ToastNotification::CreateToastNotification(&document).map_err(unavailable)?;
+    // Without a pop-up it goes straight to the notification centre.
+    toast.SetSuppressPopup(!popup).map_err(unavailable)?;
     notifier.Show(&toast).map_err(unavailable)
 }
 

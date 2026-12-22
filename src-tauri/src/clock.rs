@@ -1,0 +1,69 @@
+//! The PC's own clock, for what follows the person's day.
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Moment {
+    /// 0 = Sunday … 6 = Saturday.
+    pub day: u8,
+    /// Minutes since midnight.
+    pub minute: u32,
+    /// "2026-12-23", so dates compare as text.
+    pub date: String,
+}
+
+#[cfg(windows)]
+pub(crate) fn local_now() -> Moment {
+    let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    Moment {
+        day: now.wDayOfWeek as u8,
+        minute: u32::from(now.wHour) * 60 + u32::from(now.wMinute),
+        date: format!("{:04}-{:02}-{:02}", now.wYear, now.wMonth, now.wDay),
+    }
+}
+
+/// Only for running the interface elsewhere while developing: UTC.
+#[cfg(not(windows))]
+pub(crate) fn local_now() -> Moment {
+    let minutes = now_ms() / 60_000;
+    let days = minutes / 1440;
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    Moment {
+        day: ((days + 4) % 7) as u8,
+        minute: (minutes % 1440) as u32,
+        date: format!("{year:04}-{month:02}-{:02}", doy - (153 * mp + 2) / 5 + 1),
+    }
+}
+
+pub(crate) fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// "09:30" as minutes since midnight.
+pub(crate) fn minutes_of(text: &str) -> Option<u32> {
+    let (hours, minutes) = text.split_once(':')?;
+    let (hours, minutes): (u32, u32) = (hours.trim().parse().ok()?, minutes.trim().parse().ok()?);
+    (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_are_read_and_nonsense_is_not() {
+        assert_eq!(minutes_of("09:30"), Some(570));
+        assert_eq!(minutes_of("24:00"), None);
+        assert_eq!(minutes_of("noon"), None);
+    }
+}

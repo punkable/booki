@@ -5,6 +5,7 @@ import { icon } from "../icons.js";
 import { WIDGET_GLYPHS } from "../widgets-meta.js";
 import { weatherKind, formatDegrees, formatHour, formatWeekday } from "./weather-codes.js";
 import { clockParts } from "./widget-view.js";
+import { makeReminder, markDone, parseTime, reminderLabel, splitTime, taskDone, weekdays } from "./remind-model.js";
 
 // One forecast per city for ten minutes, however often the panel is reopened.
 const forecastCache = new Map();
@@ -41,6 +42,7 @@ export function buildProductivityPanel(item, { save, weatherSearch, weatherForec
   let monthOffset = 0;
   let queue = Promise.resolve();
   let disposed = false;
+  let remindingId = null; // the task whose reminder is being set
   panel.dispose = () => { disposed = true; clearInterval(timer); };
   const update = (patch) => {
     queue = queue.then(async () => {
@@ -80,6 +82,92 @@ export function buildProductivityPanel(item, { save, weatherSearch, weatherForec
     const next = body.querySelector(".focus-new-task");
     if (next && draft) next.value = draft;
     if (at >= 0) controls()[at]?.focus({ preventScroll: true });
+  }
+  const iconButton = (glyph, label, className, run) => {
+    const el = document.createElement("button"); el.type = "button"; el.className = `stack-close ${className}`;
+    el.innerHTML = icon(glyph); el.title = label; el.setAttribute("aria-label", label);
+    el.addEventListener("click", run);
+    return el;
+  };
+  function taskRow(task, change) {
+    const row = document.createElement("li"); row.className = "focus-task";
+    const label = document.createElement("label");
+    const box = document.createElement("input"); box.type = "checkbox"; box.checked = taskDone(task); box.setAttribute("aria-label", task.text);
+    box.addEventListener("change", () => { const done = box.checked; change(task.id, (entry) => markDone(entry, done)); });
+    const words = document.createElement("span"); words.className = "task-words";
+    const edit = document.createElement("button"); edit.type = "button"; edit.className = "task-edit"; edit.textContent = task.text;
+    edit.setAttribute("aria-label", `${t("apps.rename")}: ${task.text}`);
+    edit.addEventListener("click", (event) => { event.preventDefault(); rename(task, edit, change); });
+    words.append(edit);
+    const remindMe = () => { remindingId = remindingId === task.id ? null : task.id; draw(); body.querySelector(".task-remind-time")?.focus(); };
+    if (task.remind) {
+      const when = document.createElement("button"); when.type = "button"; when.className = "task-when";
+      when.innerHTML = icon("bell"); when.append(reminderLabel(task.remind));
+      when.addEventListener("click", (event) => { event.preventDefault(); remindMe(); });
+      words.append(when);
+    }
+    label.append(box, words);
+    row.append(label);
+    if (!task.remind) row.append(iconButton("bell", `${t("remind.add")}: ${task.text}`, "focus-task-remove", remindMe));
+    row.append(iconButton("x", `${t("apps.remove")}: ${task.text}`, "focus-task-remove", () => update((current) => ({ tasks: (current.tasks || []).filter((entry) => entry.id !== task.id) }))));
+    return row;
+  }
+  function rename(task, edit, change) {
+    const input = document.createElement("input"); input.className = "task-rename"; input.value = task.text; input.maxLength = 200; input.setAttribute("aria-label", t("apps.rename"));
+    edit.replaceWith(input); input.focus();
+    let done = false;
+    const commit = () => {
+      if (done) return;
+      done = true;
+      const value = input.value.trim();
+      if (value) change(task.id, (entry) => ({ ...entry, text: value })); else draw();
+    };
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") commit();
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done = true; draw(); }
+    });
+  }
+  // Like a phone's alarm: a time, and the days it repeats on. No day: once.
+  function reminderEditor(task, change) {
+    const row = document.createElement("li"); row.className = "task-remind";
+    const next = new Date(); next.setHours(next.getHours() + 1, 0, 0, 0);
+    const days = new Set(task.remind?.days || []);
+    const time = document.createElement("input"); time.className = "task-remind-time"; time.inputMode = "numeric"; time.maxLength = 5;
+    time.value = task.remind?.at || `${String(next.getHours()).padStart(2, "0")}:00`; time.setAttribute("aria-label", t("remind.time"));
+    const chips = document.createElement("div"); chips.className = "task-remind-days"; chips.setAttribute("role", "group"); chips.setAttribute("aria-label", t("remind.repeat"));
+    const when = document.createElement("small");
+    const say = () => {
+      const at = parseTime(time.value);
+      time.toggleAttribute("aria-invalid", !at);
+      when.textContent = at ? reminderLabel(makeReminder(at, [...days])) : t("remind.badTime");
+    };
+    for (const { day, short, name } of weekdays(calendarWeekStart(navigator.language || curLang()))) {
+      const chip = document.createElement("button"); chip.type = "button"; chip.textContent = short; chip.title = name; chip.setAttribute("aria-label", name);
+      chip.setAttribute("aria-pressed", String(days.has(day)));
+      chip.addEventListener("click", () => { if (!days.delete(day)) days.add(day); chip.setAttribute("aria-pressed", String(days.has(day))); say(); });
+      chips.append(chip);
+    }
+    const close = () => { remindingId = null; };
+    const save = () => {
+      const at = parseTime(time.value);
+      if (!at) { time.focus(); return; }
+      close();
+      change(task.id, (entry) => ({ ...entry, done: false, doneOn: "", remind: makeReminder(at, [...days]) }));
+    };
+    time.addEventListener("input", say);
+    time.addEventListener("focus", () => time.select());
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target === time) { e.preventDefault(); save(); }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); draw(); }
+    });
+    const foot = document.createElement("div"); foot.className = "task-remind-foot"; foot.append(when);
+    if (task.remind) button(t("apps.remove"), () => { close(); change(task.id, ({ remind: _gone, ...entry }) => entry); }, foot);
+    button(t("remind.save"), save, foot).classList.add("is-primary");
+    const top = document.createElement("div"); top.className = "task-remind-top"; top.append(time, chips);
+    row.append(top, foot);
+    say();
+    return row;
   }
   const DRAW = {
     clock(body, st) {
@@ -144,33 +232,23 @@ if (panel.querySelector("input:focus")) panel.addEventListener("focusout", () =>
     },
     tasks(body, st) {
       const list = Array.isArray(st.tasks) ? st.tasks : [];
-      const summary = tasksSummary(list);
+      const summary = tasksSummary(list, taskDone);
       const heading = document.createElement("div"); heading.className = "focus-tasks-head";
       heading.append(text("strong", "", t("w.tasks")));
       if (summary.total) heading.append(text("span", "", `${summary.done}/${summary.total}`));
       body.appendChild(heading);
       const items = document.createElement("ul"); items.className = "focus-task-list"; body.appendChild(items);
-      for (const task of list) {
-        const row = document.createElement("li"); row.className = "focus-task";
-        const label = document.createElement("label"); const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.checked = !!task.done;
-        checkbox.setAttribute("aria-label", task.text);
-        checkbox.addEventListener("change", () => { const done = checkbox.checked; update((current) => ({ tasks: (current.tasks || []).map((entry) => entry.id === task.id ? { ...entry, done } : entry) })); });
-        const edit = document.createElement("button"); edit.type = "button"; edit.className = "task-edit"; edit.textContent = task.text; edit.setAttribute("aria-label", `${t("apps.rename")}: ${task.text}`);
-        edit.addEventListener("click", (event) => { event.preventDefault(); const input = document.createElement("input"); input.className = "task-rename"; input.value = task.text; input.maxLength = 200; input.setAttribute("aria-label", t("apps.rename")); edit.replaceWith(input); input.focus(); let done = false; const commit = () => { if (done) return; done = true; if (!input.value.trim()) return draw(); update((current) => ({ tasks: (current.tasks || []).map((entry) => entry.id === task.id ? { ...entry, text: input.value.trim() } : entry) })); }; input.addEventListener("blur", commit); input.addEventListener("keydown", (e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done = true; draw(); } }); }); label.append(checkbox, edit); row.appendChild(label);
-        const remove = document.createElement("button"); remove.type = "button"; remove.className = "stack-close focus-task-remove"; remove.innerHTML = icon("x");
-        remove.title = t("apps.remove"); remove.setAttribute("aria-label", `${t("apps.remove")}: ${task.text}`);
-        remove.addEventListener("click", () => update((current) => ({ tasks: (current.tasks || []).filter((entry) => entry.id !== task.id) }))); row.appendChild(remove);
-        items.appendChild(row);
-      }
+      const change = (id, fn) => update((current) => ({ tasks: (current.tasks || []).map((entry) => (entry.id === id ? fn(entry) : entry)) }));
+      for (const task of list) items.append(taskRow(task, change), ...(remindingId === task.id ? [reminderEditor(task, change)] : []));
       const form = document.createElement("form"); form.className = "focus-add-task";
-      const input = document.createElement("input"); input.className = "focus-new-task"; input.placeholder = t("focus.newTask"); input.setAttribute("aria-label", t("focus.newTask")); input.maxLength = 200; input.autocomplete = "off";
+      const input = document.createElement("input"); input.className = "focus-new-task"; input.placeholder = t("focus.newTask"); input.title = t("remind.hint"); input.setAttribute("aria-label", t("focus.newTask")); input.maxLength = 200; input.autocomplete = "off";
       const add = document.createElement("button"); add.type = "submit"; add.className = "weather-search-go"; add.innerHTML = icon("plus"); add.title = t("focus.newTask"); add.setAttribute("aria-label", t("focus.newTask"));
       form.append(input, add);
       form.addEventListener("submit", (event) => {
         event.preventDefault(); const value = input.value.trim();
         if (!value || input.disabled || list.length >= 100) return;
         input.disabled = true; add.disabled = true; input.dataset.sent = "true";
-        update((current) => ({ tasks: [...(current.tasks || []), { id: crypto.randomUUID(), text: value, done: false }] })).finally(() => {
+        update((current) => ({ tasks: [...(current.tasks || []), { id: crypto.randomUUID(), done: false, ...splitTime(value) }] })).finally(() => {
           input.disabled = false; add.disabled = false;
           if (panel.isConnected) panel.querySelector(".focus-new-task")?.focus();
         });

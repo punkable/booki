@@ -28,7 +28,7 @@ export function calendarMonth(date, weekStartsOn = 1) {
   const days = new Date(year, month + 1, 0).getDate();
   return Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, i) => i < offset || i >= offset + days ? null : i - offset + 1);
 }
-export function tasksSummary(tasks = []) {
+export function tasksSummary(tasks = [], isDone = (task) => !!task.done) {
   const list = Array.isArray(tasks) ? tasks : [];
-  return { total: list.length, done: list.filter((task) => task.done).length, next: list.find((task) => !task.done)?.text || "" };
+  return { total: list.length, done: list.filter((task) => isDone(task)).length, next: list.find((task) => !isDone(task))?.text || "" };
 }

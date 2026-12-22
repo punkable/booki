@@ -1,0 +1,250 @@
+//! Tasks with a time (Focus widget): says so when it comes, whatever the dock
+//! is doing. The widget keeps the tasks; this only reads them.
+use crate::clock::{self, Moment};
+use crate::config::{self, PinnedApp};
+use crate::notifications;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+
+/// Sleep and clock changes make one long wait end at the wrong time.
+const LOOK: Duration = Duration::from_secs(15);
+
+#[derive(Clone, Debug, PartialEq)]
+struct Reminder {
+    widget: String,
+    task: String,
+    text: String,
+    /// "09:30", as the person wrote it.
+    at: String,
+    /// Weekdays it repeats on; none means once.
+    days: Vec<u8>,
+    /// The first day it can ring.
+    date: String,
+    /// "In 10 minutes": rings then instead.
+    snooze: i64,
+    done: bool,
+    done_on: String,
+}
+
+#[derive(Serialize, Clone)]
+struct Ring<'a> {
+    widget: &'a str,
+    task: &'a str,
+    text: &'a str,
+    at: &'a str,
+}
+
+fn text_of(value: &Value, key: &str) -> String {
+    value.get(key).and_then(Value::as_str).unwrap_or("").into()
+}
+
+fn collect(pinned: &[PinnedApp], out: &mut Vec<Reminder>) {
+    for item in pinned {
+        collect(&item.children, out);
+        let tasks = item
+            .style
+            .as_ref()
+            .and_then(|style| style.get("tasks"))
+            .and_then(Value::as_array);
+        for task in tasks.into_iter().flatten() {
+            let Some(remind) = task.get("remind").filter(|r| r.is_object()) else {
+                continue;
+            };
+            out.push(Reminder {
+                widget: item.id.clone(),
+                task: text_of(task, "id"),
+                text: text_of(task, "text"),
+                at: text_of(remind, "at"),
+                days: remind
+                    .get("days")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|day| day.as_u64().map(|day| day as u8))
+                    .collect(),
+                date: text_of(remind, "date"),
+                snooze: remind.get("snooze").and_then(Value::as_f64).unwrap_or(0.0) as i64,
+                done: task.get("done").and_then(Value::as_bool) == Some(true),
+                done_on: text_of(task, "doneOn"),
+            });
+        }
+    }
+}
+
+/// The occurrence that should have rung by now, named so it rings once.
+fn due(reminder: &Reminder, now: &Moment, now_ms: i64) -> Option<String> {
+    let done = reminder.done && (reminder.days.is_empty() || reminder.done_on == now.date);
+    if done {
+        return None;
+    }
+    if reminder.snooze > 0 {
+        return (now_ms >= reminder.snooze).then(|| format!("snooze {}", reminder.snooze));
+    }
+    let at = clock::minutes_of(&reminder.at)?;
+    if reminder.days.is_empty() {
+        // One that passed while the PC was off is still worth saying.
+        let passed = reminder.date < now.date || (reminder.date == now.date && now.minute >= at);
+        return (passed && !reminder.date.is_empty())
+            .then(|| format!("{} {}", reminder.date, reminder.at));
+    }
+    (reminder.days.contains(&now.day) && now.date >= reminder.date && now.minute >= at)
+        .then(|| format!("{} {}", now.date, reminder.at))
+}
+
+fn told_path() -> PathBuf {
+    config::config_dir().join("reminders-told.json")
+}
+
+pub(crate) fn start(app: &AppHandle) {
+    let app = app.clone();
+    let changes = config::changes();
+    std::thread::spawn(move || {
+        let mut told: BTreeMap<String, String> = std::fs::read(told_path())
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        loop {
+            let mut all = Vec::new();
+            collect(&config::snapshot().pinned, &mut all);
+            let (now, now_ms) = (clock::local_now(), clock::now_ms());
+            let mut rang = false;
+            for reminder in &all {
+                let Some(occurrence) = due(reminder, &now, now_ms) else {
+                    continue;
+                };
+                if told.get(&reminder.task) == Some(&occurrence) {
+                    continue;
+                }
+                told.insert(reminder.task.clone(), occurrence);
+                rang = true;
+                ring(&app, reminder);
+            }
+            if rang {
+                told.retain(|task, _| all.iter().any(|r| r.task == *task));
+                if let Ok(bytes) = serde_json::to_vec(&told) {
+                    let _ = std::fs::write(told_path(), bytes);
+                }
+            }
+            let waited = if all.is_empty() {
+                changes.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            } else {
+                changes.recv_timeout(LOOK)
+            };
+            if waited == Err(RecvTimeoutError::Disconnected) {
+                return;
+            }
+            while changes.try_recv().is_ok() {}
+        }
+    });
+}
+
+/// The notch shows it with its buttons; Windows keeps a copy in its
+/// notification centre, and pops it up when the notch is not there to.
+fn ring(app: &AppHandle, reminder: &Reminder) {
+    let _ = app.emit(
+        "booki://reminder",
+        Ring {
+            widget: &reminder.widget,
+            task: &reminder.task,
+            text: &reminder.text,
+            at: &reminder.at,
+        },
+    );
+    let covered = crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
+    if let Err(error) = notifications::keep(&reminder.text, &reminder.at, covered) {
+        log::warn!("Reminder not shown by Windows: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn now(date: &str, day: u8, minute: u32) -> Moment {
+        Moment {
+            day,
+            minute,
+            date: date.into(),
+        }
+    }
+    fn reminder(days: &[u8]) -> Reminder {
+        Reminder {
+            widget: "w".into(),
+            task: "t".into(),
+            text: "Call Ana".into(),
+            at: "09:30".into(),
+            days: days.to_vec(),
+            date: "2026-12-23".into(),
+            snooze: 0,
+            done: false,
+            done_on: String::new(),
+        }
+    }
+
+    #[test]
+    fn once_rings_at_its_time_and_late_if_the_pc_was_off() {
+        let r = reminder(&[]);
+        assert_eq!(due(&r, &now("2026-12-22", 2, 600), 0), None);
+        assert_eq!(due(&r, &now("2026-12-23", 3, 569), 0), None);
+        let rung = due(&r, &now("2026-12-23", 3, 570), 0);
+        assert!(rung.is_some());
+        assert_eq!(due(&r, &now("2026-12-26", 6, 10), 0), rung, "the same one");
+        let done = Reminder { done: true, ..r };
+        assert_eq!(due(&done, &now("2026-12-26", 6, 10), 0), None);
+    }
+
+    #[test]
+    fn repeats_on_its_days_and_a_day_ticked_off_does_not_stop_the_next() {
+        // Wednesday and Thursday.
+        let r = Reminder {
+            done: true,
+            done_on: "2026-12-23".into(),
+            ..reminder(&[3, 4])
+        };
+        assert_eq!(due(&r, &now("2026-12-23", 3, 600), 0), None);
+        assert_eq!(
+            due(&r, &now("2026-12-24", 4, 600), 0).as_deref(),
+            Some("2026-12-24 09:30")
+        );
+        assert_eq!(due(&r, &now("2026-12-25", 5, 600), 0), None);
+        // Set in the afternoon for the mornings: not before its first day.
+        assert_eq!(due(&reminder(&[2]), &now("2026-12-22", 2, 900), 0), None);
+    }
+
+    #[test]
+    fn a_snoozed_one_rings_when_it_was_asked_to() {
+        let r = Reminder {
+            snooze: 5000,
+            ..reminder(&[])
+        };
+        assert_eq!(due(&r, &now("2026-12-23", 3, 600), 4000), None);
+        assert!(due(&r, &now("2026-12-23", 3, 600), 5000).is_some());
+    }
+
+    #[test]
+    fn reads_tasks_inside_groups() {
+        let pinned: Vec<PinnedApp> = serde_json::from_value(serde_json::json!([
+            { "id": "g", "kind": "group", "children": [
+                { "id": "f", "kind": "widget", "widget": "focus", "style": { "tasks": [
+                    { "id": "plain", "text": "No time" },
+                    { "id": "t", "text": "Call Ana", "remind": { "at": "09:30", "days": [], "date": "2026-12-23" } }
+                ] } }
+            ] }
+        ]))
+        .unwrap();
+        let mut all = Vec::new();
+        collect(&pinned, &mut all);
+        assert_eq!(
+            all,
+            [Reminder {
+                widget: "f".into(),
+                ..reminder(&[])
+            }]
+        );
+    }
+}
