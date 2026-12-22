@@ -1,3 +1,4 @@
+import { openPath } from "./open-path.js";
 import { dock as api, pickFolder } from "../api.js";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
@@ -103,7 +104,7 @@ export function buildCollectorPanel(item, { box, button, installButton, isDispos
       if (["error", "cancelled"].includes(job.state)) button(actions, t("focus.retry"), () => collectorQueue.retry(job.id));
       if (job.state === "done" && job.path) {
         button(actions, t("dl.open"), () => api.openLocation(job.path));
-        button(actions, t("refine.openFile"), () => api.launch(job.path, []));
+        button(actions, t("refine.openFile"), () => openPath({ path: job.path }));
         button(actions, t("stack.copyPath"), () => api.copyText(job.path));
       }
     }

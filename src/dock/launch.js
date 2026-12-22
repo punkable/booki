@@ -35,7 +35,7 @@ export function launch(el, item, mods = {}) {
   }
   // The trash pin opens the Recycle Bin.
   if (item.kind === "trash") {
-    dockApi.launch("shell:RecycleBinFolder", []);
+    openPath({ ...item, path: "shell:RecycleBinFolder" });
     return;
   }
   // Folder pins and groups open a "stack"/folder flyout instead of launching.

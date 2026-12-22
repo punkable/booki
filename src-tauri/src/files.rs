@@ -47,13 +47,15 @@ pub(crate) async fn list_dir(
 }
 
 #[tauri::command]
-pub(crate) fn is_dir(path: String) -> bool {
-    std::path::Path::new(&path).is_dir()
+pub(crate) async fn is_dir(path: String) -> bool {
+    util::blocking(move || std::path::Path::new(&path).is_dir())
+        .await
+        .unwrap_or(false)
 }
 
 /// Windows "Open with…" dialog for a file.
 #[tauri::command]
-pub(crate) fn open_with(path: String) -> Result<(), String> {
+pub(crate) async fn open_with(path: String) -> Result<(), String> {
     #[cfg(windows)]
     {
         std::process::Command::new("rundll32.exe")
@@ -72,8 +74,8 @@ pub(crate) fn open_with(path: String) -> Result<(), String> {
 
 /// Open the containing folder of a pinned item (selecting it on Windows).
 #[tauri::command]
-pub(crate) fn open_location(path: String) -> Result<(), String> {
-    apps::reveal(&path)
+pub(crate) async fn open_location(path: String) -> Result<(), String> {
+    util::blocking(move || apps::reveal(&path)).await?
 }
 
 /// Convert an image file to a data URI (for custom tile icons).
@@ -101,13 +103,14 @@ pub(crate) async fn file_thumbnail(path: String) -> Option<String> {
 
 /// Move files/folders into a destination folder (drop onto a folder pin).
 ///
-/// Deliberately synchronous, so it runs on the UI thread: SHFileOperationW may
-/// show the shell's progress and name-collision dialogs, and those need a
-/// thread that pumps messages. Moving it to the blocking pool needs a test on
-/// Windows first.
+/// Off the UI thread: moving a large folder to another disk takes minutes and
+/// used to freeze the dock for all of them. The shell's progress and "same
+/// name" dialogs run on the thread that asks for the move.
 #[tauri::command]
-pub(crate) fn move_paths(paths: Vec<String>, dest: String) -> Result<(), String> {
-    let result = win::move_paths(&paths, &dest);
+pub(crate) async fn move_paths(paths: Vec<String>, dest: String) -> Result<(), String> {
+    let result = util::blocking(move || win::move_paths(&paths, &dest))
+        .await
+        .and_then(|result| result);
     if let Err(e) = &result {
         log::error!("move_paths failed: {e}");
     }

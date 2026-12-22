@@ -221,19 +221,21 @@ pub(crate) fn clip_load_from_disk() {
     }
     // A file that exists but can't be read now (DPAPI hiccup, mid-write) must
     // not be overwritten: it is set aside below.
-    let unreadable = fs::read(clip_history_path())
-        .ok()
-        .is_some_and(|bytes| clip_parse_disk(&bytes).is_none());
-    let (mut hist, loaded_legacy) = fs::read(clip_history_path())
-        .ok()
-        .and_then(|bytes| clip_parse_disk(&bytes).map(|hist| (hist, false)))
+    let kept = fs::read(clip_history_path()).ok();
+    let parsed = kept.as_deref().and_then(clip_parse_disk);
+    let unreadable = kept.is_some() && parsed.is_none();
+    let protected = kept
+        .as_deref()
+        .map_or(true, |bytes| bytes.starts_with(CLIP_DPAPI_MAGIC));
+    let (mut hist, loaded_legacy) = parsed
+        .map(|hist| (hist, false))
         .or_else(|| {
             fs::read(clip_legacy_history_path())
                 .ok()
                 .and_then(|bytes| clip_parse_disk(&bytes).map(|hist| (hist, true)))
         })
         .unwrap_or_default();
-    clip_prune_locked(&mut hist, &cfg);
+    let pruned = clip_prune_locked(&mut hist, &cfg);
     let next_id = hist
         .iter()
         .map(|entry| entry.id)
@@ -248,7 +250,8 @@ pub(crate) fn clip_load_from_disk() {
             clip_history_path(),
             clip_history_path().with_extension("unreadable.dat"),
         );
-    } else if loaded_legacy || cfg.clipboard_persist {
+    } else if loaded_legacy || pruned || !protected {
+        // Otherwise the file already says this: no write at every start.
         clip_persist(&cfg);
     }
 }
@@ -256,7 +259,7 @@ pub(crate) fn clip_load_from_disk() {
 pub(crate) fn clip_enforce_current_policy() {
     let cfg = config::load();
     let changed = clip_prune_locked(&mut CLIP_HISTORY.lock().unwrap(), &cfg);
-    if changed || !cfg.clipboard_persist {
+    if changed {
         clip_persist(&cfg);
     }
 }

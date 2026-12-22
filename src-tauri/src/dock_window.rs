@@ -67,6 +67,12 @@ pub(crate) fn list_monitors(window: WebviewWindow) -> Vec<MonitorInfo> {
 pub(crate) const FOLLOW_POINTER: i32 = -2;
 static FOLLOWED: Mutex<String> = Mutex::new(String::new());
 
+#[cfg(windows)]
+fn monitor_name_at_cursor(_: &WebviewWindow) -> Option<String> {
+    win::monitor_at_cursor()
+}
+
+#[cfg(not(windows))]
 fn monitor_name_at_cursor(window: &WebviewWindow) -> Option<String> {
     let point = window.cursor_position().ok()?;
     window.available_monitors().ok()?.into_iter().find_map(|m| {
@@ -122,6 +128,7 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
                 continue;
             }
             *FOLLOWED.lock().unwrap() = candidate.clone();
+            crate::DISPLAYS.fetch_add(1, Ordering::Relaxed);
             let _ = position_dock(&dock, &cfg.edge);
             let _ = app.emit("booki://dock-monitor-changed", candidate.clone());
         }

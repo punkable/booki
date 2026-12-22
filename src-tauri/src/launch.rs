@@ -4,11 +4,15 @@ use super::*;
 /// Moving into Booki is explicit and limited to the user's desktop.
 /// Copy first, commit the new pin path, then remove the old shortcut.
 #[tauri::command]
-pub(crate) fn relocate_shortcut(
+pub(crate) async fn relocate_shortcut(
     app: AppHandle,
     id: String,
     to_desktop: bool,
 ) -> Result<String, String> {
+    util::blocking(move || relocate_now(&app, id, to_desktop)).await?
+}
+
+fn relocate_now(app: &AppHandle, id: String, to_desktop: bool) -> Result<String, String> {
     fn find(items: &mut [config::PinnedApp], id: &str) -> Option<String> {
         for pin in items {
             if pin.id == id && pin.kind == "app" {
@@ -143,8 +147,8 @@ pub(crate) async fn frequent_apps(limit: Option<usize>) -> Vec<usage::UsedApp> {
 
 /// The user's important shell folders for the Settings search ((key, path)).
 #[tauri::command]
-pub(crate) fn known_folders() -> Vec<(String, String)> {
-    win::known_folders()
+pub(crate) async fn known_folders() -> Vec<(String, String)> {
+    util::blocking(win::known_folders).await.unwrap_or_default()
 }
 
 /// Install/refresh (or remove) the Explorer "Booki" right-click menu. The
@@ -152,11 +156,18 @@ pub(crate) fn known_folders() -> Vec<(String, String)> {
 /// with `{name}`); the group list comes from the current config, so removed
 /// groups drop off the menu on the next sync.
 #[tauri::command]
-pub(crate) fn sync_context_menu(
+pub(crate) async fn sync_context_menu(
     enabled: bool,
     label_pin: String,
     label_group: String,
 ) -> Result<(), String> {
+    util::blocking(move || write_context_menu(enabled, label_pin, label_group)).await?
+}
+
+fn write_context_menu(enabled: bool, label_pin: String, label_group: String) -> Result<(), String> {
+    // One at a time; the groups are read inside, so the last one is right.
+    static TURN: Mutex<()> = Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(windows)]
     {
         let cfg = config::load();

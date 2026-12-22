@@ -1,4 +1,5 @@
 /* The pointer, the wheel and the keyboard on the bar itself. */
+import { openPath } from "./open-path.js";
 import { dock as dockApi } from "../api.js";
 import { WIDGET_VARIANTS } from "../widgets-meta.js";
 import { captureHeld, dismissAfterCaptureCheck } from "./capture-session.js";
@@ -38,7 +39,7 @@ dockEl.addEventListener("auxclick", (e) => {
   e.preventDefault();
   if (e.ctrlKey || e.metaKey) dockApi.openLocation(item.path);
   else if (item.kind === "app") launch(tile, item, { newInstance: true });
-  else dockApi.launch(item.path, []);
+  else openPath(item);
 });
 
 dockEl.addEventListener("pointerdown", (e) => {

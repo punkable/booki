@@ -841,7 +841,10 @@ export async function onAppNotice(cb) {
 /** A task's time has come: { widget, task, text, at }. */
 export async function onReminder(cb) {
   if (!T?.event?.listen) return () => {};
-  return T.event.listen("booki://reminder", (event) => { if (event.payload?.task) cb(event.payload); });
+  const off = await T.event.listen("booki://reminder", (event) => { if (event.payload?.task) cb(event.payload); });
+  // One that is already late waits until somebody can show it.
+  await invoke("reminders_ready").catch(() => {});
+  return off;
 }
 
 /** A notice action resolves only against callbacks already registered by dock. */

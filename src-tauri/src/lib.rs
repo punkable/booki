@@ -132,6 +132,9 @@ static NOTCH_HIT_RECTS: HitRegions = Mutex::new((Vec::new(), false));
 pub(crate) static CURSOR_RESYNC: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Grows whenever the displays, or the one the dock is on, may have changed.
+pub(crate) static DISPLAYS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 static DOCK_HOME_RECT: Mutex<(i32, i32, i32, i32)> = Mutex::new((0, 0, 0, 0));
 
 fn apply_capture_policy(app: &AppHandle, visible: bool) {
@@ -155,8 +158,10 @@ fn apply_capture_policy(app: &AppHandle, visible: bool) {
 
 /// Copy plain text to the clipboard (e.g. a file's path from the flyout).
 #[tauri::command]
-fn copy_text(text: String) -> bool {
-    win::set_clipboard_text(&text)
+async fn copy_text(text: String) -> bool {
+    util::blocking(move || win::set_clipboard_text(&text))
+        .await
+        .unwrap_or(false)
 }
 
 fn apply_always_on_top(app: &AppHandle) {
@@ -328,6 +333,7 @@ static REPOSITION_QUEUED: AtomicBool = AtomicBool::new(false);
 /// Requests that arrive while one is queued fold into it (a scale change
 /// reaches both windows, and moving them can report another one).
 fn reposition_surfaces(app: &AppHandle) {
+    DISPLAYS.fetch_add(1, Ordering::Relaxed);
     if REPOSITION_QUEUED.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -356,8 +362,8 @@ pub fn agent_cli() -> bool {
 
 /// Booki's Claude Code status line and each agent's hooks (opt-in).
 #[tauri::command]
-fn agent_bridge_status() -> agent_bridge::BridgeStatus {
-    agent_bridge::status()
+async fn agent_bridge_status() -> Result<agent_bridge::BridgeStatus, String> {
+    util::blocking(agent_bridge::status).await
 }
 
 #[tauri::command]
@@ -583,6 +589,7 @@ pub fn run() {
             file_search::search_files,
             quick_actions::quick_action,
             on_screen::follow_readings,
+            reminders::reminders_ready,
             file_tray::tray_files,
             file_tray::tray_add,
             file_tray::tray_remove,

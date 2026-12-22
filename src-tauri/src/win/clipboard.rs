@@ -5,6 +5,18 @@ pub(crate) fn clipboard_sequence() -> u32 {
     unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
 }
 
+/// Open the clipboard to write. Another program can hold it for an instant
+/// (a clipboard manager, a remote desktop), so a copy waits for its turn.
+unsafe fn open_to_write() -> bool {
+    for wait in [0, 5, 15, 40, 100] {
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        if windows::Win32::System::DataExchange::OpenClipboard(None).is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
 /// Password managers mark what they copy so clipboard histories leave it
 /// alone. Call with the clipboard open.
 pub(crate) unsafe fn clipboard_is_off_limits() -> bool {
@@ -93,7 +105,6 @@ pub(crate) fn clipboard_get_text() -> Option<String> {
     }
 }
 
-/// Put plain text on the Windows clipboard (CF_UNICODETEXT).
 /// A copied picture: PNG when the app offers it, else its bitmap.
 pub(crate) fn clipboard_get_image() -> Option<crate::clipboard_images::Copied> {
     use crate::clipboard_images::Copied;
@@ -139,7 +150,7 @@ pub(crate) fn set_clipboard_image(png: &[u8]) -> bool {
     use windows::core::w;
     use windows::Win32::Foundation::{GlobalFree, HANDLE};
     use windows::Win32::System::DataExchange::{
-        CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+        CloseClipboard, EmptyClipboard, RegisterClipboardFormatW, SetClipboardData,
     };
     use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
     const CF_DIB: u32 = 8;
@@ -165,7 +176,7 @@ pub(crate) fn set_clipboard_image(png: &[u8]) -> bool {
         return false;
     };
     unsafe {
-        if OpenClipboard(None).is_err() {
+        if !open_to_write() {
             return false;
         }
         let _ = EmptyClipboard();
@@ -176,16 +187,15 @@ pub(crate) fn set_clipboard_image(png: &[u8]) -> bool {
     }
 }
 
+/// Put plain text on the Windows clipboard (CF_UNICODETEXT).
 pub(crate) fn set_clipboard_text(text: &str) -> bool {
     use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::System::DataExchange::{
-        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
-    };
+    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, SetClipboardData};
     use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
     const CF_UNICODETEXT: u32 = 13;
     unsafe {
         let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-        if OpenClipboard(None).is_err() {
+        if !open_to_write() {
             return false;
         }
         let _ = EmptyClipboard();

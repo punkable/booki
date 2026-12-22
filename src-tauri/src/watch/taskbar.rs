@@ -14,7 +14,7 @@
 //! or notch — otherwise the bar vanishes before you can use it.
 use crate::dock_window::{pick_monitor, position_dock};
 use crate::notch_window::position_notch;
-use crate::{config, win, FULLSCREEN_BLACKOUT};
+use crate::{config, win, DISPLAYS, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager};
 
@@ -37,23 +37,18 @@ pub(super) fn run(handle: AppHandle) {
         }
     }
 
-    fn cursor_over(win: &tauri::WebviewWindow) -> bool {
-        let Ok(pos) = win.outer_position() else {
-            return false;
-        };
-        let Ok(size) = win.outer_size() else {
-            return false;
-        };
-        let mut p = windows::Win32::Foundation::POINT::default();
-        if unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) }.is_err() {
-            return false;
-        }
-        let l = pos.x;
-        let t = pos.y;
-        let r = pos.x + size.width as i32;
-        let b = pos.y + size.height as i32;
-        p.x >= l && p.x < r && p.y >= t && p.y < b
-    }
+    let hwnd_of = |label: &str| {
+        handle
+            .get_webview_window(label)
+            .and_then(|window| window.hwnd().ok())
+            .map_or(0, |hwnd| hwnd.0 as isize)
+    };
+    let windows = [hwnd_of("dock"), hwnd_of("notch")];
+    let cursor_over = |hwnd: isize| win::cursor_near_window(hwnd, 0);
+    // The dock's display, asked again only when it can be another: Tauri
+    // answers from the UI thread, and this can look 12 times a second.
+    let mut middle: Option<(i32, i32)> = None;
+    let mut middle_for: Option<(u32, std::sync::Arc<config::Config>)> = None;
 
     loop {
         // The 80ms cadence exists to catch an auto-hiding
@@ -92,17 +87,22 @@ pub(super) fn run(handle: AppHandle) {
             // work-area queries entirely this tick.
             continue;
         }
-        let Some(monitor) = pick_monitor(&dock) else {
+        let displays = DISPLAYS.load(Ordering::Relaxed);
+        let known = middle_for
+            .as_ref()
+            .is_some_and(|(seen, by)| *seen == displays && std::sync::Arc::ptr_eq(by, &cfg));
+        if !known {
+            middle = pick_monitor(&dock).map(|monitor| {
+                let (at, size) = (monitor.position(), monitor.size());
+                (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2)
+            });
+            middle_for = Some((displays, cfg.clone()));
+        }
+        let Some(area) = middle.and_then(|(x, y)| win::work_area_ex(x, y, cfg.taskbar_follow))
+        else {
+            middle_for = None;
             continue;
         };
-        let mpos = monitor.position();
-        let msize = monitor.size();
-        let area = win::work_area_ex(
-            mpos.x + msize.width as i32 / 2,
-            mpos.y + msize.height as i32 / 2,
-            cfg.taskbar_follow,
-        )
-        .unwrap_or((mpos.x, mpos.y, msize.width as i32, msize.height as i32));
 
         let notch = handle.get_webview_window("notch");
         let apply = |dock: &tauri::WebviewWindow, edge: &str| {
@@ -120,8 +120,7 @@ pub(super) fn run(handle: AppHandle) {
         }
 
         let edge = cfg.edge.as_str();
-        let hovering = cfg.taskbar_hold_while_hover
-            && (cursor_over(&dock) || notch.as_ref().map(cursor_over).unwrap_or(false));
+        let hovering = cfg.taskbar_hold_while_hover && windows.into_iter().any(cursor_over);
 
         if last_seen != Some(area) {
             let prev = last_seen.unwrap_or(area);

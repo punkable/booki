@@ -301,6 +301,8 @@ pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
         fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMMKDIR.0) as u16,
         ..Default::default()
     };
+    // Its dialogs need a single-threaded apartment, which a worker lacks.
+    let _runtime = AudioRuntime::new();
     let code = unsafe { SHFileOperationW(&mut op) };
     if code != 0 {
         Err(format!("could not move (code {code})"))

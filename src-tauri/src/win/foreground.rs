@@ -55,12 +55,8 @@ pub(crate) fn foreground_is_capture() -> bool {
     if hwnd.0.is_null() {
         return false;
     }
-    let mut pid = 0u32;
-    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    let path = unsafe { process_image_path(pid) }.unwrap_or_default();
-    let exe = path.rsplit(['\\', '/']).next().unwrap_or("");
     matches!(
-        exe.to_ascii_lowercase().as_str(),
+        window_program(hwnd).as_str(),
         "snippingtool.exe" | "screenclippinghost.exe" | "snipandsketch.exe"
     )
 }
@@ -195,8 +191,6 @@ pub(crate) fn looks_like_code(exe: &str) -> bool {
     )
 }
 
-/// What the person is doing in the foreground window: video, a creative app,
-/// code, a game, or the desk. Video wins over a creative word in the title.
 /// File name of the foreground window's program, lowercased ("code.exe"),
 /// so the dock can stay tucked away over apps the person listed.
 pub(crate) fn foreground_exe() -> String {
@@ -204,12 +198,11 @@ pub(crate) fn foreground_exe() -> String {
     if hwnd.0.is_null() {
         return String::new();
     }
-    let mut pid = 0u32;
-    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    let path = unsafe { process_image_path(pid) }.unwrap_or_default();
-    path.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase()
+    window_program(hwnd)
 }
 
+/// What the person is doing in the foreground window: video, a creative app,
+/// code, a game, or the desk. Video wins over a creative word in the title.
 /// `notch` is the asking window: a video or a game on another monitor does
 /// not own its screen, so there it counts as the desk.
 pub(crate) fn foreground_place(notch: isize) -> &'static str {
@@ -222,10 +215,8 @@ pub(crate) fn foreground_place(notch: isize) -> &'static str {
             MonitorFromWindow(HWND(notch as *mut _), MONITOR_DEFAULTTONEAREST)
                 != MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
         };
-    let mut pid = 0u32;
-    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    let path = unsafe { process_image_path(pid) }.unwrap_or_default();
-    let exe = path.rsplit(['\\', '/']).next().unwrap_or("");
+    let exe = window_program(hwnd);
+    let exe = exe.as_str();
     let title = window_title(hwnd).to_lowercase();
     if looks_like_video(&title, exe) {
         return if elsewhere { "desk" } else { "video" };

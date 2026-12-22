@@ -87,6 +87,39 @@ pub(crate) unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BO
     TRUE
 }
 
+/// On the screen or not, asked straight to Windows. Tauri's own getter goes
+/// through the UI thread and waits for it: a watcher that asks several times a
+/// second would keep that thread, and the page it draws, awake for nothing.
+pub(crate) fn window_visible(hwnd: isize) -> bool {
+    hwnd != 0 && unsafe { IsWindowVisible(HWND(hwnd as *mut c_void)).as_bool() }
+}
+
+/// Physical pixels per CSS pixel on the window's display.
+pub(crate) fn window_scale(hwnd: isize) -> f64 {
+    let dpi = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(hwnd as *mut c_void)) };
+    if dpi == 0 {
+        1.0
+    } else {
+        f64::from(dpi) / 96.0
+    }
+}
+
+/// The program of a window, remembered while it is the same window: the
+/// foreground is looked at several times a second and rarely changes.
+pub(crate) fn window_program(hwnd: HWND) -> String {
+    static LAST: std::sync::Mutex<(isize, u32, String)> =
+        std::sync::Mutex::new((0, 0, String::new()));
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if (last.0, last.1) != (hwnd.0 as isize, pid) || last.2.is_empty() {
+        let path = unsafe { process_image_path(pid) }.unwrap_or_default();
+        let exe = path.rsplit(['\\', '/']).next().unwrap_or("");
+        *last = (hwnd.0 as isize, pid, exe.to_string());
+    }
+    last.2.clone()
+}
+
 /// Full image path of a process id, lowercased. Uses the limited-information
 /// query right so it works without elevation for most user processes.
 pub(crate) unsafe fn process_image_path(pid: u32) -> Option<String> {
@@ -99,7 +132,8 @@ pub(crate) unsafe fn process_image_path(pid: u32) -> Option<String> {
         return None;
     }
     let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-    let mut buf = [0u16; 260];
+    // Longer than MAX_PATH: some programs live deep inside AppData.
+    let mut buf = [0u16; 1024];
     let mut len = buf.len() as u32;
     let ok = QueryFullProcessImageNameW(
         handle,

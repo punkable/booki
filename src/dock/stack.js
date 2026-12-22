@@ -221,7 +221,7 @@ export async function openStack(tileEl, item) {
     openDir.setAttribute("aria-label", t("stack.openExplorer"));
     openDir.innerHTML = icon("external");
     openDir.addEventListener("click", () => {
-      dockApi.launch(folderNavigation.current.path, []);
+      openPath({ path: folderNavigation.current.path });
       closeStack();
     });
     head.appendChild(openDir);
@@ -414,7 +414,7 @@ export async function openStack(tileEl, item) {
       more.className = "stack-more";
       more.textContent = t("stack.more");
       more.addEventListener("click", () => {
-        dockApi.launch(folderNavigation.current.path, []);
+        openPath({ path: folderNavigation.current.path });
         closeStack();
       });
       grid.appendChild(more);

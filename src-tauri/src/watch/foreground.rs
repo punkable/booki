@@ -21,19 +21,19 @@ fn hwnd_of(window: &WebviewWindow) -> isize {
 /// Some apps create their own topmost window after Booki and can slide above
 /// the dock or the notch. Only a window that is on screen is lifted, so a
 /// hidden one never wakes DWM.
-fn keep_on_top(handle: &AppHandle, dock: &WebviewWindow, include_dock: bool) {
-    if include_dock && dock.is_visible().unwrap_or(false) {
-        win::raise_topmost(hwnd_of(dock));
-    }
-    if let Some(notch) = handle.get_webview_window("notch") {
-        if notch.is_visible().unwrap_or(false) {
-            win::raise_topmost(hwnd_of(&notch));
-        }
+fn keep_on_top(windows: &[isize]) {
+    for &hwnd in windows.iter().filter(|&&hwnd| win::window_visible(hwnd)) {
+        win::raise_topmost(hwnd);
     }
 }
 
 pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
+    // Both windows live as long as Booki. From here on only Windows is asked
+    // about them, never the UI thread.
     let dock_hwnd = hwnd_of(&dock);
+    let notch_hwnd = handle
+        .get_webview_window("notch")
+        .map_or(0, |notch| hwnd_of(&notch));
     let mut occluded = Settled::<bool>::default();
     let mut fullscreen = Settled::<bool>::default();
     let mut desktop = Settled::<bool>::default();
@@ -69,7 +69,7 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
                 && !capturing
                 && !win::is_fullscreen_on(dock_hwnd)
             {
-                keep_on_top(&handle, &dock, cfg.always_on_top);
+                keep_on_top(&[if cfg.always_on_top { dock_hwnd } else { 0 }, notch_hwnd]);
             }
         }
         if let Some(v) = desktop.update(win::desktop_foreground()) {
@@ -93,28 +93,23 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
             note(|s| s.fullscreen = v);
             let _ = handle.emit("booki://fullscreen", v);
         }
-        let notch = handle
-            .get_webview_window("notch")
-            .filter(|n| n.is_visible().unwrap_or(false));
+        let notch = win::window_visible(notch_hwnd);
         // A video, a game or an editor in front: the title changes with every
         // page, so it is looked at once a second.
-        match &notch {
-            Some(notch) if tick % 3 == 0 => {
-                let place = win::foreground_place(hwnd_of(notch));
-                if place != place_last {
-                    place_last = place;
-                    let _ = handle.emit("booki://place-changed", place);
-                }
+        if !notch {
+            place_last = "";
+        } else if tick % 3 == 0 {
+            let place = win::foreground_place(notch_hwnd);
+            if place != place_last {
+                place_last = place;
+                let _ = handle.emit("booki://place-changed", place);
             }
-            Some(_) => {}
-            None => place_last = "",
         }
         // The notch steps back while an app owns its screen and returns when
         // the pointer nears it. Only measured while the notch is on duty.
         if cfg.notch_visibility != "always" {
-            if let Some(notch) = notch {
-                let hwnd = hwnd_of(&notch);
-                if let Some(v) = screen.update(Screen::on(hwnd)) {
+            if notch {
+                if let Some(v) = screen.update(Screen::on(notch_hwnd)) {
                     let _ = handle.emit("booki://screen", v);
                 }
                 let predict = cfg
@@ -122,10 +117,10 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
                     .get("predict")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(true);
-                let pad = (40.0 * notch.scale_factor().unwrap_or(1.0)).round() as i32;
-                let near = win::cursor_distance(hwnd)
+                let pad = (40.0 * win::window_scale(notch_hwnd)).round() as i32;
+                let near = win::cursor_distance(notch_hwnd)
                     .is_some_and(|d| approach.near(d, pad, predict, Instant::now()))
-                    || win::cursor_at_edge(&cfg.edge, hwnd);
+                    || win::cursor_at_edge(&cfg.edge, notch_hwnd);
                 if near != near_last {
                     near_last = near;
                     let _ = handle.emit("booki://notch-near", near);

@@ -4,6 +4,7 @@
    its open windows with new / private window buttons, a calendar app the
    date. Everything comes from local Windows state; no accounts, no network. */
 
+import { openPath } from "./open-path.js";
 import { dock as dockApi } from "../api.js";
 import { icon } from "../icons.js";
 import { t, curLang } from "../i18n.js";
@@ -47,7 +48,7 @@ export function mediaSourcePin(source, items = []) {
  *  AppUserModelID. false when nothing can be opened. */
 export function openMediaSource(source, items = []) {
   const pin = mediaSourcePin(source, items);
-  if (pin) { dockApi.launch(pin.path, pin.args || []).catch(() => {}); return true; }
+  if (pin) { openPath(pin); return true; }
   if (source && source.includes("!")) { dockApi.launch(`shell:AppsFolder\\${source}`, []).catch(() => {}); return true; }
   return false;
 }
@@ -91,11 +92,11 @@ export function decorateAppWidget(el, item, { mediaTile }) {
     const actions = document.createElement("span");
     actions.className = "aw-actions";
     if (kind === "browser") {
-      actions.appendChild(miniButton("plus", t("m.newWindow"), () => dockApi.launch(item.path, item.args || []).catch(() => {})));
+      actions.appendChild(miniButton("plus", t("m.newWindow"), () => openPath(item)));
       const flag = privateFlag(item);
-      if (flag) actions.appendChild(miniButton("lock", t("aw.private"), () => dockApi.launch(item.path, [...(item.args || []), flag]).catch(() => {})));
+      if (flag) actions.appendChild(miniButton("lock", t("aw.private"), () => openPath({ ...item, args: [...(item.args || []), flag] })));
     }
-    actions.appendChild(miniButton("external", t("aw.openApp"), () => dockApi.launch(item.path, item.args || []).catch(() => {})));
+    actions.appendChild(miniButton("external", t("aw.openApp"), () => openPath(item)));
     body.appendChild(actions);
   }
   el.appendChild(body);

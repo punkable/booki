@@ -1,5 +1,6 @@
 /* Adding, renaming, re-iconing and removing pins. */
 
+import { openPath } from "./open-path.js";
 import { dock as dockApi, pickAppFile, pickFolder, pickImageFile, logMessage } from "../api.js";
 import { setTileLabel } from "./tooltip.js";
 import { icon } from "../icons.js";
@@ -304,7 +305,8 @@ export async function removeItem(id) {
 
 // Open files with an app and remember them as recents (a small jump list).
 export async function openWith(item, paths) {
-  for (const p of paths) dockApi.launch(item.path, [p]);
+  const opened = await Promise.all(paths.map((path) => openPath({ ...item, args: [path] })));
+  if (!opened.includes(true)) return;
   const i = S.cfg.pinned.findIndex((x) => x.id === item.id);
   if (i >= 0) {
     const cur = S.cfg.pinned[i].recents || [];

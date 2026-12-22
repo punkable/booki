@@ -240,7 +240,9 @@ pub(crate) async fn volume_set_state(percent: u32, muted: bool) -> Result<(), St
         *VOLUME_WANTED.lock().unwrap_or_else(|e| e.into_inner()) = (percent, Some(muted));
         util::blocking(|| {
             let _turn = VOLUME_TURN.lock().unwrap_or_else(|e| e.into_inner());
-            apply_volume_request()
+            apply_volume_request()?;
+            crate::readings::refresh(crate::readings::Reading::Volume);
+            Ok(())
         })
         .await?
     }

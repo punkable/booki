@@ -8,11 +8,33 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
+use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 /// Sleep and clock changes make one long wait end at the wrong time.
 const LOOK: Duration = Duration::from_secs(15);
+/// How long a reminder that is already late waits for the dock's page.
+const PAGE: Duration = Duration::from_secs(30);
+
+/// The dock's page is listening. Before that nobody would show the reminder,
+/// and it would count as said: one that passed while the PC was off was lost.
+static LISTENING: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
+
+#[tauri::command]
+pub(crate) fn reminders_ready() {
+    *LISTENING.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+    LISTENING.1.notify_all();
+}
+
+fn wait_for_page() -> bool {
+    let listening = LISTENING.0.lock().unwrap_or_else(|e| e.into_inner());
+    let (listening, _) = LISTENING
+        .1
+        .wait_timeout_while(listening, PAGE, |listening| !*listening)
+        .unwrap_or_else(|e| e.into_inner());
+    *listening
+}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Reminder {
@@ -122,7 +144,8 @@ pub(crate) fn start(app: &AppHandle) {
                 }
                 told.insert(reminder.task.clone(), occurrence);
                 rang = true;
-                ring(&app, reminder);
+                let seen = wait_for_page();
+                ring(&app, reminder, seen);
             }
             if rang {
                 told.retain(|task, _| all.iter().any(|r| r.task == *task));
@@ -145,7 +168,7 @@ pub(crate) fn start(app: &AppHandle) {
 
 /// The notch shows it with its buttons; Windows keeps a copy in its
 /// notification centre, and pops it up when the notch is not there to.
-fn ring(app: &AppHandle, reminder: &Reminder) {
+fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
     let _ = app.emit(
         "booki://reminder",
         Ring {
@@ -155,7 +178,7 @@ fn ring(app: &AppHandle, reminder: &Reminder) {
             at: &reminder.at,
         },
     );
-    let covered = crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
+    let covered = !seen || crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
     if let Err(error) = notifications::keep(&reminder.text, &reminder.at, covered) {
         log::warn!("Reminder not shown by Windows: {error}");
     }

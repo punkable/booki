@@ -6,7 +6,7 @@ import { t } from "../i18n.js";
 import { menuActions } from "./context-menu.js";
 import { S } from "./state.js";
 import { applyProfile } from "./apply-profile.js";
-import { openAll, opensTogether } from "./open-path.js";
+import { openAll, opensTogether, openPath } from "./open-path.js";
 import { widgetLabel, findPinnedById, findWidgetPin, baseName, menuPinTitle } from "./helpers.js";
 import { dockEl, ctxMenu, stackEl } from "./dom.js";
 import { reframe } from "./frame.js";
@@ -73,9 +73,9 @@ export function openMenu(e, item) {
 
   if (item.kind === "action") add("settings", t("m.open"), () => dockApi.openSettings());
   if (item.kind === "app") {
-    if (wins.length) add("plus", t("m.newWindow"), () => dockApi.launch(item.path, item.args || []));
-    else add("app", t("m.open"), () => dockApi.launch(item.path, item.args || []));
-    if (isTauri && item.path) add("shield", t("m.runAsAdmin"), () => dockApi.launch(item.path, item.args || [], "runas"));
+    if (wins.length) add("plus", t("m.newWindow"), () => openPath(item));
+    else add("app", t("m.open"), () => openPath(item));
+    if (isTauri && item.path) add("shield", t("m.runAsAdmin"), () => openPath(item, "runas"));
   } else if (item.kind === "folder" || item.kind === "group") {
     add("folder", t("m.open"), () => {
       // Always open (never toggle-close) — right-click → Open should reveal.
@@ -92,7 +92,7 @@ export function openMenu(e, item) {
     }
     if (item.kind === "group") addMenuSection(ctxMenu, "pencil", t("refine.customize"), () => openGroupLook(e, item), "dialog");
   } else if (item.kind === "trash") {
-    add("trash", t("m.open"), () => dockApi.launch("shell:RecycleBinFolder", []));
+    add("trash", t("m.open"), () => openPath({ ...item, path: "shell:RecycleBinFolder" }));
     add("trash", t("trash.empty"), () => confirmTrash([], true), "danger");
   }
   if (item.kind === "widget") {
@@ -100,7 +100,7 @@ export function openMenu(e, item) {
     if (["media", "volume"].includes(item.widget)) add("sliders", t("m.details"), () => openSystemPanel(item, dockEl.querySelector(`.tile[data-id="${item.id}"]`) || dockEl));
     add("settings", t("m.settings"), () => dockApi.openWidgetSettings(item.id));
   }
-  if (item.kind === "folder") add("external", t("stack.openExplorer"), () => dockApi.launch(item.path, []));
+  if (item.kind === "folder") add("external", t("stack.openExplorer"), () => openPath({ ...item, args: [] }));
   if (item.kind === "app" && item.path) add("folder", t("m.showInExplorer"), () => dockApi.openLocation(item.path));
   if (wins.length === 1) add("x", t("m.closeWindow"), () => dockApi.closeWindow(Number(wins[0].hwnd)));
   if (item.kind === "app") addMenuSection(ctxMenu, "external", t("m.recent"), () => openRecents(e, item));
@@ -157,7 +157,7 @@ function openRecents(e, item) {
     const recents = [...(item.recents || []).map((path) => ({ name: baseName(path), path, throughApp: true })), ...(jump.status === "fulfilled" ? jump.value || [] : []), ...(own.status === "fulfilled" ? own.value || [] : [])]
       .filter((row) => row?.path && !seen.has(row.path.toLowerCase()) && seen.add(row.path.toLowerCase()));
     const { add } = menuActions(ctxMenu, closeMenu);
-    recents.forEach((row) => add("external", row.name || baseName(row.path), () => row.throughApp ? dockApi.launch(item.path, [row.path]) : dockApi.launch(row.path, [])));
+    recents.forEach((row) => add("external", row.name || baseName(row.path), () => openPath(row.throughApp ? { ...item, args: [row.path] } : { path: row.path, name: row.name })));
     if (!recents.length) { const empty = document.createElement("p"); empty.className = "menu-label"; empty.textContent = t("refine.noRecent"); ctxMenu.append(empty); }
     placeMenu(e, false);
   });
@@ -292,7 +292,7 @@ export function openFileMenu(e, item, parent, openFolder) {
   addMenuHead(item.name || (item.kind === "widget" ? widgetLabel(item.widget) : ""), item.kind === "widget" ? widgetLabel(item.widget) : item.is_dir || item.kind === "folder" ? t("m.folder") : t("m.app"));
   const { add, sep } = menuActions(ctxMenu, closeMenu);
   if (item.kind === "widget") add("app", t("m.open"), () => openWidget(item, dockEl.querySelector(`[data-id="${parent?.id}"]`) || dockEl));
-  if (item.kind !== "widget") add("external", t("m.open"), () => { if (item.is_dir && openFolder) return openFolder(); if (item.kind === "action") return dockApi.openSettings(); return dockApi.launch(item.path, item.args || []); });
+  if (item.kind !== "widget") add("external", t("m.open"), () => { if (item.is_dir && openFolder) return openFolder(); if (item.kind === "action") return dockApi.openSettings(); return openPath(item); });
   if (item.path) {
     add("copy", t("stack.copyPath"), () => dockApi.copyText(item.path));
     add("folder", t("stack.showInExplorer"), () => dockApi.openLocation(item.path));

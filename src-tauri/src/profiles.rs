@@ -17,8 +17,8 @@ pub(crate) fn profile_file(name: &str) -> Result<std::path::PathBuf, String> {
 }
 
 #[tauri::command]
-pub(crate) fn profile_list() -> Vec<String> {
-    names()
+pub(crate) async fn profile_list() -> Vec<String> {
+    util::blocking(names).await.unwrap_or_default()
 }
 
 pub(crate) fn names() -> Vec<String> {
@@ -214,8 +214,10 @@ fn profile_rename_now(app: &AppHandle, name: String, new_name: String) -> Result
 }
 
 #[tauri::command]
-pub(crate) fn profile_deleted() -> Vec<profile_store::Deleted> {
-    profile_store::deleted(&profiles_dir())
+pub(crate) async fn profile_deleted() -> Vec<profile_store::Deleted> {
+    util::blocking(|| profile_store::deleted(&profiles_dir()))
+        .await
+        .unwrap_or_default()
 }
 
 #[tauri::command]

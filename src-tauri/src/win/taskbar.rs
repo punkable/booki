@@ -168,6 +168,28 @@ pub(crate) unsafe fn apply_tray_inset(work: &mut RECT, monitor: &RECT, hmon: HMO
     }
 }
 
+/// The display the pointer is on, by the name Tauri also gives it.
+pub(crate) fn monitor_at_cursor() -> Option<String> {
+    use windows::Win32::Graphics::Gdi::MONITORINFOEXW;
+    let mut p = POINT::default();
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+    unsafe {
+        windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p).ok()?;
+        let hmon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(hmon, &mut info as *mut _ as *mut MONITORINFO)
+            .as_bool()
+            .then(|| {
+                let end = info
+                    .szDevice
+                    .iter()
+                    .position(|c| *c == 0)
+                    .unwrap_or(info.szDevice.len());
+                String::from_utf16_lossy(&info.szDevice[..end])
+            })
+    }
+}
+
 /// True when the cursor is within `pad` physical px of the window's rect,
 /// visible or not. Lets a notch that stepped aside come back on approach.
 pub(crate) fn cursor_near_window(hwnd: isize, pad: i32) -> bool {

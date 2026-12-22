@@ -18,7 +18,7 @@ import { openLauncher } from "./dock/launcher-flyout.js";
 import { onDisplayPower, onEnergySaver, wireLiveWidgets } from "./dock/live-widgets.js";
 import { openBackgroundMenu, openFileMenu, openGroupLook, openMenu } from "./dock/menus.js";
 import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
-import { launchChild } from "./dock/open-path.js";
+import { launchChild, openPath } from "./dock/open-path.js";
 import { removeItem } from "./dock/pin-ops.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
@@ -119,7 +119,7 @@ async function boot() {
       if (!item) return;
       const el = dockEl.querySelector(`.tile[data-id="${item.id}"]`);
       if (el) launch(el, item);
-      else if (item.path) dockApi.launch(item.path, item.args || []);
+      else if (item.path) openPath(item);
     });
     // A pin's own shortcut: open it wherever it lives, or close it again.
     onActivatePin((id) => {

@@ -128,10 +128,13 @@ pub(crate) fn reset_config(app: AppHandle) -> Result<Config, String> {
 
 /// Export the current config to a JSON file the user picked.
 #[tauri::command]
-pub(crate) fn export_config(path: String) -> Result<(), String> {
-    let cfg = config::load();
-    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    snapshot::write(std::path::Path::new(&path), &text)
+pub(crate) async fn export_config(path: String) -> Result<(), String> {
+    util::blocking(move || {
+        let cfg = config::load();
+        let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+        snapshot::write(std::path::Path::new(&path), &text)
+    })
+    .await?
 }
 
 pub(crate) fn read_import(path: &str) -> Result<Config, String> {
@@ -139,18 +142,22 @@ pub(crate) fn read_import(path: &str) -> Result<Config, String> {
 }
 
 #[tauri::command]
-pub(crate) fn preview_config_import(path: String) -> Result<Config, String> {
-    read_import(&path)
+pub(crate) async fn preview_config_import(path: String) -> Result<Config, String> {
+    util::blocking(move || read_import(&path)).await?
 }
 
 /// Apply only the snapshot the user reviewed; files may change while a dialog is open.
 #[tauri::command]
-pub(crate) fn import_config(
+pub(crate) async fn import_config(
     app: AppHandle,
     path: String,
     expected: Option<Config>,
 ) -> Result<Config, String> {
-    let mut cfg = read_reviewed_import(&path, expected.as_ref())?;
+    util::blocking(move || import_now(&app, &path, expected.as_ref())).await?
+}
+
+fn import_now(app: &AppHandle, path: &str, expected: Option<&Config>) -> Result<Config, String> {
+    let mut cfg = read_reviewed_import(path, expected)?;
     cfg.monitor = -1;
     cfg.monitor_name.clear();
     // Automatic profile rules belong to this PC, as with profile_apply; an
@@ -160,7 +167,7 @@ pub(crate) fn import_config(
     cfg.app_notices = live.app_notices;
     cfg.last_profile = live.last_profile;
     cfg.backup_folder = live.backup_folder;
-    apply_config_snapshot(&app, cfg)
+    apply_config_snapshot(app, cfg)
 }
 
 pub(crate) fn read_reviewed_import(
@@ -240,15 +247,18 @@ pub(crate) fn get_autostart() -> bool {
 /// Open Booki's data folder (config, backups, logs, crash.log) in the file
 /// manager — a one-click way to grab diagnostics when something goes wrong.
 #[tauri::command]
-pub(crate) fn open_data_dir() -> Result<(), String> {
-    let dir = config::config_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    apps::launch(&dir.to_string_lossy(), &[])
+pub(crate) async fn open_data_dir() -> Result<(), String> {
+    util::blocking(|| {
+        let dir = config::config_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        apps::launch(&dir.to_string_lossy(), &[])
+    })
+    .await?
 }
 
 /// Export an allowlist, never the user's config, paths, logs or widget contents.
 #[tauri::command]
-pub(crate) fn export_diagnostics(window: WebviewWindow, path: String) -> Result<(), String> {
+pub(crate) async fn export_diagnostics(window: WebviewWindow, path: String) -> Result<(), String> {
     let cfg = config::load();
     let displays: Vec<_> = window
         .available_monitors()
@@ -273,7 +283,7 @@ pub(crate) fn export_diagnostics(window: WebviewWindow, path: String) -> Result<
             "pinCount": cfg.pinned.len() }
     });
     let bytes = serde_json::to_vec_pretty(&payload).map_err(|e| e.to_string())?;
-    snapshot::write_bytes(std::path::Path::new(&path), &bytes)
+    util::blocking(move || snapshot::write_bytes(std::path::Path::new(&path), &bytes)).await?
 }
 
 #[cfg(test)]

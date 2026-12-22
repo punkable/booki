@@ -30,6 +30,11 @@ pub(crate) fn start(app: &AppHandle) {
         return;
     }
     let app = app.clone();
+    #[cfg(windows)]
+    let dock = app
+        .get_webview_window("dock")
+        .and_then(|dock| dock.hwnd().ok())
+        .map_or(0, |hwnd| hwnd.0 as isize);
     std::thread::spawn(move || {
         let mut last: Option<Vec<WindowInfo>> = None;
         loop {
@@ -42,6 +47,9 @@ pub(crate) fn start(app: &AppHandle) {
                 return;
             }
             // A tucked dock shows no dots; it asks for the list as it comes out.
+            #[cfg(windows)]
+            let shown = win::window_visible(dock);
+            #[cfg(not(windows))]
             let shown = app
                 .get_webview_window("dock")
                 .is_some_and(|dock| dock.is_visible().unwrap_or(false));

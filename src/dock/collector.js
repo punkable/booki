@@ -1,5 +1,6 @@
 /* Collector session queue: media, direct files and galleries share one native
    download slot; progress and completion actions stay scoped to each job. */
+import { openPath } from "./open-path.js";
 import { dock as api, onDownloadEvent } from "../api.js";
 import { t } from "../i18n.js";
 import { eachWidget } from "./cards/registry.js";
@@ -22,7 +23,7 @@ export const collectorQueue = createDownloadQueue({
   },
   completed: (job) => notify(t("dl.done"), baseName(job.path), { actions: [
     { label: t("dl.open"), run: () => api.openLocation(job.path) },
-    { label: t("refine.openFile"), run: () => api.launch(job.path, []) },
+    { label: t("refine.openFile"), run: () => openPath({ path: job.path }) },
     { label: t("stack.copyPath"), run: () => api.copyText(job.path) },
   ] }).catch(() => {}),
 });
