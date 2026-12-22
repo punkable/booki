@@ -7,10 +7,10 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.2.0/Booki_1.2.0_x64-setup.exe"><b>Download for Windows v1.2.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.2.0/Booki_1.2.0_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.2.0/Booki_1.2.0_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.2.0.md">What's new v1.2.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v1.3.0/Booki_1.3.0_x64-setup.exe"><b>Download for Windows v1.3.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.3.0/Booki_1.3.0_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.3.0/Booki_1.3.0_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v1.3.0.md">What's new v1.3.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -31,15 +31,21 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 <p align="center"><img src="docs/presentation/hero-real-en.jpg" width="1000" alt="Booki on a Windows desktop: the dock with a browser and music player shown as live cards and an open group with clock, battery, devices, system, focus and weather widgets" /></p>
 
 <!-- booki:news:start -->
-## What's new in 1.2.0
+## What's new in 1.3.0
 
-A more personal dock and a quieter notch
+A dock that tells you, reminds you and finds things
 
-- Preview Glass, Mica, Acrylic or Translucent and set the opacity before applying.
-- Choose Activity, Usage or Both in the AI widget. Switch to a window from Activity.
-- Control approach detection and urgent alerts in full screen.
+- The launcher does sums and conversions, finds your files and runs actions such as lock, mute or start focusing.
+- The notch shows how a download is going and which app is using the microphone or camera, and lets you move through the song.
+- Drop files on the notch to keep them there for a while, then drag them into another app.
+- If you want, the notch shows notifications from the apps you choose and icons count the ones waiting. Off by default.
+- Write a task with a time, like “Call Ana 17:30”, and Booki reminds you. It can repeat too.
+- Open a whole group at once, and give any app, group or widget its own keyboard shortcut.
+- Clipboard history keeps the pictures you copy too.
+- Booki does less while idle: Windows tells it what changed, and it only measures what you can see.
+- Moving large folders no longer freezes the dock, you are told whenever something cannot be opened, and folders load to the end however fast you scroll.
 
-[Full release notes](docs/releases/v1.2.0.md)
+[Full release notes](docs/releases/v1.3.0.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -114,7 +120,7 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.2.0, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v1.3.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:history:start -->
@@ -122,9 +128,9 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 
 | Version | What changed |
 |---|---|
+| [1.2.0](docs/releases/v1.2.0.md) | A more personal dock and a quieter notch |
 | [1.1.0](docs/releases/v1.1.0.md) | Pin from the gallery and choose when the notch steps aside. |
 | [1.0.2](docs/releases/v1.0.2.md) | Booki 1.0.2: a notch that keeps you company on any monitor and simpler settings. |
-| [1.0.1](docs/releases/v1.0.1.md) | Booki 1.0.1: polish where you spend your day. Groups that stay open, a volume mixer with real names and clearer editors. |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

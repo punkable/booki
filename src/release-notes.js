@@ -32,7 +32,7 @@ function stabilityRelease() {
   ] };
 }
 
-export function previousReleases() { return [release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
+export function previousReleases() { return [release120(), release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
 function surfaceRelease() {
   return { version: "0.70.2", date: "2026-10-05", headline: t("surfaces.headline"), sections: [
     { icon: "sparkles", title: t("surfaces.design"), notes: [t("surfaces.unified"), t("surfaces.opacity"), t("surfaces.motion")] },
@@ -217,6 +217,14 @@ function release97() {
 }
 
 export function currentRelease() {
+  return { version: "1.3.0", date: "2026-12-22", headline: t("release130.headline"), sections: [
+    { icon: "search", title: t("sc.launcher"), notes: [t("release130.launcher")] },
+    { icon: "sparkles", title: t("notch.section"), notes: [t("release130.notch"), t("release130.tray"), t("release130.notices")] },
+    { icon: "settings", title: t("release130.everyday"), notes: [t("release130.reminders"), t("release130.groups"), t("release130.clipboard")] },
+    { icon: "performance", title: t("release100.reliabilityTitle"), notes: [t("release130.engine"), t("release130.fixes")] },
+  ] };
+}
+function release120() {
   return { version: "1.2.0", date: "2026-12-12", headline: t("release120.headline"), sections: [
     { icon: "palette", title: t("tab.appearance"), notes: [t("release120.finish")] },
     { icon: "widgets", title: t("tab.widgets"), notes: [t("release120.sessions")] },
