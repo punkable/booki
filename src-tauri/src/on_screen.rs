@@ -29,6 +29,8 @@ impl Shown {
     }
 }
 
+const NAME_SOON: Duration = Duration::from_secs(3);
+
 enum Wake {
     Show(Vec<Shown>),
     Look(Shown),
@@ -64,9 +66,9 @@ impl Plan {
         }
         self.shown = shown;
     }
-    fn look(&mut self, kind: Shown, now: Instant) {
+    fn look(&mut self, kind: Shown, at: Instant) {
         if self.shown.contains(&kind) {
-            self.due[kind as usize] = Some(now);
+            self.due[kind as usize] = Some(at);
         }
     }
     fn take(&mut self, now: Instant, slowdown: u32) -> Vec<Shown> {
@@ -128,7 +130,12 @@ fn run(app: &AppHandle, wake: &Receiver<Wake>) {
                             watching_wifi = true;
                             win::watch_wifi(|| send(Wake::Look(Shown::Wifi)));
                         }
-                        offer(app, "booki://wifi-changed", &mut wifi, win::wifi_status());
+                        let now = win::wifi_status();
+                        if now.connected && now.ssid.is_empty() {
+                            // Just joined: Windows gives the name a moment later.
+                            plan.look(Shown::Wifi, Instant::now() + NAME_SOON);
+                        }
+                        offer(app, "booki://wifi-changed", &mut wifi, now);
                     }
                     Shown::Bluetooth => offer(
                         app,

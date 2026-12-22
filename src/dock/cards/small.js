@@ -74,10 +74,10 @@ export async function paintClipboard(now) {
 
 export function paintWifi(wifi) {
   eachWidget("wifi", (el) => {
-    const value = !wifi?.adapter ? t("conn.noAdapter") : wifi.connected ? wifi.ssid : t("conn.offline");
+    const value = !wifi?.adapter ? t("conn.noAdapter") : wifi.connected ? wifi.ssid || t("conn.on") : t("conn.offline");
     setText(el, t("w.wifi"), value);
     el.classList.toggle("off", !wifi?.connected);
-    setTileLabel(el, wifi?.connected ? `${t("w.wifi")} · ${wifi.ssid} · ${wifi.signal}%` : `${t("w.wifi")} · ${value}`);
+    setTileLabel(el, wifi?.connected && wifi.ssid ? `${t("w.wifi")} · ${wifi.ssid} · ${wifi.signal}%` : `${t("w.wifi")} · ${value}`);
   });
 }
 

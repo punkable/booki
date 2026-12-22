@@ -1,27 +1,49 @@
-//! The Wi-Fi connection, from Windows' own WLAN service. It says when a network
-//! comes or goes, so nothing has to run `netsh` over and over.
+//! The Wi-Fi connection, from Windows' own services. They say when a network
+//! comes or goes, so nothing has to run `netsh` over and over. The network's
+//! name is asked the way that needs no location permission: asking the WLAN
+//! service for it (`WlanQueryInterface`) makes Windows 11 show a prompt.
 use crate::connectivity::WifiStatus;
 use std::ffi::c_void;
-use std::sync::OnceLock;
-use windows::Networking::Connectivity::NetworkInformation;
+use std::sync::{Mutex, OnceLock};
+use windows::Networking::Connectivity::{NetworkConnectivityLevel, NetworkInformation};
 use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE};
 use windows::Win32::NetworkManagement::WiFi::{
-    wlan_interface_state_connected, wlan_intf_opcode_current_connection, WlanEnumInterfaces,
-    WlanFreeMemory, WlanOpenHandle, WlanQueryInterface, WlanRegisterNotification,
-    L2_NOTIFICATION_DATA, WLAN_CONNECTION_ATTRIBUTES, WLAN_INTERFACE_INFO_LIST,
-    WLAN_NOTIFICATION_SOURCE_ACM,
+    wlan_interface_state_connected, WlanCloseHandle, WlanEnumInterfaces, WlanFreeMemory,
+    WlanOpenHandle, WlanRegisterNotification, L2_NOTIFICATION_DATA, WLAN_INTERFACE_INFO,
+    WLAN_INTERFACE_INFO_LIST, WLAN_NOTIFICATION_SOURCE_ACM,
 };
 
-/// One connection to the service for as long as Booki runs. None on a PC
-/// without it (no Wi-Fi hardware, usually).
-fn service() -> Option<HANDLE> {
-    static SERVICE: OnceLock<Option<isize>> = OnceLock::new();
-    let raw = SERVICE.get_or_init(|| {
-        let (mut version, mut handle) = (0u32, HANDLE::default());
-        let result = unsafe { WlanOpenHandle(2, None, &mut version, &mut handle) };
-        (result == ERROR_SUCCESS.0).then_some(handle.0 as isize)
-    });
-    raw.map(|raw| HANDLE(raw as *mut c_void))
+static CHANGED: OnceLock<fn()> = OnceLock::new();
+/// The open connection to the service. Opened again when it is lost, or was not
+/// there yet: the service can start after Booki, or be restarted.
+static SERVICE: Mutex<Option<isize>> = Mutex::new(None);
+
+unsafe extern "system" fn announced(_: *mut L2_NOTIFICATION_DATA, _: *mut c_void) {
+    if let Some(changed) = CHANGED.get() {
+        changed();
+    }
+}
+
+fn open() -> Option<HANDLE> {
+    let (mut version, mut handle) = (0u32, HANDLE::default());
+    if unsafe { WlanOpenHandle(2, None, &mut version, &mut handle) } != ERROR_SUCCESS.0 {
+        return None;
+    }
+    let result = unsafe {
+        WlanRegisterNotification(
+            handle,
+            WLAN_NOTIFICATION_SOURCE_ACM,
+            true,
+            Some(announced),
+            None,
+            None,
+            None,
+        )
+    };
+    if result != ERROR_SUCCESS.0 {
+        log::debug!("Wi-Fi changes are not announced ({result})");
+    }
+    Some(handle)
 }
 
 /// What Windows gives back and wants freed.
@@ -34,95 +56,80 @@ impl<T> Drop for Owned<T> {
     }
 }
 
-pub(crate) fn wifi_status() -> WifiStatus {
-    let mut status = WifiStatus::default();
-    let Some(service) = service() else {
-        return status;
+/// Whether there is an adapter, and whether one is connected.
+fn adapters() -> Option<(bool, bool)> {
+    let mut service = SERVICE.lock().unwrap();
+    let handle = match *service {
+        Some(raw) => HANDLE(raw as *mut c_void),
+        None => {
+            let handle = open()?;
+            *service = Some(handle.0 as isize);
+            handle
+        }
     };
     let mut list: *mut WLAN_INTERFACE_INFO_LIST = std::ptr::null_mut();
-    if unsafe { WlanEnumInterfaces(service, None, &mut list) } != ERROR_SUCCESS.0 || list.is_null()
-    {
-        return status;
-    }
+    let result = unsafe { WlanEnumInterfaces(handle, None, &mut list) };
     let list = Owned(list);
-    let adapters = unsafe {
+    if result != ERROR_SUCCESS.0 || list.0.is_null() {
+        unsafe { WlanCloseHandle(handle, None) };
+        *service = None;
+        return None;
+    }
+    let found = unsafe {
         std::slice::from_raw_parts(
-            (*list.0).InterfaceInfo.as_ptr(),
+            std::ptr::addr_of!((*list.0).InterfaceInfo).cast::<WLAN_INTERFACE_INFO>(),
             (*list.0).dwNumberOfItems as usize,
         )
     };
-    status.adapter = !adapters.is_empty();
-    let connected = adapters
-        .iter()
-        .find(|adapter| adapter.isState == wlan_interface_state_connected);
-    if let Some(adapter) = connected {
-        status.connected = true;
-        let (mut size, mut data) = (0u32, std::ptr::null_mut::<c_void>());
-        let result = unsafe {
-            WlanQueryInterface(
-                service,
-                &adapter.InterfaceGuid,
-                wlan_intf_opcode_current_connection,
-                None,
-                &mut size,
-                &mut data,
-                None,
-            )
-        };
-        let data = Owned(data as *mut WLAN_CONNECTION_ATTRIBUTES);
-        if result == ERROR_SUCCESS.0 && !data.0.is_null() {
-            let link = unsafe { &(*data.0).wlanAssociationAttributes };
-            let name = &link.dot11Ssid;
-            let length = (name.uSSIDLength as usize).min(name.ucSSID.len());
-            status.ssid = String::from_utf8_lossy(&name.ucSSID[..length]).into_owned();
-            status.signal = link.wlanSignalQuality.min(100) as u8;
-        } else if let Some((name, signal)) = from_profile() {
-            // Without the location permission Windows 11 keeps the network's
-            // details to itself; its profile still has the name.
-            status.ssid = name;
-            status.signal = signal;
-        }
-    }
-    status
+    Some((
+        !found.is_empty(),
+        found
+            .iter()
+            .any(|adapter| adapter.isState == wlan_interface_state_connected),
+    ))
 }
 
-fn from_profile() -> Option<(String, u8)> {
-    let _runtime = super::MediaRuntime::new();
-    let profile = NetworkInformation::GetInternetConnectionProfile().ok()?;
-    if !profile.IsWlanConnectionProfile().ok()? {
-        return None;
+pub(crate) fn wifi_status() -> WifiStatus {
+    let Some((adapter, connected)) = adapters() else {
+        return WifiStatus::default();
+    };
+    let (ssid, signal) = if connected {
+        network().unwrap_or_default()
+    } else {
+        Default::default()
+    };
+    WifiStatus {
+        adapter,
+        connected,
+        ssid,
+        signal,
     }
+}
+
+/// The name and signal (in steps of 20 %) of the Wi-Fi network in use.
+fn network() -> Option<(String, u8)> {
+    let _runtime = super::MediaRuntime::new();
+    let profiles = NetworkInformation::GetConnectionProfiles().ok()?;
+    let profile = profiles.into_iter().find(|profile| {
+        profile.IsWlanConnectionProfile().unwrap_or(false)
+            && profile
+                .GetNetworkConnectivityLevel()
+                .is_ok_and(|level| level != NetworkConnectivityLevel::None)
+    })?;
+    let name = profile
+        .WlanConnectionProfileDetails()
+        .and_then(|details| details.GetConnectedSsid())
+        .ok()
+        .filter(|name| !name.is_empty())
+        .or_else(|| profile.ProfileName().ok())?;
     let bars = profile
         .GetSignalBars()
         .and_then(|bars| bars.Value())
         .unwrap_or(0);
-    Some((profile.ProfileName().ok()?.to_string(), bars.min(5) * 20))
+    Some((name.to_string(), bars.min(5) * 20))
 }
 
 /// Call `changed` when a network is joined or left.
 pub(crate) fn watch_wifi(changed: fn()) {
-    static CHANGED: OnceLock<fn()> = OnceLock::new();
-    unsafe extern "system" fn announced(_: *mut L2_NOTIFICATION_DATA, _: *mut c_void) {
-        if let Some(changed) = CHANGED.get() {
-            changed();
-        }
-    }
-    let Some(service) = service() else {
-        return;
-    };
     let _ = CHANGED.set(changed);
-    let result = unsafe {
-        WlanRegisterNotification(
-            service,
-            WLAN_NOTIFICATION_SOURCE_ACM,
-            true,
-            Some(announced),
-            None,
-            None,
-            None,
-        )
-    };
-    if result != ERROR_SUCCESS.0 {
-        log::debug!("Wi-Fi changes are not announced ({result})");
-    }
 }

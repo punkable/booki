@@ -460,7 +460,7 @@ export function buildSystemPanel(item, { close }) {
   if (item.widget === "wifi") {
     const now = section(t("w.wifi"));
     load(now, wifiState.refresh, (w) => {
-      const line = !w?.adapter ? t("conn.noAdapter") : w.connected ? `${w.ssid} · ${w.signal}%` : t("conn.offline");
+      const line = !w?.adapter ? t("conn.noAdapter") : w.connected ? (w.ssid ? `${w.ssid} · ${w.signal}%` : t("conn.on")) : t("conn.offline");
       now.append(text("p", line, "conn-current"));
     });
     const near = section(t("conn.nearby"));
