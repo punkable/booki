@@ -237,7 +237,7 @@ Interaction preferences that are part of the identity:
 ## 10. Voice and copy
 
 - Short, plain sentences. Say what happens, not how clever it is.
-- Product and repository communication in English; interface strings in five languages: English, Spanish, Portuguese, French and German (`src/i18n.js` `SUPPORTED`). Every user-facing string goes through `t()` and `npm run check:i18n`.
+- Product and repository communication in English; interface strings in five languages: English, Spanish, Portuguese, French and German (`src/locales`, one file each). Every user-facing string goes through `t()` and `npm run check:i18n`.
 - No invented claims, metrics or testimonials. Screenshots say when they show sample data or an unreleased build.
 - The tagline: **"Your desktop, calmer."**
 

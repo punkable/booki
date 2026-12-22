@@ -1,15 +1,10 @@
 /* Verify localization health:
-     1. every language defines the same keys (parity), and
-     2. every literal t("…") call references a key that actually exists.
+     1. every language defines the same keys,
+     2. every literal t("…") call names a key that exists, and
+     3. every key is used somewhere, so deleted features take their texts along.
 
-   Both are exact and both are fatal. A typo in (2) ships a raw key like
-   "be.reveal" to the user; a gap in (1) silently falls back to English, which
-   is worse than a visible error because it looks deliberate.
-
-   This started as a ratchet against a baseline of 243 already-missing keys,
-   so CI could stay green while they were translated. They are all translated
-   now, the baseline is gone, and the rule is simply: every language defines
-   every key. */
+   All fatal. A typo in (2) ships a raw key like "be.reveal"; a gap in (1)
+   silently falls back to English, which looks deliberate. */
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -17,13 +12,10 @@ import { pathToFileURL } from "node:url";
 const ROOT = process.cwd();
 const REFERENCE = "en"; // the language t() ultimately falls back to
 
-const { DICT } = await import(pathToFileURL(path.join(ROOT, "src/i18n.js")).href);
-const { EXTRA } = await import(pathToFileURL(path.join(ROOT, "src/i18n-extra.js")).href);
-
-const { STRINGS } = await import(pathToFileURL(path.join(ROOT, "src/strings.js")).href);
-// Mirror the runtime merge in i18n.js: overhaul strings win over older packs.
-const dicts = { ...DICT };
-for (const [l, strings] of Object.entries(EXTRA)) dicts[l] = { ...strings, ...STRINGS[l] };
+const dicts = {};
+for (const file of fs.readdirSync(path.join(ROOT, "src/locales"))) {
+  dicts[path.basename(file, ".js")] = (await import(pathToFileURL(path.join(ROOT, "src/locales", file)).href)).default;
+}
 const langs = Object.keys(dicts).sort();
 if (!dicts[REFERENCE]) {
   console.error(`i18n check failed: no "${REFERENCE}" dictionary`);
@@ -55,7 +47,7 @@ function walk(dir, out = []) {
 const refKeys = new Set(Object.keys(dicts[REFERENCE]));
 const unknown = [];
 for (const file of walk(path.join(ROOT, "src"))) {
-  if (/(i18n(-extra)?|strings)\.js$/.test(file)) continue;
+  if (file.includes(`${path.sep}locales${path.sep}`)) continue;
   const src = fs.readFileSync(file, "utf8");
   const lines = src.split("\n");
   lines.forEach((line, i) => {
@@ -70,11 +62,27 @@ for (const file of walk(path.join(ROOT, "src"))) {
   });
 }
 
+// ── Every key is used ──────────────────────────────────────────────────────
+// A key counts as used when the code spells it, or builds a text of its shape:
+// `theme.${value}` and "theme." + value use every "theme.…" key.
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const code = ["src", "scripts"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((name) => path.join(ROOT, dir, String(name))))
+  .filter((file) => /\.(js|jsx|mjs|html)$/.test(file) && !file.includes(`${path.sep}locales${path.sep}`) && !file.endsWith("changelog-data.js"))
+  .map((file) => fs.readFileSync(file, "utf8")).join("\n");
+const spelled = new Set([...code.matchAll(/["'`]([\w.-]+)["'`]/g)].map((m) => m[1]));
+const shapes = [...code.matchAll(/`([\w.-]*\$\{[^`]*)`/g)]
+  .map((m) => m[1].split(/\$\{(?:[^{}]|\{[^{}]*\})*\}/))
+  .filter((parts) => parts[0].length > 1 && /^[\w.-]*\.[\w.-]*$/.test(parts.join("")))
+  .map((parts) => new RegExp(`^${parts.map(escape).join("[\\w.-]+")}$`));
+for (const [, prefix] of code.matchAll(/["']([\w-]+\.[\w.-]*)["']\s*\+/g)) shapes.push(new RegExp(`^${escape(prefix)}`));
+const unused = [...refKeys].filter((key) => !spelled.has(key) && !shapes.some((shape) => shape.test(key)));
+
 // ── Report ────────────────────────────────────────────────────────────────
 const errors = [];
 for (const [lang, keys] of Object.entries(missing)) {
   errors.push(`${lang}: ${keys.length} missing key(s)\n    ${keys.join("\n    ")}`);
 }
+if (unused.length) errors.push(`${unused.length} unused key(s): ${unused.join(" ")}`);
 for (const u of unknown) errors.push(`unknown key: ${u}`);
 
 console.log(`Languages: ${langs.join(", ")}  |  ${allKeys.size} keys total`);
