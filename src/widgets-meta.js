@@ -45,7 +45,7 @@ export const WIDGET_GLYPHS = {
 
 export const WIDGET_VARIANTS = ["glass", "solid", "minimal"];
 
-export const STAT_WIDGETS = ["system", "battery"];
+export const STAT_WIDGETS = ["system"];
 export const RING_WIDGETS = ["battery", "devices", "ai", "volume", "collector", "updates"];
 export const PREVIEW_WIDGETS = ["notes", "clipboard"];
 

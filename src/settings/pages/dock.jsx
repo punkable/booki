@@ -172,7 +172,7 @@ export function DockPage({ cfg, set }) {
           <Slider value={Math.min(150, Math.max(110, Math.round((cfg.zoom || 1.25) * 100)))} min={110} max={150} step={5} fmt={(v) => `${v}%`} onChange={(v) => set({ zoom: v / 100 })} />
         </Row>
         <Row label={t("be.anim")}>
-          <SegmentedControl value={cfg.magnifyStyle || "spring"} onChange={(v) => set({ magnifyStyle: v })}
+          <SegmentedControl value={cfg.magnifyStyle || "smooth"} onChange={(v) => set({ magnifyStyle: v })}
             options={[{ value: "spring", label: t("anim.springShort") }, { value: "smooth", label: t("anim.smoothShort") }, { value: "off", label: t("anim.offShort") }]} />
         </Row>
       </>}

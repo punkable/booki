@@ -15,6 +15,7 @@ import { render } from "./render.js";
 import { showUndoToast } from "./undo-toast.js";
 import { popButton, showConfirmPop, closeTrashPop, placePop } from "./popovers.js";
 import { reloadConfig, persist } from "./config-sync.js";
+import { findSamePin, insertPins } from "../pins.js";
 
 export async function addWidget(type, { showError = true, style, after } = {}) {
   const pin = { id: uid(), name: widgetLabel(type), path: "", args: [], kind: "widget", widget: type, ...(style ? { style } : {}) };
@@ -53,14 +54,30 @@ function isRecycleBin(path) {
   );
 }
 
+/** The pins already on the dock that open these paths, by path. */
+export async function pinnedByPath(paths) {
+  const all = (rows) => rows.flatMap((item) => [item.path, ...all(item.children || [])]).filter(Boolean);
+  // A shortcut on the desktop and the pinned .exe are the same app.
+  const identities = await dockApi.appIdentities([...new Set([...paths, ...all(S.cfg.pinned)])]).catch(() => ({})) || {};
+  return new Map(paths.map((path) => [path, findSamePin(S.cfg.pinned, path, identities)]).filter(([, pin]) => pin));
+}
+
 export async function addPaths(paths, forceKind, atIndex = null, { showError = true } = {}) {
   const items = [];
+  const existing = await pinnedByPath(paths);
   for (const path of paths) {
     if (isRecycleBin(path)) {
       // Only one trash tile makes sense; if it's already there, skip silently.
       if (!S.cfg.pinned.some((p) => p.kind === "trash")) {
         items.push({ id: uid(), name: t("trash.name"), path: "", args: [], kind: "trash" });
       }
+      continue;
+    }
+    // Already pinned: it moves to where it was dropped, and stays where it is
+    // when no place was given.
+    const pinned = existing.get(path);
+    if (pinned) {
+      if (atIndex != null && !items.includes(pinned)) items.push(pinned);
       continue;
     }
     let kind = forceKind || "app";
@@ -72,8 +89,8 @@ export async function addPaths(paths, forceKind, atIndex = null, { showError = t
     items.push({ id: uid(), name: baseName(path), path, args: [], kind });
   }
   // Land exactly where the insertion gap showed during the drag (null = end).
-  if (atIndex == null || atIndex >= S.cfg.pinned.length) S.cfg.pinned.push(...items);
-  else S.cfg.pinned.splice(Math.max(0, atIndex), 0, ...items);
+  if (!items.length) return true;
+  S.cfg.pinned = insertPins(S.cfg.pinned, items, atIndex);
   if (!(await persist({}, { showError }))) return false;
   await render();
   reframe();

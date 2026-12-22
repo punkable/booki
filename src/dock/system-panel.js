@@ -11,6 +11,7 @@ import { S } from "./state.js";
 import { persist } from "./config-sync.js";
 import { addWidget } from "./pin-ops.js";
 import { buildCollectorPanel } from "./collector-panel.js";
+import { batteryState, mediaState, volumeState } from "../live-state.js";
 import { deviceReading, aiReading, statsReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
 import { refreshUpdates, refreshDevices, paintLighting, refreshConnectivity } from "./live-widgets.js";
 import { mountSessions } from "./sessions.js";
@@ -163,22 +164,25 @@ export function buildSystemPanel(item, { close }) {
       if (pin) now.append(text("small", pin.name, "media-source"));
       if (pin || String(media.source || "").includes("!")) opener = headAction("external", t("aw.openApp"), () => { openMediaSource(media.source, S.cfg?.pinned || []); });
     };
-    load(now, api.mediaInfo, paintNow);
+    load(now, () => mediaState.refresh(), paintNow);
     // The next song, or a button here: show what is playing now.
-    const refresh = () => api.mediaInfo().then((media) => { if (!disposed) paintNow(media); }).catch(() => {});
-    api.onSystemChange("media", refresh).then((off) => { if (disposed) off(); else unsubscribe.push(off); }).catch(() => {});
+    unsubscribe.push(mediaState.subscribe((media) => { if (!disposed && media !== undefined) paintNow(media); }));
     const controls = document.createElement("div"); controls.className = "media-transport"; transport.append(controls);
     for (const [glyph, action] of [["chevron-left", api.mediaPrev], ["play", api.mediaToggle], ["chevron-right", api.mediaNext]]) {
-      const control = button(controls, "", async () => { await action(); setTimeout(refresh, 350); }); control.innerHTML = icon(glyph); control.setAttribute("aria-label", t(`w.${glyph === "play" ? "playPause" : glyph === "chevron-left" ? "prev" : "next"}`));
+      const control = button(controls, "", async () => { await action(); setTimeout(() => mediaState.refresh().catch(() => {}), 350); }); control.innerHTML = icon(glyph); control.setAttribute("aria-label", t(`w.${glyph === "play" ? "playPause" : glyph === "chevron-left" ? "prev" : "next"}`));
       if (glyph === "play") { control.classList.add("media-play"); play = control; }
     }
   }
   if (item.widget === "battery") {
     const battery = section(t("w.battery"));
-    live(battery, statsReading, 2500, (stats) => {
-      if (!(stats?.battery >= 0)) { battery.append(text("p", t("plugins.noData"))); return; }
-      cards(battery, [{ name: t(stats.charging ? "dev.charging" : "panelFlow.onBattery"), glyph: "battery", value: `${stats.battery}%`, bars: [{ label: "", percent: stats.battery, tone: batteryTone(stats.battery, !!stats.charging) }] }]);
-    });
+    const paintBattery = (now) => {
+      if (disposed) return;
+      battery.querySelectorAll(":scope > .reading-cards, :scope > p").forEach((el) => el.remove());
+      if (!now) { battery.append(text("p", t("plugins.noData"))); return; }
+      cards(battery, [{ name: t(now.charging ? "dev.charging" : "panelFlow.onBattery"), glyph: "battery", value: `${now.level}%`, bars: [{ label: "", percent: now.level, tone: batteryTone(now.level, now.charging) }] }]);
+    };
+    load(battery, () => batteryState.refresh(), paintBattery);
+    unsubscribe.push(batteryState.subscribe(paintBattery));
   }
   const showUsage = item.style?.aiView !== "activity";
   let sessions;
@@ -234,9 +238,9 @@ export function buildSystemPanel(item, { close }) {
   }
   if (item.widget === "volume") {
     const master = section(t("w.volume"));
-    load(master, api.volumeInfo, (value) => {
-      if (!Array.isArray(value)) { master.append(text("p", t("plugins.noData"))); return; }
-      volumeRow(master, t("w.volume"), value[0], value[1], (percent, muted) => api.masterVolumeSet(percent, muted), "");
+    load(master, () => volumeState.refresh(), (value) => {
+      if (!value) { master.append(text("p", t("plugins.noData"))); return; }
+      volumeRow(master, t("w.volume"), value.level, value.muted, (percent, muted) => api.masterVolumeSet(percent, muted), "");
     });
     const apps = section(t("plugins.audioApps"));
     const sessionList = document.createElement("div"); apps.append(sessionList);

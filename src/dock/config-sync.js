@@ -3,13 +3,11 @@
 
 import { config as configApi, dock as dockApi, logMessage, isTauri } from "../api.js";
 import { parseConfigConflict } from "../settings/config-conflicts.js";
-import { singleFlight } from "./async-cache.js";
 import { applyTheme, applyEdge } from "../theme.js";
 import { paintedLook } from "../system-look.js";
 import { t, setLang, curLang, ensureLang } from "../i18n.js";
 import { dockRadius } from "../surface.js";
 import { normalizeGroups } from "../pins.js";
-import { desiredProfile } from "../profile-rules.js";
 import { applyMaterial } from "../material.js";
 import { S } from "./state.js";
 import { emitConfigChanged } from "./helpers.js";
@@ -21,7 +19,7 @@ import { closeMenu } from "./menu-core.js";
 import { render } from "./render.js";
 import { hideUndoToast, placeUndoToast } from "./undo-toast.js";
 import { closeTrashPop } from "./popovers.js";
-import { scheduleFocusAlerts } from "./focus-alerts.js";
+import { syncFocus } from "./focus-dnd.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
 // the imports never form a cycle.
@@ -48,26 +46,6 @@ export function maybeSyncCtxMenu() {
 }
 
 let configReloadGeneration = 0;
-// Automatic profiles: re-check every minute (and when the displays change)
-// while rules are on, and apply only when the answer changes, so a profile
-// picked by hand stays until the next change of schedule or monitors.
-let autoProfileLast = null;
-let autoProfileTimer = null;
-export const checkAutoProfile = singleFlight(async () => {
-  clearTimeout(autoProfileTimer);
-  const rules = S.cfg?.profileRules;
-  if (!rules?.enabled) { autoProfileLast = null; return; }
-  autoProfileTimer = setTimeout(checkAutoProfile, 60000);
-  try {
-    const [available, monitors] = await Promise.all([dockApi.profileList(), dockApi.listMonitors()]);
-    const want = desiredProfile(rules, { now: new Date(), monitors: Array.isArray(monitors) ? monitors.length : 1, available: available || [] });
-    if (want === autoProfileLast) return;
-    autoProfileLast = want;
-    if (want && want !== S.cfg.lastProfile) await dockApi.profileApply(want);
-  } catch (_) {
-    autoProfileLast = null; // try again on the next tick
-  }
-});
 
 export async function reloadConfig({ afterSaves = true } = {}) {
   const request = ++configReloadGeneration;
@@ -97,7 +75,6 @@ export async function reloadConfig({ afterSaves = true } = {}) {
     document.body.classList.add("edge-swap");
   }
   applyAll();
-  if (JSON.stringify(prev?.profileRules) !== JSON.stringify(S.cfg.profileRules)) { autoProfileLast = null; checkAutoProfile(); }
   // Only rebuild the bar when the pinned items actually changed — sliders and
   // toggles in Settings shouldn't make the whole dock flash.
   const languageChanged = !!prev && prev.language !== S.cfg.language;
@@ -214,10 +191,6 @@ export function applyAll() {
   document.body.classList.toggle("show-labels", S.cfg.showLabels !== false);
   document.body.classList.toggle("compact", !!S.cfg.compact);
   document.body.classList.toggle("autohide", hideMode() !== "off");
-  // Magnify animation style → easing curve used for the size/lift transitions.
-  const style = S.cfg.magnifyStyle || "spring";
-  const ease = style === "smooth" ? "cubic-bezier(0.16,1,0.3,1)" : "cubic-bezier(0.16,1,0.3,1)";
-  root.style.setProperty("--mag-ease", ease);
   // Genie minimize: the notch always sits on the dock's edge, so the bar funnels
   // toward its along-position on that same edge.
   const ox = { start: 16.6, end: 83.4 }[S.cfg.notchPosition] ?? 50;
@@ -244,7 +217,7 @@ async function performPersist(patch, showError) {
     await configApi.patch(changes);
     maybeSyncCtxMenu();
     // A started or paused focus timer is saved without a re-render.
-    scheduleFocusAlerts(S.cfg.pinned);
+    syncFocus(S.cfg.pinned);
     // The write is already durable. A broadcast failure must not offer a
     // retry of that old snapshot or report it as an unsaved edit.
     await emitConfigChanged().catch(() => {});

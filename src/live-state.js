@@ -1,0 +1,87 @@
+/* What is playing, the volume, the battery and Do not disturb, as Rust
+   publishes them (src-tauri/src/readings.rs). Rust does the watching and sends
+   an event with the new value; a page only asks once, when it starts, and
+   after something it changed itself. */
+import { dock, invoke } from "./api.js";
+
+function reading(kind, read, decode = (payload) => payload) {
+  const subscribers = new Set();
+  let value;
+  let known = false;
+  let started = false;
+  let turn = 0; // a slow read must not replace what an event brought meanwhile
+  const publish = (next) => {
+    value = next;
+    known = true;
+    for (const fn of [...subscribers]) fn(next);
+  };
+  const settle = async (source) => {
+    const mine = ++turn;
+    const next = await source;
+    if (mine === turn) publish(next);
+    return value;
+  };
+  const refresh = () => settle(read());
+  const start = () => {
+    if (started) return;
+    started = true;
+    dock.onSystemChange(kind, (event) => {
+      // Without a value the event only says "look again".
+      settle(event?.payload == null ? read() : decode(event.payload)).catch(() => {});
+    }).catch(() => {});
+    refresh().catch(() => {});
+  };
+  return {
+    get value() { return value; },
+    /** Ask now; rejects when the reading fails and keeps the last value. */
+    refresh,
+    /** Call `fn` with the current value, if there is one, and with every new one. */
+    subscribe(fn) {
+      subscribers.add(fn);
+      if (known) fn(value);
+      start();
+      return () => subscribers.delete(fn);
+    },
+  };
+}
+
+// Covers are large, so an event only names the current one.
+let art = { id: "", src: null };
+const stamp = (media) => (media ? { ...media, fetchedAt: Date.now() } : null);
+async function withArt(media) {
+  if (!media) return null;
+  const at = Date.now();
+  if (media.art_id && media.art_id !== art.id) {
+    const src = await invoke("media_art", { id: media.art_id }).catch(() => null);
+    if (src) art = { id: media.art_id, src };
+  }
+  return { ...media, thumb: media.art_id && media.art_id === art.id ? art.src : null, fetchedAt: at };
+}
+
+/** `{ title, artist, playing, thumb, position_ms, duration_ms, can_seek, source, fetchedAt }` or null. */
+export const mediaState = reading("media", async () => {
+  const media = stamp(await invoke("media_info"));
+  if (media?.art_id && media.thumb) art = { id: media.art_id, src: media.thumb };
+  return media;
+}, (payload) => withArt(payload.media ?? null));
+
+/** `{ level, muted }`, or null when Windows cannot say. */
+const volume = (pair) => (Array.isArray(pair) ? { level: Number(pair[0]), muted: !!pair[1] } : null);
+export const volumeState = reading("volume", async () => volume(await invoke("volume_info")), volume);
+
+/** `{ level, charging }`, or null on a PC without a battery. */
+const battery = (pair) => (Array.isArray(pair) && pair[0] >= 0 ? { level: Number(pair[0]), charging: !!pair[1] } : null);
+export const batteryState = reading("battery", async () => battery(await invoke("battery_status")), battery);
+
+/** true, false, or null while Windows' Do not disturb cannot be read. */
+export const dndState = reading("dnd", async () => {
+  const on = await invoke("dnd_state");
+  return typeof on === "boolean" ? on : null;
+});
+
+/** Where the song is now: the last reading plus the time since. Null without a timeline. */
+export function mediaPosition(media, now = Date.now()) {
+  if (!Number(media?.duration_ms) || media.position_ms == null) return null;
+  const position = Number(media.position_ms) + (media.playing ? now - (media.fetchedAt || now) : 0);
+  return Math.max(0, Math.min(Number(media.duration_ms), position));
+}

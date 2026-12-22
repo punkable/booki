@@ -3,6 +3,10 @@
 
 use super::*;
 
+// Every command here takes the profile lock and writes to disk, so it runs on
+// the blocking pool: a switch holds that lock while it moves windows on the UI
+// thread, which must never be waiting for it.
+
 pub(crate) fn profiles_dir() -> std::path::PathBuf {
     config::config_dir().join("profiles")
 }
@@ -14,6 +18,10 @@ pub(crate) fn profile_file(name: &str) -> Result<std::path::PathBuf, String> {
 
 #[tauri::command]
 pub(crate) fn profile_list() -> Vec<String> {
+    names()
+}
+
+pub(crate) fn names() -> Vec<String> {
     let mut names = Vec::new();
     if let Ok(entries) = std::fs::read_dir(profiles_dir()) {
         for entry in entries.flatten() {
@@ -67,11 +75,15 @@ fn follow_rename(old: &str, new: &str) -> Result<(), String> {
 /// Snapshot the CURRENT config under the given name (overwrites), and mark it
 /// as the active profile.
 #[tauri::command]
-pub(crate) fn profile_save(
+pub(crate) async fn profile_save(
     app: AppHandle,
     name: String,
     overwrite: Option<bool>,
 ) -> Result<(), String> {
+    util::blocking(move || profile_save_now(&app, name, overwrite)).await?
+}
+
+fn profile_save_now(app: &AppHandle, name: String, overwrite: Option<bool>) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     let path = profile_file(&name)?;
     if (path.exists() || path.with_extension("bak").exists()) && overwrite != Some(true) {
@@ -80,6 +92,7 @@ pub(crate) fn profile_save(
     std::fs::create_dir_all(profiles_dir()).map_err(|e| e.to_string())?;
     let mut cfg = config::load();
     cfg.last_profile = name.trim().to_string();
+    cfg.auto_saved = true;
     let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
     let backup = path.with_extension("bak");
     let previous = config_document::read(&path)
@@ -100,29 +113,38 @@ pub(crate) fn profile_save(
 /// Make the named profile the active config; repositions windows and tells
 /// every surface to re-read. Returns the applied config.
 #[tauri::command]
-pub(crate) fn profile_apply(
+pub(crate) async fn profile_apply(
     app: AppHandle,
     name: String,
     expected: Option<Config>,
 ) -> Result<Config, String> {
+    util::blocking(move || switch_to(&app, &name, expected)).await?
+}
+
+pub(crate) fn switch_to(
+    app: &AppHandle,
+    name: &str,
+    expected: Option<Config>,
+) -> Result<Config, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
-    let mut cfg = profile_store::preview(&profiles_dir(), &name)?.config;
+    let live = config::load();
+    // The profile in use already is what is on screen.
+    if live.last_profile == name.trim() {
+        return Ok(live);
+    }
+    let mut cfg = profile_store::preview(&profiles_dir(), name)?.config;
     if expected.is_some_and(|reviewed| {
         serde_json::to_value(reviewed).ok() != serde_json::to_value(&cfg).ok()
     }) {
         return Err("BOOKI_PROFILE_CHANGED".into());
     }
+    // Leaving a profile keeps everything done in it. If that cannot be
+    // written, switching would lose it: stay.
+    profile_store::keep(&profiles_dir(), &live)?;
     cfg.last_profile = name.trim().to_string();
+    cfg.auto_saved = false;
     // The switching rules are global: a profile saved before they changed
     // must not bring back its old copy of them.
-    let live = config::load();
-    // Notes and tasks are written every day; a profile is saved now and then.
-    // Put what was written since back into the profile being left.
-    if live.last_profile != cfg.last_profile {
-        if let Err(error) = profile_store::keep_writing(&profiles_dir(), &live) {
-            log::warn!("Notes could not be kept in {}: {error}", live.last_profile);
-        }
-    }
     cfg.profile_rules = live.profile_rules;
     cfg.backup_folder = live.backup_folder;
     // About this PC and this person, not about a way of working.
@@ -132,23 +154,39 @@ pub(crate) fn profile_apply(
     cfg.clipboard_retention_days = live.clipboard_retention_days;
     cfg.clipboard_history_limit = live.clipboard_history_limit;
     cfg.clipboard_sensitive_guard = live.clipboard_sensitive_guard;
-    apply_config_snapshot(&app, cfg)
+    apply_config_snapshot(app, cfg)
 }
 
 #[tauri::command]
-pub(crate) fn profile_preview(name: String) -> Result<profile_store::Preview, String> {
+pub(crate) async fn profile_preview(name: String) -> Result<profile_store::Preview, String> {
+    util::blocking(move || profile_preview_now(name)).await?
+}
+
+fn profile_preview_now(name: String) -> Result<profile_store::Preview, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::preview(&profiles_dir(), &name)
 }
 
 #[tauri::command]
-pub(crate) fn profile_duplicate(name: String, new_name: String) -> Result<(), String> {
+pub(crate) async fn profile_duplicate(name: String, new_name: String) -> Result<(), String> {
+    util::blocking(move || profile_duplicate_now(name, new_name)).await?
+}
+
+fn profile_duplicate_now(name: String, new_name: String) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::copy(&profiles_dir(), &name, &new_name)
 }
 
 #[tauri::command]
-pub(crate) fn profile_rename(app: AppHandle, name: String, new_name: String) -> Result<(), String> {
+pub(crate) async fn profile_rename(
+    app: AppHandle,
+    name: String,
+    new_name: String,
+) -> Result<(), String> {
+    util::blocking(move || profile_rename_now(&app, name, new_name)).await?
+}
+
+fn profile_rename_now(app: &AppHandle, name: String, new_name: String) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     let root = profiles_dir();
     let (old, new) = (name.trim(), new_name.trim());
@@ -180,13 +218,21 @@ pub(crate) fn profile_deleted() -> Vec<profile_store::Deleted> {
 }
 
 #[tauri::command]
-pub(crate) fn profile_restore(token: String) -> Result<String, String> {
+pub(crate) async fn profile_restore(token: String) -> Result<String, String> {
+    util::blocking(move || profile_restore_now(token)).await?
+}
+
+fn profile_restore_now(token: String) -> Result<String, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::restore(&profiles_dir(), &token)
 }
 
 #[tauri::command]
-pub(crate) fn profile_delete(name: String) -> Result<String, String> {
+pub(crate) async fn profile_delete(name: String) -> Result<String, String> {
+    util::blocking(move || profile_delete_now(name)).await?
+}
+
+fn profile_delete_now(name: String) -> Result<String, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::delete(&profiles_dir(), &name)
 }

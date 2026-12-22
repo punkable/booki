@@ -2024,6 +2024,8 @@ pub struct MediaSnapshot {
     /// publishes a timeline (many browsers and some players do not).
     pub position_ms: Option<u64>,
     pub duration_ms: Option<u64>,
+    /// The player accepts a new position from outside.
+    pub can_seek: bool,
     /// App that owns the session (AppUserModelID, lowercased), to match a pinned app.
     pub source: String,
 }
@@ -2089,7 +2091,8 @@ fn media_timeline(
     (Some(position.min(duration)), Some(duration))
 }
 
-pub fn media_now_playing() -> Option<MediaSnapshot> {
+/// `want_cover(title, artist)` decides whether this track's cover is loaded.
+pub fn media_now_playing(want_cover: &dyn Fn(&str, &str) -> bool) -> Option<MediaSnapshot> {
     let _runtime = MediaRuntime::new();
     use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status;
     use windows::Storage::Streams::DataReader;
@@ -2100,12 +2103,19 @@ pub fn media_now_playing() -> Option<MediaSnapshot> {
     if title.is_empty() && artist.is_empty() {
         return None;
     }
-    let playing = session
-        .GetPlaybackInfo()
-        .and_then(|p| p.PlaybackStatus())
-        .map(|s| s == Status::Playing)
+    let playback = session.GetPlaybackInfo().ok();
+    let playing = playback
+        .as_ref()
+        .and_then(|p| p.PlaybackStatus().ok())
+        .is_some_and(|s| s == Status::Playing);
+    let can_seek = playback
+        .and_then(|p| p.Controls().ok())
+        .and_then(|c| c.IsPlaybackPositionEnabled().ok())
         .unwrap_or(false);
     let thumb = (|| {
+        if !want_cover(&title, &artist) {
+            return None;
+        }
         let stream = info.Thumbnail().ok()?.OpenReadAsync().ok()?.join().ok()?;
         let size = stream.Size().unwrap_or(0);
         if size > 2_000_000 {
@@ -2144,6 +2154,7 @@ pub fn media_now_playing() -> Option<MediaSnapshot> {
         thumb,
         position_ms,
         duration_ms,
+        can_seek: can_seek && duration_ms.is_some(),
         source,
     })
 }
@@ -2171,6 +2182,27 @@ pub fn media_toggle() -> bool {
     media_session()
         .and_then(|s| s.TryTogglePlayPauseAsync().ok())
         .and_then(|op| op.join().ok())
+        .unwrap_or(false)
+}
+
+/// Move the current track to `position_ms` from its start.
+pub fn media_seek(position_ms: u64) -> bool {
+    let _runtime = MediaRuntime::new();
+    let Some(session) = media_session() else {
+        return false;
+    };
+    let Ok(timeline) = session.GetTimelineProperties() else {
+        return false;
+    };
+    let ticks = |span: windows::core::Result<windows::Foundation::TimeSpan>| {
+        span.map(|s| s.Duration.max(0)).unwrap_or(0)
+    };
+    let (start, end) = (ticks(timeline.StartTime()), ticks(timeline.EndTime()));
+    // 100 ns ticks, counted from where the track's own timeline starts.
+    let wanted = start.saturating_add((position_ms as i64).saturating_mul(10_000));
+    session
+        .TryChangePlaybackPositionAsync(wanted.clamp(start, end.max(start)))
+        .and_then(|op| op.join())
         .unwrap_or(false)
 }
 

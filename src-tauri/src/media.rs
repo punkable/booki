@@ -2,14 +2,19 @@
 
 use super::*;
 
-#[derive(serde::Serialize, Clone)]
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
 pub(crate) struct MediaInfo {
     pub(crate) title: String,
     pub(crate) artist: String,
     pub(crate) playing: bool,
+    /// The cover as a data URI; left out of the change event.
     pub(crate) thumb: Option<String>,
+    /// Names the cover, so a window fetches each one once. Empty without one.
+    pub(crate) art_id: String,
     pub(crate) position_ms: Option<u64>,
     pub(crate) duration_ms: Option<u64>,
+    /// The player lets others move through the song.
+    pub(crate) can_seek: bool,
     pub(crate) source: String,
 }
 
@@ -20,10 +25,86 @@ static MEDIA_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// (or is dropped behind) a poll.
 static CONTROL_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The last answer and when it arrived, for whoever asks while a query runs:
-/// the dock and the notch both ask on the same change, and the second one must
-/// not be told that nothing is playing.
-static LAST_MEDIA: Mutex<Option<MediaInfo>> = Mutex::new(None);
+/// The last answer and when it arrived. The dock and the notch read from here;
+/// only the readings thread asks Windows.
+static LAST_MEDIA: Mutex<Option<(Option<MediaInfo>, std::time::Instant)>> = Mutex::new(None);
+
+fn last_media() -> Option<Option<MediaInfo>> {
+    let guard = LAST_MEDIA.lock().unwrap_or_else(|e| e.into_inner());
+    let (media, at) = guard.as_ref()?;
+    let mut media = media.clone();
+    if let Some(m) = media.as_mut().filter(|m| m.playing) {
+        // The song went on since it was read.
+        let end = m.duration_ms.unwrap_or(u64::MAX);
+        m.position_ms = m
+            .position_ms
+            .map(|p| (p + at.elapsed().as_millis() as u64).min(end));
+    }
+    Some(media)
+}
+
+/// Ask Windows what is playing. Covers are big and rarely change, so one is
+/// only loaded again when something was announced (`fresh_cover`) or the
+/// track is another.
+pub(crate) fn read(fresh_cover: bool) -> Option<MediaInfo> {
+    let known = LAST_MEDIA
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|(media, _)| media.clone())
+        .filter(|m| m.thumb.is_some() && !fresh_cover);
+    let answer = bounded(&MEDIA_BUSY, move || {
+        let same = |title: &str, artist: &str| {
+            known
+                .as_ref()
+                .is_some_and(|k| k.title == title && k.artist == artist)
+        };
+        let now = win::media_now_playing(&|title, artist| !same(title, artist)).map(|m| {
+            let (thumb, art_id) = match (m.thumb, &known) {
+                (None, Some(k)) if same(&m.title, &m.artist) => (k.thumb.clone(), k.art_id.clone()),
+                (thumb, _) => {
+                    let id = thumb.as_deref().map(art_id).unwrap_or_default();
+                    (thumb, id)
+                }
+            };
+            MediaInfo {
+                title: m.title,
+                artist: m.artist,
+                playing: m.playing,
+                thumb,
+                art_id,
+                position_ms: m.position_ms,
+                duration_ms: m.duration_ms,
+                can_seek: m.can_seek,
+                source: m.source,
+            }
+        });
+        Some(now)
+    });
+    // The media service did not answer in time: that is not "nothing plays".
+    let Some(now) = answer else {
+        return last_media().flatten();
+    };
+    *LAST_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((now.clone(), std::time::Instant::now()));
+    now
+}
+
+fn art_id(data: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    data.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// The cover named in a change event, if it is still the current one.
+#[tauri::command]
+pub(crate) fn media_art(id: String) -> Option<String> {
+    last_media()
+        .flatten()
+        .filter(|m| m.art_id == id)
+        .and_then(|m| m.thumb)
+}
 
 /// Run a media call on its own thread and give up after a few seconds. The
 /// system media service can stall; without a limit every later poll queued
@@ -46,58 +127,47 @@ fn bounded<T: Send + Default + 'static>(
         .unwrap_or_default()
 }
 
-/// What the system media session is playing (async: WinRT calls block briefly).
+/// What the system media session is playing.
 #[tauri::command]
 pub(crate) async fn media_info() -> Option<MediaInfo> {
-    tauri::async_runtime::spawn_blocking(|| {
-        // Someone is already asking: share that answer when it comes.
-        if MEDIA_BUSY.load(Ordering::Acquire) {
-            let started = std::time::Instant::now();
-            while MEDIA_BUSY.load(Ordering::Acquire) {
-                if started.elapsed() > std::time::Duration::from_secs(3) {
-                    return None;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(15));
-            }
-            return LAST_MEDIA.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        }
-        bounded(&MEDIA_BUSY, || {
-            let now = win::media_now_playing().map(|m| MediaInfo {
-                title: m.title,
-                artist: m.artist,
-                playing: m.playing,
-                thumb: m.thumb,
-                position_ms: m.position_ms,
-                duration_ms: m.duration_ms,
-                source: m.source,
-            });
-            *LAST_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) = now.clone();
-            now
-        })
-    })
-    .await
-    .unwrap_or_default()
+    if let Some(known) = last_media() {
+        return known;
+    }
+    // Asked before the first reading landed.
+    tauri::async_runtime::spawn_blocking(|| read(true))
+        .await
+        .unwrap_or_default()
+}
+
+/// Run a player button and look at the result right away: some players take a
+/// while to announce it.
+async fn control(action: impl FnOnce() -> bool + Send + 'static) -> bool {
+    let done = tauri::async_runtime::spawn_blocking(|| bounded(&CONTROL_BUSY, action))
+        .await
+        .unwrap_or(false);
+    crate::readings::refresh(crate::readings::Reading::Media);
+    done
 }
 
 #[tauri::command]
 pub(crate) async fn media_toggle() -> bool {
-    tauri::async_runtime::spawn_blocking(|| bounded(&CONTROL_BUSY, win::media_toggle))
-        .await
-        .unwrap_or(false)
+    control(win::media_toggle).await
 }
 
 #[tauri::command]
 pub(crate) async fn media_next() -> bool {
-    tauri::async_runtime::spawn_blocking(|| bounded(&CONTROL_BUSY, win::media_next))
-        .await
-        .unwrap_or(false)
+    control(win::media_next).await
 }
 
 #[tauri::command]
 pub(crate) async fn media_prev() -> bool {
-    tauri::async_runtime::spawn_blocking(|| bounded(&CONTROL_BUSY, win::media_prev))
-        .await
-        .unwrap_or(false)
+    control(win::media_prev).await
+}
+
+/// Move the song to `position_ms`, when its player allows it.
+#[tauri::command]
+pub(crate) async fn media_seek(position_ms: u64) -> bool {
+    control(move || win::media_seek(position_ms)).await
 }
 
 /// Master volume as (percent, muted); None when unavailable.
@@ -131,7 +201,9 @@ pub(crate) async fn volume_set(pct: u32) -> Result<(), String> {
     *VOLUME_WANTED.lock().unwrap_or_else(|e| e.into_inner()) = (pct, None);
     util::blocking(|| {
         let _turn = VOLUME_TURN.lock().unwrap_or_else(|e| e.into_inner());
-        apply_volume_request()
+        apply_volume_request()?;
+        crate::readings::refresh(crate::readings::Reading::Volume);
+        Ok(())
     })
     .await?
 }

@@ -6,7 +6,7 @@ import { invoke, onNoticeAction } from "../api.js";
 import { t } from "../i18n.js";
 import { createNoticeActions } from "./notice-actions.js";
 import { showNoticeToast } from "./undo-toast.js";
-import { isFocusing, dndActive, onFocusDndChange, pollDnd } from "./focus-dnd.js";
+import { isFocusing, dndActive, onFocusDndChange, checkDnd } from "./focus-dnd.js";
 
 const HELD_MAX = 5;
 const held = [];
@@ -24,7 +24,7 @@ async function show(title, detail, actions = []) {
 export const quiet = () => isFocusing() || dndActive();
 
 export async function notify(title, detail = "", { critical = false, actions = [] } = {}) {
-  if (!critical) await pollDnd(0);
+  if (!critical) await checkDnd();
   if (!critical && quiet()) {
     if (!held.some((entry) => entry.title === title && entry.detail === detail)) held.push({ title, detail, actions });
     if (held.length > HELD_MAX) held.shift();
@@ -47,7 +47,7 @@ function watchHeld() {
   if (heldTimer || !held.length) return;
   heldTimer = setTimeout(async () => {
     heldTimer = null;
-    await pollDnd(0);
+    await checkDnd();
     flushHeld();
     watchHeld();
   }, 10000);

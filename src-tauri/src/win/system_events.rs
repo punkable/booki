@@ -74,6 +74,8 @@ const ENERGY_SAVER_STATUS: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_4466
 const POWER_SAVING_STATUS: GUID = GUID::from_u128(0xe00958c0_c213_4ace_ac77_fecced2eeea5);
 /// GUID_ACDC_POWER_SOURCE: 0 plugged in, 1 on battery, 2 short-term (UPS).
 const POWER_SOURCE: GUID = GUID::from_u128(0x5d3e9a59_e9d5_4b00_a6bd_ff34ff516548);
+/// GUID_BATTERY_PERCENTAGE_REMAINING: 0 to 100.
+const BATTERY_LEVEL: GUID = GUID::from_u128(0xa7ad8041_b45a_4cae_87a3_eecbb468a9e1);
 /// The console display is on (or dimmed). Windows sends the current state as
 /// soon as the notification is registered.
 pub static DISPLAY_ON: AtomicBool = AtomicBool::new(true);
@@ -107,9 +109,8 @@ unsafe fn power_setting_changed(lp: windows::Win32::Foundation::LPARAM) {
     } else if guid == POWER_SAVING_STATUS {
         ENERGY_SAVER_OLD.store(value != 0, Ordering::Relaxed);
         signal("energy-saver");
-    } else if guid == POWER_SOURCE {
-        // The charger went in or out: the notch re-reads the battery now
-        // instead of on its next minute.
+    } else if guid == POWER_SOURCE || guid == BATTERY_LEVEL {
+        // The charger went in or out, or the battery lost a point.
         signal("power");
     }
 }
@@ -395,6 +396,7 @@ fn watch_windows() {
                 ENERGY_SAVER_STATUS,
                 POWER_SAVING_STATUS,
                 POWER_SOURCE,
+                BATTERY_LEVEL,
             ] {
                 if let Ok(handle) =
                     RegisterPowerSettingNotification(recipient, &guid, DEVICE_NOTIFY_WINDOW_HANDLE)

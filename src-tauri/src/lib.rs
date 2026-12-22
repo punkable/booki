@@ -12,6 +12,7 @@ mod app_catalog;
 #[cfg(any(windows, test))]
 mod approach;
 mod apps;
+mod auto_profile;
 mod clipboard;
 mod clipboard_storage;
 mod config;
@@ -23,6 +24,8 @@ mod dnd;
 mod dock_window;
 mod favicon;
 mod files;
+mod focus;
+mod keeper;
 mod media;
 mod metrics;
 mod native_text;
@@ -33,8 +36,10 @@ mod plugin_tools;
 mod plugins;
 mod profile_store;
 mod profiles;
+mod readings;
 mod recent_files;
 mod recovery;
+mod running;
 mod shortcuts;
 mod snapshot;
 mod surface_geometry;
@@ -282,40 +287,7 @@ async fn save_config(
             }
         }
     }
-    schedule_backup(&config.backup_folder);
     Ok(config)
-}
-
-/// The automatic backup's file inside the chosen folder.
-const BACKUP_FILE: &str = "Booki backup.json";
-
-/// Copy the settings to the backup folder a few seconds after the last
-/// change, so a burst of slider steps writes the file once.
-fn schedule_backup(folder: &str) {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static TURN: AtomicU64 = AtomicU64::new(0);
-    let folder = std::path::PathBuf::from(folder);
-    if !folder.is_absolute() {
-        return;
-    }
-    let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(4));
-        if TURN.load(Ordering::SeqCst) != turn || !folder.is_dir() {
-            return;
-        }
-        if let Ok(text) = serde_json::to_string_pretty(&config::load()) {
-            let _ = snapshot::write(&folder.join(BACKUP_FILE), &text);
-        }
-    });
-}
-
-/// The backup file in the chosen folder, when there is one to restore.
-#[tauri::command]
-fn backup_file(folder: String) -> Option<String> {
-    let path = std::path::Path::new(&folder).join(BACKUP_FILE);
-    (std::path::Path::new(&folder).is_absolute() && path.is_file())
-        .then(|| path.to_string_lossy().into_owned())
 }
 
 /// Moving into Booki is explicit and limited to the user's desktop.
@@ -1215,23 +1187,6 @@ async fn dnd_state() -> Option<bool> {
         .flatten()
 }
 
-/// Turn Do not disturb on (only when off) or back off (only when Booki turned
-/// it on). `true` when Windows was changed.
-#[tauri::command]
-async fn set_dnd(on: bool) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || dnd::set(on))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-/// Undo a Do not disturb Booki left on (no focus session is running).
-#[tauri::command]
-async fn dnd_restore() -> bool {
-    tauri::async_runtime::spawn_blocking(dnd::restore)
-        .await
-        .unwrap_or(false)
-}
-
 #[tauri::command]
 async fn weather_search(city: String) -> Result<Vec<serde_json::Value>, String> {
     tauri::async_runtime::spawn_blocking(move || weather::search(&city))
@@ -1832,11 +1787,9 @@ pub fn run() {
             open_settings_tab,
             take_pending_tab,
             export_config,
-            backup_file,
+            keeper::backup_file,
             export_diagnostics,
             dnd_state,
-            set_dnd,
-            dnd_restore,
             weather_search,
             weather_current,
             weather_forecast,
@@ -1890,6 +1843,8 @@ pub fn run() {
             open_data_dir,
             wallpaper_accent,
             media_info,
+            media_art,
+            media_seek,
             media_toggle,
             media_next,
             media_prev,
@@ -1947,11 +1902,28 @@ pub fn run() {
                     }
                     if kind == "display" || kind == "resume" {
                         reposition_surfaces(&handle);
+                        config::announce_change();
+                    }
+                    if kind == "resume" || kind == "display-on" {
+                        for source in ["media", "volume", "power"] {
+                            readings::for_signal(source)
+                                .into_iter()
+                                .for_each(readings::refresh);
+                        }
+                        running::refresh();
                     }
                     if kind == "resume" {
-                        for source in ["media", "volume", "windows", "foreground"] {
-                            let _ = handle.emit(&format!("booki://{source}-changed"), ());
-                        }
+                        let _ = handle.emit("booki://foreground-changed", ());
+                    }
+                    // Read once here and sent with the event, instead of every
+                    // window asking Windows the same thing.
+                    if let Some(reading) = readings::for_signal(kind) {
+                        readings::refresh(reading);
+                        return;
+                    }
+                    if kind == "windows" {
+                        running::refresh();
+                        return;
                     }
                     if kind == "catalog" {
                         CATALOG_GENERATION.fetch_add(1, Ordering::Relaxed);
@@ -1987,6 +1959,11 @@ pub fn run() {
             // through sync_native_language once it has resolved "system".
             native_text::set_current(native_text::resolve(&config::load().language));
             build_tray(app.handle());
+            keeper::start();
+            readings::start(app.handle());
+            focus::start();
+            auto_profile::start(app.handle());
+            running::start(app.handle());
 
             // The dock/notch windows are created VISIBLE but far off-screen
             // (tauri.conf.json): WebView2 only registers its drag-drop targets

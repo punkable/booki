@@ -54,12 +54,11 @@ import {
 } from "./dock/magnify.js";
 import { reframe, checkScreenChange, forceReframe } from "./dock/frame.js";
 import {
+  refreshClipboard,
   queueVolumeSet,
   adjustVolumeFromWheel,
   onDisplayPower,
   onEnergySaver,
-  refreshMedia,
-  refreshVolume,
   wireLiveWidgets,
 } from "./dock/live-widgets.js";
 import {
@@ -81,7 +80,6 @@ import { placeUndoToast, wireUndoToast } from "./dock/undo-toast.js";
 import { closeTrashPop } from "./dock/popovers.js";
 import {
   maybeSyncCtxMenu,
-  checkAutoProfile,
   reloadConfig,
   applyAll,
   persist,
@@ -137,8 +135,7 @@ async function boot() {
     document.body.classList.add("boot-animate");
     setTimeout(() => document.body.classList.remove("boot-animate"), 500);
     onConfigChanged(() => reloadConfig().catch((error) => logMessage("error", `dock reload failed: ${error}`)));
-    checkAutoProfile();
-    observeSystem(dockApi, { media: refreshMedia, volume: refreshVolume, windows: () => { if (!S.hiddenState) S.appPollTick?.(false); } }, (support) => {
+    observeSystem(dockApi, { windows: (event) => { if (!S.hiddenState) S.appPollTick?.(false, event?.payload?.windows); }, clipboard: refreshClipboard }, (support) => {
       const windowsChanged = !!S.nativeSupport.windows !== !!support.windows;
       S.nativeSupport = support;
       if (windowsChanged && !S.hiddenState) startRunningPoll();
@@ -211,13 +208,6 @@ async function boot() {
   }
 }
 
-let autoProfileResize = null;
-window.addEventListener("resize", () => {
-  if (!S.cfg?.profileRules?.enabled) return;
-  clearTimeout(autoProfileResize);
-  autoProfileResize = setTimeout(checkAutoProfile, 1500);
-});
-
 // Double-click the empty bar → open Settings (quick, intuitive).
 dockEl.addEventListener("dblclick", (e) => {
   const tile = closestSel(e.target, ".tile");
@@ -270,7 +260,8 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && S.edgeMove) endEdgeMove(false).catch(() => {});
 });
 
-// Mouse wheel over a widget → cycle its visual style (a fun, fast tweak).
+// Ctrl + wheel over a widget → cycle its visual style. Not the wheel alone:
+// scrolling past the dock used to restyle and save whatever was under it.
 let wheelSaveTimer = null;
 dockEl.addEventListener(
   "wheel",
@@ -285,9 +276,9 @@ dockEl.addEventListener(
     }
     const w = closestSel(e.target, ".tile.widget");
     if (!w) return;
-    e.preventDefault();
     const item = findPinnedById(w.dataset.id);
     if (!item) return;
+    e.preventDefault(); // also keeps Ctrl + wheel from zooming the page
     if (w.dataset.widget === "media" && item.style?.scrollVolume) {
       adjustVolumeFromWheel(e.deltaY || e.deltaX, w);
       return;
@@ -303,6 +294,7 @@ dockEl.addEventListener(
       queueVolumeSet(next);
       return;
     }
+    if (!e.ctrlKey) return;
     const cur = (item.style && item.style.variant) || "glass";
     const i = WIDGET_VARIANTS.indexOf(cur);
     const step = e.deltaY > 0 ? 1 : WIDGET_VARIANTS.length - 1;

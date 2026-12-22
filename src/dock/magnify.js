@@ -5,6 +5,7 @@ import { reduceMotion } from "./motion.js";
 import { S } from "./state.js";
 import { isVertical, baseSize, findWidgetPin } from "./helpers.js";
 import { dockEl } from "./dom.js";
+import { springStep } from "./spring.js";
 import { reportHitRectsLive, reportHitRects, scheduleHitReport } from "./hit-regions.js";
 
 // ──────────────────────── Magnify on hover ────────────────────────
@@ -82,7 +83,7 @@ let magPointerActive = false;
 let magRaf = 0;
 let magLast = 0;
 export function magnify(clientX, clientY) {
-  if (S.cfg.magnification === false || (S.cfg.magnifyStyle || "spring") === "off") return;
+  if (S.cfg.magnification === false || S.cfg.magnifyStyle === "off") return;
   if (dockEl.classList.contains("dragging") || S.editMode) return;
   // In scroll (overflow) mode the bar clips its ends, so a scaled tile would be
   // cut off — skip magnify; the name still shows via tooltip on hover.
@@ -94,7 +95,7 @@ export function magnify(clientX, clientY) {
   // record, which would wake the hit-rect observer every frame.
   if (!dockEl.classList.contains("mag-live")) dockEl.classList.add("mag-live");
   // Reduced motion: no easing, the wave follows the pointer directly.
-  if (reduceMotion()) { magStep(1); return; }
+  if (reduceMotion()) { magStep(0, true); return; }
   startMagLoop();
 }
 
@@ -106,7 +107,7 @@ function startMagLoop() {
     if (!magCache) return;
     const dt = Math.min(0.1, Math.max(0, (now - magLast) / 1000));
     magLast = now;
-    const settled = magStep(1 - Math.exp(-dt / MAG_TAU));
+    const settled = magStep(dt);
     if (settled && !magPointerActive) { clearMagnify(); return; }
     if (!settled || magPointerActive) magRaf = requestAnimationFrame(frame);
   };
@@ -114,8 +115,10 @@ function startMagLoop() {
 }
 function stopMagLoop() { if (magRaf) cancelAnimationFrame(magRaf); magRaf = 0; }
 
-/** Move every tile `k` (0..1) of the way to its target; true once all rest there. */
-function magStep(k) {
+/** Move every tile `dt` seconds towards its target (or `jump` there); true once all rest. */
+function magStep(dt, jump = false) {
+  const k = jump ? 1 : 1 - Math.exp(-dt / MAG_TAU);
+  const springy = !jump && S.cfg.magnifyStyle === "spring";
   const base = baseSize();
   // Reduced motion keeps only a small scale on the tile under the pointer:
   // that tells you what you are about to click; the ripple is decoration.
@@ -139,11 +142,18 @@ function magStep(k) {
       lift: calm ? 0 : influence * 5,
       push: item.noMag || calm ? 0 : Math.sign(delta || 1) * influence * base * 0.22,
     };
-    const cur = item.cur || (item.cur = { scale: 1, lift: 0, push: 0 });
+    const cur = item.cur || (item.cur = { scale: 1, lift: 0, push: 0, speed: { scale: 0, lift: 0, push: 0 } });
     for (const key of ["scale", "lift", "push"]) {
-      cur[key] += (target[key] - cur[key]) * k;
-      if (Math.abs(target[key] - cur[key]) > (key === "scale" ? 0.002 : 0.2)) settled = false;
-      else cur[key] = target[key];
+      const near = key === "scale" ? 0.002 : 0.2;
+      if (springy) {
+        const next = springStep({ value: cur[key], velocity: cur.speed[key] }, target[key], dt);
+        cur[key] = next.value; cur.speed[key] = next.velocity;
+      } else {
+        cur[key] += (target[key] - cur[key]) * k; cur.speed[key] = 0;
+      }
+      // At rest means there and no longer moving: a spring crosses its target.
+      if (Math.abs(target[key] - cur[key]) > near || Math.abs(cur.speed[key]) > near * 20) settled = false;
+      else { cur[key] = target[key]; cur.speed[key] = 0; }
     }
     const shown = (cur.scale - 1) / Math.max(0.001, maxScale - 1);
     const liftTf = cur.lift >= 0.5 ? `translate${liftAxis}(${(liftSign * cur.lift).toFixed(1)}px) ` : "";

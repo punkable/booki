@@ -128,7 +128,7 @@ fn default_surface_style() -> String {
     "glass".into()
 }
 fn default_anim() -> String {
-    "spring".into()
+    "smooth".into()
 }
 fn default_edge_gap() -> u32 {
     // Close to the taskbar, like a second dock beside it; 48 read as floating
@@ -358,6 +358,9 @@ pub struct Config {
     /// is connected. Global, so applying a profile never changes them.
     #[serde(default)]
     pub profile_rules: ProfileRules,
+    /// Set in a profile's file once Booki keeps it up to date by itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_saved: bool,
     /// How the tucked-away dock comes back: "click" (only clicking the notch —
     /// nothing auto-reveals) or "hover" (hovering the notch, or pushing the
     /// cursor against its screen edge, brings it out).
@@ -526,6 +529,7 @@ impl Default for Config {
             settings_intro_seen: false,
             last_profile: String::new(),
             profile_rules: ProfileRules::default(),
+            auto_saved: false,
             notch_trigger: default_notch_trigger(),
             notch_visibility: default_notch_visibility(),
             notch_agents: true,
@@ -700,7 +704,7 @@ fn load_from_disk() -> Config {
 }
 
 /// Latest config schema revision written by this build.
-pub const SETTINGS_REV: u32 = 11;
+pub const SETTINGS_REV: u32 = 12;
 
 /// Bring a config from any older build up to `SETTINGS_REV`. Pure, so the
 /// same steps run on load and on restored profiles and backups. Returns
@@ -750,6 +754,11 @@ pub fn migrate(cfg: &mut Config) -> bool {
     // rev 11: the dock's style and fill are chosen apart from the accent.
     if cfg.settings_rev < 11 {
         migrate_look_v11(cfg);
+    }
+    // rev 12: "spring" was the default but moved exactly like "smooth". Now
+    // that it bounces, keep the motion everyone has been seeing.
+    if cfg.settings_rev < 12 && cfg.magnify_style == "spring" {
+        cfg.magnify_style = default_anim();
     }
     cfg.legacy = Legacy::default();
     cfg.settings_rev = SETTINGS_REV;
@@ -919,6 +928,29 @@ pub fn migrate_widgets_v9(items: Vec<PinnedApp>) -> Vec<PinnedApp> {
 ///
 /// Writes to a temp file then renames, so a crash mid-write can never leave a
 /// truncated/corrupt config that would wipe the user's pinned apps.
+/// Services that act on settings (backup, focus timers, automatic profiles)
+/// wait here instead of re-reading the config on a timer. The message is only
+/// "something changed": a receiver reads `snapshot()` for what is true now.
+static CHANGE_LISTENERS: Mutex<Vec<std::sync::mpsc::Sender<()>>> = Mutex::new(Vec::new());
+
+pub fn changes() -> std::sync::mpsc::Receiver<()> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    CHANGE_LISTENERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(tx);
+    rx
+}
+
+/// Also called when something the services look at besides the settings
+/// changed: a monitor came or went.
+pub fn announce_change() {
+    CHANGE_LISTENERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|listener| listener.send(()).is_ok());
+}
+
 pub fn save(config: &Config) -> Result<(), String> {
     let _guard = WRITE_LOCK
         .lock()
@@ -1020,6 +1052,7 @@ fn save_locked(config: &Config) -> Result<(), String> {
     if let Err(error) = crate::snapshot::write(&backup_path(), &text) {
         log::warn!("Configuration saved; recovery snapshot could not be refreshed: {error}");
     }
+    announce_change();
     Ok(())
 }
 

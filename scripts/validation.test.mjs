@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseVisibility } from "./release-visibility.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "prepare-release.mjs");
 function fixture() {
@@ -57,4 +58,15 @@ test("bundle validation requires configured MSI languages and rejects an extra e
     writeFileSync(join(folder,`Booki Dev_${version}_x64_es-ES.msi`),'wrong edition');
     assert.throws(() => execFileSync(process.execPath,[validator,'x64'],{cwd:dir,stdio:'pipe'}),/Mixed or stale/);
   } finally { cleanup(dir); }
+});
+
+test("the newest three versions stay public and older ones are withdrawn", () => {
+  const release = (id, tag_name, draft, prerelease = false) => ({ id, tag_name, draft, prerelease });
+  const changes = releaseVisibility([
+    release(1, "v1.1.0", true), release(2, "v1.2.0", false), release(3, "v1.3.0", false),
+    release(4, "v1.0.2", false), release(5, "v0.98.0", true), release(6, "v1.10.0", true),
+    release(7, "v1.2.5", false, true), release(8, "nightly", false),
+  ], "v1.3.0");
+  assert.deepEqual(changes, [{ id: 1, draft: false }, { id: 4, draft: true }]);
+  assert.throws(() => releaseVisibility([], "main"));
 });

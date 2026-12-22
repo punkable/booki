@@ -9,7 +9,8 @@ import { recoveryInterval } from "./system-observer.js";
 import { singleFlight } from "./async-cache.js";
 import { paintDownloads } from "./collector.js";
 import { notify, quiet } from "./notices.js";
-import { pollDnd, dndActive, onFocusDndChange } from "./focus-dnd.js";
+import { dndActive, onFocusDndChange } from "./focus-dnd.js";
+import { batteryState, mediaState, volumeState } from "../live-state.js";
 import { deviceReading, aiReading, statsReading, tokenText, updatesReading, shownUpdates, batteryTone, usageTone, TONE_COLORS, shortDeviceName, matchDevice } from "./readings.js";
 import { formatDegrees } from "./weather-codes.js";
 import { t, curLang } from "../i18n.js";
@@ -93,8 +94,6 @@ function paintDndBadge(el, on) {
 }
 onFocusDndChange(() => eachWidget("focus", (el) => paintDndBadge(el, dndActive())));
 export function tickProductivity() {
-  // Windows' own toggle: read every ten seconds while a Focus card is shown.
-  if (widgetEls.focus?.length) pollDnd();
   // Focus shows the running (or just finished) timer, otherwise the next task.
   eachWidget("focus", (el) => {
     const item = findWidgetPin(el.dataset.id); if (!item) return;
@@ -129,8 +128,8 @@ export function tickProductivity() {
   });
 }
 
-// System stats (system + battery widgets) — one snapshot fans out to
-// every stat card on the bar (from the cached element map).
+// System stats — one snapshot fans out to every stat card on the bar (from
+// the cached element map).
 const pollStats = singleFlight(async () => {
   let s;
   try {
@@ -141,20 +140,24 @@ const pollStats = singleFlight(async () => {
   if (!s) return;
   const labels = { cpu: "CPU", ram: "RAM", disk: t("w.disk"), net: t("w.net") };
   eachWidget("system", (el) => setSystem(el, s, labels));
+});
+
+function paintBattery(battery) {
+  if (S.hiddenState) return;
   eachWidget("battery", (el) => {
-    setWidgetAvailable(el, s.battery >= 0);
-    if (s.battery < 0) { setText(el, t("w.battery"), "—"); return; }
-    setMetric(el, t("w.battery"), s.battery);
-    el.classList.toggle("charging", !!s.charging);
+    setWidgetAvailable(el, !!battery);
+    if (!battery) { setText(el, t("w.battery"), "—"); return; }
+    setMetric(el, t("w.battery"), battery.level);
+    el.classList.toggle("charging", battery.charging);
     // A ring left at its default color (never manually re-colored) follows
     // the charge: green, amber, red, and pulses near empty while unplugged.
     // A color the user picked on purpose is kept; the pulse still applies.
-    const tone = batteryTone(s.battery, !!s.charging);
+    const tone = batteryTone(battery.level, battery.charging);
     el.dataset.tone = tone;
-    el.classList.toggle("needs-attention", !s.charging && s.battery >= 0 && s.battery <= 10);
+    el.classList.toggle("needs-attention", !battery.charging && battery.level <= 10);
     if (el.dataset.autoAccent) el.style.setProperty("--w-accent", TONE_COLORS[tone]);
   });
-});
+}
 
 // Headsets, earbuds, mice and keyboards that report a battery to Windows.
 // The card takes each device in turn (about every 6 s, lowest first) with an
@@ -481,8 +484,8 @@ function setMediaToggle(toggle, playing) {
   toggle.dataset.playing = String(playing);
   toggle.innerHTML = playing ? MEDIA_SVG.pause : MEDIA_SVG.play;
 }
-const pollMedia = singleFlight(async () => {
-  const now = await dockApi.mediaInfo().catch(() => null);
+function paintMedia(now) {
+  if (S.hiddenState) return;
   eachWidget("media", (el) => {
     // Inside an app widget, only that app's own session shows.
     const m = el.dataset.appId ? (ownsMedia(findWidgetPin(el.dataset.appId) || {}, now?.source) ? now : null) : now;
@@ -534,7 +537,7 @@ const pollMedia = singleFlight(async () => {
       if (ico) ico.style.display = "";
     }
   });
-});
+}
 
 // System volume — the wheel changes it; the tile opens the mixer.
 let lastVolumePct = NaN;
@@ -547,10 +550,9 @@ function renderVolume(pct, muted) {
     el.classList.toggle("muted", muted);
   });
 }
-const pollVolume = singleFlight(async () => {
-  const v = await dockApi.volumeInfo().catch(() => null);
-  if (Array.isArray(v)) renderVolume(v[0], !!v[1]);
-});
+function paintVolume(volume) {
+  if (volume && !S.hiddenState) renderVolume(volume.level, volume.muted);
+}
 function readVolumeFromTile(tile) {
   const vEl = tile?.querySelector(".w-ring-num");
   const dataValue = Number(vEl?.dataset.v);
@@ -571,15 +573,14 @@ export function adjustVolumeFromWheel(deltaY, sourceTile) {
   if (!Number.isFinite(cur)) {
     if (volumeInfoPending) return;
     volumeInfoPending = true;
-    dockApi.volumeInfo()
-      .then((v) => {
-        volumeInfoPending = false;
-        if (Array.isArray(v)) {
-          lastVolumePct = Number(v[0]);
-          adjustVolumeFromWheel(deltaY, sourceTile);
-        }
+    volumeState.refresh()
+      .then((volume) => {
+        if (!volume) return;
+        lastVolumePct = volume.level;
+        adjustVolumeFromWheel(deltaY, sourceTile);
       })
-      .catch(() => { volumeInfoPending = false; });
+      .catch(() => {})
+      .finally(() => { volumeInfoPending = false; });
     return;
   }
   const step = volumeStep(deltaY);
@@ -607,7 +608,7 @@ const pollClipboard = singleFlight(async () => {
 // instead of three, and it does nothing while the dock is tucked away. Fewer
 // wakeups → lighter on the battery.
 let widgetPollTimer = null;
-let pollDue = { stats: 0, media: 0, volume: 0 };
+let pollDue = { stats: 0, clipboard: 0 };
 // DOM-based so it also sees widgets rendered inside an open group flyout (they
 // poll only while visible). widgetEls is rebuilt by cacheWidgetEls on every
 // render and on flyout open/close.
@@ -689,6 +690,7 @@ function pollKinds() {
     clock: widgetPresent(["clock", "focus"]),
     local: widgetPresent(["calendar", "weather"]),
     stats: widgetPresent(STAT_WIDGETS),
+    battery: widgetPresent("battery"),
     media: widgetPresent("media"),
     volume: widgetPresent("volume") || anyPinnedWidget((item) => item.widget === "media" && !!item.style?.scrollVolume),
     clipboard: widgetPresent("clipboard"),
@@ -701,12 +703,21 @@ function pollKinds() {
     winsettings: widgetPresent("winsettings"),
   };
 }
+// What Rust announces needs no timer: the first card that shows a reading
+// starts following it, later ones are painted with what is known.
+const followed = new Set();
+function follow(state, paint) {
+  if (followed.has(state)) { if (state.value !== undefined) paint(state.value); return; }
+  followed.add(state);
+  state.subscribe(paint);
+}
 // First paint so freshly built cards aren't blank until the next tick.
 function paintPolls(k) {
   if (k.clock || k.local) tickClocks();
   if (k.stats) pollStats();
-  if (k.media) pollMedia();
-  if (k.volume) pollVolume();
+  if (k.media) follow(mediaState, paintMedia);
+  if (k.volume) follow(volumeState, paintVolume);
+  if (k.battery) follow(batteryState, paintBattery);
   if (k.clipboard) pollClipboard();
   if (k.devices) pollDevices();
   if (k.ai) pollAi();
@@ -736,47 +747,41 @@ export function startPolls() {
   deps.startRunningPoll(); // running-app indicators + trash badge (independent of widgets)
   const k = pollKinds();
   clearInterval(connTimer); connTimer = null;
-  if (k.conn) { pollConnectivity(); connTimer = setInterval(pollConnectivity, 15000); }
-  if (k.winsettings) paintSettingsWidget();
+  if (k.conn) connTimer = setInterval(pollConnectivity, 15000);
   pollKey = JSON.stringify(k);
   pollsActive = true;
-  const { clock: hasClock, local: hasLocal, stats: hasStats, media: hasMedia, volume: hasVolume, clipboard: hasClipboard, devices: hasDevices, ai: hasAi } = k;
-  // The Collector is event-driven: repaint rebuilt cards, no timer needed.
-  if (k.collector) paintDownloads();
-  if (k.lighting) paintLighting();
-  // Updates and Cloud reuse their reading until it is 6 h / 30 min old, so a
-  // check every ten minutes costs nothing until then.
+  const { clock: hasClock, local: hasLocal, stats: hasStats, clipboard: hasClipboard, devices: hasDevices, ai: hasAi } = k;
+  // Updates reuse their reading until it is 6 h old, so a check every ten
+  // minutes costs nothing until then.
   const hasSlow = k.updates;
-  // Nothing live pinned → no timer at all (zero idle cost).
-  if (!hasClock && !hasLocal && !hasStats && !hasMedia && !hasVolume && !hasClipboard && !hasDevices && !hasAi && !hasSlow) return;
-  // First paint immediately so cards aren't blank until the first tick, then
-  // schedule each poll a full interval out (no wasteful double-poll at start).
+  // First paint immediately so cards aren't blank until the first tick.
   paintPolls(k);
+  // Nothing that has to be asked for → no timer at all (zero idle cost).
+  if (!hasClock && !hasLocal && !hasStats && !hasClipboard && !hasDevices && !hasAi && !hasSlow) return;
+  // Schedule each poll a full interval out: they all ran just now.
   const t0 = Date.now();
   const slow = pollSlowdown();
   // Device batteries change slowly and the query walks Windows' device list.
-  pollDue = { stats: t0 + 2400 * slow, media: t0 + 3000 * slow, volume: t0 + 4000 * slow, clipboard: t0 + 4000 * slow, devices: t0 + 15000 * slow, ai: t0 + 300000 * slow, slow: t0 + 600000 };
+  pollDue = { stats: t0 + 2400 * slow, clipboard: t0 + 4000 * slow, devices: t0 + 15000 * slow, ai: t0 + 300000 * slow, slow: t0 + 600000 };
   // Base cadence: 1 s only when a clock needs the second/minute rollover;
   // otherwise 1.5 s is plenty and lighter.
-  const base = hasClock ? 1000 : hasStats || hasMedia || hasVolume || hasClipboard ? 1500 * slow : hasDevices || hasAi ? 15000 : 60000;
+  const base = hasClock ? 1000 : hasStats || hasClipboard ? 1500 * slow : hasDevices || hasAi ? 15000 : 60000;
   widgetPollTimer = setInterval(() => {
     if (S.hiddenState || S.displayOff) return; // don't poll a tucked-away dock
     const now = Date.now();
     if (hasClock || hasLocal) tickClocks();
     if (hasStats && now >= pollDue.stats) { pollDue.stats = now + 2400 * slow; pollStats(); }
-    if (hasMedia && now >= pollDue.media) { pollDue.media = now + recoveryInterval(S.nativeSupport, "media", 3000) * slow; pollMedia(); }
-    if (hasVolume && now >= pollDue.volume) { pollDue.volume = now + recoveryInterval(S.nativeSupport, "volume", 4000) * slow; pollVolume(); }
-    if (hasClipboard && now >= pollDue.clipboard) { pollDue.clipboard = now + 4000 * slow; pollClipboard(); }
+    if (hasClipboard && now >= pollDue.clipboard) { pollDue.clipboard = now + recoveryInterval(S.nativeSupport, "clipboard", 4000) * slow; pollClipboard(); }
     if (hasDevices && now >= pollDue.devices) { pollDue.devices = now + 15000 * slow; pollDevices(); }
     if (hasAi && now >= pollDue.ai) { pollDue.ai = now + 300000 * slow; pollAi(); }
     if (hasSlow && now >= pollDue.slow) { pollDue.slow = now + 600000; if (k.updates) pollUpdates(); }
   }, base);
 }
 // Nudge a specific poll right away (e.g. after a transport/volume button).
-export function refreshMedia() { pollDue.media = Date.now() + recoveryInterval(S.nativeSupport, "media", 3000); if (!S.hiddenState) pollMedia(); }
+export function refreshMedia() { return mediaState.refresh().catch(() => {}); }
 export function refreshDevices() { return pollDevices(); }
-export function refreshVolume() { pollDue.volume = Date.now() + recoveryInterval(S.nativeSupport, "volume", 4000); if (!S.hiddenState) pollVolume(); }
-export function refreshClipboard() { pollDue.clipboard = 0; if (!S.hiddenState) pollClipboard(); }
+export function refreshVolume() { return volumeState.refresh().catch(() => {}); }
+export function refreshClipboard() { pollDue.clipboard = Date.now() + recoveryInterval(S.nativeSupport, "clipboard", 4000); if (!S.hiddenState && widgetPresent("clipboard")) pollClipboard(); }
 
 /** After updating apps from the panel, read the list again. */
 export function refreshUpdates() { updatesReading.refreshAfter().catch(() => {}).finally(() => pollUpdates()); }

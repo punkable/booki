@@ -761,6 +761,8 @@
 .prof-new .text-field { max-width: 240px; }
 .profile-list { display: flex; flex-direction: column; }
 .profile-record + .profile-record { border-top: 1px solid var(--divider); }
+.profile-auto-note { margin: 0; padding: 12px 18px 4px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.profile-in-use { align-self: center; color: var(--ink-2); }
 .profile-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 18px; color: var(--ink); font: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .profile-choice:hover { background: var(--card-hover); }
 .profile-choice svg { width: 16px; height: 16px; }

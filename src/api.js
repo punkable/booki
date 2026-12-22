@@ -53,7 +53,7 @@ const DEMO_CONFIG = {
   surfaceTint: "",
   surfaceColor: "auto",
   alwaysOnTop: true,
-  magnifyStyle: "spring",
+  magnifyStyle: "smooth",
   hotkey: "",
   launcherHotkey: "Ctrl+Alt+Space",
   monitor: -1,

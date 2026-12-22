@@ -68,6 +68,7 @@ function ProfilesCard({ cfg, onApply, beforeSnapshot }) {
     </div>
     {error && <InfoBar severity="error" className="profile-error" action={<button className="button" disabled={busy} onClick={() => action(refresh)}>{t("apps.refresh")}</button>}>{error}</InfoBar>}
     <div className="profile-list" aria-label={t("prof.title")}>
+      {!!profiles.length && !!active && !selected && <p className="profile-auto-note">{t("prof.autoSave")}</p>}
       {!profiles.length && <p className="profile-empty">{t("design.profileEmpty")}</p>}
       {/* A chosen profile opens in place of the list, rather than unfolding
          under its row and pushing the others down. */}
@@ -76,7 +77,8 @@ function ProfilesCard({ cfg, onApply, beforeSnapshot }) {
           {loading && <p role="status">{t("overhaul.loading")}</p>}
           {preview && <><div className="profile-preview-line"><DockPreview cfg={preview.config} />
             <div className="profile-summary"><span>{counts.apps} {t("overhaul.apps")} · {counts.widgets} {t("tab.widgets")} · {counts.groups} {t("overhaul.groups")}</span><span>{t(`edge.${preview.config.edge || "bottom"}`)} · {t(`theme.${preview.config.theme || "system"}`)}</span><small>{t("design.profileScope")}</small></div>
-            <div className="workspace-actions"><button className="button button-accent" disabled={busy || loading} onClick={() => setReview({ ...preview, name:selected })}>{t("prof.apply")}</button>
+            <div className="workspace-actions">{selected === active ? <span className="profile-in-use">{t("prof.inUse")}</span>
+              : <button className="button button-accent" disabled={busy || loading} onClick={() => setReview({ ...preview, name:selected })}>{t("prof.apply")}</button>}
               <button className="button" disabled={busy} onClick={() => action(async () => { await dockApi.profileDelete(selected); setSelected(""); await refresh(); })}>{t("apps.remove")}</button></div>
           </div>{preview.recovered && <p role="status">{t("integral.profileRecovered")}</p>}
             <details className="profile-manage" open={manageOpen} onToggle={event => setManageOpen(event.currentTarget.open)}><summary>{t("design.manageProfile")}</summary>

@@ -31,7 +31,7 @@ import { iconCache, baseSize, widgetLabel, syncIcon, resolveIcon, isDefaultGroup
 import { dockEl, dockKeys } from "./dom.js";
 import { fitDock } from "./frame.js";
 import { cacheWidgetEls, tickClocks, syncPolls, refreshMedia } from "./live-widgets.js";
-import { scheduleFocusAlerts } from "./focus-alerts.js";
+import { syncFocus } from "./focus-dnd.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
 // the imports never form a cycle.
@@ -48,7 +48,7 @@ let renderGeneration = 0;
 export async function render() {
   const generation = ++renderGeneration;
   const snapshot = S.cfg;
-  scheduleFocusAlerts(snapshot.pinned);
+  syncFocus(snapshot.pinned);
   // Build every tile in parallel and swap the whole bar in ONE DOM operation —
   // no icons popping in one by one, no empty-bar flash between renders.
   const tiles = await Promise.all(

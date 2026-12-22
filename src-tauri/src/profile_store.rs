@@ -1,10 +1,6 @@
 //! Profile documents, protected copies and reversible deletion, independent of windows.
-use crate::{
-    config::{Config, PinnedApp},
-    config_document, snapshot,
-};
+use crate::{config::Config, config_document, snapshot};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -78,62 +74,39 @@ pub fn copy(root: &Path, source: &str, destination: &str) -> Result<(), String> 
     Ok(())
 }
 
-/// What a person writes in a widget, as opposed to how it looks.
-const WRITTEN: [&str; 4] = ["note", "notes", "activeNote", "tasks"];
-
-fn copy_writing(from: &[PinnedApp], to: &mut [PinnedApp]) -> bool {
-    fn find<'a>(items: &'a [PinnedApp], id: &str) -> Option<&'a PinnedApp> {
-        items.iter().find_map(|item| {
-            if item.id == id {
-                Some(item)
-            } else {
-                find(&item.children, id)
-            }
-        })
-    }
-    fn walk(from: &[PinnedApp], items: &mut [PinnedApp], changed: &mut bool) {
-        for item in items {
-            walk(from, &mut item.children, changed);
-            let Some(source) = find(from, &item.id).filter(|s| s.widget == item.widget) else {
-                continue;
-            };
-            let Some(Value::Object(source)) = &source.style else {
-                continue;
-            };
-            for key in WRITTEN {
-                let Some(value) = source.get(key) else {
-                    continue;
-                };
-                let style = item.style.get_or_insert_with(|| Value::Object(Map::new()));
-                if let Some(style) = style.as_object_mut() {
-                    if style.get(key) != Some(value) {
-                        style.insert(key.into(), value.clone());
-                        *changed = true;
-                    }
-                }
-            }
-        }
-    }
-    let mut changed = false;
-    walk(from, to, &mut changed);
-    changed
-}
-
-/// Bring the notes and tasks of the profile being left (`live.last_profile`)
-/// up to date, and nothing else: its look and its pins stay as saved.
-pub fn keep_writing(root: &Path, live: &Config) -> Result<(), String> {
-    if live.last_profile.trim().is_empty() {
+/// Keep the profile in use equal to the live settings, so leaving it never
+/// loses anything. The copy a person saved by hand before Booki did this is
+/// put with the deleted profiles once, where Settings can restore it.
+pub fn keep(root: &Path, live: &Config) -> Result<(), String> {
+    let name = live.last_profile.trim();
+    if name.is_empty() {
         return Ok(());
     }
-    let target = path(root, &live.last_profile)?;
+    let target = path(root, name)?;
+    // Deleted while it was in use: it stays deleted.
     if !target.exists() {
         return Ok(());
     }
-    let mut saved = config_document::read(&target)?;
-    if !copy_writing(&live.pinned, &mut saved.pinned) {
-        return Ok(());
+    let mut next = live.clone();
+    next.auto_saved = true;
+    let text = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
+    if let Ok(saved) = config_document::read(&target) {
+        let same = |c: &Config| {
+            let mut c = c.clone();
+            c.revision = 0;
+            c.auto_saved = true;
+            serde_json::to_value(c).ok()
+        };
+        if same(&saved) == same(&next) && saved.auto_saved {
+            return Ok(());
+        }
+        if !saved.auto_saved && same(&saved) != same(&next) {
+            archive(root, &free_name(root, name), &target)?;
+        }
+        // The last good version, should this write be cut short.
+        let previous = serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?;
+        snapshot::write(&target.with_extension("bak"), &previous)?;
     }
-    let text = serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?;
     snapshot::write(&target, &text)
 }
 
@@ -174,8 +147,8 @@ fn deleted_path(root: &Path, token: &str) -> Result<PathBuf, String> {
     Ok(root.join("deleted").join(token))
 }
 
-pub fn delete(root: &Path, name: &str) -> Result<String, String> {
-    let source = path(root, name)?;
+/// Put a complete copy of `source` with the deleted profiles, as `name`.
+fn archive(root: &Path, name: &str, source: &Path) -> Result<String, String> {
     let token = format!(
         "{}-{}",
         std::time::SystemTime::now()
@@ -186,9 +159,8 @@ pub fn delete(root: &Path, name: &str) -> Result<String, String> {
     );
     let destination = deleted_path(root, &token)?;
     fs::create_dir_all(&destination).map_err(|e| e.to_string())?;
-    // Copy durably first. Failed archival never removes the original profile.
     let result = (|| {
-        let bytes = config_document::read_bytes(&source).map_err(|e| e.to_string())?;
+        let bytes = config_document::read_bytes(source).map_err(|e| e.to_string())?;
         snapshot::write_bytes(&destination.join("profile.json"), &bytes)?;
         let backup = source.with_extension("bak");
         if backup.exists() {
@@ -204,16 +176,37 @@ pub fn delete(root: &Path, name: &str) -> Result<String, String> {
         snapshot::write(
             &destination.join("metadata.json"),
             &serde_json::to_string(&metadata).map_err(|e| e.to_string())?,
-        )?;
-        fs::remove_file(&source).map_err(|e| e.to_string())?;
-        let _ = fs::remove_file(backup);
-        Ok::<(), String>(())
+        )
     })();
     if let Err(error) = result {
         let _ = fs::remove_dir_all(&destination);
         return Err(error);
     }
     prune_deleted(root, KEEP_DELETED);
+    Ok(token)
+}
+
+/// `name` with the first number that is not taken, so a copy can be restored
+/// beside the original.
+fn free_name(root: &Path, name: &str) -> String {
+    let base: String = name.trim().chars().take(36).collect();
+    (2..100)
+        .map(|n| format!("{base} {n}"))
+        .find(|candidate| path(root, candidate).is_ok_and(|p| !p.exists()))
+        .unwrap_or(base)
+}
+
+pub fn delete(root: &Path, name: &str) -> Result<String, String> {
+    let source = path(root, name)?;
+    // Copy durably first. Failed archival never removes the original profile.
+    let token = archive(root, name, &source)?;
+    if let Err(error) = fs::remove_file(&source) {
+        if let Ok(copy) = deleted_path(root, &token) {
+            let _ = fs::remove_dir_all(copy);
+        }
+        return Err(error.to_string());
+    }
+    let _ = fs::remove_file(source.with_extension("bak"));
     Ok(token)
 }
 
@@ -284,65 +277,34 @@ pub fn restore(root: &Path, token: &str) -> Result<String, String> {
 mod tests {
     use super::*;
     #[test]
-    fn leaving_a_profile_keeps_its_notes_and_nothing_else() {
-        let root = std::env::temp_dir().join(format!("booki-writing-{}", std::process::id()));
+    fn the_profile_in_use_follows_the_settings() {
+        let root = std::env::temp_dir().join(format!("booki-keep-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
-        let pin = |id: &str, widget: &str, style: Value| -> PinnedApp {
-            serde_json::from_value(serde_json::json!({
-                "id": id, "kind": "widget", "widget": widget, "style": style
-            }))
-            .unwrap()
-        };
-        let group = |child: PinnedApp| -> PinnedApp {
-            let mut group = pin("g", "", Value::Null);
-            group.children = vec![child];
-            group
-        };
-        let saved = Config {
+        let file = path(&root, "Work").unwrap();
+        let by_hand = Config {
             theme: "light".into(),
-            pinned: vec![
-                pin(
-                    "n",
-                    "notes",
-                    serde_json::json!({ "note": "old", "color": "blue" }),
-                ),
-                group(pin("f", "focus", serde_json::json!({ "tasks": [] }))),
-            ],
             ..Config::default()
         };
-        let file = path(&root, "Work").unwrap();
-        snapshot::write(&file, &serde_json::to_string(&saved).unwrap()).unwrap();
-        let live = Config {
+        snapshot::write(&file, &serde_json::to_string(&by_hand).unwrap()).unwrap();
+        let mut live = Config {
             last_profile: "Work".into(),
             theme: "dark".into(),
-            pinned: vec![
-                pin(
-                    "f",
-                    "focus",
-                    serde_json::json!({ "tasks": [{ "id": "1", "text": "Ship" }] }),
-                ),
-                pin(
-                    "n",
-                    "notes",
-                    serde_json::json!({ "note": "new", "color": "red" }),
-                ),
-            ],
             ..Config::default()
         };
-        keep_writing(&root, &live).unwrap();
-        let after = preview(&root, "Work").unwrap().config;
-        let note = after.pinned[0].style.as_ref().unwrap();
-        assert_eq!(note["note"], "new");
-        assert_eq!(note["color"], "blue", "the look stays as saved");
-        assert_eq!(after.theme, "light");
-        let tasks = &after.pinned[1].children[0].style.as_ref().unwrap()["tasks"];
-        assert_eq!(tasks[0]["text"], "Ship");
-        // A profile that no longer exists is not brought back.
-        let gone = Config {
-            last_profile: "Gone".into(),
-            ..Config::default()
-        };
-        keep_writing(&root, &gone).unwrap();
+        keep(&root, &live).unwrap();
+        assert_eq!(preview(&root, "Work").unwrap().config.theme, "dark");
+        // The version saved by hand is still there to restore, once.
+        assert_eq!(deleted(&root)[0].name, "Work 2");
+        live.icon_size = 64;
+        keep(&root, &live).unwrap();
+        assert_eq!(preview(&root, "Work").unwrap().config.icon_size, 64);
+        assert_eq!(deleted(&root).len(), 1);
+        // Neither a deleted profile nor "no profile" creates a file.
+        live.last_profile = "Gone".into();
+        keep(&root, &live).unwrap();
+        live.last_profile.clear();
+        keep(&root, &live).unwrap();
         assert!(!path(&root, "Gone").unwrap().exists());
         let _ = fs::remove_dir_all(&root);
     }

@@ -56,7 +56,8 @@ export function startRunningPoll() {
   clearInterval(S.pollTimer); // never stack two running-app polls
   S.pollTimer = null;
   if (S.displayOff) return; // nobody can see the dots; display-on restarts it
-  const tick = singleFlight(async (refreshTrash = true) => {
+  // `listed` is the list that came with an event; without one, ask for it.
+  const tick = singleFlight(async (refreshTrash = true, listed = null) => {
     // Don't poll while tucked into the notch — saves CPU/IPC when idle.
     if (S.hiddenState || S.displayOff) return;
     // Cheap, no-IPC guard that repositions the dock if the screen changed.
@@ -70,7 +71,7 @@ export function startRunningPoll() {
       return;
     }
     try {
-      const wins = await dockApi.listWindows();
+      const wins = Array.isArray(listed) ? listed : await dockApi.listWindows();
       lastWindows = wins;
       const matchWins = (pin) => windowsFor(pin, wins);
       const say = (n) => runningDescription(n, t); // `t` is the tile inside the loop
@@ -115,5 +116,7 @@ export function startRunningPoll() {
   });
   S.appPollTick = tick;
   tick();
+  // Rust sends the list when it changes; this only covers a missed event and
+  // the trash, which has none.
   S.pollTimer = setInterval(tick, recoveryInterval(S.nativeSupport, "windows", 5000) * pollSlowdown());
 }

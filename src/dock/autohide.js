@@ -1,6 +1,7 @@
 /* Auto-hide: when the bar tucks into the notch and when it comes back. */
 
-import { dock as dockApi, invoke } from "../api.js";
+import { dock as dockApi } from "../api.js";
+import { batteryState } from "../live-state.js";
 import { decideVisible, wantsHidden } from "./visibility-policy.js";
 import { t } from "../i18n.js";
 import { S } from "./state.js";
@@ -35,8 +36,6 @@ function clearFsTimers() {
 }
 
 let alertUntil = 0;
-let powerTimer;
-let powerEpoch = 0;
 let low = false;
 
 export function fullscreenAlert(kind, message) {
@@ -50,17 +49,12 @@ export function fullscreenAlert(kind, message) {
   }, 3000);
 }
 
-async function checkPower(epoch) {
-  if (epoch !== powerEpoch || !S.fullscreen) return;
-  try {
-    const [percent, charging] = await invoke("battery_status");
-    if (epoch !== powerEpoch || !S.fullscreen) return;
-    const critical = !charging && Number.isFinite(percent) && percent >= 0 && percent <= 10;
-    if (critical && !low) fullscreenAlert("criticalPower", t("notch.batteryLow"));
-    low = critical;
-  } catch (_) { /* retry a transient reading */ }
-  if (epoch === powerEpoch && S.fullscreen) powerTimer = setTimeout(() => checkPower(epoch), 60000);
+function onBattery(battery) {
+  const critical = !!battery && !battery.charging && battery.level <= 10;
+  if (critical && !low && S.fullscreen) fullscreenAlert("criticalPower", t("notch.batteryLow"));
+  low = critical && !!S.fullscreen;
 }
+batteryState.subscribe(onBattery);
 
 export function onFullscreenSignal(value) {
   if (value && S.cfg.captureVisible && S.captureActive) return;
@@ -77,11 +71,10 @@ export function onFullscreenSignal(value) {
     stopPolls(); // fullscreen game/movie → go fully idle
     document.body.classList.add("tucked");
     dockApi.hideAll().catch(() => {});
-    if (S.cfg.notchLive?.criticalPower !== false) void checkPower(++powerEpoch);
+    if (S.cfg.notchLive?.criticalPower !== false) batteryState.refresh().catch(() => {});
   } else {
     S.fullscreen = false;
-    powerEpoch++;
-    clearTimeout(powerTimer);
+    low = false;
     alertUntil = 0;
     const wasTucked = hiddenBeforeFullscreen;
     hiddenBeforeFullscreen = false;

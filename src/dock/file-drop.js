@@ -13,7 +13,8 @@ import { setHidden, scheduleHide } from "./autohide.js";
 import { render } from "./render.js";
 import { confirmTrash, confirmMove } from "./popovers.js";
 import { persist } from "./config-sync.js";
-import { addPaths, openWith } from "./pin-ops.js";
+import { addPaths, openWith, pinnedByPath } from "./pin-ops.js";
+import { insertPins } from "../pins.js";
 import { closeStack, openStack } from "./stack.js";
 
 // ─────────────────── Desktop file drop ───────────────────
@@ -233,7 +234,10 @@ export function setupFileDrop() {
       // Dropped onto a dock folder (group) → pin the files inside it.
       if (item && item.kind === "group") {
         const added = [];
+        const existing = await pinnedByPath(paths);
         for (const pth of paths) {
+          // Already pinned somewhere: it moves in here instead of repeating.
+          if (existing.has(pth)) { if (!added.includes(existing.get(pth))) added.push(existing.get(pth)); continue; }
           added.push({
             id: uid(),
             name: baseName(pth).replace(/\.lnk$/i, ""),
@@ -243,9 +247,12 @@ export function setupFileDrop() {
           });
         }
         // Only keep the new children once they are saved.
-        const before = item.children || [];
-        item.children = [...before, ...added];
-        if (!(await persist())) { item.children = before; return; }
+        const before = S.cfg.pinned;
+        const next = insertPins(before, added, 0).slice(added.length);
+        const group = next.find((p) => p.id === item.id);
+        group.children = [...(group.children || []), ...added];
+        S.cfg.pinned = next;
+        if (!(await persist())) { S.cfg.pinned = before; return; }
         const reopen = S.stackOpen && S.stackItemId === item.id;
         const scroll = reopen ? stackEl.querySelector(".stack-grid")?.scrollTop || 0 : 0;
         if (reopen) closeStack();
@@ -254,7 +261,7 @@ export function setupFileDrop() {
         if (reopen) {
           const tile = [...dockEl.querySelectorAll(".tile[data-id]")].find((el) => el.dataset.id === item.id);
           if (tile) {
-            await openStack(tile, item);
+            await openStack(tile, group);
             const grid = stackEl.querySelector(".stack-grid");
             if (grid) grid.scrollTop = scroll;
           }

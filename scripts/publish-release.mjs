@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { checkReleaseDocs } from "./release-docs.mjs";
+import { releaseVisibility } from "./release-visibility.mjs";
 
 checkReleaseDocs();
 execFileSync(process.execPath, ["scripts/check-publication.mjs"], { stdio: "inherit" });
@@ -40,11 +41,12 @@ if (JSON.parse(gh("release", "view", tag, "--json", "isDraft")).isDraft) throw n
 const api = (...args) => execFileSync("gh", ["api", ...args], { encoding: "utf8" }).trim();
 const latest = JSON.parse(api(`repos/${repo}/releases/latest`));
 if (latest.tag_name !== tag) throw new Error(`${tag} is not the latest public release.`);
-// Keep superseded installers privately for rollback, with only the verified
-// replacement publicly downloadable. Tags and repository history are retained.
-const superseded = api(`repos/${repo}/releases?per_page=100`, "--paginate", "--jq", `.[] | select(.draft == false and .tag_name != ${JSON.stringify(tag)}) | .id`).split(/\r?\n/).filter(Boolean);
-for (const id of superseded) {
-  if (!/^\d+$/.test(id)) throw new Error("Invalid release ID.");
-  api("--method", "PATCH", `repos/${repo}/releases/${id}`, "-F", "draft=true");
+// People can go back to the two versions before this one; older installers
+// become private drafts. Tags and repository history are retained.
+const releases = api(`repos/${repo}/releases?per_page=100`, "--paginate", "--jq", ".[] | {id, tag_name, draft, prerelease}")
+  .split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line));
+for (const { id, draft } of releaseVisibility(releases, tag)) {
+  api("--method", "PATCH", `repos/${repo}/releases/${id}`, "-F", `draft=${draft}`, ...(draft ? [] : ["-f", "make_latest=false"]));
 }
+if (JSON.parse(api(`repos/${repo}/releases/latest`)).tag_name !== tag) throw new Error(`${tag} is no longer the latest public release.`);
 console.log(`Published verified ${tag}.`);

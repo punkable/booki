@@ -104,12 +104,17 @@ pub struct MediaSnapshot {
     pub thumb: Option<String>,
     pub position_ms: Option<u64>,
     pub duration_ms: Option<u64>,
+    pub can_seek: bool,
     /// App that owns the session (AppUserModelID, lowercased), to match a pinned app.
     pub source: String,
 }
 
-pub fn media_now_playing() -> Option<MediaSnapshot> {
+pub fn media_now_playing(_want_cover: &dyn Fn(&str, &str) -> bool) -> Option<MediaSnapshot> {
     None
+}
+
+pub fn media_seek(_position_ms: u64) -> bool {
+    false
 }
 
 pub fn media_toggle() -> bool {

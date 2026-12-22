@@ -9,7 +9,6 @@
    ignore_cursor_events — same contract as the dock stage. */
 
 import { config as configApi, dock as dockApi, emitNoticeAction, emitNotchMenu, invoke, onAgentActivity, onConfigChanged, onFileDrop, onNotchNear, onNotchToast, onNotchToastOut, onScreen } from "./api.js";
-import { singleFlight } from "./dock/async-cache.js";
 import { icon } from "./icons.js";
 import { imageSrc } from "./image-src.js";
 import { observeSystem, recoveryInterval } from "./dock/system-observer.js";
@@ -21,6 +20,7 @@ import { t, setLang, ensureLang, curLang } from "./i18n.js";
 
 import { overMaximized, resolveNotchMode } from "./notch-mode.js";
 import { edgeSpot, nearestEdge } from "./notch-drag.js";
+import { batteryState, dndState, mediaPosition, mediaState, volumeState } from "./live-state.js";
 import { availW, availH, rectFromElement, hitSignature } from "./dock/geometry.js";
 import { reduceMotion } from "./dock/motion.js";
 import { clockParts, MEDIA_SVG } from "./dock/widget-view.js";
@@ -88,9 +88,7 @@ async function applyLook() {
     canPeek = canLive && !hoverTrigger;
     document.body.classList.toggle("peekable", canLive);
     if (!canPeek) closeCard();
-    pollMedia();
-    pollBattery();
-    readVolume();
+    followMedia();
     paintActivity();
     applyMaterial(look);
     paintScene();
@@ -320,7 +318,7 @@ async function pollForeground() {
     place = "desk";
     codeForeground = false;
   }
-  if (!canLive && place === "video" && !mediaTimer) pollMedia();
+  if (!canLive) followMedia();
   paintScene();
 }
 pollForeground();
@@ -381,10 +379,8 @@ const cBar = document.getElementById("nc-bar");
 /** A thin bar under the text: time left, battery or volume level (0..1); null hides it. */
 /** How far the track is, from the last reading plus the time since. */
 function mediaProgress(now = Date.now()) {
-  const duration = Number(media?.duration_ms);
-  if (!duration || media.position_ms == null) return null;
-  const position = Number(media.position_ms) + (media.playing ? now - (media.fetchedAt || now) : 0);
-  return Math.min(1, position / duration);
+  const position = mediaPosition(media, now);
+  return position == null ? null : position / Number(media.duration_ms);
 }
 
 function cardBar(fraction, tone = "") {
@@ -628,34 +624,18 @@ function paintActivity() {
   paintCard();
 }
 
-const pollBattery = singleFlight(async () => {
-  clearTimeout(batteryTimer);
-  if (!canLive || !inTauri) return;
+batteryState.subscribe((now) => {
   const before = battery;
-  try {
-    const [level, charging] = await invoke("battery_status");
-    battery = level >= 0 ? { level, charging: !!charging } : null;
-  } catch (_) {
-    batteryTimer = setTimeout(pollBattery, 60000);
-    return;
-  }
+  battery = now;
   // Plugging the charger in gets a short confirmation, like a phone's.
   if (before && !before.charging && battery?.charging) chargeFlash = { level: battery.level, until: Date.now() + CHARGE_FLASH_MS };
   paintActivity();
-  // A desktop has no battery: stop asking.
-  if (battery) batteryTimer = setTimeout(pollBattery, 60000);
 });
-let batteryTimer = null;
 
-// Windows "Do not disturb": a subtle moon on the tab, read every ten seconds.
+// Windows "Do not disturb": a subtle moon on the tab.
 const dndEl = document.getElementById("notch-dnd");
 if (dndEl) dndEl.innerHTML = icon("moon");
-async function pollDndState() {
-  let on = false;
-  try { on = (await invoke("dnd_state")) === true; } catch (_) { on = false; }
-  document.body.classList.toggle("dnd", on);
-}
-if (inTauri) { pollDndState(); setInterval(() => { if (!document.hidden) pollDndState(); }, 10000); }
+dndState.subscribe((on) => document.body.classList.toggle("dnd", on === true));
 
 let lastTrack = "";
 function paintMedia() {
@@ -774,23 +754,11 @@ function agentElapsed(since, now = Date.now()) {
 }
 
 
-// Media is polled only while it can be shown, and slower when nothing plays:
-// the WinRT session query is cheap but not free.
-const pollMedia = singleFlight(async () => {
+// A paused song stays in the card for a minute, then the notch lets it go.
+function followMedia(now = mediaState.value) {
   clearTimeout(mediaTimer);
-  mediaTimer = null;
-  if ((!canLive && place !== "video") || !inTauri) {
-    media = null;
-    paintScene();
-    paintMedia();
-    return;
-  }
-  try {
-    media = await invoke("media_info");
-    if (media) media.fetchedAt = Date.now();
-  } catch (_) {
-    media = null;
-  }
+  if (now === undefined) return;
+  media = canLive || place === "video" ? now : null;
   if (media?.playing || !mediaSeenAt) mediaSeenAt = Date.now();
   if (!hasRecentMedia() && cardOpen && !currentActivity()) closeCard();
   const key = media?.playing ? `${media.title || ""}\u0000${media.artist || ""}` : "";
@@ -798,26 +766,24 @@ const pollMedia = singleFlight(async () => {
   mediaKey = key;
   paintScene();
   paintMedia();
-  mediaTimer = setTimeout(pollMedia, recoveryInterval(nativeSupport, "media", media && media.playing ? 2500 : 6000));
-});
+  const left = PAUSED_MEDIA_MS - (Date.now() - mediaSeenAt);
+  if (media && !media.playing && left > 0) mediaTimer = setTimeout(() => followMedia(), left + 50);
+}
+mediaState.subscribe(followMedia);
 
 // A volume change (keys, mixer or the dock's wheel) flashes the level on the
 // tab while the dock is tucked away. The first reading only sets a baseline.
 let lastVolume = null;
-const readVolume = singleFlight(async () => {
-  if (!canLive || !inTauri) return;
-  let info = null;
-  try { info = await invoke("volume_info"); } catch (_) {}
-  if (!Array.isArray(info)) return;
-  const [level, muted] = info;
-  const changed = lastVolume && (lastVolume.level !== level || lastVolume.muted !== muted);
-  lastVolume = { level, muted };
-  if (!changed) return;
-  volumeFlash = { level, muted, until: Date.now() + VOLUME_FLASH_MS };
+volumeState.subscribe((now) => {
+  if (!now) return;
+  const changed = lastVolume && (lastVolume.level !== now.level || lastVolume.muted !== now.muted);
+  lastVolume = now;
+  if (!changed || !canLive) return;
+  volumeFlash = { ...now, until: Date.now() + VOLUME_FLASH_MS };
   paintActivity();
 });
 
-observeSystem(dockApi, { foreground: pollForeground, media: () => { if (canLive || place === "video") pollMedia(); }, volume: readVolume, power: () => pollBattery() }, (support) => { nativeSupport = support; });
+observeSystem(dockApi, { foreground: pollForeground }, (support) => { nativeSupport = support; });
 
 // Hit rects must follow the morph while its width/height transition runs.
 function followMorph(ms = 520) { // --dur-spring
@@ -909,7 +875,7 @@ cPlay.addEventListener("click", async (e) => {
     if (media) media.playing = !media.playing;
     paintMedia();
   } catch (_) { /* the session is gone; the poll below tells the truth */ }
-  setTimeout(pollMedia, 400);
+  setTimeout(() => mediaState.refresh().catch(() => {}), 400);
 });
 
 pill.addEventListener("keydown", (e) => {

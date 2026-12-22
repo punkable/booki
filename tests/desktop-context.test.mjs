@@ -119,6 +119,8 @@ test("critical power uses a dedicated reading and ignores charging or stale resu
   const counts = await page.evaluate(async () => {
     const send = payload => window.__listeners["booki://fullscreen"].forEach(fn => fn({payload}));
     const results = [];
+    // The dock reads the level once as it starts.
+    window.readings.shift()([50, false]);
     for (const [value, stale] of [[[8, false], true], [[7, true], false], [[11, false], false], [[10, false], false]]) {
       send(true);
       if (stale) send(false);

@@ -1186,7 +1186,7 @@ body.notch-body.peekable.card .notch-pill::after { opacity: 0; }
   border-radius: var(--tile-r);
   /* Scale from the rail (macOS Dock), not geometric center. */
   transform-origin: bottom center;
-  transition: transform var(--dur-3) var(--mag-ease, cubic-bezier(0.34, 1.5, 0.5, 1)),
+  transition: transform var(--dur-3) cubic-bezier(0.16, 1, 0.3, 1),
     background var(--dur-1) ease,
     border-radius var(--dur-3) var(--ease);
 }

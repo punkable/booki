@@ -18,6 +18,45 @@ pub(crate) struct NativeText {
     pub(crate) settings_title: &'static str,
 }
 
+/// What the notification at the end of a focus block says.
+pub(crate) struct FocusText {
+    pub(crate) finished: &'static str,
+    /// `{task}` is the next unfinished task.
+    pub(crate) next_task: &'static str,
+    pub(crate) take_break: &'static str,
+}
+
+pub(crate) fn focus(language: &str) -> FocusText {
+    let (finished, next_task, take_break) = match language {
+        "es" => (
+            "Tiempo cumplido",
+            "Siguiente: {task}",
+            "Buen momento para una pausa",
+        ),
+        "pt" => (
+            "Tempo concluído",
+            "Próxima: {task}",
+            "Bom momento para uma pausa",
+        ),
+        "fr" => (
+            "Temps écoulé",
+            "Ensuite : {task}",
+            "Bon moment pour une pause",
+        ),
+        "de" => (
+            "Zeit abgelaufen",
+            "Als Nächstes: {task}",
+            "Guter Moment für eine Pause",
+        ),
+        _ => ("Time is up", "Next: {task}", "A good moment for a break"),
+    };
+    FocusText {
+        finished,
+        next_task,
+        take_break,
+    }
+}
+
 /// A supported language code, or None.
 pub(crate) fn supported(code: &str) -> Option<&'static str> {
     let base = code.trim().to_ascii_lowercase();

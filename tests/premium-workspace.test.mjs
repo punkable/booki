@@ -72,10 +72,10 @@ test('failed profile save keeps the name and explains the failure for retry', as
   await page.getByRole('navigation').getByRole('button', { name: 'System', exact: true }).click();
   await page.getByRole('heading', { name: /^Dock profiles/ }).waitFor();
   await page.getByPlaceholder('Name (e.g. Work)').fill('Work');
-  await page.getByRole('button', { name: 'Save current', exact: true }).click();
+  await page.getByRole('button', { name: 'Create profile', exact: true }).click();
   await page.getByRole('alert').waitFor();
   assert.equal(await page.getByPlaceholder('Name (e.g. Work)').inputValue(), 'Work');
-  assert.equal(await page.getByRole('button', { name: 'Save current', exact: true }).isEnabled(), true);
+  assert.equal(await page.getByRole('button', { name: 'Create profile', exact: true }).isEnabled(), true);
   assert.deepEqual(errors, []); await page.close();
 });
 async function mockUpdate(page, managed) {

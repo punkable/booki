@@ -70,6 +70,36 @@ export function placePin(items, pin, { beforeId, groupId } = {}) {
   return normalizeGroups(next);
 }
 
+const pathId = (path) => String(path || "").replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
+
+/** The pin that already opens `path`, on the bar or inside a group.
+ * `identities` maps a path to the app behind it, so a shortcut and its .exe
+ * count as the same app. A pin with its own arguments is a different thing. */
+export function findSamePin(items, path, identities = {}) {
+  const id = (value) => identities[value] || pathId(value);
+  const wanted = id(path);
+  const look = (rows) => {
+    for (const item of rows || []) {
+      if (["app", "folder"].includes(item.kind) && item.path && !item.args?.length && id(item.path) === wanted) return item;
+      const child = look(item.children);
+      if (child) return child;
+    }
+    return null;
+  };
+  return look(items);
+}
+
+/** Put `pins` at `index` on the bar, taking out any that were already
+ * somewhere else, so a drop moves instead of duplicating. */
+export function insertPins(items, pins, index) {
+  const moving = new Set(pins.map((pin) => pin.id));
+  const before = index == null ? items.length : Math.max(0, Math.min(index, items.length));
+  const at = before - items.slice(0, before).filter((item) => moving.has(item.id)).length;
+  const rest = items.filter((item) => !moving.has(item.id))
+    .map((item) => item.kind === "group" ? { ...item, children: (item.children || []).filter((child) => !moving.has(child.id)) } : item);
+  return [...rest.slice(0, at), ...pins, ...rest.slice(at)];
+}
+
 export function settingsPin() {
   return { id: crypto.randomUUID(), kind: 'action', action: 'settings', name: 'Booki', path: '', args: [] };
 }
