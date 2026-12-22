@@ -99,7 +99,7 @@ test("an app can be placed between a group's members", () => {
 });
 
 test("the Settings window lets HTML drag and drop reach the page on Windows", () => {
-  const source = readFileSync(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../src-tauri/src/settings_window.rs", import.meta.url), "utf8");
   const builder = source.slice(source.indexOf('WebviewWindowBuilder::new(app, "settings"'));
   assert.match(builder.slice(0, builder.indexOf(".build()")), /\.disable_drag_drop_handler\(\)/);
 });
