@@ -1,8 +1,7 @@
 //! Documented backdrop capabilities and live accessibility preferences.
 use serde::Serialize;
 use std::ffi::c_void;
-use windows::core::w;
-use windows::core::BOOL;
+use windows::core::{w, BOOL};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{
     DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMSBT_MAINWINDOW, DWMSBT_NONE,

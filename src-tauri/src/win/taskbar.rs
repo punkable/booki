@@ -1,25 +1,15 @@
 //! Where the taskbar is and what it leaves free, and the pointer near an edge.
 use super::*;
 use std::ffi::c_void;
-use windows::core::BOOL;
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::Foundation::LPARAM;
-use windows::Win32::Foundation::POINT;
-use windows::Win32::Foundation::RECT;
-use windows::Win32::Foundation::TRUE;
-use windows::Win32::Graphics::Gdi::GetMonitorInfoW;
-use windows::Win32::Graphics::Gdi::MonitorFromPoint;
-use windows::Win32::Graphics::Gdi::MonitorFromWindow;
-use windows::Win32::Graphics::Gdi::HMONITOR;
-use windows::Win32::Graphics::Gdi::MONITORINFO;
-use windows::Win32::Graphics::Gdi::MONITOR_DEFAULTTONEAREST;
-use windows::Win32::Graphics::Gdi::MONITOR_DEFAULTTONULL;
-use windows::Win32::UI::WindowsAndMessaging::EnumWindows;
-use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
-use windows::Win32::UI::WindowsAndMessaging::GetClassNameW;
-use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
-use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+use windows::core::{BOOL, PCWSTR};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, TRUE};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, HMONITOR, MONITORINFO,
+    MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, FindWindowW, GetClassNameW, GetWindowRect, IsWindowVisible,
+};
 
 /// Minimum visible tray thickness (px) before we treat an auto-hide taskbar as
 /// "shown". Windows keeps a ~1–2 px peek when the bar is hidden; anything larger

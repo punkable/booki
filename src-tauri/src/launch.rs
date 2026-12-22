@@ -107,15 +107,6 @@ pub(crate) async fn launch_app(
     .await?
 }
 
-/// Return the app's icon as a base64 PNG data URI (Windows only; None elsewhere).
-#[tauri::command]
-pub(crate) async fn app_icon(path: String) -> Option<String> {
-    tauri::async_runtime::spawn_blocking(move || win::app_icon_data_uri(&path))
-        .await
-        .ok()
-        .flatten()
-}
-
 #[tauri::command]
 pub(crate) async fn app_identities(
     paths: Vec<String>,

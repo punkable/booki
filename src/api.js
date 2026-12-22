@@ -1,7 +1,6 @@
 /* Thin wrapper over the Tauri bridge with browser fallbacks, so the UI can be
    previewed with `vite` in a normal browser during development. */
 
-import PLUGINS from "./plugin-catalog.json";
 import { createAsyncCache } from "./dock/async-cache.js";
 import { version as appVersion } from "../package.json";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";

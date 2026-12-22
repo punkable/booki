@@ -9,15 +9,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fmtRate,
-  fmtUptime,
   dockPreviewSnippet,
   marqueeDuration,
   volumeStep,
   clockParts,
   RING_C,
-  sparkPaths,
-  SPARK_W,
-  SPARK_H,
 } from "../src/dock/widget-view.js";
 
 test("network rate switches unit at a megabyte", () => {
@@ -26,14 +22,6 @@ test("network rate switches unit at a megabyte", () => {
   assert.equal(fmtRate(1023), "1023 KB/s");
   assert.equal(fmtRate(1024), "1.0 MB/s");
   assert.equal(fmtRate(5120), "5.0 MB/s");
-});
-
-test("uptime shows the two largest units that matter", () => {
-  assert.equal(fmtUptime(0), "0m");
-  assert.equal(fmtUptime(59), "0m"); // under a minute is still "0m", not blank
-  assert.equal(fmtUptime(3600), "1h 0m");
-  assert.equal(fmtUptime(7260), "2h 1m");
-  assert.equal(fmtUptime(90000), "1d 1h");
 });
 
 test("preview snippet collapses whitespace and fits the budget", () => {
@@ -96,19 +84,4 @@ test("the ring's circumference matches its radius", () => {
   // The gauge is drawn by offsetting a dash the length of the whole circle;
   // if these drift apart the ring reads full when it should read empty.
   assert.ok(Math.abs(RING_C - 2 * Math.PI * 15.5) < 1e-9);
-});
-
-test("sparkline stays inside its box and leaves headroom over the peak", () => {
-  const { line, fill } = sparkPaths([0, 5, 10, 5, 0]);
-  const ys = [...line.matchAll(/[ML][\d.]+ ([\d.]+)/g)].map((m) => Number(m[1]));
-  assert.equal(ys.length, 5);
-  for (const y of ys) assert.ok(y >= 0 && y <= SPARK_H, `y=${y} out of box`);
-  // The peak is not glued to the top edge: a steady rate reads as a line.
-  assert.ok(Math.min(...ys) > SPARK_H * 0.3);
-  assert.ok(fill.endsWith(`L${SPARK_W} ${SPARK_H} L0 ${SPARK_H} Z`));
-});
-
-test("sparkline with no history draws a flat baseline", () => {
-  const { line } = sparkPaths([]);
-  assert.match(line, /^M0\.0 \d+\.\d L\d+\.\d \d+\.\d$/);
 });

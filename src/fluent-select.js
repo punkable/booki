@@ -91,33 +91,6 @@ function openFor(select) {
   } };
 }
 
-/** Give `select` the WinUI drop-down. Returns a function that removes it. */
-export function attachFluentSelect(select) {
-  if (!select || select.dataset.fluent) return () => {};
-  select.dataset.fluent = "1";
-  const onDown = (event) => {
-    if (event.button !== 0 || select.disabled) return;
-    event.preventDefault();
-    select.focus({ preventScroll: true });
-    openFor(select);
-  };
-  const onKey = (event) => {
-    if (select.disabled) return;
-    if (event.key === "Enter" || event.key === " " || event.key === "F4" || (event.altKey && event.key === "ArrowDown")) {
-      event.preventDefault();
-      openFor(select);
-    }
-  };
-  select.addEventListener("mousedown", onDown);
-  select.addEventListener("keydown", onKey);
-  return () => {
-    delete select.dataset.fluent;
-    select.removeEventListener("mousedown", onDown);
-    select.removeEventListener("keydown", onKey);
-    if (openPop?.select === select) closePop(false);
-  };
-}
-
 /** Every <select> in this window, present and future, opens the WinUI
  *  drop-down: one capturing listener, nothing to wire per control. */
 export function enableFluentSelects(root = document) {

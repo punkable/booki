@@ -2,53 +2,32 @@
 use super::*;
 use base64::Engine;
 use std::ffi::c_void;
-use windows::core::Interface;
-use windows::core::PCWSTR;
-use windows::Win32::Graphics::Gdi::CreateCompatibleDC;
-use windows::Win32::Graphics::Gdi::DeleteDC;
-use windows::Win32::Graphics::Gdi::DeleteObject;
-use windows::Win32::Graphics::Gdi::GetDIBits;
-use windows::Win32::Graphics::Gdi::GetObjectW;
-use windows::Win32::Graphics::Gdi::BITMAP;
-use windows::Win32::Graphics::Gdi::BITMAPINFO;
-use windows::Win32::Graphics::Gdi::BITMAPINFOHEADER;
-use windows::Win32::Graphics::Gdi::BI_RGB;
-use windows::Win32::Graphics::Gdi::DIB_RGB_COLORS;
-use windows::Win32::Graphics::Gdi::HBITMAP;
-use windows::Win32::Graphics::Gdi::HDC;
-use windows::Win32::Graphics::Gdi::HGDIOBJ;
-use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
-use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
-use windows::Win32::System::Com::CoCreateInstance;
-use windows::Win32::System::Com::CoInitializeEx;
-use windows::Win32::System::Com::IPersistFile;
-use windows::Win32::System::Com::CLSCTX_INPROC_SERVER;
-use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
-use windows::Win32::System::Com::STGM_READ;
-use windows::Win32::UI::Shell::IShellLinkW;
-use windows::Win32::UI::Shell::SHGetFileInfoW;
-use windows::Win32::UI::Shell::ShellLink;
-use windows::Win32::UI::Shell::SHFILEINFOW;
-use windows::Win32::UI::Shell::SHGFI_ICON;
-use windows::Win32::UI::Shell::SHGFI_LARGEICON;
-use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
-use windows::Win32::UI::WindowsAndMessaging::GetIconInfo;
-use windows::Win32::UI::WindowsAndMessaging::HICON;
-use windows::Win32::UI::WindowsAndMessaging::ICONINFO;
+use windows::core::{Interface, PCWSTR};
+use windows::Win32::Graphics::Gdi::{
+    CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
+};
+use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, WIN32_FIND_DATAW};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+    STGM_READ,
+};
+use windows::Win32::UI::Shell::{
+    IShellLinkW, SHGetFileInfoW, ShellLink, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
+};
+use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
-/// Extract the large icon for a file/exe and return it as a base64 PNG data URI.
-pub(crate) fn app_icon_data_uri(path: &str) -> Option<String> {
+/// The large icon of a program, shortcut or Store app, as PNG.
+pub(crate) fn app_icon_png(path: &str) -> Option<Vec<u8>> {
     let shell_path = path.replace('/', "\\");
-    let png = if shell_path
+    if shell_path
         .to_ascii_lowercase()
         .starts_with("shell:appsfolder\\")
     {
         unsafe { shell_image_png(&shell_path, 64, windows::Win32::UI::Shell::SIIGBF_ICONONLY) }
     } else {
         unsafe { extract_icon_png(path) }
-    }?;
-    let b64 = base64::engine::general_purpose::STANDARD.encode(png);
-    Some(format!("data:image/png;base64,{b64}"))
+    }
 }
 
 /// Resolve a .lnk shortcut to its target path (so we can read the target's icon

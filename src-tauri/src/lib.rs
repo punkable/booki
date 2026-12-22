@@ -31,6 +31,7 @@ mod file_tray;
 mod files;
 mod focus;
 mod hotkeys;
+mod icon_cache;
 mod keeper;
 mod launch;
 mod look;
@@ -468,7 +469,7 @@ pub fn run() {
             save_config,
             launch_app,
             relocate_shortcut,
-            app_icon,
+            icon_cache::app_icon,
             app_identities,
             list_windows,
             agent_windows,
@@ -635,6 +636,7 @@ pub fn run() {
                 let _ = handle_pin_argv(app.handle(), &argv);
             }
             startup::repair_autostart();
+            std::thread::spawn(icon_cache::tidy);
             // System tray, in the configured language. The dock corrects it
             // through sync_native_language once it has resolved "system".
             native_text::set_current(native_text::resolve(&config::load().language));

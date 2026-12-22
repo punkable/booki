@@ -9,7 +9,7 @@
 
 use super::WindowInfo;
 
-pub fn app_icon_data_uri(_path: &str) -> Option<String> {
+pub fn app_icon_png(_path: &str) -> Option<Vec<u8>> {
     None
 }
 

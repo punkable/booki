@@ -1,8 +1,7 @@
 //! Pictures in the clipboard history. The list keeps only a name and a size
 //! for each; the pictures live here, as PNG, and on disk only when the person
 //! has the history kept between restarts, protected like the texts.
-use crate::{clipboard_storage, config, snapshot, win};
-use base64::Engine;
+use crate::{clipboard_storage, config, snapshot, util, win};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
@@ -167,8 +166,7 @@ pub(crate) fn thumbnail(id: &str) -> Option<String> {
     } else {
         png.to_vec()
     };
-    let text = base64::engine::general_purpose::STANDARD.encode(small);
-    Some(format!("data:image/png;base64,{text}"))
+    Some(util::png_data_uri(&small))
 }
 
 /// A 32-bit bottom-up bitmap for apps that do not read PNG.

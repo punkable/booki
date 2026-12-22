@@ -1,16 +1,12 @@
 //! Installed apps: what a shortcut points at, and what a program is called.
 use super::*;
-use windows::core::Interface;
-use windows::core::PCWSTR;
+use windows::core::{Interface, PCWSTR};
 use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
-use windows::Win32::System::Com::CoCreateInstance;
-use windows::Win32::System::Com::CoInitializeEx;
-use windows::Win32::System::Com::IPersistFile;
-use windows::Win32::System::Com::CLSCTX_INPROC_SERVER;
-use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
-use windows::Win32::System::Com::STGM_READ;
-use windows::Win32::UI::Shell::IShellLinkW;
-use windows::Win32::UI::Shell::ShellLink;
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
+    STGM_READ,
+};
+use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 
 /// Resolve a .lnk shortcut to its target path (public wrapper — used to map
 /// Recent-folder entries and pinned shortcuts to their real files).

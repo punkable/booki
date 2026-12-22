@@ -1,14 +1,10 @@
 //! The volume, of the PC and of each app.
 use super::*;
-use windows::Win32::Media::Audio::eConsole;
-use windows::Win32::Media::Audio::eRender;
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
-use windows::Win32::Media::Audio::IMMDeviceEnumerator;
-use windows::Win32::Media::Audio::MMDeviceEnumerator;
-use windows::Win32::System::Com::CoCreateInstance;
-use windows::Win32::System::Com::CoInitializeEx;
-use windows::Win32::System::Com::CLSCTX_ALL;
-use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
+use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED,
+};
 
 pub(crate) struct AudioRuntime(bool);
 

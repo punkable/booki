@@ -33,15 +33,6 @@ export const MEDIA_SVG = {
 export const fmtRate = (kbps) =>
   kbps >= 1024 ? `${(kbps / 1024).toFixed(1)} MB/s` : `${kbps} KB/s`;
 
-export function fmtUptime(s) {
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
-}
-
 /** Trim a clipboard/note preview to one tidy line. */
 export function dockPreviewSnippet(text, max = 180) {
   const s = String(text || "").replace(/\s+/g, " ").trim();
@@ -152,24 +143,6 @@ export function setSystem(el, stats, labels) {
   const summary = titles.join(" · ");
   el.querySelector(".w-label").textContent = summary;
   el.title = summary;
-}
-
-export const SPARK_W = 100;
-export const SPARK_H = 28;
-
-/**
- * Line and area paths for a sparkline of `values` (oldest first), scaled to
- * the largest value so the shape reads at any throughput. Flat zero when
- * there is nothing to show.
- */
-export function sparkPaths(values, w = SPARK_W, h = SPARK_H) {
-  const pts = values.length > 1 ? values : [0, 0];
-  // Headroom above the peak keeps a steady rate a line, not a solid block.
-  const max = Math.max(1, ...pts) * 1.6;
-  const step = w / (pts.length - 1);
-  const xy = pts.map((v, i) => [i * step, h - 1 - (Math.max(0, v) / max) * (h - 3)]);
-  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  return { line, fill: `${line} L${w} ${h} L0 ${h} Z` };
 }
 
 // ── painting ──────────────────────────────────────────────────────────────

@@ -78,7 +78,7 @@ pub fn agent_windows() -> Vec<(&'static str, isize)> {
 #[cfg(not(windows))]
 #[allow(unused_imports)]
 pub use stub::{
-    app_icon_data_uri, app_identity, assoc_executable, bluetooth_radio, clipboard_get_image,
+    app_icon_png, app_identity, assoc_executable, bluetooth_radio, clipboard_get_image,
     clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects, cursor_near_window,
     desktop_foreground, empty_trash, file_thumbnail, focus_window, foreground_exe,
     foreground_is_capture, foreground_maximized_on, foreground_occludes, foreground_place,

@@ -11,8 +11,7 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Sessions,
 };
-use windows::Win32::Foundation::HWND;
-use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Foundation::{HWND, PROPERTYKEY};
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
