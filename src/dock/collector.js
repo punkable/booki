@@ -2,7 +2,7 @@
    download slot; progress and completion actions stay scoped to each job. */
 import { dock as api, onDownloadEvent } from "../api.js";
 import { t } from "../i18n.js";
-import { eachWidget } from "./live-widgets.js";
+import { eachWidget } from "./cards/registry.js";
 import { setMetric, setText } from "./widget-view.js";
 import { setTileLabel } from "./tooltip.js";
 import { createDownloadQueue } from "./download-queue.js";

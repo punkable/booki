@@ -43,6 +43,7 @@ mod notch_window;
 mod note_commands;
 mod note_journal;
 mod notifications;
+mod on_screen;
 mod plugin_tools;
 mod plugins;
 mod profile_store;
@@ -581,6 +582,7 @@ pub fn run() {
             capture_use::capture_use,
             file_search::search_files,
             quick_actions::quick_action,
+            on_screen::follow_readings,
             file_tray::tray_files,
             file_tray::tray_add,
             file_tray::tray_remove,
@@ -631,7 +633,7 @@ pub fn run() {
             }
             #[cfg(windows)]
             signals::start(app.handle());
-            clip_load_from_disk();
+            clipboard::start(app.handle());
             // Cold start from the Explorer context menu ("Add to Booki" while
             // Booki wasn't running): apply the pin args of THIS process before
             // the dock loads, so the item is already on the bar at first paint.
@@ -655,6 +657,7 @@ pub fn run() {
             capture_use::start(app.handle());
             auto_profile::start(app.handle());
             running::start(app.handle());
+            on_screen::start(app.handle());
 
             startup::place_windows(app.handle());
             Ok(())

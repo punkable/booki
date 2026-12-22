@@ -1,8 +1,7 @@
 //! Wi-Fi and Bluetooth state for the dock's Wi-Fi and Bluetooth widgets.
 //!
-//! Wi-Fi comes from `netsh wlan`, which ships with Windows and needs no
-//! location or network permission beyond what Windows already grants a
-//! signed-in user. Bluetooth is the radio from Windows.Devices.Radios. Booki
+//! The connection comes from Windows' WLAN service (win/wifi.rs); the networks
+//! around are listed with `netsh wlan`, only when the person asks for them. Bluetooth is the radio from Windows.Devices.Radios. Booki
 //! only reads names and signal levels and toggles the radio when asked; it
 //! never connects to a network or pairs a device itself.
 
@@ -15,13 +14,19 @@ pub(crate) struct WifiNetwork {
     pub signal: u8,
 }
 
-#[derive(Serialize, Default, Debug, PartialEq)]
+#[derive(Serialize, Default, Clone, Debug, PartialEq)]
 pub(crate) struct WifiStatus {
     /// False when the PC has no Wi-Fi adapter.
     pub adapter: bool,
     pub connected: bool,
     pub ssid: String,
     pub signal: u8,
+}
+
+/// Wrapped, so "no Bluetooth" is a value and not an empty message.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub(crate) struct Radio {
+    pub on: Option<bool>,
 }
 
 /// The value after the first `:` of a `netsh` line ("    SSID   : Home").
@@ -33,26 +38,6 @@ fn value(line: &str) -> Option<&str> {
 #[cfg_attr(not(windows), allow(dead_code))] // read by the Windows commands
 fn percent(text: &str) -> Option<u8> {
     text.trim().strip_suffix('%')?.trim().parse().ok()
-}
-
-/// Parse `netsh wlan show interfaces`. Labels are localized except "SSID",
-/// "BSSID" and the "%" of the signal, so only those are relied on.
-#[cfg_attr(not(windows), allow(dead_code))] // read by the Windows commands
-pub(crate) fn parse_interfaces(text: &str) -> WifiStatus {
-    let mut status = WifiStatus::default();
-    for line in text.lines() {
-        let key = line.split(':').next().unwrap_or("").trim();
-        if key.eq_ignore_ascii_case("SSID") {
-            status.adapter = true;
-            status.ssid = value(line).unwrap_or("").to_string();
-        } else if let Some(p) = value(line).and_then(percent) {
-            status.signal = p;
-        } else if key.eq_ignore_ascii_case("BSSID") || key.contains("GUID") {
-            status.adapter = true;
-        }
-    }
-    status.connected = !status.ssid.is_empty();
-    status
 }
 
 /// Parse `netsh wlan show networks mode=bssid`: "SSID 1 : name" starts a
@@ -92,20 +77,9 @@ fn netsh(args: &[&str]) -> Option<String> {
 
 #[tauri::command]
 pub(crate) async fn wifi_status() -> WifiStatus {
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(|| {
-            netsh(&["wlan", "show", "interfaces"])
-                .map(|t| parse_interfaces(&t))
-                .unwrap_or_default()
-        })
+    crate::util::blocking(crate::win::wifi_status)
         .await
         .unwrap_or_default()
-    }
-    #[cfg(not(windows))]
-    {
-        WifiStatus::default()
-    }
 }
 
 #[tauri::command]
@@ -162,25 +136,6 @@ pub(crate) async fn bluetooth_set(on: bool) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn reads_a_connected_interface_in_any_language() {
-        let text = "\n    Nombre                 : Wi-Fi\n    GUID                   : 1234\n    Estado                 : conectado\n    SSID                   : Casa Mariano\n    BSSID                  : aa:bb:cc:dd:ee:ff\n    Señal                  : 86%\n";
-        let s = parse_interfaces(text);
-        assert!(s.adapter && s.connected);
-        assert_eq!(s.ssid, "Casa Mariano");
-        assert_eq!(s.signal, 86);
-    }
-
-    #[test]
-    fn a_disconnected_adapter_has_no_ssid() {
-        let s = parse_interfaces("    Name : Wi-Fi\n    GUID : 1\n    State : disconnected\n");
-        assert!(s.adapter && !s.connected);
-        assert_eq!(
-            parse_interfaces("There is no wireless interface on the system."),
-            WifiStatus::default()
-        );
-    }
 
     #[test]
     fn lists_networks_strongest_first_once_each() {

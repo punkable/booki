@@ -11,13 +11,16 @@ import { S } from "./state.js";
 import { persist } from "./config-sync.js";
 import { addWidget } from "./pin-ops.js";
 import { buildCollectorPanel } from "./collector-panel.js";
-import { batteryState, mediaState, volumeState } from "../live-state.js";
+import { batteryState, bluetoothState, mediaState, statsState, volumeState, wifiState } from "../live-state.js";
+import { interest } from "./interest.js";
 import { clockTime } from "../clock-time.js";
 import { history, traceSvg } from "./trace.js";
 import { imageSrc } from "../image-src.js";
 import { seekBar } from "../seek-bar.js";
-import { deviceReading, aiReading, statsReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
-import { refreshUpdates, refreshDevices, paintLighting, refreshConnectivity } from "./live-widgets.js";
+import { deviceReading, aiReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
+import { refreshUpdates } from "./live-widgets.js";
+import { pollDevices as refreshDevices } from "./cards/devices.js";
+import { paintLighting } from "./cards/small.js";
 import { mountSessions } from "./sessions.js";
 import { notify } from "./notices.js";
 import { mediaSourcePin, openMediaSource } from "./app-widgets.js";
@@ -325,7 +328,10 @@ export function buildSystemPanel(item, { close }) {
   }
   if (item.widget === "system") {
     const native = section(t("w.system"));
-    live(native, statsReading, 2500, (stats) => {
+    const looking = interest();
+    looking.want(["stats"]);
+    unsubscribe.push(looking.release);
+    live(native, { subscribe: statsState.subscribe, get last() { return statsState.value; }, fresh: statsState.refresh }, 0, (stats) => {
       if (!stats) { native.append(text("p", t("plugins.noData"))); return; }
       const values = { cpu: stats.cpu, ram: stats.mem, disk: stats.disk };
       const traces = { cpu: () => traceSvg(history((s) => s.cpu), 100), ram: () => traceSvg(history((s) => s.mem), 100), net: () => traceSvg(history((s) => (s.net_down_kbps || 0) + (s.net_up_kbps || 0))) };
@@ -335,10 +341,6 @@ export function buildSystemPanel(item, { close }) {
         ? { name: metricLabel(metric, t), glyph: glyphs.net, value: `↓ ${fmtRate(stats.net_down_kbps || 0)} · ↑ ${fmtRate(stats.net_up_kbps || 0)}`, trace: traces.net(), bars: [] }
         : { name: metricLabel(metric, t), glyph: glyphs[metric], value: `${Math.round(values[metric] || 0)}%`, tone: usageTone(values[metric] || 0), trace: traces[metric]?.(), bars: traces[metric] ? [] : [{ label: "", percent: values[metric] || 0, tone: usageTone(values[metric] || 0) }] }));
     });
-  }
-  if (["system", "battery"].includes(item.widget)) {
-    const timer = setInterval(() => { if (!disposed && !document.hidden) statsReading.fresh(2000).catch(() => {}); }, 5000);
-    unsubscribe.push(() => clearInterval(timer));
   }
   if (item.widget === "collector") {
     buildCollectorPanel(item, { box: section(t("w.collector")), button, installButton, isDisposed: () => disposed, onDispose: (off) => unsubscribe.push(off) });
@@ -456,7 +458,7 @@ export function buildSystemPanel(item, { close }) {
   }
   if (item.widget === "wifi") {
     const now = section(t("w.wifi"));
-    load(now, api.wifiStatus, (w) => {
+    load(now, wifiState.refresh, (w) => {
       const line = !w?.adapter ? t("conn.noAdapter") : w.connected ? `${w.ssid} · ${w.signal}%` : t("conn.offline");
       now.append(text("p", line, "conn-current"));
     });
@@ -489,12 +491,12 @@ export function buildSystemPanel(item, { close }) {
         const now = await api.bluetoothSet(input.checked).catch(() => null);
         if (disposed) return;
         input.disabled = false; input.checked = now === true;
-        refreshConnectivity();
+        bluetoothState.refresh().catch(() => {});
       });
       row.append(text("span", t("w.bluetooth")), input);
       box.prepend(row);
     };
-    load(box, api.bluetoothState, paint);
+    load(box, bluetoothState.refresh, paint);
     button(box, t("conn.btSettings"), () => api.launch("ms-settings:bluetooth", []));
     button(box, t("conn.btAdd"), () => api.launch("ms-settings:connecteddevices", []));
   }

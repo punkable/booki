@@ -7,7 +7,11 @@ pub(crate) static SYS: Mutex<Option<sysinfo::System>> = Mutex::new(None);
 
 pub(crate) static NETS: Mutex<Option<(sysinfo::Networks, std::time::Instant)>> = Mutex::new(None);
 
-pub(crate) static DISKS: Mutex<Option<sysinfo::Disks>> = Mutex::new(None);
+/// The disks, and when they were last measured.
+pub(crate) static DISKS: Mutex<Option<(sysinfo::Disks, std::time::Instant)>> = Mutex::new(None);
+
+/// Free space changes slowly, and measuring it opens every volume.
+const DISKS_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub(crate) static OWN_PROCS: Mutex<Option<sysinfo::System>> = Mutex::new(None);
 
@@ -74,7 +78,7 @@ pub(crate) fn collect_app_usage() -> AppUsage {
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone)]
 pub(crate) struct SystemStats {
     pub(crate) cpu: f32,
     pub(crate) mem: f32,
@@ -129,9 +133,16 @@ pub(crate) fn collect_system_stats() -> SystemStats {
     // list cached and just refresh its figures each poll — re-enumerating every
     // volume (opening handles) on every tick was needless work.
     let mut dguard = DISKS.lock().unwrap();
-    let disks = dguard.get_or_insert_with(sysinfo::Disks::new_with_refreshed_list);
-    for disk in disks.list_mut() {
-        disk.refresh_specifics(sysinfo::DiskRefreshKind::nothing().with_storage());
+    let (disks, measured) = dguard.get_or_insert_with(|| {
+        (
+            sysinfo::Disks::new_with_refreshed_list(),
+            std::time::Instant::now(),
+        )
+    });
+    if measured.elapsed() > DISKS_EVERY {
+        // The list too: a USB drive may have come or gone.
+        disks.refresh(true);
+        *measured = std::time::Instant::now();
     }
     let (mut dtotal, mut davail) = (0u64, 0u64);
     for d in disks.iter() {

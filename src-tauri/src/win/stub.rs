@@ -267,3 +267,9 @@ pub fn lock_screen() -> Result<(), String> {
 pub fn sleep() -> Result<(), String> {
     Err("Windows only".into())
 }
+
+pub fn wifi_status() -> crate::connectivity::WifiStatus {
+    Default::default()
+}
+
+pub fn watch_wifi(_changed: fn()) {}

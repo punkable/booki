@@ -16,7 +16,8 @@ import { launchChild, openAll, openPath, opensTogether } from "./open-path.js";
 import { widgetLabel, syncIcon, resolveIcon, menuPinTitle } from "./helpers.js";
 import { dockEl, esc, stackEl } from "./dom.js";
 import { applyFrame } from "./frame.js";
-import { cacheWidgetEls, syncPolls } from "./live-widgets.js";
+import { cacheWidgetEls } from "./cards/registry.js";
+import { syncPolls } from "./live-widgets.js";
 import { widgetTile } from "./render.js";
 
 // Widgets whose read-out needs the whole row of a widget hub.

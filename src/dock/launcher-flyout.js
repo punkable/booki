@@ -10,7 +10,7 @@ import { persist } from "./config-sync.js";
 import { dockEl, stackEl } from "./dom.js";
 import { clearStackTint, closeStack, onFlyoutClose, showFlyout } from "./flyout.js";
 import { buildLauncher } from "./launcher.js";
-import { tickProductivity } from "./live-widgets.js";
+import { tickProductivity } from "./cards/time.js";
 import { closeMenu } from "./menu-core.js";
 import { launchChild, openPath } from "./open-path.js";
 import { timerSeconds, toggleTimer } from "./productivity.js";

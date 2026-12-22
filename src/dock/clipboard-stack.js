@@ -5,7 +5,6 @@ import { icon } from "../icons.js";
 import { t, curLang } from "../i18n.js";
 import { S } from "./state.js";
 import { stackEl } from "./dom.js";
-import { refreshClipboard } from "./live-widgets.js";
 import { showErrorToast } from "./undo-toast.js";
 import { clearStackTint, closeStack, placeStackNear, showFlyout } from "./flyout.js";
 
@@ -56,7 +55,7 @@ export async function toggleClipboardStack(tileEl, widgetId = tileEl?.dataset.id
       return;
     }
     clearTimeout(armed); armed = 0; clear.classList.remove("is-armed"); clear.title = t("clip.clear"); clear.setAttribute("aria-label", t("clip.clear"));
-    clipAction(async () => { await dockApi.clipboardClear(); refreshClipboard(); await renderClipboardList(grid, foot); });
+    clipAction(async () => { await dockApi.clipboardClear(); await renderClipboardList(grid, foot); });
   });
   head.append(clear, help, settings, close);
   stackEl.appendChild(head);
@@ -206,7 +205,6 @@ async function renderClipboardList(grid, foot) {
     if (!entry.image) act("pencil", t("clip.edit"), () => startClipEdit(row, entry, grid, foot));
     act("trash", t("clip.delete"), () => clipAction(async () => {
       await dockApi.clipboardDelete(entry.id);
-      refreshClipboard();
       await renderClipboardList(grid, foot);
     }));
     row.appendChild(acts);
@@ -214,7 +212,6 @@ async function renderClipboardList(grid, foot) {
     const copy = () => clipAction(async () => {
       if (entry.image) { if (!await dockApi.clipboardCopyImage(entry.image.id)) throw new Error("picture not copied"); }
       else await dockApi.clipboardCopy(entry.text);
-      refreshClipboard();
       row.classList.add("copied");
       setTimeout(() => row.classList.remove("copied"), 700);
     }, "overhaul.failed");
@@ -292,7 +289,7 @@ function startClipEdit(row, entry, grid, foot) {
     ev.stopPropagation();
     const v = ta.value.trim();
     await clipAction(async () => {
-      if (v) { await dockApi.clipboardCopy(v); refreshClipboard(); }
+      if (v) { await dockApi.clipboardCopy(v); }
       await renderClipboardList(grid, foot);
     });
   });

@@ -560,7 +560,6 @@ export const dock = {
   notify: (title, body = "") => invoke("notify", { title, body }),
   // Clipboard history widget: count for the badge, full list for the flyout,
   // copy-back/edit (bumps to front), delete one, clear all.
-  clipboardSummary: () => invoke("clipboard_summary"),
   clipboardStorageFailed: () => invoke("clipboard_storage_failed"),
   clipboardHistory: (limit = 60) => invoke("clipboard_history", { limit }),
   clipboardCopy: (text) => invoke("clipboard_copy", { text }),
@@ -613,11 +612,9 @@ export const dock = {
   /** Lowercased program file name of the foreground window ("code.exe"). */
   foregroundExe: () => invoke("foreground_exe"),
   /** { adapter, connected, ssid, signal } from `netsh wlan`. */
-  wifiStatus: () => invoke("wifi_status"),
   /** Nearby networks, strongest first: [{ ssid, signal }]. */
   wifiNetworks: () => invoke("wifi_networks"),
   /** Bluetooth radio: true/false, or null when the PC has none. */
-  bluetoothState: () => invoke("bluetooth_state"),
   bluetoothSet: (on) => invoke("bluetooth_set", { on }),
   focusWindow: (hwnd) => invoke("focus_window", { hwnd }),
   toggleWindow: (hwnd) => invoke("toggle_window", { hwnd }),
@@ -645,6 +642,8 @@ export const dock = {
   pluginUninstall: (id) => invoke("plugin_uninstall", { id }),
   launchedAtLogin: () => invoke("launched_at_login").then(Boolean).catch(() => false),
   openLocation: (path) => invoke("open_location", { path }),
+  /** The changing readings on the screen now: "stats", "wifi", "bluetooth". */
+  followReadings: (kinds) => invoke("follow_readings", { kinds }),
   searchFiles: (query) => invoke("search_files", { query }),
   /** "lock", "sleep", "dnd-on" or "dnd-off". */
   quickAction: (action) => invoke("quick_action", { action }),
@@ -656,7 +655,6 @@ export const dock = {
   listMonitors: () => invoke("list_monitors"),
   monitorAtCursor: () => invoke("dock_monitor_at_cursor"),
   systemAccent: () => invoke("system_accent"),
-  systemStats: () => invoke("system_stats"),
   appUsage: () => invoke("app_usage"),
   fetchFavicon: (url) => invoke("fetch_favicon", { url }),
   openChangelog: () => invoke("open_changelog"),

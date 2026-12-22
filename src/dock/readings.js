@@ -4,7 +4,6 @@ import { sharedReading } from "./async-cache.js";
 
 export const deviceReading = sharedReading(() => api.deviceBatteries());
 export const aiReading = sharedReading(() => api.aiUsage());
-export const statsReading = sharedReading(() => api.systemStats());
 /** A provider has something current to show: plan windows (Codex) or an
  *  active 5-hour block (Claude). See ai_usage.rs. */
 /** Token counts in a compact form: 820, 12 K, 1.2 M, 3.4 B. */

@@ -114,11 +114,33 @@ pub(crate) fn clip_prune_locked(hist: &mut Vec<ClipEntry>, cfg: &Config) -> bool
 /// and bring the history back on the next start.
 static CLIP_PERSIST: Mutex<()> = Mutex::new(());
 
+static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+
+/// Bring back the kept history, and tell the dock from now on when it changes.
+pub(crate) fn start(app: &AppHandle) {
+    let _ = APP.set(app.clone());
+    clip_load_from_disk();
+}
+
+fn summary() -> ClipSummary {
+    let hist = CLIP_HISTORY.lock().unwrap();
+    ClipSummary {
+        count: hist.len(),
+        preview: hist.first().map(|e| e.text.clone()),
+        image: hist
+            .first()
+            .and_then(|e| Some(e.image.as_ref()?.id.clone())),
+    }
+}
+
 /// Persist the current history. Callers must NOT hold the CLIP_HISTORY guard.
 /// The history lock is held only for the copy, so a slow disk never stalls
 /// readers of the list (save_config takes it on the UI thread).
 pub(crate) fn clip_persist(cfg: &Config) {
     let _write = CLIP_PERSIST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(app) = APP.get() {
+        let _ = app.emit("booki://clip-history-changed", summary());
+    }
     let snapshot = CLIP_HISTORY.lock().unwrap().clone();
     clip_write_disk(&snapshot, cfg);
     let names = |keep: &dyn Fn(&ClipEntry) -> bool| -> HashSet<String> {
@@ -414,7 +436,7 @@ pub(crate) async fn clipboard_history(limit: Option<usize>) -> Vec<ClipEntry> {
     .unwrap_or_default()
 }
 
-#[derive(serde::Serialize, Default)]
+#[derive(serde::Serialize, Default, Clone)]
 pub(crate) struct ClipSummary {
     pub(crate) count: usize,
     pub(crate) preview: Option<String>,
@@ -428,14 +450,7 @@ pub(crate) struct ClipSummary {
 pub(crate) async fn clipboard_summary() -> ClipSummary {
     util::blocking(|| {
         clip_enforce_current_policy();
-        let hist = CLIP_HISTORY.lock().unwrap();
-        ClipSummary {
-            count: hist.len(),
-            preview: hist.first().map(|e| e.text.clone()),
-            image: hist
-                .first()
-                .and_then(|e| Some(e.image.as_ref()?.id.clone())),
-        }
+        summary()
     })
     .await
     .unwrap_or_default()

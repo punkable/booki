@@ -1,13 +1,12 @@
 /* The last couple of minutes of a reading, as a small filled line. */
-import { statsReading } from "./readings.js";
-
 const KEPT = 40;
 const past = [];
-statsReading.subscribe((stats) => {
-  if (!stats) return;
+/** Add a reading; the same one painted again is not another point. */
+export function remember(stats) {
+  if (!stats || stats === past.at(-1)) return;
   past.push(stats);
   if (past.length > KEPT) past.shift();
-});
+}
 
 export const history = (pick) => past.map((stats) => Number(pick(stats)) || 0);
 

@@ -8,7 +8,8 @@ import { dockEl, stackEl } from "./dom.js";
 import { applyFrame, reframe } from "./frame.js";
 import { reportDockMaterial } from "./hit-regions.js";
 import { followFrames } from "../material.js";
-import { cacheWidgetEls, syncPolls } from "./live-widgets.js";
+import { cacheWidgetEls } from "./cards/registry.js";
+import { syncPolls } from "./live-widgets.js";
 import { scheduleHide } from "./autohide.js";
 
 // Anchors #stack to a tile's real POSITION (not its size — that ignores the

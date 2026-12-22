@@ -30,8 +30,11 @@ import { S } from "./state.js";
 import { iconCache, baseSize, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
 import { dockEl, dockKeys } from "./dom.js";
 import { fitDock } from "./frame.js";
+import { mediaState } from "../live-state.js";
 import { paintUnread } from "./unread.js";
-import { cacheWidgetEls, tickClocks, syncPolls, refreshMedia } from "./live-widgets.js";
+import { cacheWidgetEls } from "./cards/registry.js";
+import { tickClocks } from "./cards/time.js";
+import { syncPolls } from "./live-widgets.js";
 import { syncFocus } from "./focus-dnd.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
@@ -427,7 +430,7 @@ export function widgetTile(item, { inFlyout = false } = {}) {
         e.stopPropagation();
         // A failing native media call must never bubble as an uncaught error.
         try { await fn(); } catch (_) {}
-        setTimeout(refreshMedia, 350); // refresh title/state right away
+        setTimeout(() => mediaState.refresh().catch(() => {}), 350); // refresh title/state right away
       });
       controls.appendChild(b);
     };

@@ -79,6 +79,19 @@ export const dndState = reading("dnd", async () => {
   return typeof on === "boolean" ? on : null;
 });
 
+/** The PC's load: `{ cpu, mem, disk, net_down_kbps, net_up_kbps, … }`. Sent only
+ *  while the dock says it is on the screen (dock/interest.js), like the next two. */
+export const statsState = reading("stats", () => invoke("system_stats"));
+
+/** `{ adapter, connected, ssid, signal }`. */
+export const wifiState = reading("wifi", () => invoke("wifi_status"));
+
+/** Whether the Bluetooth radio is on; null on a PC without one. */
+export const bluetoothState = reading("bluetooth", () => invoke("bluetooth_state"), (payload) => payload?.on ?? null);
+
+/** `{ count, preview, image }`: what was copied last. */
+export const clipboardState = reading("clip-history", () => invoke("clipboard_summary"));
+
 /** What is in front on the notch's monitor: "video", "game", "creative", "code" or "desk". */
 export const placeState = reading("place", async () => String(await invoke("foreground_place") || "desk"));
 

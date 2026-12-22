@@ -5,7 +5,7 @@ import { buildAddPanel } from "./add-panel.js";
 import { S } from "./state.js";
 import { widgetLabel } from "./helpers.js";
 import { dockEl, stackEl } from "./dom.js";
-import { widgetPresent } from "./live-widgets.js";
+import { widgetPresent } from "./cards/registry.js";
 import { clearStackTint, closeStack, onFlyoutClose, showFlyout } from "./flyout.js";
 import { addPaths, addWidget, onAddApp, onAddFolder } from "./pin-ops.js";
 

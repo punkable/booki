@@ -54,14 +54,8 @@ import {
   stopEdgeScroll,
 } from "./dock/magnify.js";
 import { reframe, checkScreenChange, forceReframe } from "./dock/frame.js";
-import {
-  refreshClipboard,
-  queueVolumeSet,
-  adjustVolumeFromWheel,
-  onDisplayPower,
-  onEnergySaver,
-  wireLiveWidgets,
-} from "./dock/live-widgets.js";
+import { queueVolumeSet, adjustVolumeFromWheel } from "./dock/cards/media.js";
+import { onDisplayPower, onEnergySaver, wireLiveWidgets } from "./dock/live-widgets.js";
 import {
   onFullscreenSignal,
   setHidden,
@@ -143,7 +137,7 @@ async function boot() {
     document.body.classList.add("boot-animate");
     setTimeout(() => document.body.classList.remove("boot-animate"), 500);
     onConfigChanged(() => reloadConfig().catch((error) => logMessage("error", `dock reload failed: ${error}`)));
-    observeSystem(dockApi, { windows: (event) => { if (!S.hiddenState) S.appPollTick?.(false, event?.payload?.windows); }, clipboard: refreshClipboard }, (support) => {
+    observeSystem(dockApi, { windows: (event) => { if (!S.hiddenState) S.appPollTick?.(false, event?.payload?.windows); } }, (support) => {
       const windowsChanged = !!S.nativeSupport.windows !== !!support.windows;
       S.nativeSupport = support;
       if (windowsChanged && !S.hiddenState) startRunningPoll();
