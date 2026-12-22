@@ -12,6 +12,8 @@ import { persist } from "./config-sync.js";
 import { addWidget } from "./pin-ops.js";
 import { buildCollectorPanel } from "./collector-panel.js";
 import { batteryState, mediaState, volumeState } from "../live-state.js";
+import { clockTime } from "../clock-time.js";
+import { seekBar } from "../seek-bar.js";
 import { deviceReading, aiReading, statsReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
 import { refreshUpdates, refreshDevices, paintLighting, refreshConnectivity } from "./live-widgets.js";
 import { mountSessions } from "./sessions.js";
@@ -153,10 +155,11 @@ export function buildSystemPanel(item, { close }) {
     const transport = section(t("w.media"));
     // Now playing first, then one centered transport row.
     const now = document.createElement("div"); now.className = "media-now"; transport.append(now);
-    let play, opener;
+    let play, opener, paintSong;
     const paintNow = (media) => {
       now.replaceChildren(); opener?.remove(); opener = null;
       if (play) play.innerHTML = icon(media?.playing ? "pause" : "play");
+      paintSong?.();
       if (!media?.title) { now.append(text("p", t("w.mediaIdle"))); return; }
       now.append(text("strong", media.title)); if (media.artist) now.append(text("small", media.artist));
       // The panel is the playing app's: its name and a way to open it.
@@ -167,6 +170,15 @@ export function buildSystemPanel(item, { close }) {
     load(now, () => mediaState.refresh(), paintNow);
     // The next song, or a button here: show what is playing now.
     unsubscribe.push(mediaState.subscribe((media) => { if (!disposed && media !== undefined) paintNow(media); }));
+    const seekRow = document.createElement("div"); seekRow.className = "media-seek-row"; seekRow.hidden = true;
+    const elapsed = text("span", ""), length = text("span", "");
+    const track = document.createElement("div"); track.className = "media-seek"; track.append(document.createElement("i"));
+    seekRow.append(elapsed, track, length); transport.append(seekRow);
+    const song = seekBar(track, { media: () => mediaState.value, label: () => t("media.seek"), onChange: (at, duration) => { elapsed.textContent = clockTime(at); length.textContent = clockTime(duration); } });
+    paintSong = () => { song.paint(); seekRow.hidden = track.hidden; };
+    paintSong();
+    const ticking = setInterval(() => { if (!document.hidden && !song.dragging && mediaState.value?.playing) paintSong(); }, 1000);
+    unsubscribe.push(() => clearInterval(ticking));
     const controls = document.createElement("div"); controls.className = "media-transport"; transport.append(controls);
     for (const [glyph, action] of [["chevron-left", api.mediaPrev], ["play", api.mediaToggle], ["chevron-right", api.mediaNext]]) {
       const control = button(controls, "", async () => { await action(); setTimeout(() => mediaState.refresh().catch(() => {}), 350); }); control.innerHTML = icon(glyph); control.setAttribute("aria-label", t(`w.${glyph === "play" ? "playPause" : glyph === "chevron-left" ? "prev" : "next"}`));

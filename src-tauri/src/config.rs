@@ -54,6 +54,9 @@ pub struct PinnedApp {
     /// native icon.
     #[serde(default)]
     pub icon: Option<String>,
+    /// Global shortcut that opens this pin from anywhere (e.g. "Ctrl+Alt+M").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hotkey: Option<String>,
     /// Child items for a "group" pin (a folder/container of other pins).
     #[serde(default)]
     pub children: Vec<PinnedApp>,

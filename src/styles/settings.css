@@ -1509,3 +1509,7 @@
   .home-workspace .quick-tile:last-child { border-radius:4px 4px 8px 8px; }
   .home-workspace .quick-text { flex-flow:row wrap; align-items:center; justify-content:space-between; gap:2px 8px; }
 }
+
+/* Why a shortcut was not kept. */
+.hotkey-problem { color: var(--danger-text, #c42b1c); }
+.pin-hotkey { margin-top: 12px; }

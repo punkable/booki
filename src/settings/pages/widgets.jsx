@@ -9,7 +9,7 @@ import { pluginsForWidget, pinnedWidgetInstances } from "../../widget-integratio
 import { findPin, updatePin, removePin } from "../../pins.js";
 import { widgetRefs } from "../pin-model.js";
 import { WidgetPreview } from "../dock-preview.jsx";
-import { AccentPicker } from "../controls.jsx";
+import { AccentPicker, PinHotkey } from "../controls.jsx";
 import { BreadcrumbHeader, Icon, PageHeader, Row, SegmentedControl, useModalControls } from "../ui.jsx";
 
 const name = (widget) => widgetDisplayName(widget, t);
@@ -153,6 +153,7 @@ export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
         </div>
       </header>
       <WidgetFields key={`${selected.id}:${selected.widget}`} item={selected} cfg={cfg} set={set} onChange={change} />
+      {saved && <div className="card pin-hotkey"><PinHotkey pin={saved} onChange={(hotkey) => set({ pinned: updatePin(cfg.pinned, saved.id, { hotkey }) })} /></div>}
     </div>
   </>;
   return <>

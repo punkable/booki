@@ -165,6 +165,7 @@ export function canonicalPins(pinned) {
     widget: pin.widget ?? null,
     style: pin.style ?? null,
     icon: pin.icon ?? null,
+    ...(pin.hotkey ? { hotkey: pin.hotkey } : {}),
     children: canonicalPins(pin.children),
     recents: pin.recents ?? [],
   }));

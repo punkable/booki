@@ -3,6 +3,8 @@
 import { dock as dockApi, logMessage } from "../api.js";
 import { t } from "../i18n.js";
 import { menuPinTitle } from "./helpers.js";
+import { S } from "./state.js";
+import { windowsFor } from "./running-windows.js";
 import { showErrorToast } from "./undo-toast.js";
 
 export async function openPath(item, verb, tile) {
@@ -15,4 +17,13 @@ export async function openPath(item, verb, tile) {
     showErrorToast(t("launch.failed").replace("{name}", () => menuPinTitle(item)));
     return false;
   }
+}
+
+/** Open something from inside a group. Same as on the bar: an app that is
+ *  already open comes forward, unless a new window is asked for. */
+export function launchChild(item, { newInstance = false } = {}) {
+  if (item.kind === "action") return dockApi.openSettings();
+  if (!item.path) return undefined;
+  const open = item.kind === "app" && !newInstance && S.cfg.focusIfRunning !== false ? windowsFor(item) : [];
+  return open.length ? dockApi.focusWindow(Number(open[0].hwnd)) : openPath(item);
 }

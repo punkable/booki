@@ -19,6 +19,7 @@ import { paintedLook } from "./system-look.js";
 import { t, setLang, ensureLang, curLang } from "./i18n.js";
 
 import { overMaximized, resolveNotchMode } from "./notch-mode.js";
+import { seekBar } from "./seek-bar.js";
 import { edgeSpot, nearestEdge } from "./notch-drag.js";
 import { batteryState, dndState, mediaPosition, mediaState, volumeState } from "./live-state.js";
 import { availW, availH, rectFromElement, hitSignature } from "./dock/geometry.js";
@@ -384,11 +385,17 @@ function mediaProgress(now = Date.now()) {
 }
 
 function cardBar(fraction, tone = "") {
+  if (songBar.dragging) return;
   cBar.hidden = fraction == null;
-  if (fraction == null) return;
   cBar.dataset.tone = tone;
+  if (tone === "media") { songBar.paint(); return; }
+  cBar.classList.remove("can-seek");
+  for (const name of ["role", "tabindex", "aria-label", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext"]) cBar.removeAttribute(name);
+  if (fraction == null) return;
   cBar.firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, fraction))})`;
 }
+// While it follows a song the bar moves it, when the player allows that.
+const songBar = seekBar(cBar, { media: () => (cBar.dataset.tone === "media" ? media : null), label: () => t("media.seek") });
 let media = null; // { title, artist, playing, thumb } or null
 let mediaPeekUntil = 0;
 let musicWhilePlaying = false; // Settings: music stays in the notch while it plays
@@ -656,7 +663,7 @@ function paintMedia() {
 
 function paintCard() {
   const activity = currentActivity();
-  cardBar(null);
+  if (!hasRecentMedia() || activity) cardBar(null);
   const provider = activity?.kind.startsWith("agent") ? activity.provider : "";
   cAgent.hidden = !provider;
   if (provider) {
@@ -805,7 +812,7 @@ function openCard() {
   // pointerleave; close the card as soon as the pointer is really elsewhere.
   clearInterval(cardWatch);
   cardWatch = setInterval(() => {
-    if (cardOpen && !pill.matches(":hover") && !pill.contains(document.activeElement)) closeCard();
+    if (cardOpen && !songBar.dragging && !pill.matches(":hover") && !pill.contains(document.activeElement)) closeCard();
     else if (cardOpen && media?.playing && !cBar.hidden && cBar.dataset.tone === "media") paintCard();
   }, 1000);
   pill.classList.add("mat-wait");

@@ -7,7 +7,7 @@ import { formatHotkey, keyLabel, hotkeyFromEvent } from "./hotkey-labels.js";
 import { SURFACE_TINT_PRESETS } from "../surface.js";
 import { ACCENT_PALETTE, paletteEntry } from "../palette.js";
 import { COLOR_SOURCES, colorSource } from "../system-look.js";
-import { Icon, Select } from "./ui.jsx";
+import { Icon, Row, Select } from "./ui.jsx";
 
 export const LANG_OPTIONS = [
   { value: "system", key: "lang.system" },
@@ -205,6 +205,9 @@ export function HotkeyInput({ value, onChange, label }) {
   const capture = (e) => {
     if (e.key === "Tab") return;
     e.preventDefault();
+    // Settings' own shortcuts (Ctrl+K searches) must not act on, or take the
+    // focus from, the combination being recorded.
+    e.stopPropagation();
     const accelerator = hotkeyFromEvent(e);
     if (accelerator) onChange(accelerator);
   };
@@ -213,6 +216,23 @@ export function HotkeyInput({ value, onChange, label }) {
     {/* Always present so both shortcut rows line up; there is nothing to clear while empty. */}
     <button type="button" className="button" disabled={!value} onClick={() => onChange("")}>{t("sc.clear")}</button>
   </div>;
+}
+
+/** A group, widget or app's own shortcut. It is checked before it is kept: a
+ *  combination that is in use is named and the previous one stays. */
+export function PinHotkey({ pin, onChange }) {
+  const [problem, setProblem] = useState("");
+  useEffect(() => setProblem(""), [pin.id]);
+  const choose = async (accelerator) => {
+    setProblem("");
+    if (!accelerator) { onChange(undefined); return; }
+    const answer = await dockApi.hotkeyCheck(accelerator, pin.id).catch(() => "ok");
+    if (answer && answer !== "ok") { setProblem(t(`sc.pin.${answer}`).replace("{keys}", () => formatHotkey(accelerator, curLang()))); return; }
+    onChange(accelerator);
+  };
+  return <Row label={t("sc.pin")} hint={problem ? <span role="alert" className="hotkey-problem">{problem}</span> : t("sc.pinHint")}>
+    <HotkeyInput label={t("sc.pin")} value={pin.hotkey || ""} onChange={choose} />
+  </Row>;
 }
 
 const MODIFIERS = ["Ctrl", "Alt", "Shift", "Super"];

@@ -13,8 +13,7 @@ import { createFolderNavigation } from "./folder-navigation.js";
 import { buildAddPanel } from "./add-panel.js";
 import { buildLauncher } from "./launcher.js";
 import { S } from "./state.js";
-import { openPath } from "./open-path.js";
-import { windowsFor } from "./running-windows.js";
+import { launchChild, openPath } from "./open-path.js";
 import { isVertical, widgetLabel, syncIcon, resolveIcon, menuPinTitle } from "./helpers.js";
 import { dockEl, esc, stackEl } from "./dom.js";
 import { reframe, applyFrame } from "./frame.js";
@@ -360,14 +359,8 @@ export async function openStack(tileEl, item) {
       cell.addEventListener("click", (e) => {
         if (cell._suppressClick) return; // a drag just happened → don't also launch
         if (!isGroup && it.is_dir) { navigateFolder?.({ path: it.path, name: it.name }); return; }
-        if (it.kind === "action") dockApi.openSettings();
-        else if (it.path) {
-          // Same as on the bar: an app that is already open comes forward,
-          // Shift opens another one.
-          const open = isGroup && it.kind === "app" && !e.shiftKey && S.cfg.focusIfRunning !== false ? windowsFor(it) : [];
-          if (open.length) dockApi.focusWindow(Number(open[0].hwnd));
-          else openPath(it);
-        }
+        if (isGroup) launchChild(it, { newInstance: e.shiftKey });
+        else if (it.path) openPath(it);
         closeStack();
       });
       if (isGroup) {

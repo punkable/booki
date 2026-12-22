@@ -20,6 +20,7 @@ import {
   onFullscreen,
   onToggleDock,
   onLauncher,
+  onActivatePin,
   onLaunchIndex,
   onHotEdge,
   logMessage,
@@ -89,6 +90,8 @@ import { closeProductivityPanel, insideWidgetPanel } from "./dock/widget-editors
 import { removeItem } from "./dock/pin-ops.js";
 import { openAddPanel, openLauncher, closeStack, wireStack } from "./dock/stack.js";
 import { launchModifiers, launch, wireLaunch } from "./dock/launch.js";
+import { launchChild } from "./dock/open-path.js";
+import { openWidget } from "./dock/widget-editors.js";
 import { setupFileDrop } from "./dock/file-drop.js";
 import { exitEdit, onPointerDown, cancelDrag } from "./dock/edit-reorder.js";
 import { wireStackDragOut, addToFolderFromDock } from "./dock/group-ops.js";
@@ -182,6 +185,19 @@ async function boot() {
       const el = dockEl.querySelector(`.tile[data-id="${item.id}"]`);
       if (el) launch(el, item);
       else if (item.path) dockApi.launch(item.path, item.args || []);
+    });
+    // A pin's own shortcut: open it wherever it lives, or close it again.
+    onActivatePin((id) => {
+      if (S.fullscreen) return;
+      const parent = S.cfg.pinned.find((p) => p.id === id || (p.children || []).some((c) => c.id === id));
+      if (!parent) return;
+      const item = parent.id === id ? parent : parent.children.find((c) => c.id === id);
+      const tile = dockEl.querySelector(`.tile[data-id="${CSS.escape(parent.id)}"]`) || dockEl;
+      const opens = ["group", "folder", "widget"].includes(item.kind);
+      if (opens && S.hiddenState) pinOpen();
+      if (parent === item) launch(tile, item);
+      else if (item.kind === "widget") openWidget(item, tile);
+      else launchChild(item);
     });
     // Keep the Explorer "Add to Booki" right-click menu in step with the
     // current groups + language (deferred: registry writes aren't urgent).

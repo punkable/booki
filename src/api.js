@@ -234,7 +234,10 @@ async function mockInvoke(cmd, args) {
     case "wallpaper_accent":
       return "#3a86ff";
     case "media_info":
-      return { title: "Capybara Groove", artist: "Los Roedores", playing: true, thumb: null };
+      return { title: "Capybara Groove", artist: "Los Roedores", playing: true, thumb: null, art_id: "", position_ms: 72000, duration_ms: 214000, can_seek: true, source: "" };
+    case "media_seek": return true;
+    case "battery_status": return [78, false];
+    case "dnd_state": return false;
     case "media_toggle":
     case "media_next":
     case "media_prev":
@@ -634,9 +637,10 @@ export const dock = {
   pluginUninstall: (id) => invoke("plugin_uninstall", { id }),
   launchedAtLogin: () => invoke("launched_at_login").then(Boolean).catch(() => false),
   openLocation: (path) => invoke("open_location", { path }),
-  setHotkey: (accelerator) => invoke("set_hotkey", { accelerator }),
   applyHotkeys: (toggle, positions, modifier, launcher) =>
     invoke("apply_hotkeys", { toggle, positions, modifier, launcher }),
+  /** "ok", "invalid", "booki" (one of Booki's own) or "taken" (another app's). */
+  hotkeyCheck: (accelerator, pin) => invoke("hotkey_check", { accelerator, pin }),
   movePaths: (paths, dest) => invoke("move_paths", { paths, dest }),
   listMonitors: () => invoke("list_monitors"),
   monitorAtCursor: () => invoke("dock_monitor_at_cursor"),
@@ -714,6 +718,12 @@ export async function onShowTab(cb) {
 export async function onLaunchIndex(cb) {
   if (!(T && T.event && T.event.listen)) return () => {};
   return T.event.listen("booki://launch-index", (e) => cb(e.payload));
+}
+
+/** The shortcut of one pin was pressed: open it, wherever it is. */
+export async function onActivatePin(cb) {
+  if (!(T && T.event && T.event.listen)) return () => {};
+  return T.event.listen("booki://activate-pin", (e) => cb(String(e.payload || "")));
 }
 
 /** Listen for "cursor pushed against the dock's edge" (reveal a hidden dock). */

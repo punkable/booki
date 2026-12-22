@@ -2903,6 +2903,14 @@ body:has(.productivity-panel, .note-editor) #booki-dock-tooltip { opacity: 0 !im
 .nc-agent[hidden] { display: none; }
 .nc-agent svg { width: 16px; height: 16px; display: block; }
 .nc-bar[data-tone="media"] i { background: var(--ink-2); }
+/* The song's bar can be dragged: a taller target than what is painted, and a
+   handle that appears under the pointer. */
+.nc-bar.can-seek { position: relative; overflow: visible; cursor: pointer; touch-action: none; transition: height var(--dur-2) var(--ease-out), margin var(--dur-2) var(--ease-out); }
+.nc-bar.can-seek::before { content: ""; position: absolute; inset: -7px 0; }
+.nc-bar.can-seek::after { content: ""; position: absolute; left: calc(var(--seek, 0) * 100%); top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); translate: -50% -50%; scale: 0; transition: scale var(--dur-2) var(--ease-out); pointer-events: none; }
+.nc-bar.can-seek:hover, .nc-bar.is-seeking, .nc-bar.can-seek:focus-visible { height: 5px; margin-top: 4px; margin-bottom: -1px; outline: none; }
+.nc-bar.can-seek:hover::after, .nc-bar.is-seeking::after, .nc-bar.can-seek:focus-visible::after { scale: 1; }
+.nc-bar.is-seeking i { transition: none; }
 /* Glass flyouts open like WinUI 3's: they slide in at full opacity, since
    Windows' blur cannot fade with the page, and wear the theme's solid fill
    until the blur is confirmed behind them (.mat-wait). Never see-through. */

@@ -699,6 +699,14 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .media-now { display: grid; gap: 2px; min-width: 0; padding: 4px 2px 10px; }
 .media-now strong { font-size: 0.9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media-now small { color: var(--ink-2); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-seek-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 0 2px 12px; color: var(--ink-2); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.media-seek-row[hidden] { display: none; }
+.media-seek { position: relative; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.media-seek i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left center; }
+.media-seek.can-seek { cursor: pointer; touch-action: none; }
+.media-seek.can-seek::before { content: ""; position: absolute; inset: -10px 0; }
+.media-seek.can-seek::after { content: ""; position: absolute; left: calc(var(--seek, 0) * 100%); top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); translate: -50% -50%; pointer-events: none; }
+.media-seek:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
 .media-transport { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .media-transport .productivity-button { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 .media-transport .media-play { width: 48px; height: 48px; background: var(--accent, #d9a066); color: #1b1b1b; border-color: transparent; }

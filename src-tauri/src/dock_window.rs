@@ -466,12 +466,6 @@ pub(crate) fn set_dock_edge(app: AppHandle, edge: String) {
     let _ = app.emit("booki://config-changed", ());
 }
 
-/// The quick launcher's shortcut, so the global handler can tell it apart
-/// from the show/hide toggle and the position keys.
-pub(crate) static LAUNCHER_SHORTCUT: std::sync::Mutex<
-    Option<tauri_plugin_global_shortcut::Shortcut>,
-> = std::sync::Mutex::new(None);
-
 /// Open the quick launcher: the dock frontend reveals itself and shows the
 /// search box; the dock window takes keyboard focus so typing goes there.
 pub(crate) fn show_launcher(app: &AppHandle) {
@@ -482,6 +476,29 @@ pub(crate) fn show_launcher(app: &AppHandle) {
         let _ = dock.set_focus();
     }
     let _ = app.emit("booki://launcher", ());
+}
+
+/// The shortcut of one pin was pressed. The dock's page opens it; what shows a
+/// panel also takes the keyboard, so Escape and the arrows work at once.
+pub(crate) fn activate_pin(app: &AppHandle, id: &str) {
+    fn find<'a>(items: &'a [config::PinnedApp], id: &str) -> Option<&'a config::PinnedApp> {
+        items.iter().find_map(|item| {
+            (item.id == id)
+                .then_some(item)
+                .or_else(|| find(&item.children, id))
+        })
+    }
+    if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+        return;
+    }
+    let shows_panel = find(&config::snapshot().pinned, id)
+        .is_some_and(|pin| matches!(pin.kind.as_str(), "group" | "folder" | "widget"));
+    if shows_panel {
+        if let Some(dock) = app.get_webview_window("dock") {
+            let _ = dock.set_focus();
+        }
+    }
+    let _ = app.emit("booki://activate-pin", id);
 }
 
 pub(crate) fn toggle_dock(app: &AppHandle) {

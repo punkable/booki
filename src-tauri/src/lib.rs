@@ -25,6 +25,7 @@ mod dock_window;
 mod favicon;
 mod files;
 mod focus;
+mod hotkeys;
 mod keeper;
 mod media;
 mod metrics;
@@ -758,16 +759,6 @@ fn reset_config(app: AppHandle) -> Result<Config, String> {
         };
         Ok(())
     })?;
-    // The shortcuts go back to their defaults too, not only in the file.
-    if let Err(error) = hotkeys_apply(
-        &app,
-        &c.hotkey,
-        c.position_hotkeys,
-        &c.hotkey_modifier,
-        &c.launcher_hotkey,
-    ) {
-        log::warn!("reset: hotkeys not applied: {error}");
-    }
     apply_always_on_top(&app);
     apply_capture_policy(&app, c.capture_visible);
     Ok(c)
@@ -903,6 +894,7 @@ fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
         widget: None,
         style: None,
         icon: None,
+        hotkey: None,
         children: vec![],
         recents: vec![],
     };
@@ -1020,48 +1012,16 @@ fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Config, String>
     // one that agrees with the current config must not re-enable an entry
     // the user turned off in Task Manager (automatic profiles apply often).
     let touch_autostart = cfg.autostart != previous.autostart;
-    if let Err(error) = hotkeys_apply(
-        app,
-        &cfg.hotkey,
-        cfg.position_hotkeys,
-        &cfg.hotkey_modifier,
-        &cfg.launcher_hotkey,
-    ) {
-        let _ = hotkeys_apply(
-            app,
-            &previous.hotkey,
-            previous.position_hotkeys,
-            &previous.hotkey_modifier,
-            &previous.launcher_hotkey,
-        );
-        return Err(error);
-    }
     let autostart_result = if touch_autostart {
         apply_autostart(cfg.autostart)
     } else {
         Ok(())
     };
-    if let Err(error) = autostart_result {
-        let _ = hotkeys_apply(
-            app,
-            &previous.hotkey,
-            previous.position_hotkeys,
-            &previous.hotkey_modifier,
-            &previous.launcher_hotkey,
-        );
-        return Err(error);
-    }
+    autostart_result?;
     if let Err(error) = config::save_replacement(&cfg) {
         if touch_autostart {
             let _ = apply_autostart(previous_autostart);
         }
-        let _ = hotkeys_apply(
-            app,
-            &previous.hotkey,
-            previous.position_hotkeys,
-            &previous.hotkey_modifier,
-            &previous.launcher_hotkey,
-        );
         return Err(error);
     }
     clip_apply_config(&cfg);
@@ -1303,91 +1263,6 @@ fn system_events_support() -> serde_json::Value {
     {
         serde_json::json!({ "media": false, "volume": false, "windows": false, "foreground": false, "catalog": false, "clipboard": false })
     }
-}
-
-/// (Re)register the global hotkey that toggles the dock. Empty = none.
-#[tauri::command]
-fn set_hotkey(app: AppHandle, accelerator: String) -> Result<(), String> {
-    let cfg = config::load();
-    hotkeys_apply(
-        &app,
-        &accelerator,
-        cfg.position_hotkeys,
-        &cfg.hotkey_modifier,
-        &cfg.launcher_hotkey,
-    )
-}
-
-/// Re-register ALL global shortcuts: the toggle hotkey plus (when enabled) the
-/// position hotkeys modifier+1…9 that launch the Nth dock item.
-fn hotkeys_apply(
-    app: &AppHandle,
-    toggle: &str,
-    positions: bool,
-    modifier: &str,
-    launcher: &str,
-) -> Result<(), String> {
-    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
-    let gs = app.global_shortcut();
-    let _ = gs.unregister_all();
-    // Every shortcut registers on its own. One combo that another app already
-    // owns used to return early and leave the launcher and position keys
-    // unregistered until a restart; now only that combo is missing and the
-    // error names it.
-    let mut failed: Vec<String> = Vec::new();
-    let toggle = toggle.trim();
-    if !toggle.is_empty() {
-        if let Err(error) = gs.register(toggle) {
-            log::warn!("Toggle shortcut {toggle} not registered: {error}");
-            failed.push(toggle.to_string());
-        }
-    }
-    let launcher = launcher.trim();
-    let parsed = launcher.parse::<Shortcut>().ok();
-    match parsed {
-        Some(shortcut) => {
-            if let Err(error) = gs.register(shortcut) {
-                log::warn!("Launcher shortcut {launcher} not registered: {error}");
-                failed.push(launcher.to_string());
-            }
-        }
-        None if !launcher.is_empty() => {
-            log::warn!("Launcher shortcut {launcher} is not a valid shortcut");
-            failed.push(launcher.to_string());
-        }
-        None => {}
-    }
-    if let Ok(mut slot) = LAUNCHER_SHORTCUT.lock() {
-        *slot = parsed;
-    }
-    if positions {
-        for i in 1..=9 {
-            // Best-effort: another app may own one of the nine combos, and
-            // the rest are still useful, so a miss is logged, not reported.
-            let combo = format!("{modifier}+{i}");
-            if let Err(error) = gs.register(combo.as_str()) {
-                log::info!("Position shortcut {combo} not registered: {error}");
-            }
-        }
-    }
-    if failed.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("Shortcut not available: {}", failed.join(", ")))
-    }
-}
-
-/// Called from Settings when the position-hotkey options change.
-#[tauri::command]
-fn apply_hotkeys(
-    app: AppHandle,
-    toggle: String,
-    positions: bool,
-    modifier: String,
-    launcher: Option<String>,
-) -> Result<(), String> {
-    let launcher = launcher.unwrap_or_else(|| config::load().launcher_hotkey);
-    hotkeys_apply(&app, &toggle, positions, &modifier, &launcher)
 }
 
 /// Lets the frontend write to the app log file (for diagnosing issues).
@@ -1642,37 +1517,8 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    use tauri_plugin_global_shortcut::{Code, ShortcutState};
-                    if event.state() != ShortcutState::Pressed {
-                        return;
-                    }
-                    let is_launcher = LAUNCHER_SHORTCUT
-                        .lock()
-                        .is_ok_and(|slot| slot.as_ref() == Some(shortcut));
-                    if is_launcher {
-                        show_launcher(app);
-                        return;
-                    }
-                    // Digit shortcuts are only ever registered as position
-                    // hotkeys (modifier+1…9 → launch the Nth dock item);
-                    // anything else is the show/hide toggle.
-                    let idx = match shortcut.key {
-                        Code::Digit1 => Some(0usize),
-                        Code::Digit2 => Some(1),
-                        Code::Digit3 => Some(2),
-                        Code::Digit4 => Some(3),
-                        Code::Digit5 => Some(4),
-                        Code::Digit6 => Some(5),
-                        Code::Digit7 => Some(6),
-                        Code::Digit8 => Some(7),
-                        Code::Digit9 => Some(8),
-                        _ => None,
-                    };
-                    match idx {
-                        Some(i) => {
-                            let _ = app.emit("booki://launch-index", i);
-                        }
-                        None => toggle_dock(app),
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        hotkeys::pressed(app, shortcut);
                     }
                 })
                 .build(),
@@ -1805,8 +1651,8 @@ pub fn run() {
             close_window,
             frequent_apps,
             clear_app_usage,
-            set_hotkey,
-            apply_hotkeys,
+            hotkeys::apply_hotkeys,
+            hotkeys::hotkey_check,
             move_paths,
             list_monitors,
             dock_monitor_at_cursor,
@@ -1960,6 +1806,7 @@ pub fn run() {
             native_text::set_current(native_text::resolve(&config::load().language));
             build_tray(app.handle());
             keeper::start();
+            hotkeys::start(app.handle());
             readings::start(app.handle());
             focus::start();
             auto_profile::start(app.handle());
@@ -2021,15 +1868,6 @@ pub fn run() {
                         }
                     });
                 }
-
-                // Register the global hotkey, if configured.
-                let _ = hotkeys_apply(
-                    app.handle(),
-                    &cfg.hotkey,
-                    cfg.position_hotkeys,
-                    &cfg.hotkey_modifier,
-                    &cfg.launcher_hotkey,
-                );
 
                 #[cfg(windows)]
                 watch::start(app.handle(), &dock);

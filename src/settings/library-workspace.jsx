@@ -18,6 +18,7 @@ import { appKey, pinnedKeys } from '../dock/app-candidates.js';
 import { AppLibrary } from './app-library.jsx';
 import { PreviewPin } from './dock-preview.jsx';
 import { GroupLook } from './group-look.jsx';
+import { PinHotkey } from './controls.jsx';
 import { GroupCreator } from './group-creator.jsx';
 import { BreadcrumbHeader, Icon, PageHeader, useModalControls } from './ui.jsx';
 
@@ -302,6 +303,7 @@ export function LibraryWorkspace({ cfg, set, listInstalled, focusedPin, iconPick
     {pickingIcon && IconPicker && <IconPicker item={pickingIcon} onClose={() => pickIcon(null)} onPick={(value) => { commit(updatePin(latest.current.pinned, pickingIcon.id, { icon: value })); pickIcon(null); }} />}
     {creatingGroup && <GroupCreator pinned={cfg.pinned} initialIds={chosenIds} onClose={() => createGroup(false)} onCreate={(next) => { commit(next); createGroup(false); chooseIds([]); }} />}
   </>;
+  const keepHotkey = (hotkey) => commit(updatePin(latest.current.pinned, selected.id, { hotkey }));
   if (selected && !candidate) return <>
     <BreadcrumbHeader parent={t('overhaul.appsFolders')} title={pinLabel(selected)} onBack={backToList} />
     {error && <p role="alert">{error}</p>}
@@ -310,6 +312,7 @@ export function LibraryWorkspace({ cfg, set, listInstalled, focusedPin, iconPick
       onLook={(style) => commit(updatePin(latest.current.pinned, selected.id, { style }))}
       onIcon={() => pickIcon(selected)} onAdd={() => addInto(selected.id)} />}
     {selected.kind === 'group' && openGroup?.id === selected.id && editor}
+    {selected.kind === 'group' && <div className="card pin-hotkey"><PinHotkey pin={selected} onChange={keepHotkey} /></div>}
     {selected.kind !== 'group' && <div className="library-inspector library-page" tabIndex={-1}>
 
           <div className="library-detail-head">
@@ -336,6 +339,7 @@ export function LibraryWorkspace({ cfg, set, listInstalled, focusedPin, iconPick
               <span className="library-card-title">{t('library.icon')}</span>
               <button className="button" onClick={() => pickIcon(selected)}><Icon name="palette" />{t('apps.changeIcon')}</button>
             </div>}
+            {['app', 'folder'].includes(selected.kind) && <div className="library-card"><PinHotkey pin={selected} onChange={keepHotkey} /></div>}
             {selected.path && ['app', 'folder'].includes(selected.kind) && <div className="library-card">
               <span className="library-card-title">{t('library.location')}</span>
               <p className="library-path">{selected.path}</p>
