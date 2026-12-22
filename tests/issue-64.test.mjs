@@ -73,6 +73,25 @@ test("a folder loads later entries as it scrolls, keeping the ones already shown
   await page.close();
 });
 
+test("a folder keeps loading while its end stays in view", async () => {
+  const folder = { id: "folder", kind: "folder", name: "Files", path: "C:/Files" };
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [folder] }) });
+  await page.evaluate(() => {
+    const old = window.__TAURI__.core.invoke;
+    const rows = Array.from({ length: 60 }, (_, i) => ({ name: `File ${String(i).padStart(2, "0")}.txt`, path: `C:/Files/${i}.txt`, is_dir: false }));
+    window.__TAURI__.core.invoke = (cmd, args) => cmd === "list_dir" ? Promise.resolve(rows.slice(args.offset, args.offset + args.limit)) : old(cmd, args);
+    // Someone holding the scrollbar at the bottom: before each frame is drawn
+    // the list is at its end again.
+    const hold = () => { const el = document.getElementById("stack"); if (el) el.scrollTop = el.scrollHeight; requestAnimationFrame(hold); };
+    new MutationObserver(() => { const el = document.getElementById("stack"); el.scrollTop = el.scrollHeight; }).observe(document.getElementById("stack"), { childList: true, subtree: true });
+    hold();
+  });
+  await page.locator('.tile[data-id="folder"]').click();
+  await page.locator(".stack-item").filter({ hasText: "File 59.txt" }).waitFor({ timeout: 8000 });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test("changing language refreshes widget names and context menus", async () => {
   const cfg = makeConfig({ language: "es", pinned: [{ id: "clock", kind: "widget", widget: "clock" }] });
   const { page, errors } = await openPage(browser, port, "index.html", { cfg });

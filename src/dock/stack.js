@@ -479,8 +479,10 @@ export async function openStack(tileEl, item) {
         shown = offset === 0 ? batch : shown.concat(batch);
         fillGrid(shown);
         if (!shown.length && search.value.trim()) grid.querySelector(".stack-empty").textContent = t("integral.noFolderMatches");
+        // Observed afresh: an end that was in view and still is would never be
+        // announced again, and the list stopped there for whoever scrolls fast.
+        nearEnd?.unobserve(sentinel);
         if (more) { grid.appendChild(sentinel); nearEnd?.observe(sentinel); }
-        else nearEnd?.unobserve(sentinel);
         stackEl.scrollTop = offset === 0 ? 0 : scroll;
         applyFrame();
         if (S.pendingReplace) requestAnimationFrame(S.pendingReplace);
