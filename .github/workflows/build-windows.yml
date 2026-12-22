@@ -7,10 +7,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      edition:
+        description: Booki, or Booki Dev (installs beside it, with its own data)
+        type: choice
+        options: [booki, dev]
+        default: booki
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}-${{ inputs.edition || 'booki' }}
   cancel-in-progress: true
 jobs:
   checks:
@@ -62,16 +68,22 @@ jobs:
           if (Test-Path $bundlePath) { Remove-Item -LiteralPath $bundlePath -Recurse -Force }
       # PRs (including forks) must build without production signing secrets.
       - name: Package without updater signatures
+        if: inputs.edition != 'dev'
         shell: bash
         run: >-
           npm run tauri:build -- --target ${{ matrix.target }}
           --bundles ${{ matrix.bundles }} --config '{"bundle":{"createUpdaterArtifacts":false}}'
           -- --locked
+      - name: Package Booki Dev
+        if: inputs.edition == 'dev'
+        shell: bash
+        run: npm run tauri:build:dev -- --target ${{ matrix.target }} --bundles nsis -- --locked
       - name: Validate architecture bundle set
+        if: inputs.edition != 'dev'
         run: node scripts/check-bundles.mjs ${{ matrix.arch }}
       - uses: actions/upload-artifact@v7
         with:
-          name: booki-windows-${{ matrix.arch }}
+          name: booki-${{ inputs.edition == 'dev' && 'dev-' || '' }}windows-${{ matrix.arch }}
           path: |
             src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
             src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
