@@ -420,7 +420,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .focus-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .focus-dial circle { fill: none; stroke-width: 5; }
 .focus-dial-track { stroke: color-mix(in srgb, var(--ink) 10%, transparent); }
-.focus-dial-progress { stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.focus-dial-progress { stroke: color-mix(in srgb, var(--ink) 26%, transparent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .focus-dial.is-running .focus-dial-progress { stroke: var(--accent); }
 .focus-countdown { position: relative; font-size: 40px; font-weight: 600; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .focus-dial-progress { transition: none; } }
@@ -493,6 +493,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .system-widget-sections p { margin: 8px 0; line-height: 1.5; color: var(--ink-2); }
 /* Device and AI readings as cards: one per device or provider. */
 .reading-cards { display: grid; gap: 8px; }
+.reading-cards + * { margin-top: 8px; }
 .reading-card { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-card); background: color-mix(in srgb, var(--ink) 4%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
 .reading-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .reading-card-glyph { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--r-control); background: color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -678,7 +679,13 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .productivity-clock { text-align: center; padding: 12px; }
 .productivity-clock time { font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .productivity-clock p { margin: 5px 0; }
-.widget-provider-details > summary, .weather-location-settings > summary { padding: 10px 0; cursor: pointer; }
+.widget-provider-details > summary { padding: 10px 0; cursor: pointer; }
+.weather-location-settings > summary { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 6px 0; padding: 0 10px; list-style: none; font-size: 13px; color: var(--ink-2); border-radius: var(--r-control); cursor: pointer; transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+.weather-location-settings > summary::-webkit-details-marker { display: none; }
+.weather-location-settings > summary:hover { color: var(--ink); background: var(--hover); }
+.weather-location-settings > summary svg { width: 14px; height: 14px; }
+.weather-location-settings > summary::after { content: ""; width: 6px; height: 6px; margin-left: auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; transition: rotate var(--dur-3) var(--ease-out); }
+.weather-location-settings[open] > summary::after { rotate: 225deg; translate: 0 2px; }
 
 /* Detail surfaces use a quiet shared header and scroll only their contents. */
 .system-widget-panel { display: flex; flex-direction: column; overflow: hidden; }
@@ -710,9 +717,23 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 /* The settings gear sits with the close button, never mid-header. */
 .productivity-head .widget-settings-action { margin-left: auto; }
 .productivity-head .widget-settings-action + * { margin-left: 4px; }
-.media-now { display: grid; gap: 2px; min-width: 0; padding: 4px 2px 10px; }
-.media-now strong { font-size: 0.9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Now playing: the cover, and its light behind the whole panel. */
+.system-widget-panel { isolation: isolate; }
+.media-glow { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: center / cover no-repeat; filter: blur(46px) saturate(150%); opacity: 0; transition: opacity 0.6s var(--ease-out); clip-path: inset(0 round var(--r-overlay)); -webkit-mask: linear-gradient(180deg, #000 10%, transparent 88%); mask: linear-gradient(180deg, #000 10%, transparent 88%); }
+.media-glow[style*="url"] { opacity: 0.34; }
+.media-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.media-cover { flex: none; display: grid; place-items: center; width: 84px; height: 84px; overflow: hidden; border-radius: 10px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 8%, transparent); transition: scale 0.45s cubic-bezier(0.25, 1.3, 0.4, 1), box-shadow 0.45s var(--ease-out); }
+.media-cover.has-art { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32); }
+/* Paused, the cover sinks back a little. */
+.media-hero:not(.is-playing) .media-cover { scale: 0.92; box-shadow: none; }
+.media-cover img { width: 100%; height: 100%; object-fit: cover; animation: media-cover-in 0.4s var(--ease-out); }
+.media-cover svg { width: 30px; height: 30px; }
+@keyframes media-cover-in { from { opacity: 0; scale: 1.08; } }
+.media-now { display: grid; gap: 3px; min-width: 0; flex: 1; justify-items: start; }
+.media-now > * { max-width: 100%; }
+.media-now strong { font: 600 16px/1.25 var(--font-display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .media-now small { color: var(--ink-2); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-now .media-source { margin-top: 3px; padding: 2px 8px; font-size: 11px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .media-seek-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 0 2px 12px; color: var(--ink-2); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .media-seek-row[hidden] { display: none; }
 .media-seek { position: relative; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
@@ -723,7 +744,30 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .media-seek:focus-visible { outline: 2px solid var(--ink); outline-offset: 6px; }
 .media-transport { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .media-transport .productivity-button { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
-.media-transport .media-play { width: 48px; height: 48px; background: var(--accent, #d9a066); color: #1b1b1b; border-color: transparent; }
+.media-transport .productivity-button { background: transparent; border-color: transparent; transition: background var(--dur-1) var(--ease), scale var(--dur-2) var(--ease-out); }
+.media-transport .productivity-button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.media-transport .productivity-button:active { scale: 0.92; }
+.media-transport svg { width: 17px; height: 17px; }
+.media-transport .media-play, .media-transport .media-play:hover { width: 48px; height: 48px; background: var(--accent, #d9a066); color: var(--accent-contrast, #1b1b1b); }
+.media-transport .media-play:hover { filter: brightness(1.07); }
+@media (prefers-reduced-motion: reduce) { .media-cover, .media-glow { transition: none; } .media-cover img { animation: none; } }
+
+/* A reading's last couple of minutes, under its name. */
+.trace { display: block; width: calc(100% + 24px); height: 34px; margin: 0 -12px -10px; border-radius: 0 0 var(--r-card) var(--r-card); color: #30a46c; }
+.reading-card[data-tone="fair"] .trace { color: #f5a524; }
+.reading-card:is([data-tone="low"], [data-tone="critical"]) .trace { color: #e5484d; }
+.reading-card:not([data-tone]) .trace { color: var(--accent); }
+.trace-line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.trace-fill { fill: currentColor; opacity: 0.16; }
+
+/* What is coming, under the month. */
+.focus-calendar .has-reminder { position: relative; }
+.focus-calendar .has-reminder::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.focus-calendar .today.has-reminder::after { background: currentColor; }
+.agenda { list-style: none; display: grid; gap: 2px; margin: 0 0 12px; padding: 6px 10px; border-radius: var(--r-card); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.agenda li { display: flex; align-items: baseline; gap: 10px; padding: 4px 2px; font-size: 13px; }
+.agenda-when { flex: none; min-width: 78px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.agenda-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panel-head-action.is-busy svg { animation: settings-spin 0.9s linear infinite; }
 .panel-head-action.has-error { color: var(--danger, #c42b1c); }
 .productivity-head .panel-head-action { margin-left: 4px; }
@@ -823,3 +867,4 @@ body:has(.fluent-select-pop:not(.is-closing)) .fluent-tip { display: none; }
 .productivity-panel input.conn-toggle:disabled { opacity: .5; cursor: default; }
 .productivity-panel input.conn-toggle:checked { background-image: none; }
 .productivity-panel input.conn-toggle:checked::after { content: ""; width: 12px; height: 12px; border: 0; transform: none; margin: 0; }
+.system-widget-panel .productivity-section + .productivity-section { margin-top: 10px; }

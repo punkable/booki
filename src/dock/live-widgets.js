@@ -102,6 +102,9 @@ export function tickProductivity() {
     const seconds = timerSeconds(style);
     const finished = !!style.endsAt && seconds === 0;
     const summary = tasksSummary(style.tasks, taskDone);
+    // With a time of its own, the time goes first.
+    const next = (style.tasks || []).find((task) => !taskDone(task));
+    if (next?.remind) summary.next = `${next.remind.at} · ${next.text}`;
     if (style.endsAt) setText(el, finished ? t("focus.finished") : summary.next || t("w.focus"), formatTimer(seconds));
     else if (summary.total) setText(el, summary.next || t("focus.allDone"), `${summary.done}/${summary.total}`);
     else setText(el, t("w.focus"), formatTimer(seconds));

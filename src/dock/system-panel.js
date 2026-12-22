@@ -5,7 +5,7 @@ import { t, curLang } from "../i18n.js";
 import { icon } from "../icons.js";
 import PLUGINS from "../plugin-catalog.json";
 import { systemMetrics, metricLabel, WIDGET_GLYPHS } from "../widgets-meta.js";
-import { fmtRate } from "./widget-view.js";
+import { fmtRate, MEDIA_SVG } from "./widget-view.js";
 import { pluginError } from "../plugin-errors.js";
 import { S } from "./state.js";
 import { persist } from "./config-sync.js";
@@ -13,6 +13,8 @@ import { addWidget } from "./pin-ops.js";
 import { buildCollectorPanel } from "./collector-panel.js";
 import { batteryState, mediaState, volumeState } from "../live-state.js";
 import { clockTime } from "../clock-time.js";
+import { history, traceSvg } from "./trace.js";
+import { imageSrc } from "../image-src.js";
 import { seekBar } from "../seek-bar.js";
 import { deviceReading, aiReading, statsReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
 import { refreshUpdates, refreshDevices, paintLighting, refreshConnectivity } from "./live-widgets.js";
@@ -136,6 +138,7 @@ export function buildSystemPanel(item, { close }) {
         top.append(act);
       }
       card.append(top);
+      if (row.trace) card.insertAdjacentHTML("beforeend", row.trace);
       for (const bar of row.bars || []) {
         const line = document.createElement("div"); line.className = "reading-bar";
         if (bar.label) line.append(text("span", bar.label), text("span", `${Math.round(bar.percent)}%`, "reading-bar-value"));
@@ -154,11 +157,27 @@ export function buildSystemPanel(item, { close }) {
   if (item.widget === "media") {
     const transport = section(t("w.media"));
     // Now playing first, then one centered transport row.
-    const now = document.createElement("div"); now.className = "media-now"; transport.append(now);
+    const hero = document.createElement("div"); hero.className = "media-hero";
+    const cover = document.createElement("div"); cover.className = "media-cover"; cover.innerHTML = icon("music");
+    const now = document.createElement("div"); now.className = "media-now"; hero.append(cover, now); transport.append(hero);
+    // The cover also lights the panel from behind, softly.
+    const glow = document.createElement("div"); glow.className = "media-glow"; glow.setAttribute("aria-hidden", "true"); panel.prepend(glow);
+    let shown = null;
+    const paintCover = (src) => {
+      if (src === shown) return;
+      shown = src;
+      glow.style.backgroundImage = src ? `url("${src}")` : "";
+      cover.classList.toggle("has-art", !!src);
+      if (!src) { cover.innerHTML = icon("music"); return; }
+      const image = document.createElement("img"); image.alt = ""; image.draggable = false; image.src = src;
+      cover.replaceChildren(image);
+    };
     let play, opener, paintSong;
     const paintNow = (media) => {
       now.replaceChildren(); opener?.remove(); opener = null;
-      if (play) play.innerHTML = icon(media?.playing ? "pause" : "play");
+      if (play) play.innerHTML = MEDIA_SVG[media?.playing ? "pause" : "play"];
+      paintCover(imageSrc(media?.thumb || "") || "");
+      hero.classList.toggle("is-playing", !!media?.playing);
       paintSong?.();
       if (!media?.title) { now.append(text("p", t("w.mediaIdle"))); return; }
       now.append(text("strong", media.title)); if (media.artist) now.append(text("small", media.artist));
@@ -180,8 +199,8 @@ export function buildSystemPanel(item, { close }) {
     const ticking = setInterval(() => { if (!document.hidden && !song.dragging && mediaState.value?.playing) paintSong(); }, 1000);
     unsubscribe.push(() => clearInterval(ticking));
     const controls = document.createElement("div"); controls.className = "media-transport"; transport.append(controls);
-    for (const [glyph, action] of [["chevron-left", api.mediaPrev], ["play", api.mediaToggle], ["chevron-right", api.mediaNext]]) {
-      const control = button(controls, "", async () => { await action(); setTimeout(() => mediaState.refresh().catch(() => {}), 350); }); control.innerHTML = icon(glyph); control.setAttribute("aria-label", t(`w.${glyph === "play" ? "playPause" : glyph === "chevron-left" ? "prev" : "next"}`));
+    for (const [glyph, action] of [["prev", api.mediaPrev], ["play", api.mediaToggle], ["next", api.mediaNext]]) {
+      const control = button(controls, "", async () => { await action(); setTimeout(() => mediaState.refresh().catch(() => {}), 350); }); control.innerHTML = MEDIA_SVG[glyph]; control.setAttribute("aria-label", t(glyph === "play" ? "w.playPause" : `w.${glyph}`));
       if (glyph === "play") { control.classList.add("media-play"); play = control; }
     }
   }
@@ -309,11 +328,12 @@ export function buildSystemPanel(item, { close }) {
     live(native, statsReading, 2500, (stats) => {
       if (!stats) { native.append(text("p", t("plugins.noData"))); return; }
       const values = { cpu: stats.cpu, ram: stats.mem, disk: stats.disk };
+      const traces = { cpu: () => traceSvg(history((s) => s.cpu), 100), ram: () => traceSvg(history((s) => s.mem), 100), net: () => traceSvg(history((s) => (s.net_down_kbps || 0) + (s.net_up_kbps || 0))) };
       // Same cards as the other panels: a meter per load, the rates as text.
       const glyphs = { cpu: "cpu", ram: "memory", disk: "disk", net: "download" };
       cards(native, systemMetrics(item.style).map((metric) => metric === "net"
-        ? { name: metricLabel(metric, t), glyph: glyphs.net, value: `↓ ${fmtRate(stats.net_down_kbps || 0)} · ↑ ${fmtRate(stats.net_up_kbps || 0)}`, bars: [] }
-        : { name: metricLabel(metric, t), glyph: glyphs[metric], value: `${Math.round(values[metric] || 0)}%`, tone: usageTone(values[metric] || 0), bars: [{ label: "", percent: values[metric] || 0, tone: usageTone(values[metric] || 0) }] }));
+        ? { name: metricLabel(metric, t), glyph: glyphs.net, value: `↓ ${fmtRate(stats.net_down_kbps || 0)} · ↑ ${fmtRate(stats.net_up_kbps || 0)}`, trace: traces.net(), bars: [] }
+        : { name: metricLabel(metric, t), glyph: glyphs[metric], value: `${Math.round(values[metric] || 0)}%`, tone: usageTone(values[metric] || 0), trace: traces[metric]?.(), bars: traces[metric] ? [] : [{ label: "", percent: values[metric] || 0, tone: usageTone(values[metric] || 0) }] }));
     });
   }
   if (["system", "battery"].includes(item.widget)) {

@@ -1090,6 +1090,7 @@ export default {
   "remind.snooze": "In {n} Min.",
   "remind.time": "Uhrzeit",
   "remind.tomorrow": "Morgen",
+  "remind.upcoming": "Nächste Erinnerungen",
   "rgb.applied": "Profil angewendet",
   "rgb.none": "Keine Profile in OpenRGB gespeichert",
   "rgb.off": "Licht aus",

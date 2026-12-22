@@ -1090,6 +1090,7 @@ export default {
   "remind.snooze": "Em {n} min",
   "remind.time": "Hora",
   "remind.tomorrow": "Amanhã",
+  "remind.upcoming": "Próximos lembretes",
   "rgb.applied": "Perfil aplicado",
   "rgb.none": "Nenhum perfil salvo no OpenRGB",
   "rgb.off": "Apagar luzes",

@@ -5,7 +5,7 @@ import { icon } from "../icons.js";
 import { WIDGET_GLYPHS } from "../widgets-meta.js";
 import { weatherKind, formatDegrees, formatHour, formatWeekday } from "./weather-codes.js";
 import { clockParts } from "./widget-view.js";
-import { makeReminder, markDone, parseTime, reminderLabel, splitTime, taskDone, weekdays } from "./remind-model.js";
+import { makeReminder, markDone, parseTime, reminderLabel, ringsOn, splitTime, taskDone, upcoming, weekdays } from "./remind-model.js";
 
 // One forecast per city for ten minutes, however often the panel is reopened.
 const forecastCache = new Map();
@@ -20,7 +20,7 @@ function loadForecast(request, latitude, longitude) {
 }
 
 /* Build with textContent: task text and remote city names never become HTML. */
-export function buildProductivityPanel(item, { save, weatherSearch, weatherForecast = dockApi.weatherForecast, close }) {
+export function buildProductivityPanel(item, { save, weatherSearch, weatherForecast = dockApi.weatherForecast, pins = () => [], close }) {
   const panel = document.createElement("div");
   panel.className = "productivity-panel";
   panel.setAttribute("role", "dialog");
@@ -257,6 +257,17 @@ if (panel.querySelector("input:focus")) panel.addEventListener("focusout", () =>
     calendar(body, st) {
       const now = new Date();
       const date = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+      const soon = upcoming(pins(), now);
+      if (soon.length) {
+        const list = document.createElement("ul"); list.className = "agenda"; list.setAttribute("aria-label", t("remind.upcoming"));
+        for (const { text: what, remind, when } of soon.slice(0, 3)) {
+          const row = document.createElement("li");
+          const day = when.toDateString() === now.toDateString() ? t("focus.today") : when.toLocaleDateString(curLang(), { weekday: "short", day: "numeric" });
+          row.append(text("span", "agenda-when", `${day} ${remind.at}`), text("span", "agenda-what", what));
+          list.append(row);
+        }
+        body.appendChild(list);
+      }
       const nav = document.createElement("div"); nav.className = "focus-month"; body.appendChild(nav);
       const label = text("strong", "focus-month-title", ((s) => s.charAt(0).toLocaleUpperCase(curLang()) + s.slice(1))(date.toLocaleDateString(curLang(), { month: "long", year: "numeric" }))); label.setAttribute("aria-live", "polite"); nav.appendChild(label);
       if (monthOffset !== 0) { const today = document.createElement("button"); today.type = "button"; today.className = "focus-today"; today.textContent = t("focus.today"); today.addEventListener("click", () => { monthOffset = 0; draw(); }); nav.appendChild(today); }
@@ -267,7 +278,17 @@ if (panel.querySelector("input:focus")) panel.addEventListener("focusout", () =>
       const grid = document.createElement("div"); grid.className = "focus-calendar";
       const weekStart = [0, 1].includes(st.weekStart) ? st.weekStart : calendarWeekStart(navigator.language || curLang());
       for (let i = 0; i < 7; i++) { const cell = document.createElement("strong"); cell.textContent = new Date(2024, 0, 7 + weekStart + i).toLocaleDateString(curLang(), { weekday: "narrow" }); grid.appendChild(cell); }
-      for (const day of calendarMonth(date, weekStart)) { const cell = document.createElement("span"); cell.textContent = day ? String(day) : ""; if (monthOffset === 0 && day === now.getDate()) { cell.className = "today"; cell.setAttribute("aria-label", `${t("focus.today")}, ${day}`); cell.setAttribute("aria-current", "date"); } grid.appendChild(cell); } body.appendChild(grid);
+      for (const day of calendarMonth(date, weekStart)) {
+        const cell = document.createElement("span"); cell.textContent = day ? String(day) : "";
+        const isToday = monthOffset === 0 && day === now.getDate();
+        if (isToday) { cell.className = "today"; cell.setAttribute("aria-label", `${t("focus.today")}, ${day}`); cell.setAttribute("aria-current", "date"); }
+        // A dot under the days that hold a reminder.
+        const whole = day && new Date(date.getFullYear(), date.getMonth(), day);
+        const that = whole && (monthOffset > 0 || (monthOffset === 0 && day >= now.getDate())) ? soon.filter(({ remind }) => ringsOn(remind, whole)) : [];
+        if (that.length) { cell.classList.add("has-reminder"); cell.title = that.map(({ text: what, remind }) => `${remind.at} ${what}`).join("\n"); }
+        grid.appendChild(cell);
+      }
+      body.appendChild(grid);
     },
     weather(body, st) {
       const hasCity = Number.isFinite(st.latitude) && Number.isFinite(st.longitude);
@@ -282,7 +303,7 @@ if (panel.querySelector("input:focus")) panel.addEventListener("focusout", () =>
       let location = body;
       if (hasCity) {
         location = document.createElement("details"); location.className = "weather-location-settings";
-        const summary = document.createElement("summary"); summary.textContent = t("widgetFlow.changeCity"); location.append(summary); body.append(location);
+        const summary = document.createElement("summary"); summary.innerHTML = icon("search"); summary.append(text("span", "", t("widgetFlow.changeCity"))); location.append(summary); body.append(location);
       }
       // City search: one field, Enter or the button searches, results are rows.
       const form = document.createElement("form"); form.className = "weather-search"; form.setAttribute("role", "search");

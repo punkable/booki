@@ -72,6 +72,7 @@ export function openProductivity(item, tile) {
   if (!item.url && S.productivityPanel && S.productivityPanel._opener === tile && S.productivityPanel._itemId === item.id) { closeProductivityPanel(); return; }
   closeProductivityPanel();
   const panel = buildProductivityPanel(item, {
+    pins: () => S.cfg.pinned,
     save: async (draft, previous) => {
       // Recovery replaces cfg objects. Resolve the live pin by stable id on
       // every edit, retaining unrelated appearance changes from Settings.

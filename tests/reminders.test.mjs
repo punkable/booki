@@ -1,7 +1,7 @@
 /* Tasks with a time: the model, the panel and the notice's buttons. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dayKey, makeReminder, markDone, parseTime, reminderLabel, splitTime, taskDone } from "../src/dock/remind-model.js";
+import { dayKey, makeReminder, markDone, parseTime, reminderLabel, splitTime, taskDone, upcoming } from "../src/dock/remind-model.js";
 import { assertBuilt, serveDist, launchBrowser, openPage, makeConfig, waitForAsyncCondition } from "./harness.mjs";
 
 assertBuilt();
@@ -32,6 +32,16 @@ test("a repeating task ticked off today is open again tomorrow", () => {
   assert.equal(task.remind.snooze, 0);
   assert.equal(taskDone(task, new Date(2026, 11, 23, 8)), false);
   assert.equal(taskDone({ done: true }, now), true);
+});
+
+test("what is coming is listed soonest first, without what is done or past", () => {
+  const pins = [{ kind: "group", children: [{ style: { tasks: [
+    { text: "late", remind: { at: "09:00", days: [], date: "2026-12-20" } },
+    { text: "weekly", done: true, doneOn: dayKey(now), remind: { at: "10:00", days: [2], date: "2026-12-22" } },
+    { text: "done", done: true, remind: { at: "18:00", days: [], date: "2026-12-22" } },
+    { text: "plain" },
+  ] } }] }, { style: { tasks: [{ text: "today", remind: { at: "18:30", days: [], date: "2026-12-22" } }] } }];
+  assert.deepEqual(upcoming(pins, now).map(({ text, when }) => [text, dayKey(when)]), [["today", "2026-12-22"], ["weekly", "2026-12-29"]]);
 });
 
 const focus = (tasks = []) => makeConfig({ pinned: [{ id: "f", kind: "widget", widget: "focus", name: "Focus", style: { tasks } }] });
@@ -82,5 +92,14 @@ test("when it rings, its buttons finish it or put it off", async () => {
   await ring();
   await press(0);
   await waitForAsyncCondition(page, async () => { const t = (await window.__TAURI__.core.invoke("get_config")).pinned[0].style.tasks[0]; return t.done && !t.remind.snooze; });
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test("the clock's panel lists what is coming and marks its days", async () => {
+  const cfg = makeConfig({ pinned: [{ id: "c", kind: "widget", widget: "clock", name: "Clock", style: {} }, { id: "f", kind: "widget", widget: "focus", name: "Focus", style: { tasks: [{ id: "t", text: "Stand up", remind: { at: "23:59", days: [0, 1, 2, 3, 4, 5, 6], date: "2026-01-01" } }] } }] });
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg, viewport: { width: 1200, height: 760 } });
+  await page.locator('.tile[data-id="c"]').click();
+  assert.match(await page.locator(".agenda li").first().innerText(), /23:59\s+Stand up/);
+  assert.equal(await page.locator(".focus-calendar .today.has-reminder").count(), 1);
   assert.deepEqual(errors, []); await page.close();
 });

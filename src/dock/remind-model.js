@@ -45,3 +45,37 @@ export function reminderLabel(remind, now = new Date()) {
   if (date === dayKey(tomorrow)) return `${t("remind.tomorrow")} ${at}`;
   return `${new Date(`${date}T00:00`).toLocaleDateString(curLang(), { day: "numeric", month: "short" })} ${at}`;
 }
+
+/** Whether it rings on that calendar day. */
+export function ringsOn({ days = [], date }, day) {
+  const key = dayKey(day);
+  return days.length ? key >= date && days.includes(day.getDay()) : key === date;
+}
+
+/** The next time it rings, or null once it is behind. */
+export function nextRing(remind, now = new Date()) {
+  const [hours, minutes] = remind.at.split(":").map(Number);
+  if (!remind.days?.length) { const once = new Date(`${remind.date}T${remind.at}`); return once > now ? once : null; }
+  for (let i = 0; i <= 7; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hours, minutes);
+    if (day > now && ringsOn(remind, day)) return day;
+  }
+  return null;
+}
+
+/** Every reminder still to come on the dock, soonest first. */
+export function upcoming(pins, now = new Date()) {
+  const out = [];
+  const look = (items) => {
+    for (const item of items || []) {
+      look(item.children);
+      for (const task of item.style?.tasks || []) {
+        if (!task.remind || (task.done && !task.remind.days?.length)) continue;
+        const when = nextRing(task.remind, now);
+        if (when) out.push({ text: task.text, remind: task.remind, when });
+      }
+    }
+  };
+  look(pins);
+  return out.sort((a, b) => a.when - b.when);
+}
