@@ -287,7 +287,8 @@ body.notch-body.peekable .notch-pill:is(:hover, :active) { scale: none; }
 /* Capsule. notch/activity.js names the parts it needs in data-show and
    measures them into --live-w. */
 .nl, .nc, .nd { position: absolute; inset: 0; display: flex; opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out); }
-.nl { align-items: center; justify-content: center; gap: 6px; }
+/* Cut to the capsule: its words must not wait outside while it widens. */
+.nl { align-items: center; justify-content: center; gap: 6px; overflow: hidden; border-radius: inherit; }
 .nl > * { display: none; flex: none; }
 .nl[data-show~="art"] .nl-art,
 .nl[data-show~="mark"] .nl-agent,

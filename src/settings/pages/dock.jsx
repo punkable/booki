@@ -186,8 +186,7 @@ export function DockPage({ cfg, set }) {
       <Toggle label={t("be.showLabels")} checked={cfg.showLabels !== false} onChange={(v) => set({ showLabels: v })} />
       <Toggle label={t("be.showIndicators")} checked={cfg.showIndicators !== false} onChange={(v) => set({ showIndicators: v })} />
       <Toggle label={t("be.focusRunning")} hint={t("be.focusRunningHint")} checked={cfg.focusIfRunning !== false} onChange={(v) => set({ focusIfRunning: v })} />
-      <Toggle label={t("be.alwaysOnTop")} hint={t("be.alwaysOnTopHint")} checked={cfg.alwaysOnTop !== false}
-        onChange={(v) => { set({ alwaysOnTop: v }); dockApi.setAlwaysOnTop(v); }} />
+      <Toggle label={t("be.alwaysOnTop")} hint={t("be.alwaysOnTopHint")} checked={cfg.alwaysOnTop !== false} onChange={(v) => set({ alwaysOnTop: v })} />
       <Toggle label={t("be.taskbarFollow")} hint={t("be.taskbarFollowHint")} checked={cfg.taskbarFollow !== false} onChange={(v) => set({ taskbarFollow: v })} />
       {cfg.taskbarFollow !== false && (cfg.taskbarSettleMs ?? 1000) !== 1000 && <Row label={t("be.taskbarSettle")} hint={t("be.taskbarSettleHint")}>
         <Slider value={cfg.taskbarSettleMs ?? 1000} min={0} max={3000} step={100} fmt={(v) => (v === 0 ? t("be.taskbarSettleOff") : seconds(v))} onChange={(v) => set({ taskbarSettleMs: v })} />

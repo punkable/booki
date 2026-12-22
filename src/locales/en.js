@@ -188,7 +188,6 @@ export default {
   "be.notchStyleHint": "How the little tab looks",
   "be.position": "Position",
   "be.positionHint": "Click where the dock should go, or use the arrow keys.",
-  "be.reveal": "To bring the dock back",
   "be.showIndicators": "Show running apps",
   "be.showLabels": "Show names on hover",
   "be.taskbarFollow": "Follow the taskbar",

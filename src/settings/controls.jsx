@@ -176,7 +176,8 @@ export function PositionPicker({ cfg, set, afterPlacement, monitors = [] }) {
     event.preventDefault();
     const next = spots[(current + step + spots.length) % spots.length];
     pick(next);
-    requestAnimationFrame(() => event.currentTarget?.querySelector?.(`[data-spot="${next.e}-${next.s}"]`)?.focus());
+    const map = event.currentTarget; // React clears it once this returns
+    requestAnimationFrame(() => map.querySelector(`[data-spot="${next.e}-${next.s}"]`)?.focus());
   };
   // A small picture of the screen beside what it shows; the precise
   // controls are ordinary setting rows under it (see the Dock page).

@@ -188,7 +188,6 @@ export default {
   "be.notchStyleHint": "Cómo se ve la pestañita",
   "be.position": "Posición",
   "be.positionHint": "Haz clic donde quieres el dock, o usa las flechas.",
-  "be.reveal": "Para sacar el dock",
   "be.showIndicators": "Indicar apps en ejecución",
   "be.showLabels": "Mostrar nombres al pasar el cursor",
   "be.taskbarFollow": "Seguir la barra de tareas",

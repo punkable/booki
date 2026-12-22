@@ -188,7 +188,6 @@ export default {
   "be.notchStyleHint": "Como a abinha aparece",
   "be.position": "Posição",
   "be.positionHint": "Clique onde quer o dock, ou use as setas.",
-  "be.reveal": "Para trazer o dock",
   "be.showIndicators": "Mostrar apps em execução",
   "be.showLabels": "Mostrar nomes ao passar o cursor",
   "be.taskbarFollow": "Seguir a barra de tarefas",

@@ -188,7 +188,6 @@ export default {
   "be.notchStyleHint": "Wie die Lasche aussieht",
   "be.position": "Position",
   "be.positionHint": "Klicke, wo das Dock sein soll, oder nutze die Pfeiltasten.",
-  "be.reveal": "Dock zurückholen",
   "be.showIndicators": "Laufende Apps anzeigen",
   "be.showLabels": "Namen beim Überfahren zeigen",
   "be.taskbarFollow": "Taskleiste folgen",

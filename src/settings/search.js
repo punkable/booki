@@ -8,10 +8,10 @@ import { t } from "../i18n.js";
 // Searchable option index: the i18n key a setting is labelled with → the page
 // that hosts it. The label must match the row's data-setting-label so the
 // result can scroll to it.
-const SEARCH_INDEX = [
-  ["dock.behavior", "dock"], ["be.reveal", "dock"], ["be.notchMode", "dock"], ["be.notchPresence", "dock"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
-  ["presence.preview", "dock"], ["presence.hideVideo", "dock"], ["presence.maximized", "dock"], ["presence.predict", "dock"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"], ["appNotice.toggle", "dock"], ["appNotice.badges", "dock"],
-  ["notch.section", "dock"], ["beh.live", "dock"], ["notch.music", "dock"], ["be.notchAgents", "dock"], ["refine.presets", "dock"],
+export const SEARCH_INDEX = [
+  ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "dock"], ["beh.hidden", "dock"], ["be.notchPresence", "dock"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
+  ["presence.preview", "dock"], ["presence.hideVideo", "dock"], ["presence.maximized", "dock"], ["presence.predict", "dock"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "dock"], ["appNotice.badges", "dock"],
+  ["notch.section", "dock"], ["beh.live", "dock"], ["beh.liveMedia", "dock"], ["beh.liveTimer", "dock"], ["beh.liveBattery", "dock"], ["beh.liveVolume", "dock"], ["beh.liveDownload", "dock"], ["beh.liveCapture", "dock"], ["beh.liveTray", "dock"], ["notch.music", "dock"], ["be.notchAgents", "dock"], ["refine.presets", "dock"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["tab.appearance", "dock"], ["ap.theme", "dock"], ["look.source", "dock"], ["dock.intensity", "dock"], ["finish.title", "dock"], ["surface.color", "dock"],
   ["gp.size", "dock"], ["ap.iconSize", "dock"], ["ap.spacing", "dock"], ["ap.radius", "dock"],
@@ -19,7 +19,7 @@ const SEARCH_INDEX = [
   ["be.showLabels", "dock"], ["be.showIndicators", "dock"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
   ["guide.title", "system"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
-  ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "system"], ["sc.positions", "system"],
+  ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "system"], ["sc.positions", "system"], ["faq.link.data", "system"],
   ["ab.updates", "system"], ["tab.profiles", "system"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
   ["overhaul.diagnostics", "system"], ["faq.title", "about"], ["ab.title", "about"], ["act.reset", "system"],
 ];
@@ -30,7 +30,7 @@ const SEARCH_INDEX = [
 export const SEARCH_PARENT = {
   "notch.section": "dock.behavior", "presence.preview": "notch.section",
   "presence.hideVideo": "be.notchPresence", "presence.maximized": "be.notchPresence", "presence.predict": "be.notchPresence", "presence.criticalPower": "be.hideInFullscreen", "presence.urgentAgents": "be.hideInFullscreen",
-  "be.reveal": "notch.section", "be.notchMode": "notch.section", "be.notchPresence": "notch.section", "beh.live": "notch.section", "notch.music": "beh.live", "be.notchAgents": "notch.section", "be.hideDelay": "dock.behavior",
+  "beh.show": "notch.section", "beh.hidden": "notch.section", ...Object.fromEntries(["Media", "Timer", "Battery", "Volume", "Download", "Capture", "Tray"].map((kind) => [`beh.live${kind}`, "beh.live"])), "be.notchPresence": "notch.section", "beh.live": "notch.section", "notch.music": "beh.live", "be.notchAgents": "notch.section", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
   "dock.intensity": "tab.appearance", "surface.color": "tab.appearance",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
@@ -52,14 +52,18 @@ const SEARCH_ALIASES = {
   "dock.behavior": "ocultar esconder auto hide hidden smart inteligente comportamiento behavior siempre visible",
   "be.hideInFullscreen": "pantalla completa fullscreen juego pelicula movie presentation ocultar",
   "be.taskbarFollow": "taskbar barra tareas autohide ocultar windhawk seguir follow",
-  "be.notchMode": "notch forma shape pildora pill pestana tab punto dot circulo circle pegado flotante attached floating isla island smart inteligente",
+  "beh.liveCapture": "microfono camara microphone camera mic privacidad privacy notch",
+  "beh.liveDownload": "descargas downloads progreso progress notch",
+  "beh.liveTray": "bandeja archivos tray files soltar drop notch",
+  "beh.apps": "excepciones exceptions apps programas juegos games ocultar hide",
+  "beh.hidden": "notch forma shape pildora pill pestana tab punto dot circulo circle pegado flotante attached floating isla island smart inteligente",
   "be.notchPresence": "notch punto isla ocultar esconder maximizada navegador trabajar molesta auto hide dot",
   "presence.maximized": "maximizada navegador edge chrome atenuar tenue dim ocultar notch",
   "appNotice.toggle": "notificaciones notifications avisos mensajes messages whatsapp slack correo mail windows notch",
   "appNotice.badges": "contador numero globo badge count unread sin leer pendientes notificaciones",
   "be.position": "posicion position borde edge arriba abajo izquierda derecha",
   "be.magnify": "zoom ampliar enlargement magnify",
-  "be.reveal": "revelar reveal sacar volver mostrar hover cursor click clic notch",
+  "beh.show": "revelar reveal sacar volver mostrar hover cursor click clic notch",
   "overhaul.appsFolders": "aplicaciones programas pinned apps ancladas anclar grupos grupo groups group carpeta folder web sitio papelera trash",
   "tab.widgets": "widget añadir agregar anclar galeria notas notes ia ai agentes agents claude codex chatgpt opencode hermes dispositivos devices audifonos bluetooth reloj clock cpu ram disco red sistema bateria media musica volumen nota portapapeles clipboard enfoque focus temporizador timer tareas tasks calendario clima weather",
   "sc.toggle": "atajo shortcut hotkey teclado keyboard",

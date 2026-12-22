@@ -89,11 +89,15 @@ const trackOf = (media) => (media?.playing ? `${media.title || ""}\u0000${media.
 
 let track = "";
 let pausedTimer = null;
+let wasPlaying = false;
 function followMedia(now = mediaState.value) {
   clearTimeout(pausedTimer);
   if (now === undefined) return;
   N.media = N.canLive || N.place === "video" ? now : null;
-  if (N.media?.playing || !N.mediaSeenAt) N.mediaSeenAt = Date.now();
+  // Readings only come when something changes: a song that just stopped was
+  // heard until now, however long ago it was announced.
+  if (N.media?.playing || wasPlaying || !N.mediaSeenAt) N.mediaSeenAt = Date.now();
+  wasPlaying = !!N.media?.playing;
   closeIfEmpty();
   const next = trackOf(N.media);
   const fresh = next && next !== track;
@@ -190,6 +194,7 @@ pill.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
 // one movement. The class must not outlive it, or the tab could never fade out.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
+  repaint(); // what counted or ended while it was hidden
   pill.classList.remove("notch-enter");
   void pill.offsetWidth; // restart the animation
   pill.classList.add("notch-enter");

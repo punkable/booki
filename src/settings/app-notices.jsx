@@ -1,5 +1,5 @@
 /* Notifications of other apps: the switch, Windows' permission and which apps. */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { dock as dockApi } from "../api.js";
 import { t } from "../i18n.js";
 import { InfoBar, SettingsSection, Toggle } from "./ui.jsx";
@@ -11,7 +11,10 @@ export function AppNotices({ cfg, set }) {
   const active = rules.enabled || rules.badges;
   const [access, setAccess] = useState("allowed");
   const [sources, setSources] = useState([]);
-  const update = (patch) => set({ appNotices: { ...rules, ...patch } });
+  // Windows can take a while to answer; what changed meanwhile must stay.
+  const latest = useRef(rules);
+  latest.current = rules;
+  const update = (patch) => set({ appNotices: { ...latest.current, ...patch } });
   // Apps join the list as they send something, and the permission can change
   // in Windows meanwhile.
   useEffect(() => {

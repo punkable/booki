@@ -176,17 +176,6 @@ fn apply_always_on_top(app: &AppHandle) {
     }
 }
 
-#[tauri::command]
-fn set_always_on_top(app: AppHandle, value: bool) -> Result<(), String> {
-    config::patch(serde_json::json!({ "alwaysOnTop": value }))?;
-    apply_always_on_top(&app);
-    if let Some(dock) = app.get_webview_window("dock") {
-        dock.set_always_on_top(value).map_err(|e| e.to_string())
-    } else {
-        Ok(())
-    }
-}
-
 /// Set when Windows started Booki at sign-in (the Run entry passes
 /// `--autostart`), so the first minute can stay out of the way of
 /// everything else that is starting.
@@ -539,7 +528,6 @@ pub fn run() {
             preview_config_import,
             paths_exist,
             image_data_uri,
-            set_always_on_top,
             app_version,
             reset_config,
             open_settings,

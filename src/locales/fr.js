@@ -188,7 +188,6 @@ export default {
   "be.notchStyleHint": "L'aspect de la languette",
   "be.position": "Position",
   "be.positionHint": "Cliquez là où placer le dock, ou utilisez les flèches.",
-  "be.reveal": "Pour faire revenir le dock",
   "be.showIndicators": "Afficher les apps ouvertes",
   "be.showLabels": "Afficher les noms au survol",
   "be.taskbarFollow": "Suivre la barre des tâches",

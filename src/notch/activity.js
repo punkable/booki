@@ -7,6 +7,7 @@
 import { icon } from "../icons.js";
 import { invoke } from "../api.js";
 import { t, curLang } from "../i18n.js";
+import { mediaPosition } from "../live-state.js";
 import { clockParts, MEDIA_SVG } from "../dock/widget-view.js";
 import { N, body, pill, hasRecentMedia } from "./state.js";
 import { AGENT_NAMES, agentDuration, agentElapsed, agentIcon, agentLabel, anyAgent, currentAgent, finishedAgent } from "./agents.js";
@@ -137,9 +138,13 @@ const playButton = () => ({ html: N.media.playing ? MEDIA_SVG.pause : MEDIA_SVG.
 const songCard = () => ({ art: true, title: N.media.title || N.media.artist, sub: N.media.title ? N.media.artist : "", song: true, button: playButton() });
 
 async function togglePlay() {
-  await invoke("media_toggle");
-  // Shown at once; the player's own answer follows as a new reading.
-  if (N.media) N.media.playing = !N.media.playing;
+  const { media } = N;
+  if (!media) return;
+  const playing = !media.playing;
+  const done = await invoke("media_toggle");
+  // Shown at once, unless the player's own answer is already here.
+  if (done === false || N.media !== media) return;
+  Object.assign(media, { position_ms: mediaPosition(media) ?? media.position_ms, fetchedAt: Date.now(), playing });
   repaint();
 }
 
@@ -183,7 +188,7 @@ export function repaint() {
     if (lastKind) body.classList.remove(`act-${lastKind}`);
     if (kind) body.classList.add(`act-${kind}`);
     // The new content fades in instead of jumping into place.
-    if (kind && lastKind) { tab.classList.remove("swap"); void tab.offsetWidth; tab.classList.add("swap"); }
+    if (kind) { tab.classList.remove("swap"); void tab.offsetWidth; tab.classList.add("swap"); }
     lastKind = kind;
   }
   body.classList.toggle("live", !!activity);

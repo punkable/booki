@@ -108,3 +108,42 @@ test("holding files over the dock side brings the dock out", async () => {
   assert.equal((await called(page, "tray_add")).length, 0);
   assert.deepEqual(errors, []); await page.close();
 });
+
+const song = (playing) => ({ title: "Long song", artist: "Someone", playing, art_id: "", position_ms: 60000, duration_ms: 900000, can_seek: true, source: "" });
+
+test("a song paused after minutes without news stays in the card", async () => {
+  const { page, errors } = await open({ notchMusic: "playing" });
+  await page.clock.install();
+  await send(page, "booki://media-changed", { media: song(true) });
+  await page.waitForFunction(() => document.body.classList.contains("act-media"));
+  await page.clock.fastForward(5 * 60000); // nothing is announced while it plays on
+  await send(page, "booki://media-changed", { media: song(false) });
+  await page.hover("#notch-pill"); await page.clock.runFor(1000);
+  assert.equal(await text(page, "#nc-title"), "Long song");
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test("the pause button shows the player's answer, not its opposite", async () => {
+  const { page, errors } = await open({ notchMusic: "playing" });
+  await send(page, "booki://media-changed", { media: song(true) });
+  await hover(page);
+  const label = () => page.evaluate(() => document.getElementById("nc-play").innerHTML);
+  const playing = await label();
+  // The player answers before the command returns.
+  await page.evaluate((paused) => { const real = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = async (cmd, args) => {
+    if (cmd !== "media_toggle") return real(cmd, args);
+    for (const cb of window.__listeners["booki://media-changed"]) cb({ payload: { media: paused } });
+    await new Promise((resolve) => setTimeout(resolve, 60)); return true; }; }, song(false));
+  await page.locator("#nc-play").click(); await page.waitForTimeout(250);
+  assert.notEqual(await label(), playing, "it offers to play again");
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test("a message takes the place of an open card", async () => {
+  const { page, errors } = await open({ notchMusic: "playing" });
+  await send(page, "booki://media-changed", { media: song(true) });
+  await hover(page);
+  await send(page, "booki://notch-toast", { title: "Saved", detail: "" });
+  await page.waitForFunction(() => document.body.classList.contains("toast") && !document.body.classList.contains("card"));
+  assert.deepEqual(errors, []); await page.close();
+});

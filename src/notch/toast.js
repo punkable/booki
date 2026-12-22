@@ -5,6 +5,7 @@ import { icon } from "../icons.js";
 import { body, toasting } from "./state.js";
 import { scheduleHitReport } from "./surface.js";
 import { paintPresence } from "./presence.js";
+import { closeCard } from "./card.js";
 
 const byId = (id) => document.getElementById(id);
 const title = byId("notch-toast-title");
@@ -26,6 +27,7 @@ function clear() {
 
 function show({ title: text = "", detail: more = "", actionId, actions = [] } = {}) {
   const labels = actionId && Array.isArray(actions) ? actions.slice(0, 3) : [];
+  closeCard(); // the window takes the message's size
   body.classList.remove("toast-out");
   body.classList.add("toast");
   body.classList.toggle("toast-actionable", labels.length > 0);

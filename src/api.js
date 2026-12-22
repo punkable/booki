@@ -601,7 +601,6 @@ export const dock = {
   notchToastDismiss: () => invoke("notch_toast_dismiss"),
   hideAll: () => invoke("hide_all"),
   clearFullscreenBlackout: () => invoke("clear_fullscreen_blackout"),
-  setAlwaysOnTop: (value) => invoke("set_always_on_top", { value }),
   openSettings: () => invoke("open_settings"),
   quit: () => invoke("quit"),
   listWindows: () => invoke("list_windows"),
