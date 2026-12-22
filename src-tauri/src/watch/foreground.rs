@@ -40,6 +40,7 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
     let mut screen = Settled::<Screen>::default();
     // Raw, so the notch answers an approach within one look.
     let mut near_last = false;
+    let mut place_last = "";
     let mut approach = Approach::default();
     let mut capture_last = false;
     // The config is re-read every ~3 s, not on every look.
@@ -92,12 +93,25 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
             note(|s| s.fullscreen = v);
             let _ = handle.emit("booki://fullscreen", v);
         }
+        let notch = handle
+            .get_webview_window("notch")
+            .filter(|n| n.is_visible().unwrap_or(false));
+        // A video, a game or an editor in front: the title changes with every
+        // page, so it is looked at once a second.
+        match &notch {
+            Some(notch) if tick % 3 == 0 => {
+                let place = win::foreground_place(hwnd_of(notch));
+                if place != place_last {
+                    place_last = place;
+                    let _ = handle.emit("booki://place-changed", place);
+                }
+            }
+            Some(_) => {}
+            None => place_last = "",
+        }
         // The notch steps back while an app owns its screen and returns when
         // the pointer nears it. Only measured while the notch is on duty.
         if cfg.notch_visibility != "always" {
-            let notch = handle
-                .get_webview_window("notch")
-                .filter(|n| n.is_visible().unwrap_or(false));
             if let Some(notch) = notch {
                 let hwnd = hwnd_of(&notch);
                 if let Some(v) = screen.update(Screen::on(hwnd)) {

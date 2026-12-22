@@ -79,6 +79,15 @@ export const dndState = reading("dnd", async () => {
   return typeof on === "boolean" ? on : null;
 });
 
+/** What is in front on the notch's monitor: "video", "game", "creative", "code" or "desk". */
+export const placeState = reading("place", async () => String(await invoke("foreground_place") || "desk"));
+
+/** `{ microphone: [names], camera: [names] }`: the apps using them right now. */
+export const captureState = reading("capture-use", () => invoke("capture_use"));
+
+/** Files left on the notch: `[{ path, name, folder }]`, newest first. */
+export const trayState = reading("tray", async () => (await invoke("tray_files")) || []);
+
 /** Where the song is now: the last reading plus the time since. Null without a timeline. */
 export function mediaPosition(media, now = Date.now()) {
   if (!Number(media?.duration_ms) || media.position_ms == null) return null;

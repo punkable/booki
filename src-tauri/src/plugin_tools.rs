@@ -521,7 +521,13 @@ pub async fn plugin_download(
                 Ok(path)
             }
             Err(error) => {
-                emit("error", 0.0, String::new(), String::new());
+                // Stopping it is a choice, not a failure.
+                let state = if cancelled.load(Ordering::Relaxed) {
+                    "cancelled"
+                } else {
+                    "error"
+                };
+                emit(state, 0.0, String::new(), String::new());
                 Err(error)
             }
         }

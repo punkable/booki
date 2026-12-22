@@ -19,6 +19,8 @@ pub struct WindowInfo {
 }
 
 #[cfg(windows)]
+pub mod capture;
+#[cfg(windows)]
 pub mod devices;
 #[cfg(windows)]
 pub mod link_drop;

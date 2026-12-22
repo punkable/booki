@@ -18,7 +18,8 @@ export function createDownloadQueue({ run, cancel, changed = () => {}, completed
       job.percent = 100;
       try { Promise.resolve(completed(job)).catch(() => {}); } catch (_) { /* notification failure cannot fail a saved file */ }
     } catch (error) {
-      job.state = job.cancelRequested ? "cancelled" : "error";
+      // The notch can also stop it, straight in Rust.
+      job.state = job.cancelRequested || /^download cancelled$/.test(String(error?.message ?? error)) ? "cancelled" : "error";
       job.error = String(error?.message ?? error ?? "");
     } finally {
       job.cancelRequested = false;

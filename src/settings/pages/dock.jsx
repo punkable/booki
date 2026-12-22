@@ -69,8 +69,8 @@ export function DockPage({ cfg, set }) {
         onChange={(hoverPreview) => set({ notchLive: { ...cfg.notchLive, hoverPreview } })} />}
       <Row label={t("beh.live")} hint={vertical ? t("beh.liveSide") : t("beh.liveHint")} stack>
         <div className="live-toggles">
-          {["media", "timer", "battery", "volume"].map((key) => <React.Fragment key={key}>
-            <Toggle label={t(`beh.live${key[0].toUpperCase()}${key.slice(1)}`)}
+          {["media", "timer", "battery", "volume", "download", "capture", "tray"].map((key) => <React.Fragment key={key}>
+            <Toggle label={t(`beh.live${key[0].toUpperCase()}${key.slice(1)}`)} hint={key === "tray" ? t("beh.liveTrayHint") : undefined}
               checked={(cfg.notchLive || {})[key] !== false} onChange={(v) => set({ notchLive: { ...(cfg.notchLive || {}), [key]: v } })} />
             {key === "media" && (cfg.notchLive || {}).media !== false && <Row label={t("notch.music")} hint={t(cfg.notchMusic === "playing" ? "notch.musicPlayingHint" : "notch.musicBriefHint")}>
               <SegmentedControl value={cfg.notchMusic === "playing" ? "playing" : "brief"} onChange={(v) => set({ notchMusic: v })}

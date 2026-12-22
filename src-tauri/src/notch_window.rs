@@ -30,6 +30,21 @@ pub(crate) fn along_offset(start: i32, span: i32, win: i32, position: &str) -> i
 /// Padding around the floating pill inside its window (`body.notch-body.floating`).
 const FLOATING_PAD: u32 = 6;
 
+/// What the card needs below its first row (the tray's files), in CSS px. The
+/// window grows only while there is something to show there: a larger one
+/// would count the pointer as near from farther away.
+static NOTCH_ROOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+#[tauri::command]
+pub(crate) fn notch_room(app: AppHandle, height: u32) {
+    let height = height.min(120);
+    if NOTCH_ROOM.swap(height, Ordering::Relaxed) != height {
+        if let Some(notch) = app.get_webview_window("notch") {
+            let _ = position_notch(&notch, &config::load().edge);
+        }
+    }
+}
+
 /// Place the small notch window centered on the dock's anchored edge.
 pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), String> {
     let monitor = pick_monitor(notch).ok_or_else(|| "no monitor found".to_string())?;
@@ -60,11 +75,8 @@ pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), St
     } else {
         // Horizontal tabs open into a live card on hover (notch.js), so the
         // window holds the card's size. Only the painted pill takes clicks.
-        if attached {
-            (320.0, 60.0)
-        } else {
-            (320.0, 68.0)
-        }
+        let room = f64::from(NOTCH_ROOM.load(Ordering::Relaxed));
+        (320.0, if attached { 60.0 } else { 68.0 } + room)
     };
     let ww = (lw * dpr).round() as i32;
     let wh = (lh * dpr).round() as i32;

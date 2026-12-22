@@ -2432,7 +2432,7 @@ pub fn volume_set_state(pct: u32, muted: bool) -> Result<(), String> {
 
 /// A program's FileDescription from its version resource ("Helium",
 /// "Discord"), the name Task Manager shows. None when it has none.
-fn file_description(path: &str) -> Option<String> {
+pub(super) fn file_description(path: &str) -> Option<String> {
     use windows::Win32::Storage::FileSystem::{
         GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
     };

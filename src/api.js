@@ -568,16 +568,16 @@ export const dock = {
   openWith: (path) => invoke("open_with", { path }),
   // Native OLE drag-out: drag a file from the folder flyout into Explorer or
   // any other app. The OS runs the drag, the target decides copy vs move.
+  // Resolves when it ends: "Dropped", "Cancelled", or false if it never began.
   dragOutFiles: async (paths, icon) => {
     if (!isTauri) return false;
     try {
-      await startDrag({
+      return await new Promise((resolve, reject) => startDrag({
         item: paths,
         icon:
           icon ||
           "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-      });
-      return true;
+      }, ({ result }) => resolve(result)).catch(reject));
     } catch (e) {
       console.warn("drag-out failed", e);
       return false;

@@ -14,6 +14,7 @@ mod app_notices;
 mod approach;
 mod apps;
 mod auto_profile;
+mod capture_use;
 mod clipboard;
 mod clipboard_storage;
 mod config;
@@ -24,6 +25,7 @@ mod directory;
 mod dnd;
 mod dock_window;
 mod favicon;
+mod file_tray;
 mod files;
 mod focus;
 mod hotkeys;
@@ -1691,6 +1693,11 @@ pub fn run() {
             open_data_dir,
             wallpaper_accent,
             media_info,
+            capture_use::capture_use,
+            file_tray::tray_files,
+            file_tray::tray_add,
+            file_tray::tray_remove,
+            notch_room,
             app_notices::app_notices_access,
             app_notices::app_notice_sources,
             app_notices::app_notice_done,
@@ -1815,6 +1822,8 @@ pub fn run() {
             readings::start(app.handle());
             focus::start();
             app_notices::start(app.handle());
+            #[cfg(windows)]
+            capture_use::start(app.handle());
             auto_profile::start(app.handle());
             running::start(app.handle());
 
