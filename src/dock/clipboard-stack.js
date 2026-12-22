@@ -5,10 +5,9 @@ import { icon } from "../icons.js";
 import { t, curLang } from "../i18n.js";
 import { S } from "./state.js";
 import { stackEl } from "./dom.js";
-import { applyFrame } from "./frame.js";
 import { refreshClipboard } from "./live-widgets.js";
 import { showErrorToast } from "./undo-toast.js";
-import { placeStackNear, closeStack, clearStackTint } from "./stack.js";
+import { clearStackTint, closeStack, placeStackNear, showFlyout } from "./flyout.js";
 
 // Clipboard-history flyout: the "clipboard" widget's click target. Reuses the
 // same #stack panel/positioning as the folder/group flyout (one flyout
@@ -102,21 +101,12 @@ export async function toggleClipboardStack(tileEl, widgetId = tileEl?.dataset.id
 
   S.stackOpen = true;
   document.body.classList.add("stack-open");
-  applyFrame();
-  const placeStack = () => placeStackNear(tileEl);
-  S.pendingReplace = placeStack;
+  S.pendingReplace = () => placeStackNear(tileEl);
 
   await renderClipboardList(grid, foot);
   // Closed (second click, Escape, blur) while the list loaded: stay closed.
   if (!S.stackOpen || !stackEl.contains(grid)) return;
-  requestAnimationFrame(() => {
-    placeStack();
-    requestAnimationFrame(() => {
-      stackEl.classList.add("open", "just-opened");
-      clearTimeout(stackEl._justOpenedTimer);
-      stackEl._justOpenedTimer = setTimeout(() => stackEl.classList.remove("just-opened"), 220);
-    });
-  });
+  showFlyout(tileEl);
 }
 
 // (Re)draw the clipboard list into an already-open panel — used both on first

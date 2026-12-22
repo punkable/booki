@@ -1,5 +1,5 @@
-/* The quick launcher: a search box over the dock, opened by a global
- * shortcut, that opens any installed app, pinned item or open window.
+/* The quick launcher: a search box over the dock that opens any app, pinned
+ * item, window or file, does things by name and works out sums.
  *
  * launcherResults() is pure (tested without a browser); buildLauncher() only
  * draws and wires events. Everything that touches the backend arrives
@@ -8,8 +8,18 @@
 import { icon } from "../icons.js";
 import { pinFallback } from "../pin-fallback.js";
 import { baseTitle, matchScore, norm, pathKey } from "./app-candidates.js";
+import { answer } from "./calc.js";
 
 const LIMIT = 8;
+// Windows' index is asked once the typing pauses, and only for real words.
+const FILE_LETTERS = 3;
+const FILE_PAUSE_MS = 160;
+
+/** Other names for an action ("lock", "bloquear"): a whole word has to begin
+ *  with what was typed, so two letters do not bring everything up. */
+function wordScore(keywords, q) {
+  return keywords && q.length > 2 && norm(keywords).split(" ").some((word) => word.startsWith(q)) ? 2 : 0;
+}
 
 /**
  * Ranked results for a query. Each result is
@@ -23,7 +33,7 @@ export function launcherResults({ pinned = [], installed = [], frequent = [], wi
   const q = norm(query).trim();
   const out = new Map();
   const add = (entry, bonus) => {
-    const score = q ? Math.max(matchScore(entry.name, q), Math.min(2, matchScore(baseTitle(entry.path), q))) : 1;
+    const score = q ? Math.max(matchScore(entry.name, q), Math.min(2, matchScore(baseTitle(entry.path), q)), wordScore(entry.keywords, q)) : 1;
     if (!score || (!entry.path && entry.kind !== "action")) return;
     const key = entry.kind === "action" ? `a:${entry.id}` : entry.kind === "window" ? `w:${entry.hwnd}` : pathKey(entry.path);
     const total = score * 10 + bonus;
@@ -76,19 +86,25 @@ export function launcherResults({ pinned = [], installed = [], frequent = [], wi
  * @param {() => Promise<object[]>} deps.listWindows
  * @param {() => Promise<object[]>} deps.listInstalled
  * @param {() => Promise<object[]>} deps.listFrequent
+ * @param {() => Promise<object[]>} deps.listActions  things to do by name
+ * @param {(query: string) => Promise<object[]>} deps.searchFiles
  * @param {(path: string) => Promise<string|null>} deps.appIcon
- * @param {object[]} [deps.actions]
+ * @param {(path: string) => Promise<string|null>} deps.fileIcon
+ * @param {(text: string) => Promise<unknown>} deps.copy
  * @param {boolean} deps.switchesToOpen  opening an open app goes to its window
- * @param {(entry: object) => void} deps.open      launch or switch, then close
+ * @param {(entry: object, how?: { reveal?: boolean }) => void} deps.open
  * @param {() => void} deps.close
  * @param {() => void} deps.relayout
  */
 export function buildLauncher(root, deps) {
   const { t } = deps;
-  let data = { pinned: deps.pinned(), installed: [], frequent: [], windows: [], actions: deps.actions || [] };
+  let data = { pinned: deps.pinned(), installed: [], frequent: [], windows: [], actions: [] };
+  let files = { query: "", list: [] };
+  let filesTimer = 0;
   let results = [];
   let active = 0;
   let disposed = false;
+  let loaded = false;
 
   root.innerHTML = "";
   const head = el("div", "stack-head add-head");
@@ -119,7 +135,7 @@ export function buildLauncher(root, deps) {
   hint.textContent = t("launcher.hint");
   root.append(head, body, hint);
 
-  search.addEventListener("input", draw);
+  search.addEventListener("input", () => { active = 0; draw(); lookForFiles(); });
   search.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -128,7 +144,7 @@ export function buildLauncher(root, deps) {
       markActive();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (results[active]) deps.open(results[active]);
+      if (results[active]) choose(results[active], e.ctrlKey);
     } else if (e.key === "Escape") {
       e.preventDefault();
       deps.close();
@@ -143,23 +159,56 @@ export function buildLauncher(root, deps) {
     });
   }
 
+  /** Files arrive later and go last, so nothing moves under the selection. */
+  function lookForFiles() {
+    clearTimeout(filesTimer);
+    const query = search.value.trim();
+    if (query.replace(/\s/g, "").length < FILE_LETTERS || answer(query, deps.lang)) return;
+    filesTimer = setTimeout(async () => {
+      const list = await deps.searchFiles(query).catch(() => []);
+      if (disposed || search.value.trim() !== query) return;
+      files = { query, list: (Array.isArray(list) ? list : []).map((file) => ({ kind: "file", name: file.name, path: file.path, place: file.place, folder: file.is_dir })) };
+      if (files.list.length) draw();
+    }, FILE_PAUSE_MS);
+  }
+
+  function choose(entry, reveal = false) {
+    if (entry.kind !== "answer") { deps.open(entry, { reveal }); return; }
+    const node = body.querySelector(".launcher-answer");
+    Promise.resolve(deps.copy(entry.copy)).then(() => {
+      if (disposed) return;
+      node?.classList.add("copied");
+      const kind = node?.querySelector(".launcher-kind");
+      if (kind) kind.textContent = t("launcher.copied");
+      setTimeout(() => { if (!disposed) deps.close(); }, 600);
+    }).catch(() => {});
+  }
+
   function draw() {
     if (disposed) return;
-    results = launcherResults(data, search.value);
-    active = 0;
+    const query = search.value.trim();
+    const worked = answer(query, deps.lang);
+    const known = launcherResults(data, search.value);
+    const paths = new Set(known.map((entry) => pathKey(entry.path)));
+    results = [
+      ...(worked ? [{ kind: "answer", name: worked.text, from: worked.from, copy: worked.copy }] : []),
+      ...known,
+      ...(files.query === query ? files.list.filter((file) => !paths.has(pathKey(file.path))) : []),
+    ];
+    active = Math.min(active, Math.max(0, results.length - 1));
     body.innerHTML = "";
     if (!results.length) {
       const note = el("div", "stack-empty");
-      note.textContent = search.value.trim() ? t("add.none") : t("launcher.empty");
+      note.textContent = query ? t(loaded ? "add.none" : "overhaul.loading") : t("launcher.empty");
       body.appendChild(note);
       search.removeAttribute("aria-activedescendant");
     }
     // Without a query the list is grouped like Start: open now, pinned, most used.
-    const sections = !search.value.trim();
+    const sections = !query;
     let section = "";
     results.forEach((entry, i) => {
-      const kind = entry.kind === "window" ? "launcher.sectionOpen" : entry.kind === "pin" ? "launcher.sectionPinned" : entry.kind === "app" ? "launcher.sectionFrequent" : "";
-      if (sections && kind && kind !== section) {
+      const kind = entry.kind === "window" ? "launcher.sectionOpen" : entry.kind === "pin" ? "launcher.sectionPinned" : entry.kind === "app" ? "launcher.sectionFrequent" : entry.kind === "file" ? "launcher.sectionFiles" : "";
+      if ((sections || entry.kind === "file") && kind && kind !== section) {
         section = kind;
         const head = el("div", "launcher-section"); head.textContent = t(kind); head.setAttribute("role", "presentation");
         body.appendChild(head);
@@ -174,8 +223,23 @@ export function buildLauncher(root, deps) {
     const node = el("div", "add-row launcher-row");
     node.id = `launcher-row-${i}`;
     node.setAttribute("role", "option");
+    node.addEventListener("pointerdown", (e) => e.preventDefault()); // keep focus in the search box
+    node.addEventListener("click", (e) => choose(entry, e.ctrlKey));
+    node.addEventListener("pointermove", () => { if (active !== i) { active = i; markActive(); } });
+    if (entry.kind === "answer") {
+      node.classList.add("launcher-answer");
+      node.innerHTML = `<span class="launcher-from"></span><strong></strong><span class="launcher-kind"></span>`;
+      node.querySelector(".launcher-from").textContent = `${entry.from} =`;
+      node.querySelector("strong").textContent = entry.name;
+      node.querySelector(".launcher-kind").textContent = t("launcher.copy");
+      return node;
+    }
     node.innerHTML = `<span class="add-ico"></span><span class="add-name"></span><span class="launcher-kind"></span>`;
     node.querySelector(".add-name").textContent = entry.name;
+    if (entry.place) {
+      const place = el("small", "launcher-place"); place.textContent = entry.place; place.title = entry.path;
+      node.querySelector(".add-name").append(place);
+    }
     node.querySelector(".launcher-kind").textContent = t(entry.kind === "action" ? "refine.actions" : entry.kind === "window" || (entry.hwnd && deps.switchesToOpen) ? "launcher.switch" : entry.folder ? "launcher.folder" : "launcher.open");
     const ico = node.querySelector(".add-ico");
     const look = pinFallback({ name: entry.name, path: entry.path, kind: entry.folder ? "folder" : "app" });
@@ -185,7 +249,7 @@ export function buildLauncher(root, deps) {
     ico.textContent = look.letter;
     if (entry.glyph || look.glyph) ico.innerHTML = icon(entry.glyph || look.glyph);
     if (!entry.folder && entry.kind !== "action") {
-      deps.appIcon(entry.path).then((uri) => {
+      (entry.kind === "file" ? deps.fileIcon : deps.appIcon)(entry.path).then((uri) => {
         if (!uri || disposed || !node.isConnected) return;
         const img = document.createElement("img");
         img.alt = ""; img.draggable = false; img.src = uri;
@@ -193,17 +257,15 @@ export function buildLauncher(root, deps) {
         ico.replaceChildren(img);
       }).catch(() => {});
     }
-    node.addEventListener("pointerdown", (e) => e.preventDefault()); // keep focus in the search box
-    node.addEventListener("click", () => deps.open(entry));
-    node.addEventListener("pointermove", () => { if (active !== i) { active = i; markActive(); } });
     return node;
   }
 
   async function load() {
-    const [windows, installed, frequent] = await Promise.allSettled([deps.listWindows(), deps.listInstalled(), deps.listFrequent()]);
+    const [windows, installed, frequent, actions] = await Promise.allSettled([deps.listWindows(), deps.listInstalled(), deps.listFrequent(), deps.listActions()]);
     if (disposed) return;
     const value = (r) => (r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []);
-    data = { pinned: deps.pinned(), actions: deps.actions || [], windows: value(windows), installed: value(installed), frequent: value(frequent) };
+    data = { pinned: deps.pinned(), actions: value(actions), windows: value(windows), installed: value(installed), frequent: value(frequent) };
+    loaded = true;
     draw();
   }
 
@@ -211,7 +273,7 @@ export function buildLauncher(root, deps) {
   load();
   return {
     focus: () => { if (!disposed) search.focus(); },
-    dispose: () => { disposed = true; },
+    dispose: () => { disposed = true; clearTimeout(filesTimer); },
   };
 }
 

@@ -255,3 +255,15 @@ pub fn clipboard_get_image() -> Option<crate::clipboard_images::Copied> {
 pub fn set_clipboard_image(_png: &[u8]) -> bool {
     false
 }
+
+pub fn index_rows(_statement: &str) -> Result<Vec<(String, String)>, String> {
+    Err("Windows Search is Windows only".into())
+}
+
+pub fn lock_screen() -> Result<(), String> {
+    Err("Windows only".into())
+}
+
+pub fn sleep() -> Result<(), String> {
+    Err("Windows only".into())
+}

@@ -2,7 +2,7 @@
 
 import { dock as dockApi } from "../api.js";
 import { t } from "../i18n.js";
-import { openAddPanel } from "./stack.js";
+import { openAddPanel } from "./add-flyout.js";
 import { S } from "./state.js";
 import { reframe } from "./frame.js";
 import { setHidden, scheduleHide } from "./autohide.js";

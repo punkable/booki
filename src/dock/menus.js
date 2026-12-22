@@ -1,10 +1,11 @@
 /* The context menus: a pin's, the empty bar's and a flyout file's. */
 
-import { dock as dockApi, isTauri, logMessage } from "../api.js";
+import { dock as dockApi, isTauri } from "../api.js";
 import { icon } from "../icons.js";
-import { t, ensureLang } from "../i18n.js";
+import { t } from "../i18n.js";
 import { menuActions } from "./context-menu.js";
 import { S } from "./state.js";
+import { applyProfile } from "./apply-profile.js";
 import { openAll, opensTogether } from "./open-path.js";
 import { widgetLabel, findPinnedById, findWidgetPin, baseName, menuPinTitle } from "./helpers.js";
 import { dockEl, ctxMenu, stackEl } from "./dom.js";
@@ -14,8 +15,7 @@ import { render, refreshGroupTile } from "./render.js";
 import { windowsFor } from "./running-windows.js";
 import { appWidgetKind } from "./app-widgets.js";
 import { confirmTrash } from "./popovers.js";
-import { showErrorToast } from "./undo-toast.js";
-import { maybeSyncCtxMenu, applyAll, persist } from "./config-sync.js";
+import { applyAll, persist } from "./config-sync.js";
 import { FINISH_PRESETS, resolveGlassTint, resolveSurfaceStyle, surfaceAlpha } from "../surface.js";
 import { groupAppearance } from "../group-style.js";
 import { libGlyphSVG } from "../icon-library.js";
@@ -32,7 +32,9 @@ import {
   removeItem,
 } from "./pin-ops.js";
 import { openWidgetHub } from "./widget-editors.js";
-import { openStack, openAddPanel, openLauncher, hubSize, refreshOpenStack } from "./stack.js";
+import { openStack, hubSize, refreshOpenStack } from "./stack.js";
+import { openAddPanel } from "./add-flyout.js";
+import { openLauncher } from "./launcher-flyout.js";
 import { enterEdit } from "./edit-reorder.js";
 import { ungroup, takeOutChild } from "./group-ops.js";
 
@@ -194,11 +196,7 @@ function openProfiles(e) {
     if (generation !== S.menuGeneration || ctxMenu.classList.contains("hidden")) return;
     status.remove();
     const { add } = menuActions(ctxMenu, closeMenu);
-    for (const name of Array.isArray(profiles) ? profiles : []) add(name === S.cfg.lastProfile ? "check" : "sparkles", name, async () => {
-      let fresh;
-      try { fresh = await dockApi.profileApply(name); } catch (error) { logMessage("error", `profile: ${error}`); showErrorToast(t("overhaul.failed")); return; }
-      S.cfg = fresh; await ensureLang(S.cfg.language); maybeSyncCtxMenu(); applyAll(); await render(); reframe();
-    });
+    for (const name of Array.isArray(profiles) ? profiles : []) add(name === S.cfg.lastProfile ? "check" : "sparkles", name, () => applyProfile(name));
     if (!profiles?.length) { status.textContent = t("design.profileEmpty"); ctxMenu.append(status); }
     placeMenu(e, false);
   }).catch(() => {

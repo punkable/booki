@@ -44,11 +44,21 @@ fn draw(path: &str, file: Option<&Path>) -> Option<Vec<u8>> {
     Some(png)
 }
 
+/// Programs and shortcuts are asked for at every start; the icon of a document
+/// seen once in a folder is not worth a file.
+fn is_app(path: &str) -> bool {
+    let path = path.to_lowercase();
+    path.starts_with("shell:")
+        || [".exe", ".lnk", ".url", ".appref-ms"]
+            .iter()
+            .any(|end| path.ends_with(end))
+}
+
 /// The app's icon as PNG.
 pub(crate) fn icon(path: &str) -> Option<Vec<u8>> {
     let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
     let file = folder().map(|folder| folder.join(name_of(path, modified)));
-    let Some(kept) = &file else {
+    let Some(kept) = file.as_ref().filter(|_| is_app(path)) else {
         return draw(path, None);
     };
     if let (Some(age), Ok(png)) = (age(kept), std::fs::read(kept)) {

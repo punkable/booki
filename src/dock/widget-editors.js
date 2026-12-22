@@ -20,7 +20,8 @@ import { reframe, applyFrame } from "./frame.js";
 import { eachWidget, tickProductivity, cacheWidgetEls, syncPolls } from "./live-widgets.js";
 import { scheduleHide } from "./autohide.js";
 import { persist } from "./config-sync.js";
-import { closeStack, openStack } from "./stack.js";
+import { openStack } from "./stack.js";
+import { closeStack } from "./flyout.js";
 import { closeMenu } from "./menu-core.js";
 
 export function closeProductivityPanel({ back = false } = {}) {

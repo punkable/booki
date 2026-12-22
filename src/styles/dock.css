@@ -1183,6 +1183,7 @@ body.edge-right .stack.open { transform: none; }
   background: transparent;
   border: 0;
   outline: none;
+  -webkit-appearance: none; appearance: none; box-shadow: none;
 }
 .add-search input::-webkit-search-cancel-button { display: none; }
 .add-tabs {
@@ -1298,6 +1299,12 @@ body.edge-right .stack.open { transform: none; }
   transition: opacity var(--dur-1) var(--ease);
 }
 .launcher-row.active .launcher-kind { opacity: 1; }
+/* A sum: what was asked, quietly, and the answer in full size. */
+.launcher-answer { gap: 10px; padding-block: 12px; }
+.launcher-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.launcher-answer strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 22px/1.2 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.launcher-answer.copied .launcher-kind { opacity: 1; color: var(--ink); font-weight: 600; }
+.launcher-place { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink-2); }
 .launcher-hint {
   padding: 8px 6px 0;
   margin-top: 6px;

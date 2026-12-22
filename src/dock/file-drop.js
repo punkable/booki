@@ -15,7 +15,8 @@ import { confirmTrash, confirmMove } from "./popovers.js";
 import { persist } from "./config-sync.js";
 import { addPaths, openWith, pinnedByPath } from "./pin-ops.js";
 import { insertPins } from "../pins.js";
-import { closeStack, openStack } from "./stack.js";
+import { openStack } from "./stack.js";
+import { closeStack } from "./flyout.js";
 
 // ─────────────────── Desktop file drop ───────────────────
 

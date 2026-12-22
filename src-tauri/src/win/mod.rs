@@ -49,6 +49,8 @@ mod foreground;
 #[cfg(windows)]
 mod icons;
 #[cfg(windows)]
+mod index;
+#[cfg(windows)]
 mod media;
 #[cfg(windows)]
 mod notices;
@@ -62,8 +64,8 @@ pub mod system_events;
 mod taskbar;
 #[cfg(windows)]
 pub(crate) use {
-    app_windows::*, apps::*, audio::*, clipboard::*, foreground::*, icons::*, media::*, notices::*,
-    shell::*, startup::*, taskbar::*,
+    app_windows::*, apps::*, audio::*, clipboard::*, foreground::*, icons::*, index::*, media::*,
+    notices::*, shell::*, startup::*, taskbar::*,
 };
 
 #[cfg(not(windows))]
@@ -82,13 +84,13 @@ pub use stub::{
     clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects, cursor_near_window,
     desktop_foreground, empty_trash, file_thumbnail, focus_window, foreground_exe,
     foreground_is_capture, foreground_maximized_on, foreground_occludes, foreground_place,
-    get_autostart, is_fullscreen_on, known_folders, list_windows, media_next, media_now_playing,
-    media_prev, media_seek, media_toggle, move_paths, move_window, notice_access, notice_list,
-    notice_remove, packaged_apps, protect_data, quiet_update_supported, raise_topmost,
-    repair_autostart, set_autostart, set_background_priority, set_capture_visible,
-    set_clipboard_image, set_clipboard_text, shortcut_target, sync_context_menu, taskbar_autohide,
-    toggle_window, trash_count, trash_paths, unprotect_data, volume_get, volume_set,
-    wallpaper_accent, work_area, work_area_ex,
+    get_autostart, index_rows, is_fullscreen_on, known_folders, list_windows, lock_screen,
+    media_next, media_now_playing, media_prev, media_seek, media_toggle, move_paths, move_window,
+    notice_access, notice_list, notice_remove, packaged_apps, protect_data, quiet_update_supported,
+    raise_topmost, repair_autostart, set_autostart, set_background_priority, set_capture_visible,
+    set_clipboard_image, set_clipboard_text, shortcut_target, sleep, sync_context_menu,
+    taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data, volume_get,
+    volume_set, wallpaper_accent, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

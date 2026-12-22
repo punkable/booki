@@ -26,7 +26,7 @@ test("pictures are shown whole, found by their size, and copied back as pictures
   await page.locator('.tile[data-id="c"]').click();
   const pictures = page.locator(".clip-picture img");
   await waitForAsyncCondition(page, () => [...document.querySelectorAll(".clip-picture img")].filter((img) => img.complete && img.naturalWidth).length === 2);
-  assert.match(await page.locator(".clip-row").first().innerText(), /1280 × 720/);
+  assert.match(await page.locator(".clip-row").first().textContent(), /1280 × 720/);
   const boxes = await page.locator(".clip-picture").evaluateAll((all) => all.map((el) => { const r = el.getBoundingClientRect(); return [r.width / r.height, r.height]; }));
   assert.ok(Math.abs(boxes[0][0] - 1280 / 720) < 0.05, "keeps its shape");
   assert.ok(boxes.every(([, height]) => height <= 133), "never taller than the list needs");

@@ -6,23 +6,17 @@ import { icon } from "../icons.js";
 import { emo } from "../emoji.js";
 import { libGlyphSVG } from "../icon-library.js";
 import { t } from "../i18n.js";
-import { placeBesideBar, transformOrigin } from "./placement.js";
+import { clearStackTint, closeStack, onFlyoutClose, showFlyout } from "./flyout.js";
 import { enhanceGroupView } from "./group-view.js";
 import { groupAppearance } from "../group-style.js";
 import { createFolderNavigation } from "./folder-navigation.js";
-import { buildAddPanel } from "./add-panel.js";
-import { buildLauncher } from "./launcher.js";
 import { S } from "./state.js";
 import { paintUnread } from "./unread.js";
 import { launchChild, openAll, openPath, opensTogether } from "./open-path.js";
-import { isVertical, widgetLabel, syncIcon, resolveIcon, menuPinTitle } from "./helpers.js";
+import { widgetLabel, syncIcon, resolveIcon, menuPinTitle } from "./helpers.js";
 import { dockEl, esc, stackEl } from "./dom.js";
-import { reframe, applyFrame } from "./frame.js";
-import { reportDockMaterial } from "./hit-regions.js";
-import { followFrames } from "../material.js";
-import { cacheWidgetEls, widgetPresent, syncPolls } from "./live-widgets.js";
-import { scheduleHide } from "./autohide.js";
-import { closeMenu } from "./menu-core.js";
+import { applyFrame } from "./frame.js";
+import { cacheWidgetEls, syncPolls } from "./live-widgets.js";
 import { widgetTile } from "./render.js";
 
 // Widgets whose read-out needs the whole row of a widget hub.
@@ -42,8 +36,8 @@ export async function refreshOpenStack(group) {
   closeStack();
   await openStack(tile, S.cfg.pinned.find((pin) => pin.id === group.id) || group);
 }
-import { closeProductivityPanel, openSystemPanel, openWidgetHub, openWidget } from "./widget-editors.js";
-import { addWidget, onAddApp, onAddFolder, addPaths, renameGroup } from "./pin-ops.js";
+import { closeProductivityPanel, openWidget } from "./widget-editors.js";
+import { renameGroup } from "./pin-ops.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
 // the imports never form a cycle.
@@ -462,7 +456,7 @@ export async function openStack(tileEl, item) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") { event.preventDefault(); event.stopPropagation(); search.focus(); search.select(); }
     };
     stackEl.addEventListener("keydown",shortcut);
-    stackDispose = () => { clearTimeout(queryTimer); request++; nearEnd?.disconnect(); stackEl.removeEventListener("keydown",shortcut); };
+    onFlyoutClose(() => { clearTimeout(queryTimer); request++; nearEnd?.disconnect(); stackEl.removeEventListener("keydown",shortcut); });
     // Like Explorer, the list scrolls and the next batch loads as its end
     // comes into view; there are no pages to step through.
     const sentinel = document.createElement("div");
@@ -535,198 +529,12 @@ export async function openStack(tileEl, item) {
     queueMicrotask(() => loadPage(0));
   }
   stackEl.appendChild(grid);
-  if (isGroup) stackDispose = enhanceGroupView(stackEl, grid, item);
+  if (isGroup) onFlyoutClose(enhanceGroupView(stackEl, grid, item));
 
   S.stackOpen = true;
-  document.body.classList.add("stack-open");
   paintUnread();
   // Pick up any widgets rendered inside the flyout so they poll live while open.
   cacheWidgetEls();
   syncPolls();
-  // Grow the window synchronously BEFORE the flyout becomes visible — same
-  // pattern as the context menu / popovers, so opening a folder never flashes
-  // a clipped panel while the window catches up.
-  applyFrame();
-  // The stage window never resizes for the flyout, so it can open on the very
-  // next frame — position it, then flip to .open so the transition plays.
-  const placeStack = () => placeStackNear(tileEl);
-  S.pendingReplace = placeStack; // re-place if the window DOES resize (screen change)
-  requestAnimationFrame(() => {
-    placeStack();
-    requestAnimationFrame(() => {
-      stackEl.classList.add("open", "just-opened");
-      followFrames(reportDockMaterial);
-      clearTimeout(stackEl._justOpenedTimer);
-      stackEl._justOpenedTimer = setTimeout(() => stackEl.classList.remove("just-opened"), 220);
-    });
-
-  });
-}
-
-// Anchor #stack to a tile's real POSITION (not its size — that ignores the
-// anchored-side padding and sits the flyout ON TOP of the bar's first row).
-// Shared by the folder/group flyout and the clipboard-history flyout below.
-export function placeStackNear(tileEl) {
-  const bar = dockEl.getBoundingClientRect();
-  const anchor = tileEl.getBoundingClientRect();
-  const gap = 6;
-  const pad = 8;
-  const edge = S.cfg.edge || "bottom";
-  const availableHeight = isVertical() ? window.innerHeight - pad * 2
-    : edge === "top" ? window.innerHeight - bar.bottom - gap - pad : bar.top - gap - pad;
-  const availableWidth = !isVertical() ? window.innerWidth - pad * 2
-    : edge === "left" ? window.innerWidth - bar.right - gap - pad : bar.left - gap - pad;
-  // Leave the header/close action visible and scroll the contents. On a
-  // small stage the old fixed-height panel started above the viewport.
-  stackEl.style.maxHeight = `${Math.max(1, Math.min(stackEl.classList.contains("group-stack") ? 480 : Infinity, window.innerHeight - pad * 2, Math.max(160, availableHeight)))}px`;
-  stackEl.style.maxWidth = `${Math.max(1, Math.min(window.innerWidth - pad * 2, Math.max(240, availableWidth)))}px`;
-  const box = { width: stackEl.offsetWidth, height: stackEl.offsetHeight };
-  const { left, top } = placeBesideBar({
-    bar, box, edge, viewport: { width: window.innerWidth, height: window.innerHeight },
-    along: isVertical() ? anchor.top + anchor.height / 2 : anchor.left + anchor.width / 2,
-    gap, pad, inside: dockEl.getBoundingClientRect(),
-  });
-  stackEl.style.right = stackEl.style.bottom = "";
-  stackEl.style.left = `${left}px`;
-  stackEl.style.top = `${top}px`;
-  const origin = transformOrigin({ left, top, ...box }, anchor.left + anchor.width / 2, anchor.top + anchor.height / 2);
-  stackEl.style.transformOrigin = `${origin.x}px ${origin.y}px`;
-}
-
-// The add panel shares the flyout with folders and the clipboard, so it gets
-// the same placement, hit regions and open/close motion.
-function flattenPinned(items) {
-  return (items || []).flatMap((it) => [it, ...flattenPinned(it.children)]);
-}
-/** Drop a group's colour so the next flyout (clipboard, add, launcher)
-    doesn't inherit it. */
-export function clearStackTint() {
-  stackEl.style.removeProperty("--group-color");
-  stackEl.classList.remove("tinted");
-}
-
-export function openAddPanel(anchorEl = dockEl, tab = "apps") {
-  if (S.stackOpen) closeStack();
-  clearStackTint();
-  S.stackItemId = "__add";
-  stackEl.classList.add("add-mode");
-  stackEl.setAttribute("aria-label", t("add.title"));
-  const place = () => placeStackNear(anchorEl?.isConnected ? anchorEl : dockEl);
-  const panel = buildAddPanel(stackEl, {
-    dock: dockEl,
-    t,
-    tab,
-    pinned: () => flattenPinned(S.cfg.pinned),
-    listWindows: () => dockApi.listWindows(),
-    listInstalled: () => dockApi.listInstalledApps(),
-    listFrequent: () => S.cfg.usageRecommendationsEnabled === false ? Promise.resolve([]) : dockApi.frequentApps(50).then((apps) => apps.filter((a) => !(S.cfg.ignoredAppSuggestions || []).includes(a.path.replaceAll("\\", "/").toLowerCase()))),
-    identities: (paths) => dockApi.appIdentities(paths),
-    appIcon: (path) => dockApi.appIcon(path),
-    invalidateIcons: () => dockApi.invalidateIcons(),
-    widgetLabel,
-    widgetPresent,
-    addPath: async (path) => { if (!(await addPaths([path], undefined, null, { showError: false }))) throw new Error("app save failed"); },
-    addWidget: async (type) => { if (!(await addWidget(type, { showError: false }))) throw new Error("widget save failed"); },
-    browseFile: () => { closeStack(); onAddApp(); },
-    browseFolder: () => { closeStack(); onAddFolder(); },
-    close: closeStack,
-    relayout: () => requestAnimationFrame(place),
-  });
-  stackDispose = panel.dispose;
-  S.stackRefreshPins = panel.refreshPins;
-  S.stackOpen = true;
-  document.body.classList.add("stack-open");
-  applyFrame();
-  S.pendingReplace = place;
-  requestAnimationFrame(() => {
-    place();
-    requestAnimationFrame(() => {
-      stackEl.classList.add("open", "just-opened");
-      followFrames(reportDockMaterial);
-      clearTimeout(stackEl._justOpenedTimer);
-      stackEl._justOpenedTimer = setTimeout(() => stackEl.classList.remove("just-opened"), 220);
-      panel.focus();
-    });
-  });
-}
-
-/** The quick launcher (global shortcut, or "Search apps" in the dock menu):
-   type to open an app, a pinned folder or switch to an open window. */
-export function openLauncher() {
-  if (S.stackOpen && S.stackItemId === "__launcher") { closeStack(); return; }
-  if (S.stackOpen) closeStack();
-  closeMenu();
-  clearStackTint();
-  S.stackItemId = "__launcher";
-  stackEl.classList.add("add-mode", "launcher-mode");
-  stackEl.setAttribute("aria-label", t("launcher.title"));
-  const place = () => placeStackNear(dockEl);
-  const panel = buildLauncher(stackEl, {
-    t,
-    pinned: () => S.cfg.pinned,
-    switchesToOpen: S.cfg.focusIfRunning !== false,
-    actions: [
-      { id: "audio", name: t("refine.audio"), glyph: "volume", run: () => openSystemPanel({ id: "__audio", widget: "volume" }, dockEl) },
-      { id: "widgets", name: t("refine.hub"), glyph: "grid", run: openWidgetHub },
-      { id: "settings", name: t("m.settings"), glyph: "settings", run: () => dockApi.openSettings() },
-      { id: "media", name: t("w.playPause"), glyph: "play", run: () => dockApi.mediaToggle() },
-      ...(S.cfg.pinned || []).filter((pin) => pin.kind === "group").map((pin) => ({ id: pin.id, name: `${t("refine.openGroup")}: ${pin.name}`, glyph: "folder", run: () => { const tile = [...dockEl.children].find((el) => el.dataset.id === pin.id); if (tile) openStack(tile, pin); } })),
-    ],
-    listWindows: () => dockApi.listWindows(),
-    listInstalled: () => dockApi.listInstalledApps(),
-    listFrequent: () => S.cfg.usageRecommendationsEnabled === false ? Promise.resolve([]) : dockApi.frequentApps(12),
-    appIcon: (path) => dockApi.appIcon(path),
-    open: (entry) => {
-      closeStack();
-      if (entry.kind === "action") { Promise.resolve().then(entry.run).catch(() => dockApi.notify(t("overhaul.failed"), "")); return; }
-      S.pinnedReveal = false;
-      scheduleHide();
-      if (entry.kind === "window" || (entry.hwnd && S.cfg.focusIfRunning !== false)) dockApi.focusWindow(Number(entry.hwnd));
-      else dockApi.launch(entry.path, entry.args || []);
-    },
-    close: closeStack,
-    relayout: () => requestAnimationFrame(place),
-  });
-  stackDispose = panel.dispose;
-  S.stackOpen = true;
-  document.body.classList.add("stack-open");
-  applyFrame();
-  S.pendingReplace = place;
-  requestAnimationFrame(() => {
-    place();
-    requestAnimationFrame(() => {
-      stackEl.classList.add("open", "just-opened");
-      followFrames(reportDockMaterial);
-      clearTimeout(stackEl._justOpenedTimer);
-      stackEl._justOpenedTimer = setTimeout(() => stackEl.classList.remove("just-opened"), 220);
-      panel.focus();
-    });
-  });
-}
-
-let stackCloseTimer = null;
-let stackDispose = null;
-export function closeStack() {
-  if (!S.stackOpen) return;
-  const restoreFocus = S.stackItemId && stackEl.contains(document.activeElement);
-  const opener = restoreFocus && dockEl.querySelector(`.tile[data-id="${CSS.escape(S.stackItemId)}"]`);
-  S.stackOpen = false;
-  clearTimeout(S.clipSearchTimer);
-  S.clipSearchTimer = null;
-  stackDispose?.();
-  stackDispose = null;
-  S.stackRefreshPins = null;
-  S.stackItemId = null;
-  S.pendingReplace = null;
-  document.body.classList.remove("stack-open");
-  stackEl.classList.remove("open", "just-opened", "add-mode", "launcher-mode", "group-stack", "clipboard-stack");
-  delete stackEl.dataset.id;
-  if (opener) opener.focus({ preventScroll: true });
-  reportDockMaterial(); // its blur goes with it, before the window shrinks
-  cacheWidgetEls();
-  syncPolls({ repaint: false });
-  clearTimeout(stackCloseTimer);
-  stackCloseTimer = setTimeout(reframe, 180);
-  // After closing, allow smart-hide to re-evaluate (flyout was blocking tuck).
-  scheduleHide();
+  showFlyout(tileEl);
 }

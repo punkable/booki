@@ -160,6 +160,8 @@ async function mockInvoke(cmd, args) {
         ...demoClipboard.filter((e) => e.text !== args.text),
       ].slice(0, 60);
       return true;
+    case "search_files": return [{ path: "C:\\Users\\me\\Documents\\Informe.pdf", name: "Informe.pdf", place: "C:\\Users\\me\\Documents", is_dir: false }];
+    case "quick_action": return null;
     case "clipboard_image": return "";
     case "clipboard_copy_image": return true;
     case "clipboard_delete":
@@ -643,6 +645,9 @@ export const dock = {
   pluginUninstall: (id) => invoke("plugin_uninstall", { id }),
   launchedAtLogin: () => invoke("launched_at_login").then(Boolean).catch(() => false),
   openLocation: (path) => invoke("open_location", { path }),
+  searchFiles: (query) => invoke("search_files", { query }),
+  /** "lock", "sleep", "dnd-on" or "dnd-off". */
+  quickAction: (action) => invoke("quick_action", { action }),
   applyHotkeys: (toggle, positions, modifier, launcher) =>
     invoke("apply_hotkeys", { toggle, positions, modifier, launcher }),
   /** "ok", "invalid", "booki" (one of Booki's own) or "taken" (another app's). */

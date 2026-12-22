@@ -241,3 +241,17 @@ pub(crate) fn quiet_update_supported() -> bool {
         _ => false,
     }
 }
+
+pub(crate) fn lock_screen() -> Result<(), String> {
+    unsafe { windows::Win32::System::Shutdown::LockWorkStation() }.map_err(|e| e.message())
+}
+
+/// Sleep, as the Start menu does it: apps are told, and may wake the PC.
+pub(crate) fn sleep() -> Result<(), String> {
+    let asleep = unsafe { windows::Win32::System::Power::SetSuspendState(false, false, false) };
+    if asleep {
+        Ok(())
+    } else {
+        Err(windows::core::Error::from_thread().message())
+    }
+}

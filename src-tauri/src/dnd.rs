@@ -122,6 +122,14 @@ fn write_and_verify(on: bool) -> Result<(), String> {
     }
 }
 
+/// The person asked for it by name: theirs from now on, so no focus block or
+/// exit takes it back.
+pub(crate) fn choose(on: bool) -> Result<(), String> {
+    write_and_verify(on)?;
+    set_owned(false);
+    Ok(())
+}
+
 /// Undo a Do not disturb that Booki left on (exit, or a start with no focus
 /// session running). Never touches a DND Booki did not turn on.
 pub(crate) fn restore() -> bool {

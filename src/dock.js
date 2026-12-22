@@ -88,7 +88,10 @@ import {
 } from "./dock/config-sync.js";
 import { closeProductivityPanel, insideWidgetPanel } from "./dock/widget-editors.js";
 import { removeItem } from "./dock/pin-ops.js";
-import { openAddPanel, openLauncher, closeStack, wireStack } from "./dock/stack.js";
+import { wireStack } from "./dock/stack.js";
+import { closeStack } from "./dock/flyout.js";
+import { openAddPanel } from "./dock/add-flyout.js";
+import { openLauncher } from "./dock/launcher-flyout.js";
 import { launchModifiers, launch, wireLaunch } from "./dock/launch.js";
 import { launchChild } from "./dock/open-path.js";
 import { openWidget } from "./dock/widget-editors.js";

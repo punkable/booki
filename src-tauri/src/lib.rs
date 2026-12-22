@@ -27,6 +27,7 @@ mod directory;
 mod dnd;
 mod dock_window;
 mod favicon;
+mod file_search;
 mod file_tray;
 mod files;
 mod focus;
@@ -46,6 +47,7 @@ mod plugin_tools;
 mod plugins;
 mod profile_store;
 mod profiles;
+mod quick_actions;
 mod readings;
 mod recent_files;
 mod recovery;
@@ -577,6 +579,8 @@ pub fn run() {
             wallpaper_accent,
             media_info,
             capture_use::capture_use,
+            file_search::search_files,
+            quick_actions::quick_action,
             file_tray::tray_files,
             file_tray::tray_add,
             file_tray::tray_remove,
