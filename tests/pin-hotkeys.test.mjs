@@ -33,7 +33,11 @@ test("a tucked dock comes out for a group's shortcut", async () => {
   await waitForAsyncCondition(page, () => document.body.classList.contains("tucked"));
   await press(page, "g");
   await page.locator("#stack.open").waitFor();
+  // The bar slides in a moment after its window shows, and stays.
+  await page.waitForFunction(() => !document.body.classList.contains("tucked"));
+  await page.waitForTimeout(1000);
   assert.equal(await page.evaluate(() => document.body.classList.contains("tucked")), false);
+  assert.equal(await page.locator("#stack.open").count(), 1);
   assert.deepEqual(errors, []); await page.close();
 });
 
