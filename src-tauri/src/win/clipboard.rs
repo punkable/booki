@@ -1,0 +1,218 @@
+//! The clipboard: texts and pictures, and what apps ask to keep out of it.
+
+/// Changes with every copy; 0 when Windows will not say.
+pub(crate) fn clipboard_sequence() -> u32 {
+    unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+}
+
+/// Password managers mark what they copy so clipboard histories leave it
+/// alone. Call with the clipboard open.
+pub(crate) unsafe fn clipboard_is_off_limits() -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{
+        GetClipboardData, IsClipboardFormatAvailable, RegisterClipboardFormatW,
+    };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    for name in [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
+        w!("Clipboard Viewer Ignore"),
+    ] {
+        let format = RegisterClipboardFormatW(name);
+        if format != 0 && IsClipboardFormatAvailable(format).is_ok() {
+            return true;
+        }
+    }
+    // A DWORD: 0 asks to be kept out of clipboard history.
+    let format = RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory"));
+    if format == 0 || IsClipboardFormatAvailable(format).is_err() {
+        return false;
+    }
+    let Ok(data) = GetClipboardData(format) else {
+        return false;
+    };
+    let memory = HGLOBAL(data.0);
+    if GlobalSize(memory) < 4 {
+        return false;
+    }
+    let value = GlobalLock(memory) as *const u32;
+    if value.is_null() {
+        return false;
+    }
+    let allowed = value.read_unaligned() != 0;
+    let _ = GlobalUnlock(memory);
+    !allowed
+}
+
+/// Read the clipboard's plain text (CF_UNICODETEXT), if any and if its owner
+/// did not ask for it to stay out of clipboard histories.
+pub(crate) fn clipboard_get_text() -> Option<String> {
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    const CF_UNICODETEXT: u32 = 13;
+    unsafe {
+        if OpenClipboard(None).is_err() {
+            return None;
+        }
+        let result = (|| {
+            if clipboard_is_off_limits() {
+                return None;
+            }
+            let h = GetClipboardData(CF_UNICODETEXT).ok()?;
+            if h.0.is_null() {
+                return None;
+            }
+            let hglobal = HGLOBAL(h.0);
+            let size = GlobalSize(hglobal);
+            let p = GlobalLock(hglobal) as *const u16;
+            if p.is_null() {
+                return None; // lock failed, nothing to release
+            }
+            if size == 0 {
+                // The lock DID succeed here, so it has to be released — the
+                // combined `p.is_null() || size == 0` guard used to bail out
+                // leaving the block locked.
+                let _ = GlobalUnlock(hglobal);
+                return None;
+            }
+            // GlobalSize is in bytes; CF_UNICODETEXT is UTF-16 + a NUL terminator.
+            let len_u16 = size / 2;
+            let slice = std::slice::from_raw_parts(p, len_u16);
+            let end = slice.iter().position(|&c| c == 0).unwrap_or(slice.len());
+            let text = String::from_utf16_lossy(&slice[..end]);
+            let _ = GlobalUnlock(hglobal);
+            if text.is_empty() {
+                None
+            } else {
+                Some(text)
+            }
+        })();
+        let _ = CloseClipboard();
+        result
+    }
+}
+
+/// Put plain text on the Windows clipboard (CF_UNICODETEXT).
+/// A copied picture: PNG when the app offers it, else its bitmap.
+pub(crate) fn clipboard_get_image() -> Option<crate::clipboard_images::Copied> {
+    use crate::clipboard_images::Copied;
+    use windows::core::w;
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+        RegisterClipboardFormatW,
+    };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    const CF_DIB: u32 = 8;
+    const LARGEST: usize = 256 * 1024 * 1024;
+    unsafe fn copy_of(format: u32) -> Option<Vec<u8>> {
+        IsClipboardFormatAvailable(format).ok()?;
+        let memory = HGLOBAL(GetClipboardData(format).ok()?.0);
+        let size = GlobalSize(memory);
+        let from = GlobalLock(memory) as *const u8;
+        if from.is_null() {
+            return None;
+        }
+        let bytes =
+            (size > 0 && size <= LARGEST).then(|| std::slice::from_raw_parts(from, size).to_vec());
+        let _ = GlobalUnlock(memory);
+        bytes
+    }
+    unsafe {
+        OpenClipboard(None).ok()?;
+        let found = if clipboard_is_off_limits() {
+            None
+        } else {
+            let png = RegisterClipboardFormatW(w!("PNG"));
+            copy_of(png)
+                .map(Copied::Png)
+                .or_else(|| copy_of(CF_DIB).map(Copied::Dib))
+        };
+        let _ = CloseClipboard();
+        found
+    }
+}
+
+/// Put a picture on the clipboard, as PNG and as a bitmap.
+pub(crate) fn set_clipboard_image(png: &[u8]) -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::{GlobalFree, HANDLE};
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    const CF_DIB: u32 = 8;
+    unsafe fn put(format: u32, bytes: &[u8]) -> bool {
+        let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, bytes.len()) else {
+            return false;
+        };
+        let to = GlobalLock(memory) as *mut u8;
+        if to.is_null() {
+            let _ = GlobalFree(Some(memory));
+            return false;
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), to, bytes.len());
+        let _ = GlobalUnlock(memory);
+        // The clipboard owns the memory after a successful set.
+        let ok = SetClipboardData(format, Some(HANDLE(memory.0))).is_ok();
+        if !ok {
+            let _ = GlobalFree(Some(memory));
+        }
+        ok
+    }
+    let Some(dib) = crate::clipboard_images::dib_of(png) else {
+        return false;
+    };
+    unsafe {
+        if OpenClipboard(None).is_err() {
+            return false;
+        }
+        let _ = EmptyClipboard();
+        let as_png = put(RegisterClipboardFormatW(w!("PNG")), png);
+        let as_dib = put(CF_DIB, &dib);
+        let _ = CloseClipboard();
+        as_png || as_dib
+    }
+}
+
+pub(crate) fn set_clipboard_text(text: &str) -> bool {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    const CF_UNICODETEXT: u32 = 13;
+    unsafe {
+        let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        if OpenClipboard(None).is_err() {
+            return false;
+        }
+        let _ = EmptyClipboard();
+        let mut ok = false;
+        if let Ok(h) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2) {
+            let p = GlobalLock(h) as *mut u16;
+            if !p.is_null() {
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+                let _ = GlobalUnlock(h);
+                // The clipboard owns the memory after a successful set.
+                ok = SetClipboardData(CF_UNICODETEXT, Some(HANDLE(h.0))).is_ok();
+                if !ok {
+                    let _ = windows::Win32::Foundation::GlobalFree(Some(h));
+                }
+            } else {
+                let _ = windows::Win32::Foundation::GlobalFree(Some(h));
+            }
+        }
+        let _ = CloseClipboard();
+        ok
+    }
+}
+
+pub(crate) fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
+    windows_dpapi::encrypt_data(data, windows_dpapi::Scope::User, None).ok()
+}
+
+pub(crate) fn unprotect_data(data: &[u8]) -> Option<Vec<u8>> {
+    windows_dpapi::decrypt_data(data, windows_dpapi::Scope::User, None).ok()
+}

@@ -32,10 +32,13 @@ mod files;
 mod focus;
 mod hotkeys;
 mod keeper;
+mod launch;
+mod look;
 mod media;
 mod metrics;
 mod native_text;
 mod notch_window;
+mod note_commands;
 mod note_journal;
 mod notifications;
 mod plugin_tools;
@@ -47,15 +50,23 @@ mod recent_files;
 mod recovery;
 mod reminders;
 mod running;
+mod settings_file;
+mod settings_window;
 mod shortcuts;
+#[cfg(windows)]
+mod signals;
 mod snapshot;
+mod startup;
 mod surface_geometry;
+mod tray;
 mod update_backup;
+mod updates;
 mod usage;
 mod util;
 mod watch;
 mod weather;
 mod win;
+mod windows_commands;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -71,64 +82,28 @@ use directory::DirItem;
 use dock_window::*;
 use favicon::*;
 use files::*;
+use launch::*;
+use look::*;
 use media::*;
 use metrics::*;
 use notch_window::*;
+use note_commands::*;
 use notifications::notify;
 use profiles::*;
 use recent_files::*;
+use settings_file::*;
+use settings_window::*;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-
-/// Set when the changelog was requested before the settings window existed; the
-/// settings page asks for it on mount (`take_pending_changelog`). A plain flag —
-/// never a URL hash — so the settings window always loads its normal, known-good
-/// URL (a hash in the app URL made the window come up blank on Windows).
-static PENDING_CHANGELOG: AtomicBool = AtomicBool::new(false);
-
-#[tauri::command]
-fn quiet_update_supported() -> bool {
-    win::quiet_update_supported()
-}
-
-#[tauri::command]
-fn capture_session_active() -> bool {
-    config::load().capture_visible && win::foreground_is_capture()
-}
-
-static UPDATE_LOCK: AtomicBool = AtomicBool::new(false);
-#[tauri::command]
-fn acquire_update_lock() -> bool {
-    UPDATE_LOCK
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_ok()
-}
-#[tauri::command]
-fn release_update_lock() {
-    UPDATE_LOCK.store(false, Ordering::SeqCst);
-}
-#[tauri::command]
-async fn prepare_update() -> Result<(), String> {
-    if !UPDATE_LOCK.load(Ordering::SeqCst) {
-        return Err("No update session".into());
-    }
-    if !win::quiet_update_supported() {
-        return Err("Use the original installer type to update this MSI or portable copy".into());
-    }
-    tauri::async_runtime::spawn_blocking(config::backup_for_update)
-        .await
-        .map_err(|e| e.to_string())?
-}
+use tray::*;
+use updates::*;
+use windows_commands::*;
 
 /// True while hide_all has blacked out dock + notch for a fullscreen app.
 /// Reveal / tray / save_config must not resurface Booki until the frontend
 /// clears this after fullscreen ends.
 static FULLSCREEN_BLACKOUT: AtomicBool = AtomicBool::new(false);
-
-/// Tab the settings window should open on (e.g. "apps" from the empty dock's
-/// "+" tile). Same read-and-clear pattern as PENDING_CHANGELOG.
-static PENDING_TAB: Mutex<Option<String>> = Mutex::new(None);
 
 /// Interactive regions of the dock "stage" window, reported by the frontend
 /// (window-relative CSS px). The stage is a fixed-size transparent window that
@@ -155,48 +130,6 @@ pub(crate) static CURSOR_RESYNC: std::sync::atomic::AtomicBool =
 
 static DOCK_HOME_RECT: Mutex<(i32, i32, i32, i32)> = Mutex::new((0, 0, 0, 0));
 
-#[tauri::command]
-async fn read_note_draft(id: String) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        note_journal::read(
-            &config::config_dir(),
-            &id,
-            win::unprotect_data,
-            cfg!(windows),
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn write_note_draft(id: String, text: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        note_journal::write(
-            &config::config_dir(),
-            &id,
-            &text,
-            win::protect_data,
-            cfg!(windows),
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn clear_note_draft(id: String, expected: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        note_journal::clear(
-            &config::config_dir(),
-            &id,
-            &expected,
-            win::unprotect_data,
-            cfg!(windows),
-        )
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
 fn apply_capture_policy(app: &AppHandle, visible: bool) {
     #[cfg(windows)]
     {
@@ -215,393 +148,6 @@ fn apply_capture_policy(app: &AppHandle, visible: bool) {
 }
 
 // ─────────────────────────────── Commands ───────────────────────────────
-
-// Async: answered from a worker, so Settings still opens while the UI
-// thread is busy with something else.
-#[tauri::command]
-async fn get_config() -> Result<Config, String> {
-    // Never a default stand-in: Settings would save it over the real file.
-    util::blocking(config::load).await
-}
-
-// Async so the fsync'd write never stalls the dock's UI thread (Settings
-// saves on every slider step).
-#[tauri::command]
-async fn save_config(
-    app: AppHandle,
-    config: Option<Config>,
-    patch: Option<serde_json::Value>,
-    base: Option<serde_json::Value>,
-    expected_revision: Option<u64>,
-) -> Result<Config, String> {
-    let (before, config) = util::blocking(move || {
-        let before = config::load();
-        let after = if let Some(patch) = patch {
-            config::patch_checked(patch, base.as_ref(), expected_revision)
-        } else if let Some(config) = config {
-            config::save(&config).map(|_| config::load())
-        } else {
-            Err("missing config or patch".into())
-        };
-        after.map(|after| (before, after))
-    })
-    .await??;
-    // Settings saves on every toggle and slider step. Touch the windows and the
-    // clipboard file only when a setting they depend on changed: each of these
-    // runs on the UI thread or rewrites a file, and doing all of them on every
-    // save made Settings and the dock stall.
-    let clip = |c: &Config| {
-        (
-            c.clipboard_persist,
-            c.clipboard_retention_days,
-            c.clipboard_history_limit,
-            c.clipboard_sensitive_guard,
-        )
-    };
-    if clip(&before) != clip(&config) {
-        clip_apply_config(&config);
-    }
-    if before.always_on_top != config.always_on_top {
-        apply_always_on_top(&app);
-    }
-    if before.capture_visible != config.capture_visible {
-        apply_capture_policy(&app, config.capture_visible);
-    }
-    let place = |c: &Config| {
-        (
-            c.edge.clone(),
-            c.monitor,
-            c.monitor_name.clone(),
-            c.edge_gap,
-            c.taskbar_follow,
-            c.notch_position.clone(),
-            c.notch_mode.clone(),
-            c.legacy.notch_edge.clone(),
-            c.legacy.notch_style.clone(),
-        )
-    };
-    if place(&before) != place(&config) {
-        // Keep notch window geometry + visibility in sync with settings.
-        if let Some(notch) = app.get_webview_window("notch") {
-            let _ = position_notch(&notch, &config.edge);
-            let dock_visible = app
-                .get_webview_window("dock")
-                .map(|d| d.is_visible().unwrap_or(true))
-                .unwrap_or(true);
-            if dock_visible {
-                // Dock is out → the notch is off duty.
-                let _ = notch.hide();
-            }
-        }
-    }
-    Ok(config)
-}
-
-/// Moving into Booki is explicit and limited to the user's desktop.
-/// Copy first, commit the new pin path, then remove the old shortcut.
-#[tauri::command]
-fn relocate_shortcut(app: AppHandle, id: String, to_desktop: bool) -> Result<String, String> {
-    fn find(items: &mut [config::PinnedApp], id: &str) -> Option<String> {
-        for pin in items {
-            if pin.id == id && pin.kind == "app" {
-                return Some(pin.path.clone());
-            }
-            if let Some(path) = find(&mut pin.children, id) {
-                return Some(path);
-            }
-        }
-        None
-    }
-    fn update(items: &mut [config::PinnedApp], original: &str, path: &str) {
-        for pin in items {
-            if pin.path == original {
-                pin.path = path.into();
-            }
-            update(&mut pin.children, original, path);
-        }
-    }
-    let mut cfg = config::load();
-    let original = find(&mut cfg.pinned, &id).ok_or("Shortcut pin not found")?;
-    let source = std::path::Path::new(&original);
-    let desktop = win::known_folders()
-        .into_iter()
-        .find(|(key, _)| key == "desktop")
-        .map(|(_, path)| std::path::PathBuf::from(path))
-        .ok_or("Desktop folder unavailable")?;
-    let managed = config::config_dir().join("shortcuts");
-    let parent = source
-        .parent()
-        .and_then(|p| p.canonicalize().ok())
-        .ok_or("Shortcut folder unavailable")?;
-    let on_desktop = desktop.canonicalize().ok().as_ref() == Some(&parent);
-    let in_booki = managed.canonicalize().ok().as_ref() == Some(&parent);
-    if to_desktop && on_desktop {
-        return Ok(original);
-    }
-    if !to_desktop && in_booki {
-        return Ok(original);
-    }
-    if !to_desktop && !on_desktop {
-        return Err("Only desktop shortcuts can be moved into Booki".into());
-    }
-    let copied = shortcuts::copy_unique(source, if to_desktop { &desktop } else { &managed })?;
-    let next = copied.to_string_lossy().to_string();
-    if let Err(err) = config::update(|current| {
-        if find(&mut current.pinned, &id).as_deref() != Some(original.as_str()) {
-            return Err("Shortcut pin changed during transfer".into());
-        }
-        update(&mut current.pinned, &original, &next);
-        Ok(())
-    }) {
-        let _ = fs::remove_file(&copied);
-        return Err(err);
-    }
-    // Installed Start Menu shortcuts are copied, never removed. Failure to
-    // remove an original leaves two valid shortcuts rather than a broken pin.
-    if on_desktop || in_booki {
-        if let Err(err) = fs::remove_file(source) {
-            log::warn!("Shortcut original retained: {err}");
-        }
-    }
-    let _ = app.emit("booki://config-changed", ());
-    Ok(next)
-}
-
-/// Off the UI thread: a pin on an offline network share or a permission prompt
-/// can take many seconds, and the dock, the tray and the hotkeys share it.
-#[tauri::command]
-async fn launch_app(
-    path: String,
-    args: Option<Vec<String>>,
-    verb: Option<String>,
-) -> Result<(), String> {
-    util::blocking(move || {
-        let args = args.unwrap_or_default();
-        match verb.as_deref() {
-            None | Some("") | Some("open") => apps::launch(&path, &args)?,
-            // Nobody waits for the prompt's answer. Cancelling it is a normal
-            // one, so a failure is only logged.
-            Some("runas") => {
-                let elevated = path.clone();
-                std::thread::spawn(move || {
-                    if let Err(error) = apps::launch_elevated(&elevated, &args) {
-                        log::warn!("Run as administrator did not start: {error}");
-                    }
-                });
-            }
-            Some(other) => return Err(format!("unsupported launch verb: {other}")),
-        }
-        if config::load().usage_recommendations_enabled {
-            usage::record_launch(&path);
-        }
-        Ok(())
-    })
-    .await?
-}
-
-/// Return the app's icon as a base64 PNG data URI (Windows only; None elsewhere).
-#[tauri::command]
-async fn app_icon(path: String) -> Option<String> {
-    tauri::async_runtime::spawn_blocking(move || win::app_icon_data_uri(&path))
-        .await
-        .ok()
-        .flatten()
-}
-
-#[tauri::command]
-async fn app_identities(paths: Vec<String>) -> std::collections::HashMap<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        paths
-            .into_iter()
-            .take(2048)
-            .map(|path| {
-                let identity = win::app_identity(&path);
-                (path, identity)
-            })
-            .collect()
-    })
-    .await
-    .unwrap_or_default()
-}
-
-#[tauri::command]
-async fn list_windows() -> Vec<win::WindowInfo> {
-    tauri::async_runtime::spawn_blocking(win::list_windows)
-        .await
-        .unwrap_or_default()
-}
-
-// Return handles and provider IDs only. Window titles never cross this bridge.
-#[tauri::command]
-async fn agent_windows() -> Vec<(&'static str, isize)> {
-    tauri::async_runtime::spawn_blocking(win::agent_windows)
-        .await
-        .unwrap_or_default()
-}
-
-#[tauri::command]
-fn focus_window(hwnd: i64) -> bool {
-    win::focus_window(hwnd as isize)
-}
-
-/// Focus an app's window, or minimize it when it is already in front.
-#[tauri::command]
-fn toggle_window(hwnd: i64) -> bool {
-    win::toggle_window(hwnd as isize)
-}
-
-#[tauri::command]
-fn close_window(hwnd: i64) -> bool {
-    win::close_window(hwnd as isize)
-}
-
-#[tauri::command]
-async fn clear_app_usage() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(usage::clear_local)
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-/// The apps this user runs most, from Windows' local usage record.
-#[tauri::command]
-async fn frequent_apps(limit: Option<usize>) -> Vec<usage::UsedApp> {
-    let limit = limit.unwrap_or(12).min(50);
-    tauri::async_runtime::spawn_blocking(move || usage::suggestions(limit))
-        .await
-        .unwrap_or_default()
-}
-
-/// Native blurred material behind the calling window, clipped to `shapes`
-/// (`[x, y, w, h, tl, tr, br, bl]`, window-relative CSS px). `tint` is `#RRGGBBAA`.
-/// Returns false where there is no native material (the page keeps its CSS
-/// fallback then). An empty list hides it.
-#[tauri::command]
-fn platform_capabilities() -> serde_json::Value {
-    #[cfg(windows)]
-    {
-        serde_json::to_value(win::platform::capabilities()).unwrap_or_default()
-    }
-    #[cfg(not(windows))]
-    {
-        serde_json::json!({ "build":0,"systemBackdrop":false,"highContrast":false,"animations":true,"transparency":true,"accent":null,"accentOnTaskbar":false,"systemLight":false,"textScale":100 })
-    }
-}
-
-#[tauri::command]
-async fn settings_backdrop(
-    app: AppHandle,
-    window: WebviewWindow,
-    enabled: bool,
-    dark: Option<bool>,
-) -> bool {
-    if window.label() != "settings" {
-        return false;
-    }
-    #[cfg(windows)]
-    {
-        let native_window = window.clone();
-        let hwnd = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-        let (tx, rx) = std::sync::mpsc::channel();
-        if app
-            .run_on_main_thread(move || {
-                let applied =
-                    win::platform::settings_backdrop(hwnd, enabled, dark.unwrap_or(false));
-                let color = if applied {
-                    tauri::window::Color(0, 0, 0, 0)
-                } else if dark.unwrap_or(false) {
-                    tauri::window::Color(23, 25, 29, 255)
-                } else {
-                    tauri::window::Color(251, 251, 253, 255)
-                };
-                let painted = native_window.set_background_color(Some(color)).is_ok();
-                if !painted && applied {
-                    win::platform::settings_backdrop(hwnd, false, dark.unwrap_or(false));
-                }
-                let _ = tx.send(applied && painted);
-            })
-            .is_err()
-        {
-            return false;
-        }
-        tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(false))
-            .await
-            .unwrap_or(false)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (app, enabled, dark);
-        false
-    }
-}
-
-#[tauri::command]
-fn config_recovery_status() -> recovery::RecoveryReport {
-    config::recovery_status()
-}
-
-#[tauri::command]
-fn acknowledge_config_recovery() -> Result<(), String> {
-    if config::recovery_status().blocked {
-        return Err("BOOKI_RECOVERY_REQUIRED".into());
-    }
-    config::acknowledge_recovery();
-    Ok(())
-}
-
-#[tauri::command]
-fn start_fresh_config(app: AppHandle) -> Result<Config, String> {
-    if !config::recovery_status().blocked {
-        return Err("BOOKI_RECOVERY_NOT_REQUIRED".into());
-    }
-    apply_config_snapshot(&app, Config::default())
-}
-
-#[tauri::command]
-async fn set_material(
-    app: AppHandle,
-    window: tauri::WebviewWindow,
-    shapes: Vec<surface_geometry::MaterialShape>,
-    tint: String,
-    effect: Option<String>,
-    dark: Option<bool>,
-) -> bool {
-    // The frontend still sends its tint, but the native surface is a pure
-    // blur and the tint is painted in CSS, so it is accepted and ignored.
-    let _ = tint;
-    #[cfg(windows)]
-    {
-        let owner = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-        if owner == 0 {
-            return false;
-        }
-        let key = window.label().to_string();
-        let dpr = window.scale_factor().unwrap_or(1.0);
-        let (tx, rx) = std::sync::mpsc::channel();
-        if app
-            .run_on_main_thread(move || {
-                let _ = tx.send(win::material::apply(
-                    owner,
-                    &key,
-                    &shapes,
-                    dpr,
-                    effect.as_deref().unwrap_or("glass"),
-                    dark.unwrap_or(true),
-                ));
-            })
-            .is_err()
-        {
-            return false;
-        }
-        tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or(false))
-            .await
-            .unwrap_or(false)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (app, window, shapes, tint, effect, dark);
-        false
-    }
-}
 
 /// Copy plain text to the clipboard (e.g. a file's path from the flyout).
 #[tauri::command]
@@ -672,38 +218,6 @@ fn agent_activity() -> Vec<agent_activity::Activity> {
     agent_activity::current()
 }
 
-/// True when the foreground app is a code editor or a terminal.
-#[tauri::command]
-fn foreground_is_code() -> bool {
-    win::foreground_is_code()
-}
-
-/// True when the foreground window is a video player or a streaming page.
-#[tauri::command]
-fn foreground_is_video() -> bool {
-    win::foreground_is_video()
-}
-
-/// Program file name of the foreground window, for per-app auto-hide.
-#[tauri::command]
-fn foreground_exe() -> String {
-    win::foreground_exe()
-}
-
-/// video, creative, code, game, or desk, for the asking window's monitor.
-/// One look, so the notch does not ask four times.
-#[tauri::command]
-fn foreground_place(window: tauri::WebviewWindow) -> &'static str {
-    #[cfg(windows)]
-    let caller = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-    #[cfg(not(windows))]
-    let caller = {
-        let _ = window;
-        0
-    };
-    win::foreground_place(caller)
-}
-
 /// Plan usage of the AI services signed in on this PC, for the AI widget.
 /// The dock only asks while that widget is pinned.
 #[tauri::command]
@@ -711,11 +225,6 @@ async fn ai_usage() -> Vec<ai_usage::ProviderUsage> {
     tauri::async_runtime::spawn_blocking(ai_usage::usage)
         .await
         .unwrap_or_default()
-}
-
-#[tauri::command]
-fn plugin_catalog() -> &'static [plugins::Plugin] {
-    plugins::catalog()
 }
 
 /// Installed state of an optional plugin (Settings > Plugins).
@@ -749,355 +258,6 @@ fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
-/// Reset appearance/behavior to defaults, keeping the user's pinned items.
-#[tauri::command]
-fn reset_config(app: AppHandle) -> Result<Config, String> {
-    let c = config::update(|current| {
-        *current = Config {
-            pinned: std::mem::take(&mut current.pinned),
-            // Start with Windows mirrors the Run key, which a reset leaves alone.
-            autostart: current.autostart,
-            always_on_top: true,
-            // Already current: a reset must not re-run the migrations on the
-            // next launch and undo the choices made after it.
-            settings_rev: config::SETTINGS_REV,
-            ..Default::default()
-        };
-        Ok(())
-    })?;
-    apply_always_on_top(&app);
-    apply_capture_policy(&app, c.capture_visible);
-    Ok(c)
-}
-
-// NOTE: commands that CREATE a window must be `async`. A synchronous command
-// runs on the main thread, and building a webview needs that same thread to
-// pump messages → deadlock on Windows (white window, app frozen).
-#[tauri::command]
-async fn open_settings(app: AppHandle) {
-    open_settings_window(&app);
-}
-
-#[tauri::command]
-fn quit(app: AppHandle) {
-    app.exit(0);
-}
-
-/// The Windows accent/colorization color as a `#rrggbb` hex string, so the user
-/// can match the dock to their system accent. None off-Windows / on failure.
-#[tauri::command]
-fn system_accent() -> Option<String> {
-    #[cfg(windows)]
-    {
-        #[link(name = "dwmapi")]
-        extern "system" {
-            fn DwmGetColorizationColor(pcrcolorization: *mut u32, pfopaqueblend: *mut i32) -> i32;
-        }
-        let mut color: u32 = 0;
-        let mut opaque: i32 = 0;
-        let hr = unsafe { DwmGetColorizationColor(&mut color, &mut opaque) };
-        if hr == 0 {
-            let r = (color >> 16) & 0xff;
-            let g = (color >> 8) & 0xff;
-            let b = color & 0xff;
-            return Some(format!("#{:02x}{:02x}{:02x}", r, g, b));
-        }
-    }
-    None
-}
-
-/// The user's important shell folders for the Settings search ((key, path)).
-#[tauri::command]
-fn known_folders() -> Vec<(String, String)> {
-    win::known_folders()
-}
-
-/// Install/refresh (or remove) the Explorer "Booki" right-click menu. The
-/// frontend sends the already-localized labels (`label_group` is a template
-/// with `{name}`); the group list comes from the current config, so removed
-/// groups drop off the menu on the next sync.
-#[tauri::command]
-fn sync_context_menu(enabled: bool, label_pin: String, label_group: String) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        let cfg = config::load();
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let exe = exe.to_string_lossy().to_string();
-        let groups: Vec<(String, String)> = cfg
-            .pinned
-            .iter()
-            // Ids go into a registry command line: only plain ids qualify.
-            .filter(|p| {
-                p.kind == "group"
-                    && !p.id.is_empty()
-                    && p.id
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-            })
-            .map(|p| (p.id.clone(), label_group.replace("{name}", &p.name)))
-            .collect();
-        win::sync_context_menu(enabled, &exe, &label_pin, &groups)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (enabled, label_pin, label_group);
-        Ok(())
-    }
-}
-
-/// Handle `--pin <path>` / `--pin-group <id> <path>` from the Explorer context
-/// menu: add the item to the config (top-level or inside the group), save, and
-/// tell every window to re-read. Works both when Booki is already running (via
-/// the single-instance callback) and on a cold start (argv of this process).
-/// Returns true when a pin argument was actually handled.
-fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
-    let mut path: Option<String> = None;
-    let mut group: Option<String> = None;
-    let mut i = 0;
-    while i < argv.len() {
-        match argv[i].as_str() {
-            "--pin" => {
-                path = argv.get(i + 1).cloned();
-                i += 2;
-            }
-            "--pin-group" => {
-                group = argv.get(i + 1).cloned();
-                path = argv.get(i + 2).cloned();
-                i += 3;
-            }
-            _ => i += 1,
-        }
-    }
-    let Some(path) = path else { return false };
-    if path.is_empty() {
-        return false;
-    }
-    let p = std::path::Path::new(&path);
-    let name = p
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| path.clone());
-    let kind = if p.is_dir() { "folder" } else { "app" };
-    let item = config::PinnedApp {
-        action: None,
-        // Explorer starts one process per selected file and they arrive back to
-        // back, so the clock alone can repeat within a millisecond.
-        id: {
-            static SEQ: AtomicU64 = AtomicU64::new(0);
-            format!(
-                "cm{}-{}",
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis())
-                    .unwrap_or(0),
-                SEQ.fetch_add(1, Ordering::Relaxed)
-            )
-        },
-        name,
-        path,
-        args: vec![],
-        kind: kind.into(),
-        widget: None,
-        style: None,
-        icon: None,
-        hotkey: None,
-        children: vec![],
-        recents: vec![],
-    };
-    if config::update(|cfg| {
-        match group.and_then(|gid| {
-            cfg.pinned
-                .iter_mut()
-                .find(|g| g.kind == "group" && g.id == gid)
-        }) {
-            Some(g) => g.children.push(item),
-            None => cfg.pinned.push(item),
-        }
-        Ok(())
-    })
-    .is_err()
-    {
-        return false;
-    }
-    let _ = app.emit("booki://config-changed", ());
-    true
-}
-
-/// Show the "What's new" changelog. To avoid a fragile extra window (which on
-/// some setups came up blank and could crash the app), it's shown INSIDE the
-/// stable settings window: if settings is open we just signal it; otherwise we
-/// set a flag the settings page picks up on mount and open settings normally.
-#[tauri::command]
-async fn open_changelog(app: AppHandle) {
-    if let Some(w) = app.get_webview_window("settings") {
-        let _ = app.emit("booki://show-changelog", ());
-        bring_settings_forward(&w);
-    } else {
-        PENDING_CHANGELOG.store(true, Ordering::Relaxed);
-        open_settings_window(&app);
-    }
-}
-
-/// Read-and-clear the "open on the changelog" flag (asked by settings on mount).
-#[tauri::command]
-fn take_pending_changelog() -> bool {
-    PENDING_CHANGELOG.swap(false, Ordering::Relaxed)
-}
-
-/// Open settings directly on a specific tab (e.g. "apps").
-#[tauri::command]
-async fn open_settings_tab(app: AppHandle, tab: String) {
-    *PENDING_TAB.lock().unwrap() = Some(tab);
-    if let Some(w) = app.get_webview_window("settings") {
-        let _ = app.emit("booki://show-tab", ());
-        bring_settings_forward(&w);
-    } else {
-        open_settings_window(&app);
-    }
-}
-
-/// Read-and-clear the tab settings should show (asked on mount / on signal).
-#[tauri::command]
-fn take_pending_tab() -> Option<String> {
-    PENDING_TAB.lock().unwrap().take()
-}
-
-/// Export the current config to a JSON file the user picked.
-#[tauri::command]
-fn export_config(path: String) -> Result<(), String> {
-    let cfg = config::load();
-    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    snapshot::write(std::path::Path::new(&path), &text)
-}
-
-fn read_import(path: &str) -> Result<Config, String> {
-    config_document::read(std::path::Path::new(path))
-}
-
-#[tauri::command]
-fn preview_config_import(path: String) -> Result<Config, String> {
-    read_import(&path)
-}
-
-/// Apply only the snapshot the user reviewed; files may change while a dialog is open.
-#[tauri::command]
-fn import_config(app: AppHandle, path: String, expected: Option<Config>) -> Result<Config, String> {
-    let mut cfg = read_reviewed_import(&path, expected.as_ref())?;
-    cfg.monitor = -1;
-    cfg.monitor_name.clear();
-    // Automatic profile rules belong to this PC, as with profile_apply; an
-    // old backup must not silently replace or disable them.
-    let live = config::load();
-    cfg.profile_rules = live.profile_rules;
-    cfg.app_notices = live.app_notices;
-    cfg.last_profile = live.last_profile;
-    cfg.backup_folder = live.backup_folder;
-    apply_config_snapshot(&app, cfg)
-}
-
-fn read_reviewed_import(path: &str, expected: Option<&Config>) -> Result<Config, String> {
-    let cfg = read_import(path)?;
-    if expected.is_some_and(|snapshot| {
-        serde_json::to_value(snapshot).ok() != serde_json::to_value(&cfg).ok()
-    }) {
-        return Err("BOOKI_IMPORT_CHANGED".into());
-    }
-    Ok(cfg)
-}
-
-fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Config, String> {
-    // Profiles and backups from older builds use the current schema too.
-    let mut cfg = cfg;
-    config::migrate(&mut cfg);
-    // Apply general preferences as well as the visual layout. A failed OS
-    // operation leaves the previous persisted profile active. (The save keeps
-    // config.bak.json; update-backups/ is only written before an update, so
-    // frequent automatic profile switches never push those out.)
-    let previous = config::load();
-    let previous_autostart = get_autostart();
-    // Only a profile that changes the choice touches the registry. Applying
-    // one that agrees with the current config must not re-enable an entry
-    // the user turned off in Task Manager (automatic profiles apply often).
-    let touch_autostart = cfg.autostart != previous.autostart;
-    let autostart_result = if touch_autostart {
-        apply_autostart(cfg.autostart)
-    } else {
-        Ok(())
-    };
-    autostart_result?;
-    if let Err(error) = config::save_replacement(&cfg) {
-        if touch_autostart {
-            let _ = apply_autostart(previous_autostart);
-        }
-        return Err(error);
-    }
-    clip_apply_config(&cfg);
-    apply_always_on_top(app);
-    apply_capture_policy(app, cfg.capture_visible);
-    if let Some(dock) = app.get_webview_window("dock") {
-        let _ = position_dock(&dock, &cfg.edge);
-    }
-    if let Some(notch) = app.get_webview_window("notch") {
-        let _ = position_notch(&notch, &cfg.edge);
-    }
-    let _ = app.emit("booki://config-changed", ());
-    // Same as import: always hand Settings a load()-migrated snapshot, so the
-    // cache save() just populated has to be dropped first (see import_config).
-    config::invalidate_cache();
-    Ok(config::load())
-}
-
-/// The tray icon. At sign-in Explorer may not have a notification area yet and
-/// Windows refuses the icon; Booki runs without it and keeps trying for a
-/// while instead of not starting at all.
-fn build_tray(app: &AppHandle) {
-    fn attempt(app: &AppHandle) -> tauri::Result<()> {
-        let menu = tray_menu(app, native_text::current())?;
-        let mut tray = TrayIconBuilder::with_id("booki-tray")
-            .tooltip(env!("BOOKI_RUN"))
-            .menu(&menu)
-            .on_menu_event(|app, event| match event.id.as_ref() {
-                "toggle" => toggle_dock(app),
-                "settings" => open_settings_window(app),
-                "quit" => app.exit(0),
-                _ => {}
-            })
-            .on_tray_icon_event(|tray, event| match event {
-                // Left click toggles the dock; double click opens settings.
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
-                } => toggle_dock(tray.app_handle()),
-                TrayIconEvent::DoubleClick {
-                    button: MouseButton::Left,
-                    ..
-                } => open_settings_window(tray.app_handle()),
-                _ => {}
-            });
-        if let Some(icon) = app.default_window_icon() {
-            tray = tray.icon(icon.clone());
-        }
-        tray.build(app).map(|_| ())
-    }
-    let Err(error) = attempt(app) else { return };
-    log::warn!("Tray icon refused, retrying: {error}");
-    let app = app.clone();
-    std::thread::spawn(move || {
-        for wait in [2, 5, 10, 20, 40, 60] {
-            std::thread::sleep(std::time::Duration::from_secs(wait));
-            let (tx, rx) = std::sync::mpsc::channel();
-            let handle = app.clone();
-            let asked = app.run_on_main_thread(move || {
-                let _ = tx.send(attempt(&handle).is_ok());
-            });
-            if asked.is_err() || rx.recv().unwrap_or(true) {
-                return;
-            }
-        }
-    });
-}
-
 /// Hide both windows (full blackout, e.g. while a fullscreen app is running).
 #[tauri::command]
 fn hide_all(app: AppHandle) {
@@ -1115,34 +275,6 @@ fn hide_all(app: AppHandle) {
 #[tauri::command]
 fn clear_fullscreen_blackout() {
     FULLSCREEN_BLACKOUT.store(false, Ordering::Relaxed);
-}
-
-#[tauri::command]
-async fn set_autostart(enabled: bool) -> Result<(), String> {
-    util::blocking(move || apply_autostart(enabled)).await?
-}
-
-fn apply_autostart(enabled: bool) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let result = win::set_autostart(enabled, &exe.to_string_lossy());
-    if let Err(e) = &result {
-        log::error!("set_autostart({enabled}) failed: {e}");
-    }
-    result
-}
-
-#[tauri::command]
-fn get_autostart() -> bool {
-    win::get_autostart()
-}
-
-/// Open Booki's data folder (config, backups, logs, crash.log) in the file
-/// manager — a one-click way to grab diagnostics when something goes wrong.
-#[tauri::command]
-fn open_data_dir() -> Result<(), String> {
-    let dir = config::config_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    apps::launch(&dir.to_string_lossy(), &[])
 }
 
 /// Windows "Do not disturb": `None` when it cannot be read.
@@ -1174,104 +306,6 @@ async fn weather_forecast(latitude: f64, longitude: f64) -> Result<serde_json::V
         .map_err(|e| e.to_string())?
 }
 
-/// Export an allowlist, never the user's config, paths, logs or widget contents.
-#[tauri::command]
-fn export_diagnostics(window: WebviewWindow, path: String) -> Result<(), String> {
-    let cfg = config::load();
-    let displays: Vec<_> = window
-        .available_monitors()
-        .unwrap_or_default()
-        .iter()
-        .map(|monitor| {
-            serde_json::json!({
-                "width": monitor.size().width, "height": monitor.size().height,
-                "x": monitor.position().x, "y": monitor.position().y,
-                "scale": monitor.scale_factor()
-            })
-        })
-        .collect();
-    let payload = serde_json::json!({
-        "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS,
-        "architecture": std::env::consts::ARCH, "displays": displays,
-        "configRevision": cfg.revision, "clipboardStorageFailed": CLIP_STORAGE_FAILED.load(Ordering::Relaxed),
-        "dock": { "edge": cfg.edge, "autoHideMode": cfg.auto_hide_mode,
-            "hideInFullscreen": cfg.hide_in_fullscreen, "notchTrigger": cfg.notch_trigger,
-            "iconSize": cfg.icon_size, "overflowMode": cfg.overflow_mode,
-            "surfaceStyle": cfg.surface_style, "glassEffect": cfg.glass_effect, "reduceTransparency": cfg.reduce_transparency,
-            "pinCount": cfg.pinned.len() }
-    });
-    let bytes = serde_json::to_vec_pretty(&payload).map_err(|e| e.to_string())?;
-    snapshot::write_bytes(std::path::Path::new(&path), &bytes)
-}
-
-/// Accent color derived from the desktop wallpaper (decodes an image, so it
-/// runs on the blocking pool).
-#[tauri::command]
-async fn wallpaper_accent() -> Option<String> {
-    util::blocking(win::wallpaper_accent)
-        .await
-        .unwrap_or_default()
-}
-
-/// Display power and Energy Saver as last reported by Windows. The dock reads
-/// this once at start; changes arrive as display-off/display-on and
-/// energy-saver signals.
-#[tauri::command]
-fn power_status() -> serde_json::Value {
-    #[cfg(windows)]
-    {
-        use win::system_events;
-        serde_json::json!({ "displayOn": system_events::DISPLAY_ON.load(Ordering::Relaxed), "energySaver": system_events::energy_saver() })
-    }
-    #[cfg(not(windows))]
-    {
-        serde_json::json!({ "displayOn": true, "energySaver": false })
-    }
-}
-
-/// Windows currently flashing for attention (taskbar HSHELL_FLASH).
-#[tauri::command]
-fn attention_windows() -> Vec<i64> {
-    #[cfg(windows)]
-    {
-        win::system_events::attention_windows()
-            .into_iter()
-            .map(|hwnd| hwnd as i64)
-            .collect()
-    }
-    #[cfg(not(windows))]
-    {
-        Vec::new()
-    }
-}
-
-/// The user clicked the tile of these windows: stop showing them as waiting.
-#[tauri::command]
-fn dismiss_attention(hwnds: Vec<i64>) {
-    #[cfg(windows)]
-    {
-        let hwnds: Vec<isize> = hwnds.into_iter().map(|hwnd| hwnd as isize).collect();
-        win::system_events::dismiss_attention(&hwnds);
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = hwnds;
-    }
-}
-
-#[tauri::command]
-fn system_events_support() -> serde_json::Value {
-    #[cfg(windows)]
-    {
-        use win::system_events;
-        serde_json::json!({ "media": system_events::MEDIA.load(Ordering::Relaxed), "volume": system_events::VOLUME.load(Ordering::Relaxed), "windows": system_events::WINDOWS.load(Ordering::Relaxed), "foreground": system_events::FOREGROUND.load(Ordering::Relaxed), "catalog": system_events::CATALOG.load(Ordering::Relaxed), "clipboard": system_events::CLIPBOARD.load(Ordering::Relaxed) })
-    }
-    #[cfg(not(windows))]
-    {
-        serde_json::json!({ "media": false, "volume": false, "windows": false, "foreground": false, "catalog": false, "clipboard": false })
-    }
-}
-
 /// Lets the frontend write to the app log file (for diagnosing issues).
 #[tauri::command]
 fn frontend_log(level: String, message: String) {
@@ -1283,10 +317,6 @@ fn frontend_log(level: String, message: String) {
 }
 
 // ─────────────────────────────── Helpers ────────────────────────────────
-
-fn open_settings_window(app: &AppHandle) {
-    open_settings_url(app, "settings.html");
-}
 
 static REPOSITION_QUEUED: AtomicBool = AtomicBool::new(false);
 
@@ -1313,144 +343,7 @@ fn reposition_surfaces(app: &AppHandle) {
     }
 }
 
-/// The tray's right-click menu in one language.
-fn tray_menu(app: &AppHandle, language: &str) -> tauri::Result<Menu<tauri::Wry>> {
-    let text = native_text::text(language);
-    let toggle = MenuItem::with_id(app, "toggle", text.toggle, true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", text.settings, true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", text.quit, true, None::<&str>)?;
-    Menu::with_items(app, &[&toggle, &settings, &quit_item])
-}
-
-/// The dock reports the language it resolved (so "system" matches the pages);
-/// rebuild the tray menu and retitle Settings when it changed.
-#[tauri::command]
-fn sync_native_language(app: AppHandle, language: String) {
-    let language = native_text::supported(&language)
-        .unwrap_or_else(|| native_text::resolve(&config::load().language));
-    if !native_text::set_current(language) {
-        return;
-    }
-    if let Some(tray) = app.tray_by_id("booki-tray") {
-        match tray_menu(&app, language) {
-            Ok(menu) => {
-                let _ = tray.set_menu(Some(menu));
-            }
-            Err(error) => log::warn!("Tray menu not rebuilt: {error}"),
-        }
-    }
-    if let Some(settings) = app.get_webview_window("settings") {
-        let _ = settings.set_title(native_text::text(language).settings_title);
-    }
-}
-
-/// Bring an existing Settings window forward. `show` alone leaves a minimized
-/// window on the taskbar, so opening Settings again looked like it did nothing.
-fn bring_settings_forward(window: &WebviewWindow) {
-    let _ = window.unminimize();
-    let _ = window.show();
-    let _ = window.set_focus();
-}
-
-/// Default Settings size, shrunk to fit small or scaled screens so the title
-/// bar and its close button never open off-screen.
-fn settings_size(app: &AppHandle) -> (f64, f64) {
-    let (mut w, mut h) = (960.0, 760.0);
-    if let Some(monitor) = app.primary_monitor().ok().flatten() {
-        let scale = monitor.scale_factor().max(1.0);
-        let area = monitor.work_area().size;
-        // Leave room for the native frame and a little air around it.
-        w = f64::min(w, area.width as f64 / scale - 48.0);
-        h = f64::min(h, area.height as f64 / scale - 64.0);
-    }
-    (w.max(520.0), h.max(480.0))
-}
-
-fn open_settings_url(app: &AppHandle, url: &str) {
-    if let Some(existing) = app.get_webview_window("settings") {
-        bring_settings_forward(&existing);
-        return;
-    }
-    let (width, height) = settings_size(app);
-    let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
-        .title(native_text::text(native_text::current()).settings_title)
-        .inner_size(width, height)
-        .min_inner_size(520.0, 480.0)
-        .resizable(true)
-        .center()
-        .decorations(true)
-        // Tauri's file-drop handler takes over WebView2's drop target on
-        // Windows, so HTML drag and drop never fires in the page. Settings
-        // moves apps in and out of groups with it and takes no file drops.
-        .disable_drag_drop_handler()
-        .build();
-    // NOTE: the settings window is never built transparent: a transparent
-    // WebView2 window rendered blank on real Windows. Mica comes afterwards
-    // instead (settings_backdrop): DWM's system backdrop behind the window,
-    // then only the WebView background is cleared, with a solid fallback.
-    #[cfg(windows)]
-    if let Ok(w) = &built {
-        // Defeat the WebView2 initial-size race: on first paint the webview can
-        // come up smaller than the window. Nudge the size a couple of times so
-        // it re-lays-out to fill the client area.
-        let w2 = w.clone();
-        std::thread::spawn(move || {
-            for delay in [120u64, 350] {
-                std::thread::sleep(std::time::Duration::from_millis(delay));
-                if let Ok(sz) = w2.inner_size() {
-                    let _ = w2.set_size(PhysicalSize::new(sz.width + 1, sz.height + 1));
-                    std::thread::sleep(std::time::Duration::from_millis(40));
-                    let _ = w2.set_size(sz);
-                }
-            }
-            let _ = w2.set_focus();
-        });
-    }
-    let _ = &built;
-}
-
 // ──────────────────────────────── Entry ─────────────────────────────────
-
-/// Append any panic (with location + version + timestamp) to a crash log next to
-/// the config, written directly so it survives even if logging is down. With
-/// `panic = "abort"` this runs just before the process exits, turning an opaque
-/// crash into a debuggable line the user can send us.
-fn install_panic_hook() {
-    let prev = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let secs = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let loc = info
-            .location()
-            .map(|l| format!("{}:{}", l.file(), l.line()))
-            .unwrap_or_else(|| "?".into());
-        let line = format!(
-            "[t={secs}] Booki {} panicked at {loc}: {info}\n",
-            env!("CARGO_PKG_VERSION")
-        );
-        let dir = config::config_dir();
-        let _ = std::fs::create_dir_all(&dir);
-        let crash_path = dir.join("crash.log");
-        // Start fresh if a crash-loop ever bloated the file — never grow unbounded.
-        let too_big = std::fs::metadata(&crash_path)
-            .map(|m| m.len() > 128 * 1024)
-            .unwrap_or(false);
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(!too_big)
-            .truncate(too_big)
-            .write(true)
-            .open(&crash_path)
-        {
-            use std::io::Write;
-            let _ = f.write_all(line.as_bytes());
-        }
-        log::error!("{line}");
-        prev(info);
-    }));
-}
 
 /// Agent status lines and hooks, answered without starting the app.
 pub fn agent_cli() -> bool {
@@ -1479,20 +372,11 @@ async fn agent_hooks_set(agent: String, on: bool) -> Result<agent_bridge::Bridge
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    install_panic_hook();
+    startup::install_panic_hook();
     if std::env::args().any(|arg| arg == "--autostart") {
         LAUNCHED_AT_LOGIN.store(true, Ordering::Relaxed);
-        // Sign-in is the busiest minute Windows has. Show the dock at once,
-        // but let every other startup app and Explorer win any contest for
-        // the CPU until things settle, then return to normal priority.
         #[cfg(windows)]
-        {
-            win::set_background_priority(true);
-            std::thread::spawn(|| {
-                std::thread::sleep(std::time::Duration::from_secs(60));
-                win::set_background_priority(false);
-            });
-        }
+        startup::step_back_at_sign_in();
     }
     // Before any window exists: taskbar grouping and toasts follow this ID,
     // which the installers also stamp on the Start-menu shortcut. The logger
@@ -1556,15 +440,12 @@ pub fn run() {
             device_batteries,
             ai_usage,
             agent_activity,
-            foreground_is_code,
-            foreground_is_video,
             foreground_place,
             foreground_exe,
             connectivity::wifi_status,
             connectivity::wifi_networks,
             connectivity::bluetooth_state,
             connectivity::bluetooth_set,
-            plugin_catalog,
             plugin_tools::plugin_read,
             plugin_tools::plugin_open,
             plugin_tools::plugin_download,
@@ -1633,7 +514,6 @@ pub fn run() {
             app_volume_set,
             volume_set,
             volume_set_state,
-            volume_mute,
             set_dock_edge,
             open_changelog,
             take_pending_changelog,
@@ -1677,16 +557,13 @@ pub fn run() {
             set_autostart,
             get_autostart,
             trash_paths,
-            trash_is_empty,
             trash_count,
             empty_trash,
-            recent_files,
             recent_files_for,
             app_recent_items,
             notify,
             clipboard_history,
             clipboard_storage_failed,
-            clipboard_count,
             clipboard_summary,
             clipboard_copy,
             clipboard_copy_image,
@@ -1748,58 +625,7 @@ pub fn run() {
                 });
             }
             #[cfg(windows)]
-            {
-                let handle = app.handle().clone();
-                win::system_events::start(std::sync::Arc::new(move |kind| {
-                    if kind == "clipboard" && clipboard_feature_active(&config::snapshot()) {
-                        // The writing app may still hold OpenClipboard when the
-                        // notification arrives. Retry briefly on this worker,
-                        // never on the message pump or UI thread.
-                        for delay in [0, 20, 60] {
-                            if delay > 0 {
-                                std::thread::sleep(std::time::Duration::from_millis(delay));
-                            }
-                            if clip_sample() {
-                                break;
-                            }
-                        }
-                    }
-                    if kind == "display" || kind == "resume" {
-                        reposition_surfaces(&handle);
-                        config::announce_change();
-                    }
-                    if kind == "resume" || kind == "display-on" {
-                        for source in ["media", "volume", "power"] {
-                            readings::for_signal(source)
-                                .into_iter()
-                                .for_each(readings::refresh);
-                        }
-                        running::refresh();
-                    }
-                    if kind == "resume" {
-                        let _ = handle.emit("booki://foreground-changed", ());
-                    }
-                    // Read once here and sent with the event, instead of every
-                    // window asking Windows the same thing.
-                    if let Some(reading) = readings::for_signal(kind) {
-                        readings::refresh(reading);
-                        return;
-                    }
-                    if kind == "windows" {
-                        running::refresh();
-                        return;
-                    }
-                    if kind == "catalog" {
-                        CATALOG_GENERATION.fetch_add(1, Ordering::Relaxed);
-                    }
-                    let event = format!("booki://{kind}-changed");
-                    let _ = match kind {
-                        "energy-saver" => handle.emit(&event, win::system_events::energy_saver()),
-                        "attention" => handle.emit(&event, win::system_events::attention_windows()),
-                        _ => handle.emit(&event, ()),
-                    };
-                }));
-            }
+            signals::start(app.handle());
             clip_load_from_disk();
             // Cold start from the Explorer context menu ("Add to Booki" while
             // Booki wasn't running): apply the pin args of THIS process before
@@ -1808,17 +634,7 @@ pub fn run() {
                 let argv: Vec<String> = std::env::args().collect();
                 let _ = handle_pin_argv(app.handle(), &argv);
             }
-            // Self-heal the "start with Windows" entry: if the user has it on,
-            // re-assert the Run key to the CURRENT exe on every launch. This fixes
-            // a stale/missing entry (e.g. after moving or reinstalling the app) so
-            // autostart keeps working without the user toggling it again.
-            // repair_autostart writes nothing when the user turned Booki off in
-            // Task Manager, so this never re-enables it behind their back.
-            if config::load().autostart {
-                if let Ok(exe) = std::env::current_exe() {
-                    let _ = win::repair_autostart(&exe.to_string_lossy());
-                }
-            }
+            startup::repair_autostart();
             // System tray, in the configured language. The dock corrects it
             // through sync_native_language once it has resolved "system".
             native_text::set_current(native_text::resolve(&config::load().language));
@@ -1834,67 +650,7 @@ pub fn run() {
             auto_profile::start(app.handle());
             running::start(app.handle());
 
-            // The dock/notch windows are created VISIBLE but far off-screen
-            // (tauri.conf.json): WebView2 only registers its drag-drop targets
-            // for windows that are visible at creation (wry bug — hidden-created
-            // windows keep a "forbidden" drop cursor forever). Here we move them
-            // into place and set their real visibility.
-            if let Some(notch) = app.get_webview_window("notch") {
-                let cfg = config::load();
-                let _ = position_notch(&notch, &cfg.edge);
-                let _ = notch.hide();
-                #[cfg(windows)]
-                if let Ok(h) = notch.hwnd() {
-                    win::set_capture_visible(h.0 as isize, cfg.capture_visible);
-                }
-            }
-            // Position and reveal the dock.
-            if let Some(dock) = app.get_webview_window("dock") {
-                let cfg = config::load();
-                // The dock surface is a custom CSS acrylic (blur + tint) painted on
-                // a transparent window — this gives full control of the corner
-                // radius and translucency and avoids the native-Mica corner/resize
-                // quirks. So no Mica/DWM rounding is applied to the window here.
-                let _ = position_dock(&dock, &cfg.edge);
-                let _ = dock.set_always_on_top(cfg.always_on_top);
-                let _ = dock.show();
-                #[cfg(windows)]
-                if let Ok(h) = dock.hwnd() {
-                    win::set_capture_visible(h.0 as isize, cfg.capture_visible);
-                    let raw = h.0 as isize;
-                    let drop_window = dock.clone();
-                    let _ =
-                        dock.with_webview(move |_| win::link_drop::install(raw, raw, drop_window));
-                    // WebView2 may create its child windows after this point, and a
-                    // missed one keeps WebView2's own target, which discards browser
-                    // links. Register again once they surely exist, on the dock and
-                    // on the notch (a link dragged there reveals the dock).
-                    let handle = app.handle().clone();
-                    std::thread::spawn(move || {
-                        for delay in [1500u64, 6000] {
-                            std::thread::sleep(std::time::Duration::from_millis(delay));
-                            let Some(dock) = handle.get_webview_window("dock") else {
-                                return;
-                            };
-                            for label in ["dock", "notch"] {
-                                let Some(host) = handle.get_webview_window(label) else {
-                                    continue;
-                                };
-                                let Ok(host_hwnd) = host.hwnd() else { continue };
-                                let host_raw = host_hwnd.0 as isize;
-                                let target = dock.clone();
-                                let _ = host.with_webview(move |_| {
-                                    win::link_drop::install(host_raw, raw, target)
-                                });
-                            }
-                        }
-                    });
-                }
-
-                #[cfg(windows)]
-                watch::start(app.handle(), &dock);
-            }
-
+            startup::place_windows(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -1905,63 +661,4 @@ pub fn run() {
                 dnd::restore();
             }
         });
-}
-
-#[cfg(test)]
-mod import_tests {
-    use super::*;
-    #[test]
-    fn reviewed_import_rejects_changed_invalid_and_oversized_files() {
-        let root = std::env::temp_dir().join(format!("booki-import-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        let path = root.join("config.json");
-        let name = path.to_string_lossy().to_string();
-        let mut source = Config::default();
-        fs::write(&path, serde_json::to_vec(&source).unwrap()).unwrap();
-        let reviewed = read_import(&name).unwrap();
-        assert!(read_reviewed_import(&name, Some(&reviewed)).is_ok());
-        source.theme = "light".into();
-        if source.theme == reviewed.theme {
-            source.theme = "dark".into();
-        }
-        fs::write(&path, serde_json::to_vec(&source).unwrap()).unwrap();
-        assert!(
-            matches!(read_reviewed_import(&name, Some(&reviewed)), Err(error) if error == "BOOKI_IMPORT_CHANGED")
-        );
-        fs::write(&path, "{}").unwrap();
-        assert!(matches!(read_import(&name), Err(error) if error == "BOOKI_IMPORT_INVALID"));
-        fs::File::create(&path)
-            .unwrap()
-            .set_len(16 * 1024 * 1024 + 1)
-            .unwrap();
-        assert!(matches!(read_import(&name), Err(error) if error == "BOOKI_IMPORT_TOO_LARGE"));
-        fs::remove_dir_all(root).unwrap();
-    }
-}
-
-#[cfg(test)]
-mod directory_tests {
-    use super::*;
-    #[test]
-    fn paging_sorts_before_slicing_and_reaches_entries_after_eighty() {
-        let root = std::env::temp_dir().join(format!("booki-directory-{}", std::process::id()));
-        fs::create_dir_all(root.join("Z folder")).unwrap();
-        for i in (0..100).rev() {
-            fs::write(root.join(format!("File {i:03}.txt")), b"").unwrap();
-        }
-        fs::write(root.join(".hidden"), b"").unwrap();
-        let path = root.to_string_lossy().to_string();
-        let first =
-            tauri::async_runtime::block_on(list_dir(path.clone(), Some(0), Some(25), None, None))
-                .unwrap();
-        assert_eq!(first.len(), 25);
-        assert_eq!(first[0].name, "Z folder");
-        assert_eq!(first[1].name, "File 000.txt");
-        let last =
-            tauri::async_runtime::block_on(list_dir(path, Some(96), Some(25), None, None)).unwrap();
-        assert_eq!(last.len(), 5);
-        assert_eq!(last[0].name, "File 095.txt");
-        assert_eq!(last[4].name, "File 099.txt");
-        fs::remove_dir_all(root).unwrap();
-    }
 }

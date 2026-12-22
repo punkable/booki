@@ -414,17 +414,6 @@ pub(crate) async fn clipboard_history(limit: Option<usize>) -> Vec<ClipEntry> {
     .unwrap_or_default()
 }
 
-/// Just the count, for the widget's badge (cheap to poll often).
-#[tauri::command]
-pub(crate) async fn clipboard_count() -> usize {
-    util::blocking(|| {
-        clip_enforce_current_policy();
-        CLIP_HISTORY.lock().unwrap().len()
-    })
-    .await
-    .unwrap_or_default()
-}
-
 #[derive(serde::Serialize, Default)]
 pub(crate) struct ClipSummary {
     pub(crate) count: usize,

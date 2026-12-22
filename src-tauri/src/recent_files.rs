@@ -8,17 +8,6 @@ pub(crate) struct RecentFile {
     pub(crate) path: String,
 }
 
-/// The system's recently-opened files (newest first), read from the Windows
-/// Recent folder. Each entry is a .lnk we can open directly with the shell, so
-/// no fragile binary parsing is involved. Empty off-Windows or on any error.
-/// Reads the folder on the blocking pool, off the UI thread.
-#[tauri::command]
-pub(crate) async fn recent_files(limit: Option<usize>) -> Vec<RecentFile> {
-    util::blocking(move || read_recent(limit.unwrap_or(12).min(40)))
-        .await
-        .unwrap_or_default()
-}
-
 fn read_recent(cap: usize) -> Vec<RecentFile> {
     let Some(data) = dirs::data_dir() else {
         return Vec::new();

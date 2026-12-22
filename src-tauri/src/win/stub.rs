@@ -1,7 +1,7 @@
 //! Non-Windows fallbacks. These let the crate compile and the frontend run in a
 //! browser during development; native dock behavior is Windows-only.
 //!
-//! Every function here exists to mirror the `windows_impl` surface one-for-one,
+//! Every function here exists to mirror the Windows modules one-for-one,
 //! so `win::foo` resolves on both platforms. Most are therefore never called in
 //! a Linux build — that is the point, not an oversight, and `cargo clippy
 //! -D warnings` on Linux would otherwise fail on all of them.
@@ -81,10 +81,6 @@ pub fn trash_paths(_paths: &[String]) -> Result<(), String> {
     Err("recycle bin is only available on Windows".into())
 }
 
-pub fn trash_is_empty() -> bool {
-    true
-}
-
 pub fn trash_count() -> Option<u64> {
     None
 }
@@ -151,10 +147,6 @@ pub fn volume_set(_pct: u32) -> Result<(), String> {
     Err("system volume is only available on Windows".into())
 }
 
-pub fn volume_mute_toggle() -> Result<bool, String> {
-    Err("system volume is only available on Windows".into())
-}
-
 pub fn known_folders() -> Vec<(String, String)> {
     Vec::new()
 }
@@ -197,14 +189,6 @@ pub fn sync_context_menu(
 }
 
 pub fn cursor_at_edge(_edge: &str, _window: isize) -> bool {
-    false
-}
-
-pub fn foreground_is_code() -> bool {
-    false
-}
-
-pub fn foreground_is_video() -> bool {
     false
 }
 

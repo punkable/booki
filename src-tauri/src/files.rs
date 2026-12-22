@@ -128,13 +128,6 @@ pub(crate) async fn trash_paths(paths: Vec<String>) -> Result<(), String> {
     result
 }
 
-// On the blocking pool: SHQueryRecycleBinW can be slow on a huge bin, and it
-// runs on the widget poll every few seconds.
-#[tauri::command]
-pub(crate) async fn trash_is_empty() -> bool {
-    util::blocking(win::trash_is_empty).await.unwrap_or(true)
-}
-
 /// How many items are in the Recycle Bin (for the trash tile's badge).
 #[tauri::command]
 pub(crate) async fn trash_count() -> u64 {

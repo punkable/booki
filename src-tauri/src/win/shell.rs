@@ -1,0 +1,312 @@
+//! Explorer: folders, the Recycle Bin, moving files, the right-click entries
+//! and the wallpaper's colour.
+use super::*;
+use windows::core::PCWSTR;
+
+/// Number of items currently in the Recycle Bin (all drives). None on failure.
+pub(crate) fn trash_count() -> Option<u64> {
+    use windows::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+    let mut info = SHQUERYRBINFO {
+        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+        ..Default::default()
+    };
+    match unsafe { SHQueryRecycleBinW(PCWSTR::null(), &mut info) } {
+        Ok(_) => Some(info.i64NumItems as u64),
+        Err(_) => None,
+    }
+}
+
+pub(crate) fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// The user's important shell folders (Desktop, Documents, Downloads, Pictures,
+/// Videos, Music) resolved through the shell — correct even when redirected
+/// (OneDrive, custom locations). Returned as (key, absolute path); the frontend
+/// localizes the display name from the key.
+pub(crate) fn known_folders() -> Vec<(String, String)> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{
+        FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music,
+        FOLDERID_Pictures, FOLDERID_Videos, SHGetKnownFolderPath, KF_FLAG_DEFAULT,
+    };
+    let ids = [
+        ("desktop", &FOLDERID_Desktop),
+        ("documents", &FOLDERID_Documents),
+        ("downloads", &FOLDERID_Downloads),
+        ("pictures", &FOLDERID_Pictures),
+        ("videos", &FOLDERID_Videos),
+        ("music", &FOLDERID_Music),
+    ];
+    let mut out = Vec::new();
+    for (key, id) in ids {
+        unsafe {
+            if let Ok(pw) = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None) {
+                let s = pw.to_string().unwrap_or_default();
+                CoTaskMemFree(Some(pw.0 as _));
+                if !s.is_empty() {
+                    out.push((key.to_string(), s));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Install/refresh (or remove) the Explorer right-click "Booki" cascading menu
+/// for files (*) and folders (Directory). Per-user (HKCU\Software\Classes), so
+/// no admin is needed. `groups` = (id, label) → one "add to group" entry each;
+/// labels arrive already localized from the frontend. The whole key is deleted
+/// and rewritten so removed groups can't leave stale entries behind.
+pub(crate) fn sync_context_menu(
+    enabled: bool,
+    exe: &str,
+    label_pin: &str,
+    group_entries: &[(String, String)],
+) -> Result<(), String> {
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
+        KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    };
+
+    unsafe fn set_str(key: HKEY, name: Option<&str>, value: &str) -> Result<(), String> {
+        let wname: Vec<u16>;
+        let name_ptr = match name {
+            Some(n) => {
+                wname = wide(n);
+                PCWSTR(wname.as_ptr())
+            }
+            None => PCWSTR::null(),
+        };
+        let wval = wide(value);
+        let bytes = std::slice::from_raw_parts(wval.as_ptr() as *const u8, wval.len() * 2);
+        let r = unsafe { RegSetValueExW(key, name_ptr, Some(0), REG_SZ, Some(bytes)) };
+        if r.is_err() {
+            Err(format!("reg set failed ({r:?})"))
+        } else {
+            Ok(())
+        }
+    }
+    /// An open registry key, closed when dropped, so an early `?` return can't
+    /// leak the handle.
+    struct OwnedKey(HKEY);
+    impl Drop for OwnedKey {
+        fn drop(&mut self) {
+            let _ = unsafe { RegCloseKey(self.0) };
+        }
+    }
+
+    unsafe fn create(path: &str) -> Result<OwnedKey, String> {
+        let wpath = wide(path);
+        let mut key = HKEY::default();
+        let r = unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(wpath.as_ptr()),
+                Some(0),
+                None,
+                REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE,
+                None,
+                &mut key,
+                None,
+            )
+        };
+        if r.is_err() {
+            Err(format!("reg create {path} failed ({r:?})"))
+        } else {
+            Ok(OwnedKey(key))
+        }
+    }
+
+    unsafe fn write_menu(
+        root: &str,
+        exe: &str,
+        label_pin: &str,
+        group_entries: &[(String, String)],
+    ) -> Result<(), String> {
+        let key = create(root)?;
+        set_str(key.0, Some("MUIVerb"), RUN_VALUE)?;
+        set_str(key.0, Some("Icon"), &format!("\"{exe}\""))?;
+        // An empty SubCommands + subkeys under shell\ = a cascading menu.
+        set_str(key.0, Some("SubCommands"), "")?;
+        drop(key);
+
+        // Entries sort alphabetically by key name → numeric prefixes fix order.
+        let pin_key = create(&format!("{root}\\shell\\01_pin"))?;
+        set_str(pin_key.0, Some("MUIVerb"), label_pin)?;
+        drop(pin_key);
+        let cmd = create(&format!("{root}\\shell\\01_pin\\command"))?;
+        set_str(cmd.0, None, &format!("\"{exe}\" --pin \"%1\""))?;
+        drop(cmd);
+
+        for (i, (id, label)) in group_entries.iter().enumerate() {
+            let sub = format!("{root}\\shell\\10_{i:02}");
+            let gk = create(&sub)?;
+            set_str(gk.0, Some("MUIVerb"), label)?;
+            drop(gk);
+            let gc = create(&format!("{sub}\\command"))?;
+            set_str(
+                gc.0,
+                None,
+                &format!("\"{exe}\" --pin-group \"{id}\" \"%1\""),
+            )?;
+        }
+        Ok(())
+    }
+
+    let roots =
+        ["*", "Directory"].map(|base| format!("Software\\Classes\\{base}\\shell\\{RUN_VALUE}"));
+    let delete_all = || {
+        for root in &roots {
+            let wroot = wide(root);
+            let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, PCWSTR(wroot.as_ptr())) };
+        }
+    };
+    // Always start clean (also removes the menu when disabling).
+    delete_all();
+    if !enabled {
+        return Ok(());
+    }
+    for root in &roots {
+        if let Err(error) = unsafe { write_menu(root, exe, label_pin, group_entries) } {
+            // A half-written cascade shows a broken or empty menu in Explorer;
+            // leave no menu at all and let the caller report the error.
+            delete_all();
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+/// Send files/folders to the Recycle Bin (undoable — NOT a permanent delete).
+/// Confirmation happens in Booki's own UI, so the shell dialog is suppressed.
+pub(crate) fn trash_paths(paths: &[String]) -> Result<(), String> {
+    use windows::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
+        SHFILEOPSTRUCTW,
+    };
+    if paths.is_empty() {
+        return Ok(());
+    }
+    for p in paths {
+        crate::util::check_shell_path(p)?;
+    }
+    // pFrom is a double-null-terminated list of null-separated paths.
+    let mut buf: Vec<u16> = Vec::new();
+    for p in paths {
+        buf.extend(p.encode_utf16());
+        buf.push(0);
+    }
+    buf.push(0);
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(buf.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMATION.0 | FOF_SILENT.0 | FOF_NOERRORUI.0) as u16,
+        ..Default::default()
+    };
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code != 0 {
+        Err(format!("could not send to the recycle bin (code {code})"))
+    } else if op.fAnyOperationsAborted.as_bool() {
+        Err("the operation was aborted".into())
+    } else {
+        Ok(())
+    }
+}
+
+/// Empty the Recycle Bin (Booki's UI asks for confirmation first).
+pub(crate) fn empty_trash() -> Result<(), String> {
+    use windows::Win32::UI::Shell::{SHEmptyRecycleBinW, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI};
+    unsafe {
+        SHEmptyRecycleBinW(
+            None,
+            PCWSTR::null(),
+            SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI,
+        )
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// Derive an accent color from the current desktop wallpaper: average of the
+/// most vivid (saturated × bright) pixels of a small thumbnail.
+pub(crate) fn wallpaper_accent() -> Option<String> {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    };
+    let mut buf = [0u16; 512];
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETDESKWALLPAPER,
+            buf.len() as u32,
+            Some(buf.as_mut_ptr() as *mut _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+        .ok()?;
+    }
+    let end = buf.iter().position(|&c| c == 0)?;
+    let path = String::from_utf16_lossy(&buf[..end]);
+    if path.is_empty() {
+        return None;
+    }
+    let img = image::open(&path).ok()?.thumbnail(64, 64).to_rgba8();
+    let mut scored: Vec<(f32, [u8; 3])> = img
+        .pixels()
+        .map(|p| {
+            let [r, g, b, _] = p.0;
+            let mx = r.max(g).max(b) as f32;
+            let mn = r.min(g).min(b) as f32;
+            let sat = if mx == 0.0 { 0.0 } else { (mx - mn) / mx };
+            (sat * (mx / 255.0), [r, g, b])
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    let take = (scored.len() / 10).max(1);
+    let (mut r, mut g, mut b) = (0u32, 0u32, 0u32);
+    for (_, px) in scored.iter().take(take) {
+        r += px[0] as u32;
+        g += px[1] as u32;
+        b += px[2] as u32;
+    }
+    let n = take as u32;
+    Some(format!("#{:02x}{:02x}{:02x}", r / n, g / n, b / n))
+}
+
+/// Move files/folders into a destination folder via the shell (undoable, shows
+/// the native progress/collision dialogs when needed).
+pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
+    use windows::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMMKDIR, FO_MOVE, SHFILEOPSTRUCTW,
+    };
+    if paths.is_empty() {
+        return Ok(());
+    }
+    for p in paths {
+        crate::util::check_shell_path(p)?;
+    }
+    crate::util::check_shell_path(dest)?;
+    let mut from: Vec<u16> = Vec::new();
+    for p in paths {
+        from.extend(p.encode_utf16());
+        from.push(0);
+    }
+    from.push(0);
+    let mut to: Vec<u16> = dest.encode_utf16().collect();
+    to.push(0);
+    to.push(0);
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_MOVE,
+        pFrom: PCWSTR(from.as_ptr()),
+        pTo: PCWSTR(to.as_ptr()),
+        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMMKDIR.0) as u16,
+        ..Default::default()
+    };
+    let code = unsafe { SHFileOperationW(&mut op) };
+    if code != 0 {
+        Err(format!("could not move (code {code})"))
+    } else if op.fAnyOperationsAborted.as_bool() {
+        Err("the move was cancelled".into())
+    } else {
+        Ok(())
+    }
+}

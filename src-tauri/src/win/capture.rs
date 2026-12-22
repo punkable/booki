@@ -1,6 +1,6 @@
 //! Windows' record of which apps use the microphone and the camera
 //! (Settings > Privacy keeps it under CapabilityAccessManager).
-use super::windows_impl::{file_description, packaged_apps};
+use super::{file_description, packaged_apps};
 use crate::capture_use::{in_use, path_of_key, CaptureUse};
 use std::collections::HashMap;
 use std::sync::OnceLock;

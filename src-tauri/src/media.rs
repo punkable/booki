@@ -208,16 +208,6 @@ pub(crate) async fn volume_set(pct: u32) -> Result<(), String> {
     .await?
 }
 
-/// Toggle mute; returns the new muted state.
-#[tauri::command]
-pub(crate) async fn volume_mute() -> Result<bool, String> {
-    util::blocking(|| {
-        let _turn = VOLUME_TURN.lock().unwrap_or_else(|e| e.into_inner());
-        win::volume_mute_toggle()
-    })
-    .await?
-}
-
 #[tauri::command]
 pub(crate) async fn app_volumes() -> Result<Vec<win::AppVolume>, String> {
     #[cfg(windows)]

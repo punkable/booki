@@ -118,3 +118,31 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+#[cfg(test)]
+mod directory_tests {
+    use crate::files::list_dir;
+    use std::fs;
+    #[test]
+    fn paging_sorts_before_slicing_and_reaches_entries_after_eighty() {
+        let root = std::env::temp_dir().join(format!("booki-directory-{}", std::process::id()));
+        fs::create_dir_all(root.join("Z folder")).unwrap();
+        for i in (0..100).rev() {
+            fs::write(root.join(format!("File {i:03}.txt")), b"").unwrap();
+        }
+        fs::write(root.join(".hidden"), b"").unwrap();
+        let path = root.to_string_lossy().to_string();
+        let first =
+            tauri::async_runtime::block_on(list_dir(path.clone(), Some(0), Some(25), None, None))
+                .unwrap();
+        assert_eq!(first.len(), 25);
+        assert_eq!(first[0].name, "Z folder");
+        assert_eq!(first[1].name, "File 000.txt");
+        let last =
+            tauri::async_runtime::block_on(list_dir(path, Some(96), Some(25), None, None)).unwrap();
+        assert_eq!(last.len(), 5);
+        assert_eq!(last[0].name, "File 095.txt");
+        assert_eq!(last[4].name, "File 099.txt");
+        fs::remove_dir_all(root).unwrap();
+    }
+}
