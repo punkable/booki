@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone)]
 pub(crate) struct MediaInfo {
     pub(crate) title: String,
     pub(crate) artist: String,
@@ -19,6 +19,11 @@ static MEDIA_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// The same for play/pause/next/previous, so a button press never waits on
 /// (or is dropped behind) a poll.
 static CONTROL_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The last answer and when it arrived, for whoever asks while a query runs:
+/// the dock and the notch both ask on the same change, and the second one must
+/// not be told that nothing is playing.
+static LAST_MEDIA: Mutex<Option<MediaInfo>> = Mutex::new(None);
 
 /// Run a media call on its own thread and give up after a few seconds. The
 /// system media service can stall; without a limit every later poll queued
@@ -45,8 +50,19 @@ fn bounded<T: Send + Default + 'static>(
 #[tauri::command]
 pub(crate) async fn media_info() -> Option<MediaInfo> {
     tauri::async_runtime::spawn_blocking(|| {
+        // Someone is already asking: share that answer when it comes.
+        if MEDIA_BUSY.load(Ordering::Acquire) {
+            let started = std::time::Instant::now();
+            while MEDIA_BUSY.load(Ordering::Acquire) {
+                if started.elapsed() > std::time::Duration::from_secs(3) {
+                    return None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            return LAST_MEDIA.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        }
         bounded(&MEDIA_BUSY, || {
-            win::media_now_playing().map(|m| MediaInfo {
+            let now = win::media_now_playing().map(|m| MediaInfo {
                 title: m.title,
                 artist: m.artist,
                 playing: m.playing,
@@ -54,7 +70,9 @@ pub(crate) async fn media_info() -> Option<MediaInfo> {
                 position_ms: m.position_ms,
                 duration_ms: m.duration_ms,
                 source: m.source,
-            })
+            });
+            *LAST_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) = now.clone();
+            now
         })
     })
     .await

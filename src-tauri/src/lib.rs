@@ -41,6 +41,7 @@ mod surface_geometry;
 mod update_backup;
 mod usage;
 mod util;
+mod watch;
 mod weather;
 mod win;
 
@@ -387,32 +388,36 @@ fn relocate_shortcut(app: AppHandle, id: String, to_desktop: bool) -> Result<Str
     Ok(next)
 }
 
+/// Off the UI thread: a pin on an offline network share or a permission prompt
+/// can take many seconds, and the dock, the tray and the hotkeys share it.
 #[tauri::command]
-fn launch_app(path: String, args: Option<Vec<String>>, verb: Option<String>) -> Result<(), String> {
-    let args = args.unwrap_or_default();
-    match verb.as_deref() {
-        None | Some("") | Some("open") => apps::launch(&path, &args)?,
-        // ShellExecuteW blocks until the UAC prompt is answered, so the
-        // elevated launch runs off the UI thread. Cancelling the prompt is a
-        // normal answer, so a failure is only logged.
-        Some("runas") => {
-            let elevated = path.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                if let Err(error) = apps::launch_elevated(&elevated, &args) {
-                    log::warn!("Run as administrator did not start: {error}");
-                }
-            });
+async fn launch_app(
+    path: String,
+    args: Option<Vec<String>>,
+    verb: Option<String>,
+) -> Result<(), String> {
+    util::blocking(move || {
+        let args = args.unwrap_or_default();
+        match verb.as_deref() {
+            None | Some("") | Some("open") => apps::launch(&path, &args)?,
+            // Nobody waits for the prompt's answer. Cancelling it is a normal
+            // one, so a failure is only logged.
+            Some("runas") => {
+                let elevated = path.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = apps::launch_elevated(&elevated, &args) {
+                        log::warn!("Run as administrator did not start: {error}");
+                    }
+                });
+            }
+            Some(other) => return Err(format!("unsupported launch verb: {other}")),
         }
-        Some(other) => return Err(format!("unsupported launch verb: {other}")),
-    }
-    // Recording rewrites and fsyncs the usage file; the launch itself stays on
-    // this thread so the app opens right away, the bookkeeping does not.
-    tauri::async_runtime::spawn_blocking(move || {
         if config::load().usage_recommendations_enabled {
             usage::record_launch(&path);
         }
-    });
-    Ok(())
+        Ok(())
+    })
+    .await?
 }
 
 /// Return the app's icon as a base64 PNG data URI (Windows only; None elsewhere).
@@ -1103,6 +1108,57 @@ fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Config, String>
     Ok(config::load())
 }
 
+/// The tray icon. At sign-in Explorer may not have a notification area yet and
+/// Windows refuses the icon; Booki runs without it and keeps trying for a
+/// while instead of not starting at all.
+fn build_tray(app: &AppHandle) {
+    fn attempt(app: &AppHandle) -> tauri::Result<()> {
+        let menu = tray_menu(app, native_text::current())?;
+        let mut tray = TrayIconBuilder::with_id("booki-tray")
+            .tooltip(env!("BOOKI_RUN"))
+            .menu(&menu)
+            .on_menu_event(|app, event| match event.id.as_ref() {
+                "toggle" => toggle_dock(app),
+                "settings" => open_settings_window(app),
+                "quit" => app.exit(0),
+                _ => {}
+            })
+            .on_tray_icon_event(|tray, event| match event {
+                // Left click toggles the dock; double click opens settings.
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => toggle_dock(tray.app_handle()),
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => open_settings_window(tray.app_handle()),
+                _ => {}
+            });
+        if let Some(icon) = app.default_window_icon() {
+            tray = tray.icon(icon.clone());
+        }
+        tray.build(app).map(|_| ())
+    }
+    let Err(error) = attempt(app) else { return };
+    log::warn!("Tray icon refused, retrying: {error}");
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for wait in [2, 5, 10, 20, 40, 60] {
+            std::thread::sleep(std::time::Duration::from_secs(wait));
+            let (tx, rx) = std::sync::mpsc::channel();
+            let handle = app.clone();
+            let asked = app.run_on_main_thread(move || {
+                let _ = tx.send(attempt(&handle).is_ok());
+            });
+            if asked.is_err() || rx.recv().unwrap_or(true) {
+                return;
+            }
+        }
+    });
+}
+
 /// Hide both windows (full blackout, e.g. while a fullscreen app is running).
 #[tauri::command]
 fn hide_all(app: AppHandle) {
@@ -1747,7 +1803,8 @@ pub fn run() {
             dock_window::notch_handoff,
             notch_reveal,
             notch_reveal_for_menu,
-            notch_screen_busy,
+            notch_screen,
+            watch::screen::scene_snapshot,
             notch_toast,
             notch_toast_dismiss,
             notch_notice,
@@ -1883,10 +1940,7 @@ pub fn run() {
                             if delay > 0 {
                                 std::thread::sleep(std::time::Duration::from_millis(delay));
                             }
-                            if let Some(text) = win::clipboard_get_text() {
-                                if clipboard_feature_active(&config::snapshot()) {
-                                    clip_remember(&text);
-                                }
+                            if clip_sample() {
                                 break;
                             }
                         }
@@ -1932,36 +1986,7 @@ pub fn run() {
             // System tray, in the configured language. The dock corrects it
             // through sync_native_language once it has resolved "system".
             native_text::set_current(native_text::resolve(&config::load().language));
-            let menu = tray_menu(app.handle(), native_text::current())?;
-
-            let mut tray_builder = TrayIconBuilder::with_id("booki-tray")
-                .tooltip(env!("BOOKI_RUN"))
-                .menu(&menu)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "toggle" => toggle_dock(app),
-                    "settings" => open_settings_window(app),
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| match event {
-                    // Left click toggles the dock; double click opens settings.
-                    TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } => toggle_dock(tray.app_handle()),
-                    TrayIconEvent::DoubleClick {
-                        button: MouseButton::Left,
-                        ..
-                    } => open_settings_window(tray.app_handle()),
-                    _ => {}
-                });
-            // Only set the tray icon if the bundled default icon is present —
-            // never panic the whole app over a missing icon.
-            if let Some(icon) = app.default_window_icon() {
-                tray_builder = tray_builder.icon(icon.clone());
-            }
-            let _tray = tray_builder.build(app)?;
+            build_tray(app.handle());
 
             // The dock/notch windows are created VISIBLE but far off-screen
             // (tauri.conf.json): WebView2 only registers its drag-drop targets
@@ -2029,561 +2054,8 @@ pub fn run() {
                     &cfg.launcher_hotkey,
                 );
 
-                // Smart auto-hide watcher: emit `booki://occlusion` when the user
-                // is working in another app (vs. on the desktop). The frontend
-                // decides whether to act (only in "smart" mode). Windows-only.
                 #[cfg(windows)]
-                {
-                    let watch = dock.clone();
-                    let handle = app.handle().clone();
-                    std::thread::spawn(move || {
-                        let self_hwnd = watch.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-                        // (last, candidate, streak) for each debounced signal.
-                        let mut occ = (false, false, 0u8);
-                        let mut fs = (false, false, 0u8);
-                        let mut desktop = (false, false, 0u8);
-                        // Smart notch: "an app owns the screen" (debounced like
-                        // the rest) and "the pointer is near the notch" (raw, so
-                        // the notch answers an approach within one tick).
-                        let mut busy = (false, false, 0u8);
-                        let mut near_last = false;
-                        let mut approach = approach::Approach::default();
-                        let mut capture_last = false;
-                        fn n_scale(w: Option<&tauri::WebviewWindow>) -> f64 {
-                            w.and_then(|w| w.scale_factor().ok()).unwrap_or(1.0)
-                        }
-                        // Debounce helper: returns Some(new) when the value has held
-                        // for two polls (so momentary changes can't make it flap).
-                        fn debounce(s: &mut (bool, bool, u8), v: bool) -> Option<bool> {
-                            if v == s.1 {
-                                s.2 = s.2.saturating_add(1);
-                            } else {
-                                s.1 = v;
-                                s.2 = 1;
-                            }
-                            if s.1 != s.0 && s.2 >= 2 {
-                                s.0 = s.1;
-                                return Some(s.0);
-                            }
-                            None
-                        }
-                        // Hot edge: cached config (re-read every ~3 s, not every
-                        // tick), a 2-tick streak so a fast swipe-by can't trigger
-                        // it, and a cooldown so it fires once per push.
-                        let mut cfg_cache = config::snapshot();
-                        let mut tick: u32 = 0;
-                        let mut edge_streak: u8 = 0;
-                        let mut edge_cooldown: u8 = 0;
-                        loop {
-                            std::thread::sleep(std::time::Duration::from_millis(300));
-                            tick = tick.wrapping_add(1);
-                            let capturing =
-                                cfg_cache.capture_visible && win::foreground_is_capture();
-                            if capturing != capture_last {
-                                capture_last = capturing;
-                                let _ = handle.emit("booki://capture-session", capturing);
-                            }
-                            if tick % 10 == 0 {
-                                cfg_cache = config::snapshot();
-                                // Some apps create their own topmost window after Booki
-                                // and can slide above the dock/notch. Re-assert topmost
-                                // status every few seconds so both stay reachable.
-                                // Never lift Booki over a fullscreen game or movie.
-                                let busy = FULLSCREEN_BLACKOUT
-                                    .load(std::sync::atomic::Ordering::Relaxed)
-                                    || capturing
-                                    || win::is_fullscreen_on(self_hwnd);
-                                if cfg_cache.always_on_top
-                                    && !busy
-                                    && watch.is_visible().unwrap_or(false)
-                                {
-                                    if let Ok(h) = watch.hwnd() {
-                                        win::raise_topmost(h.0 as isize);
-                                    }
-                                }
-                                // Only while it is actually on screen. This used
-                                // to run unconditionally, so a hidden notch —
-                                // which is most of the time — still cost four
-                                // SetWindowPos calls every three seconds, waking
-                                // DWM for a window nobody could see.
-                                if let Some(notch) = handle.get_webview_window("notch") {
-                                    if !busy && notch.is_visible().unwrap_or(false) {
-                                        if let Ok(h) = notch.hwnd() {
-                                            win::raise_topmost(h.0 as isize);
-                                        }
-                                    }
-                                }
-                            }
-                            if let Some(v) = debounce(&mut desktop, win::desktop_foreground()) {
-                                let _ = handle.emit("booki://desktop", v);
-                            }
-                            // foreground_occludes = "the user is in an app". Smart
-                            // auto-hide and the smart notch both consume this.
-                            if cfg_cache.auto_hide_mode == "smart" && !capturing {
-                                let (dl, dt, dr, db) =
-                                    *DOCK_HOME_RECT.lock().unwrap_or_else(|e| e.into_inner());
-                                if let Some(v) = debounce(
-                                    &mut occ,
-                                    win::foreground_occludes(dl, dt, dr, db, self_hwnd),
-                                ) {
-                                    let _ = handle.emit("booki://occlusion", v);
-                                }
-                            }
-                            // fullscreen game / movie / presentation → get out of the way.
-                            // Smart notch also softens the dot while fullscreen.
-                            // Only the dock's hide-in-fullscreen acts on this
-                            // signal, so with it off the window scan is skipped.
-                            // Feeding `false` instead still sends the "fullscreen
-                            // ended" edge, so turning the option off mid-game
-                            // can't leave the dock blacked out.
-                            let fullscreen = cfg_cache.hide_in_fullscreen
-                                && !capturing
-                                && win::is_fullscreen_on(self_hwnd);
-                            if let Some(v) = debounce(&mut fs, fullscreen) {
-                                let _ = handle.emit("booki://fullscreen", v);
-                            }
-                            // The notch steps aside while an app owns the screen
-                            // and comes back when the pointer nears it. Only
-                            // measured while the notch window is on duty.
-                            if cfg_cache.notch_visibility != "always" {
-                                let notch = handle.get_webview_window("notch");
-                                let on_duty = notch
-                                    .as_ref()
-                                    .map(|n| n.is_visible().unwrap_or(false))
-                                    .unwrap_or(false);
-                                if !on_duty {
-                                    // The notch forgets the pointer when it hides.
-                                    near_last = false;
-                                } else {
-                                    let notch_hwnd = notch
-                                        .as_ref()
-                                        .and_then(|n| n.hwnd().ok())
-                                        .map(|h| h.0 as isize)
-                                        .unwrap_or(0);
-                                    if let Some(v) = debounce(
-                                        &mut busy,
-                                        win::foreground_maximized_on(notch_hwnd),
-                                    ) {
-                                        let _ = handle.emit("booki://screen-busy", v);
-                                    }
-                                    let near = notch
-                                        .as_ref()
-                                        .and_then(|n| n.hwnd().ok())
-                                        .map(|h| {
-                                            let pad =
-                                                (40.0 * n_scale(notch.as_ref())).round() as i32;
-                                            win::cursor_distance(h.0 as isize).is_some_and(
-                                                |distance| {
-                                                    approach.near(
-                                                        distance,
-                                                        pad,
-                                                        cfg_cache
-                                                            .notch_live
-                                                            .get("predict")
-                                                            .and_then(|v| v.as_bool())
-                                                            .unwrap_or(true),
-                                                        std::time::Instant::now(),
-                                                    )
-                                                },
-                                            ) || win::cursor_at_edge(&cfg_cache.edge)
-                                        })
-                                        .unwrap_or(false);
-                                    if near != near_last {
-                                        near_last = near;
-                                        let _ = handle.emit("booki://notch-near", near);
-                                    }
-                                }
-                            }
-                            // Cursor pressed against the dock's edge → reveal signal.
-                            if cfg_cache.notch_trigger == "hover" {
-                                edge_cooldown = edge_cooldown.saturating_sub(1);
-                                if win::cursor_at_edge(&cfg_cache.edge) {
-                                    edge_streak = edge_streak.saturating_add(1);
-                                } else {
-                                    edge_streak = 0;
-                                }
-                                if edge_streak >= 2 && edge_cooldown == 0 {
-                                    edge_cooldown = 6; // ≈1.8 s between triggers
-                                    let _ = handle.emit("booki://hot-edge", ());
-                                }
-                            }
-                        }
-                    });
-                }
-
-                // Recovery sampling complements WM_CLIPBOARDUPDATE. Use a slow
-                // cadence when Windows registered the listener, and a one-second
-                // fallback if registration failed. No polling on other platforms.
-                #[cfg(windows)]
-                {
-                    std::thread::spawn(move || {
-                        let mut last: Option<String> = None;
-                        let mut active = clipboard_feature_active(&config::snapshot());
-                        let mut since_cfg: u8 = 0;
-                        loop {
-                            // When clipboard memory is off, sleep longer and only
-                            // re-read config every few ticks — avoids disk I/O every
-                            // second for users who never enable the feature.
-                            std::thread::sleep(std::time::Duration::from_millis(if active {
-                                if win::system_events::CLIPBOARD.load(Ordering::Relaxed) {
-                                    30000
-                                } else {
-                                    1000
-                                }
-                            } else {
-                                2500
-                            }));
-                            since_cfg = since_cfg.saturating_add(1);
-                            let event_driven =
-                                win::system_events::CLIPBOARD.load(Ordering::Relaxed);
-                            let cfg_every = if active && !event_driven {
-                                3
-                            } else if active {
-                                1
-                            } else {
-                                2
-                            };
-                            if since_cfg >= cfg_every {
-                                since_cfg = 0;
-                                active = clipboard_feature_active(&config::snapshot());
-                            }
-                            if !active {
-                                last = None;
-                                continue;
-                            }
-                            if let Some(text) = win::clipboard_get_text() {
-                                if last.as_deref() != Some(text.as_str()) {
-                                    last = Some(text.clone());
-                                    clip_remember(&text);
-                                }
-                            }
-                        }
-                    });
-                }
-
-                // Cursor watcher for the stage windows: it flips the dock and
-                // the notch between interactive and click-through against the hit
-                // rects the frontend reports, and tells the frontend when the
-                // cursor enters/leaves the dock's live regions (DOM enter/leave
-                // events cannot see that once a window ignores the mouse).
-                //
-                // The dock and the notch used to run this as two byte-identical
-                // threads, differing only in which window and which rect list
-                // they read. That doubled the timer wakeups — and the two are
-                // complementary anyway, since the notch is visible exactly when
-                // the dock is not. One thread now serves both: the loop sleeps
-                // for whichever window wants the shortest interval, so the total
-                // wakeup rate is halved without either window feeling slower.
-                #[cfg(windows)]
-                {
-                    struct CursorTarget {
-                        window: tauri::WebviewWindow,
-                        hwnd: isize,
-                        rects: &'static HitRegions,
-                        /// Only the dock reports enter/leave to the frontend.
-                        emits_inside: bool,
-                        last: Option<bool>,
-                    }
-
-                    let handle = app.handle().clone();
-                    let mut targets: Vec<CursorTarget> = Vec::new();
-                    let mut add = |window: tauri::WebviewWindow,
-                                   rects: &'static HitRegions,
-                                   emits_inside: bool,
-                                   start_click_through: bool| {
-                        let hwnd = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-                        if hwnd == 0 {
-                            return;
-                        }
-                        if start_click_through {
-                            // The notch stays click-through until the frontend
-                            // reports a pill rect, so its transparent padding
-                            // never steals a click from the app underneath.
-                            let _ = window.set_ignore_cursor_events(true);
-                        }
-                        targets.push(CursorTarget {
-                            window,
-                            hwnd,
-                            rects,
-                            emits_inside,
-                            last: None,
-                        });
-                    };
-                    add(dock.clone(), &HIT_RECTS, true, false);
-                    if let Some(notch_watch) = app.get_webview_window("notch") {
-                        add(notch_watch, &NOTCH_HIT_RECTS, false, true);
-                    }
-
-                    if !targets.is_empty() {
-                        std::thread::spawn(move || {
-                            loop {
-                                // A hidden dock or notch must never leave its
-                                // material behind, whichever path hid it.
-                                win::material::sync();
-                                // Shortest interval any target asks for this tick.
-                                let mut next_ms = 180u64;
-                                if CURSOR_RESYNC.swap(false, Ordering::AcqRel) {
-                                    for t in targets.iter_mut() {
-                                        t.last = None;
-                                    }
-                                }
-                                for t in targets.iter_mut() {
-                                    let (rects, all) = match t.rects.lock() {
-                                        Ok(g) => g.clone(),
-                                        Err(_) => continue,
-                                    };
-                                    match win::cursor_in_rects(t.hwnd, &rects, all) {
-                                        None => {
-                                            // Window hidden -> leave it interactive so
-                                            // the next reveal is usable straight away,
-                                            // and let this one idle slowly.
-                                            if t.last != Some(true) {
-                                                let _ = t.window.set_ignore_cursor_events(false);
-                                                t.last = Some(true);
-                                            }
-                                        }
-                                        Some(inside) => {
-                                            if t.last != Some(inside) {
-                                                // Tauri's own path applies the style with
-                                                // the proper frame refresh on the window's
-                                                // thread; a raw SetWindowLongPtr left the
-                                                // window half-applied and it could stop
-                                                // painting.
-                                                let _ = t.window.set_ignore_cursor_events(!inside);
-                                                t.last = Some(inside);
-                                                if t.emits_inside {
-                                                    let _ = handle
-                                                        .emit("booki://cursor-inside", inside);
-                                                }
-                                            }
-                                            // Snappy while the cursor is over Booki,
-                                            // lighter while the window is click-through,
-                                            // and lighter still while the cursor is
-                                            // nowhere near the window: it cannot reach
-                                            // a hit area before the next look.
-                                            let ms = if inside {
-                                                30
-                                            } else if win::cursor_near_window(t.hwnd, 96) {
-                                                80
-                                            } else {
-                                                180
-                                            };
-                                            next_ms = next_ms.min(ms);
-                                        }
-                                    }
-                                }
-                                std::thread::sleep(std::time::Duration::from_millis(next_ms));
-                            }
-                        });
-                    }
-                }
-
-                // Work-area self-heal: some setups change the usable screen space
-                // without any window-resize/monitor-change event reaching us — the
-                // big ones being Windows' "Automatically hide the taskbar" toggle
-                // (grows/shrinks rcWork) and the temporary reveal of an auto-hidden
-                // bar (rcWork stays full-screen; only the tray HWND moves). Re-
-                // checking here means the dock and notch always sit at the CURRENT
-                // edge — above a revealed taskbar, flush to the screen when it
-                // hides again. Purely position (never size), so it can't fight the
-                // stage window's fixed-size contract.
-                //
-                // Drop settle: rising with a revealed bar is immediate (so Booki
-                // never sits under it), but dropping back to the screen edge waits
-                // `taskbar_settle_ms` and holds while the cursor is over the dock
-                // or notch — otherwise the bar vanishes before you can use it.
-                #[cfg(windows)]
-                {
-                    let handle = app.handle().clone();
-                    std::thread::spawn(move || {
-                        let mut last_seen: Option<(i32, i32, i32, i32)> = None;
-                        let mut last_applied: Option<(i32, i32, i32, i32)> = None;
-                        // When Some, waiting to apply a "drop" (taskbar hid again).
-                        let mut pending_drop: Option<(std::time::Instant, (i32, i32, i32, i32))> =
-                            None;
-                        let mut cfg = config::snapshot();
-                        let mut cfg_tick: u8 = 0;
-
-                        /// True when `next` means the dock must move inward
-                        /// (taskbar revealed on this edge).
-                        fn is_rise(
-                            prev: (i32, i32, i32, i32),
-                            next: (i32, i32, i32, i32),
-                            edge: &str,
-                        ) -> bool {
-                            match edge {
-                                "top" => next.1 > prev.1,
-                                "left" => next.0 > prev.0,
-                                "right" => next.0 + next.2 < prev.0 + prev.2,
-                                _ => next.1 + next.3 < prev.1 + prev.3,
-                            }
-                        }
-
-                        fn cursor_over(win: &tauri::WebviewWindow) -> bool {
-                            let Ok(pos) = win.outer_position() else {
-                                return false;
-                            };
-                            let Ok(size) = win.outer_size() else {
-                                return false;
-                            };
-                            let mut p = windows::Win32::Foundation::POINT::default();
-                            if unsafe {
-                                windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p)
-                            }
-                            .is_err()
-                            {
-                                return false;
-                            }
-                            let l = pos.x;
-                            let t = pos.y;
-                            let r = pos.x + size.width as i32;
-                            let b = pos.y + size.height as i32;
-                            p.x >= l && p.x < r && p.y >= t && p.y < b
-                        }
-
-                        loop {
-                            // The 80ms cadence exists to catch an auto-hiding
-                            // taskbar sliding in and out without rcWork ever
-                            // changing. That only matters when the user actually
-                            // asked the dock to follow it: with taskbar_follow
-                            // off there is nothing to react to quickly, yet this
-                            // still woke up 12.5 times a second forever. Checking
-                            // the setting first drops those users to the 1200ms
-                            // idle cadence — and while blacked out for a
-                            // fullscreen app, nothing needs repositioning at all.
-                            let blackout = FULLSCREEN_BLACKOUT.load(Ordering::Relaxed);
-                            let watching_taskbar =
-                                !blackout && cfg.taskbar_follow && win::taskbar_autohide();
-                            std::thread::sleep(std::time::Duration::from_millis(
-                                if watching_taskbar || pending_drop.is_some() {
-                                    80
-                                } else {
-                                    1200
-                                },
-                            ));
-                            let Some(dock) = handle.get_webview_window("dock") else {
-                                continue;
-                            };
-                            cfg_tick = cfg_tick.wrapping_add(1);
-                            let cfg_every = if watching_taskbar || pending_drop.is_some() {
-                                8
-                            } else {
-                                5
-                            };
-                            if cfg_tick % cfg_every == 0 {
-                                cfg = config::snapshot();
-                            }
-                            if blackout {
-                                // A fullscreen game/video owns the screen; both
-                                // windows are hidden, so skip the monitor and
-                                // work-area queries entirely this tick.
-                                continue;
-                            }
-                            let Some(monitor) = pick_monitor(&dock) else {
-                                continue;
-                            };
-                            let mpos = monitor.position();
-                            let msize = monitor.size();
-                            let area = win::work_area_ex(
-                                mpos.x + msize.width as i32 / 2,
-                                mpos.y + msize.height as i32 / 2,
-                                cfg.taskbar_follow,
-                            )
-                            .unwrap_or((
-                                mpos.x,
-                                mpos.y,
-                                msize.width as i32,
-                                msize.height as i32,
-                            ));
-
-                            let notch = handle.get_webview_window("notch");
-                            let apply = |dock: &tauri::WebviewWindow, edge: &str| {
-                                let _ = position_dock(dock, edge);
-                                if let Some(ref n) = notch {
-                                    let _ = position_notch(n, edge);
-                                }
-                            };
-
-                            // First observation: establish baseline, don't jump.
-                            if last_seen.is_none() {
-                                last_seen = Some(area);
-                                last_applied = Some(area);
-                                continue;
-                            }
-
-                            let edge = cfg.edge.as_str();
-                            let hovering = cfg.taskbar_hold_while_hover
-                                && (cursor_over(&dock)
-                                    || notch.as_ref().map(cursor_over).unwrap_or(false));
-
-                            if last_seen != Some(area) {
-                                let prev = last_seen.unwrap_or(area);
-                                last_seen = Some(area);
-
-                                if !cfg.taskbar_follow {
-                                    pending_drop = None;
-                                    if last_applied != Some(area) {
-                                        apply(&dock, edge);
-                                        last_applied = Some(area);
-                                    }
-                                    continue;
-                                }
-
-                                let rising = is_rise(prev, area, edge)
-                                    || last_applied
-                                        .map(|a| is_rise(a, area, edge))
-                                        .unwrap_or(false);
-                                if rising {
-                                    // Taskbar revealed → climb immediately.
-                                    pending_drop = None;
-                                    apply(&dock, edge);
-                                    last_applied = Some(area);
-                                    continue;
-                                }
-
-                                if last_applied != Some(area) {
-                                    // Taskbar tucked (or other shrink of inset):
-                                    // delay the drop so the notch stays reachable.
-                                    let settle = cfg.taskbar_settle_ms.clamp(0, 5000);
-                                    if settle == 0 {
-                                        pending_drop = None;
-                                        apply(&dock, edge);
-                                        last_applied = Some(area);
-                                    } else {
-                                        pending_drop = Some((
-                                            std::time::Instant::now()
-                                                + std::time::Duration::from_millis(settle as u64),
-                                            area,
-                                        ));
-                                    }
-                                }
-                            }
-
-                            // Hold while hovering Booki: keep the raised seat and
-                            // push the settle deadline out so the user can click.
-                            if hovering {
-                                if let Some((_, pending_area)) = pending_drop {
-                                    let settle = cfg.taskbar_settle_ms.clamp(0, 5000);
-                                    pending_drop = Some((
-                                        std::time::Instant::now()
-                                            + std::time::Duration::from_millis(settle as u64),
-                                        pending_area,
-                                    ));
-                                }
-                                continue;
-                            }
-
-                            if let Some((deadline, pending_area)) = pending_drop {
-                                if std::time::Instant::now() >= deadline {
-                                    apply(&dock, edge);
-                                    last_applied = Some(pending_area);
-                                    last_seen = Some(pending_area);
-                                    pending_drop = None;
-                                }
-                            }
-                        }
-                    });
-                }
+                watch::start(app.handle(), &dock);
             }
 
             Ok(())

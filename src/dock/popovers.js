@@ -8,6 +8,7 @@ import { reduceMotion } from "./motion.js";
 import { placeBesideBar } from "./placement.js";
 import { S } from "./state.js";
 import { baseName } from "./helpers.js";
+import { showErrorToast } from "./undo-toast.js";
 import { dockEl, esc } from "./dom.js";
 import { reframe, applyFrame } from "./frame.js";
 import { scheduleHide } from "./autohide.js";
@@ -210,6 +211,7 @@ export function confirmMove(paths, item) {
       await dockApi.movePaths(paths, item.path);
     } catch (err) {
       logMessage("error", `move: ${err}`);
+      showErrorToast(t("move.failed"));
     }
     S.pinnedReveal = false;
     scheduleHide();

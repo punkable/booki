@@ -152,18 +152,25 @@ export function buildSystemPanel(item, { close }) {
     const transport = section(t("w.media"));
     // Now playing first, then one centered transport row.
     const now = document.createElement("div"); now.className = "media-now"; transport.append(now);
-    load(now, api.mediaInfo, (media) => {
+    let play, opener;
+    const paintNow = (media) => {
+      now.replaceChildren(); opener?.remove(); opener = null;
+      if (play) play.innerHTML = icon(media?.playing ? "pause" : "play");
       if (!media?.title) { now.append(text("p", t("w.mediaIdle"))); return; }
       now.append(text("strong", media.title)); if (media.artist) now.append(text("small", media.artist));
       // The panel is the playing app's: its name and a way to open it.
       const pin = mediaSourcePin(media.source, S.cfg?.pinned || []);
       if (pin) now.append(text("small", pin.name, "media-source"));
-      if (pin || String(media.source || "").includes("!")) headAction("external", t("aw.openApp"), () => { openMediaSource(media.source, S.cfg?.pinned || []); });
-    });
+      if (pin || String(media.source || "").includes("!")) opener = headAction("external", t("aw.openApp"), () => { openMediaSource(media.source, S.cfg?.pinned || []); });
+    };
+    load(now, api.mediaInfo, paintNow);
+    // The next song, or a button here: show what is playing now.
+    const refresh = () => api.mediaInfo().then((media) => { if (!disposed) paintNow(media); }).catch(() => {});
+    api.onSystemChange("media", refresh).then((off) => { if (disposed) off(); else unsubscribe.push(off); }).catch(() => {});
     const controls = document.createElement("div"); controls.className = "media-transport"; transport.append(controls);
     for (const [glyph, action] of [["chevron-left", api.mediaPrev], ["play", api.mediaToggle], ["chevron-right", api.mediaNext]]) {
-      const control = button(controls, "", action); control.innerHTML = icon(glyph); control.setAttribute("aria-label", t(`w.${glyph === "play" ? "playPause" : glyph === "chevron-left" ? "prev" : "next"}`));
-      if (glyph === "play") control.classList.add("media-play");
+      const control = button(controls, "", async () => { await action(); setTimeout(refresh, 350); }); control.innerHTML = icon(glyph); control.setAttribute("aria-label", t(`w.${glyph === "play" ? "playPause" : glyph === "chevron-left" ? "prev" : "next"}`));
+      if (glyph === "play") { control.classList.add("media-play"); play = control; }
     }
   }
   if (item.widget === "battery") {

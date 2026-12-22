@@ -29,7 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, EnumWindows, FindWindowW, GetAncestor, GetClassNameW, GetForegroundWindow,
     GetIconInfo, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SetForegroundWindow,
-    ShowWindow, GA_ROOTOWNER, GWL_EXSTYLE, GW_OWNER, HICON, ICONINFO, SW_MINIMIZE, SW_RESTORE,
+    ShowWindowAsync, GA_ROOTOWNER, GWL_EXSTYLE, GW_OWNER, HICON, ICONINFO, SW_MINIMIZE, SW_RESTORE,
     WM_CLOSE, WS_EX_TOOLWINDOW,
 };
 
@@ -315,7 +315,52 @@ unsafe fn hbitmap_png(hbmp: HBITMAP) -> Option<Vec<u8>> {
     encode_png(width as u32, height as u32, &buf)
 }
 
-/// Read the clipboard's plain text (CF_UNICODETEXT), if any.
+/// Changes with every copy; 0 when Windows will not say.
+pub fn clipboard_sequence() -> u32 {
+    unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+}
+
+/// Password managers mark what they copy so clipboard histories leave it
+/// alone. Call with the clipboard open.
+unsafe fn clipboard_is_off_limits() -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{
+        GetClipboardData, IsClipboardFormatAvailable, RegisterClipboardFormatW,
+    };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    for name in [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
+        w!("Clipboard Viewer Ignore"),
+    ] {
+        let format = RegisterClipboardFormatW(name);
+        if format != 0 && IsClipboardFormatAvailable(format).is_ok() {
+            return true;
+        }
+    }
+    // A DWORD: 0 asks to be kept out of clipboard history.
+    let format = RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory"));
+    if format == 0 || IsClipboardFormatAvailable(format).is_err() {
+        return false;
+    }
+    let Ok(data) = GetClipboardData(format) else {
+        return false;
+    };
+    let memory = HGLOBAL(data.0);
+    if GlobalSize(memory) < 4 {
+        return false;
+    }
+    let value = GlobalLock(memory) as *const u32;
+    if value.is_null() {
+        return false;
+    }
+    let allowed = value.read_unaligned() != 0;
+    let _ = GlobalUnlock(memory);
+    !allowed
+}
+
+/// Read the clipboard's plain text (CF_UNICODETEXT), if any and if its owner
+/// did not ask for it to stay out of clipboard histories.
 pub fn clipboard_get_text() -> Option<String> {
     use windows::Win32::Foundation::HGLOBAL;
     use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
@@ -326,6 +371,9 @@ pub fn clipboard_get_text() -> Option<String> {
             return None;
         }
         let result = (|| {
+            if clipboard_is_off_limits() {
+                return None;
+            }
             let h = GetClipboardData(CF_UNICODETEXT).ok()?;
             if h.0.is_null() {
                 return None;
@@ -795,11 +843,57 @@ unsafe fn apply_tray_inset(work: &mut RECT, monitor: &RECT, hmon: HMONITOR, tray
     }
 }
 
+/// The desktop, the taskbar, and the Alt-Tab / Task View / Snap-layout
+/// overlays. The overlays are borderless, cover the whole monitor and come to
+/// the front for a moment while switching apps: never a maximized or a
+/// fullscreen app.
+fn is_shell_class(class: &str) -> bool {
+    matches!(
+        class,
+        "Progman"
+            | "WorkerW"
+            | "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "MultitaskingViewFrame"
+            | "XamlExplorerHostIslandWindow"
+    )
+}
+
+unsafe fn window_class(hwnd: HWND) -> String {
+    let mut buf = [0u16; 64];
+    let n = GetClassNameW(hwnd, &mut buf);
+    String::from_utf16_lossy(&buf[..n.max(0) as usize])
+}
+
+/// The window the person is working in. A browser's menu, extension flyout or
+/// download bubble is its own popup in front of the browser; taking it for the
+/// app made Booki think the maximized browser was gone (#145). Stops at an
+/// owner that is hidden or minimized: some toolkits own every real window
+/// through an invisible one.
+fn foreground_app() -> HWND {
+    unsafe {
+        let mut hwnd = GetForegroundWindow();
+        for _ in 0..8 {
+            match GetWindow(hwnd, GW_OWNER) {
+                Ok(owner)
+                    if !owner.is_invalid()
+                        && IsWindowVisible(owner).as_bool()
+                        && !IsIconic(owner).as_bool() =>
+                {
+                    hwnd = owner;
+                }
+                _ => break,
+            }
+        }
+        hwnd
+    }
+}
+
 /// The foreground window is a movie, a player, or a streaming page.
 /// Windowed YouTube counts: the title is enough, the window need not be
 /// maximized. Spotify and a document do not.
 pub fn foreground_is_video() -> bool {
-    let hwnd = unsafe { GetForegroundWindow() };
+    let hwnd = foreground_app();
     if hwnd.0.is_null() {
         return false;
     }
@@ -989,7 +1083,7 @@ pub fn foreground_exe() -> String {
 /// `notch` is the asking window: a video or a game on another monitor does
 /// not own its screen, so there it counts as the desk.
 pub fn foreground_place(notch: isize) -> &'static str {
-    let hwnd = unsafe { GetForegroundWindow() };
+    let hwnd = foreground_app();
     if hwnd.0.is_null() {
         return "desk";
     }
@@ -1048,7 +1142,7 @@ pub fn desktop_foreground() -> bool {
 /// the given dock rectangle (left, top, right, bottom) — used for smart hide.
 pub fn foreground_occludes(dl: i32, dt: i32, dr: i32, db: i32, self_hwnd: isize) -> bool {
     unsafe {
-        let hwnd = GetForegroundWindow();
+        let hwnd = foreground_app();
         if hwnd.0.is_null() || hwnd.0 as isize == self_hwnd {
             return false;
         }
@@ -1120,7 +1214,7 @@ pub fn foreground_maximized_on(notch: isize) -> bool {
         .then(|| unsafe { MonitorFromWindow(HWND(notch as *mut _), MONITOR_DEFAULTTONEAREST) });
     use windows::Win32::UI::WindowsAndMessaging::IsZoomed;
     unsafe {
-        let hwnd = GetForegroundWindow();
+        let hwnd = foreground_app();
         if hwnd.0.is_null() {
             return false;
         }
@@ -1129,18 +1223,7 @@ pub fn foreground_maximized_on(notch: isize) -> bool {
         if pid == std::process::id() {
             return false;
         }
-        let mut buf = [0u16; 64];
-        let n = GetClassNameW(hwnd, &mut buf);
-        let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
-        if matches!(
-            class.as_str(),
-            "Progman"
-                | "WorkerW"
-                | "Shell_TrayWnd"
-                | "Shell_SecondaryTrayWnd"
-                | "MultitaskingViewFrame"
-                | "XamlExplorerHostIslandWindow"
-        ) {
+        if is_shell_class(&window_class(hwnd)) {
             return false;
         }
         if IsIconic(hwnd).as_bool() || !IsWindowVisible(hwnd).as_bool() {
@@ -1218,32 +1301,24 @@ pub fn is_fullscreen_on(dock: isize) -> bool {
             // Intentionally ignore QUNS_BUSY — Windows uses it for many
             // non-fullscreen "quiet" moments and it caused false Booki blackouts.
             if (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE)
-                && on_dock_screen(GetForegroundWindow())
+                && on_dock_screen(foreground_app())
             {
                 return true;
             }
         }
         // 2) Fallback: the foreground window covers the WHOLE monitor (borderless
         // fullscreen video like YouTube/VLC). Ignore the desktop and the shell.
-        let hwnd = GetForegroundWindow();
+        let hwnd = foreground_app();
         if hwnd.0.is_null() {
             return false;
         }
-        let mut buf = [0u16; 64];
-        let n = GetClassNameW(hwnd, &mut buf);
-        let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
-        if class == "Progman"
-            || class == "WorkerW"
-            || class == "Shell_TrayWnd"
-            || class == "Shell_SecondaryTrayWnd"
-            // Alt-Tab / Task View / Snap-layout overlays: borderless, cover the
-            // whole monitor, and briefly become the foreground window while the
-            // user is just switching between apps — not an actual fullscreen
-            // game or movie. Without this, moving between windows could flash
-            // the "Booki hid itself" blackout+toast on every switch.
-            || class == "MultitaskingViewFrame"
-            || class == "XamlExplorerHostIslandWindow"
-        {
+        // The dock covers its work area while the bar is being dragged.
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == std::process::id() {
+            return false;
+        }
+        if is_shell_class(&window_class(hwnd)) {
             return false;
         }
         if !on_dock_screen(hwnd) {
@@ -1323,7 +1398,7 @@ pub fn focus_window(hwnd: isize) -> bool {
     let handle = HWND(hwnd as *mut c_void);
     unsafe {
         if IsIconic(handle).as_bool() {
-            let _ = ShowWindow(handle, SW_RESTORE);
+            let _ = ShowWindowAsync(handle, SW_RESTORE);
         }
         SetForegroundWindow(handle).as_bool()
     }
@@ -1341,7 +1416,7 @@ pub fn toggle_window(hwnd: isize) -> bool {
         let owner = GetAncestor(HWND(front as *mut c_void), GA_ROOTOWNER);
         let in_front = front != 0 && (front == hwnd || owner.0 as isize == hwnd);
         if in_front && IsWindowVisible(handle).as_bool() && !IsIconic(handle).as_bool() {
-            let _ = ShowWindow(handle, SW_MINIMIZE);
+            let _ = ShowWindowAsync(handle, SW_MINIMIZE);
             super::system_events::LAST_FOREGROUND.store(0, Ordering::Relaxed);
             return true;
         }
@@ -2432,14 +2507,20 @@ pub fn app_volume_set(id: &str, percent: u32, muted: bool) -> Result<(), String>
 
 /// True when the cursor is pressed against the given screen edge, within the
 /// middle 70% of that edge (the corners stay free — they're hot spots for
-/// window buttons and the Start corner). Used to reveal a hidden dock.
-pub fn cursor_at_edge(edge: &str) -> bool {
+/// window buttons and the Start corner). Used to reveal a hidden dock. Only the
+/// edge of the monitor `window` is on counts (0 = any).
+pub fn cursor_at_edge(edge: &str, window: isize) -> bool {
     unsafe {
         let mut p = POINT::default();
         if windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p).is_err() {
             return false;
         }
         let hmon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        if window != 0
+            && MonitorFromWindow(HWND(window as *mut c_void), MONITOR_DEFAULTTONEAREST) != hmon
+        {
+            return false;
+        }
         let mut mi = MONITORINFO {
             cbSize: std::mem::size_of::<MONITORINFO>() as u32,
             ..Default::default()

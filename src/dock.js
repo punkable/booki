@@ -158,6 +158,12 @@ async function boot() {
     onOcclusion(onOcclusionSignal);
     onDesktop(onDesktopSignal);
     onFullscreen(onFullscreenSignal);
+    // Those events only carry changes: ask for whatever settled before now.
+    if (isTauri) dockApi.sceneSnapshot().then((scene) => {
+      if (scene?.occluded) onOcclusionSignal(true);
+      if (scene?.desktop) onDesktopSignal(true);
+      if (scene?.fullscreen) onFullscreenSignal(true);
+    }).catch(() => {});
     // Tray / global hotkey: tuck or summon through the same hide/reveal path
     // the notch uses so JS hiddenState stays in sync with the native windows.
     onToggleDock(() => {
@@ -347,6 +353,8 @@ window.addEventListener("pointercancel", cancelDrag);
 dockEl.addEventListener("keydown", (e) => {
   const tile = closestSel(e.target, ".tile");
   if (!tile || !tile.dataset.id) return;
+  // The playback buttons inside a tile keep their own Enter and Space.
+  if (closestSel(e.target, ".w-ctl")) return;
   const item = findPinnedById(tile.dataset.id);
   if (!item || item.kind === "separator") return;
 

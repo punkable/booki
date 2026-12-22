@@ -580,6 +580,8 @@ export const dock = {
     invoke("sync_context_menu", { enabled, labelPin, labelGroup }),
   hideDock: (edge) => invoke("hide_dock", { edge }),
   revealDock: () => invoke("reveal_dock"),
+  /** Asked for by name: the dock comes out and stays until it is used. */
+  summonDock: () => invoke("notch_reveal"),
   /** Booki's opt-in Claude Code status line and agent hooks:
    *  { statusline, agents: [{ id, available, hooks }] }. */
   agentBridgeStatus: () => invoke("agent_bridge_status"),
@@ -693,6 +695,8 @@ export const dock = {
   frequentApps: (limit = 12) => invoke("frequent_apps", { limit }),
   /** Tell the backend which language the pages resolved, for the tray menu and the Settings title. */
   syncNativeLanguage: (language) => invoke("sync_native_language", { language }),
+  /** { desktop, occluded, fullscreen } as last settled; the events only carry changes. */
+  sceneSnapshot: () => invoke("scene_snapshot"),
   /** { displayOn, energySaver } as Windows last reported them. */
   powerStatus: () => invoke("power_status"),
   /** Window handles flashing for attention on the taskbar. */
@@ -728,11 +732,6 @@ export async function onDesktop(cb) {
 export async function onOcclusion(cb) {
   if (!(T && T.event && T.event.listen)) return () => {};
   return T.event.listen("booki://occlusion", (e) => cb(!!e.payload));
-}
-
-/** The notch's settled pill: `{ active, width, height, attached }` in CSS px. */
-export async function emitNotchShape(shape) {
-  if (T && T.event && T.event.emit) await T.event.emit("booki://notch-shape", shape);
 }
 
 /** Right-click on the notch: it brings the dock back and asks it to open
@@ -794,10 +793,10 @@ export async function onFullscreen(cb) {
   return T.event.listen("booki://fullscreen", (e) => cb(!!e.payload));
 }
 
-/** An app owns the screen (maximized or fullscreen): the smart notch steps aside. */
-export async function onScreenBusy(cb) {
+/** What the foreground app takes of the notch's monitor: "free", "maximized" or "fullscreen". */
+export async function onScreen(cb) {
   if (!(T && T.event && T.event.listen)) return () => {};
-  return T.event.listen("booki://screen-busy", (e) => cb(!!e.payload));
+  return T.event.listen("booki://screen", (e) => cb(e.payload || "free"));
 }
 
 /** The pointer came near the notch (or left), even while it is out of sight. */

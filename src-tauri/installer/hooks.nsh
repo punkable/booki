@@ -6,6 +6,11 @@
 !macro NSIS_HOOK_PREUNINSTALL
   ${If} $UpdateMode = 1
     StrCpy $DeleteAppDataCheckboxState 0
+  ${Else}
+    ; Coding agents the user connected keep a command that points at Booki:
+    ; let Booki take its own entries out while its program is still here.
+    nsExec::Exec '"$INSTDIR\${MAINBINARYNAME}.exe" --agent-cleanup'
+    Pop $0
   ${EndIf}
 !macroend
 

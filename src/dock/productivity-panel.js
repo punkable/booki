@@ -64,6 +64,12 @@ export function buildProductivityPanel(item, { save, weatherSearch, weatherForec
   function draw() {
     if (disposed) return;
     clearInterval(timer);
+    // Every save repaints this panel: a task being typed and the control in
+    // use must outlive it.
+    const typing = body.querySelector(".focus-new-task");
+    const draft = typing && !typing.dataset.sent ? typing.value : "";
+    const controls = () => [...body.querySelectorAll("button, input, select, textarea")];
+    const at = controls().indexOf(document.activeElement);
     body.replaceChildren();
     const st = item.style || {};
     for (const name of SECTIONS[item.widget] || []) {
@@ -71,6 +77,9 @@ export function buildProductivityPanel(item, { save, weatherSearch, weatherForec
       body.appendChild(section);
       DRAW[name](section, st);
     }
+    const next = body.querySelector(".focus-new-task");
+    if (next && draft) next.value = draft;
+    if (at >= 0) controls()[at]?.focus({ preventScroll: true });
   }
   const DRAW = {
     clock(body, st) {
@@ -160,7 +169,7 @@ if (panel.querySelector("input:focus")) panel.addEventListener("focusout", () =>
       form.addEventListener("submit", (event) => {
         event.preventDefault(); const value = input.value.trim();
         if (!value || input.disabled || list.length >= 100) return;
-        input.disabled = true; add.disabled = true;
+        input.disabled = true; add.disabled = true; input.dataset.sent = "true";
         update((current) => ({ tasks: [...(current.tasks || []), { id: crypto.randomUUID(), text: value, done: false }] })).finally(() => {
           input.disabled = false; add.disabled = false;
           if (panel.isConnected) panel.querySelector(".focus-new-task")?.focus();

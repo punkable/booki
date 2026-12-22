@@ -125,10 +125,19 @@ export async function toggleClipboardStack(tileEl, widgetId = tileEl?.dataset.id
 async function renderClipboardList(grid, foot) {
   const seq = ++clipRenderSeq;
   let items = [];
+  let failed = false;
   try {
     items = await dockApi.clipboardHistory(200);
-  } catch (_) {}
+  } catch (_) { failed = true; }
   if (seq !== clipRenderSeq || !S.stackOpen) return;
+  if (failed) {
+    // Not the same as an empty history.
+    grid.textContent = ""; foot.textContent = "";
+    const note = document.createElement("p"); note.className = "stack-empty"; note.setAttribute("role", "alert");
+    note.textContent = t("overhaul.failed");
+    grid.append(note);
+    return;
+  }
   const rawCount = items.length;
   const q = clipStackQuery.trim().toLowerCase();
   if (q) {

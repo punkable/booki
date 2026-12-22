@@ -31,9 +31,20 @@ pub fn plugin_cancel_download(id: String) -> bool {
     false
 }
 
-fn capture(program: &Path, args: &[&str], seconds: u64) -> Result<String, String> {
+/// Run a tool with a time limit. For callers that only want its output.
+pub(crate) fn capture(program: &Path, args: &[&str], seconds: u64) -> Result<String, String> {
     capture_lines(program, args, seconds, None)
 }
+
+/// A tool's exit code, appended to an error so callers can tell failures
+/// apart without reading a message that changes with Windows' language.
+fn failed_with(error: &str, code: u32) -> bool {
+    error.ends_with(&format!("[exit 0x{code:08X}]"))
+}
+/// winget: nothing installed matches, so there is nothing to update.
+const WINGET_NO_PACKAGES: u32 = 0x8A15_0014;
+/// winget: it lists the update but can't apply it.
+const WINGET_NOT_APPLICABLE: u32 = 0x8A15_002B;
 
 /// Like `capture`, and hands each stdout line to `on_line` as it arrives.
 type LineSink = Box<dyn FnMut(&str) + Send>;
@@ -133,13 +144,17 @@ fn capture_cancellable(
     if status.success() {
         Ok(output)
     } else {
-        Err(if !error.trim().is_empty() {
+        let message = if !error.trim().is_empty() {
             error
         } else if !output.trim().is_empty() {
             // Some tools (winget) explain a non-zero exit on stdout.
             output
         } else {
-            format!("tool exited with {status}")
+            "the tool failed".into()
+        };
+        Err(match status.code() {
+            Some(code) => format!("{} [exit 0x{:08X}]", message.trim_end(), code as u32),
+            None => message,
         })
     }
 }
@@ -289,7 +304,7 @@ pub async fn app_updates() -> Result<Vec<AppUpdate>, String> {
             120,
         )
         .or_else(|e| {
-            if e.contains("No installed package") {
+            if failed_with(&e, WINGET_NO_PACKAGES) {
                 Ok(String::new())
             } else {
                 Err(e)
@@ -325,8 +340,7 @@ pub async fn app_update(id: Option<String>) -> Result<(), String> {
         let mut args = winget_args(&target);
         args.extend(["--silent", "--accept-package-agreements"]);
         capture(&winget()?, &args, 3600).map(|_| ()).map_err(|e| {
-            // 0x8A15002B: winget lists the update but can't apply it.
-            if e.contains("8A15002B") || e.to_ascii_lowercase().contains("no applicable") {
+            if failed_with(&e, WINGET_NOT_APPLICABLE) {
                 "not-applicable".to_string()
             } else {
                 e

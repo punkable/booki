@@ -8,7 +8,7 @@
    so we report the pill (or toast) rect to the backend; a watcher toggles
    ignore_cursor_events — same contract as the dock stage. */
 
-import { config as configApi, dock as dockApi, emitNoticeAction, emitNotchMenu, emitNotchShape, invoke, onAgentActivity, onConfigChanged, onFileDrop, onNotchNear, onNotchToast, onNotchToastOut, onScreenBusy } from "./api.js";
+import { config as configApi, dock as dockApi, emitNoticeAction, emitNotchMenu, invoke, onAgentActivity, onConfigChanged, onFileDrop, onNotchNear, onNotchToast, onNotchToastOut, onScreen } from "./api.js";
 import { singleFlight } from "./dock/async-cache.js";
 import { icon } from "./icons.js";
 import { imageSrc } from "./image-src.js";
@@ -19,7 +19,8 @@ import { applyTheme } from "./theme.js";
 import { paintedLook } from "./system-look.js";
 import { t, setLang, ensureLang, curLang } from "./i18n.js";
 
-import { resolveNotchMode } from "./notch-mode.js";
+import { overMaximized, resolveNotchMode } from "./notch-mode.js";
+import { edgeSpot, nearestEdge } from "./notch-drag.js";
 import { availW, availH, rectFromElement, hitSignature } from "./dock/geometry.js";
 import { reduceMotion } from "./dock/motion.js";
 import { clockParts, MEDIA_SVG } from "./dock/widget-view.js";
@@ -129,34 +130,10 @@ function reportNotchHitRects() {
     const pillRect = rectFromElement(pill, 1);
     if (pillRect) rects.push(pillRect);
   }
-  shareShape();
   const sig = hitSignature(rects, all);
   if (sig === lastHitSig) return;
   lastHitSig = sig;
   invoke("set_notch_hit_rects", { rects, all }).catch(() => {});
-}
-
-// Tell the dock what the pill looks like once it settles. While it shows a
-// live activity or the card, the dock opens by stretching that capsule into
-// the bar instead of rising from the edge (dock/autohide.js).
-let lastShapeSig = "";
-function shareShape() {
-  if (pill.getAnimations().some((animation) => animation.playState === "running")) return;
-  const body = document.body.classList;
-  const shape = {
-    active: !body.contains("away") && !body.contains("toast") && (body.contains("live") || body.contains("card")),
-    width: pill.offsetWidth,
-    height: pill.offsetHeight,
-    // Screen x of the capsule's centre (CSS px), so the dock can grow out of
-    // the notch where it actually sits, also when it lives off-centre.
-    cx: Math.round(window.screenX + pill.offsetLeft + pill.offsetWidth / 2),
-    cy: Math.round(window.screenY + pill.offsetTop + pill.offsetHeight / 2),
-    attached: body.contains("peek"),
-  };
-  const sig = JSON.stringify(shape);
-  if (sig === lastShapeSig) return;
-  lastShapeSig = sig;
-  emitNotchShape(shape).catch(() => {});
 }
 
 let hitRaf = 0;
@@ -251,12 +228,14 @@ document.addEventListener("visibilitychange", () => {
 
 // ─── Presence: out of the way while you work ──────────────────────────────
 // "always" keeps the tab on screen whenever the dock is tucked away. "auto"
-// (the default) lets it step aside while an app is maximized or fullscreen,
-// "edge" keeps it out of sight everywhere. Either way it comes back when the
-// pointer nears the edge, while its card is open or dragged, and for a few
-// seconds when something new happens (the next song, a timer ending).
+// (the default) steps aside for a fullscreen app and dims over a maximized
+// one: a maximized browser is where people spend the day, so the notch must
+// not vanish there (#145). "edge" keeps it out of sight everywhere. Either way
+// it comes back when the pointer nears the edge, while its card is open or
+// dragged, and for a few seconds when something new happens (the next song, a
+// timer ending).
 let presenceMode = "auto";
-let screenBusy = false;
+let screen = "free"; // "free", "maximized" or "fullscreen", for the notch's monitor
 let scene = "desk";
 let codeForeground = false;
 let videoForeground = false;
@@ -268,6 +247,13 @@ let nudgeTimer = null;
 const NEAR_LINGER_MS = 900;
 const NUDGE_MS = 4000;
 
+/** The app in front gets the whole edge, as Settings > Dock > Notch says. */
+function yieldsScreen() {
+  if (presenceMode === "always" || place === "creative" || screen === "free") return false;
+  const over = overMaximized(liveOn);
+  return screen === "fullscreen" ? over !== "full" : over === "hide";
+}
+
 function wantsAway(now = Date.now()) {
   // The pointer at the edge, an open card, or a drag means they want Booki.
   if (document.body.classList.contains("toast") || pointerNear || cardOpen || drag || draggingNotch) return false;
@@ -276,7 +262,14 @@ function wantsAway(now = Date.now()) {
   // A creative app keeps the notch even when its window is maximized.
   if (place === "creative") return false;
   if (document.body.classList.contains("toast") || now < nudgeUntil) return false;
-  return presenceMode === "edge" || (screenBusy && liveOn.hideMaximized !== false);
+  return presenceMode === "edge" || yieldsScreen();
+}
+
+/** Still there over a maximized window, only quieter. */
+function wantsSlim(now = Date.now()) {
+  if (presenceMode !== "auto" || screen !== "maximized" || place === "creative") return false;
+  if (overMaximized(liveOn) !== "dim" || pointerNear || cardOpen || drag || draggingNotch) return false;
+  return !document.body.classList.contains("toast") && now >= nudgeUntil;
 }
 
 function paintPresence() {
@@ -285,6 +278,7 @@ function paintPresence() {
   const changed = document.body.classList.contains("away") !== away
     || document.body.classList.contains("preparing") !== preparing;
   document.body.classList.toggle("away", away);
+  document.body.classList.toggle("slim", !away && wantsSlim());
   document.body.classList.toggle("preparing", preparing);
   if (changed) scheduleHitReport();
 }
@@ -340,10 +334,13 @@ function nudgePresence(ms = NUDGE_MS) {
   paintPresence();
 }
 
-onScreenBusy((value) => {
-  screenBusy = value;
-  paintScene();
-});
+function setScreen(value) {
+  if (value === screen) return;
+  screen = value;
+  paintActivity();
+  paintPresence();
+}
+onScreen(setScreen);
 onNotchNear((value) => {
   clearTimeout(nearLinger);
   if (value) {
@@ -359,7 +356,7 @@ onNotchNear((value) => {
 });
 
 // Each time the notch is shown, ask where things stand so it starts out of
-// the way over a maximized app instead of flashing in and then leaving.
+// the way instead of flashing in and then leaving.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") {
     clearTimeout(nearLinger);
@@ -367,10 +364,7 @@ document.addEventListener("visibilitychange", () => {
     return;
   }
   if (presenceMode === "always" || !inTauri) return;
-  invoke("notch_screen_busy").then((value) => {
-    screenBusy = !!value;
-    paintPresence();
-  }).catch(() => {});
+  invoke("notch_screen").then((value) => setScreen(value || "free")).catch(() => {});
 });
 
 // ─── Live activity + hover card ───────────────────────────────────────────
@@ -405,7 +399,7 @@ let musicWhilePlaying = false; // Settings: music stays in the notch while it pl
 let mediaKey = "";
 let mediaSeenAt = 0;
 const PAUSED_MEDIA_MS = 60000;
-const hasRecentMedia = () => !!(media && (media.title || media.artist) && (media.playing || Date.now() - mediaSeenAt < PAUSED_MEDIA_MS));
+const hasRecentMedia = () => !!(liveOn.media && media && (media.title || media.artist) && (media.playing || Date.now() - mediaSeenAt < PAUSED_MEDIA_MS));
 const MEDIA_PEEK_MS = 5000;
 let mediaTimer = null;
 let cardTimer = null;
@@ -485,7 +479,9 @@ function nextAgentDone(now) {
 /** The notch itself cannot show it (vertical edge, hover trigger): fall
  *  back to the notice chip, which also covers the tab stepping aside. */
 function agentNotice(state, provider) {
-  if (videoForeground || scene === "game" || (screenBusy && scene !== "code" && scene !== "creative")) return;
+  if (videoForeground || scene === "game") return;
+  // "Finished" can wait until the screen is free; a question cannot.
+  if (state === "done" && yieldsScreen() && scene !== "code") return;
   if (canLive) nudgePresence();
   else invoke("notch_notice", { title: agentLabel(state, provider), detail: "" }).catch(() => {});
 }
@@ -527,10 +523,10 @@ function currentActivity(now = Date.now()) {
   // Over a video or a game the notch stays a dot. The dock still opens from
   // that dot, on hover or on click, whichever is already chosen.
   if ((videoForeground || scene === "game") && !cardOpen) return null;
-  // Over a maximized app only what needs you now gets through: an agent
+  // Where the notch hides, only what needs you now gets through: an agent
   // waiting or done, a focus block ending, a battery running out, the
   // charger, or the volume you just changed. Music and progress wait.
-  if (screenBusy && scene !== "code" && scene !== "creative") {
+  if (yieldsScreen() && scene !== "code") {
     const urgent = idleActivity(now);
     return urgent && BUSY_KINDS.has(urgent.kind) && !(urgent.kind === "battery" && urgent.level > 10) ? urgent : null;
   }
@@ -625,7 +621,7 @@ function paintActivity() {
   // repaints once when it runs out.
   clearInterval(activityTick);
   clearTimeout(activityExpiry);
-  activityTick = kind === "timer" ? setInterval(() => { paintActivity(); if (cardOpen) paintCard(); }, 1000)
+  activityTick = kind === "timer" ? setInterval(() => { if (document.hidden) return; paintActivity(); if (cardOpen) paintCard(); }, 1000)
     // An agent's card shows how long it has been at it; refresh that slowly.
     : kind.startsWith("agent") ? setInterval(() => { if (cardOpen) paintCard(); }, 30000) : null;
   activityExpiry = activity?.until ? setTimeout(paintActivity, Math.max(50, activity.until - Date.now() + 20)) : null;
@@ -637,10 +633,11 @@ const pollBattery = singleFlight(async () => {
   if (!canLive || !inTauri) return;
   const before = battery;
   try {
-    const stats = await invoke("system_stats");
-    battery = stats && stats.battery >= 0 ? { level: Math.round(stats.battery), charging: !!stats.charging } : null;
+    const [level, charging] = await invoke("battery_status");
+    battery = level >= 0 ? { level, charging: !!charging } : null;
   } catch (_) {
-    battery = null;
+    batteryTimer = setTimeout(pollBattery, 60000);
+    return;
   }
   // Plugging the charger in gets a short confirmation, like a phone's.
   if (before && !before.charging && battery?.charging) chargeFlash = { level: battery.level, until: Date.now() + CHARGE_FLASH_MS };
@@ -664,7 +661,7 @@ let lastTrack = "";
 function paintMedia() {
   // A new song is worth a glance even when the tab is out of the way.
   const track = media?.playing ? `${media.title || ""}\u0000${media.artist || ""}` : "";
-  if (track && lastTrack && track !== lastTrack && !screenBusy && !videoForeground) nudgePresence();
+  if (track && lastTrack && track !== lastTrack && !yieldsScreen() && !videoForeground) nudgePresence();
   if (track) lastTrack = track;
   const art = imageSrc((media && media.thumb) || "");
   for (const img of [lArt, cArt]) {
@@ -916,6 +913,8 @@ cPlay.addEventListener("click", async (e) => {
 });
 
 pill.addEventListener("keydown", (e) => {
+  // Play/pause inside the card keeps its own Enter and Space.
+  if (e.target !== pill) return;
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
     invoke("notch_reveal").catch(() => {});
@@ -1027,28 +1026,17 @@ pill.addEventListener("pointerup", (e) => {
     return;
   }
   // Dropped → snap the dock to the nearest screen edge.
-  const sw = availW(inTauri);
-  const sh = availH(inTauri);
-  const dist = { left: e.screenX, right: sw - e.screenX, top: e.screenY, bottom: sh - e.screenY };
-  let edge = "bottom";
-  let best = Infinity;
-  for (const [k, v] of Object.entries(dist)) {
-    if (v < best) {
-      best = v;
-      edge = k;
-    }
-  }
+  const area = {
+    x: window.screen.availLeft || 0,
+    y: window.screen.availTop || 0,
+    w: availW(inTauri),
+    h: availH(inTauri),
+  };
+  const edge = nearestEdge({ x: e.screenX, y: e.screenY }, area);
   // Animate the notch gliding to the chosen edge (a natural travel), then let the
   // backend place + resize it authoritatively for that edge.
-  const W = d.w;
-  const H = d.h;
-  const m = 3;
-  const target =
-    edge === "top" ? { x: (sw - W) / 2, y: m }
-    : edge === "left" ? { x: m, y: (sh - H) / 2 }
-    : edge === "right" ? { x: sw - W - m, y: (sh - H) / 2 }
-    : { x: (sw - W) / 2, y: sh - H - m };
-  const from = { x: e.screenX - W / 2, y: e.screenY - H / 2 };
+  const target = edgeSpot(edge, area, d);
+  const from = { x: e.screenX - d.w / 2, y: e.screenY - d.h / 2 };
   tweenNotch(from, target, 260, () => invoke("set_dock_edge", { edge }));
 });
 

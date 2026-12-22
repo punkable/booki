@@ -316,23 +316,18 @@ pub(crate) fn notch_reveal_for_menu(app: AppHandle) -> bool {
     true
 }
 
-/// Is an app owning the screen right now (maximized or fullscreen)? Asked by
-/// the notch each time it is shown, so it can start out of the way instead of
-/// waiting for the next change event from the watcher.
+/// What owns the notch's screen right now. Asked by the notch each time it is
+/// shown, so it starts dimmed or away instead of waiting for the next change.
 #[tauri::command]
-pub(crate) fn notch_screen_busy(app: AppHandle) -> bool {
+pub(crate) fn notch_screen(window: WebviewWindow) -> crate::watch::screen::Screen {
     #[cfg(windows)]
-    let notch = app
-        .get_webview_window("notch")
-        .and_then(|n| n.hwnd().ok())
-        .map(|h| h.0 as isize)
-        .unwrap_or(0);
+    let notch = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
     #[cfg(not(windows))]
     let notch = {
-        let _ = &app;
+        let _ = window;
         0
     };
-    win::foreground_maximized_on(notch) || win::is_fullscreen_on(notch)
+    crate::watch::screen::Screen::on(notch)
 }
 
 /// Interactive regions of the notch window (window-relative CSS px). Same

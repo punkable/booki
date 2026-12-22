@@ -194,6 +194,7 @@ function bridgeSource(cfg, { stats = {} } = {}) {
             case "get_config": return Promise.resolve(structuredClone(storedConfig));
             case "save_config": storedConfig = structuredClone(args.patch ? { ...storedConfig, ...args.patch } : args.config); return Promise.resolve(structuredClone(storedConfig));
             case "system_stats": return Promise.resolve(${JSON.stringify(sys)});
+            case "battery_status": return Promise.resolve([${JSON.stringify(sys.battery)}, ${JSON.stringify(!!sys.charging)}]);
             case "volume_info": return Promise.resolve([40, false]);
             case "media_info": return Promise.resolve(null);
             case "clipboard_summary": return Promise.resolve({ count: 2, preview: "copied text" });

@@ -153,6 +153,7 @@ function AgentBridge() {
 
 export function ClipboardPolicy({ cfg, set }) {
   const [storageFailed, setStorageFailed] = useState(false);
+  const [armed, setArmed] = useState(false), [clearFailed, setClearFailed] = useState(false);
   useEffect(() => {
     let active = true;
     const refresh = () => dockApi.clipboardStorageFailed().then((failed) => { if (active) setStorageFailed(!!failed); }).catch(() => {});
@@ -171,7 +172,13 @@ export function ClipboardPolicy({ cfg, set }) {
     <Row label={t("clip.limit")} hint={t("clip.limitHint")} stack>
       <Slider value={cfg.clipboardHistoryLimit ?? 60} min={10} max={200} step={10} fmt={(v) => t("clip.items").replace("{n}", v)} onChange={(v) => set({ clipboardHistoryLimit: v })} />
     </Row>
-    <Row label={t("clip.clear")}><button type="button" className="button" onClick={() => dockApi.clipboardClear()}>{t("clip.clear")}</button></Row>
+    <Row label={t("clip.clear")} hint={clearFailed ? t("overhaul.failed") : t("clip.clearHint")}>
+      <button type="button" className={"button" + (armed ? " button-danger" : "")} onBlur={() => setArmed(false)} onClick={async () => {
+        if (!armed) { setArmed(true); setClearFailed(false); return; }
+        setArmed(false);
+        try { await dockApi.clipboardClear(); } catch (_) { setClearFailed(true); }
+      }}>{t(armed ? "clip.clearConfirm" : "clip.clear")}</button>
+    </Row>
   </>;
 }
 

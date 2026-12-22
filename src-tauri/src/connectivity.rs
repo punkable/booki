@@ -86,14 +86,8 @@ pub(crate) fn parse_networks(text: &str) -> Vec<WifiNetwork> {
 
 #[cfg(windows)]
 fn netsh(args: &[&str]) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    let out = std::process::Command::new("netsh")
-        .args(args)
-        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-        .output()
-        .ok()?;
     // netsh writes in the console code page; a lossy read keeps ASCII labels.
-    Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    crate::plugin_tools::capture(std::path::Path::new("netsh"), args, 10).ok()
 }
 
 #[tauri::command]

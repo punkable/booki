@@ -16,13 +16,15 @@ let autoTimer = null;
 let latestConfig = null;
 // Windows preferences, the accent or the wallpaper changed: repaint with
 // the colours they now give.
-onLookChange(() => {
+onLookChange(repaint);
+
+function repaint() {
   if (!latestConfig) return;
   applyTheme(latestConfig);
   const look = paintedLook(latestConfig);
   if (document.body.classList.contains("settings-body")) applySurfaceVars(look);
   else applyMaterial(look);
-});
+}
 
 export function applyTheme(cfg) {
   latestConfig = cfg;
@@ -47,7 +49,8 @@ export function applyTheme(cfg) {
   // While in auto mode, re-check every few minutes so day/night flips live.
   clearInterval(autoTimer);
   if (look.theme === "auto") {
-    autoTimer = setInterval(() => applyTheme(cfg), 5 * 60 * 1000);
+    // The fill and its ink change with it, not only the page's colours.
+    autoTimer = setInterval(() => { if (resolveTheme("auto") !== root.dataset.theme) repaint(); }, 5 * 60 * 1000);
   }
 }
 

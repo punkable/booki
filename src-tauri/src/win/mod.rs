@@ -41,9 +41,9 @@ mod windows_impl;
 #[cfg(windows)]
 pub use windows_impl::{
     agent_windows, app_icon_data_uri, app_identity, assoc_executable, bluetooth_radio,
-    clipboard_get_text, close_window, cursor_at_edge, cursor_distance, cursor_in_rects,
-    cursor_near_window, desktop_foreground, empty_trash, file_thumbnail, focus_window,
-    foreground_exe, foreground_is_capture, foreground_is_code, foreground_is_video,
+    clipboard_get_text, clipboard_sequence, close_window, cursor_at_edge, cursor_distance,
+    cursor_in_rects, cursor_near_window, desktop_foreground, empty_trash, file_thumbnail,
+    focus_window, foreground_exe, foreground_is_capture, foreground_is_code, foreground_is_video,
     foreground_maximized_on, foreground_occludes, foreground_place, get_autostart,
     is_fullscreen_on, known_folders, list_windows, media_next, media_now_playing, media_prev,
     media_toggle, move_paths, move_window, packaged_apps, protect_data, quiet_update_supported,

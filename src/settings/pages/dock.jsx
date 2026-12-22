@@ -4,7 +4,7 @@ import { DOCK_PRESETS } from "../../dock/presets.js";
 import React, { useEffect, useState } from "react";
 import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
-import { resolveNotchMode } from "../../notch-mode.js";
+import { overMaximized, resolveNotchMode } from "../../notch-mode.js";
 import { resolveSurfaceStyle, translucent } from "../../surface.js";
 import { colorSource, surfaceColor } from "../../system-look.js";
 import { DockPreview } from "../dock-preview.jsx";
@@ -81,14 +81,19 @@ export function DockPage({ cfg, set }) {
       </Row>
       <Toggle label={t("be.notchPresence")} hint={t("be.notchPresenceHint")} checked={cfg.notchVisibility !== "always"}
         onChange={(v) => set({ notchVisibility: v ? "auto" : "always" })} />
-      {cfg.notchVisibility !== "always" && ["hideVideo", "hideMaximized", "predict"].map((key) =>
+      {cfg.notchVisibility !== "always" && <Row label={t("presence.maximized")} hint={t(`presence.maximized.${overMaximized(cfg.notchLive)}`)}>
+        <SegmentedControl value={overMaximized(cfg.notchLive)}
+          options={["dim", "full", "hide"].map((value) => ({ value, label: t(`presence.maximized.${value}Short`) }))}
+          onChange={(v) => set({ notchLive: { ...cfg.notchLive, overMaximized: v } })} />
+      </Row>}
+      {cfg.notchVisibility !== "always" && ["hideVideo", "predict"].map((key) =>
         <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
           onChange={(v) => set({ notchLive: { ...cfg.notchLive, [key]: v } })} />)}
     </SettingsSection>}
 
     <SettingsSection icon="shield" title={t("beh.exceptions")}>
       <Toggle label={t("be.hideInFullscreen")} hint={t("be.hideInFullscreenHint")} checked={cfg.hideInFullscreen !== false} onChange={(v) => set({ hideInFullscreen: v })} />
-      {cfg.hideInFullscreen !== false && ["criticalPower", "urgentAgents"].map(key =>
+      {cfg.hideInFullscreen !== false && ["criticalPower", ...(cfg.notchAgents !== false ? ["urgentAgents"] : [])].map(key =>
         <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
           onChange={value => set({ notchLive: { ...cfg.notchLive, [key]: value } })} />)}
       <AppExceptions apps={cfg.hideForApps || []} onChange={(list) => set({ hideForApps: list })} />

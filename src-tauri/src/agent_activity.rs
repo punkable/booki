@@ -339,6 +339,14 @@ impl Machine {
         }
     }
 
+    /// The log itself says the turn is over, in something written after `at`.
+    /// Never from silence, and never for tools whose files are not read.
+    fn ended_after(&self, at: i64) -> bool {
+        !self.provider.size_only()
+            && matches!(self.phase, Phase::Idle | Phase::Done | Phase::Error)
+            && self.last_write > at
+    }
+
     /// Where the tool stands at `now`.
     pub fn state(&self, now: i64) -> State {
         let quiet = now - self.last_write;
@@ -684,9 +692,12 @@ impl Watch {
     /// The new state when it changed, to be announced.
     fn change(&mut self, now: i64) -> Option<Activity> {
         let mut state = self.machine.state(now);
-        // The agent's own hooks, when installed, say exactly what it is doing.
-        if let Some(hooked) = crate::agent_bridge::hook_state(self.provider.id(), now) {
-            state = match hooked {
+        // The agent's own hooks, when installed, say exactly what it is doing,
+        // except that a turn was interrupted: only its log tells.
+        let hooked = crate::agent_bridge::hook_state(self.provider.id(), now)
+            .filter(|h| !self.machine.ended_after(h.at * 1000));
+        if let Some(hooked) = hooked {
+            state = match hooked.state {
                 "working" => State::Working,
                 "waiting" => State::Waiting,
                 "done" => State::Done,
@@ -1054,6 +1065,19 @@ pub fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_interrupted_turn_outranks_an_older_hook() {
+        let mut m = Machine::new(Provider::Claude);
+        m.feed(br#"{"type":"user","message":{"content":"go"}}"#, 1_000);
+        assert!(!m.ended_after(500), "still working");
+        m.feed(
+            br#"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#,
+            9_000,
+        );
+        assert!(m.ended_after(5_000));
+        assert!(!m.ended_after(10_000), "a newer prompt speaks for itself");
+    }
 
     fn feed_all(m: &mut Machine, lines: &[&str], at: i64) {
         for l in lines {

@@ -12,7 +12,8 @@
 //!   permission" and "done" are exact instead of guessed from log silence.
 //!
 //! What is written: `%LOCALAPPDATA%\Booki\agents\limits.json` and
-//! `sessions.json`. Prompts, paths, tool input and transcripts on stdin are
+//! one small
+//! file per session under `sessions`. Prompts, paths, tool input and transcripts on stdin are
 //! never kept. Each agent's config file is backed up once before the first
 //! change and only Booki's own entries are added or removed.
 
@@ -22,8 +23,14 @@ use std::path::{Path, PathBuf};
 
 const STATUSLINE_ARG: &str = "--claude-statusline";
 const HOOK_ARG: &str = "--agent-hook";
+/// The uninstaller runs this so no agent keeps calling a program that is gone.
+const CLEANUP_ARG: &str = "--agent-cleanup";
 /// A recorded session counts for this long without a new event.
 const SESSION_TTL_SECS: i64 = 2 * 3600;
+/// Interrupting a turn or closing the terminal sends no event. After this long
+/// without one, "working" and "waiting" are no longer taken at their word.
+const WORKING_TTL_SECS: i64 = 10 * 60;
+const WAITING_TTL_SECS: i64 = 30 * 60;
 /// "Done" shows this long after the stop event, then the session is idle.
 const DONE_SECS: i64 = 10;
 
@@ -140,7 +147,7 @@ fn write_atomic(path: &Path, value: &Value) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension("booki-tmp");
+    let tmp = path.with_extension(format!("booki-tmp{}", std::process::id()));
     std::fs::write(&tmp, serde_json::to_vec_pretty(value).unwrap_or_default())?;
     std::fs::rename(&tmp, path)
 }
@@ -157,6 +164,10 @@ pub fn run_cli() -> bool {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == STATUSLINE_ARG) {
         statusline();
+        return true;
+    }
+    if args.iter().any(|a| a == CLEANUP_ARG) {
+        cleanup();
         return true;
     }
     if let Some(i) = args.iter().position(|a| a == HOOK_ARG) {
@@ -285,6 +296,31 @@ pub fn state_for_event(agent: Agent, event: &str, payload: &Value) -> Option<&'s
     }
 }
 
+/// A file name from a session id, which comes from outside: only letters,
+/// digits and dashes of it are used.
+fn session_file(agent: Agent, session: &str) -> String {
+    let id: String = session
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .take(80)
+        .collect();
+    format!("{}_{id}.json", agent.id())
+}
+
+fn forget_old_sessions(folder: &Path) {
+    let old = std::time::Duration::from_secs(SESSION_TTL_SECS as u64);
+    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let age = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok());
+        if age.is_some_and(|age| age > old) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 fn hook(agent: Agent) {
     let input = stdin_text();
     let Ok(doc) = serde_json::from_str::<Value>(&input) else {
@@ -302,23 +338,18 @@ fn hook(agent: Agent) {
         return;
     };
     let Some(dir) = dir() else { return };
-    let path = dir.join("sessions.json");
-    let now = now_secs();
-    let mut sessions = read_json(&path)
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
-    sessions
-        .retain(|_, v| now - v.get("at").and_then(Value::as_i64).unwrap_or(0) < SESSION_TTL_SECS);
-    let key = format!("{}:{session}", agent.id());
+    // One file per session: agents run hooks in parallel, and a shared file
+    // lost whichever event was written first.
+    let sessions = dir.join("sessions");
+    forget_old_sessions(&sessions);
+    let _ = std::fs::remove_file(dir.join("sessions.json")); // before 1.2.1
+    let path = sessions.join(session_file(agent, session));
     if state == "idle" {
-        sessions.remove(&key);
+        let _ = std::fs::remove_file(path);
     } else {
-        sessions.insert(
-            key,
-            json!({ "agent": agent.id(), "state": state, "at": now }),
-        );
+        let record = json!({ "agent": agent.id(), "state": state, "at": now_secs() });
+        let _ = write_atomic(&path, &record);
     }
-    let _ = write_atomic(&path, &Value::Object(sessions));
 }
 
 // ───────────────────────── Reading (inside Booki) ─────────────────────────
@@ -349,14 +380,36 @@ pub fn plan_windows(now: i64) -> Vec<crate::ai_usage::UsageWindow> {
     out
 }
 
-/// An agent's state from its hooks across sessions, when its hooks are
-/// installed: waiting beats working, a fresh stop shows as done.
-pub fn hook_state(agent_id: &str, now_ms: i64) -> Option<&'static str> {
+/// What an agent's own hooks last said, and when (Unix seconds).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HookState {
+    pub state: &'static str,
+    pub at: i64,
+}
+
+/// An agent's state from its hooks across sessions: waiting beats working, a
+/// fresh stop shows as done. None when they have nothing current to say (not
+/// installed, never run, or gone quiet), so its logs decide instead.
+pub fn hook_state(agent_id: &str, now_ms: i64) -> Option<HookState> {
     let agent = Agent::from_id(agent_id)?;
     if !installed_cached(agent) {
         return None;
     }
-    let now = now_ms / 1000;
+    let prefix = format!("{}_", agent.id());
+    let records = std::fs::read_dir(dir()?.join("sessions"))
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with(&prefix) && name.ends_with(".json")
+        })
+        .filter_map(|entry| read_json(&entry.path()))
+        .collect::<Vec<_>>();
+    strongest(&records, now_ms / 1000)
+}
+
+fn strongest(records: &[Value], now: i64) -> Option<HookState> {
     let rank = |s: &str| match s {
         "waiting" => 4,
         "error" => 3,
@@ -364,30 +417,23 @@ pub fn hook_state(agent_id: &str, now_ms: i64) -> Option<&'static str> {
         "done" => 1,
         _ => 0,
     };
-    let mut best: &'static str = "idle";
-    let Some(doc) = dir().and_then(|d| read_json(&d.join("sessions.json"))) else {
-        return Some(best);
-    };
-    for v in doc.as_object().into_iter().flat_map(|m| m.values()) {
-        if v.get("agent").and_then(Value::as_str) != Some(agent.id()) {
-            continue;
-        }
-        let at = v.get("at").and_then(Value::as_i64).unwrap_or(0);
-        if now - at >= SESSION_TTL_SECS {
-            continue;
-        }
-        let state = match v.get("state").and_then(Value::as_str).unwrap_or("") {
-            "waiting" => "waiting",
-            "working" => "working",
-            "done" if now - at < DONE_SECS => "done",
-            "error" if now - at < DONE_SECS => "error",
-            _ => "idle",
-        };
-        if rank(state) > rank(best) {
-            best = state;
-        }
-    }
-    Some(best)
+    records
+        .iter()
+        .filter_map(|v| {
+            let at = v.get("at").and_then(Value::as_i64)?;
+            let age = now - at;
+            let state = match v.get("state").and_then(Value::as_str)? {
+                "waiting" if age < WAITING_TTL_SECS => "waiting",
+                "working" if age < WORKING_TTL_SECS => "working",
+                "waiting" | "working" => return None,
+                "done" if age < DONE_SECS => "done",
+                "error" if age < DONE_SECS => "error",
+                _ if age < SESSION_TTL_SECS => "idle",
+                _ => return None,
+            };
+            Some(HookState { state, at })
+        })
+        .max_by_key(|h| (rank(h.state), h.at))
 }
 
 /// Per agent: 0 unknown, 1 installed, 2 not installed. Reset on every change.
@@ -678,9 +724,56 @@ pub fn set_hooks(agent_id: &str, on: bool) -> Result<BridgeStatus, String> {
     Ok(status())
 }
 
+/// Take Booki out of every agent's config, giving the user's own status line
+/// back. A file that never mentions Booki is not rewritten.
+fn cleanup() {
+    let mentions = |agent: Agent, arg: &str| {
+        agent
+            .config_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .is_some_and(|text| text.contains(arg))
+    };
+    if mentions(Agent::Claude, STATUSLINE_ARG) {
+        let _ = set_statusline(false);
+    }
+    for agent in AGENTS {
+        if mentions(agent, HOOK_ARG) {
+            let _ = set_hooks(agent.id(), false);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_quiet_agent_is_not_working_forever() {
+        let now = 100_000;
+        let rec =
+            |state: &str, age: i64| json!({ "agent": "claude", "state": state, "at": now - age });
+        let state = |records: &[Value]| strongest(records, now).map(|h| h.state);
+        assert_eq!(state(&[]), None, "nothing recorded: the logs decide");
+        assert_eq!(state(&[rec("working", 60)]), Some("working"));
+        // The terminal was closed mid-turn.
+        assert_eq!(state(&[rec("working", WORKING_TTL_SECS)]), None);
+        assert_eq!(state(&[rec("waiting", WORKING_TTL_SECS)]), Some("waiting"));
+        assert_eq!(state(&[rec("waiting", WAITING_TTL_SECS)]), None);
+        // A dead session does not hide a live one.
+        assert_eq!(
+            state(&[rec("waiting", WAITING_TTL_SECS), rec("working", 5)]),
+            Some("working")
+        );
+        assert_eq!(state(&[rec("done", 3), rec("working", 5)]), Some("working"));
+        assert_eq!(state(&[rec("done", 3)]), Some("done"));
+        assert_eq!(state(&[rec("done", 60)]), Some("idle"));
+    }
+
+    #[test]
+    fn session_files_never_leave_their_folder() {
+        assert_eq!(session_file(Agent::Claude, "ab-12"), "claude_ab-12.json");
+        assert_eq!(session_file(Agent::Codex, "../..\\x/y"), "codex_xy.json");
+    }
 
     #[test]
     fn status_line_keeps_only_the_plan_windows() {

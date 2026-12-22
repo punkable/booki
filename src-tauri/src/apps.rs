@@ -29,7 +29,10 @@ fn validate_launch_target(path: &str) -> Result<&str, String> {
     Ok(path)
 }
 
-/// Launch an app/file/shortcut by path with optional arguments.
+const ERROR_ELEVATION_REQUIRED: i32 = 740;
+
+/// Launch an app/file/shortcut by path with optional arguments. Can wait on a
+/// slow disk, an offline share or a permission prompt: keep it off the UI thread.
 pub fn launch(path: &str, args: &[String]) -> Result<(), String> {
     let path = validate_launch_target(path)?;
     let p = Path::new(path);
@@ -56,10 +59,13 @@ pub fn launch(path: &str, args: &[String]) -> Result<(), String> {
         if let Some(dir) = Path::new(path).parent().filter(|d| d.is_dir()) {
             cmd.current_dir(dir);
         }
-        return cmd
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("failed to launch {path}: {e}"));
+        return match cmd.spawn() {
+            Ok(_) => Ok(()),
+            // An installer or tool that needs an administrator: CreateProcess
+            // refuses it, the shell asks for permission.
+            Err(e) if e.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED) => shell_open(path, args),
+            Err(e) => Err(format!("failed to launch {path}: {e}")),
+        };
     }
 
     // For shortcuts (.lnk), folders, documents or URLs, defer to the shell.
@@ -67,7 +73,7 @@ pub fn launch(path: &str, args: &[String]) -> Result<(), String> {
 }
 
 /// Launch with the shell's "runas" verb: Windows shows the UAC prompt and the
-/// app runs as administrator. ShellExecuteW waits for the prompt, so callers
+/// app runs as administrator. ShellExecuteExW waits for the prompt, so callers
 /// keep this off the UI thread.
 pub fn launch_elevated(path: &str, args: &[String]) -> Result<(), String> {
     let path = validate_launch_target(path)?;
@@ -78,8 +84,14 @@ pub fn launch_elevated(path: &str, args: &[String]) -> Result<(), String> {
 pub fn reveal(path: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
+        // Explorer reads its own command line: the quotes go around the path,
+        // not around the whole switch as `arg` would put them.
+        if path.contains('"') {
+            return Err("invalid path".into());
+        }
         Command::new("explorer")
-            .arg(format!("/select,{path}"))
+            .raw_arg(format!("/select,\"{path}\""))
             .spawn()
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -110,11 +122,14 @@ fn shell_open(path: &str, args: &[String]) -> Result<(), String> {
 
 #[cfg(windows)]
 fn shell_execute(path: &str, args: &[String], verb: Option<&str>) -> Result<(), String> {
-    // ShellExecuteW resolves shortcuts, folders, documents and URLs directly —
+    // ShellExecuteExW resolves shortcuts, folders, documents and URLs directly —
     // no cmd.exe in between, so paths/URLs can never be re-parsed as shell
     // syntax (%VAR% expansion, metacharacters), and no console can flash.
     use windows::core::PCWSTR;
-    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::Foundation::ERROR_CANCELLED;
+    use windows::Win32::UI::Shell::{
+        ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+    };
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let wide = |s: &str| {
         s.encode_utf16()
@@ -136,40 +151,41 @@ fn shell_execute(path: &str, args: &[String], verb: Option<&str>) -> Result<(), 
         .join(" ");
     let wparams = wide(&params);
     let wverb = verb.map(wide);
-    // A verb launch runs on a worker thread; ShellExecuteW may hand the work
-    // to shell extensions, which expect COM on the calling thread. Only the
-    // reference taken here is released.
-    let com = verb.is_some()
-        && unsafe {
-            use windows::Win32::System::Com::{
-                CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
-            };
-            CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok()
+    // Launches run on worker threads; the shell may hand the work to
+    // extensions, which expect COM on the calling thread. Only the reference
+    // taken here is released.
+    let com = unsafe {
+        use windows::Win32::System::Com::{
+            CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
         };
-    let code = unsafe {
-        ShellExecuteW(
-            None,
-            wverb
-                .as_ref()
-                .map_or(PCWSTR::null(), |verb| PCWSTR(verb.as_ptr())),
-            PCWSTR(wpath.as_ptr()),
-            if args.is_empty() {
-                PCWSTR::null()
-            } else {
-                PCWSTR(wparams.as_ptr())
-            },
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-        )
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok()
     };
+    let mut request = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        // This thread has no message loop and may end right after: finish the
+        // launch before returning. Failures are ours to report, not a dialog's.
+        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpVerb: wverb
+            .as_ref()
+            .map_or(PCWSTR::null(), |verb| PCWSTR(verb.as_ptr())),
+        lpFile: PCWSTR(wpath.as_ptr()),
+        lpParameters: if args.is_empty() {
+            PCWSTR::null()
+        } else {
+            PCWSTR(wparams.as_ptr())
+        },
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    let result = unsafe { ShellExecuteExW(&mut request) };
     if com {
         unsafe { windows::Win32::System::Com::CoUninitialize() };
     }
-    // Per the API contract, values > 32 mean success.
-    if code.0 as isize > 32 {
-        Ok(())
-    } else {
-        Err(format!("failed to open {path} (code {})", code.0 as isize))
+    match result {
+        Ok(()) => Ok(()),
+        // The person answered "No" to the permission prompt.
+        Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => Ok(()),
+        Err(e) => Err(format!("failed to open {path}: {e}")),
     }
 }
 

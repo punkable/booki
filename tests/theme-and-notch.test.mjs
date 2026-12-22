@@ -72,24 +72,7 @@ test("the resting notch paints one even fill without Windows' blur", async () =>
   }
 });
 
-test("the notch tells the dock its settled live shape", async () => {
-  const { page, errors } = await openPage(browser, port, "notch.html", {
-    cfg: makeConfig({ notchMode: "attached", edge: "bottom", notchVisibility: "always" }),
-    initScript: `window.__shapes = []; window.__TAURI__.event.emit = (name, payload) => { if (name === "booki://notch-shape") window.__shapes.push(payload); return Promise.resolve(); };
-      { const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (c, a) => c === "media_info"
-        ? Promise.resolve({ title: "Song", artist: "Band", playing: true, thumb: "" }) : old(c, a); }`,
-  });
-  await event(page, "booki://media-changed", null);
-  await waitForAsyncCondition(page, () => window.__shapes.at(-1)?.active === true);
-  const shape = await page.evaluate(() => window.__shapes.at(-1));
-  const { cx, cy, ...size } = shape;
-  assert.deepEqual(size, { active: true, width: 150, height: 18, attached: true });
-  assert.ok(Number.isFinite(cx) && Number.isFinite(cy), "reports where the capsule sits on screen");
-  assert.deepEqual(errors, []);
-  await page.close();
-});
-
-test("the dock slides out of its edge without clipping or deforming, live notch or not", async () => {
+test("the dock slides out of its edge without clipping or deforming", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", {
     cfg: makeConfig({ autoHideMode: "edge", pinned: everyKindPinned().slice(0, 6) }),
     viewport: { width: 1200, height: 300 },
@@ -105,7 +88,6 @@ test("the dock slides out of its edge without clipping or deforming, live notch 
   assert.ok(tucked.transform.f > 0, "tucked below its bottom edge");
   assert.equal(tucked.clip, "none");
   assert.equal(tucked.filter, "none");
-  await event(page, "booki://notch-shape", { active: true, width: 150, height: 18, attached: true });
   await event(page, "booki://reveal", null);
   assert.equal(await page.evaluate(() => document.body.classList.contains("reveal-morph")), false);
   await waitForAsyncCondition(page, () => !document.body.classList.contains("tucked") && !document.body.classList.contains("revealing"));
@@ -120,7 +102,6 @@ test("an idle notch keeps the usual reveal", async () => {
     viewport: { width: 1200, height: 300 },
   });
   await waitForAsyncCondition(page, () => document.body.classList.contains("tucked"));
-  await event(page, "booki://notch-shape", { active: false, width: 112, height: 12, attached: true });
   await event(page, "booki://reveal", null);
   assert.equal(await page.evaluate(() => document.body.classList.contains("reveal-morph")), false);
   assert.deepEqual(errors, []);

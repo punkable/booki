@@ -11,9 +11,17 @@ import { showNoticeToast } from "./undo-toast.js";
 const FIRST_CHECK_MS = 90 * 1000;
 const EVERY_MS = 6 * 3600 * 1000;
 let told = "";
+let waiting = false;
 
 export async function checkPluginUpdates() {
-  if (document.hidden) return;
+  // Tucked away right now: look when the dock is next out, not in six hours.
+  if (document.hidden) {
+    if (!waiting) {
+      waiting = true;
+      document.addEventListener("visibilitychange", () => { waiting = false; checkPluginUpdates(); }, { once: true });
+    }
+    return;
+  }
   const outdated = [];
   for (const plugin of PLUGINS.filter((p) => !p.companion && !p.external)) {
     const status = await dockApi.pluginStatus(plugin.id).catch(() => null);

@@ -1,11 +1,11 @@
 /* The context menus: a pin's, the empty bar's and a flyout file's. */
 
-import { dock as dockApi, isTauri } from "../api.js";
+import { dock as dockApi, isTauri, logMessage } from "../api.js";
 import { icon } from "../icons.js";
 import { t, ensureLang } from "../i18n.js";
 import { menuActions } from "./context-menu.js";
 import { S } from "./state.js";
-import { widgetLabel, findWidgetPin, baseName, menuPinTitle } from "./helpers.js";
+import { widgetLabel, findPinnedById, findWidgetPin, baseName, menuPinTitle } from "./helpers.js";
 import { dockEl, ctxMenu, stackEl } from "./dom.js";
 import { reframe } from "./frame.js";
 import { addMenuHead, placeMenu, closeMenu, resetMenu, addMenuSection, openMenuSection } from "./menu-core.js";
@@ -13,6 +13,7 @@ import { render, refreshGroupTile } from "./render.js";
 import { windowsFor } from "./running-windows.js";
 import { appWidgetKind } from "./app-widgets.js";
 import { confirmTrash } from "./popovers.js";
+import { showErrorToast } from "./undo-toast.js";
 import { maybeSyncCtxMenu, applyAll, persist } from "./config-sync.js";
 import { FINISH_PRESETS, resolveGlassTint, resolveSurfaceStyle, surfaceAlpha } from "../surface.js";
 import { groupAppearance } from "../group-style.js";
@@ -98,7 +99,10 @@ export function openMenu(e, item) {
     if (appWidgetKind(item)) {
       const wide = item.style?.appWidget === "wide";
       add(wide ? "app" : "grid", t(wide ? "aw.showIcon" : "aw.showWide"), async () => {
-        item.style = { ...(item.style || {}), appWidget: wide ? "" : "wide" };
+        // The menu may outlive the object it was opened on: a reload in
+        // between replaces every pin.
+        const pin = findPinnedById(item.id) || item;
+        pin.style = { ...(pin.style || {}), appWidget: wide ? "" : "wide" };
         if (await persist()) { await render(); reframe(); }
       });
     }
@@ -182,7 +186,9 @@ function openProfiles(e) {
     status.remove();
     const { add } = menuActions(ctxMenu, closeMenu);
     for (const name of Array.isArray(profiles) ? profiles : []) add(name === S.cfg.lastProfile ? "check" : "sparkles", name, async () => {
-      const fresh = await dockApi.profileApply(name); S.cfg = fresh; await ensureLang(S.cfg.language); maybeSyncCtxMenu(); applyAll(); await render(); reframe();
+      let fresh;
+      try { fresh = await dockApi.profileApply(name); } catch (error) { logMessage("error", `profile: ${error}`); showErrorToast(t("overhaul.failed")); return; }
+      S.cfg = fresh; await ensureLang(S.cfg.language); maybeSyncCtxMenu(); applyAll(); await render(); reframe();
     });
     if (!profiles?.length) { status.textContent = t("design.profileEmpty"); ctxMenu.append(status); }
     placeMenu(e, false);
@@ -289,8 +295,9 @@ export function openFileMenu(e, item, parent, openFolder) {
     // Card size inside the group's widget board: one column, two, or the row.
     const current = hubSize(item);
     for (const size of ["small", "medium", "wide"]) add(size === current ? "check" : "grid", t(`hub.size.${size}`), async () => {
-      item.style = { ...(item.style || {}), hubSize: size };
-      if (await persist()) refreshOpenStack(parent);
+      const pin = findPinnedById(item.id) || item;
+      pin.style = { ...(pin.style || {}), hubSize: size };
+      if (await persist()) refreshOpenStack(findPinnedById(parent.id) || parent);
     });
     sep();
   }

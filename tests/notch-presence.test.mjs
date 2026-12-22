@@ -3,6 +3,7 @@
    drag forgiving: a wide middle band, not a bullseye. */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { edgeSpot, nearestEdge } from "../src/notch-drag.js";
 import { assertBuilt, serveDist, launchBrowser, openPage, makeConfig, waitForAsyncCondition } from "./harness.mjs";
 
 assertBuilt();
@@ -19,18 +20,69 @@ const event = (page, name, payload) => page.evaluate(([name, payload]) => {
 const away = (page) => page.evaluate(() => document.body.classList.contains("away"));
 const app = (id, name) => ({ id, kind: "app", name, path: `C:/${id}.exe`, args: [] });
 
-test("automatic notch steps aside over a maximized app and returns on approach", async () => {
-  const { page, errors } = await openPage(browser, port, "notch.html", { cfg: makeConfig({ notchVisibility: "auto" }) });
+const has = (page, name) => page.evaluate((name) => document.body.classList.contains(name), name);
+
+/* Issue #145: people live in a maximized browser, so the notch stays there. */
+test("over a maximized app the notch stays, dimmed, and keeps showing the music", async () => {
+  const { page, errors } = await openPage(browser, port, "notch.html", { cfg: makeConfig({ notchVisibility: "auto", notchMusic: "playing" }) });
+  await page.evaluate(() => {
+    const real = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = (cmd, args) => cmd === "media_info"
+      ? Promise.resolve({ title: "Song", artist: "Band", playing: true, thumb: "" }) : real(cmd, args);
+  });
+  await event(page, "booki://media-changed", null);
+  await waitForAsyncCondition(page, () => document.body.classList.contains("act-media"));
+  await event(page, "booki://screen", "maximized");
+  assert.equal(await away(page), false);
+  assert.equal(await has(page, "slim"), true);
+  assert.equal(await has(page, "act-media"), true, "the song is still there");
+  await page.waitForFunction(() => getComputedStyle(document.getElementById("notch-pill")).opacity === "0.6");
+  await event(page, "booki://notch-near", true);
+  assert.equal(await has(page, "slim"), false, "full strength under the pointer");
+  await event(page, "booki://notch-near", false);
+  await waitForAsyncCondition(page, () => document.body.classList.contains("slim"));
+  await event(page, "booki://screen", "fullscreen");
+  assert.equal(await away(page), true, "a game or a film gets the whole screen");
+  assert.equal(await has(page, "slim"), false);
+  await event(page, "booki://screen", "free");
+  assert.equal(await away(page) || await has(page, "slim"), false);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the choice for maximized windows also reads the on/off switch of 1.1 and 1.2", async () => {
+  for (const [notchLive, expected] of [[{ overMaximized: "full" }, ""], [{ hideMaximized: false }, ""], [{ hideMaximized: true }, "away"], [{ hideMaximized: true, overMaximized: "dim" }, "slim"]]) {
+    const { page, errors } = await openPage(browser, port, "notch.html", { cfg: makeConfig({ notchVisibility: "auto", notchLive }) });
+    await event(page, "booki://screen", "maximized");
+    const got = await page.evaluate(() => ["away", "slim"].filter((name) => document.body.classList.contains(name)).join());
+    assert.equal(got, expected, JSON.stringify(notchLive));
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+test("a dragged notch lands on the nearest edge of the monitor it was dropped on", () => {
+  const right = { x: 1920, y: 0, w: 2560, h: 1400 };
+  assert.equal(nearestEdge({ x: 1950, y: 700 }, right), "left");
+  assert.equal(nearestEdge({ x: 4400, y: 700 }, right), "right");
+  assert.equal(nearestEdge({ x: 3200, y: 40 }, right), "top");
+  assert.equal(nearestEdge({ x: 3200, y: 1380 }, right), "bottom");
+  assert.equal(nearestEdge({ x: -20, y: 500 }, { x: -1920, y: 0, w: 1920, h: 1040 }), "right");
+  assert.deepEqual(edgeSpot("right", right, { w: 26, h: 184 }), { x: 4451, y: 608 });
+});
+
+test("set to hide, the notch steps aside over a maximized app and returns on approach", async () => {
+  const { page, errors } = await openPage(browser, port, "notch.html", { cfg: makeConfig({ notchVisibility: "auto", notchLive: { overMaximized: "hide" } }) });
   await page.waitForTimeout(200);
   assert.equal(await away(page), false, "visible over the desktop");
-  await event(page, "booki://screen-busy", true);
+  await event(page, "booki://screen", "maximized");
   assert.equal(await away(page), true, "out of the way over a maximized app");
   await event(page, "booki://notch-near", true);
   assert.equal(await away(page), false, "the pointer nearing the edge brings it back");
   await event(page, "booki://notch-near", false);
   assert.equal(await away(page), false, "leaving by a few pixels does not blink it away");
   await waitForAsyncCondition(page, () => document.body.classList.contains("away"));
-  await event(page, "booki://screen-busy", false);
+  await event(page, "booki://screen", "free");
   assert.equal(await away(page), false);
   assert.deepEqual(errors, []);
   await page.close();
@@ -56,7 +108,7 @@ test("a new song shows the hidden notch for a moment", async () => {
 
 test("always keeps the notch on screen", async () => {
   const { page, errors } = await openPage(browser, port, "notch.html", { cfg: makeConfig({ notchVisibility: "always" }) });
-  await event(page, "booki://screen-busy", true);
+  await event(page, "booki://screen", "maximized");
   assert.equal(await away(page), false);
   assert.deepEqual(errors, []);
   await page.close();

@@ -23,3 +23,20 @@ export function formatHotkey(value, lang) {
   if (!value) return "";
   return value.split("+").map((key) => keyLabel(key, lang)).join("+");
 }
+
+/** @type {Record<string, string>} */
+const SYMBOLS = { Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Backquote: "`", Comma: ",", Period: ".", Slash: "/" };
+
+/** The accelerator for a key press, or "" while it is not a full shortcut.
+ *  Digits and symbols go by the key itself: with Shift held, `key` is the
+ *  other character on it ("!" for 1), which Windows cannot register.
+ * @param {{ key: string, code?: string, ctrlKey?: boolean, altKey?: boolean, shiftKey?: boolean, metaKey?: boolean }} e */
+export function hotkeyFromEvent(e) {
+  const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
+  if (["Control", "Alt", "AltGraph", "Shift", "Meta", "Dead"].includes(e.key) || !mods.length) return "";
+  const code = String(e.code || "");
+  const digit = /^Digit(\d)$/.exec(code);
+  const letter = /^[a-z]$/i.test(e.key) ? e.key : /^Key([A-Z])$/.exec(code)?.[1];
+  const key = digit?.[1] || letter?.toUpperCase() || SYMBOLS[code] || (e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key);
+  return [...mods, key].join("+");
+}

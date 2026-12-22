@@ -167,7 +167,7 @@ pub(crate) fn clip_load_from_disk() {
         return;
     }
     // A file that exists but can't be read now (DPAPI hiccup, mid-write) must
-    // not be overwritten with an empty list: keep it for the next start.
+    // not be overwritten: it is set aside below.
     let unreadable = fs::read(clip_history_path())
         .ok()
         .is_some_and(|bytes| clip_parse_disk(&bytes).is_none());
@@ -189,7 +189,13 @@ pub(crate) fn clip_load_from_disk() {
         .saturating_add(1);
     CLIP_NEXT_ID.store(next_id.max(1), Ordering::Relaxed);
     *CLIP_HISTORY.lock().unwrap() = hist;
-    if !unreadable && (loaded_legacy || cfg.clipboard_persist) {
+    if unreadable {
+        // The next copy writes this file again: keep the old one beside it.
+        let _ = fs::rename(
+            clip_history_path(),
+            clip_history_path().with_extension("unreadable.dat"),
+        );
+    } else if loaded_legacy || cfg.clipboard_persist {
         clip_persist(&cfg);
     }
 }
@@ -293,6 +299,29 @@ pub(crate) fn clip_remember(text: &str) {
     if should_write {
         clip_persist(&cfg);
     }
+}
+
+/// Clipboard sequence number of the last copy that was recorded.
+#[cfg(windows)]
+static CLIP_SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Record the clipboard if it changed since the last look. The announcement
+/// and the recovery sampler both come through here, so an item the user
+/// deleted is not picked up again by whichever of the two looks later. False
+/// when there was nothing to read, which can also mean another program is
+/// holding the clipboard open right now.
+#[cfg(windows)]
+pub(crate) fn clip_sample() -> bool {
+    let sequence = win::clipboard_sequence();
+    if sequence != 0 && CLIP_SEEN.load(Ordering::Relaxed) == sequence {
+        return true;
+    }
+    let Some(text) = win::clipboard_get_text() else {
+        return false;
+    };
+    CLIP_SEEN.store(sequence, Ordering::Relaxed);
+    clip_remember(&text);
+    true
 }
 
 /// Is anything actually consuming clipboard history right now? Only the

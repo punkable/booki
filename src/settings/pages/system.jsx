@@ -8,7 +8,7 @@ import { ProfilesPage } from "../profiles.jsx";
 import { AutoProfiles } from "../auto-profiles.jsx";
 import { HotkeyInput, LANG_OPTIONS, ModifierPicker } from "../controls.jsx";
 import { formatHotkey } from "../hotkey-labels.js";
-import { CollapsibleSection, Icon, PageHeader, Row, Select, SettingsSection, Toggle } from "../ui.jsx";
+import { CollapsibleSection, Icon, InfoBar, PageHeader, Row, Select, SettingsSection, Toggle } from "../ui.jsx";
 import { isotype, appName, devEdition } from "../../brand-mark.js";
 
 const REPO = "https://github.com/punkable/booki";
@@ -32,6 +32,36 @@ function Autostart({ cfg, set }) {
   }} />;
 }
 
+
+/** Global shortcuts. Windows gives each combination to one app only, so say so
+    when another one already has it instead of leaving a shortcut that does nothing. */
+function Shortcuts({ cfg, set }) {
+  const [taken, setTaken] = useState("");
+  const apply = async (patch) => {
+    const next = { ...cfg, ...patch };
+    set(patch);
+    setTaken("");
+    try {
+      await dockApi.applyHotkeys(next.hotkey || "", next.positionHotkeys !== false, next.hotkeyModifier || "Alt", next.launcherHotkey ?? "Ctrl+Alt+Space");
+    } catch (error) {
+      const names = String(error?.message ?? error).split(": ").slice(1).join(": ").split(", ").filter(Boolean);
+      setTaken(names.map((name) => formatHotkey(name, curLang())).join(", ") || "?");
+    }
+  };
+  return <SettingsSection icon="keyboard" title={t("tab.shortcuts")}>
+    {taken && <InfoBar severity="warning">{t("sc.taken").replace("{keys}", () => taken)}</InfoBar>}
+    <Row label={t("sc.toggle")} hint={t("sc.global")}>
+      <HotkeyInput value={cfg.hotkey} onChange={(hotkey) => apply({ hotkey })} />
+    </Row>
+    <Row label={t("sc.launcher")} hint={t("sc.launcherHint")}>
+      <HotkeyInput label={t("sc.launcher")} value={cfg.launcherHotkey ?? "Ctrl+Alt+Space"} onChange={(launcherHotkey) => apply({ launcherHotkey })} />
+    </Row>
+    <Toggle label={t("sc.positions")} checked={cfg.positionHotkeys !== false} onChange={(positionHotkeys) => apply({ positionHotkeys })} />
+    {cfg.positionHotkeys !== false && <Row label={t("sc.posMod")} hint={t("sc.posHint").replaceAll("{mod}", formatHotkey(cfg.hotkeyModifier || "Alt", curLang()))}>
+      <ModifierPicker cfg={cfg} onChange={(hotkeyModifier) => apply({ hotkeyModifier })} />
+    </Row>}
+  </SettingsSection>;
+}
 
 function Diagnostics() {
   const [status, setStatus] = useState("");
@@ -87,19 +117,7 @@ export function SystemPage({ cfg, set, store }) {
       <Toggle label={t("guide.title")} checked={cfg.homeTips !== false} onChange={(homeTips) => set({ homeTips })} />
     </SettingsSection>
 
-    <SettingsSection icon="keyboard" title={t("tab.shortcuts")}>
-      <Row label={t("sc.toggle")} hint={t("sc.global")}>
-        <HotkeyInput value={cfg.hotkey} onChange={(v) => { set({ hotkey: v }); dockApi.setHotkey(v); }} />
-      </Row>
-      <Row label={t("sc.launcher")} hint={t("sc.launcherHint")}>
-        <HotkeyInput label={t("sc.launcher")} value={cfg.launcherHotkey ?? "Ctrl+Alt+Space"} onChange={(v) => { set({ launcherHotkey: v }); dockApi.applyHotkeys(cfg.hotkey || "", cfg.positionHotkeys !== false, cfg.hotkeyModifier || "Alt", v); }} />
-      </Row>
-      <Toggle label={t("sc.positions")} checked={cfg.positionHotkeys !== false}
-        onChange={(v) => { set({ positionHotkeys: v }); dockApi.applyHotkeys(cfg.hotkey || "", v, cfg.hotkeyModifier || "Alt"); }} />
-      {cfg.positionHotkeys !== false && <Row label={t("sc.posMod")} hint={t("sc.posHint").replaceAll("{mod}", formatHotkey(cfg.hotkeyModifier || "Alt", curLang()))}>
-        <ModifierPicker cfg={cfg} set={set} />
-      </Row>}
-    </SettingsSection>
+    <Shortcuts cfg={cfg} set={set} />
 
     <SettingsSection icon="refresh" title={t("ab.updates")} hint={t("premium.updateExplanation")}>
       <UpdatesCard beforeApply={store.prepareConfigOperation} />

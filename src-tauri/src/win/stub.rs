@@ -181,7 +181,7 @@ pub fn sync_context_menu(
     Ok(())
 }
 
-pub fn cursor_at_edge(_edge: &str) -> bool {
+pub fn cursor_at_edge(_edge: &str, _window: isize) -> bool {
     false
 }
 

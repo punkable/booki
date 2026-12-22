@@ -521,6 +521,9 @@ const pollMedia = singleFlight(async () => {
       const key = `app:${owner.path}`;
       if (art.dataset.src !== key) {
         art.dataset.src = key;
+        // Until (or unless) the icon arrives, never the previous track's cover.
+        art.style.display = "none";
+        if (ico) ico.style.display = "";
         dockApi.appIcon(owner.path).then((src) => { if (src && art.dataset.src === key) { art.src = src; art.style.opacity = "1"; art.style.display = "block"; if (ico) ico.style.display = "none"; } }).catch(() => {});
       }
     } else if (art) {

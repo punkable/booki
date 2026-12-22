@@ -147,21 +147,14 @@ fn steady(list: &mut [DeviceBattery], seen: &mut Vec<(String, u8, Option<u8>)>) 
 /// HeadsetControl tool is installed, Booki asks it, as a separate program,
 /// for their battery. Nothing is asked when it is not on the PATH.
 fn headsetcontrol() -> Vec<DeviceBattery> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     // The copy installed from Settings comes first, then one on the PATH.
     let program = crate::plugins::find("headsetcontrol")
         .and_then(crate::plugins::executable)
-        .map(|p| p.into_os_string())
         .unwrap_or_else(|| "headsetcontrol".into());
-    let Ok(output) = std::process::Command::new(program)
-        .args(["-b", "-o", "json"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-    else {
-        return Vec::new();
-    };
-    parse_headsetcontrol(&String::from_utf8_lossy(&output.stdout))
+    // A receiver that stops answering must not hold the widget forever.
+    crate::plugin_tools::capture(&program, &["-b", "-o", "json"], 10)
+        .map(|text| parse_headsetcontrol(&text))
+        .unwrap_or_default()
 }
 
 /// HeadsetControl's JSON: `{"devices": [{"device"|"product": name,

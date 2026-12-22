@@ -311,14 +311,12 @@
 .look-now-dot { flex: none; width: 14px; height: 14px; margin-top: 1px; background: var(--accent); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 50%; }
 
 /* Choice cards (behaviour scenarios, finishes) */
-.choice-grid, .finish-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-.choice-card, .finish-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; color: var(--ink); font: inherit; text-align: left; background: var(--control); border: 1px solid var(--control-stroke); border-radius: var(--r-card); cursor: pointer; transition: background var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease); }
-.choice-card:hover, .finish-card:hover { background: var(--control-hover); }
-.choice-card[aria-checked="true"], .finish-card[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-.choice-icon { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 6px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: var(--r-control); }
-.choice-icon svg { width: 18px; height: 18px; }
-.choice-name, .finish-name { font-weight: 600; }
-.choice-hint, .finish-hint { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); line-height: calc(16px * var(--os-text-scale, 1)); }
+.finish-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.finish-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px; color: var(--ink); font: inherit; text-align: left; background: var(--control); border: 1px solid var(--control-stroke); border-radius: var(--r-card); cursor: pointer; transition: background var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease); }
+.finish-card:hover { background: var(--control-hover); }
+.finish-card[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.finish-name { font-weight: 600; }
+.finish-hint { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); line-height: calc(16px * var(--os-text-scale, 1)); }
 
 /* Style samples: each card paints that style's real fill (finish-picker.jsx
    passes --sample-fill and --sample-ink) over a busy little wallpaper, so the
@@ -877,7 +875,6 @@
   }
   .catalog-card[aria-pressed="true"],
   .icon-cell[aria-pressed="true"],
-  .choice-card[aria-checked="true"],
   .finish-card[aria-checked="true"],
   .swatch[aria-pressed="true"],
   .swatch[data-active] {
@@ -958,7 +955,6 @@
 }
 :root[data-high-contrast] .catalog-card[aria-pressed="true"],
 :root[data-high-contrast] .icon-cell[aria-pressed="true"],
-:root[data-high-contrast] .choice-card[aria-checked="true"],
 :root[data-high-contrast] .finish-card[aria-checked="true"],
 :root[data-high-contrast] .swatch[aria-pressed="true"],
 :root[data-high-contrast] .swatch[data-active] {

@@ -1,6 +1,10 @@
 //! Profile documents, protected copies and reversible deletion, independent of windows.
-use crate::{config::Config, config_document, snapshot};
+use crate::{
+    config::{Config, PinnedApp},
+    config_document, snapshot,
+};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -72,6 +76,65 @@ pub fn copy(root: &Path, source: &str, destination: &str) -> Result<(), String> 
         return Err(error);
     }
     Ok(())
+}
+
+/// What a person writes in a widget, as opposed to how it looks.
+const WRITTEN: [&str; 4] = ["note", "notes", "activeNote", "tasks"];
+
+fn copy_writing(from: &[PinnedApp], to: &mut [PinnedApp]) -> bool {
+    fn find<'a>(items: &'a [PinnedApp], id: &str) -> Option<&'a PinnedApp> {
+        items.iter().find_map(|item| {
+            if item.id == id {
+                Some(item)
+            } else {
+                find(&item.children, id)
+            }
+        })
+    }
+    fn walk(from: &[PinnedApp], items: &mut [PinnedApp], changed: &mut bool) {
+        for item in items {
+            walk(from, &mut item.children, changed);
+            let Some(source) = find(from, &item.id).filter(|s| s.widget == item.widget) else {
+                continue;
+            };
+            let Some(Value::Object(source)) = &source.style else {
+                continue;
+            };
+            for key in WRITTEN {
+                let Some(value) = source.get(key) else {
+                    continue;
+                };
+                let style = item.style.get_or_insert_with(|| Value::Object(Map::new()));
+                if let Some(style) = style.as_object_mut() {
+                    if style.get(key) != Some(value) {
+                        style.insert(key.into(), value.clone());
+                        *changed = true;
+                    }
+                }
+            }
+        }
+    }
+    let mut changed = false;
+    walk(from, to, &mut changed);
+    changed
+}
+
+/// Bring the notes and tasks of the profile being left (`live.last_profile`)
+/// up to date, and nothing else: its look and its pins stay as saved.
+pub fn keep_writing(root: &Path, live: &Config) -> Result<(), String> {
+    if live.last_profile.trim().is_empty() {
+        return Ok(());
+    }
+    let target = path(root, &live.last_profile)?;
+    if !target.exists() {
+        return Ok(());
+    }
+    let mut saved = config_document::read(&target)?;
+    if !copy_writing(&live.pinned, &mut saved.pinned) {
+        return Ok(());
+    }
+    let text = serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?;
+    snapshot::write(&target, &text)
 }
 
 /// Rename that only changes letter case ("work" → "Work"). Windows file
@@ -220,6 +283,70 @@ pub fn restore(root: &Path, token: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn leaving_a_profile_keeps_its_notes_and_nothing_else() {
+        let root = std::env::temp_dir().join(format!("booki-writing-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let pin = |id: &str, widget: &str, style: Value| -> PinnedApp {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "kind": "widget", "widget": widget, "style": style
+            }))
+            .unwrap()
+        };
+        let group = |child: PinnedApp| -> PinnedApp {
+            let mut group = pin("g", "", Value::Null);
+            group.children = vec![child];
+            group
+        };
+        let saved = Config {
+            theme: "light".into(),
+            pinned: vec![
+                pin(
+                    "n",
+                    "notes",
+                    serde_json::json!({ "note": "old", "color": "blue" }),
+                ),
+                group(pin("f", "focus", serde_json::json!({ "tasks": [] }))),
+            ],
+            ..Config::default()
+        };
+        let file = path(&root, "Work").unwrap();
+        snapshot::write(&file, &serde_json::to_string(&saved).unwrap()).unwrap();
+        let live = Config {
+            last_profile: "Work".into(),
+            theme: "dark".into(),
+            pinned: vec![
+                pin(
+                    "f",
+                    "focus",
+                    serde_json::json!({ "tasks": [{ "id": "1", "text": "Ship" }] }),
+                ),
+                pin(
+                    "n",
+                    "notes",
+                    serde_json::json!({ "note": "new", "color": "red" }),
+                ),
+            ],
+            ..Config::default()
+        };
+        keep_writing(&root, &live).unwrap();
+        let after = preview(&root, "Work").unwrap().config;
+        let note = after.pinned[0].style.as_ref().unwrap();
+        assert_eq!(note["note"], "new");
+        assert_eq!(note["color"], "blue", "the look stays as saved");
+        assert_eq!(after.theme, "light");
+        let tasks = &after.pinned[1].children[0].style.as_ref().unwrap()["tasks"];
+        assert_eq!(tasks[0]["text"], "Ship");
+        // A profile that no longer exists is not brought back.
+        let gone = Config {
+            last_profile: "Gone".into(),
+            ..Config::default()
+        };
+        keep_writing(&root, &gone).unwrap();
+        assert!(!path(&root, "Gone").unwrap().exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn copies_and_deleted_profiles_preserve_preferences_and_do_not_overwrite_names() {
         let root = std::env::temp_dir().join(format!("booki-profiles-{}", std::process::id()));

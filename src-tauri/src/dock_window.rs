@@ -87,8 +87,14 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
         let mut candidate = String::new();
         let mut since = std::time::Instant::now();
         loop {
-            std::thread::sleep(std::time::Duration::from_millis(350));
-            if config::selected_monitor() != FOLLOW_POINTER {
+            // Most people never turn this on: look for the setting, not the pointer.
+            let following = config::selected_monitor() == FOLLOW_POINTER;
+            std::thread::sleep(std::time::Duration::from_millis(if following {
+                350
+            } else {
+                3000
+            }));
+            if !following {
                 candidate.clear();
                 continue;
             }

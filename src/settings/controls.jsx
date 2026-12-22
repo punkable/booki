@@ -3,10 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { dock as dockApi } from "../api.js";
 import { t, curLang } from "../i18n.js";
-import { formatHotkey, keyLabel } from "./hotkey-labels.js";
-import { icon } from "../icons.js";
+import { formatHotkey, keyLabel, hotkeyFromEvent } from "./hotkey-labels.js";
 import { SURFACE_TINT_PRESETS } from "../surface.js";
-import { LAYOUT_SCENARIOS } from "../dock/layout-model.js";
 import { ACCENT_PALETTE, paletteEntry } from "../palette.js";
 import { COLOR_SOURCES, colorSource } from "../system-look.js";
 import { Icon, Select } from "./ui.jsx";
@@ -150,19 +148,6 @@ export function SurfaceColorPicker({ value, onChange }) {
   </ColorSetting>;
 }
 
-/** The three ways the dock can behave; each is a small patch. */
-export function ScenarioPicker({ cfg, set }) {
-  const current = cfg.autoHideMode || "smart";
-  return <div className="choice-grid" role="radiogroup" aria-label={t("overhaul.scenarios")}>
-    {LAYOUT_SCENARIOS.map((scenario) => <button type="button" role="radio" key={scenario.id} className="choice-card"
-      aria-checked={current === scenario.id} onClick={() => set(scenario.patch)}>
-      <span className="choice-icon" dangerouslySetInnerHTML={{ __html: icon(scenario.icon) }} />
-      <span className="choice-name">{t(scenario.title)}</span>
-      <span className="choice-hint">{t(scenario.hint)}</span>
-    </button>)}
-  </div>;
-}
-
 /** Edge and alignment, with a tiny screen showing where the bar goes. */
 const EDGES = ["top", "bottom", "left", "right"];
 const SLOTS = ["start", "center", "end"];
@@ -220,10 +205,8 @@ export function HotkeyInput({ value, onChange, label }) {
   const capture = (e) => {
     if (e.key === "Tab") return;
     e.preventDefault();
-    const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
-    if (["Control", "Alt", "Shift", "Meta"].includes(e.key) || !mods.length) return;
-    const key = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    onChange([...mods, key].join("+"));
+    const accelerator = hotkeyFromEvent(e);
+    if (accelerator) onChange(accelerator);
   };
   return <div className="hotkey">
     <input readOnly aria-label={label || t("sc.toggle")} value={formatHotkey(value, curLang())} placeholder={t("sc.press")} onKeyDown={capture} />
@@ -233,13 +216,12 @@ export function HotkeyInput({ value, onChange, label }) {
 }
 
 const MODIFIERS = ["Ctrl", "Alt", "Shift", "Super"];
-export function ModifierPicker({ cfg, set }) {
+export function ModifierPicker({ cfg, onChange }) {
   const current = (cfg.hotkeyModifier || "Alt").split("+");
   const toggle = (key) => {
     const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
     const ordered = MODIFIERS.filter((k) => (next.length ? next : ["Alt"]).includes(k)).join("+");
-    set({ hotkeyModifier: ordered });
-    dockApi.applyHotkeys(cfg.hotkey || "", cfg.positionHotkeys !== false, ordered);
+    onChange(ordered);
   };
   return <div className="chips" role="group" aria-label={t("sc.posMod")}>
     {MODIFIERS.map((key) => <button key={key} type="button" className="chip" aria-pressed={current.includes(key)} onClick={() => toggle(key)}>{keyLabel(key, curLang())}</button>)}

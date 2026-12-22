@@ -11,6 +11,7 @@ import { addMenuHead, placeMenu, closeMenu, resetMenu } from "./menu-core.js";
 import { windowsFor, clearAttention } from "./running-windows.js";
 import { openWidget } from "./widget-editors.js";
 import { toggleStack } from "./stack.js";
+import { openPath } from "./open-path.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
 // the imports never form a cycle.
@@ -50,7 +51,7 @@ export function launch(el, item, mods = {}) {
     S.pinnedReveal = false;
     scheduleHide();
     markLaunching(el);
-    dockApi.launch(item.path, item.args || [], "runas");
+    openPath(item, "runas");
     return;
   }
   const hwnd = el.dataset.hwnd;
@@ -69,7 +70,7 @@ export function launch(el, item, mods = {}) {
     return;
   }
   markLaunching(el);
-  dockApi.launch(item.path, item.args || []);
+  openPath(item, undefined, el);
 }
 
 /** Brief launch feedback: the icon pops and the indicator pulses until the
@@ -95,7 +96,7 @@ function openWindowPicker(el, item, wins) {
     add("app", w.title || menuPinTitle(item), () => dockApi.focusWindow(Number(w.hwnd)));
   }
   sep();
-  add("plus", t("m.newWindow"), () => { markLaunching(el); dockApi.launch(item.path, item.args || []); });
+  add("plus", t("m.newWindow"), () => { markLaunching(el); openPath(item, undefined, el); });
   const r = el.getBoundingClientRect();
   // After the click that opened it has finished bubbling: a window click
   // closes any open menu.
