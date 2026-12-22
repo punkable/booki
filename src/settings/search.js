@@ -10,7 +10,7 @@ import { t } from "../i18n.js";
 // result can scroll to it.
 const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["be.reveal", "dock"], ["be.notchMode", "dock"], ["be.notchPresence", "dock"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
-  ["presence.preview", "dock"], ["presence.hideVideo", "dock"], ["presence.maximized", "dock"], ["presence.predict", "dock"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"],
+  ["presence.preview", "dock"], ["presence.hideVideo", "dock"], ["presence.maximized", "dock"], ["presence.predict", "dock"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"], ["appNotice.toggle", "dock"],
   ["notch.section", "dock"], ["beh.live", "dock"], ["notch.music", "dock"], ["be.notchAgents", "dock"], ["refine.presets", "dock"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["tab.appearance", "dock"], ["ap.theme", "dock"], ["look.source", "dock"], ["dock.intensity", "dock"], ["finish.title", "dock"], ["surface.color", "dock"],
@@ -55,6 +55,7 @@ const SEARCH_ALIASES = {
   "be.notchMode": "notch forma shape pildora pill pestana tab punto dot circulo circle pegado flotante attached floating isla island smart inteligente",
   "be.notchPresence": "notch punto isla ocultar esconder maximizada navegador trabajar molesta auto hide dot",
   "presence.maximized": "maximizada navegador edge chrome atenuar tenue dim ocultar notch",
+  "appNotice.toggle": "notificaciones notifications avisos mensajes messages whatsapp slack correo mail windows notch",
   "be.position": "posicion position borde edge arriba abajo izquierda derecha",
   "be.magnify": "zoom ampliar enlargement magnify",
   "be.reveal": "revelar reveal sacar volver mostrar hover cursor click clic notch",

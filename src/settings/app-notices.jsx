@@ -1,0 +1,49 @@
+/* Notifications of other apps: the switch, Windows' permission and which apps. */
+import React, { useEffect, useState } from "react";
+import { dock as dockApi } from "../api.js";
+import { t } from "../i18n.js";
+import { InfoBar, SettingsSection, Toggle } from "./ui.jsx";
+
+const REFRESH_MS = 4000;
+
+export function AppNotices({ cfg, set }) {
+  const rules = { enabled: false, showText: true, apps: [], ...cfg.appNotices };
+  const [access, setAccess] = useState("allowed");
+  const [sources, setSources] = useState([]);
+  const update = (patch) => set({ appNotices: { ...rules, ...patch } });
+  // Apps join the list as they send something, and the permission can change
+  // in Windows meanwhile.
+  useEffect(() => {
+    if (!rules.enabled) return undefined;
+    let alive = true;
+    const look = async () => {
+      if (document.hidden) return;
+      const [state, list] = await Promise.all([dockApi.appNoticesAccess().catch(() => "unavailable"), dockApi.appNoticeSources().catch(() => [])]);
+      if (alive) { setAccess(state || "unavailable"); setSources(list || []); }
+    };
+    void look();
+    const timer = setInterval(look, REFRESH_MS);
+    return () => { alive = false; clearInterval(timer); };
+  }, [rules.enabled]);
+  const turn = async (enabled) => {
+    if (enabled) setAccess(await dockApi.appNoticesAccess(true).catch(() => "unavailable") || "unavailable");
+    update({ enabled });
+  };
+  // A chosen app stays listed even if it has sent nothing lately.
+  const apps = [...rules.apps, ...sources.filter((source) => !rules.apps.some((app) => app.id === source.id))]
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const chosen = (id) => rules.apps.some((app) => app.id === id);
+  return <SettingsSection icon="bell" title={t("appNotice.title")} hint={rules.enabled ? t("appNotice.windowsHint") : null}>
+    <Toggle label={t("appNotice.toggle")} hint={t("appNotice.hint")} checked={rules.enabled} onChange={turn} />
+    {rules.enabled && access !== "allowed" && <InfoBar severity="warning"
+      action={access === "denied" && <button type="button" className="button" onClick={() => dockApi.launch("ms-settings:privacy-notifications", [])}>{t("appNotice.permit")}</button>}>
+      {t(access === "denied" ? "appNotice.denied" : "appNotice.unavailable")}
+    </InfoBar>}
+    {rules.enabled && access === "allowed" && <>
+      <Toggle label={t("appNotice.text")} hint={t("appNotice.textHint")} checked={rules.showText} onChange={(showText) => update({ showText })} />
+      {apps.length ? apps.map((app) => <Toggle key={app.id} label={app.name} checked={chosen(app.id)}
+        onChange={(on) => update({ apps: on ? [...rules.apps, { id: app.id, name: app.name }] : rules.apps.filter((item) => item.id !== app.id) })} />)
+        : <p className="row-block muted" role="status">{t("appNotice.empty")}</p>}
+    </>}
+  </SettingsSection>;
+}

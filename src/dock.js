@@ -101,6 +101,7 @@ import { updateEdgePreview, enterEdgeMove, endEdgeMove } from "./dock/edge-move.
 import { placeUpdatePill, checkUpdates } from "./dock/updates.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { onAgentAttention } from "./dock/agent-notices.js";
+import "./dock/app-notices.js";
 import { enableFluentSelects } from "./fluent-select.js";
 enableFluentSelects();
 import { enableFluentTooltips } from "./fluent-tooltip.js";

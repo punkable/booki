@@ -8,6 +8,7 @@ import { overMaximized, resolveNotchMode } from "../../notch-mode.js";
 import { resolveSurfaceStyle, translucent } from "../../surface.js";
 import { colorSource, surfaceColor } from "../../system-look.js";
 import { DockPreview } from "../dock-preview.jsx";
+import { AppNotices } from "../app-notices.jsx";
 import { FinishPicker } from "../finish-picker.jsx";
 import { AccentPicker, ColorSourcePicker, PositionPicker, SurfaceColorPicker, positionEdges, positionSlots, slotLabel } from "../controls.jsx";
 import { CollapsibleSection, DockScene, RadioGroup, PageHeader, Row, SegmentedControl, Select, SettingsSection, Slider, Toggle } from "../ui.jsx";
@@ -90,6 +91,8 @@ export function DockPage({ cfg, set }) {
         <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
           onChange={(v) => set({ notchLive: { ...cfg.notchLive, [key]: v } })} />)}
     </SettingsSection>}
+
+    <AppNotices cfg={cfg} set={set} />
 
     <SettingsSection icon="shield" title={t("beh.exceptions")}>
       <Toggle label={t("be.hideInFullscreen")} hint={t("be.hideInFullscreenHint")} checked={cfg.hideInFullscreen !== false} onChange={(v) => set({ hideInFullscreen: v })} />

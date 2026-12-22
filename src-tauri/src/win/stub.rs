@@ -113,6 +113,16 @@ pub fn media_now_playing(_want_cover: &dyn Fn(&str, &str) -> bool) -> Option<Med
     None
 }
 
+pub fn notice_access(_ask: bool) -> &'static str {
+    "unavailable"
+}
+
+pub fn notice_list() -> Option<Vec<crate::app_notices::Notice>> {
+    None
+}
+
+pub fn notice_remove(_id: u32) {}
+
 pub fn media_seek(_position_ms: u64) -> bool {
     false
 }

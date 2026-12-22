@@ -183,6 +183,34 @@ pub struct ProfileRules {
     pub other_profile: String,
 }
 
+/// Which apps' notifications Booki shows. Off, and no app, until chosen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppNoticeRules {
+    pub enabled: bool,
+    /// Show what the message says, not only which app sent it.
+    pub show_text: bool,
+    pub apps: Vec<NoticeApp>,
+}
+
+impl Default for AppNoticeRules {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            show_text: true,
+            apps: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NoticeApp {
+    /// AppUserModelID.
+    pub id: String,
+    pub name: String,
+}
+
 /// A fresh schedule is 09:00–18:00, Monday to Friday, like the Settings
 /// defaults; missing fields in a saved file get these too.
 impl Default for ProfileRules {
@@ -361,6 +389,9 @@ pub struct Config {
     /// is connected. Global, so applying a profile never changes them.
     #[serde(default)]
     pub profile_rules: ProfileRules,
+    /// Notifications of other apps on the notch. Global, like the rules above.
+    #[serde(default)]
+    pub app_notices: AppNoticeRules,
     /// Set in a profile's file once Booki keeps it up to date by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_saved: bool,
@@ -532,6 +563,7 @@ impl Default for Config {
             settings_intro_seen: false,
             last_profile: String::new(),
             profile_rules: ProfileRules::default(),
+            app_notices: AppNoticeRules::default(),
             auto_saved: false,
             notch_trigger: default_notch_trigger(),
             notch_visibility: default_notch_visibility(),

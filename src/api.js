@@ -68,6 +68,7 @@ const DEMO_CONFIG = {
   settingsIntroSeen: true,
   lastProfile: "",
   profileRules: { enabled: false, monitorProfile: "", scheduleProfile: "", scheduleFrom: "09:00", scheduleTo: "18:00", scheduleDays: [1, 2, 3, 4, 5], otherProfile: "" },
+  appNotices: { enabled: false, showText: true, apps: [] },
   edgeGap: 12,
   taskbarFollow: true,
   taskbarSettleMs: 1000,
@@ -233,6 +234,9 @@ async function mockInvoke(cmd, args) {
       ].slice(0, (args && args.limit) || 12);
     case "wallpaper_accent":
       return "#3a86ff";
+    case "app_notices_access": return "allowed";
+    case "app_notice_sources": return [{ id: "Slack", name: "Slack" }, { id: "WhatsApp", name: "WhatsApp" }];
+    case "app_notice_done": return null;
     case "media_info":
       return { title: "Capybara Groove", artist: "Los Roedores", playing: true, thumb: null, art_id: "", position_ms: 72000, duration_ms: 214000, can_seek: true, source: "" };
     case "media_seek": return true;
@@ -270,10 +274,11 @@ async function mockInvoke(cmd, args) {
       demoProfiles[demoConfig.lastProfile] = structuredClone(demoConfig);
       return null;
     case "profile_apply": {
-      const rules = demoConfig.profileRules;
+      const { profileRules: rules, appNotices: notices } = demoConfig;
       demoConfig = structuredClone(demoProfiles[(args && args.name) || ""] || demoConfig);
       demoConfig.lastProfile = (args && args.name) || "";
       demoConfig.profileRules = rules;
+      demoConfig.appNotices = notices;
       return structuredClone(demoConfig);
     }
     case "profile_preview": {
@@ -659,6 +664,9 @@ export const dock = {
   trashIsEmpty: () => invoke("trash_is_empty"),
   emptyTrash: () => invoke("empty_trash"),
   wallpaperAccent: () => invoke("wallpaper_accent"),
+  appNoticesAccess: (ask = false) => invoke("app_notices_access", { ask }),
+  appNoticeSources: () => invoke("app_notice_sources"),
+  appNoticeDone: (id) => invoke("app_notice_done", { id }),
   mediaInfo: () => invoke("media_info"),
   mediaToggle: () => invoke("media_toggle"),
   mediaNext: () => invoke("media_next"),
@@ -823,6 +831,12 @@ export async function onNotchToast(cb) {
     if (p && typeof p === "object") cb(p);
     else cb({ title: String(p || ""), detail: "" });
   });
+}
+
+/** Another app's notification, chosen in Settings: { id, appId, app, title, body, more }. */
+export async function onAppNotice(cb) {
+  if (!T?.event?.listen) return () => {};
+  return T.event.listen("booki://app-notice", (event) => { if (event.payload && typeof event.payload === "object") cb(event.payload); });
 }
 
 /** A notice action resolves only against callbacks already registered by dock. */

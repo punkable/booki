@@ -9,6 +9,7 @@ mod agent_bridge;
 mod agent_windows;
 mod ai_usage;
 mod app_catalog;
+mod app_notices;
 #[cfg(any(windows, test))]
 mod approach;
 mod apps;
@@ -983,6 +984,7 @@ fn import_config(app: AppHandle, path: String, expected: Option<Config>) -> Resu
     // old backup must not silently replace or disable them.
     let live = config::load();
     cfg.profile_rules = live.profile_rules;
+    cfg.app_notices = live.app_notices;
     cfg.last_profile = live.last_profile;
     cfg.backup_folder = live.backup_folder;
     apply_config_snapshot(&app, cfg)
@@ -1689,6 +1691,9 @@ pub fn run() {
             open_data_dir,
             wallpaper_accent,
             media_info,
+            app_notices::app_notices_access,
+            app_notices::app_notice_sources,
+            app_notices::app_notice_done,
             media_art,
             media_seek,
             media_toggle,
@@ -1809,6 +1814,7 @@ pub fn run() {
             hotkeys::start(app.handle());
             readings::start(app.handle());
             focus::start();
+            app_notices::start(app.handle());
             auto_profile::start(app.handle());
             running::start(app.handle());
 

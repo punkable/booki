@@ -146,6 +146,7 @@ pub(crate) fn switch_to(
     // The switching rules are global: a profile saved before they changed
     // must not bring back its old copy of them.
     cfg.profile_rules = live.profile_rules;
+    cfg.app_notices = live.app_notices;
     cfg.backup_folder = live.backup_folder;
     // About this PC and this person, not about a way of working.
     cfg.plugin_terms = live.plugin_terms;

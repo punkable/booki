@@ -94,6 +94,8 @@ features = [
     "Foundation_Collections",
     "Storage_Streams",
     "UI_Notifications",
+    # Other apps' notifications on the notch, opt-in (app_notices.rs).
+    "UI_Notifications_Management",
     "Data_Xml_Dom",
     # Rounded acrylic behind the dock (win/material.rs).
     "Foundation_Numerics",
