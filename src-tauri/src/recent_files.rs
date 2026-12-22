@@ -141,7 +141,8 @@ pub(crate) async fn app_recent_items(path: String) -> Vec<RecentFile> {
         .unwrap_or_default()
 }
 
-fn jump_list_items(app_path: &str, cap: usize) -> Vec<RecentFile> {
+/// The AppUserModelIDs Windows may know a pinned app by, most likely first.
+pub(crate) fn app_ids(app_path: &str) -> Vec<String> {
     let app_path = app_path.trim();
     if app_path.is_empty() {
         return Vec::new();
@@ -161,9 +162,13 @@ fn jump_list_items(app_path: &str, cap: usize) -> Vec<RecentFile> {
     } else {
         win::app_id_known_folders()
     };
+    app_id_candidates(explicit.as_deref(), &exe, &folders)
+}
+
+fn jump_list_items(app_path: &str, cap: usize) -> Vec<RecentFile> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for id in app_id_candidates(explicit.as_deref(), &exe, &folders) {
+    for id in app_ids(app_path) {
         for (name, path) in win::jump_list_recent(&id, cap) {
             if out.len() >= cap {
                 return out;

@@ -68,7 +68,7 @@ const DEMO_CONFIG = {
   settingsIntroSeen: true,
   lastProfile: "",
   profileRules: { enabled: false, monitorProfile: "", scheduleProfile: "", scheduleFrom: "09:00", scheduleTo: "18:00", scheduleDays: [1, 2, 3, 4, 5], otherProfile: "" },
-  appNotices: { enabled: false, showText: true, apps: [] },
+  appNotices: { enabled: false, showText: true, badges: false, apps: [] },
   edgeGap: 12,
   taskbarFollow: true,
   taskbarSettleMs: 1000,

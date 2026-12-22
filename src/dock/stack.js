@@ -13,7 +13,8 @@ import { createFolderNavigation } from "./folder-navigation.js";
 import { buildAddPanel } from "./add-panel.js";
 import { buildLauncher } from "./launcher.js";
 import { S } from "./state.js";
-import { launchChild, openPath } from "./open-path.js";
+import { paintUnread } from "./unread.js";
+import { launchChild, openAll, openPath, opensTogether } from "./open-path.js";
 import { isVertical, widgetLabel, syncIcon, resolveIcon, menuPinTitle } from "./helpers.js";
 import { dockEl, esc, stackEl } from "./dom.js";
 import { reframe, applyFrame } from "./frame.js";
@@ -185,6 +186,13 @@ export async function openStack(tileEl, item) {
     });
     input.addEventListener("blur", () => renameGroup(item, input.value, { commit: true }));
     head.appendChild(input);
+    if (opensTogether(item).length > 1) {
+      const all = document.createElement("button");
+      all.type = "button"; all.className = "stack-close stack-head-add stack-open-all";
+      all.innerHTML = icon("launch"); all.title = t("group.openAll"); all.setAttribute("aria-label", t("group.openAll"));
+      all.addEventListener("click", (ev) => { ev.stopPropagation(); void openAll(S.cfg.pinned.find((pin) => pin.id === item.id) || item); closeStack(); });
+      head.appendChild(all);
+    }
     // Adding lives in the header, as quiet icon buttons, so the grid holds
     // only the group's own apps and nothing competes with them.
     for (const [glyphName, label, kind] of [["plus", t("apps.addToFolder"), "app"], ["folder-plus", t("m.addFolder"), "folder"]]) {
@@ -531,6 +539,7 @@ export async function openStack(tileEl, item) {
 
   S.stackOpen = true;
   document.body.classList.add("stack-open");
+  paintUnread();
   // Pick up any widgets rendered inside the flyout so they poll live while open.
   cacheWidgetEls();
   syncPolls();

@@ -27,3 +27,17 @@ export function launchChild(item, { newInstance = false } = {}) {
   const open = item.kind === "app" && !newInstance && S.cfg.focusIfRunning !== false ? windowsFor(item) : [];
   return open.length ? dockApi.focusWindow(Number(open[0].hwnd)) : openPath(item);
 }
+
+export const opensTogether = (group) => (group.children || []).filter((item) => ["app", "folder"].includes(item.kind) && item.path);
+
+/** Open everything a group holds, like a set of apps for one job. What is
+ *  already open only comes forward, and first, so the new windows end on top. */
+export async function openAll(group) {
+  const items = opensTogether(group);
+  const isOpen = (item) => item.kind === "app" && windowsFor(item).length > 0;
+  for (const item of [...items.filter(isOpen), ...items.filter((item) => !isOpen(item))]) {
+    await launchChild(item);
+    // One after another: a dozen programs starting at once stall a slow disk.
+    await new Promise((resolve) => setTimeout(resolve, 180));
+  }
+}

@@ -30,6 +30,7 @@ import { S } from "./state.js";
 import { iconCache, baseSize, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
 import { dockEl, dockKeys } from "./dom.js";
 import { fitDock } from "./frame.js";
+import { paintUnread } from "./unread.js";
 import { cacheWidgetEls, tickClocks, syncPolls, refreshMedia } from "./live-widgets.js";
 import { syncFocus } from "./focus-dnd.js";
 
@@ -105,6 +106,7 @@ export async function render() {
   // syncPolls() paints at once and restarts timers only if the live widget
   // kinds changed; it self-guards while the dock is tucked away.
   if (!S.hiddenState) syncPolls();
+  paintUnread();
 }
 
 function actionTile(item) {

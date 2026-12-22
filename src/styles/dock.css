@@ -574,6 +574,33 @@ body.show-labels .tile.group.unnamed .label { display: none; }
 }
 .tile .badge:not(:empty) { display: flex; }
 
+/* Waiting notifications, in the taskbar's red. The window count steps down. */
+.unread {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  font: 700 10px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: #c42b1c;
+  border-radius: var(--r-pill);
+  box-shadow: 0 0 0 1.5px var(--layer-strong);
+  pointer-events: none;
+}
+.stack-item .unread { top: 0; right: 6px; }
+.tile:has(> .unread) .badge { top: auto; bottom: -3px; }
+.unread.grew { animation: unread-hop var(--dur-5) cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes unread-hop { from { scale: 0.4; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .unread.grew { animation: none; } }
+body.edit .unread, .tile.drag-clone .unread { display: none; }
+
 /* Remove (×) button — visible only in edit mode */
 .tile .rm {
   position: absolute;

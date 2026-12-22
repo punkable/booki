@@ -190,6 +190,8 @@ pub struct AppNoticeRules {
     pub enabled: bool,
     /// Show what the message says, not only which app sent it.
     pub show_text: bool,
+    /// Count each pinned app's waiting notifications on its icon.
+    pub badges: bool,
     pub apps: Vec<NoticeApp>,
 }
 
@@ -198,6 +200,7 @@ impl Default for AppNoticeRules {
         Self {
             enabled: false,
             show_text: true,
+            badges: false,
             apps: Vec::new(),
         }
     }

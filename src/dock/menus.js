@@ -5,6 +5,7 @@ import { icon } from "../icons.js";
 import { t, ensureLang } from "../i18n.js";
 import { menuActions } from "./context-menu.js";
 import { S } from "./state.js";
+import { openAll, opensTogether } from "./open-path.js";
 import { widgetLabel, findPinnedById, findWidgetPin, baseName, menuPinTitle } from "./helpers.js";
 import { dockEl, ctxMenu, stackEl } from "./dom.js";
 import { reframe } from "./frame.js";
@@ -79,6 +80,14 @@ export function openMenu(e, item) {
       const tileEl = dockEl.querySelector(`.tile[data-id="${item.id}"]`);
       if (tileEl) openStack(tileEl, item);
     });
+    if (item.kind === "group" && opensTogether(item).length > 1) {
+      add("external", t("group.openAll"), () => { void openAll(item); });
+      add(item.style?.openAll ? "check" : "launch", t("group.openAllClick"), async () => {
+        const pin = findPinnedById(item.id) || item;
+        pin.style = { ...(pin.style || {}), openAll: !pin.style?.openAll };
+        await persist();
+      });
+    }
     if (item.kind === "group") addMenuSection(ctxMenu, "pencil", t("refine.customize"), () => openGroupLook(e, item), "dialog");
   } else if (item.kind === "trash") {
     add("trash", t("m.open"), () => dockApi.launch("shell:RecycleBinFolder", []));

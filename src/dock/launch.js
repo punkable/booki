@@ -11,7 +11,7 @@ import { addMenuHead, placeMenu, closeMenu, resetMenu } from "./menu-core.js";
 import { windowsFor, clearAttention } from "./running-windows.js";
 import { openWidget } from "./widget-editors.js";
 import { toggleStack } from "./stack.js";
-import { openPath } from "./open-path.js";
+import { openAll, openPath } from "./open-path.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
 // the imports never form a cycle.
@@ -40,6 +40,16 @@ export function launch(el, item, mods = {}) {
   }
   // Folder pins and groups open a "stack"/folder flyout instead of launching.
   if (item.kind === "folder" || item.kind === "group") {
+    // Set to open together: the click starts them all, Shift still looks inside.
+    // The tile may still hold the group as it was before that was chosen.
+    if (item.kind === "group") item = S.cfg.pinned.find((pin) => pin.id === item.id) || item;
+    if (item.kind === "group" && item.style?.openAll && !mods.newInstance) {
+      S.pinnedReveal = false;
+      scheduleHide();
+      markLaunching(el);
+      void openAll(item);
+      return;
+    }
     toggleStack(el, item);
     return;
   }

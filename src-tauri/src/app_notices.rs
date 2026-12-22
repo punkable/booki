@@ -2,10 +2,10 @@
 //! and then only for the apps they choose. Windows refuses the "something new"
 //! event to apps installed like Booki, so its list is read every few seconds
 //! while this is on. Nothing read here is written to disk, logged or sent.
-use crate::config::{self, AppNoticeRules};
-use crate::{notifications, util, win};
+use crate::config::{self, AppNoticeRules, PinnedApp};
+use crate::{notifications, recent_files, util, win};
 use serde::Serialize;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -118,23 +118,80 @@ impl Feed {
     }
 }
 
+/// How many notifications wait for each pinned app, by pin id. A pin is
+/// matched by the ids Windows may know it by, then by its name: many programs
+/// only take an id while they run.
+fn count_by_pin(
+    list: &[Notice],
+    pinned: &[PinnedApp],
+    ids_of: &mut impl FnMut(&str) -> Vec<String>,
+) -> BTreeMap<String, usize> {
+    let mut out = BTreeMap::new();
+    for pin in pinned {
+        out.extend(count_by_pin(list, &pin.children, ids_of));
+        if pin.kind != "app" {
+            continue;
+        }
+        let ids = ids_of(&pin.path);
+        let mine = |notice: &&Notice| {
+            ids.iter().any(|id| id.eq_ignore_ascii_case(&notice.app_id))
+                || (!pin.name.is_empty() && pin.name.to_lowercase() == notice.app.to_lowercase())
+        };
+        let count = list.iter().filter(mine).count();
+        if count > 0 {
+            out.insert(pin.id.clone(), count);
+        }
+    }
+    out
+}
+
+/// Last counts sent, for a dock that starts later.
+static COUNTS: Mutex<BTreeMap<String, usize>> = Mutex::new(BTreeMap::new());
+
+fn publish_counts(app: &AppHandle, now: BTreeMap<String, usize>) {
+    let mut last = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
+    if *last != now {
+        let _ = app.emit("booki://unread-changed", now.clone());
+        *last = now;
+    }
+}
+
+#[tauri::command]
+pub(crate) fn app_unread() -> BTreeMap<String, usize> {
+    COUNTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
     let changes = config::changes();
     std::thread::spawn(move || {
         let mut feed = Feed::default();
+        // Reading a shortcut is a disk visit; its id does not change.
+        let mut known: HashMap<String, Vec<String>> = HashMap::new();
         loop {
             let live = config::snapshot();
             let rules = &live.app_notices;
-            let waited = if rules.enabled {
+            let waited = if rules.enabled || rules.badges {
                 let list = win::notice_list();
                 let wait = if list.is_some() { LOOK } else { LOOK_DENIED };
                 match list {
                     Some(list) => {
                         remember_sources(&list);
-                        for news in feed.news(&list, rules) {
+                        let news = feed.news(&list, rules);
+                        for news in news.into_iter().filter(|_| rules.enabled) {
                             let _ = app.emit("booki://app-notice", news);
                         }
+                        let counts = if rules.badges {
+                            count_by_pin(&list, &live.pinned, &mut |path| {
+                                known
+                                    .entry(path.to_string())
+                                    .or_insert_with(|| recent_files::app_ids(path))
+                                    .clone()
+                            })
+                        } else {
+                            BTreeMap::new()
+                        };
+                        publish_counts(&app, counts);
                     }
                     // Unreadable is not empty: old ones must not return as new.
                     None => feed = Feed::default(),
@@ -142,6 +199,7 @@ pub(crate) fn start(app: &AppHandle) {
                 changes.recv_timeout(wait)
             } else {
                 feed = Feed::default();
+                publish_counts(&app, BTreeMap::new());
                 changes.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };
             if waited == Err(RecvTimeoutError::Disconnected) {
@@ -164,7 +222,8 @@ pub(crate) async fn app_notices_access(ask: bool) -> Result<&'static str, String
 #[tauri::command]
 pub(crate) async fn app_notice_sources() -> Result<Vec<NoticeSource>, String> {
     util::blocking(|| {
-        if !config::snapshot().app_notices.enabled {
+        let rules = &config::snapshot().app_notices;
+        if !rules.enabled && !rules.badges {
             return Vec::new();
         }
         remember_sources(&win::notice_list().unwrap_or_default());
@@ -204,6 +263,7 @@ mod tests {
         AppNoticeRules {
             enabled: true,
             show_text,
+            badges: false,
             apps: vec![NoticeApp {
                 id: "Chat!App".into(),
                 name: "Chat".into(),
@@ -249,6 +309,34 @@ mod tests {
         let mut mine = notice(1, "Booki");
         mine.app_id = own.into();
         assert!(Feed(Some(HashSet::new())).news(&[mine], &rules).is_empty());
+    }
+
+    #[test]
+    fn waiting_notifications_are_counted_by_pin_also_inside_groups() {
+        let pin = |id: &str, name: &str, path: &str, children| PinnedApp {
+            kind: if path.is_empty() { "group" } else { "app" }.into(),
+            children,
+            ..serde_json::from_value(
+                serde_json::json!({ "id": id, "name": name, "path": path, "args": [] }),
+            )
+            .unwrap()
+        };
+        let pinned = [
+            pin(
+                "g",
+                "Work",
+                "",
+                vec![pin("c", "My chat", "chat.lnk", vec![])],
+            ),
+            pin("m", "mail", "mail.exe", vec![]),
+            pin("x", "Other", "other.exe", vec![]),
+        ];
+        let list = [notice(1, "Chat"), notice(2, "Chat"), notice(3, "Mail")];
+        let counts = count_by_pin(&list, &pinned, &mut |path| match path {
+            "chat.lnk" => vec!["chat!app".into()],
+            _ => vec![path.to_string()],
+        });
+        assert_eq!(counts, BTreeMap::from([("c".into(), 2), ("m".into(), 1)]));
     }
 
     #[test]

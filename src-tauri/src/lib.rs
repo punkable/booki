@@ -1701,6 +1701,7 @@ pub fn run() {
             app_notices::app_notices_access,
             app_notices::app_notice_sources,
             app_notices::app_notice_done,
+            app_notices::app_unread,
             media_art,
             media_seek,
             media_toggle,
