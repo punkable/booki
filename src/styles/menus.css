@@ -143,27 +143,6 @@ body.edge-top .drop-hint.show { transform: none; }
 /* Windows high contrast: the hovered or focused row uses the system Highlight
    colours instead of a fixed blue (see the contrast block in styles.css). */
 @media (forced-colors: active) {
-  .menu button:hover,
-  .menu button:focus-visible,
-  .menu button.danger:hover,
-  .menu button.danger:focus-visible {
-    color: HighlightText;
-    background: Highlight;
-  }
-  .menu button:hover svg,
-  .menu button:focus-visible svg,
-  .menu button.danger:hover svg,
-  .menu button.danger:focus-visible svg {
-    color: HighlightText;
-  }
-  .menu .sep {
-    background: CanvasText;
-  }
-  .drop-hint {
-    color: HighlightText;
-    background: Highlight;
-    box-shadow: none;
-  }
   /* Filled Highlight states draw their own colours: without this the browser
      paints a Canvas backplate behind the text and hides it. */
   .menu button:hover,
@@ -219,4 +198,5 @@ body.edge-top .drop-hint.show { transform: none; }
 .menu .customizer-footer .customizer-apply { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
 .menu.group-customizer button:disabled { opacity: .5; cursor: default; }
 .customizer-error { color: var(--danger-text); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
-@media (forced-colors: active) { .menu .customizer-picker .customizer-swatch { forced-color-adjust: none; } }
+@media (forced-colors: active) { .menu .customizer-picker .customizer-swatch { forced-color-adjust: none; }
+}

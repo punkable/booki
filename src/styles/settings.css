@@ -317,7 +317,6 @@
 .screen-spot:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .screen-dock { transition: none; } }
 
-
 /* Notices */
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; padding: 12px 16px; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); }
 .notice > span { flex: 1 1 240px; }
@@ -751,7 +750,6 @@
 .sticky-preview .live-preview-scene.stage { min-height: 118px; padding: 18px 16px; border-radius: var(--r-card); box-shadow: var(--card-shadow); }
 .sticky-preview .live-preview-scene.stage .live-preview-caption { display: none; }
 
-
 /* ── Windows high contrast ──────────────────────────────────────────────
    forced-colors, repeated under [data-high-contrast] as a fallback (set by
    platform-preferences.js). Tokens map to system colours so cards, controls
@@ -781,39 +779,6 @@
     --accent-contrast: HighlightText;
     color: CanvasText;
     background: Canvas;
-  }
-  .settings-body :focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-  .nav-item[aria-current="page"],
-  .search-results button[aria-selected="true"],
-  .app-library-filters button[aria-selected="true"],
-  .ui-seg-item.on {
-    color: HighlightText;
-    background: Highlight;
-    box-shadow: none;
-  }
-  .catalog-card[aria-pressed="true"],
-  .icon-cell[aria-pressed="true"],
-  .finish-card[aria-checked="true"],
-  .swatch[aria-pressed="true"],
-  .swatch[data-active] {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-  .ui-slider input::-webkit-slider-runnable-track {
-    background: CanvasText;
-  }
-  .live-preview-bar,
-  .sticky-preview,
-  .finish-sample-bar {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .sticky-preview {
-    background: Canvas;
-    -webkit-mask: none;
   }
   .swatch {
     forced-color-adjust: none;
@@ -955,7 +920,8 @@
 .settings-body input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
 .settings-body input[type="checkbox"]:checked::after { content: ""; width: 10px; height: 6px; margin-top: -3px; border: solid var(--accent-contrast); border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
 .settings-body input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
-@media (forced-colors: active) { .settings-body input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; } }
+@media (forced-colors: active) { .settings-body input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; }
+}
 
 /* Widget catalog, like the Windows widget picker: the live preview first,
    then the name with a small check when it is on the dock (a badge used to
@@ -982,7 +948,8 @@
 .widget-location-results button { text-align: start; white-space: normal; }
 .widget-action { margin-block: 10px; }
 .widget-content-fields textarea { width: 100%; resize: vertical; min-height: 130px; }
-@media (forced-colors: active) { .widget-settings-tabs [aria-selected="true"] { border-color: Highlight; outline: 1px solid Highlight; } }
+@media (forced-colors: active) { .widget-settings-tabs [aria-selected="true"] { border-color: Highlight; outline: 1px solid Highlight; }
+}
 .widget-settings-workspace { padding: 0 0 8px; }
 .widget-settings-panel { padding: 4px 16px 0; }
 /* Segmented choices never cut off: in narrow panes they wrap to a second row. */

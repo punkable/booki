@@ -503,41 +503,7 @@ body.notch-body.surface-glass.native-material.card .notch-pill.mat-wait { backgr
   .nl-eq i { transform: scaleY(0.6); }
   .nc-bar i { transition: none; }
 }
-@media (forced-colors: active) {
-  .notch-pill {
-    --surface-ink: CanvasText;
-    --ink: CanvasText;
-    --ink-2: CanvasText;
-    --ink-3: CanvasText;
-    --bg: Canvas;
-    --layer: Canvas;
-    --layer-strong: Canvas;
-    --surface-tint: Canvas;
-    --surf-fill: Canvas;
-    --panel-fill: Canvas;
-    --hover: Canvas;
-    --pressed: Canvas;
-    --stroke: CanvasText;
-    --stroke-strong: CanvasText;
-    --surf-stroke: CanvasText;
-    --accent: Highlight;
-    --accent-contrast: HighlightText;
-    color: CanvasText;
-    background: Canvas;
-    border-color: CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .notch-pill:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-  .notch-pill::after {
-    background: CanvasText;
-    box-shadow: none;
-  }
-}
+
 :root[data-high-contrast] .notch-pill {
   --surface-ink: CanvasText;
   --ink: CanvasText;

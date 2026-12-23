@@ -167,38 +167,11 @@ body.settings-body::before {
 }
 
 /* ─────────── Windows high contrast ───────────
-   forced-colors is how WebView2 reports a Windows contrast theme. The same
-   rules repeat under [data-high-contrast], which platform-preferences.js sets
-   from the backend, in case the media query does not match. Surfaces go solid
-   (no glass, no sheen), every tile and panel gets a visible edge, and focus,
-   selection and running state use the system Highlight colours. */
-@media (forced-colors: active) {
-  .notch-toast {
-    --surface-ink: CanvasText;
-    --ink: CanvasText;
-    --ink-2: CanvasText;
-    --ink-3: CanvasText;
-    --bg: Canvas;
-    --layer: Canvas;
-    --layer-strong: Canvas;
-    --surface-tint: Canvas;
-    --surf-fill: Canvas;
-    --panel-fill: Canvas;
-    --hover: Canvas;
-    --pressed: Canvas;
-    --stroke: CanvasText;
-    --stroke-strong: CanvasText;
-    --surf-stroke: CanvasText;
-    --accent: Highlight;
-    --accent-contrast: HighlightText;
-    color: CanvasText;
-    background: Canvas;
-    border-color: CanvasText;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
+   A Windows contrast theme sets [data-high-contrast] (platform-preferences.js),
+   here and in the other files. Surfaces go solid (no glass, no sheen), every
+   tile and panel gets a visible edge, and focus, selection and running state
+   use the system Highlight colours. */
+
 :root[data-high-contrast] .notch-toast {
   --surface-ink: CanvasText;
   --ink: CanvasText;

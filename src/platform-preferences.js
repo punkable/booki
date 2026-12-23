@@ -13,15 +13,20 @@ function refreshPlatformPreferences() {
   });
   return pending;
 }
+/** A Windows contrast theme, as WebView2 or the backend reports it. The styles
+ *  have one set of rules for it, under this attribute. */
+const forcedColors = matchMedia('(forced-colors: active)');
+function markContrast() {
+  document.documentElement.toggleAttribute('data-high-contrast', forcedColors.matches || capabilities?.highContrast === true);
+}
+markContrast();
+forcedColors.addEventListener('change', markContrast);
 function take(value) {
   if (!value || typeof value.transparency !== 'boolean') return;
   capabilities = value;
   document.documentElement.toggleAttribute('data-reduce-transparency', !value.transparency);
   document.documentElement.toggleAttribute('data-reduce-motion', value.animations === false);
-  // Windows reports high contrast separately; the backend also folds it into
-  // `transparency`, but CSS needs to know it is a contrast theme, not just less glass.
-  // forced-colors covers WebView2; this is the fallback when it does not match.
-  document.documentElement.toggleAttribute('data-high-contrast', value.highContrast === true);
+  markContrast();
   applyTextScale(value.textScale);
   for (const subscriber of subscribers) subscriber(value);
 }
