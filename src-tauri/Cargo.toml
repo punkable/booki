@@ -53,6 +53,8 @@ png = "0.18"
 # Logitech HID++ battery over Bolt/Unifying receivers (win/logitech.rs).
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 windows-dpapi = "0.2"
+# The memory a hidden page keeps (win/webview.rs); the version Tauri uses.
+webview2-com = "0.39"
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"

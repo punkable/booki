@@ -243,6 +243,7 @@ fn show_toast_frame(
             let _ = notch.set_position(PhysicalPosition::new(x, y));
         }
         let _ = notch.show();
+        crate::resting::changed();
         let _ = notch.set_ignore_cursor_events(FULLSCREEN_BLACKOUT.load(Ordering::Relaxed));
         crate::CURSOR_RESYNC.store(true, Ordering::Release);
         let _ = app.emit(
@@ -275,6 +276,7 @@ pub(crate) fn notch_preview(app: AppHandle) {
         let cfg = config::load();
         let _ = position_notch(&notch, &cfg.edge);
         let _ = notch.show();
+        crate::resting::changed();
     }
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(2800));

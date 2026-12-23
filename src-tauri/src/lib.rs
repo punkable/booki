@@ -61,6 +61,7 @@ mod readings;
 mod recent_files;
 mod recovery;
 mod reminders;
+mod resting;
 mod running;
 mod sensors;
 mod settings_file;
@@ -255,6 +256,7 @@ fn hide_all(app: AppHandle) {
     if let Some(dock) = app.get_webview_window("dock") {
         let _ = dock.hide();
     }
+    resting::changed();
 }
 
 /// Clear the fullscreen blackout latch so reveal/hide can run again. The
@@ -647,6 +649,7 @@ pub fn run() {
             focus::start();
             reminders::start(app.handle());
             app_notices::start(app.handle());
+            resting::start(app.handle());
             #[cfg(windows)]
             capture_use::start(app.handle());
             auto_profile::start(app.handle());

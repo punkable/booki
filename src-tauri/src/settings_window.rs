@@ -131,6 +131,14 @@ pub(crate) fn settings_size(app: &AppHandle) -> (f64, f64) {
     (w.max(520.0), h.max(480.0))
 }
 
+/// How Booki's browser starts: what wry passes by itself, one process for all
+/// of Booki's pages, and nothing fetched for features no page here uses. The
+/// dock and the notch say the same in tauri.conf.json, as they must.
+pub(crate) const BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+    --autoplay-policy=no-user-gesture-required \
+    --renderer-process-limit=1 --disable-component-update --disable-background-networking";
+
 pub(crate) fn open_settings_url(app: &AppHandle, url: &str) {
     if let Some(existing) = app.get_webview_window("settings") {
         bring_settings_forward(&existing);
@@ -148,6 +156,7 @@ pub(crate) fn open_settings_url(app: &AppHandle, url: &str) {
         // Windows, so HTML drag and drop never fires in the page. Settings
         // moves apps in and out of groups with it and takes no file drops.
         .disable_drag_drop_handler()
+        .additional_browser_args(BROWSER_ARGS)
         .build();
     // NOTE: the settings window is never built transparent: a transparent
     // WebView2 window rendered blank on real Windows. Mica comes afterwards

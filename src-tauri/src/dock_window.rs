@@ -356,6 +356,7 @@ pub(crate) fn hide_dock(app: AppHandle, edge: String) {
     if let Some(dock) = app.get_webview_window("dock") {
         let _ = dock.hide();
     }
+    crate::resting::changed();
 }
 
 /// Bring the dock back: hide the notch window (unless notch_always_visible is on)
@@ -377,6 +378,7 @@ pub(crate) fn reveal_dock(app: AppHandle) {
         let _ = dock.set_always_on_top(cfg.always_on_top);
         let _ = dock.show();
     }
+    crate::resting::changed();
     schedule_notch_handoff(&app);
     let _ = app.emit("booki://soft-reveal", ());
 }
@@ -394,6 +396,7 @@ pub(crate) fn lift_dock_window(dock: &tauri::WebviewWindow) {
     }
     let _ = dock.show();
     let _ = dock.set_focus();
+    crate::resting::changed();
 }
 
 /// The notch leaves once the dock has painted its first frame of the reveal
@@ -410,6 +413,7 @@ pub(crate) fn schedule_notch_handoff(app: &AppHandle) {
             if let Some(notch) = app.get_webview_window("notch") {
                 let _ = notch.hide();
             }
+            crate::resting::changed();
         }
     });
 }
@@ -426,6 +430,7 @@ pub(crate) fn notch_handoff(app: AppHandle) {
         if let Some(notch) = app.get_webview_window("notch") {
             let _ = notch.hide();
         }
+        crate::resting::changed();
     }
 }
 

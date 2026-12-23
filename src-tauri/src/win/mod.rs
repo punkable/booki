@@ -74,11 +74,14 @@ pub mod system_events;
 #[cfg(windows)]
 mod taskbar;
 #[cfg(windows)]
+mod webview;
+#[cfg(windows)]
 mod wifi;
 #[cfg(windows)]
 pub(crate) use {
     app_windows::*, apps::*, audio::*, bt_audio::*, clipboard::*, foreground::*, icons::*,
-    index::*, media::*, notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, wifi::*,
+    index::*, media::*, notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, webview::*,
+    wifi::*,
 };
 
 #[cfg(not(windows))]
