@@ -12,10 +12,10 @@ Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.4.0/Booki_1.4.0_x64-setup.exe"><b>Download for Windows v1.4.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.4.0/Booki_1.4.0_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.4.0/Booki_1.4.0_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.4.0.md">What's new v1.4.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v1.5.0/Booki_1.5.0_x64-setup.exe"><b>Download for Windows v1.5.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.5.0/Booki_1.5.0_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.5.0/Booki_1.5.0_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v1.5.0.md">What's new v1.5.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -50,7 +50,7 @@ Free, open source, no account. For Windows 10 and 11.</p>
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums and conversions, and actions such as lock, mute or start focusing. |
 | **Profiles** | A dock for work and another for play, switched by hand, by the hour or when you connect a monitor. |
 | **Look** | Taskbar, glass or solid. Light or dark. Booki's tan, the Windows accent or any colour. |
-| **Plugins** | Optional: video and audio downloads, USB headset battery, RGB lighting, hardware sensors and app updates. Nothing is installed until you ask. |
+| **Plugins** | Optional: video and audio downloads, app updates, temperatures and fans, USB headset battery and RGB lighting. Sends files with Blip and dictates with Hex if you have them. Nothing is installed until you ask. |
 
 Booki speaks English, Spanish, Portuguese, French and German.
 
@@ -78,21 +78,22 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 <p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
-## What's new in 1.4.0
+## What's new in 1.5.0
 
-Better looking, quieter and attentive to how you use it
+Blip and Hex, menus you can read and batteries you can trust
 
-- Folders and groups open with a new design. Downloads are sorted by date, photos open as a gallery, and typing searches.
-- Pinned apps have their real name, follow their updates and leave the dock when you uninstall them, with an undo.
-- On Home, Booki suggests apps you use a lot, ones you no longer open and ones you always open together. The launcher learns what you pick.
-- The notch waits until you stop on it, opens small and learns: where you close it right away, it stops insisting. With music it takes the colour of the cover.
-- AI agents only appear inside the notch, when you open it, and no longer say “working” or “paused” when they are not. Hermes shows up too.
-- The notch and the dock make room for small windows of other programs, such as dictation tools, and go back afterwards.
-- Notch and Appearance have a page of their own, and notifications list only the apps you choose.
-- The icon you point at grows in place without covering its neighbour, and several windows are dots under the icon.
-- Booki knows what is on each screen: watching something on one and working on the other no longer brings out the dock or the notch. It also takes up less.
+- Send files with Blip: drop them on its icon, choose “Send with Blip” in a folder on the dock, or do it from the notch.
+- A microphone on the dock to dictate with Hex. It lights up while it listens.
+- Temperatures and fans turn on with one button, with nothing to set up, and read like the rest of the System widget.
+- The Plugins page says first what each one gives you and what to do next.
+- Menus are no longer see-through over groups and panels.
+- An app inside a group can be removed from the dock directly, with the same menu it has outside.
+- Notices and the Undo button fit on one line beside the dock and do not cover what you have open.
+- A click on the dock no longer reloads icons and readings: each one keeps what it was showing.
+- Each device has a single source for its reading. A sleeping mouse or keyboard keeps its last value, and an odd jump is checked before it is shown.
+- Booki looks at the Windows colour and the wallpaper behind the dock so text and icons stay readable in light and dark.
 
-[Full release notes](docs/releases/v1.4.0.md)
+[Full release notes](docs/releases/v1.5.0.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -168,7 +169,7 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.4.0, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v1.5.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
 
 ## Everyday controls
@@ -222,9 +223,9 @@ Collector supports video, audio, files and galleries: paste one link per line to
 
 | Version | What changed |
 |---|---|
+| [1.4.0](docs/releases/v1.4.0.md) | Better looking, quieter and attentive to how you use it |
 | [1.3.0](docs/releases/v1.3.0.md) | A dock that tells you, reminds you and finds things |
 | [1.2.0](docs/releases/v1.2.0.md) | A more personal dock and a quieter notch |
-| [1.1.0](docs/releases/v1.1.0.md) | Pin from the gallery and choose when the notch steps aside. |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

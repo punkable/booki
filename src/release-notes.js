@@ -42,7 +42,7 @@ function stabilityRelease() {
   ] };
 }
 
-export function previousReleases() { return [release130(), release120(), release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
+export function previousReleases() { return [release140(), release130(), release120(), release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
 function surfaceRelease() {
   return { version: "0.70.2", date: "2026-10-05", headline: t("surfaces.headline"), sections: [
     { icon: "sparkles", title: t("surfaces.design"), notes: [t("surfaces.unified"), t("surfaces.opacity"), t("surfaces.motion")] },
@@ -227,6 +227,14 @@ function release97() {
 }
 
 export function currentRelease() {
+  return { version: "1.5.0", date: "2026-12-23", headline: t("release150.headline"), sections: [
+    { icon: "plugins", title: t("plugins.title"), notes: [t("release150.blip"), t("release150.hex"), t("release150.sensors"), t("release150.page")] },
+    { icon: "grid", title: t("release150.dockTitle"), notes: [t("release150.menus"), t("release150.groups"), t("release150.notices"), t("release150.steady")] },
+    { icon: "headphones", title: t("release150.batteryTitle"), notes: [t("release150.battery")] },
+    { icon: "palette", title: t("tab.appearance"), notes: [t("release150.colors")] },
+  ] };
+}
+function release140() {
   return { version: "1.4.0", date: "2026-12-23", headline: t("release140.headline"), sections: [
     { icon: "folder", title: t("overhaul.appsFolders"), notes: [t("release140.folders"), t("release140.pins"), t("release140.ideas")] },
     { icon: "notch", title: t("notch.section"), notes: [t("release140.notch"), t("release140.agents"), t("release140.room")] },

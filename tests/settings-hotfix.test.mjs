@@ -216,14 +216,14 @@ test('plugins have their own searchable page and installation stays deliberate',
   await page.getByRole('combobox', { name: 'Search settings…' }).fill('HeadsetControl');
   await page.getByRole('option').filter({ hasText: 'Plugins' }).click();
   await page.locator('.page-plugins').waitFor();
-  assert.equal(await page.locator('.plugin-card').count(), 5);
+  assert.equal(await page.locator('.plugin-card').count(), 7); // five tools, and Blip and Hex
   assert.deepEqual(await page.evaluate(() => window.__pluginInstalls), []);
-  const section = page.locator('.plugin-card').filter({ has: page.getByRole('heading', { name: 'HeadsetControl', exact: true }) });
+  const section = page.locator('.plugin-card[data-setting-label="HeadsetControl"]');
   // The terms come with the first install; Cancel installs nothing.
-  await section.getByRole('button', { name: 'Download and install', exact: true }).click();
+  await section.getByRole('button', { name: 'Turn on', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.deepEqual(await page.evaluate(() => window.__pluginInstalls), []);
-  await section.getByRole('button', { name: 'Download and install', exact: true }).click();
+  await section.getByRole('button', { name: 'Turn on', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Accept and install', exact: true }).click();
   const error = section.getByRole('alert');
   await error.waitFor();

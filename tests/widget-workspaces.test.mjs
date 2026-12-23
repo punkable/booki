@@ -140,7 +140,7 @@ test('plugins offer the correct widget and configure an existing grouped Collect
 test('plugin installation waits for the Settings acceptance save barrier', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { initScript: `const old=window.__TAURI__.core.invoke;window.installs=[];window.__TAURI__.core.invoke=(cmd,args)=>{if(cmd==='plugin_status')return Promise.resolve({installed:false});if(cmd==='save_config'&&args.patch?.pluginTerms)return Promise.reject(new Error('disk full'));if(cmd==='plugin_install'){window.installs.push(args.id);return Promise.resolve('test');}return old(cmd,args);};` });
   await page.getByRole('navigation').getByRole('button', { name: 'Plugins', exact: true }).click();
-  await page.locator('.plugin-card[data-setting-label="yt-dlp"]').getByRole('button', { name: 'Download and install', exact: true }).click();
+  await page.locator('.plugin-card[data-setting-label="yt-dlp"]').getByRole('button', { name: 'Turn on', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Accept and install', exact: true }).click();
   await page.locator('.plugin-card[data-setting-label="yt-dlp"] [role=alert]').waitFor();
   assert.deepEqual(await page.evaluate(() => window.installs), []);
