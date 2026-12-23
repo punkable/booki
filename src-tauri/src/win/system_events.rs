@@ -46,7 +46,7 @@ const KINDS: [&str; 16] = [
     "catalog",
     "display-off",
     "display-on",
-    "energy-saver",
+    "workarea",
     "attention",
     "power",
 ];
@@ -101,10 +101,8 @@ unsafe fn power_setting_changed(lp: windows::Win32::Foundation::LPARAM) {
         });
     } else if guid == ENERGY_SAVER_STATUS {
         ENERGY_SAVER_NEW.store(value != 0, Ordering::Relaxed);
-        signal("energy-saver");
     } else if guid == POWER_SAVING_STATUS {
         ENERGY_SAVER_OLD.store(value != 0, Ordering::Relaxed);
-        signal("energy-saver");
     } else if guid == POWER_SOURCE || guid == BATTERY_LEVEL {
         // The charger went in or out, or the battery lost a point.
         signal("power");
@@ -327,6 +325,8 @@ unsafe extern "system" fn platform_message(
     match message {
         WM_CLIPBOARDUPDATE => signal("clipboard"),
         WM_POWERBROADCAST if wp.0 == PBT_POWERSETTINGCHANGE as usize => power_setting_changed(lp),
+        // The taskbar takes another space.
+        WM_SETTINGCHANGE if wp.0 == SPI_SETWORKAREA.0 as usize => signal("workarea"),
         // The accent colour (and with it, an automatic accent following a new
         // wallpaper) arrives as WM_DWMCOLORIZATIONCOLORCHANGED (0x0320).
         WM_SETTINGCHANGE | WM_THEMECHANGED | 0x0320 => signal("preferences"),

@@ -51,12 +51,12 @@ fn announced(app: &AppHandle, kind: &str) {
     }
     if kind == "catalog" {
         CATALOG_GENERATION.fetch_add(1, Ordering::Relaxed);
+        programs::forget();
         pin_care::catalog_moved();
         return;
     }
     let event = format!("booki://{kind}-changed");
     let _ = match kind {
-        "energy-saver" => app.emit(&event, win::system_events::energy_saver()),
         "attention" => app.emit(&event, win::system_events::attention_windows()),
         _ => app.emit(&event, ()),
     };

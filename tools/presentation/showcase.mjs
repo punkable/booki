@@ -25,7 +25,7 @@ const work = { id: 'grp-work', kind: 'group', name: 'Work', style: { color: '#6b
 const sample = `(() => { const old = window.__TAURI__.core.invoke;
   window.__TAURI__.core.invoke = (cmd, args = {}) => {
     if (cmd === 'media_info') return Promise.resolve(${JSON.stringify(SONG)});
-    if (cmd === 'list_windows') return Promise.resolve([{ hwnd: 1, title: 'Design review', exe: ${JSON.stringify(pathOf('chrome'))} }, { hwnd: 2, title: 'Docs', exe: ${JSON.stringify(pathOf('chrome'))} }, { hwnd: 3, title: 'Spotify', exe: ${JSON.stringify(pathOf('spotify'))} }]);
+    if (cmd === 'open_apps') return Promise.resolve({ windows: [{ hwnd: 1, title: 'Design review', exe: ${JSON.stringify(pathOf('chrome'))} }, { hwnd: 2, title: 'Docs', exe: ${JSON.stringify(pathOf('chrome'))} }, { hwnd: 3, title: 'Spotify', exe: ${JSON.stringify(pathOf('spotify'))} }], pins: { 'app-chrome': [1, 2], 'app-spotify': [3] } });
     if (cmd === 'list_installed_apps') return Promise.resolve([{ name: '', items: ${JSON.stringify(['chrome', 'spotify', 'discord', 'figma', 'notion', 'obsidian', 'github', 'steam', 'blender', 'code', 'claude'].map((key) => ({ name: app(key).name, path: pathOf(key) })))} }]);
     if (cmd === 'device_batteries') return Promise.resolve([{ name: 'MX Master 3S', kind: 'mouse', level: 78, source: 'logitech' }, { name: 'MX Keys Mini', kind: 'keyboard', level: 18, source: 'logitech' }, { name: 'WH-1000XM5', kind: 'headset', level: 64, charging: true, source: 'bluetooth' }]);
     if (cmd === 'search_files') return Promise.resolve([]);

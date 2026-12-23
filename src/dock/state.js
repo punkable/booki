@@ -8,8 +8,6 @@
 export const S = {
   // The live configuration, replaced on every reload.
   cfg: null,
-  nativeSupport: {},
-  appPollTick: null,
 
   // Visibility (auto-hide, notch summon, fullscreen).
   hiddenState: false,
@@ -49,6 +47,4 @@ export const S = {
   stackRefreshPins: null,
   // The clipboard flyout's search debounce; closeStack clears it.
   clipSearchTimer: null,
-
-  pollTimer: null,
 };

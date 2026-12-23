@@ -46,6 +46,11 @@ function reading(kind, read, decode = (payload) => payload) {
       start();
       return () => subscribers.delete(fn);
     },
+    /** Ask again for `fn`, which from the first time on hears every change. */
+    ask(fn) {
+      if (subscribers.has(fn)) refresh().catch(() => {});
+      else this.subscribe(fn);
+    },
   };
 }
 
@@ -115,6 +120,11 @@ export const aiState = reading("ai-usage", async () => (await invoke("ai_usage")
 
 /** Apps with an update, or null when winget is not on this PC. */
 export const appUpdatesState = reading("app-updates", () => invoke("app_updates").catch(() => null), (payload) => payload.list ?? null);
+
+/** The open windows, and pin id → the handles of its own (running.rs). */
+export const openState = reading("windows", () => invoke("open_apps"));
+/** How many things are in the bin, followed while it is on the dock. */
+export const trashState = reading("trash", () => invoke("trash_count"));
 
 /** `{ program, name, path, after? }`: the app that usually comes next, or null. */
 export const suggestionState = reading("suggestion", () => invoke("suggestion"));

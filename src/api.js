@@ -116,6 +116,8 @@ async function mockInvoke(cmd, args) {
       return null;
     case "list_windows":
       return [];
+    case "open_apps":
+      return { windows: [], pins: {} };
     case "app_version":
       return appVersion;
     case "reset_config":
@@ -225,8 +227,6 @@ async function mockInvoke(cmd, args) {
     case "trash_paths":
       demoTrashItems += ((args && args.paths) || []).length;
       return null;
-    case "trash_is_empty":
-      return demoTrashItems === 0;
     case "trash_count":
       return demoTrashItems;
     case "empty_trash":
@@ -628,7 +628,6 @@ export const dock = {
   focusWindow: (hwnd) => invoke("focus_window", { hwnd }),
   toggleWindow: (hwnd) => invoke("toggle_window", { hwnd }),
   closeWindow: (hwnd) => invoke("close_window", { hwnd }),
-  trashCount: () => invoke("trash_count"),
   openDataDir: () => invoke("open_data_dir"),
   setDockEdge: (edge) => invoke("set_dock_edge", { edge }),
   appVersion: () => invoke("app_version"),
@@ -713,7 +712,6 @@ export const dock = {
   relocateShortcut: (id, toDesktop) => invoke("relocate_shortcut", { id, toDesktop }),
   isDir: (path) => invoke("is_dir", { path }),
   listInstalledApps: (refresh = false) => invoke("list_installed_apps", { refresh }),
-  systemEventsSupport: () => invoke("system_events_support"),
   onSystemChange: (kind, callback) => {
     if (!(T && T.event && T.event.listen)) return Promise.resolve(() => {});
     return T.event.listen(`booki://${kind}-changed`, callback);
@@ -726,7 +724,7 @@ export const dock = {
   /** { desktop, occluded, fullscreen } as last settled; the events only carry changes. */
   sceneSnapshot: () => invoke("scene_snapshot"),
   /** { displayOn, energySaver } as Windows last reported them. */
-  powerStatus: () => invoke("power_status"),
+  displayOn: () => invoke("display_on"),
   /** Window handles flashing for attention on the taskbar. */
   attentionWindows: () => invoke("attention_windows"),
   dismissAttention: (hwnds) => invoke("dismiss_attention", { hwnds }),

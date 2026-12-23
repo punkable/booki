@@ -185,7 +185,7 @@ pub fn clipboard_get_text() -> Option<String> {
     None
 }
 
-pub fn shortcut_target(_path: &str) -> Option<String> {
+pub fn shortcut(_path: &str) -> Option<super::Shortcut> {
     None
 }
 
@@ -246,10 +246,6 @@ pub fn cursor_near_window(_hwnd: isize, _pad: i32) -> bool {
     false
 }
 
-pub fn app_identity(path: &str) -> String {
-    serde_json::json!([path.replace('\\', "/").to_lowercase(), "", ""]).to_string()
-}
-
 pub fn packaged_apps() -> Vec<(String, String)> {
     Vec::new()
 }
@@ -264,10 +260,6 @@ pub fn set_app_user_model_id(_id: &str) -> bool {
 
 pub fn show_toast(_app_id: &str, _xml: &str, _popup: bool) -> Result<(), String> {
     Err("toasts are unavailable: Windows only".into())
-}
-
-pub fn shortcut_app_id(_lnk: &str) -> Option<String> {
-    None
 }
 
 pub fn app_id_known_folders() -> Vec<(String, String)> {

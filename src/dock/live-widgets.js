@@ -31,28 +31,15 @@ export function stopPolls() {
   widgetPollTimer = null;
   stopRotation();
   showsOnBar.release();
-  // Also stop the running-app/trash poll so a tucked-away dock burns zero timer
-  // wakeups (not just early-returns). Resumed by startPolls on reveal.
-  clearInterval(S.pollTimer);
-  S.pollTimer = null;
   pollsActive = false;
 }
-// Display power and Energy Saver, as Windows reports them. With the display
-// off nothing on screen can change for anyone, so every poll stops; turning
-// it back on restarts them through startPolls, which still honours a
-// tucked-away dock. Energy Saver halves how often open apps are looked for.
-let energySaver = false;
-export function pollSlowdown() { return energySaver ? 2 : 1; }
+// With the display off nothing on screen can change for anyone, so the clock
+// stops; turning it back on restarts it, unless the dock is tucked away.
 export function onDisplayPower(on) {
   if (S.displayOff === !on) return;
   S.displayOff = !on;
   if (S.displayOff) stopPolls();
   else startPolls();
-}
-export function onEnergySaver(on) {
-  if (energySaver === !!on) return;
-  energySaver = !!on;
-  if (pollsActive) startPolls(); // pick up the new cadence
 }
 function pollKinds() {
   return {
@@ -108,14 +95,14 @@ export function syncPolls({ repaint = true } = {}) {
   const kinds = pollKinds();
   if (!pollsActive || JSON.stringify(kinds) !== pollKey) { startPolls(); return; }
   if (!repaint) return;
-  S.appPollTick?.(); // running dots and the trash badge on the new tiles
+  deps.lookAtWindows(); // running dots and the trash badge on the new tiles
   paintPolls(kinds);
 }
 export function startPolls() {
   clearInterval(widgetPollTimer);
   widgetPollTimer = null;
   if (S.hiddenState || S.displayOff) return; // tucked away or screen off → stay idle
-  deps.startRunningPoll(); // running-app indicators + trash badge (independent of widgets)
+  deps.lookAtWindows(); // running dots and the trash badge
   const k = pollKinds();
   // Rust reads these only while they are on the screen.
   showsOnBar.want([k.stats && "stats", k.wifi && "wifi", k.bluetooth && "bluetooth", k.devices && "devices"]);

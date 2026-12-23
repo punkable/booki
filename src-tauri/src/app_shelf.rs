@@ -1,7 +1,7 @@
 //! Every app that can go on the dock, once each: what is installed, what is
 //! open and what gets used, told apart by what they really launch. Settings
 //! and the dock's add panel draw from this one list.
-use crate::{app_catalog, config, usage, util, win};
+use crate::{app_catalog, config, programs, usage, util, win};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -38,10 +38,7 @@ fn key_of(path: &str) -> String {
         return key;
     }
     // Two shortcuts that only start in another folder are the same app.
-    let key = match serde_json::from_str::<Vec<String>>(&win::app_identity(path)) {
-        Ok(parts) if parts.len() > 1 => serde_json::json!(parts[..2]).to_string(),
-        _ => path.to_lowercase(),
-    };
+    let key = serde_json::json!(programs::launched(path)[..2]).to_string();
     KEYS.lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(HashMap::new)

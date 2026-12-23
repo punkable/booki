@@ -213,9 +213,9 @@ function bridgeSource(cfg, { stats = {} } = {}) {
             case "media_info": return Promise.resolve(null);
             case "clipboard_summary": return Promise.resolve({ count: 2, preview: "copied text" });
             case "clipboard_history": return Promise.resolve([]);
-            case "list_windows": case "running_windows": return Promise.resolve([]);
+            case "list_windows": return Promise.resolve([]);
+            case "open_apps": return Promise.resolve({ windows: [], pins: {} });
             case "trash_count": return Promise.resolve(0);
-            case "trash_is_empty": return Promise.resolve(true);
             case "app_icon": case "image_data_uri": case "file_thumbnail": return Promise.resolve("");
             case "list_monitors":
               return Promise.resolve([{ index: 0, name: "D1", x: 0, y: 0, w: 1920, h: 1080, primary: true }]);

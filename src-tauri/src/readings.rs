@@ -1,9 +1,10 @@
-//! What is playing, the volume, the battery and Do not disturb: read once, here,
+//! What is playing, the volume, the battery, Do not disturb and the bin: read once, here,
 //! for the dock and the notch alike. Windows says when they change; a slow
 //! recovery read covers a missed notice. An event goes out only when a reading
 //! differs, and carries it, so no window has to ask again.
+use crate::config::{self, PinnedApp};
 use crate::media::{self, MediaInfo};
-use crate::{dnd, metrics, win};
+use crate::{dnd, metrics, running, win};
 use serde::Serialize;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -16,6 +17,7 @@ pub(crate) enum Reading {
     Volume,
     Battery,
     Dnd,
+    Trash,
 }
 
 static MEDIA_WAKE: OnceLock<Mutex<Sender<()>>> = OnceLock::new();
@@ -180,6 +182,7 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
     let mut volume = Announced::new("booki://volume-changed");
     let mut battery = Announced::new("booki://battery-changed");
     let mut quiet = Announced::new("booki://dnd-changed");
+    let mut trash = Announced::new("booki://trash-changed");
     let mut ticks: u32 = 0;
     let mut wanted = vec![Reading::Volume, Reading::Battery, Reading::Dnd];
     loop {
@@ -196,6 +199,7 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
                         quiet.offer(app, on);
                     }
                 }
+                Reading::Trash => trash.offer(app, win::trash_count().unwrap_or(0)),
                 Reading::Media => {}
             }
         }
@@ -215,6 +219,11 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
                 wanted.push(Reading::Dnd);
                 if ticks.is_multiple_of(3) {
                     wanted.push(Reading::Volume);
+                    // Windows does not say either when something is thrown away.
+                    let bin = |pin: &PinnedApp| pin.kind == "trash";
+                    if config::snapshot().pinned.iter().any(bin) && running::dock_shown(app) {
+                        wanted.push(Reading::Trash);
+                    }
                 }
                 if ticks.is_multiple_of(6) && matches!(battery.last, Some((level, _)) if level >= 0)
                 {

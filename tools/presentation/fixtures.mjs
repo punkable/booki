@@ -49,7 +49,6 @@ export function bridgePatch(icons) {
       if (cmd === 'app_icon' || cmd === 'image_data_uri') return Promise.resolve(icons[args.path] || '');
       if (cmd === 'media_info') return Promise.resolve({ title: 'Golden Hour', artist: 'Sample Artist', album: 'Example', playing: true });
       if (cmd === 'weather_current') return Promise.resolve({ temperature_2m: 22.4, weather_code: 1 });
-      if (cmd === 'running_windows' || cmd === 'list_windows') return Promise.resolve([{ hwnd: 1, title: 'Browser', exe: 'C:/Examples/Browser.exe', path: 'C:/Examples/Browser.exe' }, { hwnd: 2, title: 'Music', exe: 'C:/Examples/Music.exe', path: 'C:/Examples/Music.exe' }]);
       return old(cmd, args);
     }; })();`;
 }

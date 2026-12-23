@@ -59,9 +59,9 @@ test("an app inside a group comes forward when it is already open", async () => 
   const group = { id: "g", kind: "group", name: "Work", path: "", args: [], children: [app("c", "Child"), app("d", "Other")] };
   const { page, errors } = await openPage(browser, port, "index.html", {
     cfg: makeConfig({ pinned: [group] }),
-    initScript: bridge(`list_windows: () => Promise.resolve([{ hwnd: 42, title: "Child", exe: "C:/c.exe" }])`),
+    initScript: bridge(`open_apps: () => Promise.resolve({ windows: [{ hwnd: 42, title: "Child", exe: "C:/c.exe" }], pins: { c: [42] } })`),
   });
-  await waitForAsyncCondition(page, () => window.__calls.some(([cmd]) => cmd === "list_windows"));
+  await waitForAsyncCondition(page, () => window.__calls.some(([cmd]) => cmd === "open_apps"));
   await page.locator('.tile[data-id="g"]').click();
   await page.locator('.stack-item[data-child-id="c"]').click();
   await waitForAsyncCondition(page, () => window.__calls.some(([cmd]) => cmd === "focus_window"));

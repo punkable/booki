@@ -5,7 +5,7 @@
 //! What it keeps is a day, an hour and the program, for four weeks, in one
 //! file on this PC: never a title, a document or an address. "Clear history"
 //! deletes it, and with recommendations off nothing is noted.
-use crate::{app_catalog, app_shelf, clock, config, pin_care, snapshot, util, win};
+use crate::{app_catalog, app_shelf, clock, config, programs, snapshot, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -231,29 +231,13 @@ fn catalog() -> Apps {
         .into_iter()
         .flat_map(|group| group.items)
         .filter(|item| !app_shelf::is_tool(&item.path, &item.path))
-        .map(|item| (pin_care::program(&item.path), (item.name, item.path)))
+        .map(|item| (programs::of(&item.path).key, (item.name, item.path)))
         .collect();
     *known = Some((Instant::now(), apps.clone()));
     apps
 }
 
-/// Path → program. Reading a shortcut opens its file, so once is enough.
-type Programs = HashMap<String, String>;
-
-fn program(known: &mut Programs, path: &str) -> String {
-    if let Some(program) = known.get(path) {
-        return program.clone();
-    }
-    let program = pin_care::program(path);
-    known.insert(path.to_string(), program.clone());
-    program
-}
-
-fn suggest(
-    front: Option<&str>,
-    windows: &[win::WindowInfo],
-    known: &mut Programs,
-) -> Option<Suggestion> {
+fn suggest(front: Option<&str>, windows: &[win::WindowInfo]) -> Option<Suggestion> {
     let cfg = config::snapshot();
     if !cfg.usage_recommendations_enabled || !cfg.suggest_next {
         return None;
@@ -267,14 +251,14 @@ fn suggest(
     let mut skip: BTreeSet<String> = windows
         .iter()
         .filter(|window| !window.exe.is_empty())
-        .map(|window| program(known, &window.exe))
+        .map(|window| programs::of_window(window).key)
         .collect();
     // On the bar it is in sight already; inside a group it is not.
     skip.extend(
         cfg.pinned
             .iter()
             .filter(|pin| pin.kind == "app" && !pin.path.is_empty())
-            .map(|pin| program(known, &pin.path)),
+            .map(|pin| programs::of(&pin.path).key),
     );
     let (program, why) = next(&skip)?;
     let apps = catalog();
@@ -314,7 +298,6 @@ pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let mut last: Option<(String, Instant)> = None;
-        let mut known = Programs::new();
         loop {
             // Once an hour even if nothing moves: the hour itself is a reason.
             let until = Duration::from_secs(60 * u64::from(61 - clock::local_now().minute % 60));
@@ -337,7 +320,7 @@ pub(crate) fn start(app: &AppHandle) {
                 .iter()
                 .find(|window| Some(window.hwnd) == hwnd && !window.exe.is_empty())
             {
-                let program = program(&mut known, &window.exe);
+                let program = programs::of_window(window).key;
                 if last.as_ref().map(|(before, _)| before) != Some(&program)
                     && !app_shelf::is_tool(&window.exe, &window.exe)
                 {
@@ -353,15 +336,7 @@ pub(crate) fn start(app: &AppHandle) {
                     last = Some((program, Instant::now()));
                 }
             }
-            let next = suggest(
-                last.as_ref().map(|(front, _)| front.as_str()),
-                &windows,
-                &mut known,
-            );
-            // An update can point a shortcut somewhere else.
-            if known.len() > 512 {
-                known.clear();
-            }
+            let next = suggest(last.as_ref().map(|(front, _)| front.as_str()), &windows);
             let changed = {
                 let mut now = NOW.lock().unwrap_or_else(|e| e.into_inner());
                 let changed = *now != next;

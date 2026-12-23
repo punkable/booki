@@ -120,7 +120,7 @@ pub(crate) async fn app_identities(
             .into_iter()
             .take(2048)
             .map(|path| {
-                let identity = win::app_identity(&path);
+                let identity = serde_json::json!(programs::launched(&path)).to_string();
                 (path, identity)
             })
             .collect()

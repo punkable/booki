@@ -1,17 +1,62 @@
 //! Installed apps: what a shortcut points at, and what a program is called.
 use super::*;
 use windows::core::{Interface, PCWSTR};
+use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
     STGM_READ,
 };
+use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 
-/// Resolve a .lnk shortcut to its target path (public wrapper — used to map
-/// Recent-folder entries and pinned shortcuts to their real files).
-pub(crate) fn shortcut_target(path: &str) -> Option<String> {
-    unsafe { resolve_shortcut_target(path) }
+use super::shell_notify::ComApartment;
+
+/// Read a shortcut (.lnk). It opens the file, so ask once and keep the answer.
+pub(crate) fn shortcut(path: &str) -> Option<Shortcut> {
+    // Longer than MAX_PATH: some programs live deep inside AppData.
+    const ROOM: usize = 4096;
+    fn text(buffer: &[u16]) -> String {
+        let end = buffer.iter().position(|c| *c == 0);
+        String::from_utf16_lossy(&buffer[..end.unwrap_or(buffer.len())])
+    }
+    let _com = ComApartment::new();
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = link.cast().ok()?;
+        file.Load(PCWSTR(wide(path).as_ptr()), STGM_READ).ok()?;
+        let mut buffer = vec![0u16; ROOM];
+        let mut found = Shortcut::default();
+        let mut data = WIN32_FIND_DATAW::default();
+        // Windows keeps the target of some to itself; the rest still counts.
+        if link.GetPath(&mut buffer, &mut data, 0).is_ok() {
+            found.target = text(&buffer);
+        }
+        if link.GetArguments(&mut buffer).is_ok() {
+            found.args = text(&buffer);
+        }
+        if link.GetWorkingDirectory(&mut buffer).is_ok() {
+            found.folder = text(&buffer);
+        }
+        if let Ok(store) = link.cast::<IPropertyStore>() {
+            found.app_id = app_user_model_id(&store);
+        }
+        Some(found)
+    }
+}
+
+/// System.AppUserModel.ID (PKEY_AppUserModel_ID).
+const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
+    fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
+    pid: 5,
+};
+
+/// The AppUserModelID kept with a shortcut or a window; "" without one.
+pub(super) unsafe fn app_user_model_id(store: &IPropertyStore) -> String {
+    store
+        .GetValue(&APP_USER_MODEL_ID)
+        .map(|value| value.to_string().trim().to_string())
+        .unwrap_or_default()
 }
 
 /// Discover packaged Windows apps from the native AppsFolder namespace.
@@ -102,45 +147,6 @@ pub(crate) fn on_fixed_disk(path: &str) -> bool {
     kind == DRIVE_FIXED && std::path::Path::new(&format!("{drive}\\")).exists()
 }
 
-/// Launch signature preserves shortcut arguments and working directory.
-pub(crate) fn app_identity(path: &str) -> String {
-    let normalize = |p: &str| p.replace('\\', "/").to_lowercase();
-    let fallback = || serde_json::json!([normalize(path), "", ""]).to_string();
-    if !path.to_ascii_lowercase().ends_with(".lnk") {
-        return fallback();
-    }
-    unsafe {
-        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-        let result = (|| -> windows::core::Result<String> {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-            let pf: IPersistFile = link.cast()?;
-            pf.Load(PCWSTR(wide(path).as_ptr()), STGM_READ)?;
-            let mut target = [0u16; 32768];
-            let mut args = [0u16; 32768];
-            let mut working = [0u16; 32768];
-            let mut data = WIN32_FIND_DATAW::default();
-            link.GetPath(&mut target, &mut data, 0)?;
-            link.GetArguments(&mut args)?;
-            link.GetWorkingDirectory(&mut working)?;
-            let text = |v: &[u16]| {
-                String::from_utf16_lossy(&v[..v.iter().position(|c| *c == 0).unwrap_or(v.len())])
-            };
-            let target = text(&target);
-            if target.is_empty() {
-                return Ok(fallback());
-            }
-            Ok(
-                serde_json::json!([normalize(&target), text(&args), normalize(&text(&working))])
-                    .to_string(),
-            )
-        })();
-        if initialized {
-            windows::Win32::System::Com::CoUninitialize();
-        }
-        result.unwrap_or_else(|_| fallback())
-    }
-}
-
 /// The executable registered as the default "open" handler for a file
 /// extension (".pdf" → full path of the app), via the shell association API.
 pub(crate) fn assoc_executable(ext: &str) -> Option<String> {
@@ -227,5 +233,79 @@ pub(crate) fn file_description(path: &str) -> Option<String> {
         let end = text.iter().position(|&c| c == 0).unwrap_or(text.len());
         let name = String::from_utf16_lossy(&text[..end]).trim().to_string();
         (!name.is_empty()).then_some(name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+
+    #[test]
+    fn a_shortcut_says_what_it_opens_how_and_its_id() {
+        let file = std::env::temp_dir().join(format!("booki-link-{}.lnk", std::process::id()));
+        let path = file.to_string_lossy().into_owned();
+        {
+            let _com = ComApartment::new();
+            unsafe {
+                let link: IShellLinkW =
+                    CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+                link.SetPath(PCWSTR(wide("C:\\Windows\\notepad.exe").as_ptr()))
+                    .unwrap();
+                link.SetArguments(PCWSTR(wide("--open one").as_ptr()))
+                    .unwrap();
+                let store: IPropertyStore = link.cast().unwrap();
+                store
+                    .SetValue(&APP_USER_MODEL_ID, &PROPVARIANT::from("Booki.Test"))
+                    .unwrap();
+                store.Commit().unwrap();
+                let saved: IPersistFile = link.cast().unwrap();
+                saved.Save(PCWSTR(wide(&path).as_ptr()), true).unwrap();
+            }
+        }
+        let link = shortcut(&path).unwrap();
+        assert_eq!(link.target.to_lowercase(), "c:\\windows\\notepad.exe");
+        assert_eq!(link.args, "--open one");
+        assert_eq!(link.app_id, "Booki.Test");
+        assert_eq!(shortcut_target(&path), Some(link.target));
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(shortcut(&path), None);
+    }
+
+    #[test]
+    fn a_window_says_which_app_it_is() {
+        use windows::core::w;
+        use windows::Win32::UI::Shell::PropertiesSystem::SHGetPropertyStoreForWindow;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP,
+        };
+        let _com = ComApartment::new();
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("STATIC"),
+                w!("Booki test"),
+                WS_POPUP,
+                0,
+                0,
+                8,
+                8,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            assert_eq!(window_app_id(hwnd), "");
+            let store: IPropertyStore = SHGetPropertyStoreForWindow(hwnd).unwrap();
+            store
+                .SetValue(&APP_USER_MODEL_ID, &PROPVARIANT::from("Booki.Test"))
+                .unwrap();
+            assert_eq!(window_app_id(hwnd), "Booki.Test");
+            store
+                .SetValue(&APP_USER_MODEL_ID, &PROPVARIANT::default())
+                .unwrap();
+            let _ = DestroyWindow(hwnd);
+        }
     }
 }

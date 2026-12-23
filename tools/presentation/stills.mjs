@@ -62,7 +62,6 @@ const stillsPatch = `(() => { const old = window.__TAURI__.core.invoke;
   const library = ${JSON.stringify(LIBRARY.map((key) => ({ name: APPS[key], path: pathOf(key) })))};
   window.__TAURI__.core.invoke = (cmd, args = {}) => {
     if (cmd === 'media_info') return Promise.resolve({ title: 'Sunset', artist: 'Sample Artist', album: 'Example', playing: true, art_id: 'sample', thumb: ${JSON.stringify(COVER)} });
-    if (cmd === 'running_windows' || cmd === 'list_windows') return Promise.resolve([]);
     if (cmd === 'device_batteries') return Promise.resolve([{ name: 'MX Master 3S', kind: 'mouse', level: 78, source: 'logitech' }, { name: 'MX Keys Mini', kind: 'keyboard', level: 18, source: 'logitech' }, { name: 'WH-1000XM5', kind: 'headset', level: 64, charging: true, source: 'bluetooth' }]);
     if (cmd === 'ai_usage') return Promise.resolve([{ id: 'claude', name: 'Claude', detected: true, windows: [{ label: '5h', percent: 38, resets_at: ${NOW / 1000} + 7200 }, { label: 'week', percent: 61, resets_at: ${NOW / 1000} + 300000 }], week_tokens: 2400000 }, { id: 'codex', name: 'Codex', detected: true, windows: [{ label: '5h', percent: 22, resets_at: ${NOW / 1000} + 9000 }], week_tokens: 640000 }]);
     if (cmd === 'list_installed_apps') return Promise.resolve([{ name: 'Examples', items: library }]);

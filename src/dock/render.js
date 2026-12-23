@@ -27,6 +27,7 @@ import {
 import { groupAppearance } from "../group-style.js";
 import { isDefaultGroupName } from "../group-name.js";
 import { actionGlyph } from "../partners.js";
+import { trashState } from "../live-state.js";
 import { followDictation } from "./dictation.js";
 import { suggestionTile } from "./suggestion.js";
 import { pinFallback } from "../pin-fallback.js";
@@ -365,14 +366,13 @@ function trashTile(item) {
     `<span class="trash-glyph">${icon("trash")}</span>`;
   el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
   el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item)));
-  refreshTrashState(el);
+  paintTrash(trashState.value, el);
   return el;
 }
 
-export async function refreshTrashState(el) {
-  const tile = el || dockEl.querySelector(".tile.trash");
+/** The bin's icon and count. */
+export function paintTrash(count = 0, tile = dockEl.querySelector(".tile.trash")) {
   if (!tile) return;
-  const count = await dockApi.trashCount().catch(() => 0);
   tile.classList.toggle("full", count > 0);
   const badge = tile.querySelector(".trash-count");
   if (badge) badge.textContent = count > 0 ? (count > 99 ? "99+" : String(count)) : "";

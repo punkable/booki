@@ -10,7 +10,7 @@ test.after(async () => { await browser.close(); srv.close(); });
 
 const app = (id) => ({ id, kind: "app", name: `App ${id}`, path: `C:/${id}.exe`, args: [] });
 const group = (style = {}) => ({ id: "g", kind: "group", name: "Work", path: "", args: [], style, children: [app("a"), app("b"), app("c"), { id: "w", kind: "widget", widget: "clock", style: {} }] });
-const bridge = `{ const real = window.__TAURI__.core.invoke; window.__calls = []; window.__TAURI__.core.invoke = (cmd, args) => { window.__calls.push([cmd, args]); if (cmd === "running_windows" || cmd === "list_windows") return Promise.resolve([{ hwnd: 9, title: "B", exe: "c:/b.exe" }]); if (cmd === "app_unread") return Promise.resolve({ solo: 3, a: 2, c: 120 }); return real(cmd, args); }; }`;
+const bridge = `{ const real = window.__TAURI__.core.invoke; window.__calls = []; window.__TAURI__.core.invoke = (cmd, args) => { window.__calls.push([cmd, args]); if (cmd === "open_apps") return Promise.resolve({ windows: [{ hwnd: 9, title: "B", exe: "c:/b.exe" }], pins: { b: [9] } }); if (cmd === "app_unread") return Promise.resolve({ solo: 3, a: 2, c: 120 }); return real(cmd, args); }; }`;
 const open = (pinned) => openPage(browser, port, "index.html", { cfg: makeConfig({ pinned }), viewport: { width: 1200, height: 600 }, initScript: bridge });
 const started = (page) => page.evaluate(() => window.__calls.filter(([cmd]) => ["launch_app", "focus_window"].includes(cmd)).map(([, args]) => args.path || args.hwnd));
 

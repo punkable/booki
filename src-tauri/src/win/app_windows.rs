@@ -53,6 +53,7 @@ pub(crate) fn agent_windows() -> Vec<(&'static str, isize)> {
 
 /// List visible, top-level application windows (skips tool/owned windows).
 pub(crate) fn list_windows() -> Vec<WindowInfo> {
+    let _com = shell_notify::ComApartment::new();
     let mut out: Vec<WindowInfo> = Vec::new();
     unsafe {
         let _ = EnumWindows(Some(enum_proc), LPARAM(&mut out as *mut _ as isize));
@@ -80,13 +81,31 @@ pub(crate) unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BO
     let mut pid: u32 = 0;
     GetWindowThreadProcessId(hwnd, Some(&mut pid));
     let exe = process_image_path(pid).unwrap_or_default();
+    let id = window_app_id(hwnd);
+    // The frame of a Store app is a program of Windows; its id says which app.
+    let named = if id.contains('!') {
+        crate::pin_care::app_name(&format!("shell:AppsFolder\\{id}"))
+    } else {
+        crate::pin_care::app_name(&exe)
+    };
     out.push(WindowInfo {
         hwnd: hwnd.0 as isize,
         title,
-        app: crate::pin_care::app_name(&exe),
+        app: named,
         exe,
+        id,
     });
     TRUE
+}
+
+/// The AppUserModelID a window declares, as the taskbar reads it.
+pub(super) unsafe fn window_app_id(hwnd: HWND) -> String {
+    use windows::Win32::UI::Shell::PropertiesSystem::{
+        IPropertyStore, SHGetPropertyStoreForWindow,
+    };
+    SHGetPropertyStoreForWindow::<IPropertyStore>(hwnd)
+        .map(|store| apps::app_user_model_id(&store))
+        .unwrap_or_default()
 }
 
 /// On the screen or not, asked straight to Windows. Tauri's own getter goes

@@ -7,23 +7,21 @@
 //! Recent documents come from `IApplicationDocumentLists`, the same source
 //! Explorer reads for an app's Jump List "Recent" section.
 
-use windows::core::{Interface, HSTRING, PCWSTR, PWSTR};
+use windows::core::{HSTRING, PCWSTR, PWSTR};
 use windows::Data::Xml::Dom::XmlDocument;
-use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Storage::FileSystem::WIN32_FIND_DATAW;
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, IPersistFile,
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READ,
+    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::UI::Shell::Common::IObjectArray;
-use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     ApplicationDocumentLists, FOLDERID_LocalAppData, FOLDERID_ProgramFilesCommonX64,
     FOLDERID_ProgramFilesCommonX86, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86,
     FOLDERID_RoamingAppData, FOLDERID_System, FOLDERID_SystemX86, FOLDERID_UserProgramFiles,
     FOLDERID_Windows, IApplicationDocumentLists, IShellItem, IShellLinkW, SHGetKnownFolderPath,
-    SetCurrentProcessExplicitAppUserModelID, ShellLink, ADLT_RECENT, KF_FLAG_DEFAULT,
-    SIGDN_FILESYSPATH, SIGDN_NORMALDISPLAY,
+    SetCurrentProcessExplicitAppUserModelID, ADLT_RECENT, KF_FLAG_DEFAULT, SIGDN_FILESYSPATH,
+    SIGDN_NORMALDISPLAY,
 };
 use windows::UI::Notifications::{
     NotificationSetting, ToastNotification, ToastNotificationManager,
@@ -34,9 +32,9 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 /// COM for the calling thread, released on drop when this call initialised it.
-struct ComApartment(bool);
+pub(super) struct ComApartment(bool);
 impl ComApartment {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() })
     }
 }
@@ -86,27 +84,6 @@ pub fn show_toast(app_id: &str, xml: &str, popup: bool) -> Result<(), String> {
     // Without a pop-up it goes straight to the notification centre.
     toast.SetSuppressPopup(!popup).map_err(unavailable)?;
     notifier.Show(&toast).map_err(unavailable)
-}
-
-/// System.AppUserModel.ID (PKEY_AppUserModel_ID).
-const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
-    fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
-    pid: 5,
-};
-
-/// The explicit AppUserModelID stored on a .lnk, if any.
-pub fn shortcut_app_id(lnk: &str) -> Option<String> {
-    let _com = ComApartment::new();
-    unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-        let file: IPersistFile = link.cast().ok()?;
-        file.Load(PCWSTR(wide(lnk).as_ptr()), STGM_READ).ok()?;
-        let store: IPropertyStore = link.cast().ok()?;
-        let value = store.GetValue(&PKEY_APP_USER_MODEL_ID).ok()?;
-        let id = value.to_string();
-        let id = id.trim();
-        (!id.is_empty()).then(|| id.to_string())
-    }
 }
 
 /// Known folders Windows substitutes into an implicit AppID, as

@@ -4,7 +4,7 @@
 //! or a time. It stays in one file on this PC, only while recommendations are
 //! on, and "Clear history" deletes it.
 use crate::config::{self, PinnedApp};
-use crate::{pin_care, snapshot, usage, util, win};
+use crate::{programs, snapshot, usage, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -183,7 +183,7 @@ pub(crate) fn start() {
             let mut program = |pin: &PinnedApp| {
                 programs
                     .entry(pin.path.clone())
-                    .or_insert_with(|| pin_care::program(&pin.path))
+                    .or_insert_with(|| programs::of(&pin.path).key)
                     .clone()
             };
             let loose: BTreeSet<String> = apps(&cfg.pinned).map(&mut program).collect();
@@ -193,7 +193,7 @@ pub(crate) fn start() {
             }
             let open = win::list_windows()
                 .iter()
-                .map(|window| pin_care::program(&window.exe))
+                .map(|window| programs::of_window(window).key)
                 .filter(|program| pinned.contains(program))
                 .collect();
             if habits.note(&mut session, open, &loose, today()) {
@@ -232,18 +232,18 @@ pub(crate) async fn dock_ideas() -> Ideas {
         let used = usage::suggestions(200);
         let launched = |program: &str| {
             used.iter()
-                .filter(|app| pin_care::program(&app.path) == program)
+                .filter(|app| programs::of(&app.path).key == program)
                 .map(|app| (app.last_used / 86_400) as u32)
                 .max()
                 .unwrap_or(0)
         };
         let loose: Vec<(&PinnedApp, String)> = apps(&cfg.pinned)
-            .map(|pin| (pin, pin_care::program(&pin.path)))
+            .map(|pin| (pin, programs::of(&pin.path).key))
             .collect();
         let mut pinned: BTreeSet<String> =
             loose.iter().map(|(_, program)| program.clone()).collect();
         for group in cfg.pinned.iter().filter(|pin| pin.kind == "group") {
-            pinned.extend(apps(&group.children).map(|pin| pin_care::program(&pin.path)));
+            pinned.extend(apps(&group.children).map(|pin| programs::of(&pin.path).key));
         }
         let names: Vec<String> = loose.iter().map(|(_, program)| program.clone()).collect();
         let group = habits.group(&names);
@@ -254,7 +254,7 @@ pub(crate) async fn dock_ideas() -> Ideas {
                 .filter(|app| {
                     worth_adding(app, now)
                         && !crate::app_shelf::is_tool(&app.path, &app.path)
-                        && !pinned.contains(&pin_care::program(&app.path))
+                        && !pinned.contains(&programs::of(&app.path).key)
                 })
                 .take(6)
                 .cloned()

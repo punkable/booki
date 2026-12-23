@@ -99,18 +99,16 @@ pub(crate) async fn set_material(
     }
 }
 
-/// Display power and Energy Saver as last reported by Windows. The dock reads
-/// this once at start; changes arrive as display-off/display-on and
-/// energy-saver signals.
+/// Whether the display is on, as last reported by Windows. The dock reads this
+/// once at start; changes arrive as display-off and display-on.
 #[tauri::command]
-pub(crate) fn power_status() -> serde_json::Value {
+pub(crate) fn display_on() -> bool {
     #[cfg(windows)]
     {
-        use win::system_events;
-        serde_json::json!({ "displayOn": system_events::DISPLAY_ON.load(Ordering::Relaxed), "energySaver": system_events::energy_saver() })
+        win::system_events::DISPLAY_ON.load(Ordering::Relaxed)
     }
     #[cfg(not(windows))]
     {
-        serde_json::json!({ "displayOn": true, "energySaver": false })
+        true
     }
 }

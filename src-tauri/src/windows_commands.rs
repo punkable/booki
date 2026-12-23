@@ -80,16 +80,3 @@ pub(crate) fn dismiss_attention(hwnds: Vec<i64>) {
         let _ = hwnds;
     }
 }
-
-#[tauri::command]
-pub(crate) fn system_events_support() -> serde_json::Value {
-    #[cfg(windows)]
-    {
-        use win::system_events;
-        serde_json::json!({ "media": system_events::MEDIA.load(Ordering::Relaxed), "volume": system_events::VOLUME.load(Ordering::Relaxed), "windows": system_events::WINDOWS.load(Ordering::Relaxed), "catalog": system_events::CATALOG.load(Ordering::Relaxed), "clipboard": system_events::CLIPBOARD.load(Ordering::Relaxed) })
-    }
-    #[cfg(not(windows))]
-    {
-        serde_json::json!({ "media": false, "volume": false, "windows": false, "catalog": false, "clipboard": false })
-    }
-}

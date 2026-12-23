@@ -5,6 +5,7 @@
 //! Settings › Notices, with a way back.
 use crate::config::{self, PinnedApp};
 use crate::directory::DirItem;
+use crate::programs::{file_name, package_folder, package_id, version};
 use crate::{activity, app_catalog, win};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -21,8 +22,6 @@ const SETTLE: Duration = Duration::from_secs(8);
 const LOOK_AGAIN: Duration = Duration::from_secs(180);
 const NEW_PIN: Duration = Duration::from_millis(1_200);
 
-const APPS_FOLDER: &str = "shell:appsfolder\\";
-
 #[derive(Debug, Default, PartialEq)]
 struct Finding {
     id: String,
@@ -31,10 +30,6 @@ struct Finding {
     /// Where the app is now.
     path: Option<String>,
     gone: bool,
-}
-
-fn file_name(path: &str) -> &str {
-    path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
 fn stem(path: &str) -> &str {
@@ -54,14 +49,6 @@ fn titled(name: &str) -> String {
         }
         _ => name.to_string(),
     }
-}
-
-/// The id of a Store app: "Publisher.App_hash!Entry".
-fn package_id(path: &str) -> Option<&str> {
-    let path = path.trim();
-    path.get(..APPS_FOLDER.len())
-        .filter(|start| start.replace('/', "\\").eq_ignore_ascii_case(APPS_FOLDER))
-        .map(|_| &path[APPS_FOLDER.len()..])
 }
 
 /// "CiderCollective.Cider_a6qxe093bx5xj!App" → "Cider".
@@ -120,33 +107,6 @@ fn is_raw(name: &str, path: &str) -> bool {
     lowercase && !name.is_empty() && name == stem(path).to_lowercase()
 }
 
-/// `WindowsApps\Name_1.2.3_x64__hash\…` → ("name", "hash"). That folder is
-/// another one after each update, and Windows refuses to open from it.
-fn package_folder(path: &str) -> Option<(String, String)> {
-    let lower = path.replace('/', "\\").to_lowercase();
-    let folder = lower.split("\\windowsapps\\").nth(1)?.split('\\').next()?;
-    let name = folder.split('_').next()?;
-    let hash = folder.rsplit('_').next()?;
-    (name != folder && !hash.is_empty()).then(|| (name.to_string(), hash.to_string()))
-}
-
-/// The program behind a path, the same for a pin, a shortcut and a window.
-pub(crate) fn program(path: &str) -> String {
-    if let Some(id) = package_id(path) {
-        return id.split('!').next().unwrap_or(id).to_lowercase();
-    }
-    if let Some((name, hash)) = package_folder(path) {
-        return format!("{name}_{hash}");
-    }
-    let shortcut = path.to_lowercase().ends_with(".lnk");
-    let target = shortcut.then(|| win::shortcut_target(path)).flatten();
-    target
-        .as_deref()
-        .unwrap_or(path)
-        .replace('/', "\\")
-        .to_lowercase()
-}
-
 /// The one Store app of that package.
 fn store_app(path: &str, catalog: &[DirItem]) -> Option<String> {
     let (name, hash) = package_folder(path)?;
@@ -156,16 +116,6 @@ fn store_app(path: &str, catalog: &[DirItem]) -> Option<String> {
     });
     let first = found.next()?;
     found.next().is_none().then(|| first.path.clone())
-}
-
-/// "app-1.4.2" or "1.4.2" → [1, 4, 2]. Other folders are not versions.
-fn version(folder: &str) -> Option<Vec<u64>> {
-    let digits = folder.trim_start_matches("app-").trim_start_matches('v');
-    let parts = digits
-        .split('.')
-        .map(|part| part.parse().ok())
-        .collect::<Option<Vec<u64>>>()?;
-    (parts.len() > 1).then_some(parts)
 }
 
 /// Many programs live in a folder per version and delete the old one: the same
@@ -584,8 +534,6 @@ mod tests {
         let old = "C:\\Program Files\\WindowsApps\\CiderCollective.Cider_2.0.1_x64__a6qxe093bx5xj\\Cider.exe";
         assert_eq!(store_app(old, &catalog).as_deref(), Some(&*catalog[0].path));
         assert_eq!(store_app("C:\\Apps\\Cider.exe", &catalog), None);
-        assert_eq!(program(old), program(&catalog[0].path));
-        assert_eq!(program("C:/Apps/Cider.exe"), "c:\\apps\\cider.exe");
     }
 
     #[test]

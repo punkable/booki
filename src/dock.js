@@ -10,23 +10,22 @@ import { dockEl } from "./dock/dom.js";
 import { cancelDrag, onPointerDown } from "./dock/edit-reorder.js";
 import { setupFileDrop } from "./dock/file-drop.js";
 import { closeStack } from "./dock/flyout.js";
-import { forceReframe, reframe } from "./dock/frame.js";
+import { checkScreenChange, forceReframe, reframe } from "./dock/frame.js";
 import { addToFolderFromDock, wireStackDragOut } from "./dock/group-ops.js";
 import { launch, wireLaunch } from "./dock/launch.js";
 import { openLauncher } from "./dock/launcher-flyout.js";
-import { onDisplayPower, onEnergySaver, wireLiveWidgets } from "./dock/live-widgets.js";
+import { onDisplayPower, wireLiveWidgets } from "./dock/live-widgets.js";
 import { openBackgroundMenu, openFileMenu, openGroupLook, openMenu } from "./dock/menus.js";
 import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
 import { launchChild, openPath } from "./dock/open-path.js";
 import { addPaths, wirePinOps, removeItem } from "./dock/pin-ops.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
-import { setAttention, startRunningPoll } from "./dock/running-windows.js";
+import { lookAtWindows, setAttention } from "./dock/running-windows.js";
 import { refreshOpenStack, wireStack } from "./dock/stack.js";
 import { sendWithBlip } from "./dock/partner-actions.js";
 import { followSuggestion, wireSuggestion } from "./dock/suggestion.js";
 import { S } from "./dock/state.js";
-import { observeSystem } from "./dock/system-observer.js";
 import { wireUndoToast } from "./dock/undo-toast.js";
 import { checkUpdates } from "./dock/updates.js";
 import { openWidget } from "./dock/widget-editors.js";
@@ -81,21 +80,18 @@ async function boot() {
       if (change?.quiet && (S.dragging || S.press || S.stackOpen)) { later = setTimeout(take, 3000, change); return; }
       reloadConfig().catch((error) => logMessage("error", `dock reload failed: ${error}`));
     });
-    observeSystem(dockApi, { windows: (event) => { if (!S.hiddenState) S.appPollTick?.(false, event?.payload?.windows); } }, (support) => {
-      const windowsChanged = !!S.nativeSupport.windows !== !!support.windows;
-      S.nativeSupport = support;
-      if (windowsChanged && !S.hiddenState) startRunningPoll();
-    });
-    // Display power, Energy Saver and taskbar attention (Windows only; the
+    // Another resolution, or the taskbar takes another space. The page's own
+    // measures of the screen follow a moment later.
+    for (const kind of ["display", "workarea"]) dockApi.onSystemChange(kind, () => setTimeout(checkScreenChange, 250));
+    // Display power and taskbar attention (Windows only; the
     // listeners are inert elsewhere). Resume implies the display is on, so a
     // missed display-on can never leave the polls stopped.
     dockApi.onSystemChange("display-off", () => onDisplayPower(false));
     dockApi.onSystemChange("display-on", () => onDisplayPower(true));
     dockApi.onSystemChange("resume", () => onDisplayPower(true));
-    dockApi.onSystemChange("energy-saver", (event) => onEnergySaver(!!event?.payload));
     dockApi.onSystemChange("attention", (event) => { setAttention(event?.payload); });
     if (isTauri) {
-      dockApi.powerStatus().then((s) => { if (s) { onEnergySaver(!!s.energySaver); onDisplayPower(s.displayOn !== false); } }).catch(() => {});
+      dockApi.displayOn().then((on) => onDisplayPower(on !== false)).catch(() => {});
       dockApi.attentionWindows().then(handles => { setAttention(handles); }).catch(() => {});
     }
     onScene(applyScene);
@@ -172,7 +168,7 @@ onDockMonitorChanged(() => requestAnimationFrame(forceReframe));
 
 // Hand each module the calls it makes back into modules that import it
 // (see `deps` there).
-wireLiveWidgets({ startRunningPoll });
+wireLiveWidgets({ lookAtWindows });
 wireRender({ onPointerDown, openMenu, openBackgroundMenu, removeItem, openAddPanel });
 wireUndoToast({ persist, refreshOpenStack });
 wirePinOps({ refreshOpenStack });

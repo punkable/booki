@@ -113,7 +113,7 @@ test('deferred download notices wait again when a new focus session starts befor
   assert.deepEqual(errors, []); await page.close();
 });
 
-test('a download notice observes a newly enabled Windows Do not disturb before the next background poll', async () => {
+test('a download notice observes a newly enabled Windows Do not disturb and shows when Rust says it ended', async () => {
   const { page, errors } = await openPage(browser, port, 'index.html', { cfg: makeConfig({ pinned: [{ id: 'collector', kind: 'widget', widget: 'collector' }] }), initScript: `
     const old=window.__TAURI__.core.invoke;window.dnd=false;window.notices=[];
     window.__TAURI__.core.invoke=(cmd,args)=>{
@@ -122,7 +122,7 @@ test('a download notice observes a newly enabled Windows Do not disturb before t
       if(cmd==='notch_notice'){window.notices.push(args.detail);return Promise.resolve(true);}
       return old(cmd,args);
     };` });
-  await page.clock.install();
+  const dnd = (on) => page.evaluate((payload) => { for (const cb of window.__listeners['booki://dnd-changed'] || []) cb({ payload }); }, on);
   await page.locator('[data-id=collector]').click();
   await page.getByRole('textbox', { name: 'Paste a link', exact: true }).fill('https://example.com/a.pdf');
   await page.getByRole('button', { name: 'Add to queue', exact: true }).click();
@@ -131,10 +131,9 @@ test('a download notice observes a newly enabled Windows Do not disturb before t
   await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(() => window.notices), []);
   await page.evaluate(() => { window.failDnd=true; });
-  await page.clock.fastForward(12000); await page.clock.runFor(100);
+  await dnd(null); await page.waitForTimeout(100);
   assert.deepEqual(await page.evaluate(() => window.notices), [], 'a failed query cannot clear known quiet mode');
-  await page.evaluate(() => { window.failDnd=false; window.dnd=false; });
-  await page.clock.fastForward(12000); await page.clock.runFor(100);
+  await dnd(false);
   await waitForAsyncCondition(page, () => window.notices.length === 1);
   assert.deepEqual(await page.evaluate(() => window.notices), ['a.pdf']);
   assert.deepEqual(errors, []); await page.close();

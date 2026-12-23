@@ -19,6 +19,25 @@ pub struct WindowInfo {
     /// The program's own name ("Microsoft Edge", not "msedge").
     #[serde(default)]
     pub app: String,
+    /// The AppUserModelID it declares: how the taskbar tells apps apart.
+    #[serde(skip)]
+    pub id: String,
+}
+
+/// What a shortcut (.lnk) opens.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shortcut {
+    pub target: String,
+    pub args: String,
+    /// Where it starts it.
+    pub folder: String,
+    /// The AppUserModelID it declares, if any.
+    pub app_id: String,
+}
+
+pub(crate) fn shortcut_target(path: &str) -> Option<String> {
+    let target = shortcut(path)?.target;
+    (!target.is_empty()).then_some(target)
 }
 
 #[cfg(windows)]
@@ -42,9 +61,7 @@ pub mod platform;
 #[cfg(windows)]
 mod shell_notify;
 #[cfg(windows)]
-pub use shell_notify::{
-    app_id_known_folders, jump_list_recent, set_app_user_model_id, shortcut_app_id, show_toast,
-};
+pub use shell_notify::{app_id_known_folders, jump_list_recent, set_app_user_model_id, show_toast};
 #[cfg(windows)]
 mod app_windows;
 #[cfg(windows)]
@@ -100,7 +117,7 @@ pub fn agent_windows() -> Vec<(&'static str, isize)> {
 #[cfg(not(windows))]
 #[allow(unused_imports)]
 pub use stub::{
-    app_icon_png, app_identity, assoc_executable, audio_connect, audio_devices, bluetooth_radio,
+    app_icon_png, assoc_executable, audio_connect, audio_devices, bluetooth_radio,
     clipboard_get_image, clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects,
     cursor_near_window, desktop_foreground, device_batteries, empty_trash, file_description,
     file_thumbnail, focus_window, foreground_exe, foreground_is_capture, foreground_maximized_on,
@@ -109,16 +126,13 @@ pub use stub::{
     media_prev, media_seek, media_toggle, move_paths, move_window, notice_access, notice_list,
     notice_remove, on_fixed_disk, packaged_apps, protect_data, quiet_update_supported,
     raise_topmost, repair_autostart, send_with_blip, set_autostart, set_background_priority,
-    set_capture_visible, set_clipboard_image, set_clipboard_text, shell_name, shortcut_target,
-    sleep, sync_context_menu, taskbar_autohide, toggle_window, trash_count, trash_paths,
-    unprotect_data, volume_get, volume_set, wallpaper, watch_wifi, wifi_status, work_area,
-    work_area_ex,
+    set_capture_visible, set_clipboard_image, set_clipboard_text, shell_name, shortcut, sleep,
+    sync_context_menu, taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data,
+    volume_get, volume_set, wallpaper, watch_wifi, wifi_status, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]
-pub use stub::{
-    app_id_known_folders, jump_list_recent, set_app_user_model_id, shortcut_app_id, show_toast,
-};
+pub use stub::{app_id_known_folders, jump_list_recent, set_app_user_model_id, show_toast};
 
 #[derive(serde::Serialize)]
 pub struct AppVolume {

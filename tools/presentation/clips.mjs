@@ -24,7 +24,6 @@ const sample = `(() => { const old = window.__TAURI__.core.invoke;
   window.__TAURI__.core.invoke = (cmd, args = {}) => {
     if (cmd === 'device_batteries') return Promise.resolve([{ name: 'MX Master 3S', kind: 'mouse', level: 78, source: 'logitech' }, { name: 'MX Keys Mini', kind: 'keyboard', level: 18, source: 'logitech' }, { name: 'WH-1000XM5', kind: 'headset', level: 64, charging: true, source: 'bluetooth' }]);
     if (cmd === 'media_info') return Promise.resolve(${JSON.stringify(SONG)});
-    if (cmd === 'running_windows' || cmd === 'list_windows') return Promise.resolve([]);
     return old(cmd, args);
   }; })();`;
 // The drawn pointer follows the real mouse; recorded video has none.

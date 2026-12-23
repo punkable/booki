@@ -1,26 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { observeSystem, recoveryInterval } from '../src/dock/system-observer.js';
 import { parseConfigConflict } from '../src/settings/config-conflicts.js';
-
-test('native notifications refresh immediately and asynchronous listeners are released after disposal', async () => {
-  const callbacks = new Map(); let queries = 0, stops = 0; let resolveLate;
-  const dock = {
-    systemEventsSupport: async () => ({ media: true }),
-    onSystemChange: (kind, callback) => {
-      callbacks.set(kind, callback);
-      return kind === 'ready' ? new Promise((resolve) => { resolveLate = resolve; }) : Promise.resolve(() => stops++);
-    },
-  };
-  let support;
-  const stop = observeSystem(dock, { media: () => queries++ }, (value) => { support = value; });
-  await Promise.resolve(); callbacks.get('media')();
-  assert.equal(queries, 1);
-  assert.equal(recoveryInterval(support, 'media', 3000), 30000);
-  assert.equal(recoveryInterval({}, 'volume', 4000), 4000);
-  stop(); resolveLate(() => stops++); await Promise.resolve();
-  callbacks.get('media')(); assert.equal(queries, 1); assert.equal(stops, 2);
-});
 
 test('conflict details accept only actionable fields and retain the current snapshot', () => {
   const value = { keys: ['edge'], current: { revision: 2, edge: 'top' } };

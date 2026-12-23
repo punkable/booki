@@ -11,7 +11,7 @@ test.after(async () => { await browser.close(); srv.close(); });
 test("windows are dots, numbers are notifications, and the list stays readable", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", { viewport: { width: 1200, height: 500 },
     cfg: makeConfig({ pinned: [{ id: "web", kind: "app", name: "Browser", path: "C:/web.exe" }] }),
-    initScript: `const old=window.__TAURI__.core.invoke;window.__TAURI__.core.invoke=(c,a)=>c==="list_windows"?Promise.resolve([1,2,3,4].map((n)=>({hwnd:n,title:"A page with quite a long title so that it is cut in the list "+n,exe:"c:/web.exe"}))):old(c,a);` });
+    initScript: `const old=window.__TAURI__.core.invoke;window.__TAURI__.core.invoke=(c,a)=>c==="open_apps"?Promise.resolve({windows:[1,2,3,4].map((n)=>({hwnd:n,title:"A page with quite a long title so that it is cut in the list "+n,exe:"c:/web.exe"})),pins:{web:[1,2,3,4]}}):old(c,a);` });
   const tile = page.locator('#dock > [data-id="web"]');
   await page.waitForFunction(() => document.querySelector('[data-id="web"]').dataset.windows === "3");
   assert.equal(await tile.locator(".badge").count(), 0);

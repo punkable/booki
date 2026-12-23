@@ -62,6 +62,7 @@ mod plugin_tools;
 mod plugins;
 mod profile_store;
 mod profiles;
+mod programs;
 mod quick_actions;
 mod readings;
 mod recent_files;
@@ -267,10 +268,15 @@ fn clear_fullscreen_blackout() {
 /// Windows "Do not disturb": `None` when it cannot be read.
 #[tauri::command]
 async fn dnd_state() -> Option<bool> {
-    tauri::async_runtime::spawn_blocking(dnd::state)
+    let on = tauri::async_runtime::spawn_blocking(dnd::state)
         .await
         .ok()
-        .flatten()
+        .flatten();
+    // Whoever hears that it is on has to hear when it ends, however short.
+    if on == Some(true) {
+        readings::refresh(readings::Reading::Dnd);
+    }
+    on
 }
 
 #[tauri::command]
@@ -479,6 +485,7 @@ pub fn run() {
             app_identities,
             plugins::plugins_outdated,
             list_windows,
+            running::open_apps,
             agent_windows,
             focus_window,
             toggle_window,
@@ -605,9 +612,8 @@ pub fn run() {
             folder_summary,
             is_dir,
             list_installed_apps,
-            system_events_support,
             sync_native_language,
-            power_status,
+            display_on,
             attention_windows,
             dismiss_attention,
             quit,

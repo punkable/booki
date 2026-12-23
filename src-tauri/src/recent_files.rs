@@ -139,10 +139,8 @@ pub(crate) fn app_ids(app_path: &str) -> Vec<String> {
     let (explicit, exe) = if let Some(id) = apps_folder_id(app_path) {
         (Some(id.to_string()), String::new())
     } else if app_path.to_ascii_lowercase().ends_with(".lnk") {
-        (
-            win::shortcut_app_id(app_path),
-            win::shortcut_target(app_path).unwrap_or_default(),
-        )
+        let link = programs::shortcut(app_path).unwrap_or_default();
+        (Some(link.app_id).filter(|id| !id.is_empty()), link.target)
     } else {
         (None, app_path.to_string())
     };

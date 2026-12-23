@@ -91,8 +91,8 @@ test("Enter still launches the tile the arrows landed on", async () => {
 
 test("running tiles tell a screen reader they are running", async () => {
   const windows = `{ const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (c, a) =>
-    (c === "list_windows" || c === "running_windows")
-      ? Promise.resolve([{ hwnd: 1, title: "Alpha one", exe: "C:/a.exe" }, { hwnd: 2, title: "Alpha two", exe: "C:/a.exe" }, { hwnd: 3, title: "Bravo", exe: "C:/b.exe" }])
+    c === "open_apps"
+      ? Promise.resolve({ windows: [{ hwnd: 1, title: "One", exe: "C:/a.exe" }, { hwnd: 2, title: "Two", exe: "C:/a.exe" }, { hwnd: 3, title: "Three", exe: "C:/b.exe" }], pins: { a: [1, 2], b: [3] } })
       : old(c, a); }`;
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned }), initScript: windows });
   await waitForAsyncCondition(page, () => document.querySelector('#dock > .tile[data-id="a"]').dataset.running === "true");

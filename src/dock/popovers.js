@@ -2,6 +2,7 @@
 
 import { dock as dockApi, logMessage } from "../api.js";
 import { t } from "../i18n.js";
+import { trashState } from "../live-state.js";
 import { reduceMotion } from "./motion.js";
 import { placeBesideBar } from "./placement.js";
 import { S } from "./state.js";
@@ -11,7 +12,6 @@ import { hideUndoToast, showErrorToast, showNotice } from "./undo-toast.js";
 import { dockEl } from "./dom.js";
 import { reframe, applyFrame } from "./frame.js";
 import { scheduleHide } from "./autohide.js";
-import { refreshTrashState } from "./render.js";
 
 // ─────────────────────── Trash confirmation ───────────────────────
 // A small in-dock popover: nothing is ever deleted without an explicit yes.
@@ -158,7 +158,7 @@ export function confirmTrash(paths, emptyBin = false) {
           actions: [{ label: t("trash.blockedOpen"), run: () => { hideUndoToast(); dockApi.launch("ms-settings:windowsdefender", []).catch(() => {}); } }] }, 12000);
         return;
       }
-      await refreshTrashState();
+      await trashState.refresh().catch(() => {});
     } }, cancel()],
   });
 }

@@ -2,19 +2,14 @@
 use super::*;
 use base64::Engine;
 use std::ffi::c_void;
-use windows::core::{Interface, PCWSTR};
+use windows::core::PCWSTR;
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
 };
-use windows::Win32::Storage::FileSystem::{FILE_FLAGS_AND_ATTRIBUTES, WIN32_FIND_DATAW};
-use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
-    STGM_READ,
-};
-use windows::Win32::UI::Shell::{
-    IShellLinkW, SHGetFileInfoW, ShellLink, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON,
-};
+use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
 /// The large icon of a program, shortcut or Store app, as PNG.
@@ -28,30 +23,6 @@ pub(crate) fn app_icon_png(path: &str) -> Option<Vec<u8>> {
     } else {
         unsafe { extract_icon_png(path) }
     }
-}
-
-/// Resolve a .lnk shortcut to its target path (so we can read the target's icon
-/// instead of the shell's shortcut icon, which carries the overlay arrow badge).
-pub(crate) unsafe fn resolve_shortcut_target(path: &str) -> Option<String> {
-    let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-    let result = (|| {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-        let pf: IPersistFile = link.cast().ok()?;
-        let wpath = wide(path);
-        pf.Load(PCWSTR(wpath.as_ptr()), STGM_READ).ok()?;
-        let mut buf = [0u16; 260];
-        let mut fd = WIN32_FIND_DATAW::default();
-        link.GetPath(&mut buf, &mut fd, 0u32).ok()?;
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        if end == 0 {
-            return None;
-        }
-        Some(String::from_utf16_lossy(&buf[..end]))
-    })();
-    if initialized {
-        windows::Win32::System::Com::CoUninitialize();
-    }
-    result
 }
 
 /// Read the shell icon of a single file/exe/folder as PNG. No USEFILEATTRIBUTES,
@@ -84,12 +55,8 @@ pub(crate) unsafe fn extract_icon_png(path: &str) -> Option<Vec<u8>> {
         if let Some(png) = shell_image_png(path, 64, windows::Win32::UI::Shell::SIIGBF_ICONONLY) {
             return Some(png);
         }
-        if let Some(t) = resolve_shortcut_target(path) {
-            if !t.is_empty() {
-                if let Some(png) = icon_png_from(&t) {
-                    return Some(png);
-                }
-            }
+        if let Some(png) = shortcut_target(path).and_then(|target| icon_png_from(&target)) {
+            return Some(png);
         }
     }
     // The shell's large drawing; the classic 32-pixel icon is blurry on the bar
