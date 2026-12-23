@@ -24,9 +24,8 @@ fn keep_on_top(windows: &[isize]) {
 }
 
 pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
-    // Both windows live as long as Booki. From here on only Windows is asked
-    // about them, never the UI thread.
-    let dock_hwnd = hwnd_of(&dock);
+    // From here on only Windows is asked about them, never the UI thread.
+    let page_hwnd = hwnd_of(&dock);
     let notch_hwnd = handle
         .get_webview_window("notch")
         .map_or(0, |notch| hwnd_of(&notch));
@@ -55,6 +54,10 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
         }
         std::thread::sleep(Duration::from_millis(LOOK_MS));
         tick = tick.wrapping_add(1);
+        let dock_hwnd = match crate::bar::window() {
+            0 => page_hwnd,
+            bar => bar,
+        };
         // Shared, not copied: a change in Settings counts at the next look.
         let cfg = config::snapshot();
         let capturing = cfg.capture_visible && win::foreground_is_capture();
@@ -68,7 +71,12 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
             && !capturing
             && !win::is_fullscreen_on(dock_hwnd)
         {
-            keep_on_top(&[if cfg.always_on_top { dock_hwnd } else { 0 }, notch_hwnd]);
+            if crate::bar::here() {
+                crate::bar::raise();
+                keep_on_top(&[notch_hwnd]);
+            } else {
+                keep_on_top(&[if cfg.always_on_top { dock_hwnd } else { 0 }, notch_hwnd]);
+            }
         }
         let before = scene;
         // The desktop clicked on another monitor is not this one's: whatever is

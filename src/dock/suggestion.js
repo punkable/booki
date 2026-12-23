@@ -62,6 +62,13 @@ export function suggestionTile() {
   return tile;
 }
 
+/** Its menu, asked for by the bar that Rust draws. */
+export function openSuggestionMenu(event) {
+  if (!shown) return false;
+  openMenu(event, shown);
+  return true;
+}
+
 let following = false;
 export function followSuggestion() {
   if (following) return;

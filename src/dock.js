@@ -11,6 +11,7 @@ import { cancelDrag, onPointerDown } from "./dock/edit-reorder.js";
 import { setupFileDrop } from "./dock/file-drop.js";
 import { closeStack } from "./dock/flyout.js";
 import { checkScreenChange, forceReframe, reframe } from "./dock/frame.js";
+import { takeBarActs } from "./dock/native-acts.js";
 import { followBarEngine } from "./dock/native-bar.js";
 import { addToFolderFromDock, wireStackDragOut } from "./dock/group-ops.js";
 import { launch, wireLaunch } from "./dock/launch.js";
@@ -69,6 +70,7 @@ async function boot() {
     reframe();
     if (booted) return;
     booted = true;
+    takeBarActs();
     setupAutoHide();
     setupFileDrop();
     // Remove booting class to trigger the slide-in animation.

@@ -159,7 +159,9 @@ pub(crate) fn pressed(app: &AppHandle, shortcut: &Shortcut) {
         Some(Action::Toggle) => crate::toggle_dock(app),
         Some(Action::Launcher) => crate::show_launcher(app),
         Some(Action::Position(n)) => {
-            let _ = app.emit("booki://launch-index", n);
+            if !crate::bar::call(crate::bar::Call::Nth(n)) {
+                let _ = app.emit("booki://launch-index", n);
+            }
         }
         Some(Action::Pin(id)) => crate::activate_pin(app, &id),
         None => {}

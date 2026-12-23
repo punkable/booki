@@ -24,6 +24,8 @@ pub(super) struct Look<'a> {
     pub edge: &'a str,
     pub over: bool,
     pub pressed: bool,
+    /// The keyboard is on it.
+    pub focus: bool,
     /// Whether the open apps have their dots.
     pub dots: bool,
     pub launching: bool,
@@ -71,6 +73,11 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
         let plate = blend(look.ink(0.09 * (1.0 - part)), (look.skin.accent, part));
         pen.plate(at, round, plate)?;
         pen.line(at, round, 1.0, (look.skin.accent, 0.12))?;
+    }
+    if look.focus {
+        let around = [at[0] - 2.0, at[1] - 2.0, at[2] + 4.0, at[3] + 4.0];
+        let corner = Corner::Round((look.skin.tile_radius + 2.0).min(size / 2.0));
+        pen.line(around, corner, 2.0, (look.skin.mark, 1.0))?;
     }
     match &tile.face {
         Face::Icon(picture, stand) => icon(pen, picture, stand, at, look)?,
@@ -148,19 +155,16 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
                 let face = [at[0] + size * 0.06, at[1], size * 0.95, size];
                 icon(pen, picture, stand, face, &own)?;
                 let mut right = at[0] + width - size * 0.12;
-                for action in actions.iter().rev() {
-                    let side = size * 0.46;
-                    right -= side;
-                    let button = [right, at[1] + (size - side) / 2.0, side, side];
-                    let glyph = match *action {
+                for (action, button) in wide_buttons(at, size, actions) {
+                    let glyph = match action {
                         "toggle" if *playing == Some(true) => "media:pause",
                         "toggle" => "media:play",
                         "prev" => "media:prev",
                         "next" => "media:next",
                         other => other,
                     };
-                    pen.glyph(glyph, centered(button, side * 0.55), look.ink(0.82))?;
-                    right -= 2.0;
+                    pen.glyph(glyph, centered(button, size * 0.25), look.ink(0.82))?;
+                    right = right.min(button[0]);
                 }
                 let from = face[0] + face[2] + size * 0.08;
                 let wide = right - size * 0.08 - from;
@@ -693,6 +697,23 @@ fn face_box(at: Box4, size: f32, vertical: bool) -> Box4 {
     } else {
         [at[0] + size * 0.12, at[1] + size * 0.12, side, side]
     }
+}
+
+/// The buttons of an app that is a card, the last one first.
+pub(super) fn wide_buttons(
+    at: Box4,
+    size: f32,
+    actions: &[&'static str],
+) -> Vec<(&'static str, Box4)> {
+    let side = size * 0.46;
+    let mut right = at[0] + at[2] - size * 0.12;
+    let place = |&what: &&'static str| {
+        right -= side;
+        let button = [right, at[1] + (size - side) / 2.0, side, side];
+        right -= 2.0;
+        (what, button)
+    };
+    actions.iter().rev().map(place).collect()
 }
 
 /// The buttons of the player, the last one first; the two at the sides are

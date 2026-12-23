@@ -49,7 +49,6 @@ impl Target {
             let _ = self.window.set_ignore_cursor_events(!inside);
             self.last = Some(inside);
             if self.emits_inside {
-                crate::bar::pointer(inside);
                 let _ = handle.emit("booki://cursor-inside", inside);
             }
         }
@@ -83,7 +82,6 @@ pub(super) fn start(app: &AppHandle, dock: &WebviewWindow) {
         // A hidden dock or notch must never leave its material behind,
         // whichever path hid it.
         win::material::sync();
-        crate::bar::keep_under(targets[0].hwnd);
         if CURSOR_RESYNC.swap(false, Ordering::AcqRel) {
             targets.iter_mut().for_each(|t| t.last = None);
         }

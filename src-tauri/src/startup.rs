@@ -96,25 +96,21 @@ pub(crate) fn place_windows(app: &AppHandle) {
 /// register again once they surely exist.
 #[cfg(windows)]
 fn accept_links(app: &AppHandle, dock: &WebviewWindow) {
-    let register = |host: &WebviewWindow, dock: &WebviewWindow| {
-        let (Ok(host_hwnd), Ok(dock_hwnd)) = (host.hwnd(), dock.hwnd()) else {
+    let register = |host: &WebviewWindow| {
+        let Ok(window) = host.hwnd() else {
             return;
         };
-        let (host_raw, dock_raw) = (host_hwnd.0 as isize, dock_hwnd.0 as isize);
-        let target = dock.clone();
-        let _ = host.with_webview(move |_| win::link_drop::install(host_raw, dock_raw, target));
+        let (window, app) = (window.0 as isize, host.app_handle().clone());
+        let _ = host.with_webview(move |_| win::link_drop::install(window, app));
     };
-    register(dock, dock);
+    register(dock);
     let app = app.clone();
     std::thread::spawn(move || {
         for delay in [1500u64, 6000] {
             std::thread::sleep(std::time::Duration::from_millis(delay));
-            let Some(dock) = app.get_webview_window("dock") else {
-                return;
-            };
             for label in ["dock", "notch"] {
                 if let Some(host) = app.get_webview_window(label) {
-                    register(&host, &dock);
+                    register(&host);
                 }
             }
         }

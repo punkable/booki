@@ -553,6 +553,12 @@ export const dock = {
   // keeps the whole window interactive during drags/overlays.
   /** Whether Rust draws the bar (src-tauri/src/bar/); it brings it up if it has to. */
   barEngine: () => invoke("bar_engine"),
+  /** Ask the bar to come "out", to "tuck" itself, or say one is "done" with it. */
+  barAsk: (what) => invoke("bar_ask", { what }),
+  /** `callback(what)`: something the bar wants opened (dock/native-acts.js). */
+  onBarAct: (callback) => (T?.event?.listen ? T.event.listen("booki://bar-act", (event) => callback(event.payload || {})) : Promise.resolve(() => {})),
+  /** `callback(out)`: the bar came out, or tucked itself away. */
+  onBarOut: (callback) => (T?.event?.listen ? T.event.listen("booki://bar-out", (event) => callback(event.payload === true)) : Promise.resolve(() => {})),
   /** What this page knows of the bar and Rust does not yet. */
   barPage: (state) => invoke("bar_page", { state }),
   setHitRects: (rects, all = false) => invoke("set_hit_rects", { rects, all }),

@@ -3,7 +3,7 @@
 //! The notch gets the same target: the dock is tucked away most of the time,
 //! so a link dragged onto the notch reveals the dock and lands there.
 use std::cell::Cell;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use windows::core::{implement, w, Ref, BOOL};
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, POINTL};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
@@ -34,20 +34,26 @@ struct Payload {
     paths: Vec<String>,
 }
 
-/// Call on the WebView's apartment thread after its child windows exist.
-/// `host` is the window whose WebView children get the target; events go to
-/// the dock (`window`) with positions in the dock's client area (`dock`).
-pub fn install(host: isize, dock: isize, window: tauri::WebviewWindow) {
-    struct Install {
-        window: tauri::WebviewWindow,
-        root: isize,
+/// The same target for the bar that Rust draws, which has no page under it.
+pub(crate) fn target(app: &tauri::AppHandle) -> IDropTarget {
+    Target {
+        app: app.clone(),
+        valid: Cell::new(false),
+        bar: true,
     }
+    .into()
+}
+
+/// Call on the WebView's apartment thread after its child windows exist.
+/// `host` is the window whose WebView children get the target; events go out
+/// with positions in the dock's client area.
+pub fn install(host: isize, app: tauri::AppHandle) {
     unsafe extern "system" fn visit(child: HWND, data: LPARAM) -> BOOL {
-        let install = &*(data.0 as *const Install);
+        let app = &*(data.0 as *const tauri::AppHandle);
         let target: IDropTarget = Target {
-            window: install.window.clone(),
-            root: install.root,
+            app: app.clone(),
             valid: Cell::new(false),
+            bar: false,
         }
         .into();
         // Match wry's interception: the original target must be revoked first.
@@ -58,30 +64,37 @@ pub fn install(host: isize, dock: isize, window: tauri::WebviewWindow) {
         }
         true.into()
     }
-    let state = Install { window, root: dock };
     unsafe {
         let _ = EnumChildWindows(
             Some(HWND(host as _)),
             Some(visit),
-            LPARAM(&state as *const _ as isize),
+            LPARAM(&app as *const _ as isize),
         );
     }
 }
 
 #[implement(IDropTarget)]
 struct Target {
-    window: tauri::WebviewWindow,
-    root: isize,
+    app: tauri::AppHandle,
     valid: Cell<bool>,
+    /// It is the bar's, which steps in for the page.
+    bar: bool,
 }
 impl Target {
+    fn over_bar(&self, over: bool) {
+        if self.bar {
+            crate::bar::files_over(over);
+        }
+    }
+
     fn position(&self, point: &POINTL) -> Position {
         let mut point = POINT {
             x: point.x,
             y: point.y,
         };
-        unsafe {
-            let _ = ScreenToClient(HWND(self.root as _), &mut point);
+        let dock = self.app.get_webview_window("dock");
+        if let Some(root) = dock.and_then(|dock| dock.hwnd().ok()) {
+            let _ = unsafe { ScreenToClient(HWND(root.0), &mut point) };
         }
         Position {
             x: point.x,
@@ -186,7 +199,8 @@ impl IDropTarget_Impl for Target_Impl {
             };
         }
         if valid {
-            let _ = self.window.emit(
+            self.over_bar(true);
+            let _ = self.app.emit(
                 "tauri://drag-enter",
                 Payload {
                     position: self.position(point),
@@ -210,7 +224,7 @@ impl IDropTarget_Impl for Target_Impl {
             };
         }
         if self.valid.get() {
-            let _ = self.window.emit(
+            let _ = self.app.emit(
                 "tauri://drag-over",
                 Payload {
                     position: self.position(point),
@@ -222,7 +236,8 @@ impl IDropTarget_Impl for Target_Impl {
     }
     fn DragLeave(&self) -> windows::core::Result<()> {
         self.valid.set(false);
-        let _ = self.window.emit("tauri://drag-leave", ());
+        self.over_bar(false);
+        let _ = self.app.emit("tauri://drag-leave", ());
         Ok(())
     }
     fn Drop(
@@ -233,13 +248,14 @@ impl IDropTarget_Impl for Target_Impl {
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         self.valid.set(false);
+        self.over_bar(false);
         unsafe {
             *effect = DROPEFFECT_NONE;
         }
         if let Some(data) = data.as_ref() {
             let paths = Target::files(data);
             if !paths.is_empty() {
-                let _ = self.window.emit(
+                let _ = self.app.emit(
                     "tauri://drag-drop",
                     Payload {
                         position: self.position(point),
@@ -250,9 +266,9 @@ impl IDropTarget_Impl for Target_Impl {
                     *effect = DROPEFFECT_COPY;
                 }
             } else if let Some(url) = Target::link(data) {
-                let _ = self.window.emit("tauri://drag-leave", ());
+                let _ = self.app.emit("tauri://drag-leave", ());
                 // Where it landed: on the Collector card it starts at once.
-                let _ = self.window.emit(
+                let _ = self.app.emit(
                     "booki://link-drop",
                     LinkPayload {
                         url,

@@ -97,4 +97,37 @@ foreach ($who in 'page', 'rust') {
   Use-Booki "grows-$who" ($grows + @{ dockEngine = $who }) { Move-Hand ($first + 60) $row; Start-Sleep -Milliseconds 900; Save-Picture "grows-over-$who" }
   Use-Booki "left-$who" @{ edge = 'left'; dockEngine = $who } { Move-Hand 45 210; Start-Sleep -Milliseconds 900; Save-Picture "left-$who" $screen.Bounds.Height }
 }
+# What it does, not only how it looks.
+function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
+function Move-Slowly([int]$X, [int]$Y, [int]$ToX, [int]$ToY) {
+  foreach ($step in 1..14) { $null = [Booki.Hand]::SetCursorPos($X + ($ToX - $X) * $step / 14, $Y + ($ToY - $Y) * $step / 14); Start-Sleep -Milliseconds 30 }
+}
+function Read-Order { ((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).pinned | ForEach-Object id) -join ' ' }
+Use-Booki 'acts' @{} {
+  # The third goes before the first.
+  Move-Hand ($first + 108) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly ($first + 108) $row ($first - 18) $row
+  Start-Sleep -Milliseconds 300; Save-Picture 'acts-moving'; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 1
+  Say "after moving paint first: $(Read-Order)"
+  # The second over the first makes a group.
+  Move-Hand ($first + 54) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly ($first + 54) $row $first $row
+  Start-Sleep -Milliseconds 500; Save-Picture 'acts-grouping'; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 2
+  Say "after grouping two: $(Read-Order)"; Move-Hand 300 60; Start-Sleep -Milliseconds 600; Save-Picture 'acts-grouped'
+  # Taken out of the bar and left on the target.
+  Move-Hand ($first + 54) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly ($first + 54) $row ($first + 54) ($row - 120)
+  Start-Sleep -Milliseconds 300; Save-Picture 'acts-removing'; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1500
+  Say "after removing one: $(Read-Order)"; Save-Picture 'acts-removed'
+}
+Use-Booki 'opens' @{} {
+  Move-Hand ($first + 54) $row; Push-Button 2 4; Start-Sleep -Seconds 4
+  Say "notepad open after a click: $([bool](Get-Process notepad -ErrorAction SilentlyContinue))"; Move-Hand 300 60; Start-Sleep -Seconds 1; Save-Picture 'opens-notepad' 500
+  Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  Move-Hand ($first + 380) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1500; Save-Picture 'opens-clock' 560
+}
+Use-Booki 'tucks' @{ autoHideMode = 'edge' } {
+  Save-Picture 'tucks-tucked'; $half = [int]($area.Width / 2)
+  Move-Hand $half ($area.Bottom - 14); Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'tucks-called'
+  Move-Hand $half $row; Start-Sleep -Milliseconds 1500; Save-Picture 'tucks-stays'; Move-Hand 300 60; Start-Sleep -Milliseconds 1800; Save-Picture 'tucks-again'
+}
+$many = 1..26 | ForEach-Object { & $app "many$_" "Item $_" 'explorer.exe' }
+Use-Booki 'full' @{ pinned = $many; overflowMode = 'scroll' } { Move-Hand 500 $row; [Booki.Hand]::mouse_event(0x800, 0, 0, -360, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Picture 'full-scrolled' }
 Get-ChildItem $Out | Format-Table Name, Length

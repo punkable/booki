@@ -11,6 +11,7 @@ import { dockEl, stackEl } from "./dom.js";
 
 /** Hit-test using transformed tile bounds while magnify is live. */
 export function reportHitRectsLive() {
+  if (!drawsBar()) return;
   reportDockMaterial();
   if (!dockApi.setHitRects) return;
   try {
@@ -127,9 +128,11 @@ export function reportHitRects() {
   // During reveal (and a short grace after it) the whole stage must stay
   // interactive so the cursor watcher doesn't flip the window click-through
   // before the frontend has reported fresh hit rects.
+  // Files over the bar that Rust draws stay its own: this page only shows what
+  // letting go would do.
   const all = !!(
-    S.edgeMove || S.dragging || S.draggingFile || document.body.classList.contains("edit") ||
-    document.body.classList.contains("revealing") ||
+    S.edgeMove || S.dragging || (S.draggingFile && drawsBar()) || document.body.classList.contains("edit") ||
+    (document.body.classList.contains("revealing") && drawsBar()) ||
     document.querySelector(".drag-clone, .stack-drag-clone")
   );
   // While the wave is live the region is the fixed magnify envelope. Measuring
@@ -147,8 +150,10 @@ export function reportHitRects() {
   // Keep the shadow room visual. The clickable region follows the bar,
   // transformed tiles and live panels, so apps behind Booki receive near-edge
   // clicks immediately.
-  add(dockEl, DOCK_HIT_PAD);
-  for (const tile of dockEl.querySelectorAll(".tile")) add(tile, TILE_HIT_PAD);
+  if (drawsBar()) {
+    add(dockEl, DOCK_HIT_PAD);
+    for (const tile of dockEl.querySelectorAll(".tile")) add(tile, TILE_HIT_PAD);
+  }
   // Inflate toward the dock so the pointer doesn't fall through the gap.
   if (S.stackOpen) add(stackEl, Math.max(PANEL_HIT_PAD, 8));
   for (const el of document.querySelectorAll(

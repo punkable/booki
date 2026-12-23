@@ -1,7 +1,7 @@
 /* Loading, applying and saving the configuration, and keeping the native side
    (Explorer menu, tray language, automatic profiles) in step with it. */
 
-import { followBarEngine } from "./native-bar.js";
+import { followBarEngine, nativeBar } from "./native-bar.js";
 import { config as configApi, dock as dockApi, logMessage, isTauri } from "../api.js";
 import { parseConfigConflict } from "../settings/config-conflicts.js";
 import { applyTheme, applyEdge } from "../theme.js";
@@ -121,6 +121,7 @@ export async function reloadConfig({ afterSaves = true } = {}) {
 // Settings. After the window elapses, normal hide behavior resumes.
 let previewTimer = null;
 function positionPreview() {
+  if (nativeBar()) return;
   S.previewing = true;
   clearTimeout(previewTimer);
   S.manualHide = false;

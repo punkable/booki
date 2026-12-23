@@ -138,10 +138,7 @@ pub(crate) fn notch_notice(
     action_id: Option<String>,
     action_labels: Option<Vec<String>>,
 ) -> bool {
-    let dock_out = app
-        .get_webview_window("dock")
-        .map(|d| d.is_visible().unwrap_or(false))
-        .unwrap_or(false);
+    let dock_out = crate::dock_window::is_out(&app);
     if dock_out {
         return false;
     }
@@ -283,10 +280,7 @@ pub(crate) fn notch_preview(app: AppHandle) {
         if NOTCH_PREVIEW_GEN.load(Ordering::SeqCst) != gen {
             return; // a newer preview took over
         }
-        let dock_visible = app
-            .get_webview_window("dock")
-            .map(|d| d.is_visible().unwrap_or(true))
-            .unwrap_or(true);
+        let dock_visible = crate::dock_window::is_out(&app);
         if dock_visible {
             if let Some(notch) = app.get_webview_window("notch") {
                 let _ = notch.hide();
@@ -308,6 +302,9 @@ pub(crate) fn notch_reveal(app: AppHandle) {
     if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
         return;
     }
+    if crate::bar::call(crate::bar::Call::Summon { keyboard: false }) {
+        return;
+    }
     let cfg = config::load();
     if let Some(dock) = app.get_webview_window("dock") {
         let _ = position_dock(&dock, &cfg.edge);
@@ -327,7 +324,9 @@ pub(crate) fn notch_reveal_for_menu(app: AppHandle) -> bool {
     if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
         return false;
     }
-    notch_reveal(app);
+    if !crate::bar::call(crate::bar::Call::Open("menu", serde_json::json!({}))) {
+        notch_reveal(app);
+    }
     true
 }
 

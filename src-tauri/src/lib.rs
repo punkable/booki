@@ -510,6 +510,7 @@ pub fn run() {
             dock_window::notch_handoff,
             bar::bar_engine,
             bar::bar_page,
+            bar::bar_ask,
             notch_reveal,
             notch_reveal_for_menu,
             notch_screen,

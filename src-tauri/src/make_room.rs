@@ -162,7 +162,12 @@ mod watching {
 
         pub fn dock(&mut self, hwnd: isize, edge: &str) {
             let step = dock_step();
-            {
+            if crate::bar::here() {
+                // Not under someone's hand.
+                if win::cursor_near_window(hwnd, 0) {
+                    return;
+                }
+            } else {
                 let (rects, all) = &*HIT_RECTS.lock().unwrap_or_else(|e| e.into_inner());
                 if win::cursor_in_rects(hwnd, rects, *all) != Some(false) {
                     return;
@@ -186,7 +191,11 @@ mod watching {
                 set_dock_step(next);
                 let by = inward(edge, next - step);
                 *DOCK_HOME_RECT.lock().unwrap_or_else(|e| e.into_inner()) = moved(home, by);
-                win::slide_window(hwnd, by.0, by.1);
+                if crate::bar::here() {
+                    crate::bar::place_again();
+                } else {
+                    win::slide_window(hwnd, by.0, by.1);
+                }
             }
         }
     }

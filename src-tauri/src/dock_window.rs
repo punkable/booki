@@ -1,6 +1,7 @@
 //! The dock window: monitor choice, placement on an edge, hiding and revealing.
 
 use super::*;
+use crate::bar::{self, Call};
 
 /// Painted bar size (physical px) from the last full set_dock_frame, so
 /// position_dock can re-anchor the occlusion rect without the flyout room.
@@ -235,8 +236,11 @@ pub(crate) fn position_dock(window: &WebviewWindow, edge: &str) -> Result<(), St
     } else {
         (wsize.width as i32, wsize.height as i32)
     };
-    let (hx, hy) = dock_xy(window, edge, hw, hh).unwrap_or((x, y));
-    *DOCK_HOME_RECT.lock().unwrap() = (hx, hy, hx + hw, hy + hh);
+    // The bar that Rust draws says itself where it is.
+    if !bar::here() {
+        let (hx, hy) = dock_xy(window, edge, hw, hh).unwrap_or((x, y));
+        *DOCK_HOME_RECT.lock().unwrap() = (hx, hy, hx + hw, hy + hh);
+    }
     window
         .set_position(PhysicalPosition::new(x, y))
         .map_err(|e| e.to_string())
@@ -272,7 +276,7 @@ pub(crate) fn set_dock_frame(
     let w = width.max(8);
     let h = height.max(8);
     let (x, y) = dock_xy(&window, &edge, w as i32, h as i32)?;
-    if hidden != Some(true) {
+    if hidden != Some(true) && !bar::here() {
         // Occlusion uses the painted bar rect when provided — not the tall
         // stage that includes flyout PANEL_ROOM (that made smart-hide fire for
         // windows that never touched the visible dock).
@@ -343,18 +347,33 @@ pub(crate) fn set_hit_rects(rects: Vec<(f64, f64, f64, f64)>, all: bool) {
 /// so there's no WebView2 repaint race or erratic shrink.
 #[tauri::command]
 pub(crate) fn hide_dock(app: AppHandle, edge: String) {
-    if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+    if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) || crate::bar::here() {
         return;
     }
+    show_notch(&app, &edge);
+    if let Some(dock) = app.get_webview_window("dock") {
+        let _ = dock.hide();
+    }
+    crate::resting::changed();
+}
+
+/// Whether the dock is on the screen, whoever draws it.
+pub(crate) fn is_out(app: &AppHandle) -> bool {
+    if bar::here() {
+        return bar::out();
+    }
+    app.get_webview_window("dock")
+        .is_some_and(|dock| dock.is_visible().unwrap_or(false))
+}
+
+/// The notch takes the place of a dock that tucked itself away.
+pub(crate) fn show_notch(app: &AppHandle, edge: &str) {
     if let Some(notch) = app.get_webview_window("notch") {
         // Re-assert topmost every time the notch surfaces so it never slides
         // behind a swarm of newly-opened windows.
         let _ = notch.set_always_on_top(true);
-        let _ = position_notch(&notch, &edge);
+        let _ = position_notch(&notch, edge);
         let _ = notch.show();
-    }
-    if let Some(dock) = app.get_webview_window("dock") {
-        let _ = dock.hide();
     }
     crate::resting::changed();
 }
@@ -365,7 +384,7 @@ pub(crate) fn hide_dock(app: AppHandle, edge: String) {
 /// its hidden state without pinning the dock open (unlike notch click).
 #[tauri::command]
 pub(crate) fn reveal_dock(app: AppHandle) {
-    if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+    if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) || bar::call(Call::Beckon { pushed: false }) {
         return;
     }
     let cfg = config::load();
@@ -421,6 +440,9 @@ pub(crate) fn schedule_notch_handoff(app: &AppHandle) {
 /// The dock has drawn its reveal over the notch: the notch can go now.
 #[tauri::command]
 pub(crate) fn notch_handoff(app: AppHandle) {
+    if bar::here() {
+        return;
+    }
     HANDOFF.fetch_add(1, Ordering::SeqCst);
     let dock_up = app
         .get_webview_window("dock")
@@ -439,6 +461,9 @@ pub(crate) fn notch_handoff(app: AppHandle) {
 /// (unless notch_always_visible is on), and tells the frontend to un-hide and
 /// pin itself open.
 pub(crate) fn reveal_running_dock(app: &AppHandle) {
+    if bar::call(Call::Summon { keyboard: true }) {
+        return;
+    }
     let cfg = config::load();
     if let Some(dock) = app.get_webview_window("dock") {
         let _ = position_dock(&dock, &cfg.edge);
@@ -476,6 +501,9 @@ pub(crate) fn show_launcher(app: &AppHandle) {
     if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
         return;
     }
+    if bar::call(Call::Open("launcher", serde_json::json!({}))) {
+        return;
+    }
     if let Some(dock) = app.get_webview_window("dock") {
         let _ = dock.set_focus();
     }
@@ -495,6 +523,9 @@ pub(crate) fn activate_pin(app: &AppHandle, id: &str) {
     if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
         return;
     }
+    if bar::call(Call::Pin(id.into())) {
+        return;
+    }
     let shows_panel = find(&config::snapshot().pinned, id)
         .is_some_and(|pin| matches!(pin.kind.as_str(), "group" | "folder" | "widget"));
     if shows_panel {
@@ -507,6 +538,9 @@ pub(crate) fn activate_pin(app: &AppHandle, id: &str) {
 
 pub(crate) fn toggle_dock(app: &AppHandle) {
     if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+        return;
+    }
+    if bar::call(Call::Toggle) {
         return;
     }
     // Let the dock frontend tuck/summon so hiddenState, polls, and the notch

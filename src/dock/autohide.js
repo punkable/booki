@@ -10,8 +10,11 @@ import { applyFrame } from "./frame.js";
 import { stopPolls, startPolls } from "./live-widgets.js";
 import { reduceMotion } from "./motion.js";
 import { focusTuckWanted, onFocusDndChange } from "./focus-dnd.js";
+import { nativeBar } from "./native-bar.js";
 
 // ───────────────────────── Auto-hide ─────────────────────────
+// The bar that Rust draws decides this itself (src-tauri/src/bar/comings.rs):
+// here it is only asked, and what it does arrives in native-acts.js.
 // Modes: "off" (always visible) · "smart" (hide when a window covers the dock,
 // driven by the backend occlusion watcher) · "edge" (hide, reveal on hover).
 
@@ -47,6 +50,7 @@ function fullscreenAlert(kind, message) {
 }
 
 function onBattery(battery) {
+  if (nativeBar()) return;
   const critical = !!battery && !battery.charging && battery.level <= 10;
   if (critical && !low && S.fullscreen) fullscreenAlert("criticalPower", t("notch.batteryLow"));
   low = critical && !!S.fullscreen;
@@ -113,6 +117,7 @@ const HIDE_MS = 167;
 const REVEAL_MS = 250;
 
 export function setHidden(v) {
+  if (nativeBar()) { dockApi.barAsk(v ? "tuck" : "out").catch(() => {}); return; }
   if (v === S.hiddenState) return;
   S.hiddenState = v;
   clearTimeout(handoffTimer); clearTimeout(revealTimer);
@@ -213,6 +218,7 @@ function tryTuck() {
 }
 
 export function setupAutoHide() {
+  if (nativeBar()) { applyFrame(); return; }
   // Fullscreen blackout owns visibility — don't reveal/hide underneath it
   // (config reload / preview end during a game would flash Booki over it).
   if (S.fullscreen) return;
@@ -238,6 +244,7 @@ export function setupAutoHide() {
 // Pointer entered the dock area while HIDDEN → reveal (hover trigger only; in
 // click mode a hidden dock comes back exclusively from the notch).
 export function reveal() {
+  if (nativeBar()) return;
   if ((S.cfg.notchTrigger || "click") === "click") return; // hover trigger only
   // "The pointer just arrived — with that, does the policy want the bar out?"
   // The chain of early-outs this replaced (fullscreen, manual swipe, mode off,
@@ -251,6 +258,7 @@ export function reveal() {
 // Grace period after leaving the dock; the callback re-checks EVERYTHING so a
 // pointer that came back (or an opened menu) simply cancels the hide.
 export function scheduleHide() {
+  if (nativeBar()) { dockApi.barAsk("done").catch(() => {}); return; }
   if (hideMode() === "off" && !focusTuckWanted() && !scene.away) return;
   clearTimeout(S.hideTimer);
   S.hideTimer = setTimeout(tryTuck, S.cfg.autoHideDelay ?? 650);
@@ -259,6 +267,7 @@ export function scheduleHide() {
 /** Something around the dock changed. Everything is taken in first and acted
  *  on once, so no step decides from what was true a moment ago. */
 export function applyScene(next) {
+  if (nativeBar()) return;
   const was = scene;
   scene = { ...scene, ...next };
   // Nothing is over the dock when the desktop itself is in front.
@@ -313,6 +322,7 @@ function followOcclusion() {
 // \u201cal salir\u201d). An explicit summon always reveals, whatever the trigger.
 let pinTimer = null;
 export function pinOpen() {
+  if (nativeBar()) { dockApi.barAsk("out").catch(() => {}); return; }
   if (S.fullscreen) return;
   S.manualHide = false;
   S.pinnedReveal = true;
@@ -336,7 +346,7 @@ export function pinOpen() {
 // Only act when JS still thinks we're tucked; otherwise reveal_dock's emit
 // (also used by setHidden / setupAutoHide) would clear pending hide timers.
 export function softOpen() {
-  if (S.fullscreen || !S.hiddenState || S.cfg.notchTrigger !== "hover") return;
+  if (nativeBar() || S.fullscreen || !S.hiddenState || S.cfg.notchTrigger !== "hover") return;
   S.manualHide = false;
   clearTimeout(S.hideTimer);
   setHidden(false);
@@ -349,6 +359,7 @@ export function softOpen() {
 // for it, or an app of the person's list in front, whatever the mode
 // (Settings > Dock > Exceptions).
 function tuckChanged(tuck) {
+  if (nativeBar()) return;
   if (tuck) { S.pinnedReveal = false; if (!S.hiddenState) scheduleHide(); }
   else if (S.hiddenState && decideVisible(visibilityState()) === true) setHidden(false);
 }

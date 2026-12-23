@@ -63,7 +63,7 @@ impl<T: Copy + PartialEq> Settled<T> {
 /// All that decides, outside of Booki, whether the dock should be there. It
 /// goes out whole (`booki://scene`) whenever something in it settles: told in
 /// pieces, the dock acted on the first one and took it back with the second.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, serde::Deserialize)]
 pub(crate) struct Scene {
     /// The desktop itself is in front, on the dock's monitor.
     pub desktop: bool,

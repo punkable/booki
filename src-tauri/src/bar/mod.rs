@@ -8,17 +8,25 @@
 //! over a bar of its own that nobody sees.
 #![cfg_attr(not(windows), allow(dead_code))]
 #[cfg(windows)]
+mod acts;
+#[cfg(windows)]
 mod begin;
 mod cards;
+mod comings;
 #[cfg(windows)]
 mod draw;
 #[cfg(windows)]
+mod hands;
+#[cfg(windows)]
 mod hears;
+#[cfg(windows)]
+mod hint;
 mod layout;
 #[cfg(windows)]
 mod paint;
 #[cfg(windows)]
 mod pictures;
+mod reorder;
 #[cfg(windows)]
 mod screen;
 mod skin;
@@ -26,29 +34,79 @@ mod tiles;
 mod wave;
 mod words;
 
+use crate::config::PinnedApp;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::AppHandle;
 
 /// What the page says of the bar while it still works for it.
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct FromPage {
-    /// It draws the bar itself for a moment: something is being dragged.
+    /// It draws the bar itself for a moment: the bar goes to another edge, or
+    /// is being edited.
     pub yields: bool,
-    /// The dock is going into its edge.
-    pub tucked: bool,
-    /// How far a bar that does not fit is scrolled.
-    pub scroll: f32,
-    /// The pin that was just opened, until its window shows.
-    pub launching: Option<String>,
+    /// A panel or a menu of it is on the screen.
+    pub open: bool,
+    /// So is a notice, which keeps nobody.
+    pub notice: bool,
+    /// The tile that files would go into, or the gap they would go in.
+    pub drop_on: Option<String>,
+    pub drop_gap: Option<usize>,
     /// Cards whose work is the page's.
     pub told: HashMap<String, cards::Told>,
 }
 
-/// Whether the person wants the bar drawn by Rust.
-pub(crate) fn wanted() -> bool {
-    crate::config::snapshot().dock_engine == "rust"
+/// What the rest of Booki asks of the bar.
+#[derive(Debug)]
+pub(crate) enum Call {
+    /// Come out and stay until it is used.
+    Summon {
+        keyboard: bool,
+    },
+    /// The pointer is at the notch, or pushes against the edge.
+    Beckon {
+        pushed: bool,
+    },
+    Toggle,
+    Tuck,
+    /// What it was wanted for is done.
+    Done,
+    /// Have the page open something.
+    Open(&'static str, serde_json::Value),
+    /// The pin of a shortcut, and the one at a place of the bar.
+    Pin(String),
+    Nth(usize),
+}
+
+/// Whether the bar is out.
+static OUT: AtomicBool = AtomicBool::new(false);
+
+#[cfg(windows)]
+pub(crate) use screen::{here, raise, set_capture, window};
+#[cfg(windows)]
+use screen::{tell, Tell};
+
+/// Whether the bar is drawn by Rust now.
+#[cfg(not(windows))]
+pub(crate) fn here() -> bool {
+    false
+}
+
+pub(crate) fn out() -> bool {
+    OUT.load(Ordering::Acquire)
+}
+
+/// Ask it of the bar. False when the page draws it: the page does it then.
+pub(crate) fn call(call: Call) -> bool {
+    #[cfg(windows)]
+    if here() {
+        tell(Tell::Call(call));
+        return true;
+    }
+    let _ = call;
+    false
 }
 
 /// Bring the bar up, or take it away, as the settings say. True while it is
@@ -56,35 +114,43 @@ pub(crate) fn wanted() -> bool {
 pub(crate) fn follow_settings(app: &AppHandle) -> bool {
     #[cfg(windows)]
     {
-        if wanted() {
-            let here = screen::start(app);
-            // It begins as the dock's window is.
-            crate::resting::changed();
-            return here;
+        if crate::config::snapshot().dock_engine == "rust" {
+            return screen::start(app);
         }
-        screen::tell(screen::Tell::Quit);
+        tell(Tell::Quit);
     }
     let _ = app;
     false
 }
 
-/// The dock's window was shown or hidden.
-pub(crate) fn shown(out: bool) {
-    #[cfg(windows)]
-    screen::tell(screen::Tell::Out(out));
-    let _ = out;
-}
-
-/// The pointer came to the bar, or left it.
-pub(crate) fn pointer(near: bool) {
-    #[cfg(windows)]
-    screen::tell(screen::Tell::Pointer(near));
-    let _ = near;
-}
-
-/// Keep the bar just under the page's window, which takes its clicks.
+/// Files are being dragged over the bar.
 #[cfg(windows)]
-pub(crate) use screen::{keep_under, set_capture};
+pub(crate) fn files_over(over: bool) {
+    tell(Tell::Files(over));
+}
+
+/// Its place may be another one now.
+#[cfg(windows)]
+pub(crate) fn place_again() {
+    tell(Tell::Settings);
+}
+
+/// Put the pins in this order. Those that are not on the bar now keep their
+/// place.
+fn rearrange(pinned: &mut [PinnedApp], order: &[String]) {
+    let mut next: Vec<PinnedApp> = order
+        .iter()
+        .filter_map(|id| pinned.iter().find(|pin| pin.id == *id).cloned())
+        .collect();
+    next.reverse();
+    for pin in pinned.iter_mut() {
+        if order.contains(&pin.id) {
+            if let Some(other) = next.pop() {
+                *pin = other;
+            }
+        }
+    }
+}
 
 /// The dock's page asks who draws the bar.
 #[tauri::command]
@@ -98,7 +164,37 @@ pub(crate) async fn bar_engine(app: AppHandle) -> bool {
 #[tauri::command]
 pub(crate) fn bar_page(state: FromPage) {
     #[cfg(windows)]
-    screen::tell(screen::Tell::Page(state));
+    tell(Tell::Page(state));
     #[cfg(not(windows))]
     let _ = state;
+}
+
+/// The page asks the bar to come out, to go, or says that it is done with it.
+#[tauri::command]
+pub(crate) fn bar_ask(what: String) {
+    call(match what.as_str() {
+        "out" => Call::Summon { keyboard: false },
+        "tuck" => Call::Tuck,
+        _ => Call::Done,
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_not_on_the_bar_keeps_its_place_when_the_rest_is_moved() {
+        let pin = |id: &str| PinnedApp {
+            id: id.into(),
+            ..Default::default()
+        };
+        let mut pinned = ["a", "hidden", "b", "c"].map(pin);
+        rearrange(&mut pinned, &["c", "a", "b"].map(String::from));
+        let ids: Vec<_> = pinned.iter().map(|pin| pin.id.as_str()).collect();
+        assert_eq!(ids, ["c", "hidden", "a", "b"]);
+        rearrange(&mut pinned, &["gone", "b", "a", "c"].map(String::from));
+        let ids: Vec<_> = pinned.iter().map(|pin| pin.id.as_str()).collect();
+        assert_eq!(ids, ["b", "hidden", "a", "c"]);
+    }
 }

@@ -129,6 +129,9 @@ pub(crate) fn refresh() {
 
 /// Whether the dock is out, asked straight to Windows.
 pub(crate) fn dock_shown(app: &AppHandle) -> bool {
+    if crate::bar::here() {
+        return crate::bar::out();
+    }
     #[cfg(windows)]
     {
         static DOCK: OnceLock<isize> = OnceLock::new();

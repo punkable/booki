@@ -15,7 +15,7 @@ fn default_kind() -> String {
 }
 
 /// A single item pinned to the dock.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PinnedApp {
     pub id: String,
     #[serde(default)]

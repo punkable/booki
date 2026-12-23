@@ -5,6 +5,7 @@ import { closestSel, dockEl } from "./dom.js";
 import { pointInLiveHitArea } from "./hit-regions.js";
 import { onDisplayPower } from "./live-widgets.js";
 import { openBackgroundMenu } from "./menus.js";
+import { nativeBar } from "./native-bar.js";
 import { S } from "./state.js";
 
 // Track pointer presence at the WINDOW level (bar + its transparent pad):
@@ -57,6 +58,7 @@ onReveal(pinOpen);
 // Right-click on the notch: it already brought the dock back (pinned open);
 // once the bar is in place, open the dock's own menu over its middle.
 onNotchMenu(() => setTimeout(() => {
+  if (nativeBar()) return; // it asks for the menu itself
   const bar = dockEl.getBoundingClientRect();
   const x = bar.left + bar.width / 2;
   const y = bar.top + bar.height / 2;

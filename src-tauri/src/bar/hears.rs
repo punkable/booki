@@ -26,9 +26,12 @@ pub(crate) enum Topic {
     Guess,
     Capture,
     World,
+    Scene,
+    /// A capture of the screen is being made.
+    Still,
 }
 
-const EVENTS: [(&str, Topic); 19] = [
+const EVENTS: [(&str, Topic); 21] = [
     ("booki://media-changed", Topic::Media),
     ("booki://volume-changed", Topic::Volume),
     ("booki://battery-changed", Topic::Battery),
@@ -48,6 +51,8 @@ const EVENTS: [(&str, Topic); 19] = [
     ("booki://suggestion-changed", Topic::Guess),
     ("booki://capture-use-changed", Topic::Capture),
     ("booki://preferences-changed", Topic::World),
+    ("booki://scene", Topic::Scene),
+    ("booki://capture-session", Topic::Still),
 ];
 
 /// Once: a bar that is turned off and on again is the same to them.
@@ -68,6 +73,16 @@ fn begin(app: &AppHandle) {
     }
     for event in ["booki://config-changed", "booki://dock-monitor-changed"] {
         app.listen_any(event, |_| tell(Tell::Settings));
+    }
+    app.listen_any("booki://hot-edge", |_| {
+        super::call(super::Call::Beckon { pushed: true });
+    });
+    for (event, on) in [
+        ("booki://display-off", false),
+        ("booki://display-on", true),
+        ("booki://resume", true),
+    ] {
+        app.listen_any(event, move |_| tell(Tell::Display(on)));
     }
     for event in ["booki://display-changed", "booki://workarea-changed"] {
         app.listen_any(event, |_| tell(Tell::Settings));

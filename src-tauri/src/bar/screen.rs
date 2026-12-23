@@ -2,9 +2,13 @@
 //! or a page is busy with can hold it up. The page still takes the pointer and
 //! the keyboard, and what opens around the bar: it sits on top with a bar
 //! nobody sees, in the same places.
+use super::acts::{self, Press};
 use super::cards::{Media, Readings, Weather};
+use super::comings::Comings;
 use super::draw::{self, Look, ROOM};
+use super::hands::Hands;
 use super::hears::{self, Topic};
+use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
 use super::paint::{Corner, Paint};
 use super::pictures::Pictures;
@@ -12,7 +16,7 @@ use super::skin::{skin, Skin, World};
 use super::tiles::{tiles, Around, Face, Mini, Picture, Tile};
 use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
-use super::{cards, paint::Pixels, FromPage};
+use super::{cards, paint::Pixels, Call, FromPage};
 use crate::config::{self, Config};
 use crate::{dock_window, native_text, win};
 use serde_json::Value;
@@ -26,24 +30,23 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use windows::core::{w, Interface, Result, BOOL};
 use windows::System::DispatcherQueueController;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DwmFlush, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_USE_HOSTBACKDROPBRUSH,
     DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
 };
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::System::WinRT::{
     CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_NONE, DQTYPE_THREAD_CURRENT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetWindow,
-    GetWindowThreadProcessId, IsWindowVisible, MsgWaitForMultipleObjectsEx, PeekMessageW,
-    PostMessageW, RegisterClassW, SetLayeredWindowAttributes, SetWindowPos, ShowWindow,
-    TranslateMessage, GW_HWNDPREV, LWA_ALPHA, MSG, MWMO_INPUTAVAILABLE, PM_REMOVE, QS_ALLINPUT,
-    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WM_APP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, MsgWaitForMultipleObjectsEx,
+    PeekMessageW, PostMessageW, RegisterClassW, SetLayeredWindowAttributes, SetWindowPos,
+    ShowWindow, TranslateMessage, HWND_NOTOPMOST, HWND_TOPMOST, LWA_ALPHA, MSG,
+    MWMO_INPUTAVAILABLE, PM_REMOVE, QS_ALLINPUT, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_APP,
     WM_QUIT, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
@@ -62,17 +65,23 @@ pub(crate) enum Tell {
     Found(Picture, Option<Pixels>),
     /// The weather of a place, or that it could not be asked.
     Weather(String, std::result::Result<Weather, ()>),
-    /// The pointer came to the bar, or left it.
-    Pointer(bool),
     Page(FromPage),
-    /// The dock's window was shown or hidden.
-    Out(bool),
+    Call(Call),
+    /// Something may have come over it.
+    Raise,
+    /// Files are being dragged over it.
+    Files(bool),
+    /// The program of this pin did not start.
+    Failed(String),
+    /// The display was turned off, or on.
+    Display(bool),
     Quit,
 }
 
 static TELLS: Mutex<VecDeque<Tell>> = Mutex::new(VecDeque::new());
 /// The bar's window; 0 while there is none.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
+static HINT: AtomicIsize = AtomicIsize::new(0);
 
 pub(crate) fn tell(what: Tell) {
     let window = WINDOW.load(Ordering::Acquire);
@@ -115,7 +124,8 @@ pub(crate) fn start(app: &AppHandle) -> bool {
 
 fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     let queue = unsafe {
-        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        // OLE too: files are dropped on it.
+        OleInitialize(None)?;
         // The compositor needs one on its thread; the loop below pumps it.
         CreateDispatcherQueueController(DispatcherQueueOptions {
             dwSize: size_of::<DispatcherQueueOptions>() as u32,
@@ -125,9 +135,11 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     };
     let mut stage = Stage::new(app.clone(), queue)?;
     WINDOW.store(stage.window.0 as isize, Ordering::Release);
+    HINT.store(stage.hint.window().0 as isize, Ordering::Release);
     set_capture(config::snapshot().capture_visible);
     hears::listen(&app);
     stage.refresh();
+    stage.follow_settings();
     let _ = ready.send(true);
     std::thread::spawn(move || super::begin::readings(&app));
     let mut message = MSG::default();
@@ -143,9 +155,11 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
         }
         let tells = std::mem::take(&mut *TELLS.lock().unwrap_or_else(|e| e.into_inner()));
         if !tells.is_empty() && !stage.hear(tells) {
-            let _ = unsafe { DestroyWindow(stage.window) };
+            stage.close();
             return Ok(());
         }
+        stage.hands();
+        stage.due();
         if stage.lost.get() {
             stage.renew();
         }
@@ -181,10 +195,12 @@ fn now() -> Now {
 
 /// One tile on the screen. An icon has two pictures: as it is, and drawn for
 /// the size it grows to, so it is sharp in both.
-struct Shown {
-    tile: Tile,
-    place: layout::Place,
-    visual: SpriteVisual,
+pub(super) struct Shown {
+    pub tile: Tile,
+    pub place: layout::Place,
+    pub visual: SpriteVisual,
+    /// How far it still is from its place, along the bar.
+    pub shift: f32,
     faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
     face: usize,
 }
@@ -195,44 +211,83 @@ struct Ground {
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
 }
 
-struct Stage {
-    app: AppHandle,
+pub(super) struct Stage {
+    pub(super) app: AppHandle,
     _queue: DispatcherQueueController,
-    paint: Paint,
-    window: HWND,
+    pub(super) paint: Paint,
+    pub(super) window: HWND,
     _target: DesktopWindowTarget,
-    root: ContainerVisual,
+    pub(super) root: ContainerVisual,
     ground: Ground,
-    row: ContainerVisual,
-    ease: [CompositionEasingFunction; 2],
-    cfg: Config,
-    world: World,
-    around: Around,
-    page: FromPage,
-    skin: Option<Skin>,
-    layout: Layout,
-    scale: f32,
+    pub(super) row: ContainerVisual,
+    pub(super) ease: [CompositionEasingFunction; 2],
+    pub(super) cfg: Config,
+    pub(super) world: World,
+    pub(super) around: Around,
+    pub(super) page: FromPage,
+    pub(super) skin: Option<Skin>,
+    pub(super) layout: Layout,
+    pub(super) scale: f32,
+    /// The scale of the screen it goes to.
+    scale_now: f32,
     /// The bar on the screen, in pixels.
-    bar: [f32; 4],
+    pub(super) bar: [f32; 4],
     /// The window's corner on the screen.
-    corner: [f32; 2],
-    shown: Vec<Shown>,
-    pictures: Pictures,
-    wave: Wave,
-    near: bool,
-    over: Option<usize>,
-    moves: bool,
-    last: Instant,
-    out: bool,
-    said_at: Now,
+    pub(super) corner: [f32; 2],
+    pub(super) shown: Vec<Shown>,
+    pub(super) pictures: Pictures,
+    pub(super) wave: Wave,
+    /// The pointer is on it.
+    pub(super) near: bool,
+    pub(super) over: Option<usize>,
+    pub(super) moves: bool,
+    pub(super) last: Instant,
+    pub(super) out: bool,
+    pub(super) said_at: Now,
     /// When the weather of each place is worth asking again.
-    asked: HashMap<String, Instant>,
+    pub(super) asked: HashMap<String, Instant>,
     /// The graphics card went away while drawing.
-    lost: Cell<bool>,
+    pub(super) lost: Cell<bool>,
+    pub(super) hands: Hands,
+    pub(super) hint: Hint,
+    pub(super) hint_at: Option<Instant>,
+    /// Names come at once until then.
+    pub(super) warm: Instant,
+    pub(super) comings: Comings,
+    pub(super) begun: bool,
+    /// When it is out of sight, once it leaves.
+    pub(super) leaves_at: Option<Instant>,
+    pub(super) press: Option<Press>,
+    /// What has the keyboard, and what had it.
+    pub(super) focus: Option<usize>,
+    pub(super) keyed: usize,
+    /// The tile that something would go into.
+    pub(super) target: Option<usize>,
+    /// The page is on the screen, and until when it is waited for.
+    pub(super) guest: bool,
+    pub(super) guest_until: Option<Instant>,
+    pub(super) dropping: bool,
+    /// The pin whose program was started, until it has a window.
+    pub(super) starting: Option<(String, Instant)>,
+    /// How far a bar that does not fit is scrolled, and where to.
+    pub(super) scroll: f32,
+    pub(super) scroll_wanted: f32,
+    /// What is free of the screen.
+    pub(super) area: [f32; 4],
+    /// The battery was ending over a game.
+    pub(super) low: bool,
+    /// Something changed while a tile was being moved.
+    stale: bool,
+    /// How far the bar itself moved, when its tiles are to slide.
+    slides: Option<f32>,
+    dark: bool,
+    turned_at: Instant,
 }
 
 /// Around the bar: for icons that grow, counts that stick out and the shadow.
-const AROUND: f32 = 34.0;
+pub(super) const AROUND: f32 = 34.0;
+/// The window has more room than that: a tile can be taken out of the bar.
+const REACH: f32 = 170.0;
 
 impl Stage {
     fn new(app: AppHandle, queue: DispatcherQueueController) -> Result<Self> {
@@ -259,6 +314,8 @@ impl Stage {
             curve([0.0, 0.0], [0.0, 1.0])?,
             curve([0.7, 0.0], [1.0, 0.5])?,
         ];
+        let hands = Hands::new(&app)?;
+        let hint = Hint::new(&paint)?;
         let pictures = Pictures::new(|picture, pixels| tell(Tell::Found(picture, pixels)));
         Ok(Self {
             app,
@@ -292,6 +349,7 @@ impl Stage {
                 "center",
             ),
             scale: 1.0,
+            scale_now: 1.0,
             bar: [0.0; 4],
             corner: [0.0; 2],
             shown: Vec::new(),
@@ -305,21 +363,44 @@ impl Stage {
             said_at: now(),
             asked: HashMap::new(),
             lost: Cell::new(false),
+            hands,
+            hint,
+            hint_at: None,
+            warm: Instant::now(),
+            comings: Comings::default(),
+            begun: false,
+            leaves_at: None,
+            press: None,
+            focus: None,
+            keyed: 0,
+            target: None,
+            guest: false,
+            guest_until: None,
+            dropping: false,
+            starting: None,
+            scroll: 0.0,
+            scroll_wanted: 0.0,
+            area: [0.0; 4],
+            low: false,
+            stale: false,
+            slides: None,
+            dark: false,
+            turned_at: Instant::now(),
         })
     }
 
-    fn vertical(&self) -> bool {
+    pub(super) fn vertical(&self) -> bool {
         matches!(self.cfg.edge.as_str(), "left" | "right")
     }
 
     /// False once the bar has to go.
     fn hear(&mut self, tells: VecDeque<Tell>) -> bool {
-        let mut again = false;
+        let (mut again, mut settings) = (false, false);
         for tell in tells {
             match tell {
                 Tell::Settings => {
                     self.pictures.retry();
-                    again = true;
+                    settings = true;
                 }
                 Tell::Said(topic, value) => {
                     self.take(topic, value);
@@ -346,32 +427,57 @@ impl Stage {
                     self.around.readings.weather.insert(place, now);
                     again = true;
                 }
-                Tell::Pointer(near) => {
-                    self.near = near;
-                    self.wake();
-                }
                 Tell::Page(page) => {
                     let was = std::mem::replace(&mut self.page, page);
-                    if was.tucked != self.page.tucked {
-                        self.slide(!self.page.tucked);
-                    }
                     if was.yields != self.page.yields {
                         let seen = if self.page.yields { 0.0 } else { 1.0 };
                         let _ = self.root.SetOpacity(seen);
+                        self.reach();
                     }
+                    if was.open && !self.page.open {
+                        self.guest_until = None;
+                    }
+                    if self.page.open {
+                        self.hint.hide();
+                    }
+                    let into = self.page.drop_on.as_ref();
+                    let into = into
+                        .and_then(|id| self.shown.iter().position(|shown| shown.tile.id == *id));
+                    self.light(into);
+                    self.see_guest();
+                    self.wake();
                     if was.told != self.page.told {
                         self.around.readings.told = self.page.told.clone();
+                        again = true;
                     }
+                }
+                Tell::Call(call) => self.called(call),
+                Tell::Raise => {
+                    if self.out && self.cfg.always_on_top && !self.guest {
+                        self.settle_window();
+                    }
+                }
+                Tell::Files(over) => self.files(over),
+                Tell::Failed(id) => {
+                    self.starting = None;
+                    self.ask("failed", serde_json::json!({ "id": id }));
                     again = true;
                 }
-                Tell::Out(out) => {
-                    self.out = out;
-                    self.settle_window();
-                }
+                Tell::Display(on) => self.dark = !on,
                 Tell::Quit => return false,
             }
         }
-        if again {
+        if settings {
+            let was = (self.cfg.edge.clone(), self.cfg.notch_position.clone());
+            self.refresh();
+            self.follow_settings();
+            let now = (&self.cfg.edge, &self.cfg.notch_position);
+            if !was.0.is_empty() && self.begun && now != (&was.0, &was.1) {
+                let next = self.comings.preview(Instant::now());
+                self.follow(next);
+                self.slide(true);
+            }
+        } else if again {
             self.refresh();
         }
         true
@@ -386,12 +492,25 @@ impl Stage {
         };
         let seen: &mut Readings = &mut self.around.readings;
         match topic {
+            Topic::Scene => {
+                if let Some(scene) = read(value) {
+                    let next = self.comings.look(scene, Instant::now());
+                    self.follow(next);
+                }
+            }
+            Topic::Still => {
+                let still = value == true && self.cfg.capture_visible;
+                self.comings.still(still, Instant::now());
+            }
             Topic::Media => {
                 let media = value.get("media").cloned().unwrap_or(value);
                 seen.media = read::<Media>(media).filter(|media| !media.title.is_empty());
             }
             Topic::Volume => seen.volume = pair(&value),
-            Topic::Battery => seen.battery = Some(pair(&value).filter(|(level, _)| *level >= 0.0)),
+            Topic::Battery => {
+                seen.battery = Some(pair(&value).filter(|(level, _)| *level >= 0.0));
+                self.look_at_battery();
+            }
             Topic::Dnd => seen.quiet = value == true,
             Topic::Trash => self.around.trash = value.as_u64().unwrap_or(0) as u32,
             Topic::Stats => seen.load = read(value),
@@ -443,15 +562,8 @@ impl Stage {
         ))
     }
 
-    /// Everything again, touching only what is different.
-    fn refresh(&mut self) {
-        self.cfg = config::snapshot().as_ref().clone();
-        let Some((area, scale)) = self.screen() else {
-            return;
-        };
-        self.said_at = now();
-        let language = words(native_text::current());
-        let tiles = tiles(&self.cfg, &self.around, self.said_at, language);
+    /// Where tiles of these lengths go.
+    pub(super) fn arrange(&self, lengths: &[layout::Length]) -> Layout {
         let vertical = self.vertical();
         let measures = Measures {
             size: self.cfg.icon_size as f32,
@@ -460,10 +572,30 @@ impl Stage {
             vertical,
             scrolls: self.cfg.overflow_mode == "scroll",
         };
-        let room = if vertical { area[3] } else { area[2] } / scale;
-        let slot = self.cfg.notch_position.clone();
+        let room = if vertical { self.area[3] } else { self.area[2] };
+        let slot = &self.cfg.notch_position;
+        layout(lengths, measures, room / self.scale_now, slot)
+    }
+
+    /// Everything again, touching only what is different.
+    pub(super) fn refresh(&mut self) {
+        if self.dragged().is_some() {
+            self.stale = true;
+            return;
+        }
+        self.stale = false;
+        self.cfg = config::snapshot().as_ref().clone();
+        let Some((area, scale)) = self.screen() else {
+            return;
+        };
+        self.said_at = now();
+        let language = words(native_text::current());
+        let tiles = tiles(&self.cfg, &self.around, self.said_at, language);
+        self.area = area;
+        self.scale_now = scale;
         let lengths: Vec<_> = tiles.iter().map(|tile| tile.length).collect();
-        let layout = layout(&lengths, measures, room, &slot);
+        let layout = self.arrange(&lengths);
+        let slot = self.cfg.notch_position.clone();
         let gap = self.cfg.edge_gap.min(96) as f32 * scale + crate::make_room::dock_step() as f32;
         let length = [layout.shown, layout.depth].map(|units| units * scale);
         let bar = stand(area, &self.cfg.edge, &slot, length, gap);
@@ -474,10 +606,21 @@ impl Stage {
             || self.layout.size != layout.size
             || self.layout.depth != layout.depth;
         let moved = self.bar != bar || anew;
+        let was_at = [self.bar[0], self.bar[1]];
         self.skin = Some(skin);
         self.scale = scale;
         self.bar = bar;
         let before = std::mem::replace(&mut self.layout, layout);
+        // Tiles that stay slide to where they go, once the bar is out.
+        let shift = if vertical_of(&self.cfg) {
+            (was_at[1] - bar[1]) / scale
+        } else {
+            (was_at[0] - bar[0]) / scale
+        };
+        let slides = self.out && !anew && self.world.animations;
+        self.slides = slides.then_some(shift);
+        self.scroll_wanted = self.scroll_wanted.min(self.layout.beyond());
+        self.scroll = self.scroll.min(self.layout.beyond());
         for picture in tiles.iter().flat_map(pictures_of) {
             self.pictures.want(&picture);
         }
@@ -546,6 +689,9 @@ impl Stage {
                         shown.tile = tile;
                         touched.push(at);
                     }
+                    if let Some(moved) = self.slides {
+                        shown.shift += shown.place.at + moved - place.at;
+                    }
                     shown.place = place;
                     shown
                 }
@@ -559,21 +705,27 @@ impl Stage {
         for gone in old.into_iter().flatten() {
             let _ = children.Remove(&gone.visual);
         }
-        if anew || moved || !touched.is_empty() {
-            let items = self.shown.iter().map(|shown| Item {
-                center: shown.place.at + shown.place.length / 2.0,
-                length: shown.place.length,
-                grows: shown.tile.grows(),
-            });
-            if anew || moved {
-                self.wave = Wave::new(items.collect());
-            }
+        if anew || moved {
+            self.new_wave();
         }
+        self.over = self.over.filter(|&at| at < self.shown.len());
+        self.target = self.target.filter(|&at| at < self.shown.len());
+        self.focus = self.focus.filter(|&at| at < self.shown.len());
         for at in touched {
             self.paint_tile(at);
         }
         self.pose();
+        self.wake();
         Ok(())
+    }
+
+    pub(super) fn new_wave(&mut self) {
+        let items = self.shown.iter().map(|shown| Item {
+            center: shown.place.at + shown.place.length / 2.0,
+            length: shown.place.length,
+            grows: shown.tile.grows(),
+        });
+        self.wave = Wave::new(items.collect());
     }
 
     fn make(&self, tile: Tile, place: layout::Place) -> Result<Shown> {
@@ -598,6 +750,7 @@ impl Stage {
             visual,
             faces,
             face: 0,
+            shift: 0.0,
         })
     }
 
@@ -624,7 +777,7 @@ impl Stage {
         self.lost.set(false);
     }
 
-    fn paint_tile(&self, at: usize) {
+    pub(super) fn paint_tile(&self, at: usize) {
         let (Some(shown), Some(skin)) = (self.shown.get(at), &self.skin) else {
             return;
         };
@@ -634,11 +787,12 @@ impl Stage {
             size: self.layout.size,
             gap: self.cfg.spacing as f32,
             edge: &self.cfg.edge,
-            over: self.over == Some(at),
-            pressed: false,
+            over: [self.over, self.target].contains(&Some(at)) && self.dragged().is_none()
+                || self.target == Some(at),
+            pressed: self.target == Some(at) || self.pressed(at),
+            focus: self.focus == Some(at),
             dots: self.cfg.show_indicators,
-            launching: self.page.launching.as_deref() == Some(shown.tile.id.as_str())
-                && shown.tile.running == 0,
+            launching: acts::starting(self, shown),
             find: &find,
         };
         let width = if self.vertical() {
@@ -712,9 +866,9 @@ impl Stage {
         })
     }
 
-    /// The window on the screen, just under the page's.
-    fn settle_window(&mut self) {
-        let around = (AROUND * self.scale).ceil();
+    /// The windows on the screen.
+    pub(super) fn settle_window(&mut self) {
+        let around = (REACH * self.scale).ceil();
         let [x, y, w, h] = self.bar;
         self.corner = [x - around, y - around];
         let offset = |visual: &SpriteVisual, at: f32| {
@@ -724,20 +878,20 @@ impl Stage {
         if let Some((blur, _)) = &self.ground.blur {
             offset(blur, around);
         }
-        let shows = self.out && self.bar[2] > 0.0;
+        if !self.out || w <= 0.0 {
+            let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            self.hands.hide();
+            return;
+        }
+        let above = if self.cfg.always_on_top {
+            HWND_TOPMOST
+        } else {
+            HWND_NOTOPMOST
+        };
         unsafe {
-            if !shows {
-                let _ = ShowWindow(self.window, SW_HIDE);
-                return;
-            }
-            let page = self
-                .app
-                .get_webview_window("dock")
-                .and_then(|dock| dock.hwnd().ok())
-                .map(|page| HWND(page.0));
             let _ = SetWindowPos(
                 self.window,
-                page,
+                Some(above),
                 self.corner[0] as i32,
                 self.corner[1] as i32,
                 (w + around * 2.0) as i32,
@@ -745,12 +899,52 @@ impl Stage {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
+        self.reach();
+        // What smart hiding looks at: the bar's strip of the screen.
+        let [left, top, wide, tall] = self.area;
+        let strip = if self.vertical() {
+            [x, top, w, tall]
+        } else {
+            [left, y, wide, h]
+        }
+        .map(|side| side as i32);
+        *crate::DOCK_HOME_RECT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) =
+            (strip[0], strip[1], strip[0] + strip[2], strip[1] + strip[3]);
+        if self.guest {
+            if let Some(page) = self.app.get_webview_window("dock") {
+                let _ = dock_window::position_dock(&page, &self.cfg.edge);
+            }
+        }
+    }
+
+    /// What can be touched: the bar, and over it the icons that grow while the
+    /// pointer is on them.
+    pub(super) fn reach(&self) {
+        if !self.out || self.leaves_at.is_some() || self.page.yields {
+            self.hands.hide();
+            return;
+        }
+        let [x, y, w, h] = self.bar;
+        let grown = if self.near && self.layout.beyond() <= 0.0 {
+            (((self.cfg.zoom.max(1.0) - 1.0) * self.layout.size + 6.0) * self.scale).ceil()
+        } else {
+            0.0
+        };
+        let place = match self.cfg.edge.as_str() {
+            "top" => [x, y, w, h + grown],
+            "left" => [x, y, w + grown, h],
+            "right" => [x - grown, y, w + grown, h],
+            _ => [x, y - grown, w, h + grown],
+        };
+        self.hands.place(place, self.cfg.always_on_top);
     }
 
     /// Where the tiles begin, once scrolled.
     fn place_row(&self) {
-        let around = (AROUND * self.scale).ceil();
-        let back = -(self.page.scroll.clamp(0.0, self.layout.beyond()) * self.scale).round();
+        let around = (REACH * self.scale).ceil();
+        let back = -(self.scroll * self.scale).round();
         let at = if self.vertical() {
             [around, around + back]
         } else {
@@ -781,54 +975,129 @@ impl Stage {
         }
     }
 
-    fn wake(&mut self) {
+    pub(super) fn wake(&mut self) {
         if !self.moves {
             self.moves = true;
             self.last = Instant::now();
         }
     }
 
-    /// The pointer, from the bar's corner and in units.
-    fn pointer(&self) -> Option<[f32; 2]> {
-        let mut at = POINT::default();
-        unsafe { GetCursorPos(&mut at).ok()? };
-        let [x, y, w, h] = self.bar;
-        let (px, py) = (at.x as f32 - x, at.y as f32 - y);
+    /// The pointer on the bar, from its corner and in units.
+    fn pointer(&mut self) -> Option<[f32; 2]> {
+        if !self.near {
+            return None;
+        }
+        let [px, py] = self.on_bar()?;
+        let [w, h] = [self.bar[2], self.bar[3]].map(|side| side / self.scale);
         // Over an icon that grew it is still on the bar.
-        let grown = ((self.cfg.zoom.max(1.0) - 1.0) * self.layout.size + 6.0) * self.scale;
-        let reach = if self.over.is_some() { grown } else { 0.0 };
-        let inside = px >= -reach && py >= -reach && px < w + reach && py < h + reach;
-        (self.near && inside).then_some([px / self.scale, py / self.scale])
+        let reach = if self.over.is_some() {
+            (self.cfg.zoom.max(1.0) - 1.0) * self.layout.size + 6.0
+        } else {
+            0.0
+        };
+        if px >= -reach && py >= -reach && px < w + reach && py < h + reach {
+            return Some([px, py]);
+        }
+        if self.press.is_none() {
+            self.pointer_left();
+        }
+        None
     }
 
     fn frame(&mut self) {
-        let dt = self.last.elapsed().as_secs_f32();
+        let dt = self.last.elapsed().as_secs_f32().min(0.1);
         self.last = Instant::now();
-        let pointer = self.pointer().filter(|_| self.out && !self.page.yields);
-        let along = pointer.map(|[x, y]| {
-            let along = if self.vertical() { y } else { x };
-            along + self.page.scroll.clamp(0.0, self.layout.beyond())
-        });
-        let over = along.and_then(|x| self.layout.at(x));
+        if self.press.is_some() {
+            self.hold();
+        }
+        let dragging = self.dragged().is_some();
+        let still = self.page.yields || !self.out || self.dropping;
+        let pointer = self.pointer().filter(|_| !still);
+        let along = pointer.map(|[x, y]| if self.vertical() { y } else { x });
+        self.scroll_at_ends(along, dt);
+        let along = along.map(|along| along + self.scroll);
+        let over = along
+            .filter(|_| !dragging)
+            .and_then(|along| self.layout.at(along));
         if over != self.over {
             let was = std::mem::replace(&mut self.over, over);
             for at in [was, over].into_iter().flatten() {
                 self.paint_tile(at);
             }
+            self.over_changed();
         }
         let grows = self.cfg.magnification
             && self.cfg.magnify_style != "off"
-            && self.layout.beyond() <= 0.0;
+            && self.layout.beyond() <= 0.0
+            && !dragging
+            && !self.guest;
         let how = Manner {
             size: self.layout.size,
             zoom: self.cfg.zoom,
             springy: self.cfg.magnify_style == "spring",
             calm: !self.world.animations,
         };
-        let rests = self.wave.step(along.filter(|_| grows), how, dt);
+        let mut rests = self.wave.step(along.filter(|_| grows), how, dt);
+        rests &= self.settle_tiles(dt);
+        let close = 1.0 - (-dt / 0.07).exp();
+        if (self.scroll_wanted - self.scroll).abs() > 0.3 && self.world.animations {
+            self.scroll += (self.scroll_wanted - self.scroll) * close;
+            self.place_row();
+            rests = false;
+        } else if self.scroll != self.scroll_wanted {
+            self.scroll = self.scroll_wanted;
+            self.place_row();
+        }
         self.pose();
+        if self.stale && !dragging {
+            self.refresh();
+        }
         // While the pointer is here every frame looks where it is.
-        self.moves = !rests || pointer.is_some();
+        self.moves = !rests || pointer.is_some() || self.press.is_some();
+    }
+
+    /// Bring every tile closer to its place, or to the side of a gap.
+    fn settle_tiles(&mut self, dt: f32) -> bool {
+        let gap = self.page.drop_gap.filter(|_| self.dropping);
+        let aside = self.layout.size * 0.32;
+        let calm = !self.world.animations;
+        let close = if calm { 1.0 } else { 1.0 - (-dt / 0.055).exp() };
+        let held = self.dragged().map(|(at, _)| at);
+        let mut rests = true;
+        for (at, shown) in self.shown.iter_mut().enumerate() {
+            if held == Some(at) {
+                continue;
+            }
+            let wanted = match gap {
+                Some(gap) if at >= gap => aside,
+                Some(_) => -aside,
+                None => 0.0,
+            };
+            let left = wanted - shown.shift;
+            if left.abs() < 0.2 {
+                shown.shift = wanted;
+            } else {
+                shown.shift += left * close;
+                rests = false;
+            }
+        }
+        rests
+    }
+
+    /// Near an end of a bar that does not fit, it moves by itself.
+    fn scroll_at_ends(&mut self, along: Option<f32>, dt: f32) {
+        let (Some(along), true) = (along, self.layout.beyond() > 0.0) else {
+            return;
+        };
+        let near = 34.0;
+        let pull = if along < near {
+            along / near - 1.0
+        } else {
+            1.0 - ((self.layout.shown - along) / near).min(1.0)
+        };
+        if pull != 0.0 {
+            self.scroll_to(self.scroll_wanted + pull.clamp(-1.0, 1.0) * 420.0 * dt);
+        }
     }
 
     /// Everything where the wave has it.
@@ -841,15 +1110,27 @@ impl Stage {
             -1.0
         };
         let scale = self.scale;
-        for (shown, pose) in self.shown.iter_mut().zip(self.wave.poses()) {
+        let held = self.dragged().map(|(at, drag)| {
+            let [x, y] = drag.at;
+            let (along, across) = if vertical { (y, x) } else { (x, y) };
+            let from = [
+                along + self.scroll - drag.grab[0] - ROOM,
+                across - drag.grab[1] - ROOM,
+            ];
+            (at, from)
+        });
+        for (at, (shown, pose)) in self.shown.iter_mut().zip(self.wave.poses()).enumerate() {
             let Pose {
                 scale: grown,
                 lift,
                 push,
             } = pose;
-            let rests = grown == 1.0 && lift == 0.0 && push == 0.0;
-            let along = shown.place.at - ROOM + push;
-            let across = pad[1] - ROOM + away * lift;
+            let rests = grown == 1.0 && lift == 0.0 && push == 0.0 && shown.shift == 0.0;
+            let mut along = shown.place.at - ROOM + push + shown.shift;
+            let mut across = pad[1] - ROOM + away * lift;
+            if let Some((_, from)) = held.filter(|(held, _)| *held == at) {
+                [along, across] = from;
+            }
             let at = if vertical {
                 [across, along]
             } else {
@@ -887,7 +1168,7 @@ impl Stage {
     }
 
     /// Into its edge, or out of it.
-    fn slide(&self, out: bool) {
+    pub(super) fn slide(&self, out: bool) {
         let moved = || -> Result<()> {
             let compositor = &self.paint.compositor;
             let depth = (self.layout.depth + 12.0) * self.scale;
@@ -920,26 +1201,76 @@ impl Stage {
         }
     }
 
-    /// How long until something on the bar changes by itself.
+    /// How long until something changes by itself.
     fn until_next(&self) -> Duration {
         let ticks = |shown: &Shown| match &shown.tile.face {
             Face::Card(card) => matches!(card.body, cards::Body::Lines { .. }),
             _ => false,
         };
-        if !self.out || !self.shown.iter().any(ticks) {
-            return Duration::from_secs(60);
+        let mut wait = Duration::from_secs(60);
+        if self.out && !self.dark {
+            if self.shown.iter().any(ticks) {
+                let ms = 1000 - self.said_at.ms.rem_euclid(1000);
+                wait = Duration::from_millis(ms as u64 + 5);
+            }
+            if self.takes_turns() {
+                wait = wait.min(TURN.saturating_sub(self.turned_at.elapsed()));
+            }
         }
-        let ms = 1000 - self.said_at.ms.rem_euclid(1000);
-        Duration::from_millis(ms as u64 + 5)
+        match self.next_due() {
+            Some(due) => wait.min(due.saturating_duration_since(Instant::now())),
+            None => wait,
+        }
+    }
+
+    /// Whether a card has several things to show.
+    fn takes_turns(&self) -> bool {
+        let seen = &self.around.readings;
+        let several =
+            seen.plans.len() > 1 || seen.devices.as_ref().is_some_and(|all| all.len() > 1);
+        several
+            && self.cfg.pinned.iter().any(|pin| {
+                pin.kind == "widget" && matches!(cards::widget_of(pin), "devices" | "ai")
+            })
     }
 
     /// The clock went on.
     fn tick(&mut self) {
         let now = now();
-        if self.out && (now.second, now.minute) != (self.said_at.second, self.said_at.minute) {
+        if now.minute != self.said_at.minute {
+            self.look_for_focus();
+        }
+        if !self.out || self.dark {
+            self.said_at = now;
+            return;
+        }
+        // It holds still under the pointer, so it can be read.
+        let turns = self.takes_turns() && self.turned_at.elapsed() >= TURN;
+        if turns {
+            self.turned_at = Instant::now();
+            if self.over.is_none() {
+                self.around.turn += 1;
+            }
+        }
+        if turns || (now.second, now.minute) != (self.said_at.second, self.said_at.minute) {
             self.refresh();
         }
     }
+
+    fn close(&mut self) {
+        WINDOW.store(0, Ordering::Release);
+        super::OUT.store(false, Ordering::Release);
+        for window in [self.window, self.hands.window, self.hint.window()] {
+            let _ = unsafe { DestroyWindow(window) };
+        }
+    }
+}
+
+/// Cards with several things to show change this often.
+const TURN: Duration = Duration::from_secs(6);
+
+fn vertical_of(cfg: &Config) -> bool {
+    matches!(cfg.edge.as_str(), "left" | "right")
 }
 
 /// Whether drawing failed because the graphics card is another one now.
@@ -983,7 +1314,7 @@ fn pictures_of(tile: &Tile) -> Vec<Picture> {
 }
 
 /// It shows what is drawn and nothing else: clicks go through it.
-fn make_window() -> Result<HWND> {
+pub(super) fn make_window() -> Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let class = WNDCLASSW {
@@ -1025,34 +1356,14 @@ fn make_window() -> Result<HWND> {
     }
 }
 
-/// Bring the bar back under the page's window when something else came
-/// between them. Only windows of Booki's own (a panel's blur) may be there.
-/// Called from the pointer's watch; it waits for nobody.
-pub(crate) fn keep_under(page: isize) {
-    let bar = HWND(WINDOW.load(Ordering::Acquire) as *mut c_void);
-    let page = HWND(page as *mut c_void);
-    unsafe {
-        if bar.is_invalid() || !IsWindowVisible(bar).as_bool() || !IsWindowVisible(page).as_bool() {
-            return;
-        }
-        let mut above = bar;
-        for _ in 0..12 {
-            let Ok(next) = GetWindow(above, GW_HWNDPREV) else {
-                break;
-            };
-            if next == page {
-                return;
-            }
-            let mut owner = 0;
-            GetWindowThreadProcessId(next, Some(&mut owner));
-            if owner != std::process::id() {
-                break;
-            }
-            above = next;
-        }
-        let how = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS;
-        let _ = SetWindowPos(bar, Some(page), 0, 0, 0, 0, how);
-    }
+/// The bar's window, or 0.
+pub(crate) fn window() -> isize {
+    WINDOW.load(Ordering::Acquire)
+}
+
+/// Keep it over windows that put themselves on top after it.
+pub(crate) fn raise() {
+    tell(Tell::Raise);
 }
 
 /// Whether screen captures see the bar, as they see the dock's other windows.
@@ -1060,5 +1371,7 @@ pub(crate) fn set_capture(visible: bool) {
     let bar = WINDOW.load(Ordering::Acquire);
     if bar != 0 {
         win::set_capture_visible(bar, visible);
+        let hint = HINT.load(Ordering::Acquire);
+        win::set_capture_visible(hint, visible);
     }
 }

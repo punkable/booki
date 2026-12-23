@@ -70,10 +70,7 @@ pub(crate) async fn save_config(
         // Keep notch window geometry + visibility in sync with settings.
         if let Some(notch) = app.get_webview_window("notch") {
             let _ = position_notch(&notch, &config.edge);
-            let dock_visible = app
-                .get_webview_window("dock")
-                .map(|d| d.is_visible().unwrap_or(true))
-                .unwrap_or(true);
+            let dock_visible = crate::dock_window::is_out(&app);
             if dock_visible {
                 // Dock is out → the notch is off duty.
                 let _ = notch.hide();
