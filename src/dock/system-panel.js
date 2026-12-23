@@ -493,6 +493,35 @@ export function buildSystemPanel(item, { close }) {
     button(wifiActions, t("conn.connect"), () => api.launch("ms-availablenetworks:", []));
     button(wifiActions, t("conn.wifiSettings"), () => api.launch("ms-settings:network-wifi", []));
   }
+  // Paired headphones and speakers, each with what it can do now.
+  if (["devices", "bluetooth"].includes(item.widget) && !item.style?.device) {
+    const box = section(t("conn.audio"));
+    box.hidden = true;
+    const paint = (list) => {
+      if (disposed) return;
+      box.hidden = !list.length;
+      box.querySelectorAll(".audio-device").forEach((el) => el.remove());
+      box.append(...list.map((device) => {
+        const row = document.createElement("div"); row.className = "audio-device"; row.dataset.connected = String(device.connected);
+        const glyph = text("span", "", "audio-device-glyph"); glyph.innerHTML = icon("headphones");
+        const names = document.createElement("div");
+        const sub = text("small", t(device.connected ? "conn.connected" : "conn.notConnected"));
+        names.append(text("strong", device.name), sub);
+        const act = text("button", t(device.connected ? "conn.disconnect" : "conn.connect"), "productivity-button"); act.type = "button";
+        act.setAttribute("aria-label", `${act.textContent}: ${device.name}`);
+        act.addEventListener("click", async () => {
+          act.disabled = true; sub.textContent = t(device.connected ? "conn.disconnecting" : "conn.connecting");
+          const done = await invoke("audio_connect", { address: device.address, connect: !device.connected }).catch(() => false);
+          if (disposed) return;
+          if (done) { paint(await invoke("audio_devices").catch(() => list)); deviceReading.refresh().catch(() => {}); return; }
+          act.disabled = false; sub.textContent = t("conn.noAnswer");
+        });
+        row.append(glyph, names, act);
+        return row;
+      }));
+    };
+    invoke("audio_devices").then((list) => paint(Array.isArray(list) ? list : [])).catch(() => {});
+  }
   if (item.widget === "bluetooth") {
     const box = section(t("w.bluetooth"));
     const paint = (on) => {

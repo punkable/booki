@@ -24,6 +24,8 @@ pub struct WindowInfo {
 #[cfg(windows)]
 mod airpods;
 #[cfg(windows)]
+mod bt_audio;
+#[cfg(windows)]
 pub mod capture;
 #[cfg(windows)]
 mod devices;
@@ -75,8 +77,8 @@ mod taskbar;
 mod wifi;
 #[cfg(windows)]
 pub(crate) use {
-    app_windows::*, apps::*, audio::*, clipboard::*, foreground::*, icons::*, index::*, media::*,
-    notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, wifi::*,
+    app_windows::*, apps::*, audio::*, bt_audio::*, clipboard::*, foreground::*, icons::*,
+    index::*, media::*, notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, wifi::*,
 };
 
 #[cfg(not(windows))]
@@ -91,10 +93,10 @@ pub fn agent_windows() -> Vec<(&'static str, isize)> {
 #[cfg(not(windows))]
 #[allow(unused_imports)]
 pub use stub::{
-    app_icon_png, app_identity, assoc_executable, bluetooth_radio, clipboard_get_image,
-    clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects, cursor_near_window,
-    desktop_foreground, device_batteries, empty_trash, file_description, file_thumbnail,
-    focus_window, foreground_exe, foreground_is_capture, foreground_maximized_on,
+    app_icon_png, app_identity, assoc_executable, audio_connect, audio_devices, bluetooth_radio,
+    clipboard_get_image, clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects,
+    cursor_near_window, desktop_foreground, device_batteries, empty_trash, file_description,
+    file_thumbnail, focus_window, foreground_exe, foreground_is_capture, foreground_maximized_on,
     foreground_occludes, foreground_place, get_autostart, index_rows, is_fullscreen_on,
     known_folders, let_menu_finish, list_windows, lock_screen, media_next, media_now_playing,
     media_prev, media_seek, media_toggle, move_paths, move_window, notice_access, notice_list,

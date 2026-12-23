@@ -442,6 +442,8 @@ pub fn run() {
             plugin_tools::rgb_profiles,
             plugin_tools::rgb_apply,
             app_shelf::app_shelf,
+            connectivity::audio_devices,
+            connectivity::audio_connect,
             partners::partner_status,
             partners::blip_send,
             partners::dictate,

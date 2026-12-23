@@ -142,3 +142,17 @@ test("updates put the dock's apps first and fold the components away", async () 
   assert.equal(await page.getByText("Visual C++").isVisible(), true);
   assert.deepEqual(errors, []); await page.close();
 });
+
+test("paired headphones connect with a click, and one that does not answer says so", async () => {
+  const { page, errors } = await openPage(browser, port, "index.html", {
+    cfg: makeConfig({ autoHideMode: "off", pinned: [{ id: "b", kind: "widget", widget: "bluetooth", style: {} }] }),
+    initScript: `window.__on = { A: false, B: false };` + backend({ audio_devices: `() => [["A", "AirPods"], ["B", "Speaker"]].map(([address, name]) => ({ address, name, connected: window.__on[address] }))`, audio_connect: `(a) => (a.address === "A" ? (window.__on.A = a.connect, true) : false)` }),
+  });
+  await page.locator('#dock > [data-id="b"]').click();
+  await page.getByRole("button", { name: "Connect: AirPods", exact: true }).click();
+  await page.getByRole("button", { name: "Disconnect: AirPods", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Connect: Speaker", exact: true }).click();
+  await page.getByText("No answer. Is it on and nearby?").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Connect: Speaker", exact: true }).isEnabled(), true);
+  assert.deepEqual(errors, []); await page.close();
+});

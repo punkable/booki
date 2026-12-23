@@ -17,6 +17,16 @@ use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
 const LISTEN: Duration = Duration::from_secs(5);
 const PAIRED: &str = "SYSTEM\\CurrentControlSet\\Enum\\BTHENUM";
 
+/// The name of a paired device, from its address.
+pub(super) fn paired_name(address: &str) -> Option<String> {
+    let at = |path: &str| Key::open(HKEY_LOCAL_MACHINE, &format!("{PAIRED}\\{path}"));
+    let device = format!("Dev_{address}");
+    at(&device)?
+        .children()
+        .iter()
+        .find_map(|inside| at(&format!("{device}\\{inside}"))?.text("FriendlyName"))
+}
+
 /// Apple's audio devices paired with this PC: model → the name given to them.
 fn paired() -> HashMap<u16, String> {
     let Some(devices) = Key::open(HKEY_LOCAL_MACHINE, PAIRED) else {
@@ -29,13 +39,9 @@ fn paired() -> HashMap<u16, String> {
         };
         let at = |path: &str| Key::open(HKEY_LOCAL_MACHINE, &format!("{PAIRED}\\{path}"));
         let instances = at(&service).map(|key| key.children()).unwrap_or_default();
-        let name = instances.iter().find_map(|instance| {
-            let device = format!("Dev_{}", address_of(instance)?);
-            at(&device)?
-                .children()
-                .iter()
-                .find_map(|inside| at(&format!("{device}\\{inside}"))?.text("FriendlyName"))
-        });
+        let name = instances
+            .iter()
+            .find_map(|instance| paired_name(address_of(instance)?));
         if let Some(name) = name {
             found.insert(model, name);
         }

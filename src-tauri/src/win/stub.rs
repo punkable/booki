@@ -23,6 +23,14 @@ pub fn send_with_blip(_paths: &[String], _choice: Option<&str>) -> crate::partne
 
 pub fn let_menu_finish() {}
 
+pub fn audio_devices() -> Vec<crate::connectivity::AudioDevice> {
+    Vec::new()
+}
+
+pub fn audio_connect(_address: &str, _connect: bool) -> bool {
+    false
+}
+
 pub fn list_windows() -> Vec<WindowInfo> {
     Vec::new()
 }

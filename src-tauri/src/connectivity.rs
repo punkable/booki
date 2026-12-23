@@ -2,8 +2,9 @@
 //!
 //! The connection comes from Windows' WLAN service (win/wifi.rs); the networks
 //! around are listed with `netsh wlan`, only when the person asks for them. Bluetooth is the radio from Windows.Devices.Radios. Booki
-//! only reads names and signal levels and toggles the radio when asked; it
-//! never connects to a network or pairs a device itself.
+//! only reads names and signal levels, toggles the radio and connects headphones
+//! that are already paired when asked; it never joins a network or pairs a
+//! device itself.
 
 use serde::Serialize;
 
@@ -27,6 +28,42 @@ pub(crate) struct WifiStatus {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub(crate) struct Radio {
     pub on: Option<bool>,
+}
+
+/// Headphones or speakers paired over Bluetooth.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub(crate) struct AudioDevice {
+    pub name: String,
+    pub address: String,
+    pub connected: bool,
+}
+
+/// The Bluetooth address in an audio device's id:
+/// `…\\?\bthenum#{0000110b-…}_vid&0001004c_pid&2030#8&1a2b3c4&0&001122aabbcc_c00000000#…`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn address_in(id: &str) -> Option<String> {
+    let id = id.to_ascii_uppercase();
+    if !id.contains("BTHENUM") && !id.contains("BTHHFENUM") {
+        return None;
+    }
+    id.split(['#', '&', '_', '\\'])
+        .find(|part| part.len() == 12 && part.chars().all(|c| c.is_ascii_hexdigit()))
+        .map(str::to_string)
+}
+
+#[tauri::command]
+pub(crate) async fn audio_devices() -> Vec<AudioDevice> {
+    crate::util::blocking(crate::win::audio_devices)
+        .await
+        .unwrap_or_default()
+}
+
+/// Whether the device ended up as asked.
+#[tauri::command]
+pub(crate) async fn audio_connect(address: String, connect: bool) -> bool {
+    crate::util::blocking(move || crate::win::audio_connect(&address, connect))
+        .await
+        .unwrap_or(false)
 }
 
 /// The value after the first `:` of a `netsh` line ("    SSID   : Home").
@@ -136,6 +173,16 @@ pub(crate) async fn bluetooth_set(on: bool) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_address_of_a_bluetooth_audio_device_is_found() {
+        let id = r"{2}.\\?\bthenum#{0000110b-0000-1000-8000-00805f9b34fb}_vid&0001004c_pid&2030#8&1a2b3c4&0&001122aabbcc_c00000000#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\sinkwave";
+        assert_eq!(address_in(id).as_deref(), Some("001122AABBCC"));
+        assert_eq!(
+            address_in(r"{2}.\\?\hdaudio#func_01&ven_10ec#4&1&0&0001"),
+            None
+        );
+    }
 
     #[test]
     fn lists_networks_strongest_first_once_each() {
