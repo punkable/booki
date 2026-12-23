@@ -70,11 +70,11 @@ test("a player that cannot be moved shows progress only", async () => {
 
 test("the notch card seeks without revealing the dock or dragging the notch", async () => {
   const { page, errors } = await openPage(browser, port, "notch.html", {
-    cfg: makeConfig({ notchMode: "attached", edge: "top", notchVisibility: "always", notchLive: { hoverPreview: true } }), viewport: { width: 320, height: 68 },
+    cfg: makeConfig({ notchMode: "attached", edge: "top", notchVisibility: "always", notchLive: { hoverPreview: true } }), viewport: { width: 356, height: 68 },
     initScript: player(true) + `{ const real = window.__TAURI__.core.invoke; window.__reveals = 0; window.__TAURI__.core.invoke = (cmd, args) => { if (cmd === "notch_reveal" || cmd === "set_dock_edge") window.__reveals++; return real(cmd, args); }; }`,
   });
   await page.hover("#notch-pill");
-  await page.waitForFunction(() => document.body.classList.contains("card") && document.getElementById("notch-pill").offsetWidth === 300);
+  await page.waitForFunction(() => document.body.classList.contains("card") && document.getElementById("notch-pill").offsetWidth === 336);
   const bar = page.locator("#nc-bar");
   assert.equal(await bar.getAttribute("role"), "slider");
   await drag(page, bar, 0.3, 0.8);

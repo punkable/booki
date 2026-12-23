@@ -342,7 +342,7 @@ export default {
   "dock.dropPin": "Solte para fixar no Booki",
   "dock.emptyAdd": "Adicionar apps",
   "dock.intensity": "Opacidade do vidro",
-  "dock.interactionHint": "Ocultar, margens, transparência, zoom e barra de tarefas",
+  "dock.interactionHint": "Quando não cabe tudo, janelas abertas e barra de tarefas",
   "dock.more": "Mais ajustes",
   "dock.pageHint": "Quando se oculta, a que dá passagem e onde fica.",
   "dock.update": "● Atualização disponível",

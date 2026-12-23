@@ -342,7 +342,7 @@ export default {
   "dock.dropPin": "Zum Anheften an Booki loslassen",
   "dock.emptyAdd": "Apps hinzufügen",
   "dock.intensity": "Glasdeckkraft",
-  "dock.interactionHint": "Ausblenden, Abstände, Transparenz, Zoom und Taskleiste",
+  "dock.interactionHint": "Wenn nicht alles passt, offene Fenster und Taskleiste",
   "dock.more": "Weitere Einstellungen",
   "dock.pageHint": "Wann es sich ausblendet, wem es Platz macht und wo es sitzt.",
   "dock.update": "● Update verfügbar",

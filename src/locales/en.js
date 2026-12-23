@@ -342,7 +342,7 @@ export default {
   "dock.dropPin": "Drop to pin to Booki",
   "dock.emptyAdd": "Add apps",
   "dock.intensity": "Glass opacity",
-  "dock.interactionHint": "Hiding, margins, transparency, zoom and taskbar",
+  "dock.interactionHint": "When it does not fit, open windows and the taskbar",
   "dock.more": "More settings",
   "dock.pageHint": "When it hides, what it gives way to and where it lives.",
   "dock.update": "● Update available",

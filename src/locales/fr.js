@@ -342,7 +342,7 @@ export default {
   "dock.dropPin": "Déposez pour épingler à Booki",
   "dock.emptyAdd": "Ajouter des apps",
   "dock.intensity": "Opacité du verre",
-  "dock.interactionHint": "Masquage, marges, transparence, zoom et barre des tâches",
+  "dock.interactionHint": "Quand tout ne tient pas, fenêtres ouvertes et barre des tâches",
   "dock.more": "Plus de réglages",
   "dock.pageHint": "Quand il se masque, à quoi il cède la place et où il se trouve.",
   "dock.update": "● Mise à jour disponible",
