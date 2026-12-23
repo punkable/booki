@@ -347,7 +347,9 @@ mod tests {
             None,
             "two different apps share that name"
         );
-        let gone = look(&pin("Orca", "/nowhere/orca.exe"), &catalog).unwrap();
+        // On a disk that is there; a path without one is never judged.
+        let nowhere = std::env::temp_dir().join("booki-nowhere").join("orca.exe");
+        let gone = look(&pin("Orca", &nowhere.to_string_lossy()), &catalog).unwrap();
         assert!(gone.gone && gone.path.is_none() && gone.name.is_none());
         // Folders and documents are never judged.
         assert_eq!(look(&pin("Trabajo", "/nowhere/trabajo"), &catalog), None);
