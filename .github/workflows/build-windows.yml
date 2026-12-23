@@ -13,13 +13,19 @@ on:
         type: choice
         options: [booki, dev]
         default: booki
+      measure:
+        description: Weigh Booki Dev on Windows and a bar drawn by Rust alone, or only that bar
+        type: choice
+        options: ['no', native, all]
+        default: 'no'
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}-${{ inputs.edition || 'booki' }}
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}-${{ inputs.edition || 'booki' }}-${{ inputs.measure || 'no' }}
   cancel-in-progress: true
 jobs:
   checks:
+    if: inputs.measure != 'native'
     uses: ./.github/workflows/checks.yml
   build:
     name: Package Windows ${{ matrix.arch }} (not runtime verification)
@@ -88,3 +94,63 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
             src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
           if-no-files-found: error
+  native:
+    name: The bar drawn by Rust alone
+    if: inputs.measure == 'native' || inputs.measure == 'all'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: stable
+      - run: cargo build --locked --release --manifest-path tools/native-dock/Cargo.toml
+      - shell: pwsh
+        run: ./tools/native-dock/measure.ps1 -Program tools/native-dock/target/release/native-dock.exe -Name native
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: measure-native
+          path: measure/
+  page:
+    name: What Booki weighs today
+    if: inputs.measure == 'all' && inputs.edition == 'dev'
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: booki-dev-windows-x64
+          path: installer
+      - name: Install Booki Dev and weigh it, out and tucked away
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installer -Recurse -Filter *.exe | Select-Object -First 1
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $program = Get-ChildItem "$env:LOCALAPPDATA/Booki Dev" -Filter *.exe | Where-Object Name -notmatch 'uninst' | Select-Object -First 1
+          $data = Join-Path $env:APPDATA 'Booki Dev'
+          $null = New-Item -ItemType Directory -Force $data
+          $pins = @(
+            @{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' },
+            @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' },
+            @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' },
+            @{ id = 'regedit'; kind = 'app'; name = 'Registry Editor'; path = 'C:/Windows/regedit.exe' },
+            @{ id = 'taskmgr'; kind = 'app'; name = 'Task Manager'; path = 'C:/Windows/System32/Taskmgr.exe' },
+            @{ id = 'charmap'; kind = 'app'; name = 'Character Map'; path = 'C:/Windows/System32/charmap.exe' },
+            @{ id = 'line'; kind = 'separator' },
+            @{ id = 'clock'; kind = 'widget'; widget = 'clock' },
+            @{ id = 'system'; kind = 'widget'; widget = 'system' })
+          foreach ($mode in 'off', 'edge') {
+            Get-ChildItem $data -File | Remove-Item -Force
+            @{ pinned = $pins; theme = 'dark'; autoHideMode = $mode; onboarded = $true; seenVersion = '1.5.0'; language = 'en' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+            $name = if ($mode -eq 'off') { 'page-out' } else { 'page-tucked' }
+            ./tools/native-dock/measure.ps1 -Program $program.FullName -Name $name -Settle 60
+            Start-Sleep -Seconds 3
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: measure-page
+          path: measure/
