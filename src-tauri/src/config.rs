@@ -234,6 +234,12 @@ pub struct Config {
     pub revision: u64,
     #[serde(default = "default_true")]
     pub usage_recommendations_enabled: bool,
+    /// Offer on the dock the app that usually comes next (foresight.rs).
+    #[serde(default = "default_true")]
+    pub suggest_next: bool,
+    /// Which of Booki's own notices may show: {downloads, devices, updates, ai}.
+    #[serde(default)]
+    pub notices: serde_json::Map<String, serde_json::Value>,
     #[serde(default = "default_true")]
     pub home_tips: bool,
     #[serde(default)]
@@ -513,6 +519,8 @@ impl Default for Config {
         Config {
             revision: 0,
             usage_recommendations_enabled: true,
+            suggest_next: true,
+            notices: serde_json::Map::new(),
             home_tips: true,
             ignored_app_suggestions: Vec::new(),
             pinned: Vec::new(),

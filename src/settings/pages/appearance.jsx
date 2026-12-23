@@ -22,7 +22,7 @@ export function AppearancePage({ cfg, set }) {
   const preview = { ...cfg, materialStrength: strength ?? cfg.materialStrength ?? 60, glassEffect: effect ?? (cfg.glassEffect || "glass") };
 
   return <>
-    <PageHeader title={t("tab.appearance")}>{t("lookPage.hint")}</PageHeader>
+    <PageHeader glyph="palette" title={t("tab.appearance")}>{t("lookPage.hint")}</PageHeader>
     <div className="sticky-preview"><DockPreview cfg={preview} stage /></div>
 
     <SettingsSection icon="palette" title={t("lookPage.style")}>

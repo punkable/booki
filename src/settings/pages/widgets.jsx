@@ -134,7 +134,7 @@ export function WidgetsPage({ cfg, set, navigate, focusedPin, startAdding = fals
     </div>
   </>;
   return <>
-    <PageHeader title={t("tab.widgets")}>{t("apps.widgetsHint")}</PageHeader>
+    <PageHeader glyph="widgets" title={t("tab.widgets")}>{t("apps.widgetsHint")}</PageHeader>
     {pins.length > 0 && <OnDock pins={pins} onPick={(id) => { setDraft(null); selectId(id); }} onOrder={() => navigate("apps")} />}
     <section ref={library} className="widget-library" aria-labelledby="widget-library-title">
       <header><h2 id="widget-library-title">{t("gallery.explore")}</h2>

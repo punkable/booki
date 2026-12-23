@@ -83,8 +83,8 @@ function announceDeviceChanges(list) {
   // AirPods are heard when they are near, whatever they are connected to.
   const now = new Map(list.filter((d) => d.source !== "airpods").map((d) => [d.name, d]));
   if (knownDevices) {
-    for (const [name, d] of now) if (!knownDevices.has(name)) notify(t("dev.connectedNotice").replace("{name}", () => shortDeviceName(name, 40)), Number.isFinite(d.level) ? `${d.level}%` : "", { glyph: KIND_ICON[d.kind] || "battery" });
-    for (const [name, d] of knownDevices) if (!now.has(name)) notify(t("dev.disconnectedNotice").replace("{name}", () => shortDeviceName(name, 40)), "", { glyph: KIND_ICON[d.kind] || "battery" });
+    for (const [name, d] of now) if (!knownDevices.has(name)) notify(t("dev.connectedNotice").replace("{name}", () => shortDeviceName(name, 40)), Number.isFinite(d.level) ? `${d.level}%` : "", { kind: "devices", glyph: KIND_ICON[d.kind] || "battery" });
+    for (const [name, d] of knownDevices) if (!now.has(name)) notify(t("dev.disconnectedNotice").replace("{name}", () => shortDeviceName(name, 40)), "", { kind: "devices", glyph: KIND_ICON[d.kind] || "battery" });
   }
   knownDevices = now;
 }

@@ -11,6 +11,27 @@ pub(crate) struct Moment {
     pub date: String,
 }
 
+impl Moment {
+    /// Days since 1970 of the local date.
+    pub(crate) fn day_number(&self) -> u32 {
+        let mut parts = self
+            .date
+            .split('-')
+            .filter_map(|part| part.parse::<i64>().ok());
+        let (Some(year), Some(month), Some(day)) = (parts.next(), parts.next(), parts.next())
+        else {
+            return 0;
+        };
+        // Howard Hinnant's algorithm, the other way round.
+        let year = if month <= 2 { year - 1 } else { year };
+        let era = year / 400;
+        let yoe = year - era * 400;
+        let doy = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        (era * 146_097 + doe - 719_468) as u32
+    }
+}
+
 #[cfg(windows)]
 pub(crate) fn local_now() -> Moment {
     let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
@@ -59,6 +80,22 @@ pub(crate) fn minutes_of(text: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_date_is_a_number_of_days() {
+        let on = |date: &str| {
+            Moment {
+                day: 0,
+                minute: 0,
+                date: date.into(),
+            }
+            .day_number()
+        };
+        assert_eq!(on("1970-01-01"), 0);
+        assert_eq!(on("2024-03-01") - on("2024-02-28"), 2);
+        assert_eq!(on("2026-12-23"), 20_810);
+        assert_eq!(on(&local_now().date), (now_ms() / 86_400_000) as u32);
+    }
 
     #[test]
     fn times_are_read_and_nonsense_is_not() {

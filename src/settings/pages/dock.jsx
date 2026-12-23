@@ -16,7 +16,7 @@ export function DockPage({ cfg, set }) {
   const afterPlacement = { flush: true, afterSave: () => dockApi.notchPreview() };
   const hides = (cfg.autoHideMode || "smart") !== "off";
   return <>
-    <PageHeader title={t("tab.dock")}>{t("dock.pageHint")}</PageHeader>
+    <PageHeader glyph="dock" title={t("tab.dock")}>{t("dock.pageHint")}</PageHeader>
     {/* What most people change, in the order they reach for it. Everything
         else is one disclosure away, so the page reads at a glance. */}
     {/* Behaviour answers three separate questions (when it hides, how it comes

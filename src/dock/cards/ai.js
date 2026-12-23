@@ -139,7 +139,7 @@ async function flushUsage() {
   const ev = usageQueue.shift();
   if (usageRetry) { clearInterval(usageRetry); usageRetry = 0; }
   const title = t(ev.kind === "block" ? "notch.usageBlockEnded" : "notch.usageReady").replace("{agent}", () => ev.name);
-  await notify(title);
+  await notify(title, "", { kind: "ai" });
   if (usageQueue.length) usageRetry = setInterval(flushUsage, 6000);
   } finally { usageFlushing = false; }
 }

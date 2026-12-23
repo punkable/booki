@@ -4,8 +4,7 @@ import React, { useState } from "react";
 import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
 import { overMaximized, resolveNotchMode } from "../../notch-mode.js";
-import { AppNotices } from "../app-notices.jsx";
-import { DockScene, InfoBar, PageHeader, RadioGroup, Row, SegmentedControl, SettingsSection, Slider, Toggle, ToggleTiles, seconds } from "../ui.jsx";
+import { DockScene, Icon, InfoBar, PageHeader, RadioGroup, Row, SegmentedControl, SettingsSection, Slider, Toggle, ToggleTiles, seconds } from "../ui.jsx";
 
 const SHOWS = [["media", "music"], ["timer", "timer"], ["battery", "battery"], ["volume", "volume"], ["download", "download"], ["capture", "mic"], ["tray", "tray"]];
 
@@ -17,7 +16,7 @@ export function NotchPage({ cfg, set, navigate }) {
   const [forgot, setForgot] = useState(false);
   const stepsAside = cfg.notchVisibility !== "always";
   return <>
-    <PageHeader title={t("notch.section")}>{t("notchPage.hint")}</PageHeader>
+    <PageHeader glyph="notch" title={t("notch.section")}>{t("notchPage.hint")}</PageHeader>
     {!hides && <InfoBar severity="info" className="notch-idle" action={<button type="button" className="button" onClick={() => navigate("dock")}>{t("notchPage.toDock")}</button>}>{t("notchPage.idle")}</InfoBar>}
 
     <SettingsSection icon="notch" title={t("notchPage.shape")}>
@@ -51,7 +50,9 @@ export function NotchPage({ cfg, set, navigate }) {
       </Row>}
     </SettingsSection>
 
-    <AppNotices cfg={cfg} set={set} />
+    <button type="button" className="ui-group ui-row ui-disclosure notch-more" onClick={() => navigate("notices")}>
+      <span className="ui-row-text"><span className="ui-row-label">{t("appNotice.title")}</span><span className="ui-row-hint">{t("notchPage.notices")}</span></span><Icon name="chevron-right" className="ui-chev" />
+    </button>
 
     <SettingsSection icon="eye" title={t("notchPage.away")}>
       <Toggle label={t("be.notchPresence")} hint={t("be.notchPresenceHint")} checked={stepsAside} onChange={(v) => set({ notchVisibility: v ? "auto" : "always" })} />

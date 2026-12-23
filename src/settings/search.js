@@ -10,7 +10,7 @@ import { t } from "../i18n.js";
 // result can scroll to it.
 export const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "notch"], ["beh.hidden", "notch"], ["be.notchPresence", "notch"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
-  ["presence.preview", "notch"], ["notchPage.learn", "notch"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
+  ["presence.preview", "notch"], ["notchPage.learn", "notch"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "notices"], ["appNotice.badges", "notices"],
   ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["be.notchAgents", "notch"], ["refine.presets", "appearance"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["lookPage.style", "appearance"], ["ap.theme", "appearance"], ["look.source", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
@@ -18,6 +18,7 @@ export const SEARCH_INDEX = [
   ["dock.more", "dock"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
+  ["notices.own", "notices"], ["activity.title", "notices"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["guide.title", "system"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "system"], ["sc.positions", "system"], ["faq.link.data", "system"],
   ["ab.updates", "system"], ["tab.profiles", "system"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
@@ -33,10 +34,11 @@ export const SEARCH_PARENT = {
   "notch.music": "beh.live", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
   "dock.intensity": "finish.title", "surface.color": "finish.title",
+  "learn.next": "learn.on", "learn.known": "learn.on",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
 
-const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", appearance: "tab.appearance", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system" };
+const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", appearance: "tab.appearance", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system", about: "ab.title", notices: "notices.title", learning: "learn.title" };
 
 const SEARCH_ALIASES = {
   "ab.updates": "actualizar booki buscar actualizaciones update updates",
@@ -52,6 +54,11 @@ const SEARCH_ALIASES = {
   "dock.behavior": "ocultar esconder auto hide hidden smart inteligente comportamiento behavior siempre visible",
   "be.hideInFullscreen": "pantalla completa fullscreen juego pelicula movie presentation ocultar",
   "be.taskbarFollow": "taskbar barra tareas autohide ocultar windhawk seguir follow",
+  "notices.own": "avisos notificaciones descargas dispositivos actualizaciones silenciar notices notifications mute quiet",
+  "activity.title": "historial registro deshacer quitada desinstalada log history undo removed",
+  "learn.on": "aprender inteligencia ideas recomendaciones sugerencias learn smart suggestions recommendations",
+  "learn.next": "sugerir siguiente app prediccion suggest next predict",
+  "learn.forget": "borrar historial olvidar privacidad clear history forget privacy",
   "beh.liveCapture": "microfono camara microphone camera mic privacidad privacy notch",
   "beh.liveDownload": "descargas downloads progreso progress notch",
   "beh.liveTray": "bandeja archivos tray files soltar drop notch",

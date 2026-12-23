@@ -3,6 +3,7 @@
 //! Owns the frameless always-on-top dock window, the system-tray icon, config
 //! persistence, app launching and (on Windows) native window management.
 
+mod activity;
 mod agent_activity;
 mod agent_bridge;
 #[cfg(any(windows, test))]
@@ -34,6 +35,7 @@ mod file_search;
 mod file_tray;
 mod files;
 mod focus;
+mod foresight;
 mod habits;
 mod hotkeys;
 mod icon_cache;
@@ -444,6 +446,14 @@ pub fn run() {
             plugin_tools::rgb_profiles,
             plugin_tools::rgb_apply,
             app_shelf::app_shelf,
+            activity::activity_list,
+            activity::activity_add,
+            activity::activity_undone,
+            activity::activity_clear,
+            foresight::suggestion,
+            foresight::suggestion_dismiss,
+            foresight::suggestions_restore,
+            foresight::learned,
             connectivity::audio_devices,
             connectivity::audio_connect,
             partners::partner_status,
@@ -650,6 +660,7 @@ pub fn run() {
             reminders::start(app.handle());
             app_notices::start(app.handle());
             resting::start(app.handle());
+            foresight::start(app.handle());
             #[cfg(windows)]
             capture_use::start(app.handle());
             auto_profile::start(app.handle());

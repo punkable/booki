@@ -19,6 +19,8 @@ import { HomePage } from "./settings/pages/home.jsx";
 import { DockPage } from "./settings/pages/dock.jsx";
 import { AppearancePage } from "./settings/pages/appearance.jsx";
 import { NotchPage } from "./settings/pages/notch.jsx";
+import { NoticesPage } from "./settings/pages/notices.jsx";
+import { LearningPage } from "./settings/pages/learning.jsx";
 import { WidgetsPage } from "./settings/pages/widgets.jsx";
 import { AppsPage } from "./settings/pages/apps.jsx";
 import { PluginsPage } from "./settings/pages/plugins.jsx";
@@ -30,19 +32,29 @@ enableFluentTooltips();
 import { watchLongTasks } from "./long-tasks.js";
 watchLongTasks("settings");
 
-// [id, label, glyph, tile colour]
-const PAGES = [
-  ["home", "overhaul.home", "home"],
-  ["dock", "tab.dock", "dock"],
-  ["notch", "notch.section", "notch"],
-  ["appearance", "tab.appearance", "palette"],
-  ["widgets", "tab.widgets", "widgets"],
-  ["apps", "overhaul.appsFolders", "folder"],
-  ["plugins", "plugins.title", "plugins"],
-  ["system", "overhaul.system", "settings"],
-  ["about", "ab.title", "info"],
+// Pages by what someone comes to do: [group, [id, label, glyph, colour][]].
+const GROUPS = [
+  ["", [["home", "overhaul.home", "home", "#c8763a"]]],
+  ["nav.yours", [
+    ["apps", "overhaul.appsFolders", "folder", "#2f74d0"],
+    ["widgets", "tab.widgets", "widgets", "#7b5cc9"],
+    ["dock", "tab.dock", "dock", "#0c8387"],
+    ["notch", "notch.section", "notch", "#5b61c4"],
+    ["appearance", "tab.appearance", "palette", "#c2487f"],
+  ]],
+  ["nav.helps", [
+    ["notices", "notices.title", "bell", "#cf6a1c"],
+    ["learning", "learn.title", "lightbulb", "#a97a08"],
+    ["plugins", "plugins.title", "plugins", "#3a8a4d"],
+  ]],
+  ["nav.booki", [
+    ["system", "overhaul.system", "settings", "#66707d"],
+    ["about", "ab.title", "info", "#a8683a"],
+  ]],
 ];
+const PAGES = GROUPS.flatMap(([, pages]) => pages);
 const PAGE_IDS = PAGES.map(([id]) => id);
+const HUES = Object.fromEntries(PAGES.map(([id, , , hue]) => [id, hue]));
 /** Pages from older builds (the dock, saved state, search) → where they live now. */
 const MOVED = { autohide: "dock", general: "system", profiles: "system", shortcuts: "system", faq: "about", clipboard: "widgets" };
 const pageOf = (id) => (PAGE_IDS.includes(id) ? id : MOVED[id] || null);
@@ -197,10 +209,13 @@ function App() {
       </div>
       <Search onChoose={(result) => { navigate(result.tab); setSearchTarget(result); }} />
       <nav className="nav" aria-label={t("nav.label")}>
-        {PAGES.map(([id, label, glyph]) => <button key={id} type="button" className="nav-item" aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
-          <span className="nav-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(glyph) }} />
-          <span>{t(label)}</span>
-        </button>)}
+        {GROUPS.map(([group, pages]) => <div key={group} className="nav-group" role="group" aria-label={group ? t(group) : undefined}>
+          {group && <span className="nav-heading" aria-hidden="true">{t(group)}</span>}
+          {pages.map(([id, label, glyph, hue]) => <button key={id} type="button" className="nav-item" style={{ "--page-hue": hue }} aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>
+            <span className="nav-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(glyph) }} />
+            <span>{t(label)}</span>
+          </button>)}
+        </div>)}
       </nav>
       <div className="sidebar-foot">
         <button type="button" className="nav-item nav-quit" onClick={async () => { if (await store.settled()) dockApi.quit(); }}>
@@ -209,7 +224,7 @@ function App() {
       </div>
     </aside>
     <main ref={main} className="settings-main">
-      <div className={"page page-" + page}>
+      <div className={"page page-" + page} style={{ "--page-hue": HUES[page] }}>
         <p className={"save-status is-" + saveState} role="status" aria-live="polite">
           {configConflict ? "" : saveState === "saving" ? t("status.saving") : saveState === "saved" ? t("status.saved") : saveState === "error" ? t("status.saveError") : ""}
         </p>
@@ -232,6 +247,8 @@ function App() {
           {page === "widgets" && <WidgetsPage key={targetVisit} {...pageProps} navigate={navigate} startAdding={startAdding} />}
           {page === "apps" && <AppsPage key={targetVisit} {...pageProps} />}
           {page === "plugins" && <PluginsPage cfg={cfg} set={set} beforeInstall={store.settled} />}
+          {page === "notices" && <NoticesPage cfg={cfg} set={set} />}
+          {page === "learning" && <LearningPage cfg={cfg} set={set} />}
           {page === "system" && <SystemPage {...pageProps} store={store} />}
           {page === "about" && <AboutPage version={version} onWhatsNew={() => setShowChangelog(true)} />}
         </SettingsBoundary>

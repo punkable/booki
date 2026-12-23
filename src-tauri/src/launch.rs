@@ -132,6 +132,7 @@ pub(crate) async fn app_identities(
 #[tauri::command]
 pub(crate) async fn clear_app_usage() -> Result<(), String> {
     habits::forget();
+    crate::foresight::forget();
     tauri::async_runtime::spawn_blocking(usage::clear_local)
         .await
         .map_err(|e| e.to_string())?

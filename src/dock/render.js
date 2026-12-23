@@ -28,6 +28,7 @@ import { groupAppearance } from "../group-style.js";
 import { isDefaultGroupName } from "../group-name.js";
 import { actionGlyph } from "../partners.js";
 import { followDictation } from "./dictation.js";
+import { suggestionTile } from "./suggestion.js";
 import { pinFallback } from "../pin-fallback.js";
 import { S } from "./state.js";
 import { iconCache, baseSize, findPinnedById, menuPinTitle, widgetLabel, syncIcon, resolveIcon } from "./helpers.js";
@@ -140,6 +141,8 @@ export function render() {
     add.innerHTML = icon("plus");
     add.addEventListener("pointerdown", (event) => event.stopPropagation());
     add.addEventListener("click", () => deps.openAddPanel(add, "widgets"));
+    const guess = suggestionTile();
+    if (guess) dockEl.appendChild(guess);
     dockEl.appendChild(add);
   }
   dockKeys.sync();

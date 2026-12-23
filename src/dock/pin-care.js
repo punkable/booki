@@ -1,17 +1,17 @@
 /* The pinned apps follow what is installed: Rust finds their proper names,
    where an update moved them and which ones are gone; this applies it. An app
    leaves the dock only after two looks some minutes apart — an updater takes
-   its program away for a moment — and always with a way back. */
+   its program away for a moment. Nobody is interrupted for it: it is written
+   down in Settings › Notices, with a way back. */
 
 import { dock as dockApi, isTauri, logMessage } from "../api.js";
-import { pinsKey, updatePin } from "../pins.js";
-import { t } from "../i18n.js";
+import { placeOf, updatePin } from "../pins.js";
+import { note } from "../activity.js";
 import { S } from "./state.js";
 import { findPinnedById } from "./helpers.js";
 import { persist } from "./config-sync.js";
 import { render } from "./render.js";
 import { reframe } from "./frame.js";
-import { showNoticeToast } from "./undo-toast.js";
 import { singleFlight } from "./async-cache.js";
 
 const LOOK_AGAIN = 3 * 60000;
@@ -42,17 +42,14 @@ function confirmedGone(gone, firstSeen, now, total) {
 const firstSeen = new Map();
 let timer = null;
 let known = "";
-/** Some app is ready to leave as soon as the dock is on screen to say so. */
-let waiting = false;
-const away = () => S.hiddenState || document.hidden;
 const signature = () => appPins(S.cfg?.pinned).map((pin) => `${pin.id}|${pin.path}`).join("\n");
 
 function later(delay) { clearTimeout(timer); timer = setTimeout(look, delay); }
 
 const look = singleFlight(async () => {
   if (!S.cfg) return;
-  // Not under someone's hand, and not where the notice could not be seen.
-  if (S.dragging || S.press || S.stackOpen || (waiting && away())) return later(RETRY);
+  // Not under someone's hand.
+  if (S.dragging || S.press || S.stackOpen) return later(RETRY);
   const pins = appPins(S.cfg.pinned);
   known = signature();
   if (!pins.length) return;
@@ -71,37 +68,18 @@ const look = singleFlight(async () => {
   }
   const gone = found.filter((item) => item.gone && unchanged(item.id)).map((item) => item.id);
   const leaving = confirmedGone(gone, firstSeen, Date.now(), pins.length);
-  const seen = !away();
-  waiting = leaving.length > 0 && !seen;
   const before = S.cfg.pinned;
-  const names = leaving.map((id) => findPinnedById(id).name);
-  if (leaving.length && seen) next = withoutPins(next, new Set(leaving));
+  const places = leaving.map((id) => placeOf(before, id)).filter(Boolean);
+  if (leaving.length) next = withoutPins(next, new Set(leaving));
   if (next !== before) {
     S.cfg.pinned = next;
     if (!(await persist())) return;
     known = signature();
     await render(); reframe();
   }
-  if (leaving.length && seen) sayGone(before, leaving, names);
-  if (gone.length && !(leaving.length && seen)) later(leaving.length ? RETRY : LOOK_AGAIN + 1000);
+  if (places.length) void note("gone", places.map(({ pin }) => pin.name), { pins: places });
+  if (gone.length > leaving.length) later(LOOK_AGAIN + 1000);
 });
-
-function sayGone(before, ids, names) {
-  const after = pinsKey(S.cfg.pinned);
-  const one = names.length === 1;
-  showNoticeToast(
-    one ? t("pinCare.goneOne").replace("{name}", () => names[0]) : t("pinCare.goneMany").replace("{n}", () => String(names.length)),
-    one ? t("pinCare.removedOne") : t("pinCare.removedMany").replace("{names}", () => names.join(", ")),
-    [{ label: t("act.undo"), run: async () => {
-      let back = before;
-      for (const id of ids) back = updatePin(back, id, { keep: true });
-      // Something else changed meanwhile: put the apps back at the end instead.
-      S.cfg.pinned = pinsKey(S.cfg.pinned) === after ? back
-        : [...S.cfg.pinned, ...appPins(before).filter((pin) => ids.includes(pin.id)).map((pin) => ({ ...pin, keep: true }))];
-      await persist(); await render(); reframe();
-    } }],
-  );
-}
 
 /** Pins came or moved: the new ones may have a file name for a name. */
 export function pinsMayHaveChanged() { if (known && signature() !== known) later(1200); }

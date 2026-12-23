@@ -31,7 +31,7 @@ function rovingTarget(key, index, count, vertical) {
   return -1;
 }
 
-const tileKey = (/** @type {HTMLElement} */ el) => el.dataset.id || (el.classList.contains("hint") ? "hint" : "");
+const tileKey = (/** @type {HTMLElement} */ el) => el.dataset.id || ["hint", "suggested"].find((name) => el.classList.contains(name)) || "";
 
 /**
  * Wire the roving tab stop onto the dock container.

@@ -3,7 +3,9 @@
    While a focus block runs or Windows' Do not disturb is on, notices wait and
    are shown when it ends; only critical ones (a nearly flat battery) pass. */
 import { invoke, onNoticeAction } from "../api.js";
+import { note } from "../activity.js";
 import { t } from "../i18n.js";
+import { S } from "./state.js";
 import { createNoticeActions } from "./notice-actions.js";
 import { showNoticeToast } from "./undo-toast.js";
 import { isFocusing, dndActive, onFocusDndChange, checkDnd } from "./focus-dnd.js";
@@ -29,11 +31,17 @@ export async function pictureBusy() {
   catch (_) { return false; }
 }
 
-export async function notify(title, detail = "", { critical = false, actions = [], glyph } = {}) {
+/** `kind` lets someone turn off that sort of notice: "downloads", "devices",
+ *  "updates" or "ai". Updates are only noted down unless asked for. */
+export const allows = (kind) => !kind || (S.cfg?.notices?.[kind] ?? kind !== "updates") !== false;
+
+export async function notify(title, detail = "", { critical = false, actions = [], glyph, kind = "" } = {}) {
+  if (!allows(kind)) return;
   if (!critical) await checkDnd();
   if (!critical && quiet()) {
     if (!held.some((entry) => entry.title === title && entry.detail === detail)) held.push({ title, detail, actions, glyph });
-    if (held.length > HELD_MAX) held.shift();
+    // More than a few at once would be a pile to go through: those are written down.
+    if (held.length > HELD_MAX) { const old = held.shift(); void note("held", [old.title], { detail: old.detail }); }
     watchHeld();
     return;
   }

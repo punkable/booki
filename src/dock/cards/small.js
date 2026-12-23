@@ -1,5 +1,6 @@
 /* The simpler cards: the PC's load, updates, lighting, clipboard, Wi-Fi,
    Bluetooth and Windows' settings. */
+import { note } from "../../activity.js";
 import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
 import { singleFlight } from "../async-cache.js";
@@ -34,7 +35,11 @@ export const pollUpdates = singleFlight(async () => {
     el.dataset.tone = list.length ? "fair" : "good";
     if (el.dataset.autoAccent) el.style.setProperty("--w-accent", TONE_COLORS[list.length ? "fair" : "good"]);
   });
-  if (list && list.length > lastUpdateCount && lastUpdateCount >= 0) notify(t("up.found").replace("{n}", () => list.length));
+  if (list && list.length > lastUpdateCount && lastUpdateCount >= 0) {
+    const n = String(list.length);
+    void note("updates", [], { detail: n });
+    notify(t("up.found").replace("{n}", () => n), "", { kind: "updates", glyph: "refresh" });
+  }
   if (list) lastUpdateCount = list.length;
 });
 

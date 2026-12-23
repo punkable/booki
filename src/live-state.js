@@ -109,6 +109,12 @@ export const captureState = reading("capture-use", () => invoke("capture_use"));
 /** Files left on the notch: `[{ path, name, folder }]`, newest first. */
 export const trayState = reading("tray", async () => (await invoke("tray_files")) || []);
 
+/** `{ program, name, path, after? }`: the app that usually comes next, or null. */
+export const suggestionState = reading("suggestion", () => invoke("suggestion"));
+
+/** `[{ id, at, kind, names, detail, pins, undone }]`, newest first. */
+export const activityState = reading("activity", async () => (await invoke("activity_list")) || []);
+
 /** Where the song is now: the last reading plus the time since. Null without a timeline. */
 export function mediaPosition(media, now = Date.now()) {
   if (!Number(media?.duration_ms) || media.position_ms == null) return null;

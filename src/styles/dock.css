@@ -1668,6 +1668,15 @@ body.native-material .dock-tip {
 
 .tile .action-icon { display: flex; align-items: center; justify-content: center; width: 82%; height: 82%; pointer-events: none; }
 .tile .action-icon svg { width: 76%; height: 76%; }
+/* The app that usually comes next: lighter than a pin, with a dashed edge. */
+.tile.suggested { padding: 0; background: none; border: 0; cursor: pointer; }
+.suggested-face { position: absolute; inset: 9%; display: grid; place-items: center; color: var(--fb-ink); font-weight: 600; font-size: calc(var(--size) * 0.36); background: var(--fb-color); border-radius: 24%; opacity: 0.86; transition: opacity var(--dur-1) linear; }
+.suggested-face.has-icon { background: none; }
+.suggested-face img { width: 100%; height: 100%; object-fit: contain; }
+.tile.suggested::after { content: ""; position: absolute; inset: 1%; border: 1.5px dashed color-mix(in srgb, var(--accent-mark) 75%, transparent); border-radius: 28%; pointer-events: none; }
+.tile.suggested:hover .suggested-face { opacity: 1; }
+.suggested-mark { position: absolute; right: -2%; top: -2%; display: grid; place-items: center; width: 34%; height: 34%; color: var(--accent-contrast); background: var(--accent); border-radius: 50%; }
+.suggested-mark svg { width: 70%; height: 70%; }
 /* The microphone while Hex listens: filled with the accent, breathing. */
 .tile[data-action="dictate"] .action-icon { background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 27%; transition: background var(--dur-2) linear, color var(--dur-2) linear; }
 .tile[data-action="dictate"].is-listening .action-icon { color: var(--accent-contrast); background: var(--accent); animation: listening 1.6s ease-in-out infinite; }

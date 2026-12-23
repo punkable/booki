@@ -37,10 +37,11 @@ export function InfoBar({ severity = "info", title, children, action, onClose, c
 // ── Page structure ─────────────────────────────────────────────────────────
 
 /** Page title, optional one-line description and a right-side slot. */
-export function PageHeader({ title, children, meta }) {
+export function PageHeader({ title, children, meta, glyph }) {
   return (
     <header data-setting-label={typeof title === "string" ? title : undefined} className="ui-page-head">
-      <div>
+      {glyph ? <Icon name={glyph} className="page-tile" /> : null}
+      <div className="ui-page-title">
         <h1>{title}</h1>
         {children ? <p>{children}</p> : null}
       </div>

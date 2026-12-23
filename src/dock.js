@@ -19,12 +19,13 @@ import { openBackgroundMenu, openFileMenu, openGroupLook, openMenu } from "./doc
 import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
 import { launchChild, openPath } from "./dock/open-path.js";
 import { pinsMayHaveChanged, startPinCare } from "./dock/pin-care.js";
-import { wirePinOps, removeItem } from "./dock/pin-ops.js";
+import { addPaths, wirePinOps, removeItem } from "./dock/pin-ops.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
 import { setAttention, startRunningPoll } from "./dock/running-windows.js";
 import { refreshOpenStack, wireStack } from "./dock/stack.js";
 import { sendWithBlip } from "./dock/partner-actions.js";
+import { followSuggestion, wireSuggestion } from "./dock/suggestion.js";
 import { S } from "./dock/state.js";
 import { observeSystem } from "./dock/system-observer.js";
 import { wireUndoToast } from "./dock/undo-toast.js";
@@ -145,6 +146,7 @@ async function boot() {
     const atLogin = await dockApi.launchedAtLogin();
     setTimeout(maybeSyncCtxMenu, atLogin ? 30000 : 2500);
     setTimeout(checkUpdates, atLogin ? 90000 : 4000);
+    followSuggestion();
     startPinCare(atLogin ? 60000 : 5000);
     // First-run tips first; changelog only after the user is past onboarding.
     setTimeout(() => {
@@ -178,5 +180,6 @@ wirePinOps({ refreshOpenStack });
 wireConfigSync({ hideTip, closeStack, cancelDrag, pinsMayHaveChanged });
 wireStack({ wireStackDragOut, openFileMenu, addToFolderFromDock, openMenu, openGroupLook });
 wireLaunch({ hideTip });
+wireSuggestion({ render: () => render().then(reframe), addPaths });
 
 boot();

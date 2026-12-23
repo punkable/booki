@@ -21,7 +21,7 @@ export const collectorQueue = createDownloadQueue({
     paintDownloads();
     for (const fn of listeners) { try { fn(download); } catch (_) { /* a closed panel */ } }
   },
-  completed: (job) => notify(t("dl.done"), baseName(job.path), { actions: [
+  completed: (job) => notify(t("dl.done"), baseName(job.path), { kind: "downloads", glyph: "download", actions: [
     { label: t("dl.open"), run: () => api.openLocation(job.path) },
     { label: t("refine.openFile"), run: () => openPath({ path: job.path }) },
     { label: t("stack.copyPath"), run: () => api.copyText(job.path) },

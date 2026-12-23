@@ -262,3 +262,23 @@ export function takeOutOfGroup(pinned, groupId, childId) {
   list.splice(gi + 1, 0, child);
   return { pinned: list, reopenId: grp.id };
 }
+
+/** Where a pin was, to put it back there. */
+export function placeOf(pinned, id) {
+  for (const [index, item] of pinned.entries()) {
+    if (item.id === id) return { pin: item, groupId: null, index };
+    const at = (item.children || []).findIndex((child) => child.id === id);
+    if (at >= 0) return { pin: item.children[at], groupId: item.id, index: at };
+  }
+  return null;
+}
+/** Put pins back where they were. They are kept from now on, installed or not. */
+export function putBack(pinned, places) {
+  let next = pinned;
+  for (const { pin, groupId, index } of [...places].sort((a, b) => a.index - b.index)) {
+    if (findPin(next, pin.id)) continue;
+    const insert = (row) => [...row.slice(0, index), { ...pin, keep: true }, ...row.slice(index)];
+    next = groupId && next.some((item) => item.id === groupId) ? next.map((item) => (item.id === groupId ? { ...item, children: insert(item.children || []) } : item)) : insert(next);
+  }
+  return next;
+}

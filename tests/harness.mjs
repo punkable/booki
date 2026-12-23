@@ -221,6 +221,10 @@ function bridgeSource(cfg, { stats = {} } = {}) {
               return Promise.resolve([{ index: 0, name: "D1", x: 0, y: 0, w: 1920, h: 1080, primary: true }]);
             case "list_installed_apps": case "profile_list": case "profile_deleted": case "recent_files": case "app_recent_items": return Promise.resolve([]);
             case "profile_apply": return Promise.resolve(structuredClone(storedConfig));
+            case "activity_list": return Promise.resolve(structuredClone(window.__activity ||= []));
+            case "activity_add": (window.__activity ||= []).unshift({ id: Date.now(), at: Date.now(), undone: false, ...structuredClone(args.entry) }); return Promise.resolve();
+            case "suggestion": case "suggestion_dismiss": case "suggestions_restore": return Promise.resolve(null);
+            case "learned": return Promise.resolve({ days: 0, hours: [], pairs: [], dismissed: 0 });
             case "hotkeys_refused": return Promise.resolve([]);
             case "app_shelf": return shelfOf((cmd, args) => window.__TAURI__.core.invoke(cmd, args), args.refresh);
             case "recent_files_for": return Promise.resolve(null);

@@ -1,7 +1,7 @@
 /* Pinned apps follow what is installed: names, moves and uninstalls. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertBuilt, serveDist, launchBrowser, openPage, makeConfig, waitForAsyncCondition } from "./harness.mjs";
+import { assertBuilt, serveDist, launchBrowser, openPage, makeConfig } from "./harness.mjs";
 import { windowsFor } from "../src/dock/running.js";
 
 assertBuilt();
@@ -43,25 +43,20 @@ test("raw names and moved programs are put right, wherever the pin is", async ()
   assert.deepEqual(errors, []); await page.close();
 });
 
-test("an uninstalled app leaves after a second look, and Undo keeps it for good", async () => {
+test("an uninstalled app leaves after a second look, without a word, and is written down", async () => {
   const { page, errors } = await open([app("a", "Notes", "C:/n.exe"), app("o", "Orca", "C:/orca.exe"), app("b", "Mail", "C:/m.exe")], [{ id: "o", gone: true }]);
   await look(page);
   assert.equal((await pins(page)).length, 3, "an update can take a program away for a moment");
   await page.evaluate(() => { window.__late = 200000; });
   await look(page);
   assert.deepEqual((await pins(page)).map((p) => p.id), ["a", "b"]);
-  await page.getByText("Orca is no longer installed").waitFor();
-  await page.locator("#undo-toast").getByRole("button", { name: "Undo", exact: true }).click();
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).pinned.length === 3);
-  const back = await pins(page);
-  assert.deepEqual(back.map((p) => p.id), ["a", "o", "b"]);
-  assert.equal(back[1].keep, true);
-  await look(page);
-  assert.deepEqual(await page.evaluate(() => window.__asked.at(-1)), ["a", "b"], "a kept app is not judged again");
+  assert.equal(await page.locator("#undo-toast:not(.hidden)").count(), 0, "nobody is interrupted for it");
+  const [entry] = await page.evaluate(() => window.__activity);
+  assert.deepEqual([entry.kind, entry.names, entry.pins.map(({ pin, groupId, index }) => [pin.id, groupId, index])], ["gone", ["Orca"], [["o", null, 1]]]);
   assert.deepEqual(errors, []); await page.close();
 });
 
-test("with the dock tucked away nothing leaves, and Windows is not asked again and again", async () => {
+test("it leaves with the dock tucked away too, and Windows is not asked again and again", async () => {
   const { page, errors } = await open([app("a", "Notes", "C:/n.exe"), app("o", "Orca", "C:/orca.exe"), app("b", "Mail", "C:/m.exe")], [{ id: "o", gone: true }]);
   await page.evaluate(() => { const later = window.setTimeout; window.setTimeout = (fn, ms, ...rest) => later(fn, ms === 5000 ? 10 : ms, ...rest); Object.defineProperty(document, "hidden", { configurable: true, get: () => !!window.__tucked }); });
   await look(page);
@@ -70,9 +65,6 @@ test("with the dock tucked away nothing leaves, and Windows is not asked again a
   const asked = await page.evaluate(() => window.__asked.length);
   await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => window.__asked.length), asked);
-  assert.equal((await pins(page)).length, 3);
-  await page.evaluate(() => { window.__tucked = false; });
-  await page.getByText("Orca is no longer installed").waitFor();
   assert.equal((await pins(page)).length, 2);
   assert.deepEqual(errors, []); await page.close();
 });

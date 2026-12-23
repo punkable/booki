@@ -143,7 +143,7 @@ export function PluginsPage({ cfg, set, beforeInstall }) {
   const open = (url) => dockApi.launch(url);
   const shared = { cfg, set, open };
   return <>
-    <PageHeader title={t("plugins.title")}>{t("plugins.hint")}</PageHeader>
+    <PageHeader glyph="plugins" title={t("plugins.title")}>{t("plugins.hint")}</PageHeader>
     <h2 className="plugin-group">{t("plugins.withApps")}</h2>
     <div className="plugin-list">{PARTNERS.map((app) => <PartnerRow key={app.id} {...app} {...shared} />)}</div>
     <h2 className="plugin-group">{t("plugins.tools")}</h2>

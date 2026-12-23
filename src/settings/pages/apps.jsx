@@ -154,7 +154,7 @@ export function AppsPage({ cfg, set, focusedPin }) {
   const more = found ? [...found.frequent, ...found.running, ...found.installed, ...found.utilities].filter((app) => !app.pinned).slice(0, 8) : [];
   const has = (kind, action) => cfg.pinned.some((item) => [item, ...(item.children || [])].some((pin) => pin.kind === kind && (!action || pin.action === action)));
   return <>
-    <PageHeader title={t("overhaul.appsFolders")}>{t("library.pageHint")}</PageHeader>
+    <PageHeader glyph="folder" title={t("overhaul.appsFolders")}>{t("library.pageHint")}</PageHeader>
     {bar || <div className="command-bar" role="toolbar" aria-label={t("overhaul.appsFolders")}>
       <label className="search-field"><Icon name="search" /><input type="search" aria-label={t("library.search")} placeholder={t("apps.search")} value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }} /></label>

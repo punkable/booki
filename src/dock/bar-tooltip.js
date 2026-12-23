@@ -5,6 +5,7 @@ import { ctxMenu, dockEl } from "./dom.js";
 import { findPinnedById, menuPinTitle, widgetLabel } from "./helpers.js";
 import { windowsFor } from "./running-windows.js";
 import { S } from "./state.js";
+import { suggested } from "./suggestion.js";
 import { createDockTooltip } from "./tooltip.js";
 
 export const dockTooltip = createDockTooltip(dockEl, {
@@ -13,6 +14,8 @@ export const dockTooltip = createDockTooltip(dockEl, {
   edge: () => S.cfg.edge,
   blocked: () => S.editMode || !!S.dragging || S.hiddenState || S.stackOpen || !!document.querySelector(".productivity-panel, .note-editor") || !ctxMenu.classList.contains("hidden"),
   describe: (el) => {
+    const guess = suggested(el);
+    if (guess) return guess;
     const pin = findPinnedById(el.dataset.id);
     if (!pin) return null;
     // A Windows tooltip: the name, and a second line only when it adds

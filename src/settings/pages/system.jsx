@@ -108,7 +108,7 @@ function ResetButton({ onReset }) {
 
 export function SystemPage({ cfg, set, store }) {
   return <>
-    <PageHeader title={t("overhaul.system")}>{t("system.pageHint")}</PageHeader>
+    <PageHeader glyph="settings" title={t("overhaul.system")}>{t("system.pageHint")}</PageHeader>
 
     <SettingsSection icon="settings" title={t("gen.title")}>
       <Row label={t("ap.language")} hint={t("gen.langHint")}>
@@ -146,7 +146,7 @@ export function SystemPage({ cfg, set, store }) {
 export function AboutPage({ version, onWhatsNew }) {
   const open = (url) => dockApi.launch(url);
   return <>
-    <PageHeader title={t("ab.title")}>{t("ab.tagline")}</PageHeader>
+    <PageHeader glyph="info" title={t("ab.title")}>{t("ab.tagline")}</PageHeader>
     <SettingsSection icon="info" title={t("ab.title")}>
       <div className="about">
         <img className="about-logo" src={isotype} alt="" />

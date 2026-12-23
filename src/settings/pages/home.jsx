@@ -10,7 +10,10 @@ import { resolveNotchMode } from "../../notch-mode.js";
 import { currentRelease } from "../../release-notes.js";
 import { DockIdeas } from "../dock-ideas.jsx";
 import { DockPreview } from "../dock-preview.jsx";
-import { Icon, InfoBar, PageHeader } from "../ui.jsx";
+import { activityState } from "../../live-state.js";
+import { ActivityList } from "../activity-list.jsx";
+import { Icon, InfoBar, PageHeader, SettingsSection } from "../ui.jsx";
+import { useReading } from "../use-reading.js";
 
 const NOTCH_LABELS = { attached: "be.notchModeAttached", floating: "be.notchModeFloating", smart: "be.notchModeSmart" };
 
@@ -131,6 +134,7 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
   const counts = countContent(cfg.pinned);
   const scenario = LAYOUT_SCENARIOS.find((s) => s.id === (cfg.autoHideMode || "smart"));
   const release = currentRelease();
+  const recent = (useReading(activityState) || []).filter((entry) => Date.now() - entry.at < 3 * 86400000).slice(0, 2);
   // Each tile opens the Dock page at the control it summarises.
   const toDock = (key, tab = "dock") => () => (reveal ? reveal(tab, key) : navigate(tab));
   return <>
@@ -141,19 +145,7 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
         </div>
     }>{t("overhaul.welcome")}</PageHeader>
 
-    <h2 className="ui-group-title home-subtitle">{t("home.atGlance")}</h2>
     <div className="home-workspace">
-    <div className="quick-grid">
-      <QuickTile glyph="eye" hue="#6b69d6" label={t("dock.behavior")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
-      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("finish.title", "appearance")} />
-      <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme", "appearance")} />
-      <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
-      <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={() => reveal("notch", "beh.hidden")} />
-      <QuickTile glyph="grid" hue="#29766b" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize", "appearance")} />
-    </div>
-
-
-
     <section className="card home-hero" aria-label={t("overhaul.preview")}>
       <DockPreview cfg={cfg} large stage onSelect={counts.apps + counts.widgets + counts.groups > 0 ? onSelect : undefined} />
       <div className="home-hero-bar">
@@ -163,15 +155,28 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
           <button type="button" onClick={() => navigate("widgets")}>{t("tab.widgets")} <strong>{counts.widgets}</strong></button>
           <button type="button" onClick={() => navigate("apps")}>{t("overhaul.groups")} <strong>{counts.groups}</strong></button>
         </div>
-
       </div>
     </section>
+    <h2 className="ui-group-title home-subtitle">{t("home.atGlance")}</h2>
+    <div className="quick-grid">
+      <QuickTile glyph="eye" hue="#6b69d6" label={t("dock.behavior")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
+      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("finish.title", "appearance")} />
+      <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme", "appearance")} />
+      <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
+      <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={() => reveal("notch", "beh.hidden")} />
+      <QuickTile glyph="grid" hue="#29766b" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize", "appearance")} />
+    </div>
 
     </div>
     {cfg.homeTips !== false && <Guide toDock={toDock} counts={counts} navigate={navigate} set={set} />}
     <SetupCard cfg={cfg} set={set} apps={counts.apps} navigate={navigate} />
 
     <DockIdeas cfg={cfg} set={set} />
+
+    {recent.length > 0 && <SettingsSection icon="clock" title={t("activity.title")} className="home-recent">
+      <ActivityList cfg={cfg} set={set} entries={recent} />
+      <button type="button" className="ui-row ui-disclosure" onClick={() => navigate("notices")}><span className="ui-row-text"><span className="ui-row-label">{t("home.allActivity")}</span></span><Icon name="chevron-right" className="ui-chev" /></button>
+    </SettingsSection>}
 
     <UsageCard />
 

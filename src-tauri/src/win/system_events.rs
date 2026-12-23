@@ -305,6 +305,7 @@ unsafe extern "system" fn window_event(
         // A window that asked for attention got it.
         answered(hwnd.0 as isize);
         signal("foreground");
+        crate::foresight::front(Some(hwnd.0 as isize));
     }
     // A tab switch inside the active browser only renames its window.
     if event == EVENT_OBJECT_NAMECHANGE
