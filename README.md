@@ -8,7 +8,7 @@
 <h1 align="center">Booki</h1>
 
 <p align="center"><strong>Your apps, folders and live widgets in one bar, on any edge of any screen.</strong><br/>
-Free, open source, no account. For Windows 10 and 11.</p>
+Free, open source, no account. A Rust engine that stays light. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
@@ -22,12 +22,13 @@ Free, open source, no account. For Windows 10 and 11.</p>
 <p align="center">
   <a href="https://github.com/punkable/booki/releases/latest"><img src="https://img.shields.io/github/v/release/punkable/booki?label=latest&style=flat-square&color=dfaa75" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=flat-square" alt="Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20React-24c8db?style=flat-square" alt="Built with Tauri 2 and React" />
+  <a href="#a-rust-engine-light-by-design"><img src="https://img.shields.io/badge/engine-Rust-b7410e?style=flat-square&logo=rust&logoColor=white" alt="Rust engine" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license" /></a>
 </p>
 
 <p align="center">
   <a href="#what-booki-includes">Features</a> ·
+  <a href="#a-rust-engine-light-by-design">Rust engine</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#everyday-controls">Controls</a> ·
   <a href="#privacy-and-your-data">Privacy</a> ·
@@ -49,7 +50,7 @@ Free, open source, no account. For Windows 10 and 11.</p>
 | **Notch** | While the dock is hidden: the song, a timer, volume, battery, downloads, the microphone or camera in use, files you left on it and AI agents at work. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums and conversions, and actions such as lock, mute or start focusing. |
 | **Profiles** | A dock for work and another for play, switched by hand, by the hour or when you connect a monitor. |
-| **Look** | Taskbar, glass or solid. Light or dark. Booki's tan, the Windows accent or any colour. |
+| **Look** | Taskbar, glass or solid. Light or dark. Themes made of your wallpaper's colours, Booki's own, or any colour on the screen. |
 | **Plugins** | Optional: video and audio downloads, app updates, temperatures and fans, USB headset battery and RGB lighting. Sends files with Blip and dictates with Hex if you have them. Nothing is installed until you ask. |
 
 Booki speaks English, Spanish, Portuguese, French and German.
@@ -62,6 +63,16 @@ Booki speaks English, Spanish, Portuguese, French and German.
 - Apps you uninstall leave the dock, with an undo, and apps that an update moved are found again.
 
 None of it leaves your computer. Suggestions and the notch each have a switch in Settings, and their history can be cleared there.
+
+## A Rust engine, light by design
+
+<p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A Rust engine, light by design: what Rust follows all day, the dock it paints, and what it weighs" /></p>
+
+- **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
+- **The interface only paints.** It keeps a single clock, stops it when the dock is hidden, and gives back the memory it does not need.
+- **Small to install.** One installer under 4 MB, for you only, with nothing else to add.
+
+WEIGHT_LINE
 
 ## See it move
 
@@ -247,7 +258,7 @@ Questions or bugs: **[punkable@protonmail.com](mailto:punkable@protonmail.com)**
 
 ## Development
 
-Booki uses Tauri 2, Rust/Win32, a vanilla JavaScript dock and React settings, built with Vite. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
+Booki's engine is Rust, on Tauri 2 and Win32 (`src-tauri/`). The dock (plain JavaScript) and Settings (React) are drawn by WebView2, and are on their way to Rust too: [tools/native-dock](tools/native-dock) draws the bar with Direct2D and Windows' compositor, with no browser. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
 
 ```bash
 npm ci

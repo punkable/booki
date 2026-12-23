@@ -54,10 +54,11 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, GetWindowRect, IsWindow,
-    IsWindowVisible, RegisterClassW, SetWindowPos, ShowWindow, GW_HWNDPREV, HTTRANSPARENT,
-    MA_NOACTIVATE, SWP_ASYNCWINDOWPOS, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SW_HIDE, WM_MOUSEACTIVATE, WM_NCHITTEST, WNDCLASSW, WS_EX_NOACTIVATE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindow, GetWindowDisplayAffinity,
+    GetWindowRect, IsWindow, IsWindowVisible, RegisterClassW, SetWindowDisplayAffinity,
+    SetWindowPos, ShowWindow, GW_HWNDPREV, HTTRANSPARENT, MA_NOACTIVATE, SWP_ASYNCWINDOWPOS,
+    SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE,
+    WINDOW_DISPLAY_AFFINITY, WM_MOUSEACTIVATE, WM_NCHITTEST, WNDCLASSW, WS_EX_NOACTIVATE,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
@@ -73,6 +74,8 @@ struct Piece {
     system: Option<(bool, bool)>,
     /// Drawn by the composition backdrop (Windows 11) rather than blur-behind.
     composed: bool,
+    /// Whether screen captures see it, as its owner says (a display affinity).
+    affinity: u32,
 }
 
 /// Everything under one webview window (keyed by its label).
@@ -347,6 +350,7 @@ fn new_piece(system: bool) -> Option<Piece> {
                     blurred: false,
                     system: None,
                     composed: true,
+                    affinity: 0,
                 });
             }
             unsafe {
@@ -362,6 +366,7 @@ fn new_piece(system: bool) -> Option<Piece> {
         blurred: false,
         system: None,
         composed: false,
+        affinity: 0,
     })
 }
 
@@ -414,6 +419,8 @@ pub fn apply(
         };
         surface.pieces.push(piece);
     }
+    // Before it is shown for the first time.
+    set_affinity(like_owner(surface));
     let px = |v: f64| (v * dpr).round() as i32;
     for (piece, &(x, y, w, h, tl, tr, br, bl)) in surface.pieces.iter_mut().zip(shapes) {
         let hwnd = HWND(piece.hwnd as *mut c_void);
@@ -499,6 +506,40 @@ pub fn apply(
     surface.owner_at = Some((origin.left, origin.top));
     surface.pieces.iter_mut().skip(shapes.len()).for_each(hide);
     true
+}
+
+/// A window kept out of screen captures takes its material with it. On its own,
+/// the blur was captured as an empty box where the dock is.
+fn like_owner(surface: &mut Surface) -> Vec<(isize, u32)> {
+    let mut affinity = 0;
+    let owner = HWND(surface.owner as *mut c_void);
+    if unsafe { GetWindowDisplayAffinity(owner, &mut affinity) }.is_err() {
+        return Vec::new();
+    }
+    let mut changes = Vec::new();
+    for piece in &mut surface.pieces {
+        if piece.affinity != affinity {
+            piece.affinity = affinity;
+            changes.push((piece.hwnd, affinity));
+        }
+    }
+    changes
+}
+
+fn set_affinity(changes: Vec<(isize, u32)>) {
+    for (hwnd, affinity) in changes {
+        let window = HWND(hwnd as *mut c_void);
+        let _ = unsafe { SetWindowDisplayAffinity(window, WINDOW_DISPLAY_AFFINITY(affinity)) };
+    }
+}
+
+/// The owners were just shown to captures, or hidden from them.
+pub fn follow_capture() {
+    let changes = {
+        let mut map = surfaces().lock().unwrap_or_else(|e| e.into_inner());
+        map.values_mut().flat_map(like_owner).collect()
+    };
+    set_affinity(changes);
 }
 
 /// Hide any material whose owner is no longer visible, and keep the rest

@@ -1,6 +1,6 @@
 /* Verify localization health:
      1. every language defines the same keys,
-     2. every literal t("…") call names a key that exists, and
+     2. every key the code names exists, in a t("…") call or in a table, and
      3. every key is used somewhere, so deleted features take their texts along.
 
    All fatal. A typo in (2) ships a raw key like "be.reveal"; a gap in (1)
@@ -47,6 +47,7 @@ function walk(dir, out = []) {
 }
 
 const refKeys = new Set(Object.keys(dicts[REFERENCE]));
+const families = new Set([...allKeys].map((key) => key.split(".")[0]));
 const unknown = [];
 for (const file of walk(path.join(ROOT, "src"))) {
   if (file.includes(`${path.sep}locales${path.sep}`)) continue;
@@ -60,6 +61,11 @@ for (const file of walk(path.join(ROOT, "src"))) {
       if (!refKeys.has(key) && !allKeys.has(key)) {
         unknown.push(`${path.relative(ROOT, file)}:${i + 1}  t("${key}")`);
       }
+    }
+    // A table of keys to translate later ({ theme: "ap.theme" }): a text that
+    // reads like a key, of a family that exists, and is not a file.
+    for (const [, key] of line.matchAll(/["']([a-z][A-Za-z]*(?:\.[a-z][A-Za-z0-9]*)+)["']/g)) {
+      if (families.has(key.split(".")[0]) && !allKeys.has(key) && !/\.(?:js|jsx|json|css|svg|html|exe)$/.test(key) && !line.includes(`t("${key}")`)) unknown.push(`${path.relative(ROOT, file)}:${i + 1}  "${key}"`);
     }
   });
 }

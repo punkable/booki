@@ -59,7 +59,7 @@ test("the dock changes only when it is accepted, and can be undone", async () =>
   await page.evaluate((next) => { window.__answer = () => Promise.resolve({ say: "Mail goes last.", pinned: next, settings: { theme: "dark" } }); }, [pins[1], pins[2], pins[0], app("n", "Music")]);
   await page.getByRole("button", { name: "Tidy my dock", exact: true }).click();
   await page.getByText("Mail goes last.").waitFor();
-  assert.deepEqual(await page.locator(".assist-changes li").allTextContents(), ["Add: Music", "Change the order", "Theme: Dark"]);
+  assert.deepEqual(await page.locator(".assist-changes li").allTextContents(), ["Add: Music", "Change the order", "Light or dark: Dark"]);
   assert.equal((await config(page)).pinned.length, 3);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light", "a preview is only a preview");
   // Leaving the page does not lose it.

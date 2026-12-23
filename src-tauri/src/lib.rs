@@ -167,6 +167,7 @@ fn apply_capture_policy(app: &AppHandle, visible: bool) {
                 }
             }
         }
+        win::material::follow_capture();
     }
     #[cfg(not(windows))]
     {

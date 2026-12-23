@@ -67,20 +67,25 @@ Start-Sleep -Seconds $Settle
 if ($running.HasExited) { throw "$Name closed by itself: exit code $($running.ExitCode)" }
 $family = @(Get-Family $running.Id)
 $before = Get-Cpu $family
+$ownBefore = (Get-Process -Id $running.Id).TotalProcessorTime.TotalMilliseconds
 $watch = [Diagnostics.Stopwatch]::StartNew()
 $samples = foreach ($n in 1..$Seconds) {
   Start-Sleep -Seconds 1
   $rows = Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $family.ProcessId -contains $_.IDProcess }
-  ($rows | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB
+  [pscustomobject]@{ all = ($rows | Measure-Object WorkingSetPrivate -Sum).Sum / 1MB; own = ($rows | Where-Object IDProcess -eq $running.Id).WorkingSetPrivate / 1MB }
 }
 $cpu = (Get-Cpu $family) - $before
+$ownCpu = (Get-Process -Id $running.Id).TotalProcessorTime.TotalMilliseconds - $ownBefore
 Save-Picture $Name
 [pscustomobject]@{
   name = $Name
-  privateWorkingSetMB = [Math]::Round(($samples | Measure-Object -Average).Average, 1)
+  privateWorkingSetMB = [Math]::Round(($samples | Measure-Object all -Average).Average, 1)
+  # The program alone, without the browser it starts.
+  ownMB = [Math]::Round(($samples | Measure-Object own -Average).Average, 1)
   processes = $family.Count
   names = ($family | Group-Object Name | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
   cpuMsPerSecond = [Math]::Round($cpu / $watch.Elapsed.TotalSeconds, 2)
+  ownCpuMsPerSecond = [Math]::Round($ownCpu / $watch.Elapsed.TotalSeconds, 2)
   programKB = [Math]::Round((Get-Item $Program).Length / 1KB)
 } | ConvertTo-Json | Tee-Object -FilePath (Join-Path $Out "$Name.json")
 $family | Sort-Object ProcessId -Descending | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

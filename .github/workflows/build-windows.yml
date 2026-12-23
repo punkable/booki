@@ -142,11 +142,12 @@ jobs:
             @{ id = 'line'; kind = 'separator' },
             @{ id = 'clock'; kind = 'widget'; widget = 'clock' },
             @{ id = 'system'; kind = 'widget'; widget = 'system' })
-          foreach ($mode in 'off', 'edge') {
+          # As shipped, captures leave Booki out: the first picture must not
+          # show any of it. The others are to be looked at.
+          foreach ($look in @{ name = 'page-private'; mode = 'off'; seen = $false; settle = 25 }, @{ name = 'page-out'; mode = 'off'; seen = $true; settle = 60 }, @{ name = 'page-tucked'; mode = 'edge'; seen = $true; settle = 60 }) {
             Get-ChildItem $data -File | Remove-Item -Force
-            @{ pinned = $pins; theme = 'dark'; autoHideMode = $mode; onboarded = $true; seenVersion = '1.5.0'; language = 'en' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
-            $name = if ($mode -eq 'off') { 'page-out' } else { 'page-tucked' }
-            ./tools/native-dock/measure.ps1 -Program $program.FullName -Name $name -Settle 60
+            @{ pinned = $pins; theme = 'dark'; autoHideMode = $look.mode; captureVisible = $look.seen; onboarded = $true; seenVersion = (Get-Content package.json | ConvertFrom-Json).version; language = 'en' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+            ./tools/native-dock/measure.ps1 -Program $program.FullName -Name $look.name -Settle $look.settle
             Start-Sleep -Seconds 3
           }
       - uses: actions/upload-artifact@v7
