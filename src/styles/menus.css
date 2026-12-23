@@ -3,7 +3,8 @@
  * Compact rows; the hovered row takes a quiet fill and keeps its own ink,
  * the way Windows 11 menus answer the pointer. Keyboard focus adds the
  * system focus ring on top. Sections are separated by thin rules, not
- * titled. The panel shares the bar's material.
+ * titled. The fill and the blur are those of everything that floats above a
+ * panel (surfaces.css).
  */
 
 .menu {
@@ -17,9 +18,6 @@
   font-family: var(--font);
   font-size: 0.875rem;
   color: var(--ink);
-  background: var(--panel-fill);
-  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-sat));
-  backdrop-filter: blur(var(--panel-blur)) saturate(var(--panel-sat));
   /* SurfaceStrokeColorFlyout + OverlayCornerRadius + the flyout shadow. */
   border: 1px solid var(--stroke-flyout);
   border-radius: var(--r-overlay);
@@ -28,7 +26,6 @@
   scrollbar-width: thin;
   transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
-body:not(.surface-glass) .menu { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Title of what was clicked, and what kind of thing it is. */
 .menu-head {
@@ -57,7 +54,8 @@ body:not(.surface-glass) .menu { -webkit-backdrop-filter: none; backdrop-filter:
   gap: 12px;
   min-height: 32px;
   padding: 0 11px;
-  font: 400 0.875rem / 1 var(--font);
+  /* Room below the line for the tails of g and p, which an ellipsis clips. */
+  font: 400 0.875rem / 1.43 var(--font);
   color: var(--ink);
   text-align: left;
   background: transparent;

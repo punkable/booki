@@ -8,7 +8,7 @@ import { dockEl, closestSel, stackEl } from "./dom.js";
 import { reframe } from "./frame.js";
 import { render } from "./render.js";
 import { persist } from "./config-sync.js";
-import { openStack } from "./stack.js";
+import { openStack, refreshOpenStack } from "./stack.js";
 import { closeStack } from "./flyout.js";
 import { t } from "../i18n.js";
 import { scheduleHitReport } from "./hit-regions.js";
@@ -31,14 +31,9 @@ export async function takeOutChild(group, childId) {
   const { pinned, reopenId } = takeOutOfGroup(S.cfg.pinned, group.id, childId);
   S.cfg.pinned = pinned;
   if (!(await persist())) return;
-  closeStack();
   await render();
   reframe();
-  if (reopenId) {
-    const tileEl = dockEl.querySelector(`.tile[data-id="${reopenId}"]`);
-    const it = S.cfg.pinned.find((p) => p.id === reopenId);
-    if (tileEl && it) openStack(tileEl, it);
-  }
+  await refreshOpenStack(S.cfg.pinned.find((pin) => pin.id === reopenId));
 }
 
 /** Reorder a child inside its group and reopen the flyout. */
@@ -57,17 +52,8 @@ async function reorderGroupChild(group, childId, beforeId) {
   S.pinnedReveal = true;
   try {
     if (!(await persist())) return;
-    const scroll = stackEl.querySelector(".stack-grid")?.scrollTop || 0;
-    closeStack();
     await render();
-    reframe();
-    const el = dockEl.querySelector(`.tile[data-id="${group.id}"]`);
-    const it = S.cfg.pinned.find((p) => p.id === group.id);
-    if (el && it) {
-      await openStack(el, it);
-      const grid = stackEl.querySelector(".stack-grid");
-      if (grid) grid.scrollTop = scroll;
-    }
+    await refreshOpenStack(S.cfg.pinned[gi]);
   } finally {
     S.pinnedReveal = false;
   }
@@ -319,10 +305,9 @@ export async function addToFolderFromDock(group, preferKind = "app") {
     { id: uid(), name: baseName(path), path, args: [], kind },
   ];
   if (!(await persist())) return;
-  closeStack();
   await render();
   reframe();
   const el = dockEl.querySelector(`.tile[data-id="${group.id}"]`);
-  const it = S.cfg.pinned.find((p) => p.id === group.id);
-  if (el && it) openStack(el, it);
+  if (S.stackOpen && S.stackItemId === group.id) await refreshOpenStack(S.cfg.pinned[gi]);
+  else if (el) await openStack(el, S.cfg.pinned[gi]);
 }

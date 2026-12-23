@@ -136,8 +136,9 @@ export function setSystem(el, stats, labels) {
       continue;
     }
     const value = Math.round(Math.min(100, Math.max(0, Number(values[metric]) || 0)));
-    tweenNumber(cell.querySelector(".w-ring-num"), value, (n) => `${n}`);
-    cell.querySelector(".w-ring-fill").style.strokeDashoffset = `${(RING_C * (1 - value / 100)).toFixed(2)}`;
+    const number = cell.querySelector(".w-ring-num");
+    fillRing(cell.querySelector(".w-ring-fill"), value / 100, number.dataset.v === undefined);
+    tweenNumber(number, value, (n) => `${n}`);
     titles.push(`${labels[metric]} ${value}%`);
   }
   const summary = titles.join(" · ");
@@ -146,6 +147,16 @@ export function setSystem(el, stats, labels) {
 }
 
 // ── painting ──────────────────────────────────────────────────────────────
+
+/** Fill a ring to `share` (0–1). A card that was just built shows its value at
+ *  once; only a value that changes is seen moving. */
+function fillRing(ring, share, first) {
+  const offset = (RING_C * (1 - share)).toFixed(2);
+  if (!first) { ring.style.strokeDashoffset = offset; return; }
+  ring.style.transition = "none";
+  ring.style.strokeDashoffset = offset;
+  requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.transition = ""; }));
+}
 
 /* Animate an integer from its previous value to the next over ~320ms
    (easeOut), so CPU/RAM/volume tick up smoothly instead of snapping. Cheap:
@@ -179,8 +190,9 @@ export function setMetric(el, label, val, title, unit = "") {
   const ring = el.querySelector(".w-ring-fill");
   if (ring) {
     // Ring widget: the number lives INSIDE the ring, not the label row.
-    tweenNumber(el.querySelector(".w-ring-num"), val, (n) => `${n}${unit}`);
-    ring.style.strokeDashoffset = `${(RING_C * (1 - pct / 100)).toFixed(2)}`;
+    const number = el.querySelector(".w-ring-num");
+    fillRing(ring, pct / 100, number.dataset.v === undefined);
+    tweenNumber(number, val, (n) => `${n}${unit}`);
   } else {
     tweenNumber(el.querySelector(".w-value"), val, (n) => `${n}%`);
     const bar = el.querySelector(".w-bar");

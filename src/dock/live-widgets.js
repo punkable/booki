@@ -1,10 +1,10 @@
 /* When the live cards are painted and asked for, while the dock is visible.
    Most readings are announced by Rust (live-state.js); each card's painting is
    in cards/. */
-import { batteryState, bluetoothState, clipboardState, mediaState, statsState, volumeState, wifiState } from "../live-state.js";
+import { batteryState, bluetoothState, clipboardState, devicesState, mediaState, statsState, volumeState, wifiState } from "../live-state.js";
 import { STAT_WIDGETS } from "../widgets-meta.js";
 import { pollAi } from "./cards/ai.js";
-import { paintBattery, pollDevices } from "./cards/devices.js";
+import { paintBattery, showDevices } from "./cards/devices.js";
 import { paintMedia, paintVolume } from "./cards/media.js";
 import { anyPinnedWidget, widgetPresent } from "./cards/registry.js";
 import { stopRotation, syncRotation } from "./cards/rotation.js";
@@ -92,7 +92,7 @@ function paintPolls(k) {
   if (k.volume) follow(volumeState, paintVolume);
   if (k.battery) follow(batteryState, paintBattery);
   if (k.clipboard) follow(clipboardState, paintClipboard);
-  if (k.devices) pollDevices();
+  if (k.devices) follow(devicesState, showDevices);
   if (k.ai) pollAi();
   if (!k.devices && !k.ai) syncRotation();
   if (k.collector) paintDownloads();
@@ -120,17 +120,15 @@ export function startPolls() {
   deps.startRunningPoll(); // running-app indicators + trash badge (independent of widgets)
   const k = pollKinds();
   // Rust reads these only while they are on the screen.
-  showsOnBar.want([k.stats && "stats", k.wifi && "wifi", k.bluetooth && "bluetooth"]);
+  showsOnBar.want([k.stats && "stats", k.wifi && "wifi", k.bluetooth && "bluetooth", k.devices && "devices"]);
   pollKey = JSON.stringify(k);
   pollsActive = true;
   paintPolls(k);
-  // Only what nobody announces is asked for: the clock, and three slow ones.
+  // Only what nobody announces is asked for: the clock, and two slow ones.
   // With none of them on the screen there is no timer at all.
-  if (!k.clock && !k.local && !k.devices && !k.ai && !k.updates) return;
+  if (!k.clock && !k.local && !k.ai && !k.updates) return;
   const slow = pollSlowdown();
   const every = {
-    // Device batteries change slowly and the query walks Windows' device list.
-    devices: [k.devices, 15000 * slow, pollDevices],
     ai: [k.ai, 300000 * slow, pollAi],
     // Updates reuse their reading until it is six hours old.
     updates: [k.updates, 600000, pollUpdates],
@@ -145,7 +143,7 @@ export function startPolls() {
     for (const [name, [wanted, interval, poll]] of Object.entries(every)) {
       if (wanted && now >= pollDue[name]) { pollDue[name] = now + interval; poll(); }
     }
-  }, k.clock ? 1000 : k.devices || k.ai ? 15000 : 60000);
+  }, k.clock ? 1000 : 60000);
 }
 
 /** After updating apps from the panel, read the list again. */

@@ -76,13 +76,12 @@ test("the header opens a compact staged group editor and retains live widgets on
 test("an unavailable device stops displaying its old charge on the next reading", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", {
     cfg: makeConfig({ pinned: [{ id: "keys", kind: "widget", widget: "devices", style: { device: "MX Keys Mini", deviceKind: "keyboard" } }] }),
-    initScript: `window.__connected = true; const old = window.__TAURI__.core.invoke;
-      window.__TAURI__.core.invoke = (c, a) => c === "device_batteries" ? Promise.resolve(window.__connected ? [{ name: "MX Keys Mini", kind: "keyboard", level: 15, charging: true }] : []) : old(c, a);`,
+    initScript: `const old = window.__TAURI__.core.invoke;
+      window.__TAURI__.core.invoke = (c, a) => c === "device_batteries" ? Promise.resolve([{ name: "MX Keys Mini", kind: "keyboard", level: 15, charging: true }]) : old(c, a);`,
   });
   await page.locator('[data-id="keys"] .w-ring-num', { hasText: "15" }).waitFor();
-  await page.evaluate(() => { window.__connected = false; });
-  await page.clock.install();
-  await page.clock.fastForward(16000);
+  // Rust says so once the device is gone, not while it sleeps (device_battery.rs).
+  await event(page, "booki://devices-changed", []);
   await page.locator('[data-id="keys"] .w-ring-num', { hasText: "?" }).waitFor();
   assert.match(await page.locator('[data-id="keys"]').getAttribute("aria-label"), /Disconnected/);
   assert.equal(await page.locator('[data-id="keys"].charging').count(), 0);

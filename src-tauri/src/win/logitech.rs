@@ -2,8 +2,11 @@
 //! (or connected directly), through Logitech's documented HID++ 2.0
 //! protocol. Logi Options+ can keep running: requests carry Booki's own
 //! software id and only answers with that id are read.
-use super::devices::DeviceBattery;
+use crate::device_battery::{DeviceBattery, Look};
 use hidapi::{HidApi, HidDevice};
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 const LOGITECH: u16 = 0x046d;
 /// The vendor collection that carries HID++ long reports: 0xff00/0x0002 on
@@ -33,56 +36,166 @@ const UNIFIED_BATTERY: u16 = 0x1004;
 const RECEIVER_SLOTS: std::ops::RangeInclusive<u8> = 1..=6;
 const DIRECT: u8 = 0xff;
 
-pub fn batteries() -> Vec<DeviceBattery> {
+/// Why a request brought no answer.
+#[derive(Debug, PartialEq, Clone, Copy)]
+enum Silence {
+    /// No device is paired in that slot of the receiver.
+    Empty,
+    /// The device answered that it cannot do that.
+    Refused,
+    /// Nothing came back: the device is asleep, off or out of reach.
+    Asleep,
+}
+
+/// What a device said about itself. Asking again every time would mean ten
+/// requests per look, each one waking a mouse up, to hear the same.
+#[derive(Clone)]
+struct Identity {
+    name: String,
+    kind: &'static str,
+    unified: Option<u8>,
+    /// The unified feature measures a percentage. Some devices only have four
+    /// steps there (critical, low, good, full).
+    percent: bool,
+    legacy: Option<u8>,
+    /// The last percentage that made sense, of this device and no other.
+    level: Option<u8>,
+    asked: Instant,
+}
+
+/// Another device can be paired in the same slot: ask who it is now and then.
+const IDENTITY: Duration = Duration::from_secs(600);
+static IDENTITIES: Mutex<Option<HashMap<(String, u8), Identity>>> = Mutex::new(None);
+
+pub fn batteries(look: &mut Look) {
     let Ok(api) = HidApi::new() else {
-        return Vec::new();
+        look.silent.push("logitech");
+        return;
     };
-    let mut out = Vec::new();
+    let mut identities = IDENTITIES.lock().unwrap_or_else(|e| e.into_inner());
+    let identities = identities.get_or_insert_with(HashMap::new);
     for info in api.device_list() {
         if info.vendor_id() != LOGITECH || !is_hidpp_collection(info.usage_page(), info.usage()) {
             continue;
         }
-        let Ok(device) = info.open_device(&api) else {
-            continue;
-        };
+        let path = info.path().to_string_lossy().into_owned();
         let receiver = info
             .product_string()
             .is_some_and(|p| p.to_ascii_lowercase().contains("receiver"));
-        let slots: Vec<u8> = if receiver {
-            RECEIVER_SLOTS.collect()
+        let slots = if receiver {
+            RECEIVER_SLOTS
         } else {
-            vec![DIRECT]
+            DIRECT..=DIRECT
         };
+        let device = info.open_device(&api).ok();
         for slot in slots {
-            if let Some(battery) = read_device(&device, slot) {
-                out.push(battery);
+            let key = (path.clone(), slot);
+            let known = identities.get(&key).cloned();
+            let answer = match &device {
+                Some(device) => read_device(device, slot, known.clone()),
+                // Another program holds it for a moment.
+                None => Err(Silence::Asleep),
+            };
+            match (answer, known) {
+                (Ok((identity, battery)), _) => {
+                    match battery {
+                        Some(battery) => look.found.push(battery),
+                        None => look.asleep.push(identity.name.clone()),
+                    }
+                    identities.insert(key, identity);
+                }
+                (Err(Silence::Asleep), Some(known)) => look.asleep.push(known.name),
+                (Err(Silence::Asleep), None) => {}
+                (Err(Silence::Empty | Silence::Refused), _) => {
+                    identities.remove(&key);
+                }
             }
         }
     }
-    out
 }
 
-fn read_device(device: &HidDevice, slot: u8) -> Option<DeviceBattery> {
-    let unified = unified_battery(device, slot);
-    let (level, mut charging) = match unified {
-        Some(pair) => pair,
-        None => battery_status(device, slot)?,
+type Answer = (Identity, Option<DeviceBattery>);
+
+fn read_device(device: &HidDevice, slot: u8, known: Option<Identity>) -> Result<Answer, Silence> {
+    let mut identity = match known {
+        Some(known) if known.asked.elapsed() < IDENTITY => known,
+        known => match (identify(device, slot), known) {
+            (Ok(new), Some(old)) if new.name == old.name => Identity {
+                level: old.level,
+                ..new
+            },
+            (Ok(identity), _) => identity,
+            (Err(Silence::Asleep), Some(known)) => known,
+            (Err(silence), _) => return Err(silence),
+        },
+    };
+    let unified = match identity.unified {
+        Some(index) => Some(unified_battery(device, slot, index)?),
+        None => None,
     };
     // MX Keys Mini often reports a percent on 0x1004 with charging status 0
     // while it is on the charger. The legacy feature still says so.
-    if unified.is_some() && !charging {
-        if let Some((_, legacy)) = battery_status(device, slot) {
-            charging = legacy;
+    let legacy = match identity.legacy {
+        Some(index) if !unified.is_some_and(|u| u.charging) => battery_status(device, slot, index)?,
+        _ => None,
+    };
+    // One measure per device. The legacy feature counts in steps (90, 50, 20…)
+    // and jumping between it and the percentage is what made a level dance.
+    let level = match unified {
+        Some(unified) if identity.percent => {
+            if unified.sensible() {
+                identity.level = Some(unified.percent);
+            }
+            identity.level
         }
-    }
-    let name = device_name(device, slot).unwrap_or_else(|| "Logitech".to_string());
-    let kind = device_type(device, slot).unwrap_or_else(|| super::devices::kind_from_name(&name));
-    Some(DeviceBattery {
-        name,
+        Some(unified) => legacy.map(|(level, _)| level).or(unified.step()),
+        None => legacy.map(|(level, _)| level),
+    };
+    let charging =
+        unified.is_some_and(|u| u.charging) || legacy.is_some_and(|(_, charging)| charging);
+    let battery = level.map(|level| DeviceBattery {
+        name: identity.name.clone(),
         level,
         source: "logitech",
-        kind,
+        kind: identity.kind,
         charging,
+        settled: true,
+    });
+    Ok((identity, battery))
+}
+
+/// Who is in this slot and where its battery features live.
+fn identify(device: &HidDevice, slot: u8) -> Result<Identity, Silence> {
+    let unified = feature_index(device, slot, UNIFIED_BATTERY)?;
+    let percent = match unified {
+        // get_capabilities: the steps it knows, then flags (2: a percentage).
+        Some(index) => match request(device, slot, index, 0, &[]) {
+            Ok(reply) => reply[5] & 2 != 0,
+            Err(Silence::Refused) => true,
+            Err(silence) => return Err(silence),
+        },
+        None => false,
+    };
+    let legacy = feature_index(device, slot, BATTERY_STATUS)?;
+    let about = feature_index(device, slot, DEVICE_NAME)?;
+    let name = match about {
+        Some(index) => device_name(device, slot, index)?,
+        None => None,
+    }
+    .unwrap_or_else(|| "Logitech".to_string());
+    let kind = match about {
+        Some(index) => device_type(device, slot, index)?,
+        None => None,
+    }
+    .unwrap_or_else(|| super::devices::kind_from_name(&name));
+    Ok(Identity {
+        name,
+        kind,
+        unified,
+        percent,
+        legacy,
+        level: None,
+        asked: Instant::now(),
     })
 }
 
@@ -98,30 +211,42 @@ pub fn unified_charging(params: &[u8]) -> bool {
     matches!(status, 1..=3) || external != 0
 }
 
-fn unified_battery(device: &HidDevice, slot: u8) -> Option<(u8, bool)> {
-    let index = feature_index(device, slot, UNIFIED_BATTERY)?;
+fn unified_battery(device: &HidDevice, slot: u8, index: u8) -> Result<Unified, Silence> {
     let reply = request(device, slot, index, 1, &[])?;
-    let level = reply[4];
-    let charging = unified_charging(&reply[4..]);
-    log_status_change(slot, &reply[4..8]);
-    if !(1..=100).contains(&level) {
-        return None;
+    Ok(Unified {
+        percent: reply[4],
+        steps: reply[5],
+        charging: unified_charging(&reply[4..]),
+    })
+}
+
+/// What feature 0x1004 answered.
+#[derive(Clone, Copy)]
+struct Unified {
+    percent: u8,
+    /// 1 critical, 2 low, 4 good, 8 full.
+    steps: u8,
+    charging: bool,
+}
+
+impl Unified {
+    /// The percent has been seen to drop to 15 right after unplugging while
+    /// the steps (and Logi Options+) still said the battery was good. When the
+    /// two disagree, the percent is not believed.
+    fn sensible(self) -> bool {
+        (1..=100).contains(&self.percent) && level_agrees(self.percent, self.steps)
     }
-    // The percent has been seen to drop to 15 right after unplugging while
-    // the level flags (and Logi Options+) still said the battery was good.
-    // When the two disagree, the percent is not shown: the caller falls back
-    // to the last agreeing reading or to the legacy battery feature.
-    if !level_agrees(level, reply[5]) {
-        log::info!(
-            "logitech slot {slot} percent {level} disagrees with level flags {:#04x}",
-            reply[5]
-        );
-        return last_agreeing(slot)
-            .map(|l| (l, charging))
-            .or_else(|| battery_status(device, slot).map(|(l, legacy)| (l, charging || legacy)));
+
+    /// The middle of the step a device is in, when that is all it knows.
+    fn step(self) -> Option<u8> {
+        match self.steps & 0x0f {
+            0 => None,
+            s if s & 8 != 0 => Some(90),
+            s if s & 4 != 0 => Some(55),
+            s if s & 2 != 0 => Some(20),
+            _ => Some(5),
+        }
     }
-    remember_agreeing(slot, level);
-    Some((level, charging))
 }
 
 /// Does a 0x1004 percent fit its level flags (1 critical, 2 low, 4 good,
@@ -136,54 +261,21 @@ pub fn level_agrees(percent: u8, flags: u8) -> bool {
     true
 }
 
-static AGREEING: std::sync::Mutex<Vec<(u8, u8)>> = std::sync::Mutex::new(Vec::new());
-
-fn remember_agreeing(slot: u8, level: u8) {
-    if let Ok(mut seen) = AGREEING.lock() {
-        seen.retain(|(s, _)| *s != slot);
-        seen.push((slot, level));
-    }
-}
-
-fn last_agreeing(slot: u8) -> Option<u8> {
-    AGREEING
-        .lock()
-        .ok()?
-        .iter()
-        .find(|(s, _)| *s == slot)
-        .map(|(_, l)| *l)
-}
-
-/// Write the raw 0x1004 status to Booki's log when it changes, so a device
-/// whose charging is not recognised can be diagnosed from a log file.
-fn log_status_change(slot: u8, params: &[u8]) {
-    static LAST: std::sync::Mutex<Vec<(u8, Vec<u8>)>> = std::sync::Mutex::new(Vec::new());
-    let Ok(mut last) = LAST.lock() else { return };
-    if last.iter().any(|(s, p)| *s == slot && p == params) {
-        return;
-    }
-    last.retain(|(s, _)| *s != slot);
-    last.push((slot, params.to_vec()));
-    log::info!("logitech slot {slot} unified battery status {params:02x?}");
-}
-
 /// Feature 0x1000, GetBatteryLevelStatus: level in percent, the next level,
 /// then the status (1 recharging, 2 almost full, 3 full, 4 slow recharge;
 /// 0 discharging, above 4 an error).
-fn battery_status(device: &HidDevice, slot: u8) -> Option<(u8, bool)> {
-    let index = feature_index(device, slot, BATTERY_STATUS)?;
+fn battery_status(device: &HidDevice, slot: u8, index: u8) -> Result<Option<(u8, bool)>, Silence> {
     let reply = request(device, slot, index, 0, &[])?;
     let level = reply[4];
-    let charging = matches!(reply.get(6), Some(1..=4));
-    (1..=100).contains(&level).then_some((level, charging))
+    let charging = matches!(reply[6], 1..=4);
+    Ok((1..=100).contains(&level).then_some((level, charging)))
 }
 
 /// Feature 0x0005: the marketing name, 16 characters per request.
-fn device_name(device: &HidDevice, slot: u8) -> Option<String> {
-    let index = feature_index(device, slot, DEVICE_NAME)?;
-    let length = request(device, slot, index, 0, &[])?[4] as usize;
+fn device_name(device: &HidDevice, slot: u8, index: u8) -> Result<Option<String>, Silence> {
+    let length = (request(device, slot, index, 0, &[])?[4] as usize).min(64);
     let mut bytes = Vec::with_capacity(length);
-    while bytes.len() < length.min(64) {
+    while bytes.len() < length {
         let reply = request(device, slot, index, 1, &[bytes.len() as u8])?;
         let take = (length - bytes.len()).min(16);
         bytes.extend_from_slice(&reply[4..4 + take]);
@@ -192,49 +284,52 @@ fn device_name(device: &HidDevice, slot: u8) -> Option<String> {
         .trim_matches('\0')
         .trim()
         .to_string();
-    (!name.is_empty()).then_some(name)
+    Ok((!name.is_empty()).then_some(name))
 }
 
 /// DeviceTypeAndName, getDeviceType: 0 keyboard, 2 numpad, 3 mouse,
 /// 4 trackpad, 5 trackball, 8 headset.
-fn device_type(device: &HidDevice, slot: u8) -> Option<&'static str> {
-    let index = feature_index(device, slot, DEVICE_NAME)?;
-    match request(device, slot, index, 2, &[])?[4] {
+fn device_type(device: &HidDevice, slot: u8, index: u8) -> Result<Option<&'static str>, Silence> {
+    Ok(match request(device, slot, index, 2, &[])?[4] {
         0 | 2 => Some("keyboard"),
         3..=5 => Some("mouse"),
         8 => Some("headset"),
         _ => None,
+    })
+}
+
+/// Root feature, getFeature: where a feature lives on this device, or None
+/// when it has none.
+fn feature_index(device: &HidDevice, slot: u8, feature: u16) -> Result<Option<u8>, Silence> {
+    let [hi, lo] = feature.to_be_bytes();
+    match request(device, slot, ROOT, 0, &[hi, lo]) {
+        Ok(reply) => Ok((reply[4] != 0).then_some(reply[4])),
+        Err(Silence::Refused) => Ok(None),
+        Err(silence) => Err(silence),
     }
 }
 
-/// Root feature, getFeature: where a feature lives on this device (None
-/// when it has none, or the slot is empty or asleep).
-fn feature_index(device: &HidDevice, slot: u8, feature: u16) -> Option<u8> {
-    let [hi, lo] = feature.to_be_bytes();
-    let reply = request(device, slot, ROOT, 0, &[hi, lo])?;
-    (reply[4] != 0).then_some(reply[4])
-}
-
-/// One HID++ 2.0 request; the 20-byte answer, or None on an error or when
-/// nothing answers in time.
+/// One HID++ 2.0 request: the 20-byte answer, or why there is none.
 fn request(
     device: &HidDevice,
     slot: u8,
     feature: u8,
     function: u8,
     params: &[u8],
-) -> Option<[u8; 20]> {
+) -> Result<[u8; 20], Silence> {
     let mut message = [0u8; 20];
     message[0] = LONG;
     message[1] = slot;
     message[2] = feature;
     message[3] = (function << 4) | SW;
     message[4..4 + params.len()].copy_from_slice(params);
-    device.write(&message).ok()?;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(400);
+    device.write(&message).map_err(|_| Silence::Asleep)?;
+    let deadline = Instant::now() + Duration::from_millis(400);
     let mut buffer = [0u8; 64];
-    while std::time::Instant::now() < deadline {
-        let read = device.read_timeout(&mut buffer, 100).ok()?;
+    while Instant::now() < deadline {
+        let read = device
+            .read_timeout(&mut buffer, 100)
+            .map_err(|_| Silence::Asleep)?;
         if read < 7 || buffer[1] != slot {
             continue;
         }
@@ -242,19 +337,19 @@ fn request(
             Reply::Answer => {
                 let mut reply = [0u8; 20];
                 reply.copy_from_slice(&buffer[..20]);
-                return Some(reply);
+                return Ok(reply);
             }
-            Reply::Error => return None,
+            Reply::Error(silence) => return Err(silence),
             Reply::Other => continue,
         }
     }
-    None
+    Err(Silence::Asleep)
 }
 
 #[derive(Debug, PartialEq)]
 enum Reply {
     Answer,
-    Error,
+    Error(Silence),
     Other,
 }
 
@@ -263,9 +358,17 @@ enum Reply {
 fn classify(report: &[u8], feature: u8, function_sw: u8) -> Reply {
     match (report[0], report[2]) {
         // HID++ 2.0 error: [0x11, slot, 0xff, feature, function|sw, code].
-        (LONG, 0xff) if report[3] == feature && report[4] == function_sw => Reply::Error,
-        // HID++ 1.0 error (empty or sleeping slot): [0x10, slot, 0x8f, …].
-        (SHORT, 0x8f) if report[3] == feature => Reply::Error,
+        (LONG, 0xff) if report[3] == feature && report[4] == function_sw => {
+            Reply::Error(Silence::Refused)
+        }
+        // HID++ 1.0 error, from the receiver: [0x10, slot, 0x8f, feature,
+        // function|sw, code]. 8 is a slot nobody is paired in; the others say
+        // that the device is asleep, off or out of reach.
+        (SHORT, 0x8f) if report[3] == feature => Reply::Error(if report[5] == 8 {
+            Silence::Empty
+        } else {
+            Silence::Asleep
+        }),
         (LONG, f) if f == feature && report[3] == function_sw && report.len() >= 20 => {
             Reply::Answer
         }
@@ -288,6 +391,23 @@ mod tests {
     }
 
     #[test]
+    fn a_device_without_a_percentage_is_shown_by_its_step() {
+        let at = |steps| {
+            Unified {
+                percent: 0,
+                steps,
+                charging: false,
+            }
+            .step()
+        };
+        assert_eq!(
+            [at(8), at(4), at(2), at(1)],
+            [Some(90), Some(55), Some(20), Some(5)]
+        );
+        assert_eq!(at(0), None);
+    }
+
+    #[test]
     fn replies_are_matched_by_feature_and_software_id() {
         let mut answer = [0u8; 20];
         answer[..5].copy_from_slice(&[LONG, 1, 0x08, 0x1b, 64]);
@@ -296,11 +416,12 @@ mod tests {
         assert_eq!(classify(&answer, 0x08, 0x1a), Reply::Other);
         let mut error = [0u8; 20];
         error[..6].copy_from_slice(&[LONG, 1, 0xff, 0x08, 0x1b, 0x05]);
-        assert_eq!(classify(&error, 0x08, 0x1b), Reply::Error);
-        assert_eq!(
-            classify(&[SHORT, 3, 0x8f, 0x00, 0x0b, 0x09, 0], 0x00, 0x0b),
-            Reply::Error
-        );
+        assert_eq!(classify(&error, 0x08, 0x1b), Reply::Error(Silence::Refused));
+        // A slot nobody is paired in, and a paired mouse that sleeps.
+        let receiver = |code| classify(&[SHORT, 3, 0x8f, 0x00, 0x0b, code, 0], 0x00, 0x0b);
+        assert_eq!(receiver(8), Reply::Error(Silence::Empty));
+        assert_eq!(receiver(9), Reply::Error(Silence::Asleep));
+        assert_eq!(receiver(4), Reply::Error(Silence::Asleep));
     }
 
     #[test]

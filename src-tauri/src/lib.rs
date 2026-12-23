@@ -23,6 +23,7 @@ mod config;
 mod config_document;
 mod config_transaction;
 mod connectivity;
+mod device_battery;
 mod directory;
 mod dnd;
 mod dock_window;
@@ -190,27 +191,6 @@ static LAUNCHED_AT_LOGIN: AtomicBool = AtomicBool::new(false);
 #[tauri::command]
 fn launched_at_login() -> bool {
     LAUNCHED_AT_LOGIN.load(Ordering::Relaxed)
-}
-
-/// Battery of connected Bluetooth devices (headsets, mice, keyboards…), for
-/// the Devices widget. Empty where Windows reports none.
-#[tauri::command]
-async fn device_batteries() -> Vec<serde_json::Value> {
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(|| {
-            win::devices::device_batteries()
-                .into_iter()
-                .filter_map(|d| serde_json::to_value(d).ok())
-                .collect()
-        })
-        .await
-        .unwrap_or_default()
-    }
-    #[cfg(not(windows))]
-    {
-        Vec::new()
-    }
 }
 
 /// Claude Code / Codex sessions that are working, waiting or just done,
@@ -440,7 +420,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             capture_session_active,
             launched_at_login,
-            device_batteries,
+            device_battery::device_batteries,
             ai_usage,
             agent_activity,
             foreground_place,

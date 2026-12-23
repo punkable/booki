@@ -52,14 +52,27 @@ let cleanup = null;
 /** Run `fn` when the flyout showing now closes. */
 export function onFlyoutClose(fn) { cleanup = fn; }
 
-/** Show what was put in the flyout, beside `near` (the bar when it is gone). */
-export function showFlyout(near, { focus } = {}) {
+/** Let go of what the open flyout holds, to draw it again without closing it. */
+export function emptyFlyout() {
+  clearTimeout(S.clipSearchTimer);
+  S.clipSearchTimer = null;
+  cleanup?.();
+  cleanup = null;
+  S.stackRefreshPins = null;
+  S.stackItemId = null;
+  S.stackOpen = false;
+}
+
+/** Show what was put in the flyout, beside `near` (the bar when it is gone).
+ *  `stay`: it was already there, so it makes no entrance. */
+export function showFlyout(near, { focus, stay = false } = {}) {
   const place = () => placeStackNear(near?.isConnected ? near : dockEl);
   S.stackOpen = true;
   document.body.classList.add("stack-open");
   // Grow the window before the panel becomes visible, or it opens clipped.
   applyFrame();
   S.pendingReplace = place; // again if the screen changes size
+  if (stay) { place(); followFrames(reportDockMaterial); return () => requestAnimationFrame(place); }
   requestAnimationFrame(() => {
     place();
     requestAnimationFrame(() => {
@@ -78,13 +91,7 @@ export function closeStack() {
   if (!S.stackOpen) return;
   const restoreFocus = S.stackItemId && stackEl.contains(document.activeElement);
   const opener = restoreFocus && dockEl.querySelector(`.tile[data-id="${CSS.escape(S.stackItemId)}"]`);
-  S.stackOpen = false;
-  clearTimeout(S.clipSearchTimer);
-  S.clipSearchTimer = null;
-  cleanup?.();
-  cleanup = null;
-  S.stackRefreshPins = null;
-  S.stackItemId = null;
+  emptyFlyout();
   S.pendingReplace = null;
   document.body.classList.remove("stack-open");
   stackEl.classList.remove("open", "just-opened", "add-mode", "launcher-mode", "group-stack", "folder-stack", "clipboard-stack");

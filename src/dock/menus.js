@@ -51,11 +51,16 @@ function menuKindLabel(item) {
   return t("m.app");
 }
 
-export function openMenu(e, item) {
+/** A pin's menu. `parent` is the group it lives in, if it does: the same menu,
+ *  with what only makes sense inside a group in place of what only does on the
+ *  bar. */
+export function openMenu(e, item, parent = null) {
   e.preventDefault();
   e.stopPropagation();
   resetMenu();
-  if (item.kind === "group") item = S.cfg.pinned.find((pin) => pin.id === item.id) || item;
+  item = findPinnedById(item.id) || item;
+  const again = () => openMenu(e, item, parent);
+  const tileEl = dockEl.querySelector(`.tile[data-id="${CSS.escape((parent || item).id)}"]`);
   const { add, sep } = menuActions(ctxMenu, closeMenu);
   addMenuHead(menuPinTitle(item), item.kind === "separator" ? "" : menuKindLabel(item));
 
@@ -65,7 +70,7 @@ export function openMenu(e, item) {
   // are separated, not titled.
   const wins = item.kind === "app" || item.kind === "group" ? windowsFor(item) : [];
   if (wins.length === 1) add("app", wins[0].title || menuPinTitle(item), () => dockApi.focusWindow(Number(wins[0].hwnd)));
-  if (wins.length > 1) addMenuSection(ctxMenu, "app", t("m.windows").replace("{n}", String(wins.length)), () => openMenuSection(e, t("m.windows").replace("{n}", String(wins.length)), () => openMenu(e, item), ({ add, sep }) => {
+  if (wins.length > 1) addMenuSection(ctxMenu, "app", t("m.windows").replace("{n}", String(wins.length)), () => openMenuSection(e, t("m.windows").replace("{n}", String(wins.length)), again, ({ add, sep }) => {
     for (const w of wins) add("app", w.title || menuPinTitle(item), () => dockApi.focusWindow(Number(w.hwnd)));
     sep(); add("x", t("m.closeAll"), async () => { for (const w of wins) await dockApi.closeWindow(Number(w.hwnd)).catch(() => {}); });
   }));
@@ -76,10 +81,11 @@ export function openMenu(e, item) {
     if (wins.length) add("plus", t("m.newWindow"), () => openPath(item));
     else add("app", t("m.open"), () => openPath(item));
     if (isTauri && item.path) add("shield", t("m.runAsAdmin"), () => openPath(item, "runas"));
+  } else if (item.kind === "folder" && parent) {
+    add("folder", t("m.open"), () => openPath(item));
   } else if (item.kind === "folder" || item.kind === "group") {
     add("folder", t("m.open"), () => {
       // Always open (never toggle-close) — right-click → Open should reveal.
-      const tileEl = dockEl.querySelector(`.tile[data-id="${item.id}"]`);
       if (tileEl) openStack(tileEl, item);
     });
     if (item.kind === "group" && opensTogether(item).length > 1) {
@@ -97,18 +103,18 @@ export function openMenu(e, item) {
     add("trash", t("trash.empty"), () => confirmTrash([], true), "danger");
   }
   if (item.kind === "widget") {
-    add("app", t("m.open"), () => openWidget(item, dockEl.querySelector(`.tile[data-id="${item.id}"]`) || dockEl));
-    if (["media", "volume"].includes(item.widget)) add("sliders", t("m.details"), () => openSystemPanel(item, dockEl.querySelector(`.tile[data-id="${item.id}"]`) || dockEl));
+    add("app", t("m.open"), () => openWidget(item, tileEl || dockEl));
+    if (["media", "volume"].includes(item.widget)) add("sliders", t("m.details"), () => openSystemPanel(item, tileEl || dockEl));
     add("settings", t("m.settings"), () => dockApi.openWidgetSettings(item.id));
   }
-  if (item.kind === "folder") add("external", t("stack.openExplorer"), () => openPath({ ...item, args: [] }));
-  if (item.kind === "app" && item.path) add("folder", t("m.showInExplorer"), () => dockApi.openLocation(item.path));
+  if (item.kind === "folder" && !parent) add("external", t("stack.openExplorer"), () => openPath({ ...item, args: [] }));
+  if (["app", "folder"].includes(item.kind) && item.path && (item.kind === "app" || parent)) add("folder", t("m.showInExplorer"), () => dockApi.openLocation(item.path));
   if (wins.length === 1) add("x", t("m.closeWindow"), () => dockApi.closeWindow(Number(wins[0].hwnd)));
-  if (item.kind === "app") addMenuSection(ctxMenu, "external", t("m.recent"), () => openRecents(e, item));
-  if (item.kind === "app" || item.kind === "folder") addMenuSection(ctxMenu, "pencil", t("refine.customize"), () => openMenuSection(e, menuPinTitle(item), () => openMenu(e, item), ({ add }) => {
+  if (item.kind === "app") addMenuSection(ctxMenu, "external", t("m.recent"), () => openRecents(e, item, again));
+  if (item.kind === "app" || item.kind === "folder") addMenuSection(ctxMenu, "pencil", t("refine.customize"), () => openMenuSection(e, menuPinTitle(item), again, ({ add }) => {
     add("pencil", `${t("apps.rename")}…`, () => promptRename(item));
     add("image", t("m.changeIcon"), () => changeIcon(item));
-    if (appWidgetKind(item)) {
+    if (!parent && appWidgetKind(item)) {
       const wide = item.style?.appWidget === "wide";
       add(wide ? "app" : "grid", t(wide ? "aw.showIcon" : "aw.showWide"), async () => {
         // The menu may outlive the object it was opened on: a reload in
@@ -120,7 +126,17 @@ export function openMenu(e, item) {
     }
     if (item.icon) add("undo", t("m.removeIcon"), () => clearIcon(item));
   }));
-  if (item.kind !== "separator") addMenuSection(ctxMenu, "grid", t("refine.organize"), () => openMenuSection(e, t("refine.organize"), () => openMenu(e, item), ({ add }) => {
+  if (parent && item.kind === "widget") {
+    // Card size inside the group's widget board: one column, two, or the row.
+    const current = hubSize(item);
+    sep();
+    for (const size of ["small", "medium", "wide"]) add(size === current ? "check" : "grid", t(`hub.size.${size}`), async () => {
+      const pin = findPinnedById(item.id) || item;
+      pin.style = { ...(pin.style || {}), hubSize: size };
+      if (await persist()) refreshOpenStack(findPinnedById(parent.id) || parent);
+    });
+  }
+  if (!parent && item.kind !== "separator") addMenuSection(ctxMenu, "grid", t("refine.organize"), () => openMenuSection(e, t("refine.organize"), again, ({ add }) => {
     add("minus", t("m.addSep"), () => addSeparatorAfter(item.id));
     if (item.kind === "group") add("ungroup", t("group.ungroup"), () => ungroup(item));
     if (isTauri && item.kind === "app" && /\.lnk$/i.test(item.path || "")) {
@@ -131,6 +147,7 @@ export function openMenu(e, item) {
   // Adding things lives on the background menu and the empty hint; a pin's
   // menu stays about that pin.
   sep();
+  if (parent) add("take-out", t("group.takeOut"), () => takeOutChild(parent, item.id));
   add(
     "trash",
     t("m.remove"),
@@ -146,8 +163,8 @@ export function openMenu(e, item) {
 }
 
 // Load long lists only after opening their secondary view, never into the root.
-function openRecents(e, item) {
-  openMenuSection(e, t("m.recent"), () => openMenu(e, item), () => {});
+function openRecents(e, item, back) {
+  openMenuSection(e, t("m.recent"), back, () => {});
   const generation = S.menuGeneration;
   const loading = document.createElement("p"); loading.className = "menu-label"; loading.textContent = t("overhaul.loading"); ctxMenu.append(loading);
   placeMenu(e, false);
@@ -287,30 +304,16 @@ function addStyleRow() {
   ctxMenu.append(label, row);
 }
 
-export function openFileMenu(e, item, parent, openFolder) {
-  e.preventDefault(); e.stopPropagation(); ++S.menuGeneration;
+/** A file or folder listed inside a folder's flyout. It is not a pin. */
+export function openFileMenu(e, item, openFolder) {
+  e.preventDefault(); e.stopPropagation();
   resetMenu();
-  addMenuHead(item.name || (item.kind === "widget" ? widgetLabel(item.widget) : ""), item.kind === "widget" ? widgetLabel(item.widget) : item.is_dir || item.kind === "folder" ? t("m.folder") : t(parent ? "m.app" : "m.file"));
-  const { add, sep } = menuActions(ctxMenu, closeMenu);
-  if (item.kind === "widget") add("app", t("m.open"), () => openWidget(item, dockEl.querySelector(`[data-id="${parent?.id}"]`) || dockEl));
-  if (item.kind !== "widget") add("external", t("m.open"), () => { if (item.is_dir && openFolder) return openFolder(); if (item.kind === "action") return dockApi.openSettings(); return openPath(item); });
-  if (item.path) {
-    add("copy", t("stack.copyPath"), () => dockApi.copyText(item.path));
-    add("folder", t("stack.showInExplorer"), () => dockApi.openLocation(item.path));
-    if (!parent && !item.is_dir) add("app", t("stack.openWith"), () => dockApi.openWith(item.path));
-  }
-  if (parent && item.kind === "widget") {
-    // Card size inside the group's widget board: one column, two, or the row.
-    const current = hubSize(item);
-    for (const size of ["small", "medium", "wide"]) add(size === current ? "check" : "grid", t(`hub.size.${size}`), async () => {
-      const pin = findPinnedById(item.id) || item;
-      pin.style = { ...(pin.style || {}), hubSize: size };
-      if (await persist()) refreshOpenStack(findPinnedById(parent.id) || parent);
-    });
-    sep();
-  }
-  if (parent) add("take-out", t("group.takeOut"), () => takeOutChild(parent, item.id));
-  sep(); add("settings", t("m.settings"), () => item.kind === "widget" ? dockApi.openWidgetSettings(item.id) : dockApi.openSettingsTab("dock"));
+  addMenuHead(item.name || "", t(item.is_dir ? "m.folder" : "m.file"));
+  const { add } = menuActions(ctxMenu, closeMenu);
+  add("external", t("m.open"), () => (item.is_dir ? openFolder() : openPath(item)));
+  add("copy", t("stack.copyPath"), () => dockApi.copyText(item.path));
+  add("folder", t("stack.showInExplorer"), () => dockApi.openLocation(item.path));
+  if (!item.is_dir) add("app", t("stack.openWith"), () => dockApi.openWith(item.path));
   placeMenu(e);
 }
 

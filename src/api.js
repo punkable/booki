@@ -625,7 +625,8 @@ export const dock = {
   setDockEdge: (edge) => invoke("set_dock_edge", { edge }),
   appVersion: () => invoke("app_version"),
   /** True when Windows started Booki at sign-in. */
-  deviceBatteries: () => invoke("device_batteries"),
+  /** What is known of each device's battery; `fresh` asks the devices again. */
+  deviceBatteries: (fresh = false) => invoke("device_batteries", { fresh }),
   aiUsage: () => invoke("ai_usage"),
   appUpdates: () => invoke("app_updates"),
   appUpdate: (id = null) => invoke("app_update", { id }),

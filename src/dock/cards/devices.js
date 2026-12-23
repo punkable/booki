@@ -1,6 +1,5 @@
 /* Batteries: the PC's, and those of headsets, mice and keyboards. */
 import { t } from "../../i18n.js";
-import { singleFlight } from "../async-cache.js";
 import { findWidgetPin } from "../helpers.js";
 import { notify } from "../notices.js";
 import { batteryTone, deviceReading, matchDevice, shortDeviceName, TONE_COLORS } from "../readings.js";
@@ -35,12 +34,14 @@ let deviceTurn = 0;
 export const canTurnDevices = () => widgetPresent("devices") && (deviceReading.last || []).length > 1;
 export function turnDevices() { deviceTurn++; paintDevices(deviceReading.last); }
 function paintDevices(list) {
+  // Nothing is known yet: the card waits as it is, it does not say "none".
+  if (!Array.isArray(list)) return;
   eachWidget("devices", (el) => {
     // A card made for one device follows only that one, under its short name.
     const style = findWidgetPin(el.dataset.id)?.style;
     const own = style?.device;
-    // Missing from a completed query means unavailable; an old percentage
-    // would imply a disconnected device was still reporting live.
+    // Rust keeps a device that only sleeps, so one that is missing here did
+    // go away; its old percentage would say that it still reports.
     const found = own ? matchDevice(list, own, style.deviceKind) : null;
     const mine = own ? [found].filter(Boolean) : list;
     setWidgetAvailable(el, mine.length > 0);
@@ -65,20 +66,15 @@ function paintDevices(list) {
     // is about to die (any of them, not only the one on screen).
     const tone = batteryTone(shown.level, shown.charging);
     el.dataset.tone = tone;
-    el.classList.toggle("needs-attention", mine.some((d) => !d.charging && d.level <= 10));
+    el.classList.toggle("needs-attention", mine.some((d) => !d.charging && d.level <= 10 && d.settled !== false));
     if (el.dataset.autoAccent) el.style.setProperty("--w-accent", TONE_COLORS[tone]);
   });
 }
-export const pollDevices = singleFlight(async () => {
-  let list = [];
-  try { list = await deviceReading.refresh(); } catch (_) { list = null; }
-  // An unavailable reading is not a disconnect.
-  if (!Array.isArray(list)) {
-    if (knownDevices === null) paintDevices([]);
-    return;
-  }
+/** Every reading Rust sends, and again after the cards are drawn. */
+export function showDevices(list) {
+  if (!Array.isArray(list)) return;
   paintDevices(list); syncRotation(); warnLowDevices(list); announceDeviceChanges(list);
-});
+}
 
 // "Headphones connected · 100%" / "Headphones disconnected", like a phone.
 // The first reading only sets the baseline; nothing is announced at start.
@@ -96,6 +92,7 @@ function announceDeviceChanges(list) {
 const warnedDevices = new Set();
 function warnLowDevices(list) {
   for (const d of list) {
+    if (d.settled === false) continue; // one stray reading is no alarm
     if (!d.charging && d.level <= 10) {
       if (!warnedDevices.has(d.name)) { warnedDevices.add(d.name); notify(t("dev.low"), `${d.name} · ${d.level}%`, { critical: d.level <= 10 }); }
     } else if (d.charging || d.level > 15) warnedDevices.delete(d.name);

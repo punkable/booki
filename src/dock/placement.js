@@ -77,6 +77,13 @@ export function placeBesideBar({ bar, box, edge, viewport, along = null, gap = 1
   };
 }
 
+/** A menu for something inside an open panel: at the pointer, as Windows opens
+ * it, turned to the other side when it would not fit. */
+export function placeAtPoint({ x, y, box, viewport, pad = 16 }) {
+  const fit = (at, size, room) => clamp(at + size + pad <= room ? at : at - size, pad, room - size - pad);
+  return { left: fit(x, box.width, viewport.width), top: fit(y, box.height, viewport.height) };
+}
+
 /* Where a box should appear to grow from. Scaling a menu out of the point that
    opened it — the cursor, the tile — keeps the link between trigger and
    content; scaling it out of its own centre reads as a box that arrived from

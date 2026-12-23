@@ -7,7 +7,7 @@ import { applyTheme, applyEdge } from "../theme.js";
 import { paintedLook } from "../system-look.js";
 import { t, setLang, curLang, ensureLang } from "../i18n.js";
 import { dockRadius } from "../surface.js";
-import { normalizeGroups } from "../pins.js";
+import { normalizeGroups, pinsKey } from "../pins.js";
 import { applyMaterial } from "../material.js";
 import { S } from "./state.js";
 import { emitConfigChanged } from "./helpers.js";
@@ -79,7 +79,7 @@ export async function reloadConfig({ afterSaves = true } = {}) {
   // toggles in Settings shouldn't make the whole dock flash.
   const languageChanged = !!prev && prev.language !== S.cfg.language;
   if (languageChanged) { closeMenu(); closeTrashPop(); deps.hideTip(); }
-  const pinsChanged = languageChanged || !prev || JSON.stringify(prev.pinned) !== JSON.stringify(S.cfg.pinned);
+  const pinsChanged = languageChanged || !prev || pinsKey(prev.pinned) !== pinsKey(S.cfg.pinned);
   if (pinsChanged) {
     // A drag in flight holds tiles this render would replace.
     if (S.dragging || S.press) await deps.cancelDrag?.();

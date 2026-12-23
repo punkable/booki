@@ -90,6 +90,13 @@ function panelAlpha(cfg) {
   return Math.round(Math.min(1, Math.max(0.78, surfaceAlpha(cfg) + 0.18)) * 100) / 100;
 }
 
+/** What opens on top of a panel (a menu over a group, a notice) has Booki's own
+ *  text behind it, so it is denser still. Close to opaque where nothing blurs. */
+function overAlpha(cfg) {
+  if (!translucent(cfg)) return 1;
+  return glassEffect(cfg) === "translucent" ? 0.97 : Math.round(Math.max(0.92, panelAlpha(cfg)) * 100) / 100;
+}
+
 /** Fill colour (`#rrggbb`), or "" for the theme surface. A painted look
  * (look-model.js) carries it in `glassTint`; a raw config only knows a
  * colour picked by hand. */
@@ -133,6 +140,7 @@ export function applySurfaceVars(cfg, roots = [document.documentElement, documen
     if (!el?.style) continue;
     el.style.setProperty("--glass-alpha", String(alpha));
     el.style.setProperty("--panel-alpha", String(panelAlpha(cfg)));
+    el.style.setProperty("--over-alpha", String(overAlpha(cfg)));
     if (tint) el.style.setProperty("--glass-tint", tint);
     else el.style.removeProperty("--glass-tint");
     if (ink) el.style.setProperty("--surface-ink", ink);

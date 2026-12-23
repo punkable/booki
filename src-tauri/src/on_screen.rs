@@ -1,7 +1,7 @@
 //! Readings that change all the time and only matter while someone sees them:
-//! the load of the PC, Wi-Fi and Bluetooth. The dock says which are on the
+//! the load of the PC, Wi-Fi, Bluetooth and the battery of each device. The dock says which are on the
 //! screen; with none, or with the display off, this thread sleeps.
-use crate::{connectivity, metrics, win};
+use crate::{connectivity, device_battery, metrics, win};
 use serde::Serialize;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -14,10 +14,11 @@ pub(crate) enum Shown {
     Stats,
     Wifi,
     Bluetooth,
+    Devices,
 }
 
 impl Shown {
-    const ALL: [Self; 3] = [Self::Stats, Self::Wifi, Self::Bluetooth];
+    const ALL: [Self; 4] = [Self::Stats, Self::Wifi, Self::Bluetooth, Self::Devices];
 
     /// Windows announces Wi-Fi changes; the rest of its looks follow the signal.
     fn every(self) -> Duration {
@@ -25,6 +26,8 @@ impl Shown {
             Self::Stats => Duration::from_millis(2400),
             Self::Wifi => Duration::from_secs(30),
             Self::Bluetooth => Duration::from_secs(15),
+            // Batteries move slowly, and asking wakes a wireless mouse up.
+            Self::Devices => Duration::from_secs(30),
         }
     }
 }
@@ -50,19 +53,32 @@ pub(crate) fn follow_readings(kinds: Vec<Shown>) {
     send(Wake::Show(kinds));
 }
 
+/// A device was plugged in, paired or woke up with the PC.
+#[cfg(windows)]
+pub(crate) fn devices_moved() {
+    send(Wake::Look(Shown::Devices));
+}
+
 /// When each reading is due. Pure, so the pace can be tested.
 #[derive(Default)]
 struct Plan {
     shown: Vec<Shown>,
-    due: [Option<Instant>; 3],
+    due: [Option<Instant>; 4],
+    /// When the batteries may be asked again, on the screen or not.
+    devices_rest: Option<Instant>,
 }
 
 impl Plan {
-    /// What comes on the screen is read at once; what stays keeps its pace.
+    /// What comes on the screen is read at once; what stays keeps its pace. The
+    /// batteries keep it too when a dock that hides itself comes and goes.
     fn show(&mut self, shown: Vec<Shown>, now: Instant) {
         for kind in Shown::ALL {
             let slot = &mut self.due[kind as usize];
-            *slot = shown.contains(&kind).then(|| slot.unwrap_or(now));
+            let first = match (kind, self.devices_rest) {
+                (Shown::Devices, Some(rest)) => now.max(rest),
+                _ => now,
+            };
+            *slot = shown.contains(&kind).then(|| slot.unwrap_or(first));
         }
         self.shown = shown;
     }
@@ -75,7 +91,11 @@ impl Plan {
         let mut out = Vec::new();
         for kind in Shown::ALL {
             if self.due[kind as usize].is_some_and(|due| due <= now) {
-                self.due[kind as usize] = Some(now + kind.every() * slowdown);
+                let next = now + kind.every() * slowdown;
+                self.due[kind as usize] = Some(next);
+                if kind == Shown::Devices {
+                    self.devices_rest = Some(next);
+                }
                 out.push(kind);
             }
         }
@@ -137,6 +157,8 @@ fn run(app: &AppHandle, wake: &Receiver<Wake>) {
                         }
                         offer(app, "booki://wifi-changed", &mut wifi, now);
                     }
+                    // Seconds long when a device sleeps: on a thread of its own.
+                    Shown::Devices => device_battery::look_soon(app),
                     Shown::Bluetooth => offer(
                         app,
                         "booki://bluetooth-changed",
@@ -196,6 +218,21 @@ mod tests {
         assert_eq!(plan.take(later, 1), [Shown::Wifi]);
         plan.show(Vec::new(), later);
         assert_eq!(plan.next(), None);
+    }
+
+    #[test]
+    fn batteries_are_not_asked_again_each_time_the_dock_comes_out() {
+        let start = Instant::now();
+        let mut plan = Plan::default();
+        plan.show(vec![Shown::Devices], start);
+        assert_eq!(plan.take(start, 1), [Shown::Devices]);
+        for second in 1..10 {
+            let now = start + Duration::from_secs(second);
+            plan.show(Vec::new(), now);
+            plan.show(vec![Shown::Devices], now);
+            assert!(plan.take(now, 1).is_empty());
+        }
+        assert_eq!(plan.next(), Some(start + Shown::Devices.every()));
     }
 
     #[test]

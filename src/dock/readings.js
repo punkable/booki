@@ -1,8 +1,20 @@
 /* Slow native readings shared by the dock cards and their panels. */
 import { dock as api } from "../api.js";
+import { devicesState } from "../live-state.js";
 import { sharedReading } from "./async-cache.js";
 
-export const deviceReading = sharedReading(() => api.deviceBatteries());
+/** Batteries of the devices. Rust asks them and announces what changes, so a
+ *  card or a panel is painted with what is known and never waits for them.
+ *  `refresh` (the button) asks the devices again. */
+let devicesAt = 0;
+devicesState.watch(() => { devicesAt = Date.now(); });
+export const deviceReading = {
+  subscribe: devicesState.subscribe,
+  fresh: () => Promise.resolve(devicesState.value),
+  refresh: () => devicesState.settle(api.deviceBatteries(true).then((list) => list || [])),
+  get last() { return devicesState.value; },
+  get checkedAt() { return devicesAt; },
+};
 export const aiReading = sharedReading(() => api.aiUsage());
 /** A provider has something current to show: plan windows (Codex) or an
  *  active 5-hour block (Claude). See ai_usage.rs. */

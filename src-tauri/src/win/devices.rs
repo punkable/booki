@@ -4,6 +4,8 @@
 //! receivers (win/logitech.rs) and wireless headsets through HeadsetControl
 //! join the same list.
 
+use crate::device_battery::{DeviceBattery, Look};
+use std::sync::atomic::{AtomicBool, Ordering};
 use windows::core::{Interface, HSTRING};
 use windows::Devices::Enumeration::Pnp::{PnpObject, PnpObjectType};
 use windows::Foundation::IReference;
@@ -15,20 +17,6 @@ const CONNECTED: &str = "{83DA6326-97A6-4088-9453-A1923F573B29} 15";
 const NAME: &str = "System.ItemNameDisplay";
 /// DEVPKEY_Bluetooth_ClassOfDevice: the Bluetooth class of device (a u32).
 const CLASS_OF_DEVICE: &str = "{2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} 10";
-
-#[derive(serde::Serialize, Clone, Debug, PartialEq)]
-pub struct DeviceBattery {
-    pub name: String,
-    pub level: u8,
-    /// Where the reading came from: "bluetooth", "logitech" or a plugin id
-    /// such as "headsetcontrol", so the widget can say so.
-    pub source: &'static str,
-    /// What the device is, for its icon: "headset", "mouse", "keyboard",
-    /// "gamepad" or "other".
-    pub kind: &'static str,
-    /// Charging right now, when the source says so (HeadsetControl does).
-    pub charging: bool,
-}
 
 /// The kind from a Bluetooth class of device: major class 4 is audio,
 /// 5 is a peripheral whose minor bits say keyboard (01) or pointer (10).
@@ -103,58 +91,43 @@ pub fn kind_from_name(name: &str) -> &'static str {
     }
 }
 
-/// Connected devices that report a battery level, lowest first, one entry
-/// per name (a device can appear once per profile, such as LE and Classic).
-pub fn device_batteries() -> Vec<DeviceBattery> {
-    let mut list = query().unwrap_or_default();
-    list.extend(headsetcontrol());
-    list.extend(super::logitech::batteries());
-    let mut list = merge(list);
-    steady(
-        &mut list,
-        &mut STEADY.lock().unwrap_or_else(|e| e.into_inner()),
-    );
-    list
-}
-
-static STEADY: std::sync::Mutex<Vec<(String, u8, Option<u8>)>> = std::sync::Mutex::new(Vec::new());
-
-/// Some keyboards (MS Keys Mini) report a stray empty or full level between
-/// real ones. A level that jumps by more than 25 points while not charging is
-/// only shown once the next reading agrees with it.
-fn steady(list: &mut [DeviceBattery], seen: &mut Vec<(String, u8, Option<u8>)>) {
-    for d in list.iter_mut() {
-        let Some(entry) = seen.iter_mut().find(|e| e.0 == d.name) else {
-            seen.push((d.name.clone(), d.level, None));
-            continue;
-        };
-        let jump = d.level.abs_diff(entry.1) > 25;
-        if !jump || d.charging || entry.2.is_some_and(|p| p.abs_diff(d.level) <= 10) {
-            entry.1 = d.level;
-            entry.2 = None;
-        } else {
-            entry.2 = Some(d.level);
-            d.level = entry.1;
+/// Ask every source once. Slow (seconds when nothing answers) and never twice
+/// at a time: see `device_battery`.
+pub fn device_batteries() -> Look {
+    let mut look = Look::default();
+    match query() {
+        Ok(found) => look.found.extend(found),
+        Err(error) => {
+            log::debug!("bluetooth batteries: {error}");
+            look.silent.push("bluetooth");
         }
     }
-    if seen.len() > 32 {
-        seen.drain(..seen.len() - 32);
+    match headsetcontrol() {
+        Some(found) => look.found.extend(found),
+        None => look.silent.push("headsetcontrol"),
     }
+    super::logitech::batteries(&mut look);
+    look
 }
 
 /// Wireless headsets on a USB dongle (SteelSeries Arctis, Logitech G,
 /// Corsair, HyperX…) never show up as Bluetooth. When the open-source
 /// HeadsetControl tool is installed, Booki asks it, as a separate program,
 /// for their battery. Nothing is asked when it is not on the PATH.
-fn headsetcontrol() -> Vec<DeviceBattery> {
+/// None when it was not asked or did not answer. It is a program to start, so
+/// it is asked every other time.
+fn headsetcontrol() -> Option<Vec<DeviceBattery>> {
+    static TURN: AtomicBool = AtomicBool::new(false);
+    if TURN.fetch_xor(true, Ordering::Relaxed) {
+        return None;
+    }
     // The copy installed from Settings comes first, then one on the PATH.
     let program = crate::plugins::find("headsetcontrol")
         .and_then(crate::plugins::executable)
         .unwrap_or_else(|| "headsetcontrol".into());
     // A receiver that stops answering must not hold the widget forever.
-    crate::plugin_tools::capture(&program, &["-b", "-o", "json"], 10)
-        .map(|text| parse_headsetcontrol(&text))
-        .unwrap_or_default()
+    let text = crate::plugin_tools::capture(&program, &["-b", "-o", "json"], 10).ok()?;
+    Some(parse_headsetcontrol(&text))
 }
 
 /// HeadsetControl's JSON: `{"devices": [{"device"|"product": name,
@@ -187,6 +160,7 @@ fn parse_headsetcontrol(text: &str) -> Vec<DeviceBattery> {
                 source: "headsetcontrol",
                 kind: "headset",
                 charging: status == "BATTERY_CHARGING",
+                settled: true,
             })
         })
         .collect()
@@ -248,33 +222,10 @@ fn query() -> windows::core::Result<Vec<DeviceBattery>> {
             source: "bluetooth",
             kind,
             charging: false,
+            settled: true,
         });
     }
     Ok(out)
-}
-
-/// One entry per device name, keeping the lowest reading, lowest first.
-fn merge(mut list: Vec<DeviceBattery>) -> Vec<DeviceBattery> {
-    // Logitech's own protocol is the steadiest reading for a device it also
-    // shares over Bluetooth, so it wins; otherwise the lowest level does.
-    let rank = |d: &DeviceBattery| u8::from(d.source != "logitech");
-    list.sort_by(|a, b| {
-        a.name
-            .cmp(&b.name)
-            .then(rank(a).cmp(&rank(b)))
-            .then(a.level.cmp(&b.level))
-    });
-    // One entry per name; a device that one source reports as charging is
-    // charging, whichever reading is kept.
-    list.dedup_by(|later, first| {
-        let same = later.name == first.name;
-        if same {
-            first.charging |= later.charging;
-        }
-        same
-    });
-    list.sort_by(|a, b| a.level.cmp(&b.level).then(a.name.cmp(&b.name)));
-    list
 }
 
 #[cfg(test)]
@@ -292,41 +243,6 @@ mod tests {
         assert_eq!(list[0].name, "SteelSeries Arctis Nova 7");
         assert_eq!(list[1].level, 30);
         assert!(parse_headsetcontrol("not json").is_empty());
-    }
-
-    #[test]
-    fn merge_keeps_one_lowest_reading_per_device() {
-        let d = |name: &str, level| DeviceBattery {
-            name: name.into(),
-            level,
-            source: "bluetooth",
-            kind: "other",
-            charging: false,
-        };
-        let merged = merge(vec![d("Buds", 80), d("Mouse", 40), d("Buds", 75)]);
-        assert_eq!(merged, vec![d("Mouse", 40), d("Buds", 75)]);
-    }
-
-    #[test]
-    fn a_stray_jump_waits_for_a_second_reading() {
-        let d = |level| DeviceBattery {
-            name: "Keys".into(),
-            level,
-            source: "bluetooth",
-            kind: "keyboard",
-            charging: false,
-        };
-        let mut seen = Vec::new();
-        let mut shown = |level| {
-            let mut list = [d(level)];
-            steady(&mut list, &mut seen);
-            list[0].level
-        };
-        assert_eq!(shown(70), 70);
-        assert_eq!(shown(0), 70);
-        assert_eq!(shown(68), 68);
-        assert_eq!(shown(100), 68);
-        assert_eq!(shown(98), 98);
     }
 
     #[test]

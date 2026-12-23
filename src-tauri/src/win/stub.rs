@@ -13,6 +13,10 @@ pub fn app_icon_png(_path: &str) -> Option<Vec<u8>> {
     None
 }
 
+pub fn device_batteries() -> crate::device_battery::Look {
+    crate::device_battery::Look::default()
+}
+
 pub fn list_windows() -> Vec<WindowInfo> {
     Vec::new()
 }

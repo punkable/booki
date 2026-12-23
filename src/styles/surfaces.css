@@ -38,9 +38,23 @@ body.surface-glass {
 body.surface-glass.native-material { --surf-blur: 0px; --panel-blur: 0px; }
 /* The taskbar's own hairline: barely there, like the line above the taskbar. */
 body.look-taskbar { --surf-stroke: color-mix(in srgb, var(--ink) 9%, transparent); }
-/* Clear glass shows the blurred desktop, so its edge carries the shape. */
-body.look-clear { --surf-stroke: color-mix(in srgb, #fff 26%, transparent); }
 /* Solid needs no rule: it is the body default. */
+
+/* What floats above the bar and its panels. Behind a panel there is only the
+   desktop, and Windows blurs that. Behind these there is Booki's own text too,
+   which Windows cannot blur: the page does it, whatever is underneath, and the
+   fill is denser, so two texts are never read through one another. */
+body { --over-fill: var(--surf-fill); --over-filter: none; }
+body.surface-glass {
+  --over-fill: color-mix(in srgb, var(--glass-tint, var(--surface-tint)) calc(var(--over-alpha, 0.92) * 100%), transparent);
+  --over-filter: blur(30px) saturate(125%);
+}
+body[data-effect="translucent"] { --over-filter: none; }
+:is(.menu, .trash-pop, .undo-toast, .coach, .group-view-list, .update-pill, .edit-toolbar) {
+  background: var(--over-fill);
+  -webkit-backdrop-filter: var(--over-filter);
+  backdrop-filter: var(--over-filter);
+}
 
 :root { --surface-ink: var(--ink); }
 #edge-overlay {

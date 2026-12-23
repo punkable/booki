@@ -9,7 +9,7 @@ import { decorateAppWidget, isAppWidget } from "./app-widgets.js";
 import { icon } from "../icons.js";
 import { isotype } from "../brand-mark.js";
 import { isLibIcon, resolveLibIcon, libGlyphSVG } from "../icon-library.js";
-import { t } from "../i18n.js";
+import { curLang, t } from "../i18n.js";
 import {
   WIDGET_GLYPHS,
   PREVIEW_WIDGETS,
@@ -27,7 +27,8 @@ import {
 import { groupAppearance } from "../group-style.js";
 import { pinFallback } from "../pin-fallback.js";
 import { S } from "./state.js";
-import { iconCache, baseSize, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
+import { iconCache, baseSize, findPinnedById, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
+import { pinsKey } from "../pins.js";
 import { dockEl, dockKeys } from "./dom.js";
 import { fitDock } from "./frame.js";
 import { mediaState } from "../live-state.js";
@@ -47,33 +48,70 @@ export function wireRender(fns) { Object.assign(deps, fns); }
 // Remember which ids were on the bar last render, so only genuinely NEW tiles
 // animate in (not every tile on an unrelated re-render).
 let lastRenderIds = new Set();
-let renderGeneration = 0;
 
-export async function render() {
-  const generation = ++renderGeneration;
+/* A tile stays the same element while its pin and look stay the same. Building
+   the bar again for every change made each card start over: its ring empty, its
+   number gone until the next reading. */
+const madeFrom = new WeakMap();
+function lookOf(item) {
+  return [pinsKey([item]), baseSize(), S.cfg.spacing ?? 6, curLang(),
+    ...[item, ...(item.children || []).slice(0, 4)].map((pin) => syncIcon(pin))];
+}
+function keptTile(old, look) {
+  const before = old && madeFrom.get(old);
+  // An icon that was not known then (null) has been filled in since.
+  if (!before || before.length !== look.length || before.some((value, i) => value !== null && value !== look[i])) return null;
+  if (old.classList.contains("tile-out")) return null;
+  // It wears a letter and its icon has turned up.
+  if (old.querySelector(".fallback") && before.some((value, i) => value === null && look[i])) return null;
+  old.classList.remove("tile-in", "dragging", "unpin-slot", "merge-target");
+  old.style.transition = "";
+  return old;
+}
+function buildTile(item) {
+  if (item.kind === "separator") return separatorTile(item);
+  if (item.kind === "group") return groupTile(item);
+  if (item.kind === "widget") return widgetTile(item);
+  if (item.kind === "trash") return trashTile(item);
+  if (item.kind === "action") return actionTile(item);
+  return appTile(item);
+}
+/** An icon that could not be read a moment ago (the PC was busy) may be now. */
+function retryIcons(item) {
+  for (const pin of [item, ...(item.children || []).slice(0, 4)]) {
+    if (pin.path && !syncIcon(pin)) resolveIcon(pin).then((src) => { if (src) render(); }).catch(() => {});
+  }
+}
+/** A kept tile outlives the pin it was built from: use the one of now. */
+const live = (item) => findPinnedById(item.id) || item;
+
+export function render() {
   const snapshot = S.cfg;
   syncFocus(snapshot.pinned);
-  // Build every tile in parallel and swap the whole bar in ONE DOM operation —
-  // no icons popping in one by one, no empty-bar flash between renders.
-  const tiles = await Promise.all(
-    snapshot.pinned.map((item) => {
-      if (item.kind === "separator") return separatorTile(item);
-      if (item.kind === "group") return groupTile(item);
-      if (item.kind === "widget") return widgetTile(item);
-      if (item.kind === "trash") return trashTile(item);
-      if (item.kind === "action") return actionTile(item);
-      return appTile(item);
-    })
-  );
-  if (generation !== renderGeneration || S.cfg !== snapshot) return;
-  // Fade+scale in only the tiles that weren't on the bar before.
-  const prevIds = lastRenderIds;
+  const current = new Map([...dockEl.children].map((el) => [el.dataset.id, el]));
+  const tiles = snapshot.pinned.map((item) => {
+    const look = lookOf(item);
+    const kept = keptTile(current.get(item.id), look);
+    if (kept) {
+      if (kept.querySelector(".fallback")) retryIcons(item);
+      return kept;
+    }
+    const el = buildTile(item);
+    madeFrom.set(el, look);
+    // Fade+scale in only the tiles that weren't on the bar before.
+    if (!lastRenderIds.has(item.id)) el.classList.add("tile-in");
+    return el;
+  });
+  // Take out what left, then move only what is out of place: an element that
+  // is put back where it was would lose its focus and restart its animations.
+  const staying = new Set(tiles);
+  for (const el of [...dockEl.children]) if (!staying.has(el)) el.remove();
+  let next = dockEl.firstElementChild;
   for (const el of tiles) {
-    const id = el.dataset && el.dataset.id;
-    if (id && !prevIds.has(id)) el.classList.add("tile-in");
+    if (el === next) next = next.nextElementSibling;
+    else dockEl.insertBefore(el, next);
   }
-  dockEl.replaceChildren(...tiles);
-  lastRenderIds = new Set(S.cfg.pinned.map((p) => p.id));
+  lastRenderIds = new Set(snapshot.pinned.map((p) => p.id));
   cacheWidgetEls();
   requestAnimationFrame(refreshPreviewMarquees);
 
@@ -123,11 +161,11 @@ function actionTile(item) {
     img.addEventListener("error", () => { img.remove(); fallback(); }, { once: true });
     img.src = isLibIcon(item.icon) ? resolveLibIcon(item.icon) : item.icon; el.appendChild(img);
   } else fallback();
-  el.addEventListener("contextmenu", (e) => deps.openMenu(e, item));
+  el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
   const rm = document.createElement("span"); rm.className = "rm"; rm.setAttribute("aria-hidden", "true"); rm.innerHTML = icon("x"); rm.title = t("apps.remove");
   rm.addEventListener("pointerdown", (e) => e.stopPropagation());
   rm.addEventListener("click", (e) => { e.stopPropagation(); deps.removeItem(item.id); }); el.appendChild(rm);
-  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, item)); return el;
+  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item))); return el;
 }
 
 function appTile(item) {
@@ -196,8 +234,8 @@ function appTile(item) {
 
   if (isAppWidget(item)) decorateAppWidget(el, item, { mediaTile: (w) => widgetTile(w, { inFlyout: true }) });
 
-  el.addEventListener("contextmenu", (e) => deps.openMenu(e, item));
-  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, item));
+  el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
+  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item)));
   return el;
 }
 
@@ -304,8 +342,8 @@ function groupTile(item) {
   });
   el.appendChild(rm);
 
-  el.addEventListener("contextmenu", (e) => deps.openMenu(e, item));
-  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, item));
+  el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
+  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item)));
   return el;
 }
 
@@ -321,8 +359,8 @@ function trashTile(item) {
     `<span class="label">${t("trash.name")}</span>` +
     `<span class="badge trash-count"></span>` +
     `<span class="trash-glyph">${icon("trash")}</span>`;
-  el.addEventListener("contextmenu", (e) => deps.openMenu(e, item));
-  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, item));
+  el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
+  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item)));
   refreshTrashState(el);
   return el;
 }
@@ -343,8 +381,8 @@ function separatorTile(item) {
   el.dataset.id = item.id;
   el.style.setProperty("--size", `${Math.round(baseSize() * 0.5)}px`);
   el.innerHTML = `<span class="sep-line"></span>`;
-  el.addEventListener("contextmenu", (e) => deps.openMenu(e, item));
-  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, item));
+  el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
+  el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item)));
   return el;
 }
 
@@ -396,8 +434,8 @@ export function widgetTile(item, { inFlyout = false } = {}) {
       deps.removeItem(item.id);
     });
     el.appendChild(rm);
-    el.addEventListener("contextmenu", (e) => deps.openMenu(e, item));
-    el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, item));
+    el.addEventListener("contextmenu", (e) => deps.openMenu(e, live(item)));
+    el.addEventListener("pointerdown", (e) => deps.onPointerDown(e, el, live(item)));
   }
   if (type === "media") {
     el.classList.add("media");

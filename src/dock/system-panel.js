@@ -19,7 +19,6 @@ import { imageSrc } from "../image-src.js";
 import { seekBar } from "../seek-bar.js";
 import { deviceReading, aiReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
 import { refreshUpdates } from "./live-widgets.js";
-import { pollDevices as refreshDevices } from "./cards/devices.js";
 import { paintLighting } from "./cards/small.js";
 import { mountSessions } from "./sessions.js";
 import { notify } from "./notices.js";
@@ -300,7 +299,10 @@ export function buildSystemPanel(item, { close }) {
   if (item.widget === "devices") {
     const devices = section(t("w.devices"));
     headAction("bluetooth", t("dev.bluetoothSettings"), () => api.launch("ms-settings:bluetooth", []));
-    headAction("refresh", t("plugins.refresh"), refreshDevices);
+    headAction("refresh", t("plugins.refresh"), () => deviceReading.refresh().catch(() => {}));
+    const looking = interest();
+    looking.want(["devices"]);
+    unsubscribe.push(looking.release);
     live(devices, deviceReading, 30000, (values) => {
       if (!Array.isArray(values) || !values.length) {
         // Nothing found: the one useful next step is pairing, so offer it here.

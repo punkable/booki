@@ -115,7 +115,7 @@ export function mountFolder(stack, item, { head, tools, title, count, grid, open
     const detail = [dateText(file.modified), file.is_dir ? "" : sizeText(file.size)].filter(Boolean).join(" · ");
     cell.innerHTML = `<span class="stack-glyph skel"></span><span class="stack-name">${esc(file.name)}</span>${view === "list" && detail ? `<span class="stack-detail">${esc(detail)}</span>` : ""}`;
     paintArt(cell, file, view === "gallery");
-    cell.addEventListener("contextmenu", (event) => openFileMenu(event, file, null, () => go(file)));
+    cell.addEventListener("contextmenu", (event) => openFileMenu(event, file, () => go(file)));
     cell.addEventListener("click", () => {
       if (cell._suppressClick) return; // it was just dragged out
       if (file.is_dir) { go(file); return; }

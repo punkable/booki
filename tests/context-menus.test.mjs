@@ -67,3 +67,42 @@ test("a failed group save keeps the staged name and selections available for ret
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.id), "work");
   assert.deepEqual(errors, []); await page.close();
 });
+
+const members = ["Mail", "Editor", "Music"].map((name, i) => ({ id: `m${i}`, kind: "app", name, path: `C:/${name}.exe`, args: [] }));
+const full = { ...group, children: members };
+// Windows draws the blur here, as on a real PC: the page's own is only for what
+// opens on top of another surface.
+const native = `{const old=window.__TAURI__.core.invoke;window.__TAURI__.core.invoke=(cmd,args)=>cmd==='set_material'?Promise.resolve(true):old(cmd,args);}`;
+const names = (page) => page.evaluate(async () => { const [first, ...rest] = (await window.__TAURI__.core.invoke("get_config")).pinned; return [(first.children || []).map((child) => child.name).join(), ...rest.map((pin) => pin.name)]; });
+
+test("an app inside a group has the menu it has outside, and leaves the dock from there with an undo", async () => {
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [full], autoHideMode: "off" }), viewport: { width: 900, height: 620 } });
+  await page.locator('#dock > [data-id="work"]').click();
+  const cell = page.locator('#stack [data-child-id="m1"]');
+  await page.locator("#stack.open").waitFor();
+  await cell.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Remove from dock", exact: true }).waitFor();
+  for (const name of ["Open", "Run as administrator", "Recent", "Customize", "Take out of group"]) assert.equal(await page.getByRole("menuitem", { name }).count(), 1, name);
+  await page.getByRole("menuitem", { name: "Remove from dock", exact: true }).click();
+  await cell.waitFor({ state: "detached" });
+  assert.deepEqual(await names(page), ["Mail,Music"]);
+  assert.equal(await page.locator("#stack.open").count(), 1, "the group stays open");
+  await page.locator(".undo-toast button").click();
+  await cell.waitFor();
+  assert.deepEqual(await names(page), ["Mail,Editor,Music"], "back in its place");
+  assert.deepEqual(errors, []); await page.close();
+});
+
+test("a menu over a group is not read through: the page blurs what is under it", async () => {
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [full], autoHideMode: "off", surfaceStyle: "glass" }), viewport: { width: 900, height: 620 }, initScript: native });
+  await page.locator('#dock > [data-id="work"]').click();
+  await page.locator("#stack.open.mat-ready").waitFor();
+  const at = await page.locator('#stack [data-child-id="m1"]').boundingBox();
+  await page.mouse.click(at.x + 30, at.y + 30, { button: "right" });
+  await page.locator("#ctx-menu.mat-ready").waitFor();
+  const [blur, alpha, left] = await page.locator("#ctx-menu").evaluate((menu) => { const style = getComputedStyle(menu); return [style.backdropFilter, Number(/\/ ([\d.]+)\)/.exec(style.backgroundColor)?.[1] ?? 1), menu.offsetLeft]; });
+  assert.match(blur, /blur\(30px\)/);
+  assert.ok(alpha >= 0.9, `fill ${alpha}`);
+  assert.ok(Math.abs(left - (at.x + 30)) < 3, "opens at the pointer");
+  assert.deepEqual(errors, []); await page.close();
+});

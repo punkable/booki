@@ -13,4 +13,4 @@ body.surface-glass :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-edit
 @media (prefers-reduced-transparency: reduce) {
   body.surface-glass :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-editor.note-workspace, .trash-pop, .undo-toast, .coach, .notch-toast) { background-image: none !important; }
 }
-body[data-effect="translucent"] :is(.dock,.stack,.menu,.notch-pill,.trash-pop,.coach,.dock-tip,.productivity-panel) { backdrop-filter:none; }
+body[data-effect="translucent"] :is(.dock, .stack, .notch-pill, .dock-tip, .productivity-panel) { backdrop-filter:none; }

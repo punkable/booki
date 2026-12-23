@@ -2,6 +2,7 @@
 
 import { t } from "../i18n.js";
 import { placeDockNotices } from "./notice-layout.js";
+import { findPin } from "../pins.js";
 import { S } from "./state.js";
 import { baseName } from "./helpers.js";
 import { undoToast, esc } from "./dom.js";
@@ -29,11 +30,12 @@ export function hideUndoToast() {
 
 export const placeUndoToast = placeDockNotices;
 
-export function showUndoToast(item, index) {
+/** `place` is where it was: its position, its neighbour and its group. */
+export function showUndoToast(item, place) {
   if (!undoToast) return;
   clearTimeout(undoRemovalTimer);
   // Remember the neighbour too: a reorder in between must not shift the spot.
-  undoRemoval = { item: structuredClone(item), index, afterId: S.cfg?.pinned[index - 1]?.id ?? null };
+  undoRemoval = { item: structuredClone(item), ...place };
   undoToast.innerHTML = `<span>${esc(item.name || baseName(item.path || "Booki"))}</span><button type="button">${esc(t("act.undo"))}</button>`;
   undoToast.classList.remove("hidden");
   placeUndoToast();
@@ -53,15 +55,19 @@ export function showErrorToast(message) {
 
 async function undoLastRemoval() {
   if (!undoRemoval || !S.cfg) return;
-  const { item, index, afterId } = undoRemoval;
+  const { item, index, afterId, groupId } = undoRemoval;
   hideUndoToast();
-  if (S.cfg.pinned.some((entry) => entry.id === item.id)) return;
-  const after = afterId ? S.cfg.pinned.findIndex((entry) => entry.id === afterId) : -1;
-  const at = afterId === null ? 0 : after >= 0 ? after + 1 : Math.min(index, S.cfg.pinned.length);
-  S.cfg.pinned.splice(at, 0, item);
+  if (findPin(S.cfg.pinned, item.id)) return;
+  // Back into its group; onto the bar if the group is gone too.
+  const group = groupId && S.cfg.pinned.find((entry) => entry.id === groupId && entry.kind === "group");
+  const row = [...(group ? group.children || [] : S.cfg.pinned)];
+  const after = afterId ? row.findIndex((entry) => entry.id === afterId) : -1;
+  row.splice(afterId === null ? 0 : after >= 0 ? after + 1 : Math.min(index, row.length), 0, item);
+  if (group) group.children = row; else S.cfg.pinned = row;
   if (!(await deps.persist())) return;
   await render();
   reframe();
+  if (group) deps.refreshOpenStack(group);
 }
 
 /** A short notice beside the bar (download finished, battery low). */

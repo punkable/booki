@@ -294,8 +294,7 @@ body.edge-left .dock .w-value, body.edge-right .dock .w-value { font-size: calc(
 
 /* Width comes from the shared model, including per-widget size choices. */
 body:not(.edge-left):not(.edge-right) .tile.widget { width: var(--widget-width, var(--size)); }
-.edit-toolbar { position: fixed; z-index: 50; padding: 16px; border: 1px solid var(--stroke-flyout); border-radius: var(--r-overlay); background: var(--layer-strong); color: var(--ink); box-shadow: var(--shadow-flyout); }
-[data-theme="light"] .edit-toolbar { background: #fff; }
+.edit-toolbar { position: fixed; z-index: 50; padding: 16px; border: 1px solid var(--stroke-flyout); border-radius: var(--r-overlay); color: var(--ink); }
 /* Widget panels and the note pad are flyouts like a folder: the same
    material, outline, shadow, radius and the same enter and exit. */
 .productivity-panel, .note-editor.note-workspace {

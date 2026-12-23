@@ -30,6 +30,10 @@ fn announced(app: &AppHandle, kind: &str) {
         }
         running::refresh();
     }
+    // A headset came or went, or the PC slept meanwhile.
+    if matches!(kind, "ready" | "resume") {
+        on_screen::devices_moved();
+    }
     if kind == "resume" {
         let _ = app.emit("booki://foreground-changed", ());
     }

@@ -19,11 +19,11 @@ import { openBackgroundMenu, openFileMenu, openGroupLook, openMenu } from "./doc
 import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
 import { launchChild, openPath } from "./dock/open-path.js";
 import { pinsMayHaveChanged, startPinCare } from "./dock/pin-care.js";
-import { removeItem } from "./dock/pin-ops.js";
+import { wirePinOps, removeItem } from "./dock/pin-ops.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
 import { setAttention, startRunningPoll } from "./dock/running-windows.js";
-import { wireStack } from "./dock/stack.js";
+import { refreshOpenStack, wireStack } from "./dock/stack.js";
 import { S } from "./dock/state.js";
 import { observeSystem } from "./dock/system-observer.js";
 import { wireUndoToast } from "./dock/undo-toast.js";
@@ -170,7 +170,8 @@ onDockMonitorChanged(() => requestAnimationFrame(forceReframe));
 // (see `deps` there).
 wireLiveWidgets({ startRunningPoll });
 wireRender({ onPointerDown, openMenu, openBackgroundMenu, removeItem, openAddPanel });
-wireUndoToast({ persist });
+wireUndoToast({ persist, refreshOpenStack });
+wirePinOps({ refreshOpenStack });
 wireConfigSync({ hideTip, closeStack, cancelDrag, pinsMayHaveChanged });
 wireStack({ wireStackDragOut, openFileMenu, addToFolderFromDock, openMenu, openGroupLook });
 wireLaunch({ hideTip });

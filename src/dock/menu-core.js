@@ -1,11 +1,11 @@
 /* Placing, opening and closing the dock's context menu. */
 
-import { placeBesideBar, transformOrigin } from "./placement.js";
+import { placeAtPoint, placeBesideBar, transformOrigin } from "./placement.js";
 import { menuItems, menuActions } from "./context-menu.js";
 import { t } from "../i18n.js";
 import { S } from "./state.js";
 import { isVertical } from "./helpers.js";
-import { dockEl, ctxMenu, esc } from "./dom.js";
+import { dockEl, ctxMenu, esc, stackEl } from "./dom.js";
 import { reframe, applyFrame } from "./frame.js";
 
 export function addMenuHead(title, subtitle) {
@@ -44,8 +44,8 @@ export function openMenuSection(e, title, back, build) {
 
 let menuReturnFocus = null;
 let menuPrevReplace = null;
-// The context menu lives beside the bar (like the folder flyout): the window is
-// grown to fit it, so it can never be cut off by the dock window's bounds.
+// The context menu lives beside the bar (like the folder flyout), or at the
+// pointer when it is for something inside an open one.
 export function placeMenu(e, focus = true) {
   if (focus) { menuReturnFocus = ctxMenu._nextReturnFocus || document.activeElement; ctxMenu._nextReturnFocus = null; }
   const cx = e.clientX;
@@ -56,12 +56,16 @@ export function placeMenu(e, focus = true) {
   ctxMenu.classList.remove("hidden");
   document.body.classList.add("menu-open");
   applyFrame();
+  const panel = S.stackOpen && stackEl.getBoundingClientRect();
+  const inPanel = panel && cx >= panel.left && cx <= panel.right && cy >= panel.top && cy <= panel.bottom;
   const put = () => {
-    const { left, top } = placeBesideBar({
+    const box = { width: ctxMenu.offsetWidth, height: ctxMenu.offsetHeight };
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const { left, top } = inPanel ? placeAtPoint({ x: cx, y: cy, box, viewport }) : placeBesideBar({
       bar: dockEl.getBoundingClientRect(),
-      box: { width: ctxMenu.offsetWidth, height: ctxMenu.offsetHeight },
+      box,
       edge: S.cfg.edge,
-      viewport: { width: window.innerWidth, height: window.innerHeight },
+      viewport,
       along: isVertical() ? cy : cx,
       inside: dockEl.getBoundingClientRect(),
     });

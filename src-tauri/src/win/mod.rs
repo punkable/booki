@@ -24,7 +24,9 @@ pub struct WindowInfo {
 #[cfg(windows)]
 pub mod capture;
 #[cfg(windows)]
-pub mod devices;
+mod devices;
+#[cfg(windows)]
+pub(crate) use devices::device_batteries;
 #[cfg(windows)]
 pub mod link_drop;
 #[cfg(windows)]
@@ -87,16 +89,16 @@ pub fn agent_windows() -> Vec<(&'static str, isize)> {
 pub use stub::{
     app_icon_png, app_identity, assoc_executable, bluetooth_radio, clipboard_get_image,
     clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects, cursor_near_window,
-    desktop_foreground, empty_trash, file_description, file_thumbnail, focus_window,
-    foreground_exe, foreground_is_capture, foreground_maximized_on, foreground_occludes,
-    foreground_place, get_autostart, index_rows, is_fullscreen_on, known_folders, list_windows,
-    lock_screen, media_next, media_now_playing, media_prev, media_seek, media_toggle, move_paths,
-    move_window, notice_access, notice_list, notice_remove, on_fixed_disk, packaged_apps,
-    protect_data, quiet_update_supported, raise_topmost, repair_autostart, set_autostart,
-    set_background_priority, set_capture_visible, set_clipboard_image, set_clipboard_text,
-    shell_name, shortcut_target, sleep, sync_context_menu, taskbar_autohide, toggle_window,
-    trash_count, trash_paths, unprotect_data, volume_get, volume_set, wallpaper_accent, watch_wifi,
-    wifi_status, work_area, work_area_ex,
+    desktop_foreground, device_batteries, empty_trash, file_description, file_thumbnail,
+    focus_window, foreground_exe, foreground_is_capture, foreground_maximized_on,
+    foreground_occludes, foreground_place, get_autostart, index_rows, is_fullscreen_on,
+    known_folders, list_windows, lock_screen, media_next, media_now_playing, media_prev,
+    media_seek, media_toggle, move_paths, move_window, notice_access, notice_list, notice_remove,
+    on_fixed_disk, packaged_apps, protect_data, quiet_update_supported, raise_topmost,
+    repair_autostart, set_autostart, set_background_priority, set_capture_visible,
+    set_clipboard_image, set_clipboard_text, shell_name, shortcut_target, sleep, sync_context_menu,
+    taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data, volume_get,
+    volume_set, wallpaper_accent, watch_wifi, wifi_status, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

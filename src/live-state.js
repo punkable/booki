@@ -35,6 +35,10 @@ function reading(kind, read, decode = (payload) => payload) {
     get value() { return value; },
     /** Ask now; rejects when the reading fails and keeps the last value. */
     refresh,
+    /** Take the answer to a question of your own as the new value. */
+    settle,
+    /** Hear of new values without asking for them. */
+    watch(fn) { subscribers.add(fn); },
     /** Call `fn` with the current value, if there is one, and with every new one. */
     subscribe(fn) {
       subscribers.add(fn);
@@ -88,6 +92,10 @@ export const wifiState = reading("wifi", () => invoke("wifi_status"));
 
 /** Whether the Bluetooth radio is on; null on a PC without one. */
 export const bluetoothState = reading("bluetooth", () => invoke("bluetooth_state"), (payload) => payload?.on ?? null);
+
+/** `[{ name, level, kind, charging, source }]`, lowest first: what Rust knows of
+ *  each device (device_battery.rs). A mouse that sleeps keeps its last level. */
+export const devicesState = reading("devices", async () => (await invoke("device_batteries")) || []);
 
 /** `{ count, preview, image }`: what was copied last. */
 export const clipboardState = reading("clip-history", () => invoke("clipboard_summary"));

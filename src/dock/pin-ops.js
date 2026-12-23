@@ -16,7 +16,12 @@ import { render } from "./render.js";
 import { showUndoToast } from "./undo-toast.js";
 import { popButton, showConfirmPop, closeTrashPop, placePop } from "./popovers.js";
 import { reloadConfig, persist } from "./config-sync.js";
-import { findSamePin, insertPins } from "../pins.js";
+import { findSamePin, insertPins, removePin } from "../pins.js";
+
+// Calls into modules that import this one. dock.js wires them before boot, so
+// the imports never form a cycle.
+const deps = {};
+export function wirePinOps(fns) { Object.assign(deps, fns); }
 
 export async function addWidget(type, { showError = true, style, after } = {}) {
   const pin = { id: uid(), name: widgetLabel(type), path: "", args: [], kind: "widget", widget: type, ...(style ? { style } : {}) };
@@ -286,21 +291,25 @@ export async function addSeparatorAfter(id) {
   await render();
   reframe();
 }
+/** Take a pin off the dock, whether it is on the bar or inside a group. */
 export async function removeItem(id) {
-  const index = S.cfg.pinned.findIndex((a) => a.id === id);
-  const removed = index >= 0 ? S.cfg.pinned[index] : null;
-  if (!removed) return;
+  const group = S.cfg.pinned.find((pin) => (pin.children || []).some((child) => child.id === id));
+  const row = group ? group.children : S.cfg.pinned;
+  const index = row.findIndex((a) => a.id === id);
+  if (index < 0) return;
+  const removed = row[index], afterId = row[index - 1]?.id ?? null;
   // Play a quick fade+scale-out on the tile before the re-render swaps it away.
-  const el = dockEl.querySelector(`.tile[data-id="${id}"]`);
+  const el = group ? stackEl?.querySelector(`[data-child-id="${CSS.escape(id)}"]`) : dockEl.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
   if (el && !reduceMotion()) {
     el.classList.add("tile-out");
     await new Promise((r) => setTimeout(r, 170));
   }
-  S.cfg.pinned = S.cfg.pinned.filter((a) => a.id !== id);
+  S.cfg.pinned = removePin(S.cfg.pinned, id);
   if (!(await persist())) return;
   await render();
   reframe();
-  showUndoToast(removed, index);
+  if (group) await deps.refreshOpenStack(S.cfg.pinned.find((pin) => pin.id === group.id));
+  showUndoToast(removed, { index, afterId, groupId: group?.id ?? null });
 }
 
 // Open files with an app and remember them as recents (a small jump list).

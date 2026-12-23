@@ -5,7 +5,7 @@ import { icon } from "../icons.js";
 import { emo } from "../emoji.js";
 import { libGlyphSVG } from "../icon-library.js";
 import { t } from "../i18n.js";
-import { clearStackTint, closeStack, onFlyoutClose, showFlyout } from "./flyout.js";
+import { clearStackTint, closeStack, emptyFlyout, onFlyoutClose, showFlyout } from "./flyout.js";
 import { enhanceGroupView } from "./group-view.js";
 import { groupAppearance } from "../group-style.js";
 import { mountFolder } from "./folder-view.js";
@@ -30,11 +30,19 @@ export function hubSize(child) {
   return WIDE_HUB_WIDGETS.has(child.widget) ? "wide" : SMALL_HUB_WIDGETS.has(child.widget) ? "small" : "medium";
 }
 /** Re-open the group that is showing so a change to its contents appears. */
+/** Draw an open group again after a change to it, where it is and as scrolled
+ *  as it was: it never closes, so nothing blinks. */
 export async function refreshOpenStack(group) {
-  const tile = dockEl.querySelector(`.tile[data-id="${group.id}"]`);
-  if (!tile) return;
-  closeStack();
-  await openStack(tile, S.cfg.pinned.find((pin) => pin.id === group.id) || group);
+  const tile = group && dockEl.querySelector(`.tile[data-id="${group.id}"]`);
+  if (!tile || !S.stackOpen || S.stackItemId !== group.id) return;
+  const scroll = stackEl.querySelector(".stack-grid")?.scrollTop || 0;
+  const focused = stackEl.contains(document.activeElement);
+  emptyFlyout();
+  await openStack(tile, S.cfg.pinned.find((pin) => pin.id === group.id) || group, { stay: true });
+  const grid = stackEl.querySelector(".stack-grid");
+  if (!grid) return;
+  grid.scrollTop = scroll;
+  if (focused) grid.focus({ preventScroll: true });
 }
 import { closeProductivityPanel, openWidget } from "./widget-editors.js";
 import { renameGroup } from "./pin-ops.js";
@@ -107,7 +115,7 @@ function widgetCell(item, it, tileEl) {
     openWidget(it, tileEl);
   });
   deps.wireStackDragOut(cell, item, it);
-  cell.addEventListener("contextmenu", (e) => deps.openFileMenu(e, it, item), { capture: true });
+  cell.addEventListener("contextmenu", (e) => deps.openMenu(e, it, item), { capture: true });
   return cell;
 }
 
@@ -127,7 +135,7 @@ function appCell(item, it) {
     const letter = () => { art.classList.remove("skel"); art.innerHTML = it.kind === "folder" ? emo("folder", 26) : esc((title[0] || "?").toUpperCase()); };
     resolveIcon(it).then((src) => { if (src) art.outerHTML = `<img src="${esc(src)}" alt="" />`; else letter(); }).catch(letter);
   }
-  cell.addEventListener("contextmenu", (e) => deps.openFileMenu(e, it, item));
+  cell.addEventListener("contextmenu", (e) => deps.openMenu(e, it, item));
   cell.addEventListener("click", (e) => {
     if (cell._suppressClick) return; // a drag just happened → don't also launch
     launchChild(it, { newInstance: e.shiftKey });
@@ -168,13 +176,13 @@ function mountGroup(item, { tileEl, tools, grid, signal }) {
     if (!child) return;
     e.preventDefault(); e.stopPropagation();
     const r = cell.getBoundingClientRect();
-    deps.openFileMenu(new MouseEvent("contextmenu", { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), child, item);
+    deps.openMenu(new MouseEvent("contextmenu", { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), child, item);
   });
   stackEl.addEventListener("contextmenu", (e) => { if (!e.target.closest("button, input, .stack-item")) deps.openMenu?.(e, item); }, { signal });
   return enhanceGroupView(stackEl, tools, grid, item);
 }
 
-export async function openStack(tileEl, item) {
+export async function openStack(tileEl, item, { stay = false } = {}) {
   if (item.kind === "group") item = S.cfg.pinned.find((pin) => pin.id === item.id) || item;
   if (S.stackOpen && S.stackItemId === item.id) return;
   if (S.stackOpen) closeStack();
@@ -216,5 +224,5 @@ export async function openStack(tileEl, item) {
   // Pick up any widgets rendered inside the flyout so they poll live while open.
   cacheWidgetEls();
   syncPolls();
-  showFlyout(tileEl);
+  showFlyout(tileEl, { stay });
 }
