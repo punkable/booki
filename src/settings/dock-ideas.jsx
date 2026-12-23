@@ -13,7 +13,7 @@ const SHOWN = 3;
 const listed = (names) => names.join(", ");
 
 /** What to offer now: at most three, the most useful first. */
-export function ideasFor(cfg, found) {
+function ideasFor(cfg, found) {
   const ignored = new Set(cfg.ignoredAppSuggestions || []);
   const pin = (id) => cfg.pinned.find((item) => item.id === id && item.kind === "app");
   const keys = pinnedKeys(cfg.pinned);

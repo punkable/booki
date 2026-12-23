@@ -13,7 +13,7 @@ const EVERY_MS = 6 * 3600 * 1000;
 let told = "";
 let waiting = false;
 
-export async function checkPluginUpdates() {
+async function checkPluginUpdates() {
   // Tucked away right now: look when the dock is next out, not in six hours.
   if (document.hidden) {
     if (!waiting) {

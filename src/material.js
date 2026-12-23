@@ -85,7 +85,7 @@ export function shapeOf(el, radius) {
 }
 
 /** Is the page currently dark (explicit theme or following the system)? */
-export function isDark() {
+function isDark() {
   const theme = document.documentElement.getAttribute("data-theme");
   if (theme) return theme === "dark";
   return matchMedia("(prefers-color-scheme: dark)").matches;
@@ -112,7 +112,7 @@ export function setMaterialTint(value) {
 
 /** Follow the setting; queue the hide after any in-flight application so a
  * late native command cannot bring an obsolete surface back. */
-export function setMaterialEnabled(on) {
+function setMaterialEnabled(on) {
   on = on !== false;
   if (on === enabled) return;
   enabled = on;

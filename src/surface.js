@@ -13,7 +13,7 @@
    read as their closest style; the backend migrates them on load (config
    rev 11). */
 
-export const SURFACE_STYLES = ["taskbar", "glass", "solid"];
+const SURFACE_STYLES = ["taskbar", "glass", "solid"];
 
 /** Preset fill colours. Labels live in i18n (`tint.<id>`). */
 // Booki's own fills: quiet darks, then quiet lights, each holding up as
@@ -52,7 +52,7 @@ export function transparencyReduced(cfg) {
 }
 
 /** The style actually painted: reduced transparency always paints solid. */
-export function effectiveSurface(cfg) {
+function effectiveSurface(cfg) {
   return transparencyReduced(cfg) ? "solid" : resolveSurfaceStyle(cfg);
 }
 
@@ -86,7 +86,7 @@ export function surfaceAlpha(cfg) {
 }
 
 /** Menus and flyouts carry text, so they never get thinner than this. */
-export function panelAlpha(cfg) {
+function panelAlpha(cfg) {
   return Math.round(Math.min(1, Math.max(0.78, surfaceAlpha(cfg) + 0.18)) * 100) / 100;
 }
 
@@ -111,7 +111,7 @@ export function surfaceForeground(cfg) {
 }
 
 /** Flyouts have a denser tint than the bar, including thin glass. */
-export function panelForeground(cfg) {
+function panelForeground(cfg) {
   const tint = resolveGlassTint(cfg);
   if (!tint) return "";
   const linear = [1, 3, 5].map((start) => {

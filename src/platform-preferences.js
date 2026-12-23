@@ -26,7 +26,7 @@ function refreshPlatformPreferences() {
 }
 /** Windows Accessibility > Text size (100–225 %) as `--os-text-scale` on the
  *  root. Only Settings' stylesheet reads it; the dock keeps its own sizes. */
-export function applyTextScale(percent) {
+function applyTextScale(percent) {
   const scale = Math.min(2.25, Math.max(1, Number(percent) / 100 || 1));
   document.documentElement.style.setProperty('--os-text-scale', String(scale));
 }

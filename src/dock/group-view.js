@@ -7,11 +7,11 @@ import { persist } from "./config-sync.js";
 import { densityWheel, flyoutPicker, flyoutSearch, gridArrows } from "./flyout-tools.js";
 
 const sessions = new Map();
-export const GROUP_VIEWS = ["list", "small", "medium", "large"];
+const GROUP_VIEWS = ["list", "small", "medium", "large"];
 /** From here on, looking for something takes longer than typing it. */
 const SEARCH_FROM = 17;
 const norm = (value) => String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
-export function filterGroup(children, query) { const q = norm(query).trim(); return children.filter((item) => norm([item.name, item.widget ? widgetDisplayName(item.widget, t) : "", baseTitle(item.path)].filter(Boolean).join(" ")).includes(q)); }
+function filterGroup(children, query) { const q = norm(query).trim(); return children.filter((item) => norm([item.name, item.widget ? widgetDisplayName(item.widget, t) : "", baseTitle(item.path)].filter(Boolean).join(" ")).includes(q)); }
 
 /* Filtering hides existing cells, retaining widget listeners and sensor polls. */
 export function enhanceGroupView(stack, tools, grid, item) {

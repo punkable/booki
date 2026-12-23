@@ -151,7 +151,7 @@ function AgentBridge() {
   </>;
 }
 
-export function ClipboardPolicy({ cfg, set }) {
+function ClipboardPolicy({ cfg, set }) {
   const [storageFailed, setStorageFailed] = useState(false);
   const [armed, setArmed] = useState(false), [clearFailed, setClearFailed] = useState(false);
   useEffect(() => {

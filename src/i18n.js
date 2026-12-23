@@ -12,6 +12,14 @@ const PACKS = {
 export const LANGS = ["en", ...Object.keys(PACKS)];
 
 const dict = { en };
+/** Texts only some windows need, registered by who shows them. */
+const extra = [];
+export function addTexts(english, packs) { Object.assign(en, english); extra.push(packs); }
+
+async function load(name) {
+  const parts = await Promise.all([PACKS[name], ...extra.map((packs) => packs[name])].map((pack) => pack()));
+  return Object.assign({}, ...parts.map((part) => part.default));
+}
 let lang = "en";
 let generation = 0;
 
@@ -28,7 +36,7 @@ export async function ensureLang(value) {
   const mine = ++generation;
   const wanted = resolveLang(value);
   if (!dict[wanted]) {
-    try { dict[wanted] = (await PACKS[wanted]()).default; } catch (_) { /* English until the next try */ }
+    try { dict[wanted] = await load(wanted); } catch (_) { /* English until the next try */ }
   }
   if (mine === generation) setLang(wanted);
 }

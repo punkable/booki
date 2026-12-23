@@ -17,15 +17,23 @@ const mock = `{
     return old(cmd, args);
   };
 }`;
-test("a remembered reset notifies without an AI tile, and a restart does not repeat it", async () => {
+const ai = { id: "ai", kind: "widget", widget: "ai", name: "", path: "" };
+test("nobody's session logs are read without the AI widget", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [], autoHideMode: "always" }), initScript: mock });
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.__usageReads), 0);
+  assert.deepEqual(errors, []); await page.close();
+});
+test("a remembered reset notifies who follows it, and a restart does not repeat it", async () => {
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [ai], autoHideMode: "always" }), initScript: mock });
+  await page.waitForFunction(() => window.__usageNotices.length);
   assert.deepEqual(await page.evaluate(() => window.__usageNotices), ["Codex: scheduled reset time reached"]);
   assert.equal(await page.evaluate(() => window.__usageReads), 1, "one coalesced native read");
   const saved = await page.evaluate(() => localStorage.getItem("booki.usageResets"));
   assert.equal(JSON.parse(saved).seen.length, 1);
   assert.deepEqual(errors, []);
   await page.close();
-  const restarted = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [] }), initScript: `${mock}\nlocalStorage.setItem("booki.usageResets", ${JSON.stringify(saved)});` });
+  const restarted = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [ai] }), initScript: `${mock}\nlocalStorage.setItem("booki.usageResets", ${JSON.stringify(saved)});` });
   assert.deepEqual(await restarted.page.evaluate(() => window.__usageNotices), []);
   assert.deepEqual(restarted.errors, []);
   await restarted.page.close();

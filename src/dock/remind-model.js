@@ -53,7 +53,7 @@ export function ringsOn({ days = [], date }, day) {
 }
 
 /** The next time it rings, or null once it is behind. */
-export function nextRing(remind, now = new Date()) {
+function nextRing(remind, now = new Date()) {
   const [hours, minutes] = remind.at.split(":").map(Number);
   if (!remind.days?.length) { const once = new Date(`${remind.date}T${remind.at}`); return once > now ? once : null; }
   for (let i = 0; i <= 7; i++) {

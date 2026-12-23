@@ -578,9 +578,6 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .download-form { display: grid; gap: 10px; }
 .download-form input[type="url"] { width: 100%; padding: 8px 10px; border-radius: var(--r-control); border: 1px solid var(--stroke-strong); background: var(--layer); color: var(--ink); font: inherit; }
 .download-form .productivity-button.primary { background: var(--accent); color: var(--accent-contrast, #fff); }
-.device-offer-copy { display: grid; gap: 4px; min-width: 0; }
-.device-offer-copy small { font-size: 0.75rem; line-height: 1.35; opacity: 0.8; }
-.device-offer-copy .link { justify-self: start; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.75rem; cursor: pointer; }
 .terms-check { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 0.75rem; color: var(--ink-2); cursor: pointer; }
 .terms-check .link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .rgb-profiles { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -667,7 +664,6 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .reading-card > summary { cursor: pointer; list-style: none; }
 .reading-card > summary::-webkit-details-marker { display: none; }
 .reading-card[open] > summary { margin-bottom: 10px; }
-.device-reading-note { display: block; color: var(--ink-2); line-height: 1.5; }
 .ai-missing, .ai-quota-note { display: block; margin: 8px 2px 0; color: var(--ink-2); font-size: 12px; line-height: 1.45; }
 .ai-quota-note { margin: 8px 2px 0; }
 

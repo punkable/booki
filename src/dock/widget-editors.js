@@ -71,7 +71,7 @@ export function openWidget(item, tile = dockEl) {
   }
   return openSystemPanel(item, tile);
 }
-export function openProductivity(item, tile) {
+function openProductivity(item, tile) {
   if (!item.url && S.productivityPanel && S.productivityPanel._opener === tile && S.productivityPanel._itemId === item.id) { closeProductivityPanel(); return; }
   closeProductivityPanel();
   const panel = buildProductivityPanel(item, {
@@ -154,7 +154,7 @@ async function closeNoteEditor() {
   dismissFlyout(editor, () => { reframe(); scheduleHide(); });
   return true;
 }
-export async function editNote(item) {
+async function editNote(item) {
   // A second click on the same Notes widget closes its editor, like a panel.
   const reopen = !(noteEditor && noteEditor._itemId === item.id);
   if (!(await closeNoteEditor()) || !reopen) return;

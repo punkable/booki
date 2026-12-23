@@ -18,7 +18,7 @@ import { emo } from "../emoji.js";
 import { WIDGET_ICONS, WIDGET_GLYPHS, RING_WIDGETS, PREVIEW_WIDGETS, RING_DEFAULTS, systemMetrics } from "../widgets-meta.js";
 import { reduceMotion } from "./motion.js";
 
-export const RING_R = 15.5; // SVG viewBox 0 0 36 36
+const RING_R = 15.5; // SVG viewBox 0 0 36 36
 export const RING_C = 2 * Math.PI * RING_R;
 /** Transport glyphs for the media card — filled, rounded, Fluent-like SVGs. */
 export const MEDIA_SVG = {
@@ -151,7 +151,7 @@ export function setSystem(el, stats, labels) {
    (easeOut), so CPU/RAM/volume tick up smoothly instead of snapping. Cheap:
    one rAF chain per metric, and it no-ops when the value is unchanged or
    motion is reduced. */
-export function tweenNumber(el, to, fmt) {
+function tweenNumber(el, to, fmt) {
   const from = Number(el.dataset.v);
   el.dataset.v = String(to);
   if (reduceMotion() || !Number.isFinite(from) || from === to) {
@@ -214,7 +214,7 @@ export function setText(el, label, value, title) {
 }
 
 /** Set a node's text only when it differs. */
-export function putText(node, text) {
+function putText(node, text) {
   const next = String(text ?? "");
   if (node && node.textContent !== next) node.textContent = next;
 }
@@ -222,7 +222,7 @@ export function putText(node, text) {
 /* A line that doesn't fit its box scrolls gently in a loop instead of being
    chopped by ellipsis — essential on the compact vertical card. Rebuilt only
    when the text changes so the animation never restarts mid-scroll. */
-export function setMarqueeText(el, text, keyName, force = false) {
+function setMarqueeText(el, text, keyName, force = false) {
   if (!el) return;
   if (!force && el.dataset[keyName] === text) return;
   el.dataset[keyName] = text;

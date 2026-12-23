@@ -116,7 +116,6 @@ export function syncPolls({ repaint = true } = {}) {
 export function startPolls() {
   clearInterval(widgetPollTimer);
   widgetPollTimer = null;
-  if (S.cfg?.notchAgents !== false && !S.displayOff) pollAi();
   if (S.hiddenState || S.displayOff) return; // tucked away or screen off → stay idle
   deps.startRunningPoll(); // running-app indicators + trash badge (independent of widgets)
   const k = pollKinds();

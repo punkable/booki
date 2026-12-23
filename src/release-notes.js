@@ -1,5 +1,15 @@
 /* Current update is localized; historical notes retain their original text. */
-import { t, curLang } from "./i18n.js";
+import { addTexts, t, curLang } from "./i18n.js";
+import english from "./locales/releases/en.js";
+
+// The notes of every version weigh as much as half the interface: only the
+// window that shows them carries them.
+addTexts(english, {
+  es: () => import("./locales/releases/es.js"),
+  pt: () => import("./locales/releases/pt.js"),
+  fr: () => import("./locales/releases/fr.js"),
+  de: () => import("./locales/releases/de.js"),
+});
 
 // Release dates are written as "2026-10-05" or, in older notes, "2 jul 2026".
 const MONTHS = { jan: 0, ene: 0, feb: 1, mar: 2, apr: 3, abr: 3, may: 4, jun: 5, jul: 6, aug: 7, ago: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11, dic: 11 };

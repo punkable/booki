@@ -20,7 +20,7 @@ export function rovingTiles(root) {
 
 /** Where a key moves focus, or -1 when the key is not a bar movement key.
  * @param {string} key @param {number} index @param {number} count @param {boolean} vertical */
-export function rovingTarget(key, index, count, vertical) {
+function rovingTarget(key, index, count, vertical) {
   if (count < 1) return -1;
   const back = vertical ? "ArrowUp" : "ArrowLeft";
   const forward = vertical ? "ArrowDown" : "ArrowRight";

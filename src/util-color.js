@@ -18,7 +18,7 @@ export function rgbToHex({ r, g, b }) {
 }
 
 /** Darken a hex color by a 0–1 amount (toward black). */
-export function darken(hex, amount = 0.18) {
+function darken(hex, amount = 0.18) {
   const { r, g, b } = hexToRgb(hex);
   const f = 1 - amount;
   return rgbToHex({ r: r * f, g: g * f, b: b * f });

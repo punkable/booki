@@ -121,7 +121,7 @@ export function learnManners(wanted = null) {
 
 /** `glance` opens it small, over as little as possible; resting there brings
  *  the rest. The keyboard opens all of it. */
-export function openCard({ glance = false } = {}) {
+function openCard({ glance = false } = {}) {
   if (N.watching || N.scene === "game") return;
   if (!N.canPeek || N.cardOpen || N.drag || N.dropping || !hasContent()) return;
   N.cardOpen = true;

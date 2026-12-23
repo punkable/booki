@@ -21,7 +21,7 @@ function focusPins(items = [], out = []) {
 }
 
 /** Pure: what the running focus blocks want right now. */
-export function focusSession(pinned, now = Date.now()) {
+function focusSession(pinned, now = Date.now()) {
   const running = focusPins(pinned).filter((item) => Number(item.style?.endsAt) > now);
   return {
     running: running.length > 0,

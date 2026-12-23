@@ -37,7 +37,7 @@ export function pinnedKeys(pinned, identities = {}) {
   const walk = (items) => { for (const item of items || []) { if (item.path) keys.add(appKey(item, identities)); if (item.children) walk(item.children); } };
   walk(pinned); return keys;
 }
-export function isPinned(keys, path, _name, identities = {}, args = []) { return keys.has(appKey({ path, args }, identities)); }
+function isPinned(keys, path, _name, identities = {}, args = []) { return keys.has(appKey({ path, args }, identities)); }
 export function runningCandidates(windows, keys, identities = {}) {
   const seen = new Set(); const out = [];
   for (const w of windows || []) {

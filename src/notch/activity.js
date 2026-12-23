@@ -185,6 +185,7 @@ export function repaint() {
   clearTimeout(expiry);
   ticking = look?.tick ? setInterval(() => { if (!document.hidden) repaint(); }, look.tick) : null;
   expiry = activity?.until ? setTimeout(repaint, Math.max(50, activity.until - Date.now() + 20)) : null;
+  takeTurns();
   if (N.cardOpen) paintCard();
 }
 
@@ -197,7 +198,11 @@ function fitTab(live) {
   pill.style.setProperty("--live-w", `${Math.ceil(Math.max(56, Math.min(200, width + gap * Math.max(0, shown.length - 1) + 24)))}px`);
 }
 
-// Several ongoing things take turns.
-setInterval(() => {
-  if (N.canLive && !document.hidden && !N.cardOpen && (N.focusTimers.length || N.download)) repaint();
-}, TURN_MS);
+// A timer and a download at once take turns; alone, neither needs a clock.
+let turns = null;
+function takeTurns() {
+  const wanted = N.canLive && !!timerActivity(Date.now()) && !!downloadActivity(Date.now());
+  if (wanted === !!turns) return;
+  clearInterval(turns);
+  turns = wanted ? setInterval(() => { if (!document.hidden && !N.cardOpen) repaint(); }, TURN_MS) : null;
+}

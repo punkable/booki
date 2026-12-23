@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { LANGS, resolveLang } from "../src/i18n.js";
 
 const all = {};
-for (const lang of LANGS) all[lang] = (await import(`../src/locales/${lang}.js`)).default;
+for (const lang of LANGS) all[lang] = { ...(await import(`../src/locales/${lang}.js`)).default, ...(await import(`../src/locales/releases/${lang}.js`)).default };
 const reference = Object.keys(all.en);
 
 test("every language ships every key", () => {

@@ -14,17 +14,17 @@ import { reframe } from "./frame.js";
 import { showNoticeToast } from "./undo-toast.js";
 import { singleFlight } from "./async-cache.js";
 
-export const LOOK_AGAIN = 3 * 60000;
+const LOOK_AGAIN = 3 * 60000;
 const RETRY = 5000;
 
 /** Every app of the bar and its groups, except the ones kept on purpose. */
-export function appPins(items = []) {
+function appPins(items = []) {
   return items.flatMap((item) => (item.kind === "group" ? appPins(item.children)
     : item.kind === "app" && item.path && !item.keep ? [item] : []));
 }
 
 /** Remove pins wherever they are; a group stays, even with one item left. */
-export function withoutPins(items, ids) {
+function withoutPins(items, ids) {
   return items.filter((item) => !ids.has(item.id))
     .map((item) => (item.kind === "group" ? { ...item, children: withoutPins(item.children || [], ids) } : item))
     .filter((item) => item.kind !== "group" || item.children.length || !items.some((old) => old.id === item.id && old.children?.length));
@@ -32,7 +32,7 @@ export function withoutPins(items, ids) {
 
 /** Which of the missing apps may go now. A whole dock missing at once is not
  *  someone uninstalling: nothing is touched then. */
-export function confirmedGone(gone, firstSeen, now, total) {
+function confirmedGone(gone, firstSeen, now, total) {
   for (const id of [...firstSeen.keys()]) if (!gone.includes(id)) firstSeen.delete(id);
   for (const id of gone) if (!firstSeen.has(id)) firstSeen.set(id, now);
   if (gone.length >= 5 && gone.length > total / 2) return [];

@@ -93,7 +93,7 @@ function paintFiles() {
 }
 
 let room = 0;
-export function setTray(files) {
+function setTray(files) {
   const before = N.tray.map((file) => file.path).join("\n");
   N.tray = Array.isArray(files) ? files : [];
   const now = N.tray.map((file) => file.path).join("\n");

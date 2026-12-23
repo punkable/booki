@@ -157,6 +157,9 @@ function noteUsage(providers) {
   if (usageQueue.length && !usageRetry) usageRetry = setInterval(flushUsage, 20000);
   flushUsage();
 }
+function followsUsage(pins = S.cfg?.pinned || []) {
+  return S.cfg?.notchAgents !== false && pins.some((pin) => (pin.kind === "widget" && pin.widget === "ai" && pin.style?.aiView !== "activity") || followsUsage(pin.children || []));
+}
 export const pollAi = singleFlight(async () => {
   const revision = stageRevision;
   const stages = await invoke("agent_activity").catch(() => null);
@@ -165,8 +168,7 @@ export const pollAi = singleFlight(async () => {
     stages.forEach(updateStage);
     paintAi(aiReading.last || []);
   }
-  // Optional reset notifications also use this reading without a tile.
-  let needUsage = S.cfg?.notchAgents !== false;
+  let needUsage = followsUsage();
   eachWidget("ai", el => {
     if (findWidgetPin(el.dataset.id)?.style?.aiView !== "activity") needUsage = true;
   });
@@ -177,8 +179,6 @@ export const pollAi = singleFlight(async () => {
   paintAi(providers); syncRotation(); noteUsage(providers);
 });
 
-// Reset notices keep working with the bar tucked away and with no AI tile.
-// Only the existing read-only usage command runs, at most once per 5 minutes.
-setInterval(() => {
-  if (S.cfg && S.cfg.notchAgents !== false && !S.displayOff) pollAi();
-}, 300000);
+// "Your limit is back" also arrives with the bar tucked away, for who follows
+// it with the AI widget. Nobody else's session logs are read for it.
+setInterval(() => { if (!S.displayOff && followsUsage()) pollAi(); }, 300000);

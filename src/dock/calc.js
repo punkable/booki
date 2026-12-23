@@ -96,7 +96,7 @@ const PERCENT_OF = new RegExp(`^(.+?)\\s*%\\s*${OF}\\s*(.+)$`, "i");
 const AMOUNT = /^(.*?[\d)])\s*([a-zA-Zà-ÿÀ-ß°º"][^\d\s]*[23²³]?(?:\/[a-z]+)?|°\s?[cf])$/;
 
 /** Up to 10 figures, without the dust of binary fractions. */
-export function writeNumber(value, lang, figures = 10) {
+function writeNumber(value, lang, figures = 10) {
   const size = Math.abs(value);
   if (size && (size >= 1e15 || size < 1e-6)) return value.toExponential(6).replace(/\.?0+e/, "e").replace("e+", "e");
   const digits = size >= 1 ? Math.max(0, figures - Math.floor(Math.log10(size) + 1)) : figures > 6 ? 8 : 6;

@@ -2,7 +2,7 @@
 import { canonicalWidget, systemMetrics } from "../widgets-meta.js";
 
 /** Cells a widget spans. */
-export function widgetSpan(widget, style = {}) {
+function widgetSpan(widget, style = {}) {
   const type = canonicalWidget(widget);
   // A gauge is one cell; the network reading needs two for its rates.
   if (type === "system") return systemMetrics(style).reduce((cells, metric) => cells + (metric === "net" ? 2 : 1), 0);

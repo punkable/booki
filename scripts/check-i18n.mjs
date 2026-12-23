@@ -13,8 +13,10 @@ const ROOT = process.cwd();
 const REFERENCE = "en"; // the language t() ultimately falls back to
 
 const dicts = {};
-for (const file of fs.readdirSync(path.join(ROOT, "src/locales"))) {
-  dicts[path.basename(file, ".js")] = (await import(pathToFileURL(path.join(ROOT, "src/locales", file)).href)).default;
+const texts = async (...file) => (await import(pathToFileURL(path.join(ROOT, "src/locales", ...file)).href)).default;
+for (const file of fs.readdirSync(path.join(ROOT, "src/locales")).filter((name) => name.endsWith(".js"))) {
+  // The release notes are a file of their own per language.
+  dicts[path.basename(file, ".js")] = { ...(await texts(file)), ...(await texts("releases", file)) };
 }
 const langs = Object.keys(dicts).sort();
 if (!dicts[REFERENCE]) {

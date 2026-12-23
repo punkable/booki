@@ -16,7 +16,7 @@ function hashName(text) {
   return Math.abs(h);
 }
 
-export function isWebPath(path) {
+function isWebPath(path) {
   return /^https?:\/\//i.test(String(path || ""));
 }
 

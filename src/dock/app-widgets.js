@@ -55,7 +55,7 @@ export function openMediaSource(source, items = []) {
 
 // Private-window flag per browser, for the card's second button.
 const PRIVATE_FLAGS = [[/msedge/, "--inprivate"], [/firefox|librewolf|waterfox|floorp|zen/, "--private-window"], [/opera/, "--private"], [/chrome|brave|vivaldi/, "--incognito"]];
-export function privateFlag(item) {
+function privateFlag(item) {
   const hay = (item.path || "").toLowerCase();
   return PRIVATE_FLAGS.find(([re]) => re.test(hay))?.[1] || "";
 }

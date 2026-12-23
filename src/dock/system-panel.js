@@ -602,7 +602,7 @@ function allWidgetPins(type, items = S.cfg?.pinned || []) {
 export function videoUrl(value) {
   try { const url = new URL(value.trim()); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch { return null; }
 }
-export function formatPluginResult(id, value) {
+function formatPluginResult(id, value) {
   if (id === "winget") return String(value || t("plugins.noData"));
   let data;
   try { data = typeof value === "string" ? JSON.parse(value) : value; } catch { return t("plugins.noData"); }

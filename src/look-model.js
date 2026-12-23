@@ -19,8 +19,8 @@ export const COLOR_SOURCES = ["windows", "wallpaper", "custom"];
 export const SURFACE_COLORS = ["auto", "wallpaper"];
 const HEX = /^#[0-9a-f]{6}$/i;
 // The Windows 11 taskbar's own fills in dark and light mode.
-export const TASKBAR_DARK = "#202020";
-export const TASKBAR_LIGHT = "#eeeeee";
+const TASKBAR_DARK = "#202020";
+const TASKBAR_LIGHT = "#eeeeee";
 // Windows 11 acrylic tints, one per theme: the light flyout fill and the
 // dark one. Over the native blur they read as the system's own material.
 const GLASS_AUTO = { dark: "#2c2c2c", light: "#fcfcfc" };
@@ -39,7 +39,7 @@ export function surfaceColor(cfg) {
 }
 
 /** `a` moved toward `b` by `amount` (0–1). */
-export function mixHex(a, b, amount) {
+function mixHex(a, b, amount) {
   const x = hexToRgb(a);
   const y = hexToRgb(b);
   const at = (p, q) => p + (q - p) * amount;
@@ -59,7 +59,7 @@ function themeIsDark(theme, systemDark) {
 /** The taskbar's fill: Windows paints it dark or light like its mode, and
  * with a deep shade of the accent when "show accent on taskbar" is on (dark
  * mode only, as in Windows). */
-export function taskbarFill(dark, platform) {
+function taskbarFill(dark, platform) {
   const accent = HEX.test(platform?.accent || "") ? platform.accent.toLowerCase() : "";
   if (!dark) return TASKBAR_LIGHT;
   return platform?.accentOnTaskbar && accent ? mixHex(accent, "#000000", 0.45) : TASKBAR_DARK;
