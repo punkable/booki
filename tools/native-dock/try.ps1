@@ -7,7 +7,7 @@ Add-Type -Namespace Booki -Name Hit -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
 [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
 [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point at);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string name);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, IntPtr name);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect at);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int most);
 '@
@@ -22,7 +22,7 @@ foreach ($way in 'region', 'layered') {
   $running = Start-Process -FilePath $Program -PassThru
   Start-Sleep -Seconds 5
   $rect = [Booki.Hit+Rect]::new()
-  $null = [Booki.Hit]::GetWindowRect([Booki.Hit]::FindWindow('BookiNativeDock', $null), [ref]$rect)
+  $null = [Booki.Hit]::GetWindowRect([Booki.Hit]::FindWindow('BookiNativeDock', [IntPtr]::Zero), [ref]$rect)
   $middle = [int](($rect.L + $rect.R) / 2)
   "$way window $($rect.L),$($rect.T) $($rect.R),$($rect.B): on the bar $(Get-Hit $middle ($rect.B - 40)); above it $(Get-Hit $middle ($rect.T + 20)); at its left $(Get-Hit ($rect.L + 8) ($rect.B - 40))" | Tee-Object -Append (Join-Path $Out 'ways.txt')
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

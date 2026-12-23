@@ -376,7 +376,7 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
         .media
         .as_ref()
         .map_or("", |media| media.source.as_str());
-    let playing = player(&cfg.pinned, source).map(|pin| pin.name.as_str());
+    let playing = player(&cfg.pinned, source);
     let sight = Sight {
         now,
         words,

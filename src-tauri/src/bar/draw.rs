@@ -1,0 +1,749 @@
+//! What each thing on the bar looks like, with the measures of the page's
+//! (dock.css and widgets.css): everything in parts of an icon's side.
+use super::cards::{Body, Card, Ring};
+use super::paint::{Align, Box4, Corner, Pen, Pixels, Type};
+use super::skin::{Skin, Tint};
+use super::tiles::{Face, Mini, Picture, Stand, Tile};
+use crate::colour::{hex, mix, Rgb};
+use std::rc::Rc;
+use windows::core::Result;
+
+const WHITE: Rgb = [255; 3];
+const RED: Rgb = [0xc4, 0x2b, 0x1c];
+const AMBER: Rgb = [0xf5, 0x9e, 0x0b];
+/// Room around a tile for what sticks out of it: dots, counts, shadows.
+pub(super) const ROOM: f32 = 8.0;
+
+/// Finds the pixels of a picture, or nothing while they are on their way.
+pub(super) type Find<'a> = &'a dyn Fn(&Picture) -> Option<Rc<Pixels>>;
+
+pub(super) struct Look<'a> {
+    pub skin: &'a Skin,
+    pub size: f32,
+    pub gap: f32,
+    pub edge: &'a str,
+    pub over: bool,
+    pub pressed: bool,
+    /// Whether the open apps have their dots.
+    pub dots: bool,
+    pub launching: bool,
+    pub find: Find<'a>,
+}
+
+impl Look<'_> {
+    fn vertical(&self) -> bool {
+        matches!(self.edge, "left" | "right")
+    }
+    fn ink(&self, alpha: f32) -> Tint {
+        (self.skin.ink, alpha)
+    }
+    /// The faint light edge of what is raised.
+    fn rim(&self) -> Tint {
+        (WHITE, if self.skin.dark { 0.12 } else { 0.7 })
+    }
+}
+
+fn centered([x, y, w, h]: Box4, side: f32) -> Box4 {
+    [x + (w - side) / 2.0, y + (h - side) / 2.0, side, side]
+}
+
+/// Two see-through colours as one.
+fn blend(a: Tint, b: Tint) -> Tint {
+    let alpha = a.1 + b.1;
+    if alpha <= 0.0 {
+        return a;
+    }
+    (mix(a.0, b.0, b.1 / alpha), alpha)
+}
+
+/// One tile, on a picture that is `ROOM` larger than it on every side.
+pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()> {
+    let size = look.size;
+    let at = [ROOM, ROOM, width, size];
+    let round = Corner::Round(look.skin.tile_radius.min(size / 2.0));
+    if look.over
+        && matches!(
+            tile.face,
+            Face::Icon(..) | Face::Action { .. } | Face::Trash { .. }
+        )
+    {
+        let part = if look.pressed { 0.2 } else { 0.1 };
+        let plate = blend(look.ink(0.09 * (1.0 - part)), (look.skin.accent, part));
+        pen.plate(at, round, plate)?;
+        pen.line(at, round, 1.0, (look.skin.accent, 0.12))?;
+    }
+    match &tile.face {
+        Face::Icon(picture, stand) => icon(pen, picture, stand, at, look)?,
+        Face::Group {
+            colour,
+            glyph,
+            cover,
+            minis,
+        } => group(
+            pen,
+            *colour,
+            glyph.as_deref(),
+            cover.as_ref(),
+            minis,
+            at,
+            look,
+        )?,
+        Face::Action {
+            glyph,
+            lit,
+            plate,
+            cover,
+        } => {
+            let face = centered(at, size * 0.82);
+            match cover.as_ref().map(|cover| (cover, (look.find)(cover))) {
+                Some((Picture::Drawn(name, worn), _)) => drawn(pen, name, worn, face, look)?,
+                Some((_, Some(pixels))) => pen.icon(&pixels, face, true)?,
+                _ => {
+                    let mut ink = look.ink(1.0);
+                    if *lit {
+                        pen.plate(face, Corner::Round(face[2] * 0.27), (look.skin.accent, 1.0))?;
+                        ink = (look.skin.on_accent, 1.0);
+                    } else if *plate {
+                        pen.plate(face, Corner::Round(face[2] * 0.27), look.ink(0.08))?;
+                    }
+                    pen.glyph(glyph, centered(face, face[2] * 0.76), ink)?;
+                }
+            }
+        }
+        Face::Trash { full } => {
+            let face = centered(at, size * 0.74);
+            let (ink, fill, line) = if *full {
+                (
+                    (look.skin.mark, 1.0),
+                    (look.skin.accent, 0.16),
+                    (look.skin.accent, 0.38),
+                )
+            } else {
+                (look.ink(0.82), look.ink(0.08), look.rim())
+            };
+            pen.plate(face, round, fill)?;
+            pen.line(face, round, 1.0, line)?;
+            pen.glyph("trash", centered(face, face[2] * 0.55), ink)?;
+        }
+        Face::Card(card) => self::card(pen, card, at, look)?,
+        Face::Line => {
+            let long = size * 0.29;
+            let [x, y, w, h] = at;
+            let line = if look.vertical() {
+                [x + (w - long) / 2.0, y + h / 2.0 - 1.0, long, 2.0]
+            } else {
+                [x + w / 2.0 - 1.0, y + (h - long) / 2.0, 2.0, long]
+            };
+            pen.faded(line, look.ink(0.26))?;
+        }
+        Face::Guess(picture, stand) => {
+            icon(pen, picture, stand, centered(at, size * 0.8), look)?;
+            let edge = [
+                at[0] + size * 0.01,
+                at[1] + size * 0.01,
+                size * 0.98,
+                size * 0.98,
+            ];
+            pen.dashes(edge, size * 0.28, 1.5, (look.skin.mark, 0.75))?;
+            let mark = size * 0.32;
+            let corner = [at[0] + size - mark, at[1], mark, mark];
+            pen.plate(corner, Corner::Round(mark / 2.0), (look.skin.accent, 1.0))?;
+            pen.glyph(
+                "sparkles",
+                centered(corner, mark * 0.66),
+                (look.skin.on_accent, 1.0),
+            )?;
+        }
+        Face::Welcome => {
+            let face = centered(at, size * 0.82);
+            pen.plate(face, Corner::Round(face[2] / 2.0), (look.skin.accent, 1.0))?;
+            pen.glyph(
+                "plus",
+                centered(face, face[2] * 0.5),
+                (look.skin.on_accent, 1.0),
+            )?;
+        }
+    }
+    marks(pen, tile, at, look)
+}
+
+/// Its open windows and what waits for the person.
+fn marks(pen: &Pen, tile: &Tile, [x, y, w, h]: Box4, look: &Look) -> Result<()> {
+    let count = if look.launching { 1 } else { tile.running };
+    if (count > 0 && look.dots) || tile.waiting {
+        // `along` the bar from the middle, `out` of the tile towards the edge.
+        let dot = |along: f32, long: f32, thick: f32, colour: Rgb| {
+            let gap = 5.0 - thick;
+            let box4 = match look.edge {
+                "top" => [
+                    x + w / 2.0 + along - long / 2.0,
+                    y - gap - thick,
+                    long,
+                    thick,
+                ],
+                "left" => [
+                    x - gap - thick,
+                    y + h / 2.0 + along - long / 2.0,
+                    thick,
+                    long,
+                ],
+                "right" => [x + w + gap, y + h / 2.0 + along - long / 2.0, thick, long],
+                _ => [x + w / 2.0 + along - long / 2.0, y + h + gap, long, thick],
+            };
+            let alpha = if look.launching { 0.6 } else { 1.0 };
+            pen.plate(box4, Corner::Round(thick / 2.0), (colour, alpha))
+        };
+        match count {
+            _ if tile.waiting => dot(0.0, 14.0, 3.0, AMBER)?,
+            1 => dot(0.0, 6.0, 3.0, look.skin.mark)?,
+            n => {
+                for at in 0..n {
+                    let along = (f32::from(at) - (f32::from(n) - 1.0) / 2.0) * 7.0;
+                    dot(along, 4.0, 4.0, look.skin.mark)?;
+                }
+            }
+        }
+    }
+    let noted = matches!(&tile.face, Face::Card(card) if matches!(card.body, Body::Note { .. }));
+    if tile.count > 0 && !noted {
+        let fill = if matches!(tile.face, Face::Trash { .. }) {
+            (look.skin.accent, look.skin.on_accent)
+        } else {
+            (RED, WHITE)
+        };
+        count_mark(
+            pen,
+            tile.count,
+            [x + w + 3.0, y - 3.0],
+            fill,
+            look.skin.fill.0,
+        )?;
+    }
+    Ok(())
+}
+
+/// How many, in a pill whose top right corner is there.
+fn count_mark(
+    pen: &Pen,
+    count: u32,
+    [right, top]: [f32; 2],
+    (fill, ink): (Rgb, Rgb),
+    ring: Rgb,
+) -> Result<()> {
+    let text = if count > 99 {
+        "99+".to_string()
+    } else {
+        count.to_string()
+    };
+    let wide = (text.len() as f32 * 6.2 + 9.0).max(16.0);
+    let at = [right - wide, top, wide, 16.0];
+    let around = [at[0] - 1.5, at[1] - 1.5, at[2] + 3.0, at[3] + 3.0];
+    pen.plate(around, Corner::Round(9.5), (ring, 1.0))?;
+    pen.plate(at, Corner::Round(8.0), (fill, 1.0))?;
+    pen.words(&text, at, Type::new(10.0, 700).centered(), (ink, 1.0))
+}
+
+/// What a pin without a picture wears: its letter, or what it is.
+fn plain(pen: &Pen, stand: &Stand, at: Box4, radius: f32, letter: f32, part: f32) -> Result<()> {
+    pen.plate(at, Corner::Round(radius), (stand.colour, 1.0))?;
+    match stand.glyph {
+        Some(glyph) => pen.glyph(glyph, centered(at, at[2] * part), (stand.ink, 1.0)),
+        None => pen.words(
+            &stand.letter,
+            at,
+            Type::new(letter, 600).centered(),
+            (stand.ink, 1.0),
+        ),
+    }
+}
+
+/// One of Booki's own drawings, worn as a badge, on a tint or alone.
+fn drawn(pen: &Pen, name: &str, worn: &str, at: Box4, look: &Look) -> Result<()> {
+    let accent = look.skin.accent;
+    let [x, y, side, _] = at;
+    let unit = side / 64.0;
+    let plate = [x + 2.0 * unit, y + 2.0 * unit, 60.0 * unit, 60.0 * unit];
+    let corner = Corner::Round(15.0 * unit);
+    let ink = match worn {
+        "glyph" => accent,
+        "tint" => {
+            pen.plate(plate, corner, (accent, 0.18))?;
+            accent
+        }
+        _ => {
+            let (top, bottom) = (hex(accent), hex(mix(accent, [0; 3], 0.2)));
+            let badge = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 60\"><defs>\
+                 <linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" \
+                 stop-color=\"{top}\"/><stop offset=\"1\" stop-color=\"{bottom}\"/></linearGradient>\
+                 </defs><rect width=\"60\" height=\"60\" rx=\"15\" fill=\"url(#g)\"/></svg>"
+            );
+            pen.svg(&badge, plate, 1.0)?;
+            look.skin.on_accent
+        }
+    };
+    let name = format!("lib:{name}");
+    let name = if super::words::glyph(&name).is_some() {
+        name
+    } else {
+        "lib:app".into()
+    };
+    let glyph = [x + 8.0 * unit, y + 8.0 * unit, 39.84 * unit, 39.84 * unit];
+    pen.glyph(&name, glyph, (ink, 1.0))
+}
+
+fn icon(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, look: &Look) -> Result<()> {
+    let mut face = centered(at, at[3] * 0.82);
+    if look.over && !look.pressed {
+        face[1] -= 1.0;
+    }
+    if let Picture::Drawn(name, worn) = picture {
+        return drawn(pen, name, worn, face, look);
+    }
+    match (look.find)(picture) {
+        Some(pixels) => pen.icon(&pixels, face, true),
+        None => plain(
+            pen,
+            stand,
+            face,
+            (look.skin.tile_radius * 0.55).max(2.0),
+            at[3] * 0.34,
+            0.52,
+        ),
+    }
+}
+
+fn group(
+    pen: &Pen,
+    colour: Option<Rgb>,
+    glyph: Option<&str>,
+    cover: Option<&Picture>,
+    minis: &[Mini],
+    at: Box4,
+    look: &Look,
+) -> Result<()> {
+    let radius = look.skin.tile_radius;
+    let box4 = centered(at, look.size * 0.84);
+    let corner = Corner::Round((radius * 0.85).max(4.0));
+    // A little more light under the pointer.
+    let more: f32 = if look.over { 1.35 } else { 1.0 };
+    if let Some(glyph) = glyph {
+        let fill = colour.unwrap_or(look.skin.accent);
+        pen.plate(box4, corner, (fill, 1.0))?;
+        pen.line(box4, corner, 1.0, ([0; 3], 0.08))?;
+        if look.over {
+            pen.plate(box4, corner, (WHITE, 0.1))?;
+        }
+        let ink = super::skin::text_on(fill);
+        return pen.glyph(
+            &format!("lib:{glyph}"),
+            centered(box4, box4[2] * 0.52),
+            (ink, 1.0),
+        );
+    }
+    let (fill, line) = match colour {
+        Some(colour) => ((colour, 0.26 * more), (colour, 0.45)),
+        None if look.skin.dark => ((WHITE, 0.07 * more), look.rim()),
+        None => ((look.skin.fill.0, (0.6 * more).min(1.0)), look.rim()),
+    };
+    pen.plate(box4, corner, fill)?;
+    pen.line(box4, corner, 1.0, line)?;
+    match cover {
+        Some(Picture::Drawn(name, worn)) => return drawn(pen, name, worn, box4, look),
+        Some(cover) => {
+            if let Some(pixels) = (look.find)(cover) {
+                return pen.cover(&pixels, box4, corner);
+            }
+        }
+        None => {}
+    }
+    if minis.is_empty() {
+        return pen.glyph("grid", centered(box4, box4[2] * 0.58), look.ink(0.82));
+    }
+    const GAP: f32 = 3.0;
+    let side = (box4[2] - 8.0) / 2.0 - 4.0 + GAP / 2.0;
+    let rows = minis.len().div_ceil(2);
+    let tall = rows as f32 * side + (rows as f32 - 1.0) * GAP;
+    let top = box4[1] + (box4[3] - tall) / 2.0;
+    for (row, pair) in minis.chunks(2).enumerate() {
+        let wide = pair.len() as f32 * side + (pair.len() as f32 - 1.0) * GAP;
+        let left = box4[0] + (box4[2] - wide) / 2.0;
+        for (column, mini) in pair.iter().enumerate() {
+            let at = [
+                left + column as f32 * (side + GAP),
+                top + row as f32 * (side + GAP),
+                side,
+                side,
+            ];
+            match mini {
+                Mini::Picture(Picture::Drawn(name, worn), _) => drawn(pen, name, worn, at, look)?,
+                Mini::Picture(picture, stand) => match (look.find)(picture) {
+                    Some(pixels) => pen.icon(&pixels, at, false)?,
+                    None => plain(pen, stand, at, (radius * 0.35).max(2.0), side * 0.62, 0.7)?,
+                },
+                Mini::Glyph(glyph, colour) => {
+                    let ink = match colour {
+                        Some(colour) => {
+                            let corner = Corner::Round((radius * 0.35).max(2.0));
+                            pen.plate(at, corner, (*colour, 0.22))?;
+                            // Dark tints are lost on a dark bar.
+                            (mix(*colour, look.skin.ink, 0.25), 1.0)
+                        }
+                        None => look.ink(0.82),
+                    };
+                    pen.glyph(glyph, centered(at, side * 0.7), ink)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The inks of a card, which can be a solid one.
+struct Wear {
+    ink: Rgb,
+    quiet: Tint,
+    track: Tint,
+    /// What is a colour on glass is white on a solid card.
+    solid: bool,
+}
+impl Wear {
+    fn tint(&self, colour: Rgb) -> Tint {
+        (if self.solid { WHITE } else { colour }, 1.0)
+    }
+}
+
+fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
+    let size = look.size;
+    let corner = Corner::Soft(size * 0.4);
+    let solid = card.variant == "solid";
+    let wear = if solid {
+        Wear {
+            ink: WHITE,
+            quiet: (WHITE, 0.78),
+            track: (WHITE, 0.28),
+            solid,
+        }
+    } else {
+        Wear {
+            ink: look.skin.ink,
+            quiet: look.ink(0.8),
+            track: look.ink(0.12),
+            solid,
+        }
+    };
+    if solid {
+        pen.plate(at, corner, (card.tint, 1.0))?;
+    } else if card.variant != "minimal" {
+        // On a light bar a card is a brighter plate; on a dark one, a lighter.
+        let (fill, line) = if look.skin.ink[0] < 128 {
+            ((WHITE, if look.over { 0.72 } else { 0.58 }), ([0; 3], 0.06))
+        } else {
+            (look.ink(if look.over { 0.1 } else { 0.07 }), look.ink(0.08))
+        };
+        pen.plate(at, corner, fill)?;
+        pen.line(at, corner, 1.0, line)?;
+    }
+    if card.alarm && matches!(card.body, Body::Lines { .. }) {
+        pen.line(at, corner, 2.0, wear.tint(card.tint))?;
+    }
+    let vertical = look.vertical();
+    let dim = if card.dim { 0.5 } else { 1.0 };
+    match &card.body {
+        Body::Rings { rings, rates, name } => {
+            rings_card(
+                pen,
+                rings,
+                rates.as_ref(),
+                name.as_deref(),
+                at,
+                &wear,
+                dim,
+                look,
+            )?;
+        }
+        Body::Lines { value, label } => {
+            let pad = size * 0.12;
+            let [x, y, w, h] = at;
+            let inner = w - pad * 2.0;
+            let large = match () {
+                _ if vertical => size * 0.26,
+                _ if value.chars().count() > 9 => size * 0.27,
+                _ => size * 0.4,
+            };
+            let mut how = Type::new(large, 700).display();
+            if vertical || label.is_empty() {
+                if vertical {
+                    how.align = Align::Center;
+                }
+                pen.words(value, [x + pad, y, inner, h], how, (wear.ink, dim))?;
+            } else {
+                let (first, second) = (large * 1.12, size * 0.25);
+                let top = y + (h - first - second - 1.0) / 2.0;
+                pen.words(value, [x + pad, top, inner, first], how, (wear.ink, dim))?;
+                pen.words(
+                    label,
+                    [x + pad, top + first + 1.0, inner, second],
+                    Type::new(size * 0.2, 600),
+                    wear.quiet,
+                )?;
+            }
+        }
+        Body::Note {
+            glyph,
+            title,
+            line,
+            empty,
+            count,
+            picture,
+            action,
+        } => {
+            let face = face_box(at, size, vertical);
+            let corner = Corner::Soft(size * 0.24);
+            let copied = picture
+                .as_ref()
+                .and_then(|id| (look.find)(&Picture::Data(format!("copied:{id}"))));
+            match copied {
+                Some(pixels) => pen.cover(&pixels, face, corner)?,
+                None => {
+                    let ink = if card.tint[0] > 200 && card.tint[1] > 150 {
+                        [0x1d, 0x1d, 0x1f]
+                    } else {
+                        WHITE
+                    };
+                    pen.plate(face, corner, (card.tint, 1.0))?;
+                    pen.glyph(glyph, centered(face, face[2] * 0.55), (ink, 1.0))?;
+                }
+            }
+            if !vertical {
+                let mark = size * 0.5;
+                let right = at[0] + at[2] - size * 0.12;
+                let x = face[0] + face[2] + size * 0.18;
+                let wide = right - mark - size * 0.18 - x;
+                let (first, second) = (size * 0.36, size * 0.3);
+                let top = at[1] + (size - first - second - 1.0) / 2.0;
+                pen.words(
+                    title,
+                    [x, top, wide, first],
+                    Type::new(size * 0.27, 600),
+                    (wear.ink, 1.0),
+                )?;
+                let mut how = Type::new(size * 0.22, 400);
+                how.slanted = *empty;
+                pen.words(line, [x, top + first + 1.0, wide, second], how, wear.quiet)?;
+                let badge = [right - mark, at[1] + (size - mark) / 2.0, mark, mark];
+                pen.plate(badge, Corner::Round(mark / 2.0), wear.track)?;
+                let ink = if look.over {
+                    (wear.ink, 1.0)
+                } else {
+                    wear.quiet
+                };
+                pen.glyph(action, centered(badge, mark * 0.45), ink)?;
+            }
+            if *count > 0 {
+                count_mark(
+                    pen,
+                    *count,
+                    [face[0] + face[2] + 5.0, face[1] - 5.0],
+                    (RED, WHITE),
+                    look.skin.fill.0,
+                )?;
+            }
+        }
+        Body::Player {
+            title,
+            artist,
+            playing,
+            art_id,
+            ..
+        } => {
+            let face = face_box(at, size, vertical);
+            let corner = Corner::Soft(size * 0.24);
+            let art = (!art_id.is_empty())
+                .then(|| (look.find)(&Picture::Data(format!("art:{art_id}"))))
+                .flatten();
+            match (art, &card.player) {
+                (Some(pixels), _) => pen.cover(&pixels, face, corner)?,
+                (None, Some(path)) if (look.find)(path).is_some() => {
+                    if let Some(pixels) = (look.find)(path) {
+                        pen.icon(&pixels, face, false)?;
+                    }
+                }
+                _ => {
+                    pen.plate(face, corner, (card.tint, 1.0))?;
+                    pen.glyph("music", centered(face, face[2] * 0.5), (WHITE, 1.0))?;
+                }
+            }
+            if !vertical {
+                let buttons = player_buttons(at, size, look.over);
+                let x = face[0] + face[2] + size * 0.18;
+                let wide =
+                    buttons.last().map_or(at[0] + at[2], |(_, first)| first[0]) - size * 0.1 - x;
+                let (first, second) = (size * 0.35, size * 0.25);
+                let top = at[1] + (size - first - second - 1.0) / 2.0;
+                pen.words(
+                    title,
+                    [x, top, wide, first],
+                    Type::new(size * 0.26, 600),
+                    (wear.ink, 1.0),
+                )?;
+                pen.words(
+                    artist,
+                    [x, top + first + 1.0, wide, second],
+                    Type::new(size * 0.2, 600),
+                    wear.quiet,
+                )?;
+                for (what, button) in buttons {
+                    let ink = if what == "toggle" {
+                        pen.plate(
+                            button,
+                            Corner::Round(button[2] / 2.0),
+                            (look.skin.accent, 1.0),
+                        )?;
+                        (look.skin.on_accent, 1.0)
+                    } else {
+                        (wear.ink, 1.0)
+                    };
+                    let glyph = match what {
+                        "toggle" if *playing => "media:pause",
+                        "toggle" => "media:play",
+                        "prev" => "media:prev",
+                        _ => "media:next",
+                    };
+                    pen.glyph(glyph, centered(button, size * 0.27), ink)?;
+                }
+            }
+        }
+    }
+    if let Some(mark) = card.mark {
+        let side = size * 0.28;
+        let corner = [at[0] + at[2] - side - 2.0, at[1] + 2.0, side, side];
+        pen.glyph(mark, corner, wear.quiet)?;
+    }
+    Ok(())
+}
+
+fn face_box(at: Box4, size: f32, vertical: bool) -> Box4 {
+    let side = size * 0.76;
+    if vertical {
+        centered(at, side)
+    } else {
+        [at[0] + size * 0.12, at[1] + size * 0.12, side, side]
+    }
+}
+
+/// The buttons of the player, the last one first; the two at the sides are
+/// only there while the pointer is on the card.
+pub(super) fn player_buttons(at: Box4, size: f32, over: bool) -> Vec<(&'static str, Box4)> {
+    let mut right = at[0] + at[2] - size * 0.12;
+    let all: &[(&str, f32)] = if over {
+        &[("next", 0.44), ("toggle", 0.56), ("prev", 0.44)]
+    } else {
+        &[("toggle", 0.56)]
+    };
+    all.iter()
+        .map(|&(what, part)| {
+            let side = size * part;
+            right -= side;
+            let button = [right, at[1] + (size - side) / 2.0, side, side];
+            right -= 2.0;
+            (what, button)
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rings_card(
+    pen: &Pen,
+    rings: &[Ring],
+    rates: Option<&[String; 2]>,
+    name: Option<&str>,
+    [x, y, w, h]: Box4,
+    wear: &Wear,
+    dim: f32,
+    look: &Look,
+) -> Result<()> {
+    let size = look.size;
+    let one = |ring: &Ring, [x, y, w, h]: Box4| -> Result<()> {
+        let side = w.min(h);
+        let center = [x + w / 2.0, y + h / 2.0];
+        let unit = side / 36.0;
+        let (full, track) = (wear.tint(ring.tint), wear.track);
+        pen.ring(
+            center,
+            15.5 * unit,
+            4.2 * unit,
+            ring.part,
+            [(full.0, dim), track],
+        )?;
+        // An agent's mark is larger than a plain glyph: it is who it is.
+        let agent = ring.glyph.starts_with("ai-");
+        let (glyph, bottom) = if agent {
+            (size * 0.26, center[1] + size * 0.01)
+        } else {
+            (size * 0.15, center[1] - size * 0.07)
+        };
+        let ink = wear.tint(ring.glyph_tint.unwrap_or(ring.tint));
+        let mark = [center[0] - glyph / 2.0, bottom - glyph, glyph, glyph];
+        pen.glyph(&ring.glyph, mark, (ink.0, dim))?;
+        let large = size * if agent { 0.2 } else { 0.23 };
+        let shift = size * if agent { 0.13 } else { 0.065 };
+        let text = [x, center[1] - large + shift, w, large * 2.0];
+        pen.words(
+            &ring.text,
+            text,
+            Type::new(large, 700).display().centered(),
+            (wear.ink, dim),
+        )
+    };
+    let pad = size * 0.1;
+    if let (Some(name), Some(ring), false) = (name, rings.first(), look.vertical()) {
+        let side = size * 0.8;
+        let left = x + size * 0.12;
+        one(ring, [left, y + (h - side) / 2.0, side, side])?;
+        let from = left + side + size * 0.16;
+        let mut how = Type::new(size * 0.21, 600);
+        how.lines = 2;
+        return pen.words(
+            name,
+            [from, y, x + w - size * 0.2 - from, h],
+            how,
+            (wear.ink, 1.0),
+        );
+    }
+    // Standing up there is room for one.
+    let rings = if look.vertical() {
+        &rings[..rings.len().min(1)]
+    } else {
+        rings
+    };
+    let rates = rates.filter(|_| !look.vertical() || rings.is_empty());
+    let parts = rings.len() as f32 + if rates.is_some() { 2.0 } else { 0.0 };
+    let between = look.gap * (rings.len() as f32 + if rates.is_some() { 1.0 } else { 0.0 } - 1.0);
+    let part = (w - pad * 2.0 - between.max(0.0)) / parts.max(1.0);
+    for (n, ring) in rings.iter().enumerate() {
+        one(
+            ring,
+            [
+                x + pad + n as f32 * (part + look.gap),
+                y + pad,
+                part,
+                h - pad * 2.0,
+            ],
+        )?;
+    }
+    if let Some([down, up]) = rates {
+        let from = x + pad + rings.len() as f32 * (part + look.gap);
+        let wide = if look.vertical() {
+            w - pad * 2.0
+        } else {
+            part * 2.0
+        };
+        let line = size * 0.23;
+        let top = y + (h - line * 2.0 - 2.0) / 2.0;
+        let how = Type::new(size * 0.17, 600).centered();
+        pen.words(down, [from, top, wide, line], how, (wear.ink, 1.0))?;
+        pen.words(up, [from, top + line + 2.0, wide, line], how, wear.quiet)?;
+    }
+    Ok(())
+}

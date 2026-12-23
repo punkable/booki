@@ -110,6 +110,17 @@ features = [
     # Other apps' notifications on the notch, opt-in (app_notices.rs).
     "UI_Notifications_Management",
     "Data_Xml_Dom",
+    # The bar without a page: Direct2D and DirectWrite draw, Windows' compositor
+    # moves it (bar/).
+    "Graphics_DirectX",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_UI_Input_KeyboardAndMouse",
     # Rounded acrylic behind the dock (win/material.rs).
     "Foundation_Numerics",
     "System",

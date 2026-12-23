@@ -188,6 +188,10 @@ pub(crate) struct Card {
     pub gone: bool,
     /// A small mark at the corner.
     pub mark: Option<&'static str>,
+    /// "glass", "solid" or "minimal".
+    pub variant: String,
+    /// The icon of the app that plays, for a song without a cover.
+    pub player: Option<super::tiles::Picture>,
 }
 
 /// The glyph of a widget inside a group.
@@ -476,7 +480,7 @@ pub(crate) struct Sight<'a> {
     /// Updates that were dismissed, as "id@version".
     pub ignored: &'a [String],
     /// The app that is playing, when it is on the bar.
-    pub player: Option<&'a str>,
+    pub player: Option<&'a PinnedApp>,
 }
 
 pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
@@ -495,6 +499,8 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         alarm: false,
         gone: false,
         mark: None,
+        variant: style.text("variant").to_string(),
+        player: None,
     };
     let mut here = true;
     let wide = matches!(style.number("span"), Some(span) if span >= 2.0);
@@ -525,16 +531,18 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 ..Default::default()
             };
             let now = on.seen.media.as_ref().unwrap_or(&idle);
-            let artist = [now.artist.as_str(), on.player.unwrap_or("")]
+            let player = on.player.map(|pin| pin.name.as_str());
+            let artist = [now.artist.as_str(), player.unwrap_or("")]
                 .into_iter()
                 .find(|name| !name.is_empty())
                 .unwrap_or_else(|| on.words.get("w.media"));
             if on.seen.media.is_some() {
                 let mut hint: Vec<&str> = vec![&now.title, &now.artist];
-                hint.extend(on.player);
+                hint.extend(player);
                 hint.retain(|part| !part.is_empty());
                 card.hint = hint.join(" — ");
             }
+            card.player = on.player.map(super::tiles::picture);
             card.body = Body::Player {
                 title: if now.title.is_empty() {
                     "—".into()
