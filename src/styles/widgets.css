@@ -14,8 +14,9 @@
   /* --ink is the surface ink inside the dock/notch (custom tints included)
      and the theme ink in Settings previews. */
   --w-ink: var(--ink, #f5f5f7);
-  --w-ink-2: color-mix(in srgb, var(--w-ink) 62%, transparent);
-  --w-tile: color-mix(in srgb, var(--w-ink) 9%, transparent);
+  --w-ink-2: color-mix(in srgb, var(--w-ink) 80%, transparent);
+  /* As much of the ink as legibleAlpha() (surface.js) reckons with. */
+  --w-tile: color-mix(in srgb, var(--w-ink) 7%, transparent);
   --w-track: color-mix(in srgb, var(--w-ink) 12%, transparent);
   --w-edge: color-mix(in srgb, var(--w-ink) 8%, transparent);
   --w-accent: var(--accent);
@@ -33,7 +34,7 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .tile.widget { --w-tile: color-mix(in srgb, #fff 58%, transparent); --w-edge: color-mix(in srgb, #000 6%, transparent); }
 }
-[data-theme] [data-ink="light"] .tile.widget, [data-ink="light"] .tile.widget { --w-tile: color-mix(in srgb, var(--w-ink) 9%, transparent); --w-edge: color-mix(in srgb, var(--w-ink) 8%, transparent); }
+[data-theme] [data-ink="light"] .tile.widget, [data-ink="light"] .tile.widget { --w-tile: color-mix(in srgb, var(--w-ink) 7%, transparent); --w-edge: color-mix(in srgb, var(--w-ink) 8%, transparent); }
 .tile.widget:hover { background: transparent; }
 
 /* Width comes from the shared layout model (--widget-width, see
@@ -326,7 +327,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .productivity-button:hover, .edit-toolbar button:hover { background: var(--ctrl-fill-hover); }
 .productivity-button:active, .edit-toolbar button:active { color: var(--ink-2); background: var(--ctrl-fill-pressed); border-bottom-color: var(--ctrl-stroke); }
 .productivity-panel input { min-width: 0; max-width: 100%; padding: 5px 10px 6px; border-radius: var(--r-control); background: var(--ctrl-fill); color: var(--ink); border: 1px solid var(--ctrl-stroke); border-bottom-color: var(--ctrl-strong-stroke); }
-.productivity-panel input:focus { background: var(--layer-strong); border-bottom: 2px solid var(--accent); padding-bottom: 5px; outline: none; }
+.productivity-panel input:focus { background: var(--layer-strong); border-bottom: 2px solid var(--accent-mark); padding-bottom: 5px; outline: none; }
 /* WinUI CheckBox: a 20px box, 4px corners, strong outline unchecked, accent filled checked. */
 .productivity-panel input[type="checkbox"], .focus-task input[type="checkbox"] {
   appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 20px; height: 20px; margin: 0; padding: 0;
@@ -336,7 +337,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .productivity-panel input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
 .productivity-panel input[type="checkbox"]:checked::after { content: ""; width: 10px; height: 6px; margin-top: -3px; border: solid var(--accent-contrast); border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
 .productivity-panel input[type="checkbox"]:focus { padding: 0; border-bottom: 1px solid var(--ctrl-strong-stroke); }
-.productivity-panel input[type="checkbox"]:checked:focus { border-bottom-color: var(--accent); }
+.productivity-panel input[type="checkbox"]:checked:focus { border-bottom-color: var(--accent-mark); }
 .productivity-panel label { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .productivity-panel input[type="number"] { width: 65px; }
 .focus-task label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -420,7 +421,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .focus-dial circle { fill: none; stroke-width: 5; }
 .focus-dial-track { stroke: color-mix(in srgb, var(--ink) 10%, transparent); }
 .focus-dial-progress { stroke: color-mix(in srgb, var(--ink) 26%, transparent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-.focus-dial.is-running .focus-dial-progress { stroke: var(--accent); }
+.focus-dial.is-running .focus-dial-progress { stroke: var(--accent-mark); }
 .focus-countdown { position: relative; font-size: 40px; font-weight: 600; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .focus-dial-progress { transition: none; } }
 .focus-timer-actions { justify-content: center; gap: 8px; }
@@ -457,7 +458,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .task-words .task-edit { width: 100%; }
 .task-words:has(.task-when) .task-edit { padding-bottom: 1px; }
 .task-when { display: inline-flex; align-items: center; gap: 4px; padding: 0 0 6px; border: 0; background: none; font: inherit; font-size: 11px; color: var(--ink-2); cursor: pointer; }
-.task-when svg { width: 12px; height: 12px; color: var(--accent); }
+.task-when svg { width: 12px; height: 12px; color: var(--accent-mark); }
 .task-when:hover { color: var(--ink); }
 .focus-task label:has(input:checked) .task-when { opacity: 0.6; }
 .task-remind { display: grid; gap: 8px; margin: 2px 0 6px; padding: 8px; border-radius: var(--r-control); background: var(--hover); animation: remind-in var(--dur-3) var(--ease-out); }
@@ -578,7 +579,7 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .download-form input[type="url"] { width: 100%; padding: 8px 10px; border-radius: var(--r-control); border: 1px solid var(--stroke-strong); background: var(--layer); color: var(--ink); font: inherit; }
 .download-form .productivity-button.primary { background: var(--accent); color: var(--accent-contrast, #fff); }
 .terms-check { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 0.75rem; color: var(--ink-2); cursor: pointer; }
-.terms-check .link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.terms-check .link { padding: 0; border: 0; background: none; color: var(--accent-mark); font: inherit; cursor: pointer; }
 .rgb-profiles { display: flex; flex-wrap: wrap; gap: 8px; }
 .reading-card:has(> .plugin-panel-actions) { grid-template-columns: 1fr auto; align-items: center; }
 .reading-card > .plugin-panel-actions { grid-column: 2; grid-row: 1; }
@@ -595,7 +596,7 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .tile.widget[data-widget="lighting"] .w-value { font-size: calc(var(--size) * 0.24); font-family: var(--font); font-weight: 600; }
 .system-widget-panel .productivity-section > strong { font-size: 1rem; font-weight: 600; }
 .download-form input[type="url"]:focus { outline: none; }
-.download-form input[type="url"]:focus-visible { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.download-form input[type="url"]:focus-visible { border-color: var(--accent-mark); box-shadow: inset 0 -2px 0 var(--accent-mark); }
 .rgb-profiles > .productivity-button:nth-last-child(2) { margin-inline-start: auto; }
 .tile.widget .w-label { text-overflow: ellipsis; }
 
@@ -617,7 +618,7 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .update-skip:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 .update-skip svg { width: 16px; height: 16px; }
 .update-row.is-working .update-glyph svg { animation: update-spin 1s linear infinite; }
-.update-row.is-working .update-names small { color: var(--accent); }
+.update-row.is-working .update-names small { color: var(--accent-mark); }
 .update-row.has-error .update-names small { color: var(--danger-text); white-space: normal; }
 .update-row.is-done { opacity: 0.5; }
 .update-row.is-done .update-names small { color: var(--ink); }
@@ -642,7 +643,7 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .conn-list { display: grid; gap: 2px; margin: 4px 0 8px; }
 .conn-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-control); }
 .conn-row:hover { background: var(--hover); }
-.conn-glyph { display: grid; place-items: center; width: 18px; height: 18px; color: var(--accent); }
+.conn-glyph { display: grid; place-items: center; width: 18px; height: 18px; color: var(--accent-mark); }
 .conn-glyph svg { width: 100%; height: 100%; }
 .conn-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conn-level { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 12px; }
@@ -650,7 +651,7 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .conn-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .conn-shortcut { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; font: inherit; font-size: 12px; color: var(--ink); background: var(--ctrl-fill, transparent); border: 1px solid var(--ctrl-stroke, var(--stroke)); border-radius: var(--r-card, 8px); cursor: pointer; text-align: center; }
 .conn-shortcut:hover { background: var(--hover); }
-.conn-shortcut svg { width: 20px; height: 20px; color: var(--accent); }
+.conn-shortcut svg { width: 20px; height: 20px; color: var(--accent-mark); }
 .collector-queue-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 18px 0 8px; }
 .collector-jobs { display: grid; gap: 8px; }
 .collector-job { padding: 10px; border: 1px solid var(--stroke); border-radius: var(--r-card); background: var(--ctrl-fill); }
@@ -751,13 +752,13 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .trace { display: block; width: calc(100% + 24px); height: 34px; margin: 0 -12px -10px; border-radius: 0 0 var(--r-card) var(--r-card); color: #30a46c; }
 .reading-card[data-tone="fair"] .trace { color: #f5a524; }
 .reading-card:is([data-tone="low"], [data-tone="critical"]) .trace { color: #e5484d; }
-.reading-card:not([data-tone]) .trace { color: var(--accent); }
+.reading-card:not([data-tone]) .trace { color: var(--accent-mark); }
 .trace-line { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .trace-fill { fill: currentColor; opacity: 0.16; }
 
 /* What is coming, under the month. */
 .focus-calendar .has-reminder { position: relative; }
-.focus-calendar .has-reminder::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.focus-calendar .has-reminder::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent-mark); }
 .focus-calendar .today.has-reminder::after { background: currentColor; }
 .agenda { list-style: none; display: grid; gap: 2px; margin: 0 0 12px; padding: 6px 10px; border-radius: var(--r-card); background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .agenda li { display: flex; align-items: baseline; gap: 10px; padding: 4px 2px; font-size: 13px; }
@@ -806,7 +807,7 @@ details.reading-card > * { grid-column: 1 / -1; min-width: 0; }
 .note-save-state [role="status"] { flex: 1; color: var(--ink-2); font-size: 12px; }
 .note-delete.is-armed { color: #fff; background: var(--danger, #c42b1c); }
 .note-editor.note-workspace .note-input { border: 1px solid transparent; border-radius: 8px; resize: none; }
-.note-editor.note-workspace .note-input:focus { border-color: transparent; border-bottom-color: var(--accent); outline: none; }
+.note-editor.note-workspace .note-input:focus { border-color: transparent; border-bottom-color: var(--accent-mark); outline: none; }
 
 /* WinUI 3 ComboBox drop-down (src/fluent-select.js), dock and Settings. */
 .fluent-select-pop { position: fixed; z-index: 1000; padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
@@ -819,9 +820,9 @@ details.reading-card > * { grid-column: 1 / -1; min-width: 0; }
 .fluent-select-option:hover, .fluent-select-option:focus { background: var(--hover, rgba(0,0,0,.04)); }
 .fluent-select-option:active { background: var(--pressed, rgba(0,0,0,.03)); color: var(--ink-2); }
 .fluent-select-option[aria-selected="true"] { background: var(--hover, rgba(0,0,0,.04)); }
-.fluent-select-option[aria-selected="true"]::before { content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--accent); }
+.fluent-select-option[aria-selected="true"]::before { content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--accent-mark); }
 .fluent-select-option[aria-disabled="true"] { color: var(--ink-3, #999); }
-.fluent-select-option:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring, var(--accent)); }
+.fluent-select-option:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-ring, var(--accent-mark)); }
 @keyframes fluent-select-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes fluent-select-out { to { opacity: 0; } }
 .fluent-select-pop.opens-up { animation-name: fluent-select-in-up; }
@@ -858,7 +859,7 @@ body:has(.fluent-select-pop:not(.is-closing)) .fluent-tip { display: none; }
 .productivity-panel input.conn-toggle:checked { background: var(--accent); border-color: var(--accent); }
 .productivity-panel input.conn-toggle:checked::after { left: 22px; background: var(--on-accent, #fff); }
 .productivity-panel input.conn-toggle:checked:hover::after { left: 20px; }
-.productivity-panel input.conn-toggle:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
+.productivity-panel input.conn-toggle:focus-visible { outline: 2px solid var(--focus-ring, var(--accent-mark)); outline-offset: 2px; }
 .productivity-panel input.conn-toggle:disabled { opacity: .5; cursor: default; }
 .productivity-panel input.conn-toggle:checked { background-image: none; }
 .productivity-panel input.conn-toggle:checked::after { content: ""; width: 12px; height: 12px; border: 0; transform: none; margin: 0; }

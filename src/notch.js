@@ -14,14 +14,13 @@ import { config as configApi, emitNotchMenu, invoke, onAgentActivity, onConfigCh
 import { icon } from "./icons.js";
 import { imageSrc } from "./image-src.js";
 import { showBookiMenu } from "./native-context-menu.js";
-import { applyAccent } from "./util-color.js";
 import { applyTheme } from "./theme.js";
 import { paintedLook } from "./system-look.js";
 import { ensureLang, t } from "./i18n.js";
 import { resolveNotchMode } from "./notch-mode.js";
 import { batteryState, captureState, dndState, mediaState, placeState, volumeState } from "./live-state.js";
 import { applyMaterial } from "./material.js";
-import { N, body, inTauri, pausedMediaLeft, pill, root, toasting } from "./notch/state.js";
+import { N, body, inTauri, pausedMediaLeft, pill, toasting } from "./notch/state.js";
 import { clearAgents, recordAgent } from "./notch/agents.js";
 import { recordDownload, repaint } from "./notch/activity.js";
 import { closeCard, closeIfEmpty, learnManners } from "./notch/card.js";
@@ -46,7 +45,6 @@ async function applyLook() {
     pill.title = t("notch.show");
     applyTheme(cfg);
     const look = paintedLook(cfg);
-    if (look.accent) applyAccent(root, look.accent);
     N.hoverTrigger = cfg.notchTrigger === "hover";
     N.revealDelay = Math.max(0, Math.min(1500, Number(cfg.revealDelay ?? 300) || 0));
     clearTimeout(hoverTimer);

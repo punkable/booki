@@ -7,22 +7,23 @@ let stop = null, watching = false, generation = 0;
 export function platformSnapshot() { return capabilities; }
 function refreshPlatformPreferences() {
   if (pending) { refreshQueued = true; return pending; }
-  pending = invoke('platform_capabilities').then(value => {
-    if (!value || typeof value.transparency !== 'boolean') return;
-    capabilities = value;
-    document.documentElement.toggleAttribute('data-reduce-transparency', !value.transparency);
-    document.documentElement.toggleAttribute('data-reduce-motion', value.animations === false);
-    // Windows reports high contrast separately; the backend also folds it into
-    // `transparency`, but CSS needs to know it is a contrast theme, not just less glass.
-    // forced-colors covers WebView2; this is the fallback when it does not match.
-    document.documentElement.toggleAttribute('data-high-contrast', value.highContrast === true);
-    applyTextScale(value.textScale);
-    for (const subscriber of subscribers) subscriber(value);
-  }).catch(() => {}).finally(() => {
+  pending = invoke('platform_capabilities').then(take).catch(() => {}).finally(() => {
     pending = null;
     if (refreshQueued) { refreshQueued = false; return refreshPlatformPreferences(); }
   });
   return pending;
+}
+function take(value) {
+  if (!value || typeof value.transparency !== 'boolean') return;
+  capabilities = value;
+  document.documentElement.toggleAttribute('data-reduce-transparency', !value.transparency);
+  document.documentElement.toggleAttribute('data-reduce-motion', value.animations === false);
+  // Windows reports high contrast separately; the backend also folds it into
+  // `transparency`, but CSS needs to know it is a contrast theme, not just less glass.
+  // forced-colors covers WebView2; this is the fallback when it does not match.
+  document.documentElement.toggleAttribute('data-high-contrast', value.highContrast === true);
+  applyTextScale(value.textScale);
+  for (const subscriber of subscribers) subscriber(value);
 }
 /** Windows Accessibility > Text size (100–225 %) as `--os-text-scale` on the
  *  root. Only Settings' stylesheet reads it; the dock keeps its own sizes. */
@@ -34,7 +35,7 @@ export function observePlatformPreferences(callback) {
   subscribers.add(callback);
   if (!watching) {
     watching = true; const ticket = ++generation;
-    dock.onSystemChange('preferences', refreshPlatformPreferences).then(unlisten => { if (!watching || ticket !== generation) unlisten(); else stop = unlisten; }).catch(() => {});
+    dock.onSystemChange('preferences', (event) => (event?.payload ? take(event.payload) : refreshPlatformPreferences())).then(unlisten => { if (!watching || ticket !== generation) unlisten(); else stop = unlisten; }).catch(() => {});
     refreshPlatformPreferences();
   }
   if (capabilities) callback(capabilities);

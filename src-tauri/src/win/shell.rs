@@ -228,9 +228,57 @@ pub(crate) fn empty_trash() -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Derive an accent color from the current desktop wallpaper: average of the
-/// most vivid (saturated × bright) pixels of a small thumbnail.
-pub(crate) fn wallpaper_accent() -> Option<String> {
+fn with_com<T>(act: impl FnOnce() -> T) -> T {
+    use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+    let ours = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+    let out = act();
+    if ours {
+        unsafe { CoUninitialize() };
+    }
+    out
+}
+
+/// The picture on the desktop of the monitor at `area` (left, top, right,
+/// bottom), or the plain colour there. Each monitor can have its own.
+pub(crate) fn wallpaper(area: Option<(i32, i32, i32, i32)>) -> Option<crate::wallpaper::Wallpaper> {
+    use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+    use windows::Win32::UI::Shell::{DesktopWallpaper, IDesktopWallpaper};
+    let text = |raw: windows::core::PWSTR| unsafe {
+        let text = raw.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(raw.0 as _));
+        text
+    };
+    let picked = with_com(|| unsafe {
+        let desktop: IDesktopWallpaper =
+            CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL).ok()?;
+        let count = desktop.GetMonitorDevicePathCount().ok()?;
+        let on = (0..count).find_map(|i| {
+            let raw = desktop.GetMonitorDevicePathAt(i).ok()?;
+            let rect = desktop.GetMonitorRECT(PCWSTR(raw.0)).ok();
+            let name = text(raw);
+            let here = rect.map(|r| (r.left, r.top, r.right, r.bottom));
+            (area.is_some() && here == area).then_some(name)
+        });
+        let wanted = on.as_deref().map(wide);
+        let monitor = wanted
+            .as_ref()
+            .map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr()));
+        let path = desktop.GetWallpaper(monitor).map(text).unwrap_or_default();
+        if !path.is_empty() {
+            return crate::wallpaper::read(&path);
+        }
+        let colour = desktop.GetBackgroundColor().ok()?.0;
+        Some(crate::wallpaper::plain([
+            colour as u8,
+            (colour >> 8) as u8,
+            (colour >> 16) as u8,
+        ]))
+    });
+    picked.or_else(|| crate::wallpaper::read(&current_wallpaper()?))
+}
+
+/// The picture Windows says it uses, whatever the monitor.
+fn current_wallpaper() -> Option<String> {
     use windows::Win32::UI::WindowsAndMessaging::{
         SystemParametersInfoW, SPI_GETDESKWALLPAPER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     };
@@ -245,31 +293,7 @@ pub(crate) fn wallpaper_accent() -> Option<String> {
         .ok()?;
     }
     let end = buf.iter().position(|&c| c == 0)?;
-    let path = String::from_utf16_lossy(&buf[..end]);
-    if path.is_empty() {
-        return None;
-    }
-    let img = image::open(&path).ok()?.thumbnail(64, 64).to_rgba8();
-    let mut scored: Vec<(f32, [u8; 3])> = img
-        .pixels()
-        .map(|p| {
-            let [r, g, b, _] = p.0;
-            let mx = r.max(g).max(b) as f32;
-            let mn = r.min(g).min(b) as f32;
-            let sat = if mx == 0.0 { 0.0 } else { (mx - mn) / mx };
-            (sat * (mx / 255.0), [r, g, b])
-        })
-        .collect();
-    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-    let take = (scored.len() / 10).max(1);
-    let (mut r, mut g, mut b) = (0u32, 0u32, 0u32);
-    for (_, px) in scored.iter().take(take) {
-        r += px[0] as u32;
-        g += px[1] as u32;
-        b += px[2] as u32;
-    }
-    let n = take as u32;
-    Some(format!("#{:02x}{:02x}{:02x}", r / n, g / n, b / n))
+    (end > 0).then(|| String::from_utf16_lossy(&buf[..end]))
 }
 
 /// Move files/folders into a destination folder via the shell (undoable, shows

@@ -172,9 +172,6 @@ export function applyAll() {
   // Solidity + optional glass tint drive dock/notch fill together.
   const look = paintedLook(S.cfg);
   applyMaterial(look);
-  if (look.accent) {
-    root.style.setProperty("--accent", look.accent);
-  }
   dockEl.style.setProperty("--gap", `${S.cfg.spacing ?? 6}px`);
   // How close the bar sits to its screen edge (user-tunable). The transparent
   // pad on the anchored side shrinks down to the requested gap; anything past

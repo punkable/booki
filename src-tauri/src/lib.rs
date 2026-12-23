@@ -72,6 +72,7 @@ mod update_backup;
 mod updates;
 mod usage;
 mod util;
+mod wallpaper;
 mod watch;
 mod weather;
 mod win;
@@ -534,7 +535,6 @@ pub fn run() {
             settings_backdrop,
             acknowledge_config_recovery,
             start_fresh_config,
-            system_accent,
             system_stats,
             battery_status,
             app_usage,
@@ -558,7 +558,6 @@ pub fn run() {
             clipboard_private,
             clipboard_clear,
             open_data_dir,
-            wallpaper_accent,
             media_info,
             capture_use::capture_use,
             file_search::search_files,

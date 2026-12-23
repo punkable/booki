@@ -98,7 +98,7 @@ pub use stub::{
     repair_autostart, set_autostart, set_background_priority, set_capture_visible,
     set_clipboard_image, set_clipboard_text, shell_name, shortcut_target, sleep, sync_context_menu,
     taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data, volume_get,
-    volume_set, wallpaper_accent, watch_wifi, wifi_status, work_area, work_area_ex,
+    volume_set, wallpaper, watch_wifi, wifi_status, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

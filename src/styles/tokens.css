@@ -10,6 +10,8 @@
   /* Booki brand (capybara). The accent is user-overridable. */
   --booki-tan: #dfaa75;
   --accent: var(--booki-tan);
+  /* The accent for thin things: applyAccent() keeps it visible on each theme. */
+  --accent-mark: var(--accent);
   --accent-contrast: #2a2118;
   --danger: #c42b1c;
   --danger-text: #c42b1c;

@@ -3,14 +3,8 @@
 import { applySurfaceVars, surfaceForeground } from "./surface.js";
 import { applyMaterial } from "./material.js";
 import { applyAccent } from "./util-color.js";
+import { themeNow } from "./look-model.js";
 import { onLookChange, paintedLook } from "./system-look.js";
-
-/** "auto" theme → light during the day (7:00–19:00), dark at night. */
-function resolveTheme(theme) {
-  if (theme !== "auto") return theme || "system";
-  const h = new Date().getHours();
-  return h >= 7 && h < 19 ? "light" : "dark";
-}
 
 let autoTimer = null;
 let latestConfig = null;
@@ -30,11 +24,10 @@ export function applyTheme(cfg) {
   latestConfig = cfg;
   const root = document.documentElement;
   const look = paintedLook(cfg);
-  applyAccent(root, look.accent);
   const settings = document.body.classList.contains("settings-body");
   // Settings is an app window, so "system" follows the Windows app mode
   // there; only the dock and the notch follow the taskbar's mode.
-  let resolved = resolveTheme(settings ? cfg.theme : look.theme);
+  let resolved = themeNow(settings ? cfg.theme : look.theme);
   // A glass colour that forces its own ink (Dark glass, the taskbar's
   // colour) fills the bar, its menus and its flyouts alike. Paint the whole
   // window in the matching theme so no light-theme ink, hover or widget
@@ -46,11 +39,12 @@ export function applyTheme(cfg) {
   } else {
     root.setAttribute("data-theme", resolved);
   }
+  applyAccent(root, look.accent, resolved === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : resolved === "dark");
   // While in auto mode, re-check every few minutes so day/night flips live.
   clearInterval(autoTimer);
   if (look.theme === "auto") {
     // The fill and its ink change with it, not only the page's colours.
-    autoTimer = setInterval(() => { if (resolveTheme("auto") !== root.dataset.theme) repaint(); }, 5 * 60 * 1000);
+    autoTimer = setInterval(() => { if (themeNow("auto") !== root.dataset.theme) repaint(); }, 5 * 60 * 1000);
   }
 }
 

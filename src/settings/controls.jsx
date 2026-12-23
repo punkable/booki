@@ -6,6 +6,7 @@ import { t, curLang } from "../i18n.js";
 import { formatHotkey, keyLabel, hotkeyFromEvent } from "./hotkey-labels.js";
 import { SURFACE_TINT_PRESETS } from "../surface.js";
 import { ACCENT_PALETTE, paletteEntry } from "../palette.js";
+import { observePlatformPreferences, platformSnapshot } from "../platform-preferences.js";
 import { COLOR_SOURCES, colorSource } from "../system-look.js";
 import { Icon, Row, Select } from "./ui.jsx";
 
@@ -65,17 +66,22 @@ function paletteCaption(value) {
   return "";
 }
 
+/** What Windows reports about colour, kept up to date. */
+function useSurroundings() {
+  const [seen, setSeen] = useState(platformSnapshot);
+  useEffect(() => observePlatformPreferences((value) => setSeen(value)), []);
+  return seen;
+}
+
 /** The suggested palette first; a custom colour stays available. `sources`
  * adds one-off "copy the Windows accent / wallpaper colour" buttons. */
 export function AccentPicker({ value, onChange, sources = false }) {
-  const from = (source) => async () => {
-    const hex = await source().catch(() => null);
-    if (hex) onChange(hex);
-  };
+  const seen = useSurroundings();
+  const copy = (hex, label) => hex && <button type="button" className="chip" onClick={() => onChange(hex)}>{label}</button>;
   return <Swatches value={value} label={t("ap.accent")} presets={ACCENT_PALETTE.map(({ name, hex }) => [name, hex])} onChange={onChange} caption={paletteCaption(value)}>
     {sources && <>
-      <button type="button" className="chip" onClick={from(dockApi.systemAccent)}>{t("ap.systemShort")}</button>
-      <button type="button" className="chip" onClick={from(dockApi.wallpaperAccent)}><Icon name="image" />{t("ap.wallpaperShort")}</button>
+      {copy(seen?.accent, t("ap.systemShort"))}
+      {copy(seen?.wallpaper?.accent, <><Icon name="image" />{t("ap.wallpaperShort")}</>)}
     </>}
   </Swatches>;
 }
@@ -99,14 +105,8 @@ function ColorSetting({ label, preview, name, mode, modes, onMode, children }) {
  *  (which keeps a custom colour well for exact brand colours). */
 export function ColorSourcePicker({ cfg, set, children }) {
   const source = colorSource(cfg);
-  const [windows, setWindows] = useState("");
-  const [wall, setWall] = useState("");
-  useEffect(() => {
-    let live = true;
-    dockApi.systemAccent().then((hex) => { if (live && hex) setWindows(hex); }).catch(() => {});
-    dockApi.wallpaperAccent().then((hex) => { if (live && hex) setWall(hex); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
+  const seen = useSurroundings();
+  const windows = seen?.accent, wall = seen?.wallpaper?.accent;
   const custom = /^#[0-9a-f]{6}$/i.test(cfg?.accent || "") ? cfg.accent : "#dfaa75";
   const swatch = { windows: windows || "var(--accent)", wallpaper: wall || "#8a8a8a", custom };
   const name = source === "custom" ? (paletteEntry(custom)?.name || custom.toUpperCase()) : t(`look.${source}Now`);
@@ -122,12 +122,7 @@ export function SurfaceColorPicker({ value, onChange }) {
   const current = String(value || "auto").toLowerCase();
   const picked = /^#[0-9a-f]{6}$/.test(current) ? current : "";
   const mode = picked ? "custom" : current === "wallpaper" ? "wallpaper" : "auto";
-  const [wall, setWall] = useState("");
-  useEffect(() => {
-    let live = true;
-    dockApi.wallpaperAccent().then((hex) => { if (live && hex) setWall(hex); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
+  const wall = useSurroundings()?.wallpaper?.accent;
   const fallback = SURFACE_TINT_PRESETS[1][1];
   const preset = SURFACE_TINT_PRESETS.find(([, hex]) => hex === picked);
   const preview = { auto: "var(--surface-tint, #2c2c2c)", wallpaper: wall || "#8a8a8a", custom: picked || fallback }[mode];

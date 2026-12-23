@@ -79,14 +79,14 @@ body[data-effect="translucent"] { --over-filter: none; }
 }
 .edge-zone.active {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
-  border-color: var(--accent);
+  border-color: var(--accent-mark);
 }
 .edge-zone.active .edge-zone-dot { background: var(--accent); transform: scale(1.33); }
 .edge-ghost {
   position: absolute;
   border-radius: var(--dock-r, 18px);
   background: color-mix(in srgb, var(--accent) 26%, transparent);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-mark);
   box-shadow: var(--shadow-flyout);
   transition: top var(--dur-4) var(--ease), left var(--dur-4) var(--ease),
               width var(--dur-4) var(--ease), height var(--dur-4) var(--ease);

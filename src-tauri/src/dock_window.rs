@@ -131,6 +131,8 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
             crate::DISPLAYS.fetch_add(1, Ordering::Relaxed);
             let _ = position_dock(&dock, &cfg.edge);
             let _ = app.emit("booki://dock-monitor-changed", candidate.clone());
+            #[cfg(windows)]
+            crate::look::settings_moved(&app); // that screen has its own picture
         }
     });
 }

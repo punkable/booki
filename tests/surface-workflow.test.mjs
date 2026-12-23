@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { serveDist, launchBrowser, openPage as openHarnessPage, makeConfig } from './harness.mjs';
 import { surfaceAlpha } from '../src/surface.js';
+import { resolveLook } from '../src/look-model.js';
 import { canonicalPins } from '../src/pins.js';
 
 const { srv, port } = await serveDist();
@@ -41,8 +42,10 @@ test('every material uses the canonical opacity once and tracks radius changes',
   const { page, errors } = await openPage(browser, port, 'index.html', { cfg: makeConfig({ pinned: pins }) });
   for (const surfaceStyle of ['taskbar', 'glass', 'solid']) {
     for (const materialStrength of [0, 38, 65, 100]) {
+      // As painted: the slider never goes below what its text needs.
+      const wanted = surfaceAlpha(resolveLook(makeConfig({ surfaceStyle, materialStrength, surfaceColor: '#223344' })));
       await patch(page, { surfaceStyle, materialStrength, surfaceColor: '#223344', cornerRadius: materialStrength % 25 });
-      await page.waitForFunction(({ style, alpha }) => document.body.classList.contains(`look-${style}`) && Math.abs(parseFloat(getComputedStyle(document.body).getPropertyValue('--glass-alpha')) - alpha) < .00001, { style: surfaceStyle, alpha: surfaceAlpha({ surfaceStyle, materialStrength }) });
+      await page.waitForFunction(({ style, alpha }) => document.body.classList.contains(`look-${style}`) && Math.abs(parseFloat(getComputedStyle(document.body).getPropertyValue('--glass-alpha')) - alpha) < .00001, { style: surfaceStyle, alpha: wanted });
       // Read the target color rather than the intermediate CSS transition.
       const actual = await page.locator('.dock').evaluate((el) => {
         el.style.transition = 'none';
@@ -51,7 +54,7 @@ test('every material uses the canonical opacity once and tracks radius changes',
       });
       const numbers = actual.fill.match(/[\d.]+/g).map(Number);
       const alpha = numbers.length === 4 ? numbers[3] : 1;
-      assert.ok(Math.abs(alpha - surfaceAlpha({ surfaceStyle, materialStrength })) < .006, `${surfaceStyle} ${materialStrength}: ${actual.fill}`);
+      assert.ok(Math.abs(alpha - wanted) < .006, `${surfaceStyle} ${materialStrength}: ${actual.fill}`);
       assert.equal(actual.radius, `${materialStrength % 25 + 8}px`);
     }
   }

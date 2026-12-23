@@ -128,8 +128,6 @@ async function mockInvoke(cmd, args) {
       ];
     case "get_autostart":
       return demoConfig.autostart;
-    case "system_accent":
-      return "#3a86ff";
     case "is_dir":
       return false;
     case "set_hit_rects":
@@ -236,8 +234,6 @@ async function mockInvoke(cmd, args) {
         { name: "Presupuesto 2026", path: "C:/demo/Presupuesto.xlsx" },
         { name: "captura", path: "C:/demo/captura.png" },
       ].slice(0, (args && args.limit) || 12);
-    case "wallpaper_accent":
-      return "#3a86ff";
     case "app_notices_access": return "allowed";
     case "app_notice_sources": return [{ id: "Slack", name: "Slack" }, { id: "WhatsApp", name: "WhatsApp" }];
     case "app_notice_done": return null;
@@ -656,7 +652,6 @@ export const dock = {
   movePaths: (paths, dest) => invoke("move_paths", { paths, dest }),
   listMonitors: () => invoke("list_monitors"),
   monitorAtCursor: () => invoke("dock_monitor_at_cursor"),
-  systemAccent: () => invoke("system_accent"),
   appUsage: () => invoke("app_usage"),
   fetchFavicon: (url) => invoke("fetch_favicon", { url }),
   openChangelog: () => invoke("open_changelog"),
@@ -667,7 +662,6 @@ export const dock = {
   takePendingTab: () => invoke("take_pending_tab"),
   trashPaths: (paths) => invoke("trash_paths", { paths }),
   emptyTrash: () => invoke("empty_trash"),
-  wallpaperAccent: () => invoke("wallpaper_accent"),
   appNoticesAccess: (ask = false) => invoke("app_notices_access", { ask }),
   appNoticeSources: () => invoke("app_notice_sources"),
   appNoticeDone: (id) => invoke("app_notice_done", { id }),

@@ -12,6 +12,7 @@
    Older configs ("acrylic", "tinted", "mica", a notch-only `notchStyle`) are
    read as their closest style; the backend migrates them on load (config
    rev 11). */
+import { contrast, luminance, mixHex } from "./util-color.js";
 
 const SURFACE_STYLES = ["taskbar", "glass", "solid"];
 
@@ -82,12 +83,34 @@ export function surfaceAlpha(cfg) {
   // default strength still thinner than the taskbar style.
   const strength = Math.max(0, Math.min(100, Number(cfg?.materialStrength ?? 60))) / 100;
   const [base, range] = { mica: [0.30, 0.4], acrylic: [0.38, 0.38], translucent: [0.50, 0.4], glass: [0.42, 0.4] }[glassEffect(cfg)];
-  return Math.round((base + strength * range) * 100) / 100;
+  return Math.max(Math.round((base + strength * range) * 100) / 100, legibleAlpha(cfg));
+}
+
+/** The thinnest fill its text can be read on, whatever can be `behind` the
+ * glass (look-model.js). The slider moves above it, never below. */
+const thinnest = new Map();
+function legibleAlpha(cfg) {
+  const tint = resolveGlassTint(cfg), { behind } = cfg || {};
+  if (!tint || !behind) return 0;
+  const ink = surfaceForeground(cfg);
+  // Light ink fears a light backdrop, dark ink a dark one.
+  const grey = ink === INK_LIGHT ? behind.light : behind.dark;
+  const key = `${tint}${grey}`;
+  if (!thinnest.has(key)) {
+    const backdrop = `#${Math.round(grey).toString(16).padStart(2, "0").repeat(3)}`;
+    // A widget's text sits on a plate of the ink itself, light on a dark bar.
+    const plate = ink === INK_LIGHT ? 0.07 : 0;
+    let alpha = 0;
+    while (alpha < 1 && contrast(ink, mixHex(mixHex(backdrop, tint, alpha), ink, plate)) < 4.5) alpha = Math.round((alpha + 0.01) * 100) / 100;
+    if (thinnest.size > 32) thinnest.clear();
+    thinnest.set(key, alpha);
+  }
+  return thinnest.get(key);
 }
 
 /** Menus and flyouts carry text, so they never get thinner than this. */
 function panelAlpha(cfg) {
-  return Math.round(Math.min(1, Math.max(0.78, surfaceAlpha(cfg) + 0.18)) * 100) / 100;
+  return Math.round(Math.min(1, Math.max(0.84, surfaceAlpha(cfg) + 0.18)) * 100) / 100;
 }
 
 /** What opens on top of a panel (a menu over a group, a notice) has Booki's own
@@ -111,22 +134,12 @@ export function glassFillColor(cfg) {
   return resolveGlassTint(cfg) || "var(--surface-tint)";
 }
 
-/** Ink that stays readable when the fill colour overrides the theme. */
+const INK_DARK = "#1b1b1b";
+const INK_LIGHT = "#f2f2f2";
+/** Ink that stays readable on the fill colour, whatever the theme. */
 export function surfaceForeground(cfg) {
-  if (surfaceAlpha(cfg) < 0.6) return "";
-  return panelForeground(cfg);
-}
-
-/** Flyouts have a denser tint than the bar, including thin glass. */
-function panelForeground(cfg) {
   const tint = resolveGlassTint(cfg);
-  if (!tint) return "";
-  const linear = [1, 3, 5].map((start) => {
-    const value = parseInt(tint.slice(start, start + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
-  return luminance > 0.179 ? "#1b1b1b" : "#f2f2f2";
+  return tint ? (luminance(tint) > 0.179 ? INK_DARK : INK_LIGHT) : "";
 }
 
 /** body.surface-glass (translucent) or body.surface-solid, body.look-<style>,
@@ -145,14 +158,9 @@ export function applySurfaceVars(cfg, roots = [document.documentElement, documen
     else el.style.removeProperty("--glass-tint");
     if (ink) el.style.setProperty("--surface-ink", ink);
     else el.style.removeProperty("--surface-ink");
-    const panelInk = panelForeground(cfg);
-    if (panelInk) {
-      el.style.setProperty("--panel-ink", panelInk);
-      el.style.setProperty("--panel-color-scheme", panelInk === "#1b1b1b" ? "light" : "dark");
-    } else {
-      el.style.removeProperty("--panel-ink");
-      el.style.removeProperty("--panel-color-scheme");
-    }
+    // The panels' own controls (a select, a scrollbar) follow the ink too.
+    if (ink) el.style.setProperty("--panel-color-scheme", ink === INK_DARK ? "light" : "dark");
+    else el.style.removeProperty("--panel-color-scheme");
   }
   const body = document.body;
   body.dataset.effect = glassEffect(cfg);
@@ -162,7 +170,7 @@ export function applySurfaceVars(cfg, roots = [document.documentElement, documen
   body.classList.toggle("reduce-transparency", transparencyReduced(cfg));
   // A custom fill can force the opposite ink of the theme; widget plates
   // follow the ink, not the theme (see widgets.css).
-  if (ink) body.dataset.ink = ink === "#1b1b1b" ? "dark" : "light";
+  if (ink) body.dataset.ink = ink === INK_DARK ? "dark" : "light";
   else delete body.dataset.ink;
   return alpha;
 }

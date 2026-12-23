@@ -116,7 +116,7 @@
     linear-gradient(135deg, #3f8a3f, #2a5d6e);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
 }
-.menu .menu-styles button[aria-checked="true"] i { box-shadow: 0 0 0 2px var(--accent); }
+.menu .menu-styles button[aria-checked="true"] i { box-shadow: 0 0 0 2px var(--accent-mark); }
 .menu .menu-styles button[aria-checked="true"] span { font-weight: 600; }
 
 /* What letting go of a file drag will do (open with, move to, pin…). */
@@ -213,7 +213,7 @@ body.edge-top .drop-hint.show { transform: none; }
 .menu .customizer-color { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .menu .customizer-picker button { justify-content: center; width: 100%; height: 32px; min-height: 32px; padding: 6px; margin: 0; border: 1px solid var(--stroke); }
 .menu .customizer-picker .customizer-swatch { background: var(--sw); border-radius: 50%; }
-.menu .customizer-picker button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--layer-strong); }
+.menu .customizer-picker button[aria-pressed="true"] { outline: 2px solid var(--accent-mark); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--layer-strong); }
 .customizer-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--divider); }
 .menu .customizer-footer button { justify-content: center; width: auto; margin: 0; padding: 8px 12px; background: var(--ctrl-fill); border: 1px solid var(--ctrl-stroke); }
 .menu .customizer-footer .customizer-apply { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }

@@ -2,22 +2,56 @@
 //! drawn behind them.
 use super::*;
 
+/// Everything the colours depend on outside Booki: Windows' own settings and the
+/// desktop picture under the dock.
+fn surroundings(app: &AppHandle) -> serde_json::Value {
+    #[cfg(windows)]
+    let mut seen = serde_json::to_value(win::platform::capabilities()).unwrap_or_default();
+    #[cfg(not(windows))]
+    let mut seen = serde_json::json!({ "build":0,"systemBackdrop":false,"highContrast":false,"animations":true,"transparency":true,"accent":null,"accentOnTaskbar":false,"systemLight":false,"appsLight":false,"textScale":100 });
+    let monitor = app
+        .get_webview_window("dock")
+        .and_then(|window| pick_monitor(&window));
+    let area = monitor.map(|m| {
+        let (at, size) = (m.position(), m.size());
+        (
+            at.x,
+            at.y,
+            at.x + size.width as i32,
+            at.y + size.height as i32,
+        )
+    });
+    seen["wallpaper"] = serde_json::to_value(win::wallpaper(area)).unwrap_or_default();
+    seen
+}
+
+#[cfg(windows)]
+static ANNOUNCED: Mutex<Option<serde_json::Value>> = Mutex::new(None);
+
+/// Windows said that some setting changed. It says so for a great many things,
+/// so the windows only hear of it, once and with the answer, when what they
+/// paint with is different.
+#[cfg(windows)]
+pub(crate) fn settings_moved(app: &AppHandle) {
+    let now = surroundings(app);
+    let mut last = ANNOUNCED.lock().unwrap_or_else(|e| e.into_inner());
+    if last.as_ref() != Some(&now) {
+        let _ = app.emit("booki://preferences-changed", now.clone());
+        *last = Some(now);
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn platform_capabilities(app: AppHandle) -> serde_json::Value {
+    util::blocking(move || surroundings(&app))
+        .await
+        .unwrap_or_default()
+}
+
 /// Native blurred material behind the calling window, clipped to `shapes`
 /// (`[x, y, w, h, tl, tr, br, bl]`, window-relative CSS px). `tint` is `#RRGGBBAA`.
 /// Returns false where there is no native material (the page keeps its CSS
 /// fallback then). An empty list hides it.
-#[tauri::command]
-pub(crate) fn platform_capabilities() -> serde_json::Value {
-    #[cfg(windows)]
-    {
-        serde_json::to_value(win::platform::capabilities()).unwrap_or_default()
-    }
-    #[cfg(not(windows))]
-    {
-        serde_json::json!({ "build":0,"systemBackdrop":false,"highContrast":false,"animations":true,"transparency":true,"accent":null,"accentOnTaskbar":false,"systemLight":false,"textScale":100 })
-    }
-}
-
 #[tauri::command]
 pub(crate) async fn set_material(
     app: AppHandle,
@@ -63,38 +97,6 @@ pub(crate) async fn set_material(
         let _ = (app, window, shapes, tint, effect, dark);
         false
     }
-}
-
-/// The Windows accent/colorization color as a `#rrggbb` hex string, so the user
-/// can match the dock to their system accent. None off-Windows / on failure.
-#[tauri::command]
-pub(crate) fn system_accent() -> Option<String> {
-    #[cfg(windows)]
-    {
-        #[link(name = "dwmapi")]
-        extern "system" {
-            fn DwmGetColorizationColor(pcrcolorization: *mut u32, pfopaqueblend: *mut i32) -> i32;
-        }
-        let mut color: u32 = 0;
-        let mut opaque: i32 = 0;
-        let hr = unsafe { DwmGetColorizationColor(&mut color, &mut opaque) };
-        if hr == 0 {
-            let r = (color >> 16) & 0xff;
-            let g = (color >> 8) & 0xff;
-            let b = color & 0xff;
-            return Some(format!("#{:02x}{:02x}{:02x}", r, g, b));
-        }
-    }
-    None
-}
-
-/// Accent color derived from the desktop wallpaper (decodes an image, so it
-/// runs on the blocking pool).
-#[tauri::command]
-pub(crate) async fn wallpaper_accent() -> Option<String> {
-    util::blocking(win::wallpaper_accent)
-        .await
-        .unwrap_or_default()
 }
 
 /// Display power and Energy Saver as last reported by Windows. The dock reads

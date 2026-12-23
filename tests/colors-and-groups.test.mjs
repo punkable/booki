@@ -14,14 +14,14 @@ const PLATFORM = (over = {}) => ({ accent: "#0078d4", accentOnTaskbar: false, sy
 
 test("the accent comes from its own source and never decides the dock's fill", () => {
   const cfg = { colorSource: "custom", accent: "#a47864", theme: "dark", surfaceStyle: "glass", surfaceColor: "auto" };
-  const custom = resolveLook(cfg, { platform: PLATFORM({ accentOnTaskbar: true }), wallpaper: "#336699" });
+  const custom = resolveLook(cfg, { platform: PLATFORM({ accentOnTaskbar: true, wallpaper: { accent: "#336699" } }) });
   assert.equal(custom.accent, "#a47864");
   assert.equal(custom.glassTint, "#2c2c2c", "dark glass is the Windows 11 dark acrylic tint");
   const windows = resolveLook({ ...cfg, colorSource: "windows" }, { platform: PLATFORM({ accentOnTaskbar: true }) });
   assert.equal(windows.accent, "#0078d4");
   assert.equal(windows.glassTint, custom.glassTint, "following the Windows accent leaves the fill alone");
   // No Windows accent: fall back to the wallpaper, then to the picked accent.
-  assert.equal(resolveLook({ ...cfg, colorSource: "windows" }, { platform: PLATFORM({ accent: null }), wallpaper: "#336699" }).accent, "#336699");
+  assert.equal(resolveLook({ ...cfg, colorSource: "windows" }, { platform: PLATFORM({ accent: null, wallpaper: { accent: "#336699" } }) }).accent, "#336699");
   assert.equal(resolveLook({ ...cfg, colorSource: "windows" }, { platform: null }).accent, "#a47864");
   assert.equal(colorSource({}), "custom");
   assert.equal(colorSource({ colorSource: "nonsense" }), "custom");
@@ -50,11 +50,40 @@ test("each style is visibly different over the same wallpaper", async () => {
   assert.equal(surfaceAlpha({ surfaceStyle: "solid", materialStrength: 0 }), 1);
 });
 
+test("glass is never thinner than its text can be read on, and is thin where the picture lets it", async () => {
+  const { surfaceAlpha, surfaceForeground } = await import("../src/surface.js");
+  const { contrast, mixHex } = await import("../src/util-color.js");
+  const thin = { surfaceStyle: "glass", materialStrength: 0, autoHideMode: "smart", edge: "bottom" };
+  const at = (cfg, dark, light, extra = {}) => surfaceAlpha(resolveLook({ ...thin, ...cfg }, { platform: PLATFORM({ wallpaper: { accent: null, bottom: { dark, light } } }), ...extra }));
+  // A white page can be behind a dock that stays over windows.
+  for (const theme of ["dark", "light"]) for (const surfaceColor of ["auto", "#000000", "#221a2b", "#efe6da"]) {
+    const look = resolveLook({ ...thin, theme, surfaceColor, autoHideMode: "off" }, { platform: PLATFORM() });
+    for (const behind of ["#ffffff", "#000000"]) {
+      const ratio = contrast(surfaceForeground(look), mixHex(behind, look.glassTint, surfaceAlpha(look)));
+      assert.ok(ratio >= 4.5, `${theme} ${surfaceColor} over ${behind}: ${ratio.toFixed(2)}`);
+    }
+  }
+  assert.ok(at({ theme: "dark" }, 5, 40) < at({ theme: "dark" }, 5, 250), "a dark picture needs less");
+  assert.ok(at({ theme: "light" }, 200, 250) < at({ theme: "light" }, 0, 250), "and so does a light one under dark ink");
+  // The notch floats over windows whatever the dock does.
+  assert.equal(at({ theme: "dark" }, 5, 40, { overWindows: true }), at({ theme: "dark", autoHideMode: "off" }, 5, 40));
+});
+
+test("the accent is seen as a thin line on both themes, and its buttons can be read", async () => {
+  const { accentMark, contrast, contrastOn } = await import("../src/util-color.js");
+  for (const { name, hex } of ACCENT_PALETTE) {
+    assert.ok(contrast(accentMark(hex, true), "#2c2c2c") >= 3, `${name} on dark`);
+    assert.ok(contrast(accentMark(hex, false), "#f3f3f3") >= 3, `${name} on light`);
+    assert.ok(contrast(contrastOn(hex), hex) >= 4, `${name} button`);
+  }
+  assert.equal(accentMark("#dfaa75", true), "#dfaa75", "Booki's tan already shows on dark");
+});
+
 test("the fill can follow the wallpaper, the accent or a picked colour", () => {
   const cfg = { colorSource: "custom", accent: "#3366cc", theme: "dark", surfaceStyle: "glass" };
   const lum = (hex) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0);
-  const wallDark = resolveLook({ ...cfg, surfaceColor: "wallpaper" }, { wallpaper: "#33cc66" }).glassTint;
-  const wallLight = resolveLook({ ...cfg, theme: "light", surfaceColor: "wallpaper" }, { wallpaper: "#33cc66" }).glassTint;
+  const wallDark = resolveLook({ ...cfg, surfaceColor: "wallpaper" }, { platform: { wallpaper: { accent: "#33cc66" } } }).glassTint;
+  const wallLight = resolveLook({ ...cfg, theme: "light", surfaceColor: "wallpaper" }, { platform: { wallpaper: { accent: "#33cc66" } } }).glassTint;
   assert.ok(lum(wallDark) < lum("#33cc66") && lum(wallLight) > lum("#33cc66"), "darker on dark, lighter on light");
   const accent = resolveLook({ ...cfg, surfaceColor: "accent" }, {}).glassTint;
   assert.ok(lum(accent) < lum("#3366cc"));

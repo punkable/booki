@@ -21,6 +21,7 @@ fn announced(app: &AppHandle, kind: &str) {
     if matches!(kind, "display" | "resume") {
         reposition_surfaces(app);
         config::announce_change();
+        look::settings_moved(app);
     }
     if matches!(kind, "resume" | "display-on") {
         for source in ["media", "volume", "power"] {
@@ -41,6 +42,10 @@ fn announced(app: &AppHandle, kind: &str) {
     // Windows the same thing.
     if let Some(reading) = readings::for_signal(kind) {
         readings::refresh(reading);
+        return;
+    }
+    if kind == "preferences" {
+        look::settings_moved(app);
         return;
     }
     if kind == "windows" {

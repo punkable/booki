@@ -10,7 +10,7 @@
      takes the taskbar's colour, as Windows paints it;
    - the accent (`colorSource`): Windows' accent, the wallpaper's colour or
      one picked by hand. It colours indicators and selection, never the fill. */
-import { hexToRgb, rgbToHex } from "./util-color.js";
+import { luminance, mixHex } from "./util-color.js";
 import { resolveSurfaceStyle } from "./surface.js";
 
 export const COLOR_SOURCES = ["windows", "wallpaper", "custom"];
@@ -38,22 +38,25 @@ export function surfaceColor(cfg) {
   return HEX.test(legacy) ? legacy : "auto";
 }
 
-/** `a` moved toward `b` by `amount` (0–1). */
-function mixHex(a, b, amount) {
-  const x = hexToRgb(a);
-  const y = hexToRgb(b);
-  const at = (p, q) => p + (q - p) * amount;
-  return rgbToHex({ r: at(x.r, y.r), g: at(x.g, y.g), b: at(x.b, y.b) });
+/** The theme a setting means now: "light", "dark" or "system". "auto" is light
+ * by day (7:00–19:00) and dark by night. */
+export function themeNow(theme) {
+  if (theme !== "auto") return theme || "system";
+  const hour = new Date().getHours();
+  return hour >= 7 && hour < 19 ? "light" : "dark";
 }
 
 function themeIsDark(theme, systemDark) {
-  if (theme === "dark") return true;
-  if (theme === "light") return false;
-  if (theme === "auto") {
-    const hour = new Date().getHours();
-    return hour < 7 || hour >= 19;
-  }
-  return systemDark;
+  const now = themeNow(theme);
+  return now === "system" ? systemDark : now === "dark";
+}
+
+/** The darkest and lightest grey that can be behind the glass. A dock that
+ * steps aside for windows only ever has the desktop picture there; any other
+ * can have a white page or a black film. */
+function behindGlass(cfg, wallpaper, overWindows) {
+  const tones = !overWindows && cfg.autoHideMode === "smart" && wallpaper?.[cfg.edge || "bottom"];
+  return tones && Number.isFinite(tones.dark) && Number.isFinite(tones.light) ? tones : { dark: 0, light: 255 };
 }
 
 /** The taskbar's fill: Windows paints it dark or light like its mode, and
@@ -65,15 +68,16 @@ function taskbarFill(dark, platform) {
   return platform?.accentOnTaskbar && accent ? mixHex(accent, "#000000", 0.45) : TASKBAR_DARK;
 }
 
-/** Pure: a config, what Windows reports and the wallpaper colour → the
- * config to paint, with `glassTint` (the fill colour, "" for the theme's)
- * and the canonical `surfaceStyle`. */
-export function resolveLook(cfg, { platform = null, wallpaper = "", systemDark = false } = {}) {
+/** Pure: a config and what Windows reports, its desktop picture included →
+ * the config to paint, with `glassTint` (the fill colour, "" for the theme's),
+ * the canonical `surfaceStyle` and what can be `behind` the glass. */
+export function resolveLook(cfg, { platform = null, systemDark = false, overWindows = false } = {}) {
   if (!cfg) return cfg;
   const source = colorSource(cfg);
   const style = resolveSurfaceStyle(cfg);
   const windowsAccent = HEX.test(platform?.accent || "") ? platform.accent.toLowerCase() : "";
-  const wall = HEX.test(wallpaper || "") ? wallpaper.toLowerCase() : "";
+  const picture = platform?.wallpaper;
+  const wall = HEX.test(picture?.accent || "") ? picture.accent.toLowerCase() : "";
   const accent = source === "windows" ? windowsAccent || wall || cfg.accent
     : source === "wallpaper" ? wall || windowsAccent || cfg.accent
     : cfg.accent;
@@ -85,8 +89,7 @@ export function resolveLook(cfg, { platform = null, wallpaper = "", systemDark =
     : cfg.theme;
   // A deliberately picked fill needs readable ink across the whole window.
   if (style !== "taskbar" && HEX.test(surfaceColor(cfg))) {
-    const rgb = hexToRgb(surfaceColor(cfg));
-    theme = (rgb.r * 0.2126 + rgb.g * 0.7152 + rgb.b * 0.0722) < 128 ? "dark" : "light";
+    theme = luminance(surfaceColor(cfg)) > 0.179 ? "light" : "dark";
   }
   const dark = themeIsDark(theme || "system", systemDark);
   const tone = dark ? "dark" : "light";
@@ -98,5 +101,5 @@ export function resolveLook(cfg, { platform = null, wallpaper = "", systemDark =
     else if (fill === "wallpaper" && wall) glassTint = dark ? mixHex(wall, "#202020", 0.72) : mixHex(wall, "#ffffff", 0.72);
     else if (style === "glass") glassTint = GLASS_AUTO[tone];
   }
-  return { ...cfg, accent, theme, surfaceStyle: style, glassTint };
+  return { ...cfg, accent, theme, surfaceStyle: style, glassTint, behind: behindGlass(cfg, picture, overWindows) };
 }
