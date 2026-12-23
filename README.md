@@ -1,9 +1,14 @@
-<p align="center"><img src="assets/brand/svg/isotype.svg" alt="Booki capybara" height="72" /></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/banner-dark.jpg" />
+    <img src="docs/presentation/banner-light.jpg" width="1000" alt="Booki, a calm dock for Windows that learns how you work, with its bar of apps, a group, a folder and live widgets" />
+  </picture>
+</p>
 
 <h1 align="center">Booki</h1>
 
-<p align="center"><strong>A customizable dock for Windows 10 and 11</strong><br/>
-Launch apps, group project files and check live widgets from any screen edge.</p>
+<p align="center"><strong>Your apps, folders and live widgets in one bar, on any edge of any screen.</strong><br/>
+Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
@@ -22,13 +27,55 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 </p>
 
 <p align="center">
+  <a href="#what-booki-includes">Features</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#everyday-controls">Controls</a> ·
   <a href="#privacy-and-your-data">Privacy</a> ·
   <a href="#development">Build from source</a>
 </p>
 
-<p align="center"><img src="docs/presentation/hero-real-en.jpg" width="1000" alt="Booki on a Windows desktop: the dock with a browser and music player shown as live cards and an open group with clock, battery, devices, system, focus and weather widgets" /></p>
+<p align="center"><img src="docs/presentation/hero-real-en.jpg" width="1000" alt="Booki on a laptop: the dock over a mountain wallpaper with an open group of clock, battery, devices, system, focus and weather widgets" /></p>
+
+## What Booki includes
+
+<p align="center"><img src="docs/presentation/features-en.jpg" width="1000" alt="Groups with their own colour, folders by date, a photo gallery, the notch with a song and two agents, the launcher solving 15% of 80, device batteries, and the appearance options" /></p>
+
+| | |
+|---|---|
+| **Dock** | Pin apps, folders, files, websites and widgets. Icons grow under the pointer, open apps show dots and waiting notifications can show a number. It hides when a window needs the space, or never. |
+| **Groups** | Drop one app on another. Give the group a colour and an icon, open everything in it at once, or give it a shortcut. |
+| **Folders** | Open in the dock as icons, a list with dates and sizes, or a gallery. Search, look inside subfolders and drag files out. |
+| **Widgets** | Clock, calendar, weather, media, volume, system, battery, devices, Wi-Fi, Bluetooth, app updates, focus timer and tasks, notes, clipboard history, collector and AI usage. |
+| **Notch** | While the dock is hidden: the song, a timer, volume, battery, downloads, the microphone or camera in use, files you left on it and AI agents at work. |
+| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums and conversions, and actions such as lock, mute or start focusing. |
+| **Profiles** | A dock for work and another for play, switched by hand, by the hour or when you connect a monitor. |
+| **Look** | Taskbar, glass or solid. Light or dark. Booki's tan, the Windows accent or any colour. |
+| **Plugins** | Optional: video and audio downloads, USB headset battery, RGB lighting, hardware sensors and app updates. Nothing is installed until you ask. |
+
+Booki speaks English, Spanish, Portuguese, French and German.
+
+### It learns, and it stays on your PC
+
+- The launcher puts first what you usually open with those letters.
+- The notch opens sooner where you use it and stops insisting where you close it.
+- Home suggests apps you use a lot, ones you no longer open and ones you always open together.
+- Apps you uninstall leave the dock, with an undo, and apps that an update moved are found again.
+
+None of it leaves your computer, and you can clear it or turn it off.
+
+## See it move
+
+<p align="center"><img src="docs/presentation/clip-folders.webp" width="900" alt="A group opens from the dock, then Downloads sorted by date, then a folder of photos as a gallery" /></p>
+
+<p align="center"><sub>Groups and folders open from their icon.</sub></p>
+
+<p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The pointer passes by the notch and nothing happens; when it stops there the notch opens one line, then the song and two agents at work" /></p>
+
+<p align="center"><sub>The notch ignores a passing pointer. Stop on it and it opens, one line first.</sub></p>
+
+<p align="center"><img src="docs/presentation/clip-magnify.webp" width="900" alt="The pointer moves along the Booki dock and the icons grow and settle under it" /></p>
+
+<p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
 ## What's new in 1.4.0
@@ -50,34 +97,49 @@ Better looking, quieter and attentive to how you use it
 
 ## Get started
 
-1. Install the **x64** build for an Intel or AMD PC, or **ARM64** for Windows on Arm. The per-user installer fetches WebView2 if needed.
-2. Launch Booki. Choose **Add widget** to open the gallery, then click a widget or drag it onto the bar. You can skip this step.
-3. Hover over the end of the dock to add another widget. Right-click the dock to open Settings, or drag an app or folder from Explorer to pin it.
+1. Install the **x64** build for an Intel or AMD PC, or **ARM64** for Windows on Arm. The installer is per user and fetches WebView2 if needed.
+2. Drag apps and folders from the desktop or Explorer onto the bar, or open **Settings → Apps & folders → Add apps**.
+3. Drop one app on another to make a group. Hover over the end of the bar to add a widget.
+4. Right-click the bar for everything else.
 
 Windows may show a SmartScreen warning because the installers do not have Authenticode signatures. Booki verifies updater signatures before applying an update. Your pins and settings carry over.
 
-## Set up your workspace
+## A closer look
+
+<details>
+<summary><b>Settings</b></summary>
 
 <p align="center"><img src="docs/presentation/settings-en.jpg" width="1000" alt="Current Booki Settings home with example dock" /></p>
 
-**Home** brings together visibility, style, color mode, screen edge, notch shape and icon size. Select a pin in the live preview to edit it. To hide the suggestions, dismiss the tip on Home. You can restore them in **System**.
+**Home** shows your dock and how it is set up; every tile leads to where it is changed. **Dock** is when it hides and where it lives, **Notch** what it tells you, **Appearance** how everything looks. The search box finds any setting.
 
 <p align="center"><img src="docs/presentation/clip-gallery.webp" width="900" alt="In Booki's Widgets settings, Add widget opens the gallery, Weather is added and its colour is changed with a live preview" /></p>
 
-**Widgets** lets you search the catalog and configure each copy separately. Try a device battery card next to your music controls, or keep a timer and notes in a project group.
+**Widgets** opens the gallery and configures each copy separately.
+
+</details>
+
+<details>
+<summary><b>Groups and widgets</b></summary>
 
 <p align="center"><img src="docs/presentation/groups-en.jpg" width="1000" alt="Booki group flyout with search, selectable density and example app icons" /></p>
 
-Drag an app onto another one to create a group. Give it a name and an icon, then use the search field to find a member. Press **Escape** to return to the pin.
+Start typing to find something inside a group. `Ctrl` + wheel changes the size of its icons.
+
+<p align="center"><img src="docs/presentation/clip-widgets.webp" width="900" alt="Clicking the Devices widget opens a panel with the battery of a mouse, a keyboard and headphones" /></p>
+
+<p align="center"><img src="docs/presentation/widgets-en.jpg" width="1000" alt="Booki live widget panel and Collector session queue" /></p>
+
+Pin a specific headset to keep it separate from other devices. Filter the gallery to **Unpinned** or search for Bluetooth to find the card.
+
+</details>
 
 <details>
-<summary>Explore the dock, motion and dark mode</summary>
-
-<p align="center"><img src="docs/presentation/hero-en.jpg" width="1000" alt="Booki dock with example apps, a group, clock, system readings, focus timer and Collector" /></p>
-
-<p align="center"><img src="docs/presentation/clip-magnify.webp" width="900" alt="The pointer moves along the Booki dock and the icons grow and settle under it" /></p>
+<summary><b>Dark mode and materials</b></summary>
 
 <p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="Booki Appearance settings in dark mode" /></p>
+
+<p align="center"><img src="docs/presentation/hero-en.jpg" width="1000" alt="Booki dock with example apps, a group, clock, system readings, focus timer and Collector" /></p>
 
 In **Appearance**, select **Glass** and try a material and opacity together. **Apply** saves the pair. **Cancel** restores your previous settings. The preview simulates the tint. Windows draws the actual backdrop.
 
@@ -92,26 +154,14 @@ Mica and Acrylic require Windows 11 build 22621 or newer and enabled system tran
 
 </details>
 
-## Check devices and local activity
-
-<p align="center"><img src="docs/presentation/clip-widgets.webp" width="900" alt="Clicking the Devices widget opens a panel with the battery of a mouse, a keyboard and headphones" /></p>
-
-<p align="center"><img src="docs/presentation/widgets-en.jpg" width="1000" alt="Booki live widget panel and Collector session queue" /></p>
-
-The Devices widget shows reported battery levels. Pin a specific headset to keep it separate from other devices. Filter the gallery to **Unpinned** or search for Bluetooth to find the card.
-
-### Switch between desktop agents
-
-Add the optional AI widget, open **Content** and choose **Activity**, **Usage** or **Both**. Activity lists recognized desktop windows, including ChatGPT, Claude, OpenCode and Hermes Agent. Select a row to return to its window. If two windows belong to the same app, Booki numbers them. A Windows attention signal can identify a specific window. A general provider status stays separate when several windows match.
-
-The picker omits window titles and conversation text. Use **Show only icons and status in Activity** for presentations. Recognition depends on the executable name. A recognized window does not imply access to usage data or agent progress. Quotas and activity depend on the local sources available for each provider.
-
-When the dock hides, its notch can show playback, a timer and battery alerts. Stop on it and it opens, one line first; supported agents at work are listed there and never show up by themselves. It learns where you want it and where you do not. Set separate rules for maximized windows and playing video. In full screen, choose whether a critical battery can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
-
 <details>
-<summary>See the notch and the local data sources</summary>
+<summary><b>The notch and AI agents</b></summary>
 
 <p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="The Booki notch at rest with music, opened to one line, and in full with the song and two agents at work" /></p>
+
+Supported agents at work are listed when you open the notch and never show up by themselves. Set separate rules for maximized windows and playing video. In full screen, choose whether a critical battery can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
+
+The optional AI widget shows **Activity**, **Usage** or both. Activity lists recognized desktop windows, including ChatGPT, Claude, OpenCode and Hermes Agent; select a row to return to its window. It omits window titles and conversation text. A recognized window does not imply access to usage data or agent progress.
 
 <p align="center"><img src="docs/presentation/privacy-en.jpg" width="1000" alt="AI usage stays on your PC: Booki reads only local session logs, Claude Code's status line if you opt in, agent event kinds and file sizes; never sign-ins, tokens, credential files, the network or made-up quotas. The actual AI usage panel sits in the middle." /></p>
 
@@ -120,18 +170,6 @@ When the dock hides, its notch can show playback, a timer and battery alerts. St
 <!-- booki:media:start -->
 <p align="center"><sub>Source frontend captures for v1.4.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
-
-<!-- booki:history:start -->
-## Recent updates
-
-| Version | What changed |
-|---|---|
-| [1.3.0](docs/releases/v1.3.0.md) | A dock that tells you, reminds you and finds things |
-| [1.2.0](docs/releases/v1.2.0.md) | A more personal dock and a quieter notch |
-| [1.1.0](docs/releases/v1.1.0.md) | Pin from the gallery and choose when the notch steps aside. |
-
-[All published releases](https://github.com/punkable/booki/releases)
-<!-- booki:history:end -->
 
 ## Everyday controls
 
@@ -179,6 +217,18 @@ Collector supports video, audio, files and galleries: paste one link per line to
 - Compatible captures hide the dock by default. Enable **Visible in captures** in Settings when recording it.
 - Uninstall preserves settings unless you select **Delete app data**. Normal uninstall removes the startup entry and Explorer shell actions.
 
+<!-- booki:history:start -->
+## Recent updates
+
+| Version | What changed |
+|---|---|
+| [1.3.0](docs/releases/v1.3.0.md) | A dock that tells you, reminds you and finds things |
+| [1.2.0](docs/releases/v1.2.0.md) | A more personal dock and a quieter notch |
+| [1.1.0](docs/releases/v1.1.0.md) | Pin from the gallery and choose when the notch steps aside. |
+
+[All published releases](https://github.com/punkable/booki/releases)
+<!-- booki:history:end -->
+
 ## Support
 
 Booki is free and open source (MIT), by **[Punkable](https://github.com/punkable)** ([@0xPunki](https://x.com/0xPunki)).
@@ -206,7 +256,7 @@ npm run tauri:build  # Windows packages
 
 UI changes follow the [visual identity and design system](docs/brand/README.md).
 
-README images and clips are recorded from the real frontend with sample data by [tools/presentation](tools/presentation/README.md) (`stills.mjs`, `clips.mjs`, `desktop.mjs`); finished media live in `docs/presentation/`. Desktop wallpapers are photos from [Unsplash](https://unsplash.com) (Unsplash License); app marks come from [Simple Icons](https://simpleicons.org) and belong to their owners. They illustrate apps Booki can pin and do not imply endorsement.
+README images and clips are recorded from the real frontend with sample data by [tools/presentation](tools/presentation/README.md) (`stills.mjs`, `showcase.mjs`, `clips.mjs`, `desktop.mjs`); finished media live in `docs/presentation/`. Desktop wallpapers and sample pictures are photos from [Unsplash](https://unsplash.com) (Unsplash License); app marks come from [Simple Icons](https://simpleicons.org) and belong to their owners. They illustrate apps Booki can pin and do not imply endorsement.
 
 To audit the current public release without running its installers:
 

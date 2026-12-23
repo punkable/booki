@@ -11,11 +11,11 @@
 
    Run `npm run build` at the repository root first, then
    `node tools/presentation/desktop.mjs`. Writes docs/presentation/desk-*.jpg. */
-/* global document, window */
+/* global document */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { wallpaper, icons, pathOf, app, CURSOR } from './desk-kit.mjs';
+import { wallpaper, icons, pathOf, app, CURSOR, SONG } from './desk-kit.mjs';
 import { serveDist, launchBrowser, openPage, makeConfig } from '../../tests/harness.mjs';
 import { bridgePatch, studioPatch } from './fixtures.mjs';
 
@@ -29,10 +29,9 @@ const SCALE = 1.5;
 const widget = (name, style) => ({ id: `w-${name}`, kind: 'widget', widget: name, ...(style ? { style } : {}) });
 const sep = (id) => ({ id, kind: 'separator' });
 
-const COVER = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5a"/><stop offset=".55" stop-color="#e2437a"/><stop offset="1" stop-color="#5b2bb5"/></linearGradient></defs><rect width="64" height="64" fill="url(#a)"/><circle cx="44" cy="22" r="9" fill="#ffd9a8" opacity=".9"/><path d="M0 48 18 34l12 9 14-12 20 15v10H0Z" fill="#2a1747" opacity=".75"/></svg>').toString('base64')}`;
 const patch = `(() => { const old = window.__TAURI__.core.invoke;
   window.__TAURI__.core.invoke = (cmd, args = {}) => {
-    if (cmd === 'media_info') return Promise.resolve({ title: 'Golden Hour', artist: 'Sample Artist', playing: true, thumb: ${JSON.stringify(COVER)}, position_ms: 74000, duration_ms: 212000, source: 'spotify.exe' });
+    if (cmd === 'media_info') return Promise.resolve(${JSON.stringify(SONG)});
     if (cmd === 'list_windows') return Promise.resolve([{ hwnd: 1, title: 'punkable/booki · GitHub', exe: ${JSON.stringify(pathOf('chrome'))} }, { hwnd: 2, title: 'Design review', exe: ${JSON.stringify(pathOf('chrome'))} }, { hwnd: 3, title: 'Spotify', exe: ${JSON.stringify(pathOf('spotify'))} }, { hwnd: 4, title: 'booki — VSCodium', exe: ${JSON.stringify(pathOf('code'))} }]);
     if (cmd === 'ai_usage') return Promise.resolve([{ id: 'claude', name: 'Claude', detected: true, windows: [{ label: '5h', percent: 38, resets_at: ${NOW / 1000} + 7200 }], week_tokens: 2400000 }]);
     if (cmd === 'device_batteries') return Promise.resolve([{ name: 'MX Master 3S', kind: 'mouse', level: 78, source: 'logitech' }, { name: 'WH-1000XM5', kind: 'headset', level: 64, charging: true, source: 'bluetooth' }]);
@@ -45,17 +44,18 @@ const browser = await launchBrowser();
 const camera = { newPage: (o) => browser.newPage({ ...o, deviceScaleFactor: SCALE, timezoneId: 'UTC' }) };
 const problems = [];
 
-/** The notch capsule showing an agent, as a transparent PNG data URI. */
-async function notchShot(provider, state) {
-  const cfg = makeConfig({ captureVisible: true, theme: 'dark', language: 'en', autoHideMode: 'smart', notchMode: 'floating', notchVisibility: 'always', pinned: [] });
-  const { page } = await openPage(camera, port, 'notch.html', { cfg, viewport: { width: 360, height: 100 }, initScript: initScript + `{ const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (cmd, args) => cmd === 'media_info' ? Promise.resolve(null) : old(cmd, args); }` });
-  await page.addStyleTag({ content: '#notch-pill { translate: 0 -20px; }' });
-  await page.evaluate(({ provider, state }) => { for (const cb of window.__listeners['booki://agent-activity'] || []) cb({ payload: { provider, state, since: Date.now() } }); }, { provider, state });
+/** The notch as it rests with a song, or opened, as a transparent PNG. */
+async function notchShot(open = false) {
+  const cfg = makeConfig({ captureVisible: true, theme: 'dark', language: 'en', autoHideMode: 'smart', notchMode: 'floating', notchVisibility: 'always', notchMusic: 'playing', notchLive: { hoverPreview: true }, pinned: [] });
+  const { page } = await openPage(camera, port, 'notch.html', { cfg, viewport: { width: 400, height: 160 }, initScript });
+  await page.addStyleTag({ content: '#notch-pill { translate: 0 -24px; }' });
+  await page.mouse.move(1, 1);
+  if (open) { await page.locator('#notch-pill').hover(); await page.waitForFunction(() => document.body.classList.contains('card') && !document.body.classList.contains('card-small')); }
   await page.waitForTimeout(900);
   const b = await page.locator('#notch-pill').boundingBox();
   const png = await page.screenshot({ omitBackground: true, clip: { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 } });
   await page.close();
-  return `data:image/png;base64,${png.toString('base64')}`;
+  return { src: `data:image/png;base64,${png.toString('base64')}`, width: b.width + 16 };
 }
 
 async function desktop(file, { wall, theme, pinned, open, panel, notch, cursor, extra = {} }) {
@@ -86,7 +86,7 @@ try {
   });
   await desktop(resolve(out, 'desk-dark.jpg'), {
     wall: 'peaks', theme: 'dark', pinned: [app('code'), app('chrome', { appWidget: 'wide' }), app('spotify', { appWidget: 'wide' }), app('claude'), app('discord'), sep('s1'), widget('clock'), widget('system', { metrics: ['cpu', 'ram'] }), widget('focus', { minutes: 25, endsAt: NOW + 18 * 60 * 1000 })], cursor: { x: 1060, y: 1040 },
-    notch: { src: await notchShot('claude', 'working'), width: 150 },
+    notch: await notchShot(true),
   });
   const font = readFileSync(fontPath).toString('base64');
   const mark = `data:image/svg+xml;base64,${readFileSync(resolve(here, '../../assets/brand/svg/isotype.svg')).toString('base64')}`;
