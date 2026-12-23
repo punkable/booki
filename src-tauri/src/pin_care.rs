@@ -270,6 +270,7 @@ mod tests {
             name: name.into(),
             path: path.into(),
             is_dir: false,
+            ..Default::default()
         }
     }
 

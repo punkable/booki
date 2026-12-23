@@ -24,6 +24,11 @@ pub(crate) async fn paths_exist(paths: Vec<String>) -> Result<Vec<bool>, String>
     .await
 }
 
+#[tauri::command]
+pub(crate) async fn folder_summary(path: String) -> Result<directory::Summary, String> {
+    util::blocking(move || directory::summary(std::path::Path::new(&path))).await?
+}
+
 /// Search and sort the entire directory before slicing the requested page.
 #[tauri::command]
 pub(crate) async fn list_dir(
@@ -90,13 +95,14 @@ pub(crate) async fn image_data_uri(path: String) -> Option<String> {
 /// and PNG encode run on the blocking pool (shell_image_png initializes COM on
 /// that thread itself).
 #[tauri::command]
-pub(crate) async fn file_thumbnail(path: String) -> Option<String> {
+pub(crate) async fn file_thumbnail(path: String, size: Option<i32>) -> Option<String> {
+    let size = size.unwrap_or(96).clamp(32, 512);
     // Network paths can hang for seconds when the share is unreachable — a
     // skeleton that resolves to the type icon beats a stuck cell.
     if path.starts_with("\\\\") {
         return None;
     }
-    util::blocking(move || win::file_thumbnail(&path, 96))
+    util::blocking(move || win::file_thumbnail(&path, size))
         .await
         .unwrap_or_default()
 }

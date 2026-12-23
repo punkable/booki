@@ -109,7 +109,7 @@ function followMedia(now = mediaState.value) {
   }
   if (next || !N.media) track = next;
   const art = imageSrc(N.media?.thumb || "");
-  for (const id of ["nl-art-img", "nc-art-img"]) {
+  for (const id of ["nl-art-img", "nc-art-img", "nc-glow"]) {
     const img = document.getElementById(id);
     if (art) { if (img.getAttribute("src") !== art) img.src = art; } else img.removeAttribute("src");
   }

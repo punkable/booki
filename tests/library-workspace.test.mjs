@@ -78,14 +78,14 @@ test('an external Settings change immediately after a dock edit is not discarded
 
 test('a failed folder page preserves the visible entries and offers retry', async () => {
   const { page, errors } = await openPage(browser, port, 'index.html', { cfg: makeConfig({ pinned: [{ id:'folder',name:'Files',kind:'folder',path:'C:/Files' }] }) });
-  await page.evaluate(() => { const old=window.__TAURI__.core.invoke;window.__failNext=true;window.__TAURI__.core.invoke=(c,a)=>{ if(c==='list_dir'){if(a.offset>0 && window.__failNext){window.__failNext=false;return Promise.reject(new Error('unavailable'));}return Promise.resolve(Array.from({length:25},(_,i)=>({name:`File ${a.offset+i}`,path:`C:/Files/${a.offset+i}.txt`,is_dir:false})));}return old(c,a);}; });
+  await page.evaluate(() => { const old=window.__TAURI__.core.invoke;window.__failNext=true;window.__TAURI__.core.invoke=(c,a)=>{ if(c==='list_dir'){if(a.offset>0 && window.__failNext){window.__failNext=false;return Promise.reject(new Error('unavailable'));}return Promise.resolve(Array.from({length:37},(_,i)=>({name:`File ${a.offset+i}`,path:`C:/Files/${a.offset+i}.txt`,is_dir:false})));}return old(c,a);}; });
   await page.locator('.tile[data-id="folder"]').click();
-  await page.locator('.stack-item').filter({hasText:'File 23'}).waitFor();
-  await page.locator('#stack').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await page.locator('.stack-item').filter({hasText:'File 35'}).waitFor();
+  await page.locator('#stack .stack-grid').evaluate(el=>{el.scrollTop=el.scrollHeight;});
   await page.locator('.stack-load-error').getByRole('alert').waitFor();
   assert.equal(await page.locator('.stack-item').filter({hasText:'File 0'}).count(),1);
   await page.locator('.stack-load-error').getByRole('button').click();
-  await page.locator('.stack-item').filter({hasText:'File 24'}).waitFor();
+  await page.locator('.stack-item').filter({hasText:'File 36'}).waitFor();
   assert.equal(await page.locator('.stack-load-error').count(),0);
   assert.deepEqual(errors,[]);await page.close();
 });
@@ -252,17 +252,20 @@ test('folder search covers every entry, sorting starts from the top and Escape c
   await page.locator('.tile[data-id="folder"]').click();
   await page.locator('.stack-item').filter({hasText:'File 000.txt'}).waitFor();
   const search=page.getByRole('searchbox',{name:'Search this folder',exact:true});
+  await page.keyboard.press('Control+f');
   await search.fill('TXT 099');
   await page.locator('.stack-item').filter({hasText:'File 099.txt'}).waitFor();
   assert.equal(await page.locator('.stack-item').count(),1);
   await search.press('Escape');
   assert.equal(await page.locator('#stack').evaluate(el=>el.classList.contains('open')),true);
   await page.locator('.stack-item').filter({hasText:'File 000.txt'}).waitFor();
-  await page.getByRole('combobox',{name:'Sort folder',exact:true}).selectOption('name-desc');
+  await page.getByRole('button',{name:'Sort and view',exact:true}).click();
+  await page.getByRole('option',{name:'Name Z–A',exact:true}).click();
   await page.locator('.stack-item').filter({hasText:'File 099.txt'}).waitFor();
   assert.equal(await page.locator('.stack-item').first().textContent().then(text=>text.includes('File 099.txt')),true);
-  await page.locator('#stack').evaluate(el=>{el.scrollTop=el.scrollHeight;});
-  await page.locator('.stack-item').filter({hasText:'File 075.txt'}).waitFor();
+  await page.locator('#stack .stack-grid').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await page.locator('.stack-item').filter({hasText:'File 055.txt'}).waitFor();
+  await page.keyboard.press('Control+f');
   await search.fill('does-not-exist');
   await page.getByText('No files match your search.',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__folderCalls.at(-1).offset),0);
@@ -461,7 +464,7 @@ test('durable empty groups remain recognizable and custom group icons have a use
   await custom.locator('img').evaluate(img=>img.dispatchEvent(new Event('error')));
   assert.equal(await custom.locator('svg').count(),1);
   await page.locator('.tile[data-id="empty"]').click();await page.locator('#stack.open').waitFor();
-  assert.equal(await page.locator('.stack-head-add').count(),2);
+  assert.equal(await page.locator('.stack-head-add').count(),1);
   assert.deepEqual((await page.evaluate(()=>window.__TAURI__.core.invoke('get_config'))).pinned,pins);
   assert.deepEqual(errors,[]);await page.close();
 });

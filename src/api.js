@@ -548,7 +548,7 @@ export const dock = {
   },
   dockCoverWorkarea: () => invoke("dock_cover_workarea"),
   // Explorer-grade thumbnail for a file (photos/videos in folder flyouts).
-  fileThumbnail: (path) => invoke("file_thumbnail", { path }),
+  fileThumbnail: (path, size) => invoke("file_thumbnail", size ? { path, size } : { path }),
   copyText: (text) => invoke("copy_text", { text }),
   // Recents filtered to one app (by file association) for its context menu.
   recentFilesFor: (path, limit = 6) => invoke("recent_files_for", { appPath: path, limit }),
@@ -693,6 +693,8 @@ export const dock = {
   pathsExist: (paths) => invoke("paths_exist", { paths }),
   setAutostart: (enabled) => invoke("set_autostart", { enabled }),
   getAutostart: () => invoke("get_autostart"),
+  /** `{ folders, files, pictures }` */
+  folderSummary: (path) => invoke("folder_summary", { path }),
   listDir: (path, offset = 0, limit = 80, query = "", order = "name") => invoke("list_dir", { path, offset, limit, query, order }),
   relocateShortcut: (id, toDesktop) => invoke("relocate_shortcut", { id, toDesktop }),
   isDir: (path) => invoke("is_dir", { path }),

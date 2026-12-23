@@ -139,7 +139,11 @@ test("group search preserves live cells and Ctrl+wheel changes a persisted Explo
   await page.locator("#stack .stack-grid").dispatchEvent("wheel", { deltaY: -120, ctrlKey: true });
   assert.equal(await page.locator("#stack .stack-grid").getAttribute("data-view"), "large");
   await page.keyboard.press("Escape");
-  assert.equal(await page.getByRole("searchbox", { name: "Search this group" }).inputValue(), "");
+  assert.equal(await page.locator("#stack .stack-cell:visible").count(), 24, "Escape clears the search and folds it away");
+  assert.equal(await page.getByRole("searchbox", { name: "Search this group" }).count(), 0);
+  await page.keyboard.press("a"); // and a letter brings it back
+  assert.equal(await page.getByRole("searchbox", { name: "Search this group" }).inputValue(), "a");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Group view" }).click(); await page.getByRole("option", { name: "List" }).click();
   await page.locator("#stack .stack-head > .stack-close").last().click();
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).pinned[0].style?.groupView === "list");

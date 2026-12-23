@@ -21,7 +21,7 @@ const send = (page, name, payload) => page.evaluate(([name, payload]) => { for (
 const kind = (page) => page.evaluate(() => [...document.body.classList].find((c) => c.startsWith("act-")) || "");
 const text = (page, id) => page.locator(id).textContent();
 const called = (page, name) => page.evaluate((name) => window.__calls.filter(([cmd]) => cmd === name).map(([, args]) => args), name);
-const hover = async (page) => { await page.hover("#notch-pill"); await page.waitForFunction(() => document.body.classList.contains("card") && document.getElementById("notch-pill").offsetWidth === 300); };
+const hover = async (page) => { await page.hover("#notch-pill"); await page.waitForFunction(() => document.body.classList.contains("card") && document.getElementById("notch-pill").offsetWidth === 336); };
 
 test("a download shows how far it is, can be cancelled, and leaves when done", async () => {
   const { page, errors } = await open();
@@ -101,7 +101,7 @@ test("files dropped on the notch wait there, open, and leave", async () => {
 test("holding files over the dock side brings the dock out", async () => {
   const { page, errors } = await open();
   await send(page, "tauri://drag-enter", { position: { x: 60, y: 90 } });
-  await page.waitForFunction(() => document.getElementById("notch-pill").offsetWidth === 300);
+  await page.waitForFunction(() => document.getElementById("notch-pill").offsetWidth === 336);
   await send(page, "tauri://drag-over", { position: { x: 280, y: 90 } });
   await waitForAsyncCondition(page, () => window.__calls.some(([cmd]) => cmd === "notch_reveal"));
   assert.equal(await page.evaluate(() => document.body.classList.contains("dropping")), false);

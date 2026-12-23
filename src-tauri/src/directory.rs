@@ -2,11 +2,80 @@
 use serde::Serialize;
 use std::{fs, path::Path, time::SystemTime};
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Default, Serialize)]
 pub struct DirItem {
     pub name: String,
     pub path: String,
     pub is_dir: bool,
+    /// Seconds since 1970, and bytes. Only for what was read from a folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modified: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+}
+
+/// What a folder holds, for its title and to choose how to show it.
+#[derive(Default, Serialize, Debug, PartialEq)]
+pub struct Summary {
+    pub folders: usize,
+    pub files: usize,
+    /// Photos and videos among the files.
+    pub pictures: usize,
+}
+
+const PICTURES: &[&str] = &[
+    "jpg", "jpeg", "png", "gif", "bmp", "webp", "avif", "heic", "heif", "tif", "tiff", "mp4",
+    "mkv", "mov", "avi", "webm", "m4v", "wmv",
+];
+
+pub fn summary(path: &Path) -> Result<Summary, String> {
+    let mut found = Summary::default();
+    for entry in fs::read_dir(path)
+        .map_err(|error| error.to_string())?
+        .flatten()
+    {
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        if name.starts_with('.') {
+            continue;
+        }
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            found.folders += 1;
+            continue;
+        }
+        found.files += 1;
+        let extension = name.rsplit('.').next().unwrap_or("");
+        found.pictures += usize::from(PICTURES.contains(&extension));
+    }
+    Ok(found)
+}
+
+/// "File 2" before "File 10", as Explorer sorts them.
+fn natural(a: &str, b: &str) -> std::cmp::Ordering {
+    let (mut left, mut right) = (a.chars().peekable(), b.chars().peekable());
+    let number = |chars: &mut std::iter::Peekable<std::str::Chars>| {
+        let mut value = 0u128;
+        while let Some(digit) = chars.peek().and_then(|c| c.to_digit(10)) {
+            value = value.saturating_mul(10).saturating_add(u128::from(digit));
+            chars.next();
+        }
+        value
+    };
+    loop {
+        let order = match (left.peek().copied(), right.peek().copied()) {
+            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
+                number(&mut left).cmp(&number(&mut right))
+            }
+            (Some(x), Some(y)) => {
+                left.next();
+                right.next();
+                x.cmp(&y)
+            }
+            (x, y) => return x.is_some().cmp(&y.is_some()).then_with(|| a.cmp(b)),
+        };
+        if order.is_ne() {
+            return order;
+        }
+    }
 }
 
 pub fn read(
@@ -24,7 +93,6 @@ pub fn read(
         .split_whitespace()
         .map(String::from)
         .collect();
-    let modified = order == "modified";
     let mut entries = Vec::new();
     for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
@@ -38,31 +106,36 @@ pub fn read(
         }
         let kind = entry.file_type().map_err(|error| error.to_string())?;
         let is_dir = kind.is_dir() || (kind.is_symlink() && entry.path().is_dir());
-        let time = if modified {
-            entry
-                .metadata()
-                .ok()
-                .and_then(|metadata| metadata.modified().ok())
-                .unwrap_or(SystemTime::UNIX_EPOCH)
-        } else {
-            SystemTime::UNIX_EPOCH
-        };
+        // Windows hands these over with the name; asking costs nothing more.
+        let metadata = entry.metadata().ok();
+        let time = metadata
+            .as_ref()
+            .and_then(|metadata| metadata.modified().ok())
+            .unwrap_or(SystemTime::UNIX_EPOCH);
         entries.push((
             DirItem {
                 name,
                 path: entry.path().to_string_lossy().into_owned(),
                 is_dir,
+                modified: time
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .ok()
+                    .map(|age| age.as_secs())
+                    .filter(|&seconds| seconds > 0),
+                size: metadata.filter(|_| !is_dir).map(|metadata| metadata.len()),
             },
             key,
             time,
         ));
     }
     entries.sort_by(|a, b| {
-        b.0.is_dir.cmp(&a.0.is_dir).then_with(|| match order {
-            "name-desc" => b.1.cmp(&a.1).then_with(|| b.0.name.cmp(&a.0.name)),
+        let folders_first = b.0.is_dir.cmp(&a.0.is_dir);
+        match order {
+            // By date, a folder is one more thing that arrived.
             "modified" => b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)),
-            _ => a.1.cmp(&b.1).then_with(|| a.0.name.cmp(&b.0.name)),
-        })
+            "name-desc" => folders_first.then_with(|| natural(&b.1, &a.1)),
+            _ => folders_first.then_with(|| natural(&a.1, &b.1)),
+        }
     });
     Ok(entries
         .into_iter()
@@ -97,6 +170,23 @@ mod tests {
         assert_eq!(last.len(), 5);
         assert_eq!(last[4].name, "File 099.txt");
         assert!(read(&root.join("missing"), 0, 25, "", "name").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn names_with_numbers_follow_their_value_and_a_folder_says_what_it_holds() {
+        let mut names = ["img 10", "img 2", "img", "img 2b", "a"];
+        names.sort_by(|a, b| natural(a, b));
+        assert_eq!(names, ["a", "img", "img 2", "img 2b", "img 10"]);
+        let root = std::env::temp_dir().join(format!("booki-summary-{}", std::process::id()));
+        fs::create_dir_all(root.join("sub")).unwrap();
+        for name in ["a.JPG", "b.mp4", "c.txt", ".hidden"] {
+            fs::write(root.join(name), b"1234").unwrap();
+        }
+        let found = summary(&root).unwrap();
+        assert_eq!((found.folders, found.files, found.pictures), (1, 3, 2));
+        let rows = read(&root, 0, 9, "txt", "name").unwrap();
+        assert_eq!(rows[0].size, Some(4));
+        assert!(rows[0].modified.is_some());
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

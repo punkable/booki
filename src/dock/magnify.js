@@ -63,6 +63,7 @@ function buildMagCache() {
   S.magDockRect = dockEl.getBoundingClientRect();
   magCache = [...dockEl.querySelectorAll(".tile")].map((el) => ({
     el,
+    size: vertical ? el.offsetHeight : el.offsetWidth,
     center: vertical ? el.offsetTop + el.offsetHeight / 2 : el.offsetLeft + el.offsetWidth / 2,
     // Widgets are info CARDS, not launch icons — scaling a big media/clock card
     // covers its neighbours, so they (and separators) don't magnify.
@@ -135,12 +136,19 @@ function magStep(dt, jump = false) {
   let bestInf = 0;
   let settled = true;
   for (const item of magCache) {
-    const delta = item.center - pointer;
-    const influence = !magPointerActive || item.noMag ? 0 : Math.max(0, 1 - (Math.abs(delta) / spread) ** 2);
+    item.influence = !magPointerActive || item.noMag ? 0 : Math.max(0, 1 - (Math.abs(item.center - pointer) / spread) ** 2);
+  }
+  // How much the tiles before a point have grown. Measured from the pointer it
+  // is how far each one has to step aside, and the one being pointed at stays.
+  const grown = (x) => magCache.reduce((sum, item) => sum + (maxScale - 1) * item.influence * item.size
+    * Math.max(0, Math.min(1, (x - item.center) / item.size + 0.5)), 0);
+  const origin = calm || !magPointerActive ? 0 : grown(pointer);
+  for (const item of magCache) {
+    const { influence } = item;
     const target = {
       scale: item.noMag ? 1 : 1 + (maxScale - 1) * influence,
       lift: calm ? 0 : influence * 5,
-      push: item.noMag || calm ? 0 : Math.sign(delta || 1) * influence * base * 0.22,
+      push: calm || !influence ? 0 : (grown(item.center) - origin) * 0.8 * influence,
     };
     const cur = item.cur || (item.cur = { scale: 1, lift: 0, push: 0, speed: { scale: 0, lift: 0, push: 0 } });
     for (const key of ["scale", "lift", "push"]) {

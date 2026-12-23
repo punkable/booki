@@ -26,7 +26,7 @@ export function placeStackNear(tileEl) {
     : edge === "left" ? window.innerWidth - bar.right - gap - pad : bar.left - gap - pad;
   // Leave the header/close action visible and scroll the contents. On a
   // small stage the old fixed-height panel started above the viewport.
-  stackEl.style.maxHeight = `${Math.max(1, Math.min(stackEl.classList.contains("group-stack") ? 480 : Infinity, window.innerHeight - pad * 2, Math.max(160, availableHeight)))}px`;
+  stackEl.style.maxHeight = `${Math.max(1, Math.min(stackEl.matches(".group-stack, .folder-stack") ? 520 : Infinity, window.innerHeight - pad * 2, Math.max(160, availableHeight)))}px`;
   stackEl.style.maxWidth = `${Math.max(1, Math.min(window.innerWidth - pad * 2, Math.max(240, availableWidth)))}px`;
   const box = { width: stackEl.offsetWidth, height: stackEl.offsetHeight };
   const { left, top } = placeBesideBar({
@@ -66,7 +66,7 @@ export function showFlyout(near, { focus } = {}) {
       stackEl.classList.add("open", "just-opened");
       followFrames(reportDockMaterial);
       clearTimeout(stackEl._justOpenedTimer);
-      stackEl._justOpenedTimer = setTimeout(() => stackEl.classList.remove("just-opened"), 220);
+      stackEl._justOpenedTimer = setTimeout(() => stackEl.classList.remove("just-opened"), 520);
       focus?.();
     });
   });
@@ -87,14 +87,14 @@ export function closeStack() {
   S.stackItemId = null;
   S.pendingReplace = null;
   document.body.classList.remove("stack-open");
-  stackEl.classList.remove("open", "just-opened", "add-mode", "launcher-mode", "group-stack", "clipboard-stack");
+  stackEl.classList.remove("open", "just-opened", "add-mode", "launcher-mode", "group-stack", "folder-stack", "clipboard-stack");
   delete stackEl.dataset.id;
   if (opener) opener.focus({ preventScroll: true });
   reportDockMaterial(); // its blur goes with it, before the window shrinks
   cacheWidgetEls();
   syncPolls({ repaint: false });
   clearTimeout(stackCloseTimer);
-  stackCloseTimer = setTimeout(reframe, 180);
+  stackCloseTimer = setTimeout(reframe, 200);
   // After closing, allow smart-hide to re-evaluate (flyout was blocking tuck).
   scheduleHide();
 }

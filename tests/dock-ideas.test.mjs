@@ -43,7 +43,7 @@ test("Home offers to add, tidy and group, undoes it, and remembers a no", async 
   assert.equal(await card.getByRole("button", { name: "Create group", exact: true }).count(), 0);
   await card.getByRole("button", { name: "Add", exact: true }).click();
   await card.getByRole("button", { name: "Remove", exact: true }).click();
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).pinned.length === 4);
+  await waitForAsyncCondition(page, async () => { const now = (await window.__TAURI__.core.invoke("get_config")).pinned; return now.at(-1).name === "Figma" && now.length === 4; });
   assert.deepEqual(await pins(), ["Code", "Mail", "Terminal", "Figma"]);
   assert.match(await card.innerText(), /Removed from the dock: Old/);
   assert.deepEqual(errors, []); await page.close();

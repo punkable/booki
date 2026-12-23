@@ -82,6 +82,7 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
                     name,
                     path,
                     is_dir: false,
+                    ..Default::default()
                 });
             }
         }
@@ -200,6 +201,7 @@ pub(crate) fn scan_lnks(
                 name,
                 path: p.to_string_lossy().to_string(),
                 is_dir: false,
+                ..Default::default()
             });
         }
     }

@@ -836,7 +836,7 @@ details.reading-card > * { grid-column: 1 / -1; min-width: 0; }
 
 /* WinUI ToolTip (src/fluent-tooltip.js). */
 .fluent-tip { position: fixed; z-index: 2000; max-width: 320px; padding: 5px 9px 7px; color: var(--ink); background: var(--layer-strong, #fbfbfb);
-  border: 1px solid var(--stroke-flyout, rgba(0,0,0,.1)); border-radius: 4px; box-shadow: var(--shadow-tooltip, 0 4px 8px rgba(0,0,0,.14));
+  border: 1px solid var(--stroke-flyout, rgba(0,0,0,.1)); border-radius: 8px; box-shadow: var(--shadow-tooltip, 0 4px 8px rgba(0,0,0,.14));
   font: 400 12px/16px var(--font, "Segoe UI Variable Text", "Segoe UI", sans-serif); pointer-events: none; opacity: 0; transform: translateY(2px);
   transition: opacity .083s linear, transform .167s cubic-bezier(0,0,0,1); overflow-wrap: anywhere; }
 .fluent-tip[data-side="above"] { transform: translateY(-2px); }

@@ -596,6 +596,7 @@ pub fn run() {
             media_next,
             media_prev,
             list_dir,
+            folder_summary,
             is_dir,
             list_installed_apps,
             system_events_support,

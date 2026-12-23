@@ -5,6 +5,7 @@ import { icon } from "../icons.js";
 import { invoke } from "../api.js";
 import { t } from "../i18n.js";
 import { onMaterialSettled } from "../material.js";
+import { MEDIA_SVG } from "../dock/widget-view.js";
 import { seekBar } from "../seek-bar.js";
 import { N, body, pill, hasRecentMedia } from "./state.js";
 import { capturing, cardContent, currentActivity } from "./activity.js";
@@ -19,6 +20,14 @@ const sub = byId("nc-sub");
 const mark = byId("nc-agent");
 const button = byId("nc-play");
 const bar = byId("nc-bar");
+const keys = [["nc-prev", "prev", "w.prev", "media_prev"], ["nc-next", "next", "w.next", "media_next"]].map(([id, glyph, label, command]) => {
+  const key = byId(id);
+  key.innerHTML = MEDIA_SVG[glyph];
+  key.dataset.label = label;
+  key.addEventListener("pointerdown", (event) => event.stopPropagation());
+  key.addEventListener("click", (event) => { event.stopPropagation(); invoke(command).catch(() => {}); });
+  return key;
+});
 const files = byId("nc-files");
 const agents = byId("nc-agents");
 const OPEN_AFTER_MS = 350;
@@ -47,7 +56,7 @@ export function paintCard() {
   body.classList.toggle("card-files", showsFiles());
   body.classList.toggle("card-agents", showsAgents());
   paintAgents();
-  pill.style.setProperty("--card-h", `${(content ? 54 : 4) + (showsAgents() ? AGENTS_PX : 0) + (showsFiles() ? 46 : 0)}px`);
+  pill.style.setProperty("--card-h", `${(content ? 62 : 4) + (showsAgents() ? AGENTS_PX : 0) + (showsFiles() ? 46 : 0)}px`);
   title.textContent = content?.title || "";
   sub.textContent = content?.sub || "";
   mark.hidden = !content?.mark;
@@ -60,6 +69,8 @@ export function paintCard() {
     button.title = content.button.title || content.button.label;
   }
   run = content?.button?.run || null;
+  // A song also goes back and forward; its cover lends the card its colour.
+  for (const key of keys) { key.hidden = !content?.song; key.title = t(key.dataset.label); key.setAttribute("aria-label", key.title); }
 }
 
 /** One line: a single agent says what it does and since when; several, who. */

@@ -36,7 +36,7 @@ import { openStack, hubSize, refreshOpenStack } from "./stack.js";
 import { openAddPanel } from "./add-flyout.js";
 import { openLauncher } from "./launcher-flyout.js";
 import { enterEdit } from "./edit-reorder.js";
-import { ungroup, takeOutChild } from "./group-ops.js";
+import { addToFolderFromDock, ungroup, takeOutChild } from "./group-ops.js";
 
 // ───────────────────────── Context menu ─────────────────────────
 
@@ -90,6 +90,7 @@ export function openMenu(e, item) {
         await persist();
       });
     }
+    if (item.kind === "group") add("folder-plus", t("m.addFolder"), () => addToFolderFromDock(item, "folder"));
     if (item.kind === "group") addMenuSection(ctxMenu, "pencil", t("refine.customize"), () => openGroupLook(e, item), "dialog");
   } else if (item.kind === "trash") {
     add("trash", t("m.open"), () => openPath({ ...item, path: "shell:RecycleBinFolder" }));
@@ -289,7 +290,7 @@ function addStyleRow() {
 export function openFileMenu(e, item, parent, openFolder) {
   e.preventDefault(); e.stopPropagation(); ++S.menuGeneration;
   resetMenu();
-  addMenuHead(item.name || (item.kind === "widget" ? widgetLabel(item.widget) : ""), item.kind === "widget" ? widgetLabel(item.widget) : item.is_dir || item.kind === "folder" ? t("m.folder") : t("m.app"));
+  addMenuHead(item.name || (item.kind === "widget" ? widgetLabel(item.widget) : ""), item.kind === "widget" ? widgetLabel(item.widget) : item.is_dir || item.kind === "folder" ? t("m.folder") : t(parent ? "m.app" : "m.file"));
   const { add, sep } = menuActions(ctxMenu, closeMenu);
   if (item.kind === "widget") add("app", t("m.open"), () => openWidget(item, dockEl.querySelector(`[data-id="${parent?.id}"]`) || dockEl));
   if (item.kind !== "widget") add("external", t("m.open"), () => { if (item.is_dir && openFolder) return openFolder(); if (item.kind === "action") return dockApi.openSettings(); return openPath(item); });

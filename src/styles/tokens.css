@@ -44,7 +44,10 @@
   /* Geometry */
   --r-control: 4px;
   --r-card: 8px;
-  --r-overlay: 8px;
+  /* Softer than WinUI's 8: panels float over the desktop with nothing square
+     beside them. A menu inside one is rounder than its rows, less than it. */
+  --r-overlay: 12px;
+  --r-panel: 16px;
   --r-pill: 999px;
   --tile-r: 12px;
 

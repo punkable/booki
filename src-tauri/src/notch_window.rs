@@ -76,7 +76,7 @@ pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), St
         // Horizontal tabs open into a live card on hover (notch.js), so the
         // window holds the card's size. Only the painted pill takes clicks.
         let room = f64::from(NOTCH_ROOM.load(Ordering::Relaxed));
-        (320.0, if attached { 60.0 } else { 68.0 } + room)
+        (356.0, if attached { 68.0 } else { 76.0 } + room)
     };
     let ww = (lw * dpr).round() as i32;
     let wh = (lh * dpr).round() as i32;
