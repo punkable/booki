@@ -106,6 +106,16 @@ test("weather stays offline until a city is chosen and requests are cached", asy
   assert.deepEqual(errors, []); await page.close();
 });
 
+test("a crowded bar keeps shrinking its icons until they all fit", async () => {
+  const items = Array.from({ length: 16 }, (_, i) => ({ id: `a-${i}`, kind: "app", path: `C:/${i}.exe`, name: `App ${i}` }));
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: items, iconSize: 48, spacing: 10 }), viewport: { width: 860, height: 500 } });
+  assert.equal(await page.locator("body.dock-overflow").count(), 0, "the gaps take room too");
+  const size = await page.locator("#dock > .tile").first().evaluate((el) => parseInt(getComputedStyle(el).getPropertyValue("--size"), 10));
+  assert.ok(size >= 30 && size < 48, String(size));
+  assert.ok(await page.locator("#dock").evaluate((el) => el.getBoundingClientRect().right <= innerWidth));
+  assert.deepEqual(errors, []); await page.close();
+});
+
 test("scroll overflow keeps chosen icon size and new widgets work vertically", async () => {
   const items = Array.from({ length: 12 }, (_, i) => ({ id: `a-${i}`, kind: "app", path: `C:/${i}.exe`, name: `App ${i}` }));
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: items, overflowMode: "scroll", iconSize: 48 }), viewport: { width: 400, height: 500 } });

@@ -107,6 +107,8 @@ jobs:
       - run: cargo build --locked --release --manifest-path tools/native-dock/Cargo.toml
       - shell: pwsh
         run: ./tools/native-dock/measure.ps1 -Program tools/native-dock/target/release/native-dock.exe -Name native
+      - shell: pwsh
+        run: ./tools/native-dock/try.ps1 -Program tools/native-dock/target/release/native-dock.exe
       - uses: actions/upload-artifact@v7
         if: always()
         with:

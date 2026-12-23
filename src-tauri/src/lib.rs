@@ -19,6 +19,9 @@ mod approach;
 mod apps;
 mod assistant;
 mod auto_profile;
+// Until its window joins, what it decides is only used by its tests.
+#[allow(dead_code)]
+mod bar;
 mod capture_use;
 mod clipboard;
 mod clipboard_images;

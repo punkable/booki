@@ -1,0 +1,79 @@
+/* What the bar drawn by Rust shows and says, taken from the pages' own sources
+   so there is only one of each: the glyphs of icons.js and the group library,
+   and the texts of the five languages. `npm run bar:assets` writes the copies
+   again after changing any of them; `--check` only says whether they are the
+   same. */
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { ICON_LIBRARY, libGlyphSVG } from "../src/icon-library.js";
+import { icon } from "../src/icons.js";
+import { MEDIA_SVG } from "../src/dock/widget-view.js";
+
+const LANGUAGES = ["en", "es", "pt", "fr", "de"];
+const LOCALES = { en: "en-US", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE" };
+const GLYPHS = [
+  "activity", "ai-claude", "ai-claude-app", "ai-cursor", "ai-hermes", "ai-openai", "ai-opencode", "battery", "bluetooth", "calendar",
+  "chevron-right", "clipboard", "clock", "cloud-sun", "cpu", "device-keyboard", "disk", "download", "external", "folder", "gamepad", "globe",
+  "grid", "headphones", "lightbulb", "lock", "memory", "mic", "moon", "mouse", "music", "note", "pencil", "plus", "refresh", "settings", "sparkles",
+  "timer", "trash", "volume", "wifi", "x", "zap",
+];
+const TEXTS = [
+  "a11y.dock", "a11y.running", "a11y.runningWindows", "a11y.unread", "aw.notOpen", "aw.window", "aw.windows", "clip.empty", "clip.image",
+  "conn.noAdapter", "conn.off", "conn.offline", "conn.on", "conn.open", "dev.charging", "dev.disconnected", "dl.done", "dl.drop", "dl.failed",
+  "dock.attention", "dock.emptyAdd", "drag.makeGroup", "drop.addTo", "focus.allDone", "focus.finished", "focus.noCity", "focus.weatherError",
+  "group.new", "hex.dictate", "hex.listening", "m.newWindow", "m.pin", "m.remove", "m.separator", "m.settings", "notch.agentError",
+  "notch.agentPaused", "notch.agentWorking", "notes.count", "overhaul.addWidget", "panelFlow.notDetected", "perr.appInstaller", "refine.estimate",
+  "rgb.off", "sessions.activity", "sessions.idle", "suggest.after", "suggest.hour", "trash.name", "up.none", "up.some", "w.ai", "w.aiBlock",
+  "w.aiBlockElapsed", "w.aiIdle", "w.aiLocal", "w.aiMonth", "w.aiNone", "w.aiQuotaUnknown", "w.aiRemaining", "w.aiResets", "w.aiTokens", "w.aiWeek",
+  "w.aiWeekTokens", "w.battery", "w.bluetooth", "w.calendar", "w.clipboard", "w.clock", "w.collector", "w.devices", "w.devicesNone", "w.disk",
+  "w.focus", "w.lighting", "w.media", "w.mediaIdle", "w.muted", "w.net", "w.notes", "w.notesEmpty", "w.system", "w.updates", "w.volume",
+  "w.weather", "w.wifi", "w.winsettings", "widget.lightingDesc", "widget.winsettingsDesc",
+];
+
+/** Without its size, nor what only a page needs to be told. */
+const glyph = (text) => text.replace(/^<svg([^>]*)>/, (_, root) =>
+  `<svg xmlns="http://www.w3.org/2000/svg"${root.replace(/ (aria-hidden|focusable|class|role|width|height|xmlns)="[^"]*"/g, "")}>`);
+
+/** How a language writes dates, so Rust writes them just as the pages do. */
+function dates(lang) {
+  const locale = LOCALES[lang], day = (n) => new Date(2026, 1, 1 + n); // a Sunday
+  const names = (length) => Array.from({ length: 7 }, (_, n) => day(n).toLocaleDateString(locale, { weekday: length }));
+  const months = (length, more) => Array.from({ length: 12 }, (_, n) => {
+    const parts = new Intl.DateTimeFormat(locale, { ...more, month: length }).formatToParts(new Date(2026, n, 9));
+    return parts.find((part) => part.type === "month").value;
+  });
+  const pattern = (options) => new Intl.DateTimeFormat(locale, options).formatToParts(new Date(2026, 1, 9))
+    .map(({ type, value }) => (type === "literal" ? value : `{${type}}`)).join("");
+  return {
+    weekdays: names("short"), longWeekdays: names("long"),
+    months: months("short", { weekday: "short", day: "numeric" }), longMonths: months("long", { day: "numeric" }),
+    date: pattern({ weekday: "short", day: "numeric", month: "short" }),
+    dayMonth: pattern({ day: "numeric", month: "long" }), monthWeekday: pattern({ month: "short", weekday: "short" }),
+    halves: new Intl.DateTimeFormat(locale, { hour: "2-digit" }).resolvedOptions().hour12 ? ["AM", "PM"] : null,
+  };
+}
+
+const glyphs = {};
+for (const name of GLYPHS) glyphs[name] = glyph(icon(name));
+for (const name of ICON_LIBRARY) glyphs[`lib:${name}`] = glyph(libGlyphSVG(name));
+for (const [name, text] of Object.entries(MEDIA_SVG)) glyphs[`media:${name}`] = glyph(text);
+const words = {};
+for (const lang of LANGUAGES) {
+  const { default: all } = await import(`../src/locales/${lang}.js`);
+  const missing = TEXTS.filter((key) => !(key in all));
+  if (missing.length) throw new Error(`${lang} has no ${missing.join(", ")}`);
+  words[lang] = { text: Object.fromEntries(TEXTS.map((key) => [key, all[key]])), dates: dates(lang) };
+}
+
+const folder = new URL("../src-tauri/src/bar/", import.meta.url);
+const files = { "glyphs.json": glyphs, "words.json": words };
+const stale = [];
+for (const [name, value] of Object.entries(files)) {
+  const file = fileURLToPath(new URL(name, folder)), next = `${JSON.stringify(value, null, 1)}\n`;
+  let now = "";
+  try { now = readFileSync(file, "utf8").replace(/\r\n/g, "\n"); } catch { /* the first time */ }
+  if (now === next) continue;
+  if (process.argv.includes("--check")) stale.push(name);
+  else { writeFileSync(file, next); console.log(`${name}: ${Object.keys(value).length} entries, ${Math.round(next.length / 1024)} KB`); }
+}
+if (stale.length) { console.error(`The bar's ${stale.join(" and ")} are old: run "npm run bar:assets".`); process.exit(1); }

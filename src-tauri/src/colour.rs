@@ -66,6 +66,35 @@ pub(crate) fn shown(colour: Lch) -> Rgb {
     at(vivid.max(0.0)).map(byte)
 }
 
+/// `#rrggbb`, or nothing when it is written another way.
+pub(crate) fn parse(text: &str) -> Option<Rgb> {
+    let digits = text.trim().strip_prefix('#')?;
+    if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let part = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+    Some([part(0)?, part(2)?, part(4)?])
+}
+
+/// `a` moved towards `b` by `amount` (0–1).
+pub(crate) fn mix(a: Rgb, b: Rgb, amount: f32) -> Rgb {
+    std::array::from_fn(|i| {
+        let (from, to) = (f32::from(a[i]), f32::from(b[i]));
+        (from + (to - from) * amount).round().clamp(0.0, 255.0) as u8
+    })
+}
+
+/// How much light it gives (0–1), as contrast is measured.
+pub(crate) fn luminance([r, g, b]: Rgb) -> f32 {
+    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+}
+
+/// 1 to 21: 4.5 is comfortable text, 3 a mark that can be seen.
+pub(crate) fn contrast(a: Rgb, b: Rgb) -> f32 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
 pub(crate) fn hex([r, g, b]: Rgb) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }

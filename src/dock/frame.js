@@ -27,17 +27,14 @@ export function fitDock() {
   const usable = span - SHADOW_PAD * 2 - 24 - slotPad;
   let overflow = false;
   if (usable > 0) {
-    const natural = vertical ? dockEl.scrollHeight : dockEl.scrollWidth;
-    if (natural > usable) {
-      const eff = chooseFitSize(baseSize(), natural, usable, S.cfg.overflowMode);
-      if (eff >= MIN_TILE) {
-        setAllSizes(eff);
-        overflow = (vertical ? dockEl.scrollHeight : dockEl.scrollWidth) > usable;
-      } else {
-        setAllSizes(MIN_TILE); // floor reached → the rest lives behind a scroll
-        const natural2 = vertical ? dockEl.scrollHeight : dockEl.scrollWidth;
-        overflow = natural2 > usable;
-      }
+    const length = () => (vertical ? dockEl.scrollHeight : dockEl.scrollWidth);
+    if (length() > usable) {
+      let size = Math.max(Math.min(MIN_TILE, baseSize()), chooseFitSize(baseSize(), length(), usable, S.cfg.overflowMode));
+      setAllSizes(size);
+      // The gaps do not shrink with the icons, so what they still need comes
+      // off the icons too: a bar that could fit was left scrolling.
+      while (S.cfg.overflowMode !== "scroll" && size > MIN_TILE && length() > usable) setAllSizes(--size);
+      overflow = length() > usable;
     }
   }
   document.body.classList.toggle("dock-overflow", overflow);
