@@ -16,17 +16,18 @@ const openPartner = async (id) => {
  *  which one, beside `at` (a tile, or the bar). */
 export async function sendWithBlip(paths, at = dockEl, choice = null) {
   if (!paths?.length) return;
-  showNotice({ glyph: "send", text: t("blip.opening") }, 12000);
+  // Its list comes at once; only a slow answer needs a word.
+  const slow = setTimeout(() => showNotice({ glyph: "send", text: t("blip.opening") }, 12000), 500);
   let sent = "missing";
   try { sent = await invoke("blip_send", { paths, choice }); } catch (error) { logMessage("warn", `blip: ${error}`); }
-  hideUndoToast();
+  clearTimeout(slow); hideUndoToast();
   if (sent === "done") return;
   if (sent?.choose?.length) {
     const r = at.getBoundingClientRect();
     resetMenu();
     addMenuHead(t("blip.choose"));
-    const { add } = menuActions(ctxMenu, closeMenu);
-    for (const name of sent.choose) add("send", name, () => sendWithBlip(paths, at, name));
+    const { add, sep } = menuActions(ctxMenu, closeMenu);
+    for (const name of sent.choose) if (name) add("send", name, () => sendWithBlip(paths, at, name)); else sep();
     placeMenu({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
     return;
   }

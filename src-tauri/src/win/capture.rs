@@ -19,7 +19,7 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-struct Key(HKEY);
+pub(super) struct Key(HKEY);
 impl Drop for Key {
     fn drop(&mut self) {
         unsafe {
@@ -29,7 +29,7 @@ impl Drop for Key {
 }
 
 impl Key {
-    fn open(parent: HKEY, path: &str) -> Option<Self> {
+    pub(super) fn open(parent: HKEY, path: &str) -> Option<Self> {
         let mut key = HKEY::default();
         let path = wide(path);
         let result =
@@ -37,7 +37,7 @@ impl Key {
         (result == ERROR_SUCCESS).then_some(Self(key))
     }
 
-    fn children(&self) -> Vec<String> {
+    pub(super) fn children(&self) -> Vec<String> {
         let mut out = Vec::new();
         // A key name has at most 255 characters.
         let mut name = [0u16; 256];

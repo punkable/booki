@@ -1,9 +1,9 @@
 //! Programs people already use, that Booki works with when they are here.
 //!
-//! Blip sends files to another device. It has no door for other programs
-//! except the entry it adds to a file's right-click menu, so that is the one
-//! used, in a process of its own: that menu loads other programs' code, and
-//! none of it belongs inside the dock.
+//! Blip sends files to another device. The door it has for other programs is
+//! its command in Explorer's menu, so that is the one used, in a process of its
+//! own: the older menu loads other programs' code, and none of it belongs
+//! inside the dock.
 //!
 //! Hex writes down what is said. Its command line starts and stops it; whether
 //! it is listening is seen in who uses the microphone (`capture_use`).
@@ -22,13 +22,19 @@ pub(crate) struct Partner {
     path: Option<String>,
 }
 
+/// "BlipStudioInc.BlipApp_1.2.9.0_x64__eydxbjyejh39j", whatever its version.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_blip_package(name: &str) -> bool {
+    name.to_ascii_lowercase().starts_with("blipstudioinc.")
+}
+
 /// What came of asking Blip to send.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Sent {
     /// Blip has taken over from here.
     Done,
-    /// Its entry opens a list (people, devices): one of these.
+    /// Its entry opens a list (people, devices): one of these. "" is a line.
     Choose(Vec<String>),
     /// No entry of Blip's for these files.
     Missing,
@@ -190,7 +196,11 @@ pub(crate) async fn blip_send(paths: Vec<String>, choice: Option<String>) -> Res
         let errand = serde_json::to_string(&Errand { paths, choice }).map_err(|e| e.to_string())?;
         let me = std::env::current_exe().map_err(|e| e.to_string())?;
         let (_, text) = run(&me, &[SEND_ARG], Some(&errand), Duration::from_secs(25))?;
-        serde_json::from_str(text.trim()).map_err(|_| "Blip did not answer".to_string())
+        let sent = serde_json::from_str(text.trim());
+        if !matches!(sent, Ok(Sent::Done | Sent::Choose(_))) {
+            log::warn!("Blip has no entry for these files, or did not answer");
+        }
+        sent.map_err(|_| "Blip did not answer".to_string())
     })
     .await?
 }
@@ -299,6 +309,10 @@ mod tests {
         for label in ["Open", "Bliper", "Eclipse", "Enviar a", ""] {
             assert!(!is_blip(label), "{label}");
         }
+        assert!(is_blip_package(
+            "BlipStudioInc.BlipApp_1.2.9.0_x64__eydxbjyejh39j"
+        ));
+        assert!(!is_blip_package("Contoso.Blipper_1.0.0.0_x64__abc"));
     }
 
     #[test]
