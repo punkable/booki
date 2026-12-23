@@ -48,8 +48,13 @@ test('a suggestion sent away stays among all apps and can be brought back', asyn
   await page.getByRole('button', { name: 'Hide suggestion: Zed', exact: true }).click();
   await suggested.waitFor({ state: 'detached' });
   assert.equal(await page.getByRole('button', { name: 'Add app: Zed', exact: true }).count(), 1);
-  await page.getByText('Recommendations & privacy', { exact: true }).click();
-  await page.getByRole('button', { name: 'Restore hidden suggestions', exact: true }).click();
+  // Bringing it back is done where the rest of what Booki learns is.
+  await page.locator('.modal-foot').getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Learning', exact: true }).click();
+  await page.getByRole('button', { name: 'Show them again', exact: true }).click();
+  await page.getByText('Dismissed suggestions can appear again.').waitFor();
+  await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
+  await page.getByRole('button', { name: 'Add apps', exact: true }).click();
   await suggested.waitFor();
   assert.deepEqual(errors, []); await page.close();
 });
