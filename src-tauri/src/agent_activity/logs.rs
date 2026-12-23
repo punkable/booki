@@ -55,13 +55,20 @@ impl Watch {
             Provider::Continue => dirs::home_dir()
                 .map(|h| vec![h.join(".continue").join("sessions")])
                 .unwrap_or_default(),
+            Provider::Hermes => hermes_homes()
+                .into_iter()
+                .flat_map(|home| [home.join("state.db"), home.join("state.db-wal")])
+                .collect(),
             Provider::ClaudeApp => claude_app_logs(),
         }
     }
 
     /// Switches to the most recently written file, if it changed.
     pub(super) fn discover(&mut self, now: i64) {
-        if matches!(self.provider, Provider::OpenCode | Provider::ClaudeApp) {
+        if matches!(
+            self.provider,
+            Provider::OpenCode | Provider::Hermes | Provider::ClaudeApp
+        ) {
             self.discover_files(now);
             return;
         }
@@ -127,7 +134,7 @@ impl Watch {
             self.modified = std::fs::metadata(self.path.as_ref().unwrap())
                 .ok()
                 .and_then(|meta| meta.modified().ok());
-            self.machine.note_growth(now);
+            // The database folding its log into itself also moves here.
             return;
         }
         self.seed(now);
@@ -237,10 +244,8 @@ impl Watch {
         self.modified = modified;
         if changed {
             self.machine.note_growth(now);
-            return;
-        }
-        if self.machine.phase == Phase::Working && now - self.machine.last_write >= CURSOR_DONE_MS {
-            self.machine.finish(now);
+        } else if now - self.machine.last_write >= RUN_QUIET_MS {
+            self.machine.rest();
         }
     }
 
@@ -307,6 +312,17 @@ impl Watch {
     pub(super) fn has_file(&self) -> bool {
         self.path.is_some()
     }
+}
+
+/// Where Hermes Agent keeps its database: its own variable, or the usual homes.
+fn hermes_homes() -> Vec<PathBuf> {
+    std::env::var_os("HERMES_HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .into_iter()
+        .chain(dirs::home_dir().map(|home| home.join(".hermes")))
+        .chain(dirs::data_local_dir().map(|data| data.join("hermes")))
+        .collect()
 }
 
 /// The Claude app's claude.ai IndexedDB write-ahead logs (`*.log`). LevelDB

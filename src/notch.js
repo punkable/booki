@@ -3,7 +3,7 @@
 
    notch/state.js     what it knows
    notch/activity.js  the one thing worth a glance, and how each kind looks
-   notch/agents.js    AI agents at work
+   notch/agents.js    AI agents at work, for the card
    notch/card.js      the card under the pointer
    notch/tray.js      files left on it
    notch/presence.js  when it steps out of the way
@@ -22,7 +22,7 @@ import { resolveNotchMode } from "./notch-mode.js";
 import { batteryState, captureState, dndState, mediaState, placeState, volumeState } from "./live-state.js";
 import { applyMaterial } from "./material.js";
 import { N, body, inTauri, pausedMediaLeft, pill, root, toasting } from "./notch/state.js";
-import { agentLabel, clearAgents, dropFinished, recordAgent } from "./notch/agents.js";
+import { clearAgents, recordAgent } from "./notch/agents.js";
 import { recordDownload, repaint } from "./notch/activity.js";
 import { closeCard, closeIfEmpty } from "./notch/card.js";
 import { nudgePresence, paintPresence, paintScene, setPointerNear, setScreen, yieldsScreen } from "./notch/presence.js";
@@ -166,20 +166,10 @@ onScreen(setScreen);
 onNotchNear(setPointerNear);
 
 // ─── AI agents ────────────────────────────────────────────────────────────
-function agentNews(agent) {
-  if (!N.agentsOn) return;
-  const news = recordAgent(agent);
-  // Nothing over a video or a game. "Finished" can wait until the screen is
-  // free; a question cannot.
-  if (news && !N.watching && N.scene !== "game" && !(news === "done" && yieldsScreen() && N.scene !== "code")) {
-    if (N.canLive) nudgePresence();
-    // The tab cannot show it (vertical edge): say it in a message.
-    else invoke("notch_notice", { title: agentLabel(news, agent.provider), detail: "" }).catch(() => {});
-  }
-  repaint();
-}
-onAgentActivity(agentNews);
-if (inTauri) invoke("agent_activity").then((list) => { (Array.isArray(list) ? list : []).forEach(recordAgent); dropFinished(); repaint(); }).catch(() => {});
+// Listed in the card; never a reason to show or change the notch by itself.
+function agentsChanged() { makeRoom(); repaint(); closeIfEmpty(); }
+onAgentActivity((agent) => { if (N.agentsOn) { recordAgent(agent); agentsChanged(); } });
+if (inTauri) invoke("agent_activity").then((list) => { (Array.isArray(list) ? list : []).forEach(recordAgent); agentsChanged(); }).catch(() => {});
 
 // ─── Pointer and menu ─────────────────────────────────────────────────────
 // Optional: the pointer alone brings the dock back.

@@ -58,7 +58,7 @@ onAgentActivity(event => {
   aiTurn = 0;
   paintAi(aiReading.last || []);
 }).catch(() => {});
-const PROVIDER_ICON = { "claude-app": "ai-claude-app", claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", cursor: "ai-cursor", opencode: "ai-opencode" };
+const PROVIDER_ICON = { "claude-app": "ai-claude-app", claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", hermes: "ai-hermes", cursor: "ai-cursor", opencode: "ai-opencode" };
 function paintAi(providers) {
   eachWidget("ai", (el) => {
     const style = findWidgetPin(el.dataset.id)?.style || {};

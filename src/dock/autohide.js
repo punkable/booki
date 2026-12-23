@@ -35,13 +35,10 @@ function clearFsTimers() {
   S.hideTimer = null;
 }
 
-let alertUntil = 0;
 let low = false;
 
-export function fullscreenAlert(kind, message) {
+function fullscreenAlert(kind, message) {
   if (!S.fullscreen || S.cfg.notchLive?.[kind] === false || S.captureActive) return;
-  if (kind !== "criticalPower" && Date.now() < alertUntil) return;
-  alertUntil = Date.now() + 3000;
   clearTimeout(blackoutTimer);
   dockApi.notchToast(message, "").catch(() => {});
   blackoutTimer = setTimeout(() => {
@@ -75,7 +72,6 @@ export function onFullscreenSignal(value) {
   } else {
     S.fullscreen = false;
     low = false;
-    alertUntil = 0;
     const wasTucked = hiddenBeforeFullscreen;
     hiddenBeforeFullscreen = false;
     document.body.classList.remove("tucked");

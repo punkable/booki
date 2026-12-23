@@ -73,7 +73,7 @@ test("activity picker rechecks stale handles before activating a window", async 
   await page.close();
 });
 
-test("full screen is silent until a permitted critical signal arrives", async () => {
+test("agents never interrupt a full screen", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", {
     cfg: makeConfig({ hideInFullscreen:true, notchAgents:true, notchLive:{ criticalPower:false } }),
     initScript: `{
@@ -91,7 +91,7 @@ test("full screen is silent until a permitted critical signal arrives", async ()
     send("agent-activity", {provider:"codex",state:"waiting"});
     return [quiet, window.calls.filter(cmd => cmd === "notch_toast").length];
   });
-  assert.deepEqual(result, [true,1]);
+  assert.deepEqual(result, [true,0]);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -174,37 +174,6 @@ test("Both keeps usage next to a private activity list", async () => {
   assert.doesNotMatch(text, /ChatGPT/);
   assert.match(text, /working/i);
   assert.match(await page.locator(".reading-card").first().innerText(), /Codex/);
-  assert.deepEqual(errors, []);
-  await page.close();
-});
-
-test("only a recognized flashing desktop app can interrupt full screen", async () => {
-  const { page, errors } = await openPage(browser, port, "index.html", {
-    cfg:makeConfig({hideInFullscreen:true, notchAgents:true, notchLive:{criticalPower:false}}),
-    initScript: `{
-      const old = window.__TAURI__.core.invoke;
-      window.alerts = [];
-      window.__TAURI__.core.invoke = (cmd,args) => {
-        if (cmd === "agent_windows") return Promise.resolve([["hermes",42]]);
-        if (cmd === "notch_toast") window.alerts.push(args.title);
-        return old(cmd,args);
-      };
-    }`
-  });
-  await page.waitForFunction(() => window.__listeners["booki://fullscreen"]?.length, undefined, {timeout:6000});
-  const result = await page.evaluate(async () => {
-    const send = (key,payload) => window.__listeners["booki://" + key].forEach(fn => fn({payload}));
-    send("fullscreen", true);
-    send("attention-changed", [99]);
-    await new Promise(resolve => setTimeout(resolve, 50));
-    const before = window.alerts.length;
-    send("attention-changed", [99,42]);
-    await new Promise(resolve => setTimeout(resolve, 50));
-    return [before, ...window.alerts];
-  });
-  assert.equal(result.length, 2);
-  assert.equal(result[0], 0);
-  assert.match(result[1], /Hermes/);
   assert.deepEqual(errors, []);
   await page.close();
 });

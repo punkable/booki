@@ -10,7 +10,7 @@ import { t } from "../i18n.js";
 // result can scroll to it.
 export const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "notch"], ["beh.hidden", "notch"], ["be.notchPresence", "notch"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
-  ["presence.preview", "notch"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
+  ["presence.preview", "notch"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
   ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["be.notchAgents", "notch"], ["refine.presets", "dock"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["tab.appearance", "dock"], ["ap.theme", "dock"], ["look.source", "dock"], ["dock.intensity", "dock"], ["finish.title", "dock"], ["surface.color", "dock"],
@@ -29,7 +29,7 @@ export const SEARCH_INDEX = [
 // to the section or switch that controls it instead of doing nothing.
 export const SEARCH_PARENT = {
   "presence.preview": "beh.show",
-  "presence.hideVideo": "be.notchPresence", "presence.maximized": "be.notchPresence", "presence.predict": "be.notchPresence", "presence.criticalPower": "be.hideInFullscreen", "presence.urgentAgents": "be.hideInFullscreen",
+  "presence.hideVideo": "be.notchPresence", "presence.maximized": "be.notchPresence", "presence.predict": "be.notchPresence", "presence.criticalPower": "be.hideInFullscreen",
   "notch.music": "beh.live", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
   "dock.intensity": "tab.appearance", "surface.color": "tab.appearance",

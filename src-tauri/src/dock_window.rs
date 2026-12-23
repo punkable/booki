@@ -205,7 +205,8 @@ pub(crate) fn dock_xy(
     // The target monitor's scale, not the one the window is leaving.
     let dpr = monitor.scale_factor();
     let gap = cfg.edge_gap.min(96);
-    let margin: i32 = ((gap.saturating_sub(18) as f64) * dpr).round() as i32;
+    let margin: i32 =
+        ((gap.saturating_sub(18) as f64) * dpr).round() as i32 + crate::make_room::dock_step();
 
     // Align the dock with the notch's along-edge slot so the two stay parallel:
     // if the notch sits at the top-left, the dock reveals at the left too (not

@@ -49,6 +49,191 @@ pub(crate) fn foreground_app() -> HWND {
     }
 }
 
+/// Every window on the screen, front to back, until `visit` says to stop.
+fn front_to_back(mut visit: impl FnMut(HWND) -> bool) {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::LPARAM;
+    use windows::Win32::UI::WindowsAndMessaging::EnumWindows;
+    unsafe extern "system" fn each(hwnd: HWND, param: LPARAM) -> BOOL {
+        let visit = &mut *(param.0 as *mut &mut dyn FnMut(HWND) -> bool);
+        BOOL::from(!IsWindowVisible(hwnd).as_bool() || visit(hwnd))
+    }
+    let mut visit: &mut dyn FnMut(HWND) -> bool = &mut visit;
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut visit as *mut _ as isize));
+    }
+}
+
+/// Kept by Windows but not drawn: another virtual desktop, a suspended app.
+fn cloaked(hwnd: HWND) -> bool {
+    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+    let mut value = 0u32;
+    unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut value as *mut _ as *mut _,
+            std::mem::size_of::<u32>() as u32,
+        )
+        .is_ok()
+            && value != 0
+    }
+}
+
+fn is_ours(hwnd: HWND) -> bool {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    pid == std::process::id()
+}
+
+/// The app that has the screen `window` is on (0 = any): the one in front, or,
+/// while the person works on another monitor, the one they left there. A film
+/// on this screen is still a film when the keyboard is somewhere else.
+fn screen_app(window: isize) -> HWND {
+    let front = foreground_app();
+    if window == 0 || front.0.is_null() {
+        return front;
+    }
+    let monitor = |hwnd| unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    let here = monitor(HWND(window as *mut _));
+    let shell = is_shell_class(&unsafe { window_class(front) });
+    if !shell && monitor(front) == here {
+        return front;
+    }
+    let mut found = None;
+    front_to_back(|hwnd| {
+        let class = unsafe { window_class(hwnd) };
+        // The desktop raised over the windows ("show desktop") ends the search.
+        if class == "Progman" || class == "WorkerW" {
+            return false;
+        }
+        let app = unsafe {
+            GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 == 0
+                && !IsIconic(hwnd).as_bool()
+        } && !is_shell_class(&class)
+            && !is_ours(hwnd)
+            && monitor(hwnd) == here
+            && !cloaked(hwnd);
+        if app {
+            found = Some(hwnd);
+        }
+        !app
+    });
+    found.unwrap_or(front)
+}
+
+/// The pointer is on the same monitor as that window.
+pub(crate) fn pointer_beside(window: isize) -> bool {
+    let mut point = POINT::default();
+    unsafe {
+        windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut point).is_ok()
+            && MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST)
+                == MonitorFromWindow(HWND(window as *mut _), MONITOR_DEFAULTTONEAREST)
+    }
+}
+
+/// The whole screen a window is on, without the taskbar.
+pub(crate) fn screen_rect(window: isize) -> (i32, i32, i32, i32) {
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe {
+        let monitor = MonitorFromWindow(HWND(window as *mut _), MONITOR_DEFAULTTONEAREST);
+        let _ = GetMonitorInfoW(monitor, &mut info);
+    }
+    let r = info.rcWork;
+    (r.left, r.top, r.right, r.bottom)
+}
+
+pub(crate) fn window_rect(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(HWND(hwnd as *mut _), &mut r).ok()? };
+    Some((r.left, r.top, r.right, r.bottom))
+}
+
+/// The small windows other programs keep above everything, touching `zone`:
+/// a dictation pill, a floating player. Menus, tooltips and what belongs to
+/// Windows come and go and are left alone.
+pub(crate) fn small_windows_over(
+    zone: (i32, i32, i32, i32),
+    window: isize,
+) -> Vec<(i32, i32, i32, i32)> {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetLayeredWindowAttributes, LWA_ALPHA, WS_EX_LAYERED, WS_EX_TOPMOST,
+    };
+    const PASSING: &[&str] = &["#32768", "tooltips_class32", "Xaml_WindowedPopupClass"];
+    const WINDOWS_OWN: &[&str] = &["explorer.exe", "shellexperiencehost.exe", "searchhost.exe"];
+    let screen = screen_rect(window);
+    let (most_w, most_h) = ((screen.2 - screen.0) / 2, (screen.3 - screen.1) * 2 / 5);
+    let mut found = Vec::new();
+    front_to_back(|hwnd| {
+        let style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 };
+        if style & WS_EX_TOPMOST.0 == 0 {
+            // Everything after the last topmost window is an ordinary one.
+            return false;
+        }
+        let Some(r) = window_rect(hwnd.0 as isize) else {
+            return true;
+        };
+        let (w, h) = (r.2 - r.0, r.3 - r.1);
+        let touches = r.0 < zone.2 && zone.0 < r.2 && r.1 < zone.3 && zone.1 < r.3;
+        if !touches || w < 24 || h < 12 || w > most_w || h > most_h || is_ours(hwnd) {
+            return true;
+        }
+        let class = unsafe { window_class(hwnd) };
+        if is_shell_class(&class) || PASSING.contains(&class.as_str()) || cloaked(hwnd) {
+            return true;
+        }
+        if style & WS_EX_LAYERED.0 != 0 {
+            let (mut alpha, mut flags) = (255u8, Default::default());
+            let read = unsafe {
+                GetLayeredWindowAttributes(hwnd, None, Some(&mut alpha), Some(&mut flags))
+            };
+            if read.is_ok() && flags & LWA_ALPHA == LWA_ALPHA && alpha == 0 {
+                return true;
+            }
+        }
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        let path = unsafe { process_image_path(pid) }.unwrap_or_default();
+        let exe = path.rsplit('\\').next().unwrap_or("");
+        if !WINDOWS_OWN.contains(&exe) {
+            found.push(r);
+        }
+        true
+    });
+    found
+}
+
+/// Move a window of ours a little, visibly rather than in a jump.
+pub(crate) fn slide_window(hwnd: isize, dx: i32, dy: i32) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+    };
+    const STEPS: i32 = 10;
+    let Some(from) = window_rect(hwnd) else {
+        return;
+    };
+    for step in 1..=STEPS {
+        // Quick to leave, soft to arrive.
+        let left = f64::from(STEPS - step) / f64::from(STEPS);
+        let done = 1.0 - left * left * left;
+        unsafe {
+            let _ = SetWindowPos(
+                HWND(hwnd as *mut _),
+                None,
+                from.0 + (f64::from(dx) * done).round() as i32,
+                from.1 + (f64::from(dy) * done).round() as i32,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(14));
+    }
+}
+
 /// Only identify the foreground capture UI; never read captured content.
 pub(crate) fn foreground_is_capture() -> bool {
     let hwnd = unsafe { GetForegroundWindow() };
@@ -206,9 +391,14 @@ pub(crate) fn foreground_exe() -> String {
 /// `notch` is the asking window: a video or a game on another monitor does
 /// not own its screen, so there it counts as the desk.
 pub(crate) fn foreground_place(notch: isize) -> &'static str {
-    let hwnd = foreground_app();
+    // The film left on this screen counts before what is being done elsewhere.
+    let mut hwnd = screen_app(notch);
     if hwnd.0.is_null() {
         return "desk";
+    }
+    let here = window_title(hwnd).to_lowercase();
+    if !looks_like_video(&here, &window_program(hwnd)) {
+        hwnd = foreground_app();
     }
     let elsewhere = notch != 0
         && unsafe {
@@ -246,11 +436,11 @@ pub(crate) fn desktop_foreground() -> bool {
     }
 }
 
-/// True if the foreground window (not the desktop, not our own dock) overlaps
+/// True if the window that has the dock's screen (not the desktop, not our own) overlaps
 /// the given dock rectangle (left, top, right, bottom) — used for smart hide.
 pub(crate) fn foreground_occludes(dl: i32, dt: i32, dr: i32, db: i32, self_hwnd: isize) -> bool {
     unsafe {
-        let hwnd = foreground_app();
+        let hwnd = screen_app(self_hwnd);
         if hwnd.0.is_null() || hwnd.0 as isize == self_hwnd {
             return false;
         }
@@ -312,17 +502,16 @@ pub(crate) fn foreground_occludes(dl: i32, dt: i32, dr: i32, db: i32, self_hwnd:
     }
 }
 
-/// True while the user works in an app that owns the screen: the foreground
-/// window is maximized, or snapped to cover its monitor's whole work area.
+/// True while an app owns the screen `notch` is on: its window
+/// is maximized, or snapped to cover its monitor's whole work area.
 /// The smart notch steps aside for these instead of sitting over a browser
 /// or an editor. The desktop, the shell and Booki's own windows never count.
-/// Like `foreground_maximized`, only for the monitor `notch` is on (0 = any).
 pub(crate) fn foreground_maximized_on(notch: isize) -> bool {
     let notch_mon = (notch != 0)
         .then(|| unsafe { MonitorFromWindow(HWND(notch as *mut _), MONITOR_DEFAULTTONEAREST) });
     use windows::Win32::UI::WindowsAndMessaging::IsZoomed;
     unsafe {
-        let hwnd = foreground_app();
+        let hwnd = screen_app(notch);
         if hwnd.0.is_null() {
             return false;
         }
@@ -394,7 +583,7 @@ pub(crate) fn is_fullscreen_on(dock: isize) -> bool {
         }
         // 2) Fallback: the foreground window covers the WHOLE monitor (borderless
         // fullscreen video like YouTube/VLC). Ignore the desktop and the shell.
-        let hwnd = foreground_app();
+        let hwnd = screen_app(dock);
         if hwnd.0.is_null() {
             return false;
         }

@@ -4,7 +4,7 @@ import { t } from "../i18n.js";
 import { sessionRows } from "./sessions-model.js";
 
 const names = { "claude-app": "Claude", chatgpt: "ChatGPT", claude: "Claude Code", codex: "Codex", cursor: "Cursor", hermes: "Hermes Agent", opencode: "OpenCode", windsurf: "Windsurf" };
-const glyphs = { "claude-app": "ai-claude-app", claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", opencode: "ai-opencode" };
+const glyphs = { "claude-app": "ai-claude-app", claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", hermes: "ai-hermes", opencode: "ai-opencode" };
 const states = { working: "notch.agentWorking", waiting: "notch.agentPaused", error: "notch.agentError", done: "notch.agentDone" };
 
 export function mountSessions(section, style, close) {

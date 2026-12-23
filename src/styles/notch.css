@@ -292,7 +292,6 @@ body.notch-body.peekable .notch-pill:is(:hover, :active) { scale: none; }
 .nl > * { display: none; flex: none; }
 .nl[data-show~="art"] .nl-art,
 .nl[data-show~="mark"] .nl-agent,
-.nl[data-show~="state"] .nl-state,
 .nl[data-show~="ring"] .nl-ring,
 .nl[data-show~="text"] .nl-text { display: block; }
 .nl[data-show~="eq"] .nl-eq { display: flex; }
@@ -320,31 +319,17 @@ body.notch-body.act-volume .nl-ring-fill { transition-duration: var(--dur-2); }
 .nl.busy .nl-ring-fill { stroke-dashoffset: 72 !important; }
 @keyframes nl-spin { to { transform: rotate(270deg); } }
 .nl-text { font: 600 11.5px/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); max-width: 160px; overflow: hidden; text-overflow: ellipsis; padding-block: 2px; }
-.nl-agent, .nl-state { width: 13px; height: 13px; }
-.nl :is(.nl-agent, .nl-state) svg { width: 100%; height: 100%; display: block; }
+.nl-agent { width: 13px; height: 13px; }
+.nl-agent svg { width: 100%; height: 100%; display: block; }
 .nl-agent { color: var(--tint, var(--ink)); }
 
 /* Colours by meaning. */
-body.notch-body:is(.act-battery, .act-agent-error) { --tint: var(--danger-text); }
-body.notch-body.act-charging, body.notch-body.act-agent-done .nl-state { --tint: #3fa95f; }
+body.notch-body.act-battery { --tint: var(--danger-text); }
+body.notch-body.act-charging { --tint: #3fa95f; }
 body.notch-body.act-capture { --tint: #e8a317; }
 body.notch-body.act-capture.capturing-camera { --tint: #3fa95f; }
-body.notch-body:is(.agent-claude, .agent-claude-app) { --tint: #D97757; }
-body.notch-body.agent-codex { --tint: #10a37f; }
-body.notch-body.agent-cursor { --tint: #7c6aef; }
-body.notch-body.agent-opencode { --tint: #3dbeb3; }
-body.notch-body.agent-gemini { --tint: #8ab4f8; }
-body.notch-body.agent-windsurf { --tint: #3dceb6; }
-body.notch-body.agent-goose { --tint: #e2b340; }
-body.notch-body.agent-cline { --tint: #c084fc; }
-body.notch-body.agent-continue { --tint: #7aa2f7; }
-.nl-state { color: var(--tint, var(--ink)); }
-body.notch-body.act-agent .nl-state { animation: nl-turn 0.9s linear infinite; }
 @keyframes nl-turn { to { transform: rotate(360deg); } }
 /* Waiting on you: the only state that asks for attention by moving. */
-body.notch-body.act-agent-waiting .nl-state { color: #e8a317; }
-body.notch-body.act-agent-waiting:not(.card) .notch-pill { border-color: #e8a317; animation: nl-wait 1.8s var(--ease-in-out) infinite; }
-@keyframes nl-wait { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 2px color-mix(in srgb, #e8a317 45%, transparent); } }
 
 /* Smart: a quiet dot at rest; the same capsule and card from there. */
 body.notch-body.scene-code { --scene-tint: #7c9cff; }
@@ -367,8 +352,7 @@ body.notch-body:not(.card, .dropping) .notch-pill { --glass: var(--panel-fill); 
 
 /* ── Card ────────────────────────────────────────────────────────────────── */
 body.notch-body.peekable:is(.card, .dropping) .notch-pill { width: 300px; height: 54px; border-radius: 20px; border-color: var(--surf-stroke); box-shadow: 0 1px 3px color-mix(in srgb, #000 22%, transparent); }
-body.notch-body.peekable.card.card-files .notch-pill { height: 100px; }
-body.notch-body.peekable.card.card-files-only .notch-pill { height: 50px; }
+body.notch-body.peekable.card .notch-pill { height: var(--card-h, 54px); }
 body.notch-body.peekable.peek.edge-bottom:is(.card, .dropping) .notch-pill { border-radius: 18px 18px 0 0; }
 body.notch-body.peekable.peek.edge-top:is(.card, .dropping) .notch-pill { border-radius: 0 0 18px 18px; }
 body.notch-body.peekable:is(.card, .dropping) .notch-pill::before,
@@ -416,10 +400,28 @@ body.notch-body.card-clock .nc-bar { grid-column: 1 / -1; height: 4px; }
 .nc-bar.can-seek:hover::after, .nc-bar.is-seeking::after, .nc-bar.can-seek:focus-visible::after { scale: 1; }
 .nc-bar.is-seeking i { transition: none; }
 
+/* Who is at work, in one line. */
+.nc-agents { flex: 0 0 34px; display: none; align-items: center; gap: 6px; padding: 0 10px; }
+body.notch-body.card-agents .nc-agents { display: flex; }
+.nc-now:not([hidden]) + .nc-agents { box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 9%, transparent); }
+.nc-chip { --tint: var(--ink); flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; font: 500 12px/1 var(--font); color: var(--ink); }
+.nc-chip:is([data-agent="claude"], [data-agent="claude-app"]) { --tint: #D97757; }
+.nc-chip[data-agent="codex"] { --tint: #10a37f; }
+.nc-chip :is(.nc-chip-mark, .nc-chip-state) { flex: none; display: grid; place-items: center; width: 14px; height: 14px; }
+.nc-chip-mark { color: var(--tint); }
+.nc-chip-mark svg { width: 14px; height: 14px; }
+.nc-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.nc-chip-state { color: var(--ink-2); }
+.nc-chip-state svg { width: 12px; height: 12px; }
+.nc-chip:only-child .nc-chip-state { margin-left: auto; }
+.nc-chip[data-state="working"] .nc-chip-state { animation: nl-turn 0.9s linear infinite; }
+.nc-chip[data-state="waiting"] .nc-chip-state { color: #e8a317; }
+.nc-chip[data-state="error"] .nc-chip-state { color: var(--danger-text); }
+
 /* The tray's files, under what is going on. */
 .nc-files { flex: 0 0 46px; display: none; align-items: center; gap: 4px; padding: 0 9px; }
 body.notch-body.card-files .nc-files { display: flex; }
-body.notch-body.card-files:not(.card-files-only) .nc-files { box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 9%, transparent); }
+.nc > :is(.nc-now:not([hidden]), .nc-agents:not(:empty)) ~ .nc-files { box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 9%, transparent); }
 .nc-files button { flex: none; display: grid; place-items: center; height: 34px; padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: 8px; transition: background var(--dur-1) var(--ease), scale var(--dur-2) var(--ease-out); }
 .nc-files button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .nc-file { width: 34px; cursor: grab; }

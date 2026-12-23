@@ -43,6 +43,8 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
     let mut place_last = "";
     let mut approach = Approach::default();
     let mut capture_last = false;
+    let (mut desk_last, mut desk_here) = (false, false);
+    let mut neighbours = crate::make_room::Neighbours::default();
     // The config is re-read every ~3 s, not on every look.
     let mut cfg = config::snapshot();
     let mut tick: u32 = 0;
@@ -72,14 +74,24 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
                 keep_on_top(&[if cfg.always_on_top { dock_hwnd } else { 0 }, notch_hwnd]);
             }
         }
-        if let Some(v) = desktop.update(win::desktop_foreground()) {
+        // The desktop clicked on another monitor is not this one's: whatever is
+        // open here still is.
+        let desk = win::desktop_foreground();
+        if desk && !desk_last {
+            desk_here = win::pointer_beside(dock_hwnd);
+        }
+        desk_last = desk;
+        let desk = desk && desk_here;
+        if let Some(v) = desktop.update(desk) {
             note(|s| s.desktop = v);
             let _ = handle.emit("booki://desktop", v);
         }
         // "The user is in an app over the dock": smart auto-hide.
         if cfg.auto_hide_mode == "smart" && !capturing {
             let (l, t, r, b) = *DOCK_HOME_RECT.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(v) = occluded.update(win::foreground_occludes(l, t, r, b, dock_hwnd)) {
+            if let Some(v) =
+                occluded.update(!desk && win::foreground_occludes(l, t, r, b, dock_hwnd))
+            {
                 note(|s| s.occluded = v);
                 let _ = handle.emit("booki://occlusion", v);
             }
@@ -94,6 +106,14 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
             let _ = handle.emit("booki://fullscreen", v);
         }
         let notch = win::window_visible(notch_hwnd);
+        if !capturing && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+            if notch {
+                neighbours.notch(notch_hwnd, &cfg.edge, near_last);
+            }
+            if win::window_visible(dock_hwnd) {
+                neighbours.dock(dock_hwnd, &cfg.edge);
+            }
+        }
         // A video, a game or an editor in front: the title changes with every
         // page, so it is looked at once a second.
         if !notch {

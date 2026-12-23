@@ -105,8 +105,9 @@ pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), St
         "right" => (ax + aw - ww - margin, along(ay, ah, wh)),
         _ => (along(ax, aw, ww), ay + ah - wh - margin),
     };
+    let (dx, dy) = crate::make_room::notch_step();
     notch
-        .set_position(PhysicalPosition::new(x, y))
+        .set_position(PhysicalPosition::new(x + dx, y + dy))
         .map_err(|e| e.to_string())
 }
 

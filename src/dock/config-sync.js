@@ -216,6 +216,7 @@ async function performPersist(patch, showError) {
   try {
     await configApi.patch(changes);
     maybeSyncCtxMenu();
+    deps.pinsMayHaveChanged?.();
     // A started or paused focus timer is saved without a re-render.
     syncFocus(S.cfg.pinned);
     // The write is already durable. A broadcast failure must not offer a

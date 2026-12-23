@@ -3,7 +3,6 @@
 import "./dock/error-log.js";
 import { config as configApi, dock as dockApi, isTauri, logMessage, onActivatePin, onConfigChanged, onDesktop, onDockMonitorChanged, onFullscreen, onLauncher, onLaunchIndex, onOcclusion, onToggleDock } from "./api.js";
 import { openAddPanel } from "./dock/add-flyout.js";
-import { onAgentAttention } from "./dock/agent-notices.js";
 import { onDesktopSignal, onFullscreenSignal, onOcclusionSignal, pinOpen, setHidden, setupAutoHide } from "./dock/autohide.js";
 import { hideTip } from "./dock/bar-tooltip.js";
 import { applyAll, maybeSyncCtxMenu, persist, reloadConfig, wireConfigSync } from "./dock/config-sync.js";
@@ -19,6 +18,7 @@ import { onDisplayPower, onEnergySaver, wireLiveWidgets } from "./dock/live-widg
 import { openBackgroundMenu, openFileMenu, openGroupLook, openMenu } from "./dock/menus.js";
 import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
 import { launchChild, openPath } from "./dock/open-path.js";
+import { pinsMayHaveChanged, startPinCare } from "./dock/pin-care.js";
 import { removeItem } from "./dock/pin-ops.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
@@ -72,7 +72,7 @@ async function boot() {
     document.body.classList.remove("booting");
     document.body.classList.add("boot-animate");
     setTimeout(() => document.body.classList.remove("boot-animate"), 500);
-    onConfigChanged(() => reloadConfig().catch((error) => logMessage("error", `dock reload failed: ${error}`)));
+    onConfigChanged(() => reloadConfig().then(pinsMayHaveChanged).catch((error) => logMessage("error", `dock reload failed: ${error}`)));
     observeSystem(dockApi, { windows: (event) => { if (!S.hiddenState) S.appPollTick?.(false, event?.payload?.windows); } }, (support) => {
       const windowsChanged = !!S.nativeSupport.windows !== !!support.windows;
       S.nativeSupport = support;
@@ -85,10 +85,10 @@ async function boot() {
     dockApi.onSystemChange("display-on", () => onDisplayPower(true));
     dockApi.onSystemChange("resume", () => onDisplayPower(true));
     dockApi.onSystemChange("energy-saver", (event) => onEnergySaver(!!event?.payload));
-    dockApi.onSystemChange("attention", (event) => { setAttention(event?.payload); void onAgentAttention(event?.payload); });
+    dockApi.onSystemChange("attention", (event) => { setAttention(event?.payload); });
     if (isTauri) {
       dockApi.powerStatus().then((s) => { if (s) { onEnergySaver(!!s.energySaver); onDisplayPower(s.displayOn !== false); } }).catch(() => {});
-      dockApi.attentionWindows().then(handles => { setAttention(handles); void onAgentAttention(handles, true); }).catch(() => {});
+      dockApi.attentionWindows().then(handles => { setAttention(handles); }).catch(() => {});
     }
     onOcclusion(onOcclusionSignal);
     onDesktop(onDesktopSignal);
@@ -142,6 +142,7 @@ async function boot() {
     const atLogin = await dockApi.launchedAtLogin();
     setTimeout(maybeSyncCtxMenu, atLogin ? 30000 : 2500);
     setTimeout(checkUpdates, atLogin ? 90000 : 4000);
+    startPinCare(atLogin ? 60000 : 5000);
     // First-run tips first; changelog only after the user is past onboarding.
     setTimeout(() => {
       if (!S.cfg.onboarded) maybeOnboard();
@@ -170,7 +171,7 @@ onDockMonitorChanged(() => requestAnimationFrame(forceReframe));
 wireLiveWidgets({ startRunningPoll });
 wireRender({ onPointerDown, openMenu, openBackgroundMenu, removeItem, openAddPanel });
 wireUndoToast({ persist });
-wireConfigSync({ hideTip, closeStack, cancelDrag });
+wireConfigSync({ hideTip, closeStack, cancelDrag, pinsMayHaveChanged });
 wireStack({ wireStackDragOut, openFileMenu, addToFolderFromDock, openMenu, openGroupLook });
 wireLaunch({ hideTip });
 

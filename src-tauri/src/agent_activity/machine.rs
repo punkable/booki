@@ -21,6 +21,8 @@ pub enum Provider {
     Cline,
     /// Continue. Size of a file under `~/.continue/sessions`.
     Continue,
+    /// Hermes Agent. Size of its `state.db` and the log beside it.
+    Hermes,
     /// The Claude desktop app. It keeps no activity log, but while it
     /// answers its claude.ai IndexedDB write-ahead log grows. Size only; the
     /// file is never opened.
@@ -39,6 +41,7 @@ impl Provider {
             Provider::Goose => "goose",
             Provider::Cline => "cline",
             Provider::Continue => "continue",
+            Provider::Hermes => "hermes",
             Provider::ClaudeApp => "claude-app",
         }
     }
@@ -99,6 +102,10 @@ pub struct Machine {
     pub(super) after_reply: bool,
     pub(super) last_write: i64,
     pub(super) done_at: i64,
+    /// The turn is over: what is still written belongs to it, not to a new one.
+    pub(super) ended: bool,
+    /// Size-only tools: when the current run of writes began, and how many.
+    pub(super) run: (i64, u32),
 }
 
 impl Machine {
@@ -110,6 +117,8 @@ impl Machine {
             after_reply: false,
             last_write: 0,
             done_at: 0,
+            ended: false,
+            run: (0, 0),
         }
     }
 
@@ -119,23 +128,22 @@ impl Machine {
         match self.provider {
             Provider::Claude => self.feed_claude(line, now),
             Provider::Codex => self.feed_codex(line, now),
-            Provider::Cursor
-            | Provider::OpenCode
-            | Provider::Gemini
-            | Provider::Windsurf
-            | Provider::Goose
-            | Provider::Cline
-            | Provider::Continue
-            | Provider::ClaudeApp => {}
+            _ => {}
         }
     }
 
-    /// Cursor only: the transcript got longer. The bytes themselves are not read.
+    /// A size-only tool wrote something. One write says nothing: these apps
+    /// tidy their files, sync and save on their own. An answer being written
+    /// is many in a row.
     pub fn note_growth(&mut self, now: i64) {
+        if now - self.last_write > RUN_GAP_MS {
+            self.run = (now, 0);
+        }
+        self.run.1 += 1;
         self.last_write = now;
-        self.pending.clear();
-        self.after_reply = false;
-        self.phase = Phase::Working;
+        if self.run.1 >= RUN_WRITES && now - self.run.0 >= RUN_MS {
+            self.phase = Phase::Working;
+        }
     }
 
     pub(super) fn work(&mut self) {
@@ -162,6 +170,14 @@ impl Machine {
         // and dropped, the text itself is never kept.
         if contains(line, b"[Request interrupted by user") {
             self.rest();
+            return;
+        }
+        // Commands of the tool itself (/model, /clear) and its own notes are
+        // kept as if the person had written them. Nobody is working on those.
+        if contains(line, b"\"isMeta\":true")
+            || contains(line, b"<local-command-")
+            || contains(line, b"<command-name>")
+        {
             return;
         }
         let Ok(entry) = serde_json::from_slice::<ClaudeLine>(line) else {
@@ -232,10 +248,17 @@ impl Machine {
             (Some("event_msg"), "task_started" | "user_message") => {
                 self.pending.clear();
                 self.after_reply = false;
+                self.ended = false;
                 self.phase = Phase::Working;
             }
-            (Some("event_msg"), "task_complete") => self.finish(now),
-            (Some("event_msg"), "turn_aborted") => self.rest(),
+            (Some("event_msg"), "task_complete") => {
+                self.finish(now);
+                self.ended = true;
+            }
+            (Some("event_msg"), "turn_aborted") => {
+                self.rest();
+                self.ended = true;
+            }
             (Some("event_msg"), k) if k.ends_with("approval_request") => {
                 self.phase = Phase::Approval;
             }
@@ -246,23 +269,21 @@ impl Machine {
                 }
             }
             (Some("event_msg"), "token_count") => {}
+            // An interrupted turn still writes down how its calls ended.
+            (Some("response_item"), _) if self.ended => {}
             (Some("response_item"), k) if k.ends_with("call") => {
                 if let Some(id) = payload.call_id {
                     self.pending.insert(id);
                 }
                 self.after_reply = false;
-                if self.phase != Phase::Done {
-                    self.phase = Phase::Working;
-                }
+                self.phase = Phase::Working;
             }
             (Some("response_item"), k) if k.ends_with("call_output") => {
                 if let Some(id) = &payload.call_id {
                     self.pending.remove(id);
                 }
                 self.after_reply = false;
-                if self.phase != Phase::Done {
-                    self.phase = Phase::Working;
-                }
+                self.phase = Phase::Working;
             }
             _ => {}
         }
@@ -288,15 +309,15 @@ impl Machine {
             Phase::Approval if quiet < STALE_MS => State::Waiting,
             Phase::Approval => State::Idle,
             Phase::Working
-                if self.provider.size_only()
-                    && (CURSOR_PAUSE_MS..CURSOR_DONE_MS).contains(&quiet) =>
+                if quiet
+                    >= if self.provider.size_only() {
+                        RUN_QUIET_MS
+                    } else {
+                        STALE_MS
+                    } =>
             {
-                State::Waiting
+                State::Idle
             }
-            Phase::Working if quiet >= STALE_MS => State::Idle,
-            // Heuristic: a tool call left unanswered while the log is silent
-            // is most likely blocked on the permission prompt.
-            Phase::Working if !self.pending.is_empty() && quiet >= WAIT_AFTER_MS => State::Waiting,
             // Heuristic: a reply with no stop reason followed by a long
             // silence is the end of the turn.
             Phase::Working

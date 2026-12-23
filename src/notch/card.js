@@ -8,6 +8,7 @@ import { onMaterialSettled } from "../material.js";
 import { seekBar } from "../seek-bar.js";
 import { N, body, pill, hasRecentMedia } from "./state.js";
 import { capturing, cardContent, currentActivity } from "./activity.js";
+import { agentDuration, agentIcon, agentLabel, agentRows, anyAgent, AGENT_NAMES } from "./agents.js";
 import { followMorph, reportNow } from "./surface.js";
 import { paintPresence } from "./presence.js";
 
@@ -19,6 +20,7 @@ const mark = byId("nc-agent");
 const button = byId("nc-play");
 const bar = byId("nc-bar");
 const files = byId("nc-files");
+const agents = byId("nc-agents");
 const OPEN_AFTER_MS = 350;
 const CLOSE_AFTER_MS = 160;
 
@@ -43,7 +45,9 @@ export function paintCard() {
   body.classList.toggle("card-clock", !!content?.big);
   body.classList.toggle("card-art", !!content?.art);
   body.classList.toggle("card-files", showsFiles());
-  body.classList.toggle("card-files-only", showsFiles() && !content);
+  body.classList.toggle("card-agents", showsAgents());
+  paintAgents();
+  pill.style.setProperty("--card-h", `${(content ? 54 : 4) + (showsAgents() ? AGENTS_PX : 0) + (showsFiles() ? 46 : 0)}px`);
   title.textContent = content?.title || "";
   sub.textContent = content?.sub || "";
   mark.hidden = !content?.mark;
@@ -58,11 +62,31 @@ export function paintCard() {
   run = content?.button?.run || null;
 }
 
+/** One line: a single agent says what it does and since when; several, who. */
+function paintAgents() {
+  const rows = showsAgents() ? agentRows() : [];
+  agents.replaceChildren(...rows.map(({ provider, state, since }) => {
+    const label = agentLabel(state, provider);
+    const chip = document.createElement("span");
+    chip.className = "nc-chip";
+    chip.dataset.state = state;
+    chip.dataset.agent = provider;
+    chip.title = `${label.replace("…", "")} · ${agentDuration(since)}`;
+    chip.setAttribute("aria-label", chip.title);
+    chip.innerHTML = `<span class="nc-chip-mark">${icon(agentIcon(provider))}</span><span class="nc-chip-text"></span><span class="nc-chip-state">${icon(`agent-${state}`)}</span>`;
+    chip.querySelector(".nc-chip-text").textContent = rows.length === 1 ? chip.title : AGENT_NAMES[provider];
+    return chip;
+  }));
+}
+/** What the window must hold besides what is going on now. */
+export const AGENTS_PX = 34;
+export const showsAgents = () => N.agentsOn && anyAgent();
+
 const showsFiles = () => N.tray.length > 0 && N.live.tray !== false;
 
 /** Worth a card. A clock alone is not: the taskbar already shows it, and a big
  *  empty card just covers what the person is working on. */
-const hasContent = () => !!currentActivity() || hasRecentMedia() || capturing() || showsFiles();
+const hasContent = () => !!currentActivity() || hasRecentMedia() || capturing() || showsFiles() || showsAgents();
 
 let watch = null;
 let intent = null;
@@ -106,7 +130,7 @@ export function closeCard() {
 function finishClose() {
   clearTimeout(leaving);
   if (N.cardOpen) return;
-  body.classList.remove("card", "card-leaving", "card-files", "card-files-only");
+  body.classList.remove("card", "card-leaving", "card-files", "card-agents");
   followMorph();
   paintPresence();
 }
@@ -124,7 +148,7 @@ const soon = (fn, ms) => { clearTimeout(intent); intent = setTimeout(fn, ms); };
 // Intent delay in, a short grace out: brushing past the edge does nothing, and
 // leaving by a pixel does not snap it shut.
 pill.addEventListener("pointerenter", () => {
-  if (!N.canPeek || (N.live.hoverPreview !== true && !showsFiles())) return;
+  if (!N.canPeek || (N.live.hoverPreview !== true && !showsFiles() && !showsAgents())) return;
   soon(() => { if (pill.matches(":hover")) openCard(); }, OPEN_AFTER_MS);
 });
 pill.addEventListener("pointerleave", () => { if (!N.dragging) soon(closeCard, CLOSE_AFTER_MS); });

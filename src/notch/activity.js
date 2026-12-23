@@ -10,7 +10,6 @@ import { t, curLang } from "../i18n.js";
 import { mediaPosition } from "../live-state.js";
 import { clockParts, MEDIA_SVG } from "../dock/widget-view.js";
 import { N, body, pill, hasRecentMedia } from "./state.js";
-import { AGENT_NAMES, agentDuration, agentElapsed, agentIcon, agentLabel, anyAgent, currentAgent, finishedAgent } from "./agents.js";
 import { nudgePresence, yieldsScreen } from "./presence.js";
 import { paintCard } from "./card.js";
 
@@ -20,7 +19,7 @@ const FOCUS_DONE_MS = 60000;
 const MEDIA_PEEK_MS = 5000;
 
 // Where the notch hides, only what needs you now gets through.
-const URGENT = new Set(["volume", "agent-waiting", "agent-error", "agent-done", "charging", "done", "battery", "capture"]);
+const URGENT = new Set(["volume", "charging", "done", "battery", "capture"]);
 
 export function currentActivity(now = Date.now()) {
   // Over a video or a game the notch stays a dot; the card still works.
@@ -38,10 +37,6 @@ function idleActivity(now) {
   const { live } = N;
   const flash = live.volume && alive(N.volumeFlash, now);
   if (flash) return { kind: "volume", ...flash };
-  const agent = N.agentsOn ? currentAgent(now, TURN_MS) : null;
-  if (agent && agent.state !== "working") return { ...agent, kind: `agent-${agent.state}` };
-  const finished = N.agentsOn ? finishedAgent(now) : null;
-  if (finished) return { ...finished, kind: "agent-done" };
   const plugged = live.battery && alive(N.chargeFlash, now);
   if (plugged) return { kind: "charging", ...plugged };
   const captured = live.capture !== false && alive(N.captureFlash, now);
@@ -53,7 +48,7 @@ function idleActivity(now) {
   if (live.media && N.media?.playing && (N.musicWhilePlaying || N.mediaPeekUntil > now)) {
     return { kind: "media", until: N.musicWhilePlaying ? now + MEDIA_PEEK_MS : N.mediaPeekUntil };
   }
-  const ongoing = [timerActivity(now), downloadActivity(now), agent && { ...agent, kind: "agent" }].filter(Boolean);
+  const ongoing = [timerActivity(now), downloadActivity(now)].filter(Boolean);
   if (ongoing.length) return ongoing[N.cardOpen ? 0 : Math.floor(now / TURN_MS) % ongoing.length];
   const ended = live.timer && N.focusTimers.find((style) => Number(style.endsAt) <= now && now - Number(style.endsAt) < FOCUS_DONE_MS);
   if (ended) {
@@ -96,19 +91,6 @@ const captureNames = ({ microphone = [], camera = [] } = {}) => [...new Set([...
 const captureLabel = ({ microphone = [], camera = [] } = {}) => t(camera.length ? (microphone.length ? "notch.captureBoth" : "notch.captureCamera") : "notch.captureMic");
 const captureIcon = ({ camera = [] } = {}) => (camera.length ? "camera" : "mic");
 
-const agentLook = (state) => ({
-  show: "mark state",
-  text: (a) => AGENT_NAMES[a.provider] || a.provider,
-  mark: (a) => agentIcon(a.provider),
-  state: `agent-${state}`,
-  label: (a) => agentLabel(state, a.provider),
-  card: (a) => {
-    const song = state === "working" && hasRecentMedia();
-    // Working shows how long the turn has run; the others, when they began.
-    return { title: agentLabel(state, a.provider), sub: song ? N.media.title || N.media.artist : (state === "working" ? agentDuration : agentElapsed)(a.since), mark: agentIcon(a.provider), button: song ? playButton() : null };
-  },
-});
-
 const LOOKS = {
   volume: { show: "ring text", text: (a) => (a.muted ? t("notch.muted") : `${a.level}%`), ring: (a) => (a.muted ? 0 : a.level / 100), card: (a) => ({ big: true, title: a.muted ? t("notch.muted") : `${a.level}%`, sub: t("w.volume"), bar: [a.muted ? 0 : a.level / 100, "volume"] }) },
   timer: { show: "ring text", text: (a) => mmss(a.left), ring: (a) => a.progress, tick: 1000, card: (a) => ({ big: true, title: mmss(a.left), sub: t("w.focus"), bar: [a.progress, "focus"] }) },
@@ -127,10 +109,6 @@ const LOOKS = {
   },
   capture: { show: "mark text", mark: captureIcon, text: captureNames, label: (a) => `${captureLabel(a)}: ${captureNames(a)}`, card: (a) => captureCard(a) },
   tray: { show: "mark text", mark: () => "tray", text: (a) => String(a.count), label: (a) => t("notch.trayCount").replace("{n}", () => String(a.count)), card: () => null },
-  agent: { ...agentLook("working"), tick: 30000 },
-  "agent-waiting": agentLook("waiting"),
-  "agent-error": agentLook("error"),
-  "agent-done": agentLook("done"),
 };
 
 const captureCard = (use) => ({ title: captureNames(use), sub: captureLabel(use), mark: captureIcon(use) });
@@ -164,7 +142,7 @@ function idleCard() {
   return { big: true, title: time, sub: date };
 }
 
-const parts = Object.fromEntries(["nl-ring", "nl-text", "nl-agent", "nl-state"].map((id) => [id, document.getElementById(id)]));
+const parts = Object.fromEntries(["nl-ring", "nl-text", "nl-agent"].map((id) => [id, document.getElementById(id)]));
 const tab = pill.querySelector(".nl");
 /** Swap an icon only when it is another one, so its animation keeps going. */
 function setIcon(el, name) {
@@ -198,8 +176,6 @@ export function repaint() {
   parts["nl-text"].textContent = look?.text ? look.text(activity) : "";
   if (look?.ring) parts["nl-ring"].style.strokeDashoffset = String(100 - look.ring(activity) * 100);
   setIcon(parts["nl-agent"], look?.mark?.(activity));
-  setIcon(parts["nl-state"], look?.state);
-  for (const name of Object.keys(AGENT_NAMES)) body.classList.toggle(`agent-${name}`, activity?.provider === name);
   const label = look?.label?.(activity);
   pill.setAttribute("aria-label", label ? `${label}. ${t("notch.show")}` : t("notch.show"));
   fitTab(!!activity);
@@ -222,5 +198,5 @@ function fitTab(live) {
 
 // Several ongoing things take turns.
 setInterval(() => {
-  if (N.canLive && !document.hidden && !N.cardOpen && (anyAgent() || N.focusTimers.length || N.download)) repaint();
+  if (N.canLive && !document.hidden && !N.cardOpen && (N.focusTimers.length || N.download)) repaint();
 }, TURN_MS);

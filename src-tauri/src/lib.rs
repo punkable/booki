@@ -36,6 +36,7 @@ mod icon_cache;
 mod keeper;
 mod launch;
 mod look;
+mod make_room;
 mod media;
 mod metrics;
 mod native_text;

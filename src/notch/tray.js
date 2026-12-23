@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 import { trayState } from "../live-state.js";
 import { N, body, pill } from "./state.js";
 import { repaint } from "./activity.js";
-import { closeCard, closeIfEmpty, paintCard } from "./card.js";
+import { AGENTS_PX, closeCard, closeIfEmpty, paintCard, showsAgents } from "./card.js";
 import { nudgePresence, paintPresence } from "./presence.js";
 import { followMorph, scheduleHitReport } from "./surface.js";
 
@@ -102,9 +102,9 @@ export function setTray(files) {
   repaint();
   if (N.cardOpen) { paintCard(); closeIfEmpty(); }
 }
-/** The window holds a second row only while there are files for it. */
+/** The window holds more rows only while there is something for them. */
 export function makeRoom() {
-  const wanted = on() && N.tray.length ? ROW_PX : 0;
+  const wanted = (on() && N.tray.length ? ROW_PX : 0) + (N.canPeek && showsAgents() ? AGENTS_PX : 0);
   if (wanted === room) return;
   room = wanted;
   invoke("notch_room", { height: wanted }).catch(() => {});

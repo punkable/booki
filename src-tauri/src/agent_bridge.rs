@@ -34,7 +34,7 @@ const CLEANUP_ARG: &str = "--agent-cleanup";
 const SESSION_TTL_SECS: i64 = 2 * 3600;
 /// Interrupting a turn or closing the terminal sends no event. After this long
 /// without one, "working" and "waiting" are no longer taken at their word.
-const WORKING_TTL_SECS: i64 = 10 * 60;
+const WORKING_TTL_SECS: i64 = 5 * 60;
 const WAITING_TTL_SECS: i64 = 30 * 60;
 /// "Done" shows this long after the stop event, then the session is idle.
 const DONE_SECS: i64 = 10;

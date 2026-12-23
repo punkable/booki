@@ -50,7 +50,7 @@ export function DockPage({ cfg, set }) {
 
     <SettingsSection icon="shield" title={t("beh.exceptions")}>
       <Toggle label={t("be.hideInFullscreen")} hint={t("be.hideInFullscreenHint")} checked={cfg.hideInFullscreen !== false} onChange={(v) => set({ hideInFullscreen: v })} />
-      {cfg.hideInFullscreen !== false && ["criticalPower", ...(cfg.notchAgents !== false ? ["urgentAgents"] : [])].map(key =>
+      {cfg.hideInFullscreen !== false && ["criticalPower"].map(key =>
         <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
           onChange={value => set({ notchLive: { ...cfg.notchLive, [key]: value } })} />)}
       <AppExceptions cfg={cfg} apps={cfg.hideForApps || []} onChange={(list) => set({ hideForApps: list })} />

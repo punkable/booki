@@ -19,27 +19,21 @@
 //! - Claude working / done: exact. A user prompt, a tool result or an
 //!   assistant message that is not finished means working; an assistant
 //!   message with `stop_reason: "end_turn"` means done.
-//! - Claude waiting for permission: HEURISTIC. Claude Code does not log the
-//!   permission prompt. While it waits, the transcript holds an assistant
-//!   `tool_use` with no matching `tool_result` and stops growing; we call it
-//!   "waiting" after `WAIT_AFTER_MS` of that silence. A tool that simply runs
-//!   long (a slow build) looks the same.
+//! - Claude waiting for permission: only from its hooks (`agent_bridge`). The
+//!   log does not say it, and a slow tool looks the same: silence used to be
+//!   read as "paused" while a build was running.
 //! - Codex: `task_started` / `task_complete` / `turn_aborted` and the
-//!   `*_approval_request` events are exact when the log carries them; without
-//!   them the same pending-call + silence heuristic applies to
-//!   `function_call` / `function_call_output` items.
+//!   `*_approval_request` events are exact when the log carries them.
 //! - Stale: no writes for `STALE_MS` while "working" = idle, without a notice
 //!   (the tool was closed or interrupted).
 //! - Quiet end: HEURISTIC fallback for transcripts whose last reply carries
 //!   no stop reason — no pending tool and `QUIET_DONE_MS` of silence after a
 //!   reply counts as done.
-//! - Claude desktop app: size only, its claude.ai IndexedDB log. Growth
-//!   while it answers means working; HEURISTIC, as other writes there
-//!   (opening a chat) also count.
-//! - Cursor, OpenCode, Gemini CLI, Windsurf, Goose, Cline and Continue: size
-//!   only. The file is never opened. Growth means working; a pause means
-//!   waiting; a longer quiet means done. Auth, account and settings files
-//!   are never named and never opened. Aider has no stable home session
+//! - Cursor, OpenCode, Gemini CLI, Windsurf, Goose, Cline, Continue, Hermes
+//!   and the Claude app: size only. The file is never opened. Several writes
+//!   in a row mean working, a short quiet means idle; nothing else can be
+//!   known from a size, so nothing else is claimed. Auth, account and
+//!   settings files are never named and never opened. Aider has no stable home session
 //!   path, so it is not watched.
 mod logs;
 mod machine;
@@ -60,16 +54,16 @@ const POLL_MS: u64 = 1500;
 const IDLE_MS: u64 = 15_000;
 /// Re-find the newest session file every this many polls.
 const DISCOVER_EVERY: u32 = 3;
-/// Pending tool call + silence for this long = waiting (heuristic).
-const WAIT_AFTER_MS: i64 = 6_000;
 /// No writes for this long while working = idle, no notice.
 const STALE_MS: i64 = 120_000;
 /// Reply without a stop reason + silence = done (heuristic fallback).
 const QUIET_DONE_MS: i64 = 30_000;
-/// Cursor: growth stopped, but not long enough to call the turn finished.
-const CURSOR_PAUSE_MS: i64 = 20_000;
-/// Cursor: no growth for this long ends the turn. The file is never read.
-const CURSOR_DONE_MS: i64 = 90_000;
+/// Size-only tools: this many writes, over at least this long and never this
+/// far apart, are an answer being written. This much quiet ends it.
+const RUN_WRITES: u32 = 4;
+const RUN_MS: i64 = 4_500;
+const RUN_GAP_MS: i64 = 8_000;
+const RUN_QUIET_MS: i64 = 15_000;
 /// How long "done" is reported before it settles to idle.
 const DONE_HOLD_MS: i64 = 10_000;
 /// Bytes of an already-existing file read to learn where it stands.
@@ -109,6 +103,7 @@ pub fn start(
             Watch::new(Provider::Goose),
             Watch::new(Provider::Cline),
             Watch::new(Provider::Continue),
+            Watch::new(Provider::Hermes),
             Watch::new(Provider::ClaudeApp),
         ];
         let mut tick: u32 = 0;
@@ -154,7 +149,10 @@ pub fn start(
             for watch in watches.iter_mut() {
                 let change = if on {
                     let heavy = watch.provider.size_only()
-                        && !matches!(watch.provider, Provider::Cursor | Provider::OpenCode);
+                        && !matches!(
+                            watch.provider,
+                            Provider::Cursor | Provider::OpenCode | Provider::Hermes
+                        );
                     // A notice may be a new session file: look for it now.
                     let due = (woke || tick % DISCOVER_EVERY == 0)
                         && (!heavy || !watch.has_file() || tick % (DISCOVER_EVERY * 4) == 0);
@@ -240,8 +238,8 @@ mod tests {
             2_000,
         );
         assert_eq!(m.state(4_000), State::Working);
-        // Unanswered tool call + silence: the permission prompt (heuristic).
-        assert_eq!(m.state(2_000 + WAIT_AFTER_MS), State::Waiting);
+        // A slow tool is work, not a pause.
+        assert_eq!(m.state(60_000), State::Working);
         feed_all(
             &mut m,
             &[
@@ -380,19 +378,47 @@ mod tests {
     }
 
     #[test]
-    fn cursor_follows_file_growth_without_reading_it() {
-        let mut m = Machine::new(Provider::Cursor);
-        m.note_growth(1_000);
-        assert_eq!(m.state(5_000), State::Working);
-        assert_eq!(m.state(1_000 + CURSOR_PAUSE_MS), State::Waiting);
-        m.finish(1_000 + CURSOR_DONE_MS);
-        assert_eq!(m.state(1_000 + CURSOR_DONE_MS), State::Done);
-        let mut o = Machine::new(Provider::OpenCode);
-        o.note_growth(1_000);
-        assert_eq!(o.state(1_000 + CURSOR_PAUSE_MS), State::Waiting);
-        let mut g = Machine::new(Provider::Gemini);
-        g.note_growth(1_000);
-        assert_eq!(g.state(1_000 + CURSOR_PAUSE_MS), State::Waiting);
+    fn a_size_only_tool_works_only_while_it_keeps_writing() {
+        let mut m = Machine::new(Provider::OpenCode);
+        // Tidying up, a sync, opening the app: a write now and then.
+        for at in [1_000, 2_500, 30_000, 60_000] {
+            m.note_growth(at);
+            assert_eq!(m.state(at + 100), State::Idle);
+        }
+        for step in 0..4 {
+            m.note_growth(100_000 + step * 1_500);
+        }
+        assert_eq!(m.state(105_000), State::Working);
+        // Never "waiting" or "done": a size cannot tell.
+        assert_eq!(m.state(104_500 + RUN_QUIET_MS), State::Idle);
+    }
+
+    #[test]
+    fn leftovers_of_a_finished_turn_and_own_commands_are_not_work() {
+        let mut m = Machine::new(Provider::Codex);
+        m.feed(
+            br#"{"type":"event_msg","payload":{"type":"task_started"}}"#,
+            0,
+        );
+        m.feed(
+            br#"{"type":"event_msg","payload":{"type":"turn_aborted"}}"#,
+            10,
+        );
+        m.feed(
+            br#"{"type":"response_item","payload":{"type":"function_call_output","call_id":"c"}}"#,
+            20,
+        );
+        assert_eq!(m.state(30), State::Idle);
+        let mut c = Machine::new(Provider::Claude);
+        c.feed(
+            br#"{"type":"user","message":{"content":"<command-name>/model</command-name>"}}"#,
+            0,
+        );
+        c.feed(
+            br#"{"type":"user","isMeta":true,"message":{"content":"note"}}"#,
+            10,
+        );
+        assert_eq!(c.state(20), State::Idle);
     }
 
     #[test]
@@ -435,7 +461,7 @@ mod tests {
         // Simulate an earlier metadata observation, with the same byte length.
         watch.modified = Some(std::time::UNIX_EPOCH);
         watch.poll_size(2000);
-        assert_eq!(watch.machine.state(2001), State::Working);
+        assert_eq!(watch.machine.last_write, 2000);
         let written = watch.machine.last_write;
         watch.poll_size(3000);
         assert_eq!(watch.machine.last_write, written);
