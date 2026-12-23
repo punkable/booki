@@ -60,6 +60,9 @@ features = [
     "ApplicationModel",
     # Battery of Bluetooth headsets, mice and keyboards (win/devices.rs).
     "Devices_Enumeration_Pnp",
+    # What AirPods announce about their battery (win/airpods.rs).
+    "Devices_Bluetooth",
+    "Devices_Bluetooth_Advertisement",
     "Devices_Radios",
     "Win32_UI_Accessibility",
     "Win32_UI_Controls",

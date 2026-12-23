@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chooseFitSize, widgetWidth, countContent } from "../src/dock/layout-model.js";
 import { toggleTimer, timerSeconds, calendarMonth, calendarWeekStart, tasksSummary } from "../src/dock/productivity.js";
 import { singleFlight } from "../src/dock/async-cache.js";
-import { rank } from "../src/dock/add-panel.js";
+import { rank } from "../src/dock/app-candidates.js";
 import { updateProgress } from "../src/update-state.js";
 
 test("timer deadlines survive hidden periods and pause/resume preserves remaining seconds", () => {

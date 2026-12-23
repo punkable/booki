@@ -25,11 +25,12 @@ import {
   LIVE_WIDGETS,
 } from "./widget-view.js";
 import { groupAppearance } from "../group-style.js";
+import { isDefaultGroupName } from "../group-name.js";
 import { actionGlyph } from "../partners.js";
 import { followDictation } from "./dictation.js";
 import { pinFallback } from "../pin-fallback.js";
 import { S } from "./state.js";
-import { iconCache, baseSize, findPinnedById, menuPinTitle, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
+import { iconCache, baseSize, findPinnedById, menuPinTitle, widgetLabel, syncIcon, resolveIcon } from "./helpers.js";
 import { pinsKey } from "../pins.js";
 import { dockEl, dockKeys } from "./dom.js";
 import { fitDock } from "./frame.js";
@@ -268,9 +269,8 @@ function groupTile(item) {
   el.style.setProperty("--size", `${baseSize()}px`);
   const look = groupAppearance(item);
   if (look.color) { el.style.setProperty("--group-color", look.color); el.style.setProperty("--group-ink", look.ink); el.classList.add("tinted"); }
-  const unnamed = isDefaultGroupName(item.name);
-  if (unnamed) el.classList.add("unnamed");
-  setTileLabel(el, unnamed ? t("m.group") : (item.name || t("group.new")));
+  if (isDefaultGroupName(item.name)) el.classList.add("unnamed");
+  setTileLabel(el, menuPinTitle(item));
 
   const grid = document.createElement("span");
   grid.className = "group-grid";
@@ -329,7 +329,7 @@ function groupTile(item) {
 
   const label = document.createElement("span");
   label.className = "label";
-  label.textContent = unnamed ? "" : (item.name || t("group.new"));
+  label.textContent = isDefaultGroupName(item.name) ? "" : item.name;
   el.appendChild(label);
 
   const rm = document.createElement("span");

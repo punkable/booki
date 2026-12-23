@@ -238,3 +238,20 @@ test('an outdated plugin offers its pinned update and keeps the dock widget', as
   assert.equal(saved.pinned[0].widget, 'collector');
   assert.deepEqual(errors, []); await page.close();
 });
+
+test("AirPods say each side and the case, and coming near is not announced", async () => {
+  const pods = (level) => ({ name: "AirPods", level, source: "airpods", kind: "headset", charging: false, settled: true, parts: [level, 70, null] });
+  const { page, errors } = await openPage(browser, port, "index.html", {
+    cfg: makeConfig({ pinned: [pin("devices")] }),
+    initScript: `const invoke=window.__TAURI__.core.invoke;window.__TAURI__.core.invoke=(cmd,args)=>cmd==="device_batteries"?Promise.resolve([]):invoke(cmd,args);`,
+  });
+  await page.waitForTimeout(400);
+  await emit(page, "booki://devices-changed", [pods(60)]);
+  await page.locator('[data-widget="devices"]').first().click();
+  const card = page.locator(".reading-card", { hasText: "AirPods" });
+  await card.waitFor();
+  assert.match(await card.innerText(), /L 60% · R 70%/);
+  assert.match(await card.innerText(), /60%/);
+  assert.equal(await page.getByText("AirPods connected").count(), 0);
+  assert.deepEqual(errors, []); await page.close();
+});

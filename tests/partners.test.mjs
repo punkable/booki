@@ -127,12 +127,3 @@ test("each plugin says what it brings; who makes it is one click further", async
   await page.locator('.plugin-card[data-setting-label="Blip"]').getByRole("button", { name: "Get it" }).waitFor();
   assert.deepEqual(errors, []); await page.close();
 });
-
-test("a shortcut another app already has is said once, with where to change it", async () => {
-  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ autoHideMode: "off", pinned: [mic] }), initScript: backend({ hotkeys_refused: `() => ["Ctrl+Alt+Space"]`, partner_status: HERE }) });
-  const notice = page.locator("#undo-toast");
-  await notice.getByText("Another app already uses Ctrl+Alt+Space").waitFor({ timeout: 12000 });
-  await notice.getByRole("button", { name: "Change" }).waitFor();
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("booki.shortcutsTold"))), ["Ctrl+Alt+Space"]);
-  assert.deepEqual(errors, []); await page.close();
-});

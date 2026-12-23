@@ -63,6 +63,16 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
         for root in &roots {
             scan_lnks(root, root, &mut map, &mut seen, 0);
         }
+        for items in map.values_mut() {
+            items.retain_mut(|item| {
+                let target = win::shortcut_target(&item.path).unwrap_or_default();
+                // The file is "Character Map"; Windows shows it in its language.
+                if let Some(name) = win::shell_name(&item.path) {
+                    item.name = name.replace(['\u{200e}', '\u{200f}'], "");
+                }
+                is_app(&item.name, &target)
+            });
+        }
         // Collapse single-item folders into the general bucket so we don't end up
         // with dozens of one-app "groups" — only real groupings get a header.
         let mut general: Vec<DirItem> = map.remove("").unwrap_or_default();
@@ -99,6 +109,29 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
     {
         Vec::new()
     }
+}
+
+/// A shortcut that opens a program, and not its manual, its website or what
+/// removes it. An empty target is one Windows keeps to itself: an app.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_app(name: &str, target: &str) -> bool {
+    const PAPERS: [&str; 10] = [
+        ".htm", ".html", ".url", ".txt", ".pdf", ".chm", ".rtf", ".md", ".hlp", ".xml",
+    ];
+    const REMOVERS: [&str; 5] = [
+        "uninstall",
+        "desinstalar",
+        "désinstaller",
+        "deinstall",
+        "remove ",
+    ];
+    let target = target.to_lowercase();
+    let program = target.rsplit(['\\', '/']).next().unwrap_or_default();
+    let name = name.to_lowercase();
+    !(PAPERS.iter().any(|end| target.ends_with(end))
+        || program == "msiexec.exe"
+        || (program.starts_with("unins") && program != "unins.exe")
+        || REMOVERS.iter().any(|word| name.starts_with(word)))
 }
 
 /// The top-level Start-menu folder a shortcut lives in (its "group"), or "" if it
@@ -154,47 +187,6 @@ pub(crate) fn scan_lnks(
         if name.is_empty() {
             continue;
         }
-        let lower = name.to_lowercase();
-        // Skip the noise that clutters the Start Menu: uninstallers, docs, help,
-        // website links, changelogs, license/EULA, "report a bug", etc. — so the
-        // suggestions are real, useful apps, not junk.
-        const JUNK: &[&str] = &[
-            "uninstall",
-            "readme",
-            "read me",
-            "help",
-            "manual",
-            "documentation",
-            "docs",
-            "license",
-            "licence",
-            "eula",
-            "changelog",
-            "release notes",
-            "what's new",
-            "whats new",
-            "website",
-            "web site",
-            "home page",
-            "homepage",
-            "visit ",
-            "report",
-            "feedback",
-            "support",
-            "faq",
-            "register",
-            "activate",
-            "modify",
-            "repair",
-            "update",
-            "updater",
-            "command prompt",
-            "powershell",
-            "terminal here",
-        ];
-        if JUNK.iter().any(|j| lower.contains(j)) {
-            continue;
-        }
         if seen.insert(p.to_string_lossy().to_lowercase()) {
             let group = group_of(root, &p);
             map.entry(group).or_default().push(DirItem {
@@ -203,6 +195,35 @@ pub(crate) fn scan_lnks(
                 is_dir: false,
                 ..Default::default()
             });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_app;
+
+    #[test]
+    fn manuals_websites_and_uninstallers_are_not_apps() {
+        for (name, target) in [
+            (
+                "Git Release Notes",
+                "C:\\Program Files\\Git\\ReleaseNotes.html",
+            ),
+            ("Tools for UWP Apps", "C:\\Kits\\UWPAppsTools.url"),
+            ("Uninstall Node.js", "C:\\Windows\\SysWOW64\\msiexec.exe"),
+            ("Quitar códec", "C:\\Codec\\unins000.exe"),
+            ("Desinstalar Algo", "C:\\Algo\\algo.exe"),
+        ] {
+            assert!(!is_app(name, target), "{name}");
+        }
+        for (name, target) in [
+            ("Support Desk", "C:\\Desk\\desk.exe"),
+            ("Google Docs", "C:\\Chrome\\chrome_proxy.exe"),
+            ("Update Watcher", "C:\\uw\\uw.exe"),
+            ("Explorador de archivos", ""),
+        ] {
+            assert!(is_app(name, target), "{name}");
         }
     }
 }

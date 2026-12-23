@@ -95,6 +95,8 @@ pub fn kind_from_name(name: &str) -> &'static str {
 /// at a time: see `device_battery`.
 pub fn device_batteries() -> Look {
     let mut look = Look::default();
+    // Listening takes seconds: it goes on while the others are asked.
+    let pods = std::thread::spawn(super::airpods::batteries);
     match query() {
         Ok(found) => look.found.extend(found),
         Err(error) => {
@@ -107,6 +109,10 @@ pub fn device_batteries() -> Look {
         None => look.silent.push("headsetcontrol"),
     }
     super::logitech::batteries(&mut look);
+    match pods.join().ok().flatten() {
+        Some(found) => look.found.extend(found),
+        None => look.silent.push("airpods"),
+    }
     look
 }
 
@@ -161,9 +167,27 @@ fn parse_headsetcontrol(text: &str) -> Vec<DeviceBattery> {
                 kind: "headset",
                 charging: status == "BATTERY_CHARGING",
                 settled: true,
+                parts: None,
             })
         })
         .collect()
+}
+
+/// Windows files the battery under a part of the device, "Freestyle Hands-Free
+/// AG": the name without that.
+fn own_name(name: &str) -> String {
+    const PARTS: [&str; 4] = [
+        " hands-free ag",
+        " hands-free",
+        " stereo",
+        " avrcp transport",
+    ];
+    let name = name.trim();
+    let lower = name.to_lowercase();
+    let part = PARTS.iter().find(|part| lower.ends_with(*part));
+    part.and_then(|part| name.get(..name.len() - part.len()))
+        .unwrap_or(name)
+        .to_string()
 }
 
 fn query() -> windows::core::Result<Vec<DeviceBattery>> {
@@ -207,9 +231,9 @@ fn query() -> windows::core::Result<Vec<DeviceBattery>> {
         }
         let name = read(NAME)
             .and_then(|v| v.cast::<IReference<HSTRING>>().ok()?.Value().ok())
-            .map(|s| s.to_string_lossy())
+            .map(|s| own_name(&s.to_string_lossy()))
             .unwrap_or_default();
-        if name.trim().is_empty() {
+        if name.is_empty() {
             continue;
         }
         let kind = read(CLASS_OF_DEVICE)
@@ -223,6 +247,7 @@ fn query() -> windows::core::Result<Vec<DeviceBattery>> {
             kind,
             charging: false,
             settled: true,
+            parts: None,
         });
     }
     Ok(out)
@@ -243,6 +268,12 @@ mod tests {
         assert_eq!(list[0].name, "SteelSeries Arctis Nova 7");
         assert_eq!(list[1].level, 30);
         assert!(parse_headsetcontrol("not json").is_empty());
+    }
+
+    #[test]
+    fn a_device_is_named_without_its_profile() {
+        assert_eq!(own_name("Mondo Freestyle Hands-Free AG"), "Mondo Freestyle");
+        assert_eq!(own_name(" Buds "), "Buds");
     }
 
     #[test]

@@ -8,6 +8,7 @@ mod agent_bridge;
 #[cfg(any(windows, test))]
 mod agent_windows;
 mod ai_usage;
+mod airpods;
 mod app_catalog;
 mod app_notices;
 mod app_shelf;

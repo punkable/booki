@@ -160,6 +160,7 @@ fn read_device(device: &HidDevice, slot: u8, known: Option<Identity>) -> Result<
         kind: identity.kind,
         charging,
         settled: true,
+        parts: None,
     });
     Ok((identity, battery))
 }

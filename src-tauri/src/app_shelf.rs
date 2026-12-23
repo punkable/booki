@@ -37,7 +37,11 @@ fn key_of(path: &str) -> String {
     if let Some(key) = known(&KEYS.lock().unwrap_or_else(|e| e.into_inner())) {
         return key;
     }
-    let key = win::app_identity(path);
+    // Two shortcuts that only start in another folder are the same app.
+    let key = match serde_json::from_str::<Vec<String>>(&win::app_identity(path)) {
+        Ok(parts) if parts.len() > 1 => serde_json::json!(parts[..2]).to_string(),
+        _ => path.to_lowercase(),
+    };
     KEYS.lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(HashMap::new)
@@ -54,9 +58,10 @@ fn file(path: &str) -> &str {
     }
 }
 
-/// Windows' consoles and small utilities. Told by what is launched, since
-/// their names are translated.
-pub(crate) fn is_tool(key: &str) -> bool {
+/// Windows' consoles, administration and small utilities, and what development
+/// kits leave in the menu. Told by what is launched and where it is kept,
+/// since their names are translated.
+pub(crate) fn is_tool(key: &str, path: &str) -> bool {
     let target = serde_json::from_str::<Vec<String>>(key)
         .ok()
         .and_then(|parts| parts.into_iter().next())
@@ -80,11 +85,18 @@ pub(crate) fn is_tool(key: &str) -> bool {
         "zunevideo",
         "windowsmediaplayer",
     ];
-    const FOLDERS: [&str; 3] = [
+    const FOLDERS: [&str; 9] = [
         "/windows powershell/",
         "/windows administrative tools/",
+        "/administrative tools/",
         "/windows tools/",
+        "/system tools/",
+        "/accessibility/",
+        "/windows kits/",
+        "/windows/system32/",
+        "/windows/syswow64/",
     ];
+    let kept = path.replace('\\', "/").to_lowercase();
     let program = file(&target);
     PROGRAMS.contains(&program)
         || program
@@ -98,7 +110,10 @@ pub(crate) fn is_tool(key: &str) -> bool {
                         .is_some_and(|rest| rest.starts_with(['_', '!']))
                 })
             })
-        || FOLDERS.iter().any(|folder| target.contains(folder))
+        || target.ends_with("/windows/regedit.exe")
+        || FOLDERS
+            .iter()
+            .any(|folder| target.contains(folder) || kept.contains(folder))
 }
 
 /// Parts of Windows, and Booki, that own windows without being apps.
@@ -134,7 +149,7 @@ fn arrange(
     let mut find = |apps: &mut Vec<ShelfApp>, name: String, path: String| {
         let key = key_of(&path);
         *at.entry(key.clone()).or_insert_with(|| {
-            let tool = is_tool(&key);
+            let tool = is_tool(&key, &path);
             apps.push(ShelfApp {
                 name,
                 path,
@@ -295,13 +310,23 @@ mod tests {
     fn utilities_are_told_by_what_they_launch_and_need_real_use() {
         let terminal =
             r#"["c:/windows/system32/windowspowershell/v1.0/powershell.exe","-NoProfile",""]"#;
-        assert!(is_tool(terminal));
-        assert!(is_tool(
+        assert!(is_tool(terminal, "C:/Menu/Consola.lnk"));
+        let same = |path: &str| is_tool(path, path);
+        assert!(same(
             "shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App"
         ));
-        assert!(is_tool("C:/Apps/unins000.exe"));
-        assert!(!is_tool("C:/Apps/editor.exe"));
-        assert!(!is_tool("C:/Apps/universe.exe"));
+        assert!(same("C:/Apps/unins000.exe"));
+        assert!(same("C:\\Windows\\System32\\services.msc"));
+        assert!(is_tool(
+            "[\"\",\"\"]",
+            "C:/Start Menu/Programs/System Tools/Run.lnk"
+        ));
+        assert!(!same("C:/Apps/editor.exe"));
+        assert!(!same("C:/Apps/universe.exe"));
+        assert!(!is_tool(
+            "[\"\",\"\"]",
+            "C:/Start Menu/Programs/File Explorer.lnk"
+        ));
         let list = |often| {
             arrange(
                 vec![pair("Shell", "cmd.exe")],

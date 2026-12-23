@@ -26,6 +26,9 @@ pub struct DeviceBattery {
     /// Later readings have agreed with this level. The first one after Booki
     /// starts can be a stray one: it is shown, but no alarm is raised for it.
     pub settled: bool,
+    /// Left, right and case, for earbuds that tell them apart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parts: Option<[Option<u8>; 3]>,
 }
 
 /// What one look brought.
@@ -97,7 +100,7 @@ impl Book {
         for device in merge(found) {
             match self.known.iter_mut().find(|k| same(&k.device, &device)) {
                 Some(known) => {
-                    let worse = known.device.source == "logitech" && device.source != "logitech";
+                    let worse = precise(known.device.source) && !precise(device.source);
                     if worse && now.duration_since(known.answered) < LOYAL {
                         known.missed = 0;
                         continue;
@@ -183,6 +186,11 @@ fn model(name: &str) -> String {
     words.join(" ")
 }
 
+/// Sources that ask the device itself, over what Windows was once told.
+fn precise(source: &str) -> bool {
+    matches!(source, "logitech" | "airpods")
+}
+
 fn same(a: &DeviceBattery, b: &DeviceBattery) -> bool {
     a.name == b.name || model(&a.name) == model(&b.name)
 }
@@ -191,7 +199,7 @@ fn same(a: &DeviceBattery, b: &DeviceBattery) -> bool {
 /// and Classic). Logitech's own protocol is the steadiest reading for a device
 /// it also shares over Bluetooth, so it wins; otherwise the lowest level does.
 fn merge(mut list: Vec<DeviceBattery>) -> Vec<DeviceBattery> {
-    list.sort_by_key(|d| (d.source != "logitech", d.level));
+    list.sort_by_key(|d| (!precise(d.source), d.level));
     let mut out: Vec<DeviceBattery> = Vec::new();
     for device in list {
         match out.iter_mut().find(|known| same(known, &device)) {
@@ -269,6 +277,7 @@ mod tests {
             kind: "other",
             charging: false,
             settled: true,
+            parts: None,
         }
     }
     /// What is listed, without `settled`.

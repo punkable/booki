@@ -171,7 +171,7 @@ function mountGroup(item, { tileEl, tools, grid, signal }) {
     grid.append(cell);
   });
   grid.tabIndex = 0;
-  grid.setAttribute("aria-label", item.name || t("group.new"));
+  grid.setAttribute("aria-label", menuPinTitle(item));
   grid.addEventListener("keydown", (e) => {
     if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
     const cell = e.target.closest("[data-child-id]");
@@ -193,7 +193,7 @@ export async function openStack(tileEl, item, { stay = false } = {}) {
   const isGroup = item.kind === "group";
   S.stackItemId = item.id;
   stackEl.innerHTML = "";
-  stackEl.setAttribute("aria-label", item.name || t("group.new"));
+  stackEl.setAttribute("aria-label", menuPinTitle(item));
   stackEl.classList.toggle("group-stack", isGroup);
   stackEl.classList.toggle("folder-stack", !isGroup);
   stackEl.dataset.id = isGroup ? item.id : "";

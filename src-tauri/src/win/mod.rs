@@ -22,6 +22,8 @@ pub struct WindowInfo {
 }
 
 #[cfg(windows)]
+mod airpods;
+#[cfg(windows)]
 pub mod capture;
 #[cfg(windows)]
 mod devices;

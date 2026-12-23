@@ -4,6 +4,7 @@ import { dock as dockApi, emitConfigChanged as emitConfigChangedRaw } from "../a
 import { isLibIcon, resolveLibIcon } from "../icon-library.js";
 import { t } from "../i18n.js";
 import { widgetDisplayName } from "../widgets-meta.js";
+import { groupTitle } from "../group-name.js";
 import { isDictate } from "../partners.js";
 import { S } from "./state.js";
 
@@ -15,10 +16,6 @@ export const isVertical = () => S.cfg.edge === "left" || S.cfg.edge === "right";
 
 /** "Grupo" / "Group" is the name Booki writes when you have not named it.
  *  Saying that name back does not tell you anything. */
-export function isDefaultGroupName(name) {
-  const n = String(name || "").trim().toLowerCase();
-  return !n || n === "grupo" || n === "group" || n === "groupe" || n === "gruppe";
-}
 export const baseSize = () => S.cfg.iconSize || 48;
 export function findPinnedById(id, items = S.cfg?.pinned || []) {
   for (const item of items) {
@@ -82,6 +79,7 @@ export function menuPinTitle(item) {
   if (item.kind === "separator") return t("m.separator");
   if (item.kind === "trash") return t("trash.name");
   if (item.kind === "widget") return widgetLabel(item.widget);
+  if (item.kind === "group") return groupTitle(item, menuPinTitle);
   if (item.kind === "action" && (!item.name || item.name === "Booki")) return t(isDictate(item) ? "hex.dictate" : "m.settings");
   return item.name || baseName(item.path || "") || t("m.pin");
 }

@@ -49,7 +49,8 @@ test("Settings keeps a free combination and explains one that is in use", async 
   await page.getByRole("navigation").getByRole("button", { name: "Apps & folders", exact: true }).click();
   await page.getByRole("button", { name: "Work", exact: true }).first().dblclick();
   const field = page.getByRole("textbox", { name: "Keyboard shortcut", exact: true });
-  if (!(await field.count())) await page.getByRole("button", { name: /Work/ }).first().click();
+  await field.waitFor();
+  assert.equal(await page.locator('.ui-breadcrumb [aria-current="page"]').innerText(), "Work", "a double click opens the group, not what is under the pointer next");
   await field.focus();
   await page.keyboard.press("Control+Alt+K");
   await page.getByText("Another app already uses Ctrl+Alt+K", { exact: false }).waitFor();
@@ -59,7 +60,6 @@ test("Settings keeps a free combination and explains one that is in use", async 
   await page.keyboard.press("Control+Alt+G");
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).pinned[1].hotkey === "Ctrl+Alt+G");
   assert.equal(await page.locator(".hotkey-problem").count(), 0);
-  await page.screenshot({ path: "/tmp/claude-0/s/755854496068/scratchpad/hk.png" });
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await waitForAsyncCondition(page, async () => !(await window.__TAURI__.core.invoke("get_config")).pinned[1].hotkey);
   assert.deepEqual(errors, []); await page.close();

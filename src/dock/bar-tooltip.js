@@ -2,7 +2,7 @@
 import { t } from "../i18n.js";
 import { captureHeld, dismissAfterCaptureCheck } from "./capture-session.js";
 import { ctxMenu, dockEl } from "./dom.js";
-import { findPinnedById, isDefaultGroupName, widgetLabel } from "./helpers.js";
+import { findPinnedById, menuPinTitle, widgetLabel } from "./helpers.js";
 import { windowsFor } from "./running-windows.js";
 import { S } from "./state.js";
 import { createDockTooltip } from "./tooltip.js";
@@ -17,8 +17,7 @@ export const dockTooltip = createDockTooltip(dockEl, {
     if (!pin) return null;
     // A Windows tooltip: the name, and a second line only when it adds
     // something the tile can't show (text it cuts off, several windows).
-    if (pin.kind === "group" && isDefaultGroupName(pin.name)) return null;
-    let name = pin.name || el.getAttribute("aria-label");
+    let name = pin.kind === "group" ? menuPinTitle(pin) : pin.name || el.getAttribute("aria-label");
     let detail = "";
     if (pin.kind === "widget") { name = pin.style?.device || widgetLabel(pin.widget); detail = clippedText(el, name); }
     else if (pin.kind === "action" || pin.kind === "trash") name = el.getAttribute("aria-label") || name;

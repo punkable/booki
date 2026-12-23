@@ -108,6 +108,8 @@ export function DockList({ rows, root = null, label, chosen, setChosen, openIds,
   };
   // As in Explorer: Ctrl adds one, Shift reaches from the last one chosen.
   const pick = (event, item) => {
+    // The second of a double click lands on the page the first one opened.
+    if (event.detail > 1 && !selecting) return;
     const last = rows.findIndex((row) => row.item.id === chosen.at(-1)), here = rows.findIndex((row) => row.item.id === item.id);
     if (event.shiftKey && last >= 0) setChosen([...new Set([...chosen, ...rows.slice(Math.min(last, here), Math.max(last, here) + 1).map((row) => row.item.id)])]);
     else if (selecting || event.ctrlKey || event.shiftKey) setChosen(chosen.includes(item.id) ? chosen.filter((id) => id !== item.id) : [...chosen, item.id]);

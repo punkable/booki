@@ -1,13 +1,14 @@
 /* What a pin is called and what it is, for lists and pages in Settings. */
 import { t } from "../i18n.js";
+import { groupTitle } from "../group-name.js";
 import { isDictate } from "../partners.js";
 import { canonicalWidget, widgetDisplayName } from "../widgets-meta.js";
 
 export function pinLabel(item) {
   if (item.kind === "action" && (!item.name || item.name === "Booki")) return t(isDictate(item) ? "hex.dictate" : "m.settings");
   if (item.kind === "widget") return item.style?.device || widgetDisplayName(canonicalWidget(item.widget) || item.widget, t);
+  if (item.kind === "group") return groupTitle(item, pinLabel);
   if (item.name) return item.name;
-  if (item.kind === "group") return t("group.new");
   if (item.kind === "trash") return t("trash.name");
   return item.kind === "separator" ? t("m.separator") : item.path?.split(/[\\/]/).pop() || t("workspace.addApp");
 }

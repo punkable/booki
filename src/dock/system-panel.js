@@ -294,7 +294,9 @@ export function buildSystemPanel(item, { close }) {
     headAction("refresh", t("plugins.refresh"), refresh);
     refresh();
   }
-  const sourceName = (source) => ({ bluetooth: "Bluetooth", headsetcontrol: "HeadsetControl", logitech: "Logitech HID++", hidpp: "Logitech HID++", xinput: "Xbox" })[source] || source || t("panelFlow.deviceReady");
+  const sourceName = (source) => ({ bluetooth: "Bluetooth", headsetcontrol: "HeadsetControl", logitech: "Logitech HID++", airpods: "Bluetooth", hidpp: "Logitech HID++", xinput: "Xbox" })[source] || source || t("panelFlow.deviceReady");
+  // Earbuds say each one apart: "L 70% · R 60% · Case 40%".
+  const partsText = (d) => (d.parts || []).map((level, index) => (level == null ? "" : `${t(["dev.left", "dev.right", "dev.case"][index])} ${level}%`)).filter(Boolean).join(" · ");
   if (item.widget === "devices") {
     const devices = section(t("w.devices"));
     headAction("bluetooth", t("dev.bluetoothSettings"), () => api.launch("ms-settings:bluetooth", []));
@@ -315,7 +317,7 @@ export function buildSystemPanel(item, { close }) {
       const pinnedDevices = new Set(allWidgetPins("devices").map((p) => p.style?.device).filter(Boolean));
       cards(devices, shown.map((d) => ({
         // One line under the name: what needs attention, else where it reads from.
-        name: d.name, sub: d.charging ? t("dev.charging") : d.level <= 20 ? t("dev.low") : sourceName(d.source), tone: batteryTone(d.level, d.charging), glyph: { headset: "headphones", mouse: "mouse", keyboard: "device-keyboard", gamepad: "gamepad" }[d.kind] || "battery",
+        name: d.name, sub: partsText(d) || (d.charging ? t("dev.charging") : d.level <= 20 ? t("dev.low") : sourceName(d.source)), tone: batteryTone(d.level, d.charging), glyph: { headset: "headphones", mouse: "mouse", keyboard: "device-keyboard", gamepad: "gamepad" }[d.kind] || "battery",
         value: `${d.level}%`, bars: [{ label: "", percent: d.level, tone: batteryTone(d.level, d.charging) }],
         // Each device can have its own card on the dock, beside this one.
         action: own || pinnedDevices.has(d.name) ? null : { glyph: "plus", label: t("dev.ownCard"), run: async () => {

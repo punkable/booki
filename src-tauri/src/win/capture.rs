@@ -63,6 +63,25 @@ impl Key {
         out
     }
 
+    pub(super) fn text(&self, name: &str) -> Option<String> {
+        let name = wide(name);
+        let mut data = [0u16; 256];
+        let mut len = std::mem::size_of_val(&data) as u32;
+        let result = unsafe {
+            RegQueryValueExW(
+                self.0,
+                PCWSTR(name.as_ptr()),
+                None,
+                None,
+                Some(data.as_mut_ptr().cast()),
+                Some(&mut len),
+            )
+        };
+        let text = String::from_utf16_lossy(&data[..(len as usize / 2).min(data.len())]);
+        let text = text.trim_end_matches('\0').trim();
+        (result == ERROR_SUCCESS && !text.is_empty()).then(|| text.to_string())
+    }
+
     fn number(&self, name: &str) -> u64 {
         let name = wide(name);
         let mut data = [0u8; 8];

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { serveDist, launchBrowser, openPage, makeConfig, waitForAsyncCondition } from "./harness.mjs";
 import { dropAt, listRows } from "../src/settings/dock-list-model.js";
 import { placePins, sortPins } from "../src/pins.js";
+import { groupTitle } from "../src/group-name.js";
 import { shelve } from "../src/dock/app-candidates.js";
 
 const app = (id, name = id) => ({ id, kind: "app", name, path: `C:/${id}.exe`, args: [] });
@@ -44,6 +45,13 @@ test("sorting respects separators and leaves widgets where they are", () => {
   assert.deepEqual(ids(sortPins(dock, "kind")), ["c", "a", "w", "s", "z", "b"]);
   const rank = { a: 0, z: 1 };
   assert.deepEqual(ids(sortPins(dock, "used", { rankOf: (item) => rank[item.id] ?? Infinity })), ["a", "w", "c", "s", "z", "b"]);
+});
+
+test("a group nobody named says what it holds", () => {
+  const of = (name, ...names) => groupTitle({ name, children: names.map((n) => ({ name: n })) });
+  assert.equal(of("Grupo", "Illustrator", "Canva", "Photoshop"), "Illustrator, Canva +1");
+  assert.equal(of("", "Claude"), "Claude");
+  assert.equal(of("Trabajo", "Claude"), "Trabajo");
 });
 
 test("the app list is split once: most used, open, the rest and Windows' tools", () => {
