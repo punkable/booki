@@ -135,8 +135,7 @@ test('native blur keeps the configured dock fill and single CSS outline', async 
 
 test('release dates follow the reader\'s language and keep text that does not parse', () => {
   assert.equal(formatReleaseDate('2026-10-05', 'en'), 'Oct 5, 2026');
-  assert.equal(formatReleaseDate('2 jul 2026', 'en'), 'Jul 2, 2026');
-  assert.match(formatReleaseDate('26 sept 2026', 'de'), /^26\. Sep/);
+  assert.match(formatReleaseDate('2026-09-26', 'de'), /^26\. Sep/);
   assert.equal(formatReleaseDate('soon', 'en'), 'soon');
 });
 

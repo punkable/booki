@@ -78,7 +78,7 @@ pub(super) fn run(handle: AppHandle) {
         } else {
             5
         };
-        if cfg_tick % cfg_every == 0 {
+        if cfg_tick.is_multiple_of(cfg_every) {
             cfg = config::snapshot();
         }
         if blackout {

@@ -22,17 +22,6 @@ test('native notifications refresh immediately and asynchronous listeners are re
   callbacks.get('media')(); assert.equal(queries, 1); assert.equal(stops, 2);
 });
 
-test('title change bursts coalesce and cannot query after surface disposal', async () => {
-  let callback, queries = 0;
-  const dock = { systemEventsSupport: async () => ({}), onSystemChange: async (kind, fn) => { if (kind === 'foreground') callback = fn; return () => {}; } };
-  const stop = observeSystem(dock, { foreground: () => queries++ }, () => {});
-  for (let i = 0; i < 30; i++) callback();
-  await new Promise((resolve) => setTimeout(resolve, 1050));
-  assert.equal(queries, 1);
-  callback(); stop(); await new Promise((resolve) => setTimeout(resolve, 1050));
-  assert.equal(queries, 1);
-});
-
 test('conflict details accept only actionable fields and retain the current snapshot', () => {
   const value = { keys: ['edge'], current: { revision: 2, edge: 'top' } };
   assert.deepEqual(parseConfigConflict('BOOKI_CONFIG_CONFLICT:' + JSON.stringify(value)), value);

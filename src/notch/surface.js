@@ -33,7 +33,7 @@ export function scheduleHitReport() {
 }
 
 /** Follow the shape while its size transition runs. */
-export function followMorph(ms = 520) { followFrames(report, ms); } // --dur-spring
+export function followMorph(ms = 520) { followFrames(report, ms); }
 export const reportNow = report;
 
 // The pill only changes shape through classes, styles and CSS transitions.

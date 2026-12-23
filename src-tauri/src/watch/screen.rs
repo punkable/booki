@@ -60,19 +60,38 @@ impl<T: Copy + PartialEq> Settled<T> {
     }
 }
 
-/// The last settled readings. Events only carry changes; a window that loads
-/// (or reloads) after one asks for this instead of guessing.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+/// All that decides, outside of Booki, whether the dock should be there. It
+/// goes out whole (`booki://scene`) whenever something in it settles: told in
+/// pieces, the dock acted on the first one and took it back with the second.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub(crate) struct Scene {
+    /// The desktop itself is in front, on the dock's monitor.
     pub desktop: bool,
+    /// A window is over the dock's place.
     pub occluded: bool,
     pub fullscreen: bool,
+    /// An app the person wants the dock away from is in front.
+    pub away: bool,
+}
+
+/// Whether one of `apps` is in front. While Windows changes windows there is
+/// none for an instant: that is not leaving the app.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn away_from(apps: &[String], front: impl FnOnce() -> String, was: bool) -> bool {
+    if apps.is_empty() {
+        return false;
+    }
+    match front() {
+        front if front.is_empty() => was,
+        front => apps.contains(&front),
+    }
 }
 
 pub(crate) static SCENE: Mutex<Scene> = Mutex::new(Scene {
     desktop: false,
     occluded: false,
     fullscreen: false,
+    away: false,
 });
 
 #[tauri::command]
@@ -94,6 +113,15 @@ mod tests {
             serde_json::to_value(Screen::Maximized).unwrap(),
             "maximized"
         );
+    }
+
+    #[test]
+    fn the_dock_stays_away_from_the_apps_of_the_list() {
+        let apps = ["game.exe".to_string()];
+        assert!(away_from(&apps, || "game.exe".into(), false));
+        assert!(!away_from(&apps, || "mail.exe".into(), true));
+        assert!(away_from(&apps, String::new, true), "between two windows");
+        assert!(!away_from(&[], || unreachable!(), true), "nobody is asked");
     }
 
     #[test]

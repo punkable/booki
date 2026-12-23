@@ -428,7 +428,6 @@ pub fn run() {
             };
             updater.build()
         })
-        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             capture_session_active,
@@ -437,7 +436,6 @@ pub fn run() {
             ai_usage,
             agent_activity,
             foreground_place,
-            foreground_exe,
             connectivity::wifi_status,
             connectivity::wifi_networks,
             connectivity::bluetooth_state,

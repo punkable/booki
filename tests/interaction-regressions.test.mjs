@@ -84,7 +84,7 @@ test('click mode keeps the notch compact on hover and reveals only on activation
 
 test('click activation rejects stale hover and hot-edge signals while hover mode still reveals', async () => {
   const { page, errors } = await openPage(browser, port, 'index.html', { cfg: makeConfig({ autoHideMode: 'smart', notchTrigger: 'click', pinned: group.children, autoHideDelay: 2500 }) });
-  await signal(page, 'booki://occlusion', true);
+  await signal(page, 'booki://scene', { occluded: true });
   await waitForAsyncCondition(page, () => document.body.classList.contains('tucked'));
   await signal(page, 'booki://soft-reveal', null);
   await signal(page, 'booki://hot-edge', null);
@@ -126,8 +126,8 @@ test('capture UI preserves the group and hover scene, then ordinary blur closes 
   await page.locator('[data-id=g]').click();
   await signal(page, 'booki://capture-session', true);
   await page.evaluate(() => { document.hasFocus=()=>false; window.dispatchEvent(new Event('blur')); });
-  await signal(page, 'booki://occlusion', true);
-  await signal(page, 'booki://fullscreen', true);
+  await signal(page, 'booki://scene', { occluded: true });
+  await signal(page, 'booki://scene', { fullscreen: true });
   await page.waitForTimeout(500);
   assert.equal(await page.locator('#stack.open').count(), 1);
   assert.equal(await page.locator('body.tucked').count(), 0);

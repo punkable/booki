@@ -301,6 +301,7 @@ export default {
   "blip.opening": "Blip wird geöffnet…",
   "blip.send": "Mit Blip senden",
   "cl.ok": "Verstanden",
+  "cl.older": "Ältere Versionen",
   "cl.title": "Neuigkeiten in Booki",
   "claude.exactStatesHint": "Über seine Hooks weiß Booki sofort, ob es arbeitet, auf deine Erlaubnis wartet oder fertig ist. Nur die Ereignisart wird gespeichert, nie deine Nachrichten.",
   "claude.notSeen": "Claude Code hat Booki noch nicht aufgerufen. Nur die Terminal-Version (claude in PowerShell oder CMD) übergibt deinen Plan-Prozentsatz; die Claude-Desktop-App und die VS-Code-Erweiterung haben keine Statuszeile, daher sieht Booki dein Kontingent dort nicht. Nutzt du das Terminal, starte claude neu und sende eine Nachricht.",

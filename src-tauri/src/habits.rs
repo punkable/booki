@@ -103,7 +103,7 @@ impl Habits {
         for (i, a) in loose.iter().enumerate() {
             for b in &loose[i + 1..] {
                 let count = days(a, b);
-                if count >= TOGETHER_DAYS && best.as_ref().map_or(true, |(most, _)| count > *most) {
+                if count >= TOGETHER_DAYS && best.as_ref().is_none_or(|(most, _)| count > *most) {
                     best = Some((count, vec![a.clone(), b.clone()]));
                 }
             }

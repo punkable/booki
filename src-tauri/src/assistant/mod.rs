@@ -159,7 +159,6 @@ pub(crate) async fn assistant_ask(question: Question) -> Result<Answer, String> 
             .filter(|c| c.is_ascii_alphanumeric())
             .take(40)
             .collect();
-        let mut wrong = "answer".to_string();
         // A model may trip once over the format.
         for _ in 0..2 {
             let text = go::chat(
@@ -168,21 +167,18 @@ pub(crate) async fn assistant_ask(question: Question) -> Result<Answer, String> 
                 &session,
                 &messages,
             )?;
-            match plan::read(&text) {
-                Some(reply) => {
-                    let pinned = board.build(&reply);
-                    let same =
-                        serde_json::to_value(&pinned).ok() == serde_json::to_value(&pins).ok();
-                    return Ok(Answer {
-                        say: reply.say(),
-                        pinned: (!same).then_some(pinned),
-                        settings: reply.settings(&settings),
-                    });
-                }
-                None => wrong = "answer".into(),
-            }
+            let Some(reply) = plan::read(&text) else {
+                continue;
+            };
+            let pinned = board.build(&reply);
+            let same = serde_json::to_value(&pinned).ok() == serde_json::to_value(&pins).ok();
+            return Ok(Answer {
+                say: reply.say(),
+                pinned: (!same).then_some(pinned),
+                settings: reply.settings(&settings),
+            });
         }
-        Err(wrong)
+        Err("answer".into())
     })
     .await?
 }

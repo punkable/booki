@@ -15,8 +15,8 @@ import { focusTuckWanted, onFocusDndChange } from "./focus-dnd.js";
 // Modes: "off" (always visible) · "smart" (hide when a window covers the dock,
 // driven by the backend occlusion watcher) · "edge" (hide, reveal on hover).
 
-let desktopActive = false;
-let occluded = false; // last occlusion signal from the backend (smart mode)
+/** What Rust sees around the dock, always whole (watch/screen.rs). */
+let scene = { desktop: false, occluded: false, fullscreen: false, away: false };
 let blackoutTimer = null;
 let occRevealTimer = null; // debounce for the smart-mode auto-reveal
 let hiddenBeforeFullscreen = false;
@@ -53,7 +53,7 @@ function onBattery(battery) {
 }
 batteryState.subscribe(onBattery);
 
-export function onFullscreenSignal(value) {
+function onFullscreen(value) {
   if (value && S.cfg.captureVisible && S.captureActive) return;
   if (!!value === !!S.fullscreen) return;
   clearFsTimers();
@@ -83,7 +83,7 @@ export function onFullscreenSignal(value) {
       if (S.fullscreen) return;
       // Restore the pre-FS visibility for every hide mode, not only smart+click.
       // setupAutoHide() starts edge visible — that would pop a tucked dock open.
-      if (wasTucked && !(hideMode() === "smart" && desktopActive && !S.manualHide)) {
+      if (wasTucked && !(hideMode() === "smart" && scene.desktop && !S.manualHide)) {
         S.hiddenState = true;
         stopPolls();
         document.body.classList.add("tucked");
@@ -176,13 +176,13 @@ function visibilityState() {
     trigger: S.cfg.notchTrigger || "click",
     fullscreen: S.fullscreen,
     previewing: S.previewing,
-    occluded,
-    desktop: desktopActive,
+    occluded: scene.occluded,
+    desktop: scene.desktop,
     manualHide: S.manualHide,
     summoned: S.pinnedReveal,
     draggingFile: S.draggingFile,
     pointerInside: S.pointerInside,
-    focusTuck: focusTuckWanted() || appTuck,
+    focusTuck: focusTuckWanted() || scene.away,
     capturing: !!S.cfg.captureVisible && S.captureActive,
   };
 }
@@ -222,7 +222,7 @@ export function setupAutoHide() {
   // config reload while working doesn't flash the dock open. edge now starts
   // VISIBLE and then visibly tucks after the grace delay (unless you move onto
   // it) — starting already-hidden read as "the dock never comes out".
-  S.hiddenState = hideMode() === "smart" && occluded;
+  S.hiddenState = hideMode() === "smart" && scene.occluded;
   document.body.classList.toggle("tucked", S.hiddenState);
   applyFrame();
   // Sync the two windows to the starting state (these don't emit, so this won't
@@ -251,29 +251,31 @@ export function reveal() {
 // Grace period after leaving the dock; the callback re-checks EVERYTHING so a
 // pointer that came back (or an opened menu) simply cancels the hide.
 export function scheduleHide() {
-  if (hideMode() === "off" && !focusTuckWanted() && !appTuck) return;
+  if (hideMode() === "off" && !focusTuckWanted() && !scene.away) return;
   clearTimeout(S.hideTimer);
   S.hideTimer = setTimeout(tryTuck, S.cfg.autoHideDelay ?? 650);
 }
 
-// Smart-hide: the backend tells us when a window covers the dock's home area.
-// We hide to the notch when covered and reappear when the desktop is clear —
-// measured against a stable rect in Rust, so it can no longer flap.
-export function onDesktopSignal(value) {
-  desktopActive = value;
-  if (value) occluded = false;
+/** Something around the dock changed. Everything is taken in first and acted
+ *  on once, so no step decides from what was true a moment ago. */
+export function applyScene(next) {
+  const was = scene;
+  scene = { ...scene, ...next };
+  // Nothing is over the dock when the desktop itself is in front.
+  if (scene.desktop) scene.occluded = false;
+  if (scene.fullscreen !== was.fullscreen) onFullscreen(scene.fullscreen);
+  if (scene.away !== was.away) tuckChanged(scene.away);
   // Win+D can hide a native window without changing our JS visibility.
-  if (value && !S.hiddenState && decideVisible(visibilityState()) === true) {
-    dockApi.revealDock().catch(() => {});
-  }
-  onOcclusionSignal(occluded);
+  if (scene.desktop && !was.desktop && !S.hiddenState && decideVisible(visibilityState()) === true) dockApi.revealDock().catch(() => {});
+  if (scene.desktop !== was.desktop || scene.occluded !== was.occluded) followOcclusion();
 }
 
-export function onOcclusionSignal(value) {
-  occluded = value;
+// Smart-hide: hide to the notch when a window covers the dock's home area and
+// reappear when the desktop is clear — measured against a stable rect in Rust.
+function followOcclusion() {
   // Going back to work in an app releases a manual swipe-hide: next time the
   // desktop is clear, normal smart behavior resumes.
-  if (value) S.manualHide = false;
+  if (scene.occluded) S.manualHide = false;
   // These own visibility while they last; occlusion doesn't get a vote.
   if (S.previewing || S.fullscreen || S.draggingFile) return;
   if (hideMode() !== "smart") return;
@@ -343,29 +345,17 @@ export function softOpen() {
   if (wantsHideNow() && !S.pointerInside) scheduleHide();
 }
 
-// A focus block with "keep the dock tucked away" starts or ends.
+// Something that keeps the dock away starts or ends: a focus block that asks
+// for it, or an app of the person's list in front, whatever the mode
+// (Settings > Dock > Exceptions).
+function tuckChanged(tuck) {
+  if (tuck) { S.pinnedReveal = false; if (!S.hiddenState) scheduleHide(); }
+  else if (S.hiddenState && decideVisible(visibilityState()) === true) setHidden(false);
+}
 let lastFocusTuck = false;
 onFocusDndChange(() => {
   const tuck = focusTuckWanted();
   if (tuck === lastFocusTuck) return;
   lastFocusTuck = tuck;
-  if (tuck) { S.pinnedReveal = false; if (!S.hiddenState) scheduleHide(); }
-  else if (S.hiddenState && decideVisible(visibilityState()) === true) setHidden(false);
+  tuckChanged(tuck);
 });
-
-// Apps the person listed keep the dock tucked away while they are in front,
-// whatever the mode (Settings > Dock > Behaviour > Exceptions).
-let appTuck = false;
-export async function onForegroundApp() {
-  const list = S.cfg.hideForApps || [];
-  let next = false;
-  if (list.length) {
-    const exe = await dockApi.foregroundExe().catch(() => "");
-    next = !!exe && list.includes(exe);
-  }
-  if (next === appTuck) return;
-  appTuck = next;
-  if (next) { S.pinnedReveal = false; if (!S.hiddenState) scheduleHide(); }
-  else if (S.hiddenState && decideVisible(visibilityState()) === true) setHidden(false);
-}
-dockApi.onSystemChange("foreground", () => { if ((S.cfg?.hideForApps || []).length || appTuck) onForegroundApp(); }).catch(() => {});

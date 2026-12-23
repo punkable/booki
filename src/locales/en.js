@@ -301,6 +301,7 @@ export default {
   "blip.opening": "Opening Blip…",
   "blip.send": "Send with Blip",
   "cl.ok": "Got it",
+  "cl.older": "Older versions",
   "cl.title": "What's new in Booki",
   "claude.exactStatesHint": "Through its hooks Booki knows at once whether it is working, waiting for your permission or done. Only the event kind is kept, never your messages.",
   "claude.notSeen": "Claude Code has not called Booki yet. Only the terminal version (claude in PowerShell or CMD) passes your plan %; the Claude desktop app and the VS Code extension have no status line, so with them Booki can't see your quota. If you use the terminal, restart claude and send a message.",

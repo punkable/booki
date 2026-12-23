@@ -35,9 +35,6 @@ fn announced(app: &AppHandle, kind: &str) {
     if matches!(kind, "ready" | "resume") {
         on_screen::devices_moved();
     }
-    if kind == "resume" {
-        let _ = app.emit("booki://foreground-changed", ());
-    }
     // Read once here and sent with the event, instead of every window asking
     // Windows the same thing.
     if let Some(reading) = readings::for_signal(kind) {

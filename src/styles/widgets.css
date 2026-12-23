@@ -564,10 +564,6 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .app-volume-row input[type="range"]:hover::-webkit-slider-thumb { border-width: 3px; }
 .app-volume-row input[type="range"]:active::-webkit-slider-thumb { border-width: 5px; }
 .app-volume-row .plugin-action-error { grid-column: 1 / -1; }
-.plugin-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.plugin-panel-actions input[type="url"] { width: 100%; padding: 8px; border-radius: var(--r-control); border: 1px solid var(--stroke-strong); background: var(--layer); color: var(--ink); }
-.plugin-panel-actions small { width: 100%; color: var(--ink-2); }
-.plugin-warning { padding: 8px 10px; border-radius: var(--r-card); border: 1px solid color-mix(in srgb, #f7c948 45%, transparent); background: color-mix(in srgb, #f7c948 12%, transparent); color: var(--ink) !important; font-size: 0.75rem; line-height: 1.4; }
 .plugin-action-error { color: var(--danger-text); }
 /* Plugin blurbs under a widget's readings are secondary: body-small, muted. */
 .system-widget-panel .productivity-section > p { margin: 4px 0 10px; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); }
@@ -580,9 +576,6 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .terms-check { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 0.75rem; color: var(--ink-2); cursor: pointer; }
 .terms-check .link { padding: 0; border: 0; background: none; color: var(--accent-mark); font: inherit; cursor: pointer; }
 .rgb-profiles { display: flex; flex-wrap: wrap; gap: 8px; }
-.reading-card:has(> .plugin-panel-actions) { grid-template-columns: 1fr auto; align-items: center; }
-.reading-card > .plugin-panel-actions { grid-column: 2; grid-row: 1; }
-.system-widget-panel .productivity-section > .plugin-panel-actions + .reading-cards { margin-top: 8px; }
 .system-widget-panel .productivity-button.primary { background: var(--accent); color: var(--accent-contrast, #fff); }
 
 /* ── Wide gauge (2×1, 3×1): the ring on the left, its name beside it ─────── */
@@ -685,7 +678,6 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .productivity-clock { text-align: center; padding: 12px; }
 .productivity-clock time { font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .productivity-clock p { margin: 5px 0; }
-.widget-provider-details > summary { padding: 10px 0; cursor: pointer; }
 .weather-location-settings > summary { display: flex; align-items: center; gap: 8px; min-height: 32px; margin: 6px 0; padding: 0 10px; list-style: none; font-size: 13px; color: var(--ink-2); border-radius: var(--r-control); cursor: pointer; transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
 .weather-location-settings > summary::-webkit-details-marker { display: none; }
 .weather-location-settings > summary:hover { color: var(--ink); background: var(--hover); }
@@ -701,7 +693,6 @@ body:is(.edge-left, .edge-right) .dock .tile.widget:has(.w-ring):is([data-span="
 .widget-panel-icon svg { width: 16px; height: 16px; }
 .system-widget-sections { min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-top: 12px; }
 .system-widget-panel .stack-close { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; }
-.system-widget-panel .plugin-panel-actions { gap: 7px; padding-top: 8px; }
 .reading-card-top { flex-wrap: wrap; }
 .reading-card-names { flex-basis: 100px; }
 .reading-card-note { white-space: normal; overflow-wrap: anywhere; }

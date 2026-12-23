@@ -82,10 +82,10 @@ test("agents never interrupt a full screen", async () => {
       window.__TAURI__.core.invoke = (cmd,args) => { window.calls.push(cmd); return old(cmd,args); };
     }`
   });
-  await page.waitForFunction(() => window.__listeners["booki://fullscreen"]?.length, undefined, {timeout:5000});
+  await page.waitForFunction(() => window.__listeners["booki://scene"]?.length, undefined, {timeout:5000});
   const result = await page.evaluate(() => {
     const send = (key,payload) => window.__listeners["booki://" + key].forEach(fn => fn({payload}));
-    send("fullscreen", true);
+    send("scene", { fullscreen: true });
     send("agent-activity", {provider:"codex",state:"done"});
     const quiet = window.calls.includes("hide_all") && !window.calls.includes("notch_toast");
     send("agent-activity", {provider:"codex",state:"waiting"});
@@ -115,9 +115,9 @@ test("critical power uses a dedicated reading and ignores charging or stale resu
       };
     }`
   });
-  await page.waitForFunction(() => window.__listeners["booki://fullscreen"]?.length, undefined, {timeout:5000});
+  await page.waitForFunction(() => window.__listeners["booki://scene"]?.length, undefined, {timeout:5000});
   const counts = await page.evaluate(async () => {
-    const send = payload => window.__listeners["booki://fullscreen"].forEach(fn => fn({payload}));
+    const send = fullscreen => window.__listeners["booki://scene"].forEach(fn => fn({ payload: { fullscreen } }));
     const results = [];
     // The dock reads the level once as it starts.
     window.readings.shift()([50, false]);

@@ -213,10 +213,11 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
                 // Windows does not announce Do not disturb. The others are
                 // recovery reads; a desktop PC has no battery to look at.
                 wanted.push(Reading::Dnd);
-                if ticks % 3 == 0 {
+                if ticks.is_multiple_of(3) {
                     wanted.push(Reading::Volume);
                 }
-                if ticks % 6 == 0 && matches!(battery.last, Some((level, _)) if level >= 0) {
+                if ticks.is_multiple_of(6) && matches!(battery.last, Some((level, _)) if level >= 0)
+                {
                     wanted.push(Reading::Battery);
                 }
             }

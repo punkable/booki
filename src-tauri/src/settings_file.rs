@@ -20,6 +20,12 @@ pub(crate) async fn save_config(
     base: Option<serde_json::Value>,
     expected_revision: Option<u64>,
 ) -> Result<Config, String> {
+    // What the dock holds or may suggest is changing.
+    let rethink = patch.as_ref().is_some_and(|patch| {
+        ["pinned", "suggestNext", "usageRecommendationsEnabled"]
+            .iter()
+            .any(|key| patch.get(key).is_some())
+    });
     let (before, config) = util::blocking(move || {
         let before = config::load();
         let after = if let Some(patch) = patch {
@@ -32,6 +38,9 @@ pub(crate) async fn save_config(
         after.map(|after| (before, after))
     })
     .await??;
+    if rethink {
+        crate::foresight::front(None);
+    }
     // Settings saves on every toggle and slider step. Touch the windows and the
     // clipboard file only when a setting they depend on changed: each of these
     // runs on the UI thread or rewrites a file, and doing all of them on every

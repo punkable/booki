@@ -23,7 +23,7 @@ test("the bar follows what it shows and stops while tucked away", async () => {
   assert.match(await page.locator('.tile[data-id="wifi"]').textContent(), /Casa/);
   assert.equal(await page.locator('.tile[data-id="bluetooth"]').evaluate((el) => el.classList.contains("off")), false);
   // A fullscreen app hides the dock; nobody sees them now.
-  await send(page, "booki://fullscreen", true);
+  await send(page, "booki://scene", { fullscreen: true });
   await waitForAsyncCondition(page, () => window.__calls.filter(([cmd]) => cmd === "follow_readings").at(-1)[1].kinds.length === 0);
   assert.deepEqual(errors, []); await page.close();
 });

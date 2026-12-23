@@ -611,8 +611,6 @@ export const dock = {
   openSettings: () => invoke("open_settings"),
   quit: () => invoke("quit"),
   listWindows: () => invoke("list_windows"),
-  /** Lowercased program file name of the foreground window ("code.exe"). */
-  foregroundExe: () => invoke("foreground_exe"),
   /** { adapter, connected, ssid, signal } from `netsh wlan`. */
   /** Nearby networks, strongest first: [{ ssid, signal }]. */
   wifiNetworks: () => invoke("wifi_networks"),
@@ -745,16 +743,11 @@ export async function onHotEdge(cb) {
   return T.event.listen("booki://hot-edge", () => cb());
 }
 
-/** Only the actual Windows desktop, including Win+D, emits this signal. */
-export async function onDesktop(cb) {
+/** What is on the screen around the dock, whole, whenever it changes:
+ *  `{ desktop, occluded, fullscreen, away }` (watch/screen.rs). */
+export async function onScene(cb) {
   if (!(T && T.event && T.event.listen)) return () => {};
-  return T.event.listen("booki://desktop", (e) => cb(!!e.payload));
-}
-
-/** Listen for the smart-hide occlusion signal from the backend. */
-export async function onOcclusion(cb) {
-  if (!(T && T.event && T.event.listen)) return () => {};
-  return T.event.listen("booki://occlusion", (e) => cb(!!e.payload));
+  return T.event.listen("booki://scene", (e) => cb(e.payload || {}));
 }
 
 /** The notch hands its files to the dock, which sends them with Blip. */
@@ -817,12 +810,6 @@ export async function onLauncher(cb) {
 export async function onToggleDock(cb) {
   if (!(T && T.event && T.event.listen)) return () => {};
   return T.event.listen("booki://toggle-dock", () => cb());
-}
-
-/** Listen for fullscreen on/off (a game/movie/presentation is running). */
-export async function onFullscreen(cb) {
-  if (!(T && T.event && T.event.listen)) return () => {};
-  return T.event.listen("booki://fullscreen", (e) => cb(!!e.payload));
 }
 
 /** What the foreground app takes of the notch's monitor: "free", "maximized" or "fullscreen". */

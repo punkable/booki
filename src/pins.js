@@ -190,6 +190,7 @@ export function canonicalPins(pinned) {
     ...(pin.hotkey ? { hotkey: pin.hotkey } : {}),
     children: canonicalPins(pin.children),
     recents: pin.recents ?? [],
+    ...(pin.keep ? { keep: true } : {}),
   }));
 }
 

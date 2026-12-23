@@ -71,7 +71,7 @@ fn note(
         // The nearest of that model is the one here.
         let nearer = all
             .get(&said.model)
-            .map_or(true, |(before, _)| strength >= *before);
+            .is_none_or(|(before, _)| strength >= *before);
         if nearer {
             all.insert(said.model, (strength, said));
         }

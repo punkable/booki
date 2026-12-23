@@ -301,6 +301,7 @@ export default {
   "blip.opening": "Abrindo o Blip…",
   "blip.send": "Enviar com Blip",
   "cl.ok": "Entendi",
+  "cl.older": "Versões mais antigas",
   "cl.title": "Novidades do Booki",
   "claude.exactStatesHint": "Pelos seus hooks, o Booki sabe na hora se está a trabalhar, à espera da sua permissão ou terminou. Só o tipo de evento é guardado, nunca as suas mensagens.",
   "claude.notSeen": "O Claude Code ainda não chamou o Booki. Só a versão de terminal (claude no PowerShell ou CMD) passa a % do seu plano; o app de desktop do Claude e a extensão do VS Code não têm barra de status, então com eles o Booki não vê sua cota. Se usa o terminal, reabra o claude e envie uma mensagem.",

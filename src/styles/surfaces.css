@@ -20,9 +20,6 @@ body {
   --panel-blur: 0px;
   --panel-sat: 100%;
   --panel-fill: var(--surf-fill);
-  --panel-radius: 8px;
-  --lit-x: 0; --lit-y: 1px;
-  --shade-x: 0; --shade-y: -1px;
 }
 /* Translucent styles: Windows blurs what is behind (material.js); the page
    adds the tint, and a CSS blur only as a fallback before that lands. */

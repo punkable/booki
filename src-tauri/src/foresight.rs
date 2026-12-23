@@ -102,9 +102,7 @@ impl Memory {
         let open = |program: &str| !skip.contains(program) && !self.never.contains(program);
         let mut best: Option<(f64, String, Why)> = None;
         let mut offer = |share: f64, days: usize, program: &str, why: Why| {
-            if days >= DAYS
-                && share >= SURE
-                && best.as_ref().map_or(true, |(most, ..)| share > *most)
+            if days >= DAYS && share >= SURE && best.as_ref().is_none_or(|(most, ..)| share > *most)
             {
                 best = Some((share, program.to_string(), why));
             }
@@ -199,7 +197,8 @@ fn keep() {
     }
 }
 
-/// A window came to the front, or None to think again without one.
+/// A window came to the front, or None to think again without one: the dock
+/// or what may be suggested has changed.
 pub(crate) fn front(hwnd: Option<isize>) {
     if let Some(sender) = &*FRONT.lock().unwrap_or_else(|e| e.into_inner()) {
         let _ = sender.send(hwnd);
@@ -238,26 +237,46 @@ fn catalog() -> Apps {
     apps
 }
 
-fn suggest(front: Option<&str>, windows: &[win::WindowInfo]) -> Option<Suggestion> {
+/// Path → program. Reading a shortcut opens its file, so once is enough.
+type Programs = HashMap<String, String>;
+
+fn program(known: &mut Programs, path: &str) -> String {
+    if let Some(program) = known.get(path) {
+        return program.clone();
+    }
+    let program = pin_care::program(path);
+    known.insert(path.to_string(), program.clone());
+    program
+}
+
+fn suggest(
+    front: Option<&str>,
+    windows: &[win::WindowInfo],
+    known: &mut Programs,
+) -> Option<Suggestion> {
     let cfg = config::snapshot();
     if !cfg.usage_recommendations_enabled || !cfg.suggest_next {
         return None;
     }
+    let now = clock::local_now();
+    let next = |skip: &BTreeSet<String>| {
+        memory(|memory| memory.next(front, skip, now.day_number(), now.minute / 60))
+    };
+    // Most of the time there is no habit for this moment: nothing to look up.
+    next(&BTreeSet::new())?;
     let mut skip: BTreeSet<String> = windows
         .iter()
         .filter(|window| !window.exe.is_empty())
-        .map(|window| pin_care::program(&window.exe))
+        .map(|window| program(known, &window.exe))
         .collect();
     // On the bar it is in sight already; inside a group it is not.
     skip.extend(
         cfg.pinned
             .iter()
             .filter(|pin| pin.kind == "app" && !pin.path.is_empty())
-            .map(|pin| pin_care::program(&pin.path)),
+            .map(|pin| program(known, &pin.path)),
     );
-    let now = clock::local_now();
-    let (program, why) =
-        memory(|memory| memory.next(front, &skip, now.day_number(), now.minute / 60))?;
+    let (program, why) = next(&skip)?;
     let apps = catalog();
     let (name, path) = apps.get(&program)?.clone();
     let after = match why {
@@ -278,6 +297,7 @@ pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let mut last: Option<(String, Instant)> = None;
+        let mut known = Programs::new();
         loop {
             // Once an hour even if nothing moves: the hour itself is a reason.
             let until = Duration::from_secs(60 * u64::from(61 - clock::local_now().minute % 60));
@@ -300,7 +320,7 @@ pub(crate) fn start(app: &AppHandle) {
                 .iter()
                 .find(|window| Some(window.hwnd) == hwnd && !window.exe.is_empty())
             {
-                let program = pin_care::program(&window.exe);
+                let program = program(&mut known, &window.exe);
                 if last.as_ref().map(|(before, _)| before) != Some(&program)
                     && !app_shelf::is_tool(&window.exe, &window.exe)
                 {
@@ -316,7 +336,15 @@ pub(crate) fn start(app: &AppHandle) {
                     last = Some((program, Instant::now()));
                 }
             }
-            let next = suggest(last.as_ref().map(|(front, _)| front.as_str()), &windows);
+            let next = suggest(
+                last.as_ref().map(|(front, _)| front.as_str()),
+                &windows,
+                &mut known,
+            );
+            // An update can point a shortcut somewhere else.
+            if known.len() > 512 {
+                known.clear();
+            }
             let changed = {
                 let mut now = NOW.lock().unwrap_or_else(|e| e.into_inner());
                 let changed = *now != next;

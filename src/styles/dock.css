@@ -123,27 +123,6 @@ body:not(.surface-glass) .dock {
 }
 .dock > * { position: relative; z-index: 1; }
 
-/* Light catches the edge facing the desktop interior. */
-body.edge-bottom .dock {
-  --sh-x: 0; --sh-y: 6px;
-  --lit-x: 0; --lit-y: 1px;
-  --shade-x: 0; --shade-y: -1px;
-}
-body.edge-top .dock {
-  --sh-x: 0; --sh-y: -6px;
-  --lit-x: 0; --lit-y: -1px;
-  --shade-x: 0; --shade-y: 1px;
-}
-body.edge-left .dock {
-  --sh-x: -6px; --sh-y: 0;
-  --lit-x: 1px; --lit-y: 0;
-  --shade-x: -1px; --shade-y: 0;
-}
-body.edge-right .dock {
-  --sh-x: 6px; --sh-y: 0;
-  --lit-x: -1px; --lit-y: 0;
-  --shade-x: 1px; --shade-y: 0;
-}
 body.edge-bottom .dock, body.edge-top .dock { flex-direction: row; align-items: center; }
 /* Vertical: center every child (app icons AND widget cards) so the side bar
    reads as one tidy column. Thin cross-axis padding keeps its WIDTH close to

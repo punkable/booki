@@ -50,6 +50,15 @@ impl Flat {
     }
 }
 
+/// The same pins, whatever is written out or left as its default.
+pub(crate) fn same(a: &Value, b: &Value) -> bool {
+    let read = |value: &Value| {
+        let pins: Vec<PinnedApp> = serde_json::from_value(value.clone()).ok()?;
+        serde_json::to_value(pins).ok()
+    };
+    matches!((read(a), read(b)), (Some(a), Some(b)) if a == b)
+}
+
 /// None when both changed the same thing differently.
 fn either<T: PartialEq + Clone>(base: &T, theirs: &T, mine: &T) -> Option<T> {
     if theirs == mine || mine == base {

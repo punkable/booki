@@ -45,7 +45,7 @@ fn stand(rows: &[Vec<Option<i64>>], now: i64) -> Turn {
                 } else {
                     Turn::Idle
                 };
-                if now - ended < NEWS_MS && latest.map_or(true, |(at, _)| ended > at) {
+                if now - ended < NEWS_MS && latest.is_none_or(|(at, _)| ended > at) {
                     latest = Some((ended, turn));
                 }
             }

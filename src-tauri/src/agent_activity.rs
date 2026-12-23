@@ -124,7 +124,7 @@ pub fn start(
         loop {
             let now = now_ms();
             let on = enabled();
-            if on && tick % DISCOVER_EVERY == 0 {
+            if on && tick.is_multiple_of(DISCOVER_EVERY) {
                 if let Some(w) = watcher.as_mut() {
                     use notify::Watcher;
                     // Booki's own hook records: a write there wakes the loop too.
@@ -155,8 +155,8 @@ pub fn start(
                             Provider::Cursor | Provider::OpenCode | Provider::Hermes
                         );
                     // A notice may be a new session file: look for it now.
-                    let due = (woke || tick % DISCOVER_EVERY == 0)
-                        && (!heavy || !watch.has_file() || tick % (DISCOVER_EVERY * 4) == 0);
+                    let due = (woke || tick.is_multiple_of(DISCOVER_EVERY))
+                        && (!heavy || !watch.has_file() || tick.is_multiple_of(DISCOVER_EVERY * 4));
                     if due {
                         watch.discover(now);
                     }

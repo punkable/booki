@@ -129,14 +129,14 @@ pub fn apply_hooks(agent: Agent, settings: &mut Map<String, Value>, on: bool, ou
             groups.retain(|g| {
                 g.get("hooks")
                     .and_then(Value::as_array)
-                    .map_or(true, |inner| !inner.is_empty())
+                    .is_none_or(|inner| !inner.is_empty())
             });
         }
         if on {
             groups.push(agent.entry(event, ours));
         }
     }
-    hooks.retain(|_, v| v.as_array().map_or(true, |a| !a.is_empty()));
+    hooks.retain(|_, v| v.as_array().is_none_or(|a| !a.is_empty()));
     if hooks.is_empty() {
         settings.remove("hooks");
     }

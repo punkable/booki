@@ -303,7 +303,7 @@ impl Board {
                 if let Some(items) = &place.items {
                     group.children = items
                         .iter()
-                        .filter(|id| self.pin(id).map_or(true, can_be_grouped))
+                        .filter(|id| self.pin(id).is_none_or(can_be_grouped))
                         .filter_map(|id| self.take(id, &mut taken))
                         .collect();
                     // What it held and is not said to be anywhere stays.

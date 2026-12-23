@@ -118,7 +118,7 @@ impl Watch {
         if let Some((path, modified)) = legacy {
             if best
                 .as_ref()
-                .map_or(true, |(_, previous)| modified > *previous)
+                .is_none_or(|(_, previous)| modified > *previous)
             {
                 best = Some((path, modified));
             }
@@ -235,6 +235,10 @@ impl Watch {
             self.offset += end as u64;
             if end > 0 {
                 self.consume(text, now);
+            } else if take == MAX_READ {
+                // Too much for one look and not a whole frame in it: go on
+                // from the end instead of reading it again and again.
+                self.offset = len;
             }
             return;
         }

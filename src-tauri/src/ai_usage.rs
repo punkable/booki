@@ -362,7 +362,7 @@ fn dedup_claude(entries: Vec<ClaudeEntry>, now: i64) -> Vec<ClaudeEntry> {
     let mut kept: Vec<ClaudeEntry> = entries
         .into_iter()
         .filter(|e| e.at >= now - WEEK && e.at <= now + 300)
-        .filter(|e| e.key.as_ref().map_or(true, |k| seen.insert(k.clone())))
+        .filter(|e| e.key.as_ref().is_none_or(|k| seen.insert(k.clone())))
         .collect();
     kept.sort_by_key(|e| e.at);
     kept

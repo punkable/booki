@@ -1,9 +1,9 @@
 /* Booki's dock: starts it and ties its parts together. The parts live in
    ./dock/*.js; what they share, in ./dock/state.js. */
 import "./dock/error-log.js";
-import { config as configApi, dock as dockApi, isTauri, logMessage, onActivatePin, onConfigChanged, onDesktop, onDockMonitorChanged, onFullscreen, onSendFiles, onLauncher, onLaunchIndex, onOcclusion, onToggleDock } from "./api.js";
+import { config as configApi, dock as dockApi, isTauri, logMessage, onActivatePin, onConfigChanged, onDockMonitorChanged, onSendFiles, onLauncher, onLaunchIndex, onScene, onToggleDock } from "./api.js";
 import { openAddPanel } from "./dock/add-flyout.js";
-import { onDesktopSignal, onFullscreenSignal, onOcclusionSignal, pinOpen, setHidden, setupAutoHide } from "./dock/autohide.js";
+import { applyScene, pinOpen, setHidden, setupAutoHide } from "./dock/autohide.js";
 import { hideTip } from "./dock/bar-tooltip.js";
 import { applyAll, maybeSyncCtxMenu, persist, reloadConfig, wireConfigSync, pinsStarted } from "./dock/config-sync.js";
 import { dockEl } from "./dock/dom.js";
@@ -61,8 +61,8 @@ let booted = false;
 async function boot() {
   try {
     S.cfg = await configApi.get();
+    pinsStarted(S.cfg.pinned);
     S.cfg.pinned = normalizeGroups(S.cfg.pinned || []);
-    pinsStarted();
     await ensureLang(S.cfg.language); // load pt/fr/de before the first paint
     applyAll();
     await render(); // render() starts widget polls when visible
@@ -93,15 +93,9 @@ async function boot() {
       dockApi.powerStatus().then((s) => { if (s) { onEnergySaver(!!s.energySaver); onDisplayPower(s.displayOn !== false); } }).catch(() => {});
       dockApi.attentionWindows().then(handles => { setAttention(handles); }).catch(() => {});
     }
-    onOcclusion(onOcclusionSignal);
-    onDesktop(onDesktopSignal);
-    onFullscreen(onFullscreenSignal);
-    // Those events only carry changes: ask for whatever settled before now.
-    if (isTauri) dockApi.sceneSnapshot().then((scene) => {
-      if (scene?.occluded) onOcclusionSignal(true);
-      if (scene?.desktop) onDesktopSignal(true);
-      if (scene?.fullscreen) onFullscreenSignal(true);
-    }).catch(() => {});
+    onScene(applyScene);
+    // It only comes when something changes: ask for what settled before now.
+    if (isTauri) dockApi.sceneSnapshot().then((scene) => { if (scene) applyScene(scene); }).catch(() => {});
     // Files left on the notch, on their way to another device.
     onSendFiles((paths) => { if (S.hiddenState) pinOpen(); return sendWithBlip(paths); });
     // Tray / global hotkey: tuck or summon through the same hide/reveal path

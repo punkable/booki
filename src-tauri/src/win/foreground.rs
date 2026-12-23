@@ -561,11 +561,8 @@ pub(crate) fn is_fullscreen_on(dock: isize) -> bool {
     unsafe {
         let dock_mon =
             (dock != 0).then(|| MonitorFromWindow(HWND(dock as *mut _), MONITOR_DEFAULTTONEAREST));
-        let on_dock_screen = |w: HWND| {
-            dock_mon.map_or(true, |m| {
-                MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == m
-            })
-        };
+        let on_dock_screen =
+            |w: HWND| dock_mon.is_none_or(|m| MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == m);
         // 1) The shell's own "user is busy" state: fullscreen DirectX game,
         // presentation mode, or a busy/fullscreen app (movies). This is exactly
         // what Windows uses to suppress its own notifications.

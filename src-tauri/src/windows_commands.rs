@@ -37,12 +37,6 @@ pub(crate) fn close_window(hwnd: i64) -> bool {
     win::close_window(hwnd as isize)
 }
 
-/// Program file name of the foreground window, for per-app auto-hide.
-#[tauri::command]
-pub(crate) fn foreground_exe() -> String {
-    win::foreground_exe()
-}
-
 /// video, creative, code, game, or desk, for the asking window's monitor.
 /// One look, so the notch does not ask four times.
 #[tauri::command]
@@ -92,10 +86,10 @@ pub(crate) fn system_events_support() -> serde_json::Value {
     #[cfg(windows)]
     {
         use win::system_events;
-        serde_json::json!({ "media": system_events::MEDIA.load(Ordering::Relaxed), "volume": system_events::VOLUME.load(Ordering::Relaxed), "windows": system_events::WINDOWS.load(Ordering::Relaxed), "foreground": system_events::FOREGROUND.load(Ordering::Relaxed), "catalog": system_events::CATALOG.load(Ordering::Relaxed), "clipboard": system_events::CLIPBOARD.load(Ordering::Relaxed) })
+        serde_json::json!({ "media": system_events::MEDIA.load(Ordering::Relaxed), "volume": system_events::VOLUME.load(Ordering::Relaxed), "windows": system_events::WINDOWS.load(Ordering::Relaxed), "catalog": system_events::CATALOG.load(Ordering::Relaxed), "clipboard": system_events::CLIPBOARD.load(Ordering::Relaxed) })
     }
     #[cfg(not(windows))]
     {
-        serde_json::json!({ "media": false, "volume": false, "windows": false, "foreground": false, "catalog": false, "clipboard": false })
+        serde_json::json!({ "media": false, "volume": false, "windows": false, "catalog": false, "clipboard": false })
     }
 }

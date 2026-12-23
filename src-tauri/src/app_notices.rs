@@ -90,7 +90,7 @@ impl Feed {
             let previous = out.iter().position(|a| a.app_id == notice.app_id);
             // Ids grow: the newest of each app speaks for the others.
             let more = previous.map_or(0, |at| out[at].more + 1);
-            let newest = previous.map_or(true, |at| out[at].id < notice.id);
+            let newest = previous.is_none_or(|at| out[at].id < notice.id);
             if let (Some(at), false) = (previous, newest) {
                 out[at].more = more;
                 continue;

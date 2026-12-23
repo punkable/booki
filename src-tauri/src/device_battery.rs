@@ -226,7 +226,7 @@ fn with_book<T>(act: impl FnOnce(&mut Book) -> T) -> T {
 fn look() -> Vec<DeviceBattery> {
     let mut last = LOOKING.lock().unwrap_or_else(|e| e.into_inner());
     // Whoever waited for a look that has just finished has its answer.
-    if last.map_or(true, |at| at.elapsed() > Duration::from_secs(2)) {
+    if last.is_none_or(|at| at.elapsed() > Duration::from_secs(2)) {
         let found = crate::win::device_batteries();
         with_book(|book| book.note(found, Instant::now()));
         *last = Some(Instant::now());

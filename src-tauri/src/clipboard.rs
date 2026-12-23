@@ -226,7 +226,7 @@ pub(crate) fn clip_load_from_disk() {
     let unreadable = kept.is_some() && parsed.is_none();
     let protected = kept
         .as_deref()
-        .map_or(true, |bytes| bytes.starts_with(CLIP_DPAPI_MAGIC));
+        .is_none_or(|bytes| bytes.starts_with(CLIP_DPAPI_MAGIC));
     let (mut hist, loaded_legacy) = parsed
         .map(|hist| (hist, false))
         .or_else(|| {

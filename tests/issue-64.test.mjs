@@ -12,14 +12,14 @@ const event = (page, name, payload) => page.evaluate(([name, payload]) => {
 
 test("Win+D desktop signal reveals a smart dock even with click trigger", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ autoHideMode: "smart", pinned: [shortcut] }) });
-  await event(page, "booki://occlusion", true);
+  await event(page, "booki://scene", { occluded: true });
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => document.body.classList.contains("tucked")), true);
-  await event(page, "booki://desktop", true);
+  await event(page, "booki://scene", { desktop: true });
   await page.waitForFunction(() => !document.body.classList.contains("tucked"), undefined, { timeout: 5000 });
   assert.equal(await page.evaluate(() => document.body.classList.contains("tucked")), false);
-  await event(page, "booki://desktop", false);
-  await event(page, "booki://occlusion", true);
+  await event(page, "booki://scene", { desktop: false });
+  await event(page, "booki://scene", { occluded: true });
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => document.body.classList.contains("tucked")), true);
   assert.deepEqual(errors, []);
@@ -160,11 +160,11 @@ test("a shortcut dragged out goes without a question; undo or the desktop are on
 
 test("returning to the desktop from fullscreen restores a previously tucked dock", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ autoHideMode: "smart", pinned: [shortcut] }) });
-  await event(page, "booki://occlusion", true);
+  await event(page, "booki://scene", { occluded: true });
   await page.waitForTimeout(250);
-  await event(page, "booki://fullscreen", true);
-  await event(page, "booki://desktop", true);
-  await event(page, "booki://fullscreen", false);
+  await event(page, "booki://scene", { fullscreen: true });
+  await event(page, "booki://scene", { desktop: true });
+  await event(page, "booki://scene", { fullscreen: false });
   await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => document.body.classList.contains("tucked")), false);
   assert.deepEqual(errors, []);

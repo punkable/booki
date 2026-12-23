@@ -14,7 +14,7 @@ import { emitConfigChanged } from "./helpers.js";
 import { dockEl, dockKeys, dropOverlay, undoToast } from "./dom.js";
 import { fitDock, reframe, SHADOW_PAD, applyFrame } from "./frame.js";
 import { startPolls } from "./live-widgets.js";
-import { hideMode, setupAutoHide, onForegroundApp } from "./autohide.js";
+import { hideMode, setupAutoHide } from "./autohide.js";
 import { closeMenu } from "./menu-core.js";
 import { render } from "./render.js";
 import { hideUndoToast, showErrorToast } from "./undo-toast.js";
@@ -61,7 +61,7 @@ export async function reloadConfig({ afterSaves = true } = {}) {
   if (afterSaves && queued !== persistQueue) return reloadConfig({ afterSaves });
   const prev = S.cfg;
   S.cfg = { ...next, pinned: normalizeGroups(next.pinned || []) };
-  pinsStarted();
+  pinsStarted(next.pinned);
   // If the language changed, make sure its dictionary is loaded before re-render.
   if (!prev || prev.language !== S.cfg.language) await ensureLang(S.cfg.language);
   if (request !== configReloadGeneration) return;
@@ -102,8 +102,6 @@ export async function reloadConfig({ afterSaves = true } = {}) {
     prev.notchMode !== S.cfg.notchMode ||
     prev.notchPosition !== S.cfg.notchPosition;
   if (hideChanged) setupAutoHide();
-  // The per-app exception list changed: re-check the app in front now.
-  if (JSON.stringify(prev?.hideForApps || []) !== JSON.stringify(S.cfg.hideForApps || [])) onForegroundApp();
   if (edgeSwapped) {
     // Briefly SHOW the dock in its new spot so the user actually sees it move —
     // otherwise smart-hide (the settings window occludes the dock area) tucks it
@@ -205,7 +203,7 @@ let persistQueue = Promise.resolve();
 /** The pins this dock's edits started from. Rust joins them with what Settings
  *  changed meanwhile (pins_merge.rs), so it has to know what was new here. */
 let pinsBase = null;
-export const pinsStarted = () => { pinsBase = structuredClone(S.cfg.pinned); };
+export const pinsStarted = (pinned) => { pinsBase = structuredClone(pinned || []); };
 export function persist(patch = {}, { showError = true } = {}) {
   const pending = persistQueue.then(() => performPersist(patch, showError));
   persistQueue = pending.catch(() => {});

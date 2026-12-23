@@ -169,7 +169,7 @@ export function AssistantPage({ cfg, set }) {
       {said.length > 0 && <ol className="assist-said" aria-live="polite">{said.map((line, index) => <li key={index} data-mine={line.mine || undefined}>{line.text}</li>)}</ol>}
       {busy && <p className="assist-busy" role="status"><span className="settings-spinner" aria-hidden="true" />{t("assist.thinking")}<button type="button" className="button button-small" onClick={cancel}>{t("clip.cancel")}</button></p>}
       {error && <InfoBar severity="error">{error}</InfoBar>}
-      {undo && <InfoBar severity="success" action={undoable && <button type="button" className="button" onClick={() => { set(undo.before, { flush: true }); setUndo(null); }}><Icon name="undo" />{t("act.undo")}</button>}>{t("assist.done")}</InfoBar>}
+      {undoable && <InfoBar severity="success" action={<button type="button" className="button" onClick={() => { set(undo.before, { flush: true }); setUndo(null); }}><Icon name="undo" />{t("act.undo")}</button>}>{t("assist.done")}</InfoBar>}
       {next && <div className="assist-draft">
         <DockPreview cfg={next} large stage />
         <Changes before={cfg.pinned} after={next.pinned} settings={draft.settings} />

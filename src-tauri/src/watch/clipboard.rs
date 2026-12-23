@@ -20,7 +20,7 @@ pub(super) fn run() {
             (true, false) => 1000,
         }));
         looks = looks.wrapping_add(1);
-        if !active || announced || looks % 3 == 0 {
+        if !active || announced || looks.is_multiple_of(3) {
             active = clipboard_feature_active(&config::snapshot());
         }
         if active {

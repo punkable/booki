@@ -15,7 +15,11 @@ pub fn merge(
             return Err(format!("unknown or protected config field: {key}"));
         }
         if let Some(base) = base {
-            if base.get(key) != object.get(key) && object.get(key) != Some(desired) {
+            let untouched = base.get(key) == object.get(key)
+                || (key == "pinned"
+                    && matches!((base.get(key), object.get(key)),
+                        (Some(was), Some(now)) if crate::pins_merge::same(was, now)));
+            if !untouched && object.get(key) != Some(desired) {
                 // The dock is a list: two edits of it can nearly always be one.
                 let pins = (key == "pinned")
                     .then(|| Some((base.get(key)?, object.get(key)?)))
@@ -77,6 +81,28 @@ mod tests {
         assert_eq!(details["current"], current);
         assert_eq!(details["keys"], json!(["edge"]));
     }
+    #[test]
+    fn an_edit_of_the_dock_alone_is_never_a_conflict() {
+        // Two pins with one id, from an old version: they cannot be followed
+        // one by one, but nobody else has touched them.
+        let twice = json!([{ "id": "a", "path": "C:/a.exe" }, { "id": "a", "path": "C:/b.exe" }]);
+        let mut full = twice.clone();
+        full[0]["recents"] = json!([]);
+        let current = json!({ "revision": 2, "pinned": full });
+        let mine = json!({ "pinned": [{ "id": "a", "path": "C:/a.exe" }] });
+        let kept = merge(
+            current.clone(),
+            &mine,
+            Some(&json!({ "pinned": twice })),
+            None,
+        )
+        .unwrap();
+        assert_eq!(kept["pinned"], mine["pinned"]);
+        // Someone else did: it asks, as before.
+        let other = json!({ "pinned": [{ "id": "a", "path": "C:/a.exe" }, { "id": "a", "path": "C:/c.exe" }] });
+        assert!(merge(current, &mine, Some(&other), None).is_err());
+    }
+
     #[test]
     fn identical_concurrent_edits_are_safe_but_revision_is_protected() {
         let current = json!({"revision":2,"edge":"top"});

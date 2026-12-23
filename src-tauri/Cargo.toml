@@ -4,7 +4,7 @@ version = "1.5.0"
 description = "Booki — a modern, lightweight dock for Windows"
 authors = ["Booki"]
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.95"
 
 [lib]
 name = "booki_dock_lib"
@@ -23,7 +23,6 @@ tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
-tauri-plugin-process = "2"
 # Ensure only one Booki runs: a second launch reveals the existing dock instead
 # of opening a duplicate (dock + notch + tray).
 tauri-plugin-single-instance = "2"
@@ -43,7 +42,8 @@ log = "0.4"
 sysinfo = "0.39"
 # Tiny HTTP client to fetch a website's favicon when pinning it as a widget.
 ureq = "3"
-ruzstd = "=0.8.2" # Codex logs; later ones need a newer Rust than ours
+# Codex keeps its session logs compressed (zst.rs).
+ruzstd = "0.9.1"
 # Verify and unpack optional plugins (plugins.rs).
 sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate"] }
