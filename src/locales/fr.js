@@ -768,8 +768,6 @@ export default {
   "plugins.openrgb.feeds": "Ajoute les commandes lumineuses au panneau Système",
   "plugins.outdated": "Mise à jour disponible",
   "plugins.profile": "Appliquer un profil d’éclairage…",
-  "plugins.rclone.desc": "Lit les transferts de votre service de contrôle Rclone sur localhost:5572. Booki ne configure pas vos clouds et ne lance pas de synchronisation.",
-  "plugins.rclone.feeds": "Ajoute la synchronisation au panneau Système",
   "plugins.refresh": "Actualiser les données",
   "plugins.remove": "Retirer",
   "plugins.review": "Voir",

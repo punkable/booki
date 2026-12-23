@@ -7,7 +7,7 @@ This is the reference for how Booki looks, moves and speaks, as shipped in **0.8
 Booki is a calm, warm Windows dock. It should feel like part of Windows 11, with one personality detail: the capybara and its tan.
 
 - **Calm.** Quiet surfaces, one accent, few borders, no decoration that does not help.
-- **Native.** Segoe UI Variable, Windows 11 acrylic (Taskbar, Glass, Clear glass) or Solid, Windows accent and taskbar colours when the user asks for them.
+- **Native.** Segoe UI Variable, Windows 11 acrylic (Taskbar, Glass) or Solid, Windows accent and taskbar colours when the user asks for them.
 - **Warm.** Tan accent, warm neutrals in Settings, rounded shapes, a capybara mascot.
 - **One object.** The dock, the notch and their flyouts share one material and one motion language. They read as the same thing in different shapes.
 
@@ -31,7 +31,8 @@ Keep the original proportions and colours. Do not redraw, recolour, outline or a
 |---|---|---|
 | `--booki-tan` | `#dfaa75` | Booki's own colour, default accent (`config.rs` `default_accent`) |
 | `--accent` | user choice, defaults to tan | Applied by `applyAccent()` in `src/util-color.js` |
-| `--accent-contrast` | `#2a2118` | Ink on top of the tan |
+| `--accent-mark` | derived | The accent for thin things (dots, lines, small icons): the nearest shade with 3:1 on the theme's surface |
+| `--accent-contrast` | derived | Ink on top of the accent, whichever of white or `#241a10` reads better |
 | `--danger` | `#c42b1c` | Destructive actions, low battery |
 
 The accent marks the one thing that matters on a surface: the selected option, the running timer ring, the playing level meter, the primary button. Never use it for large fills or body text.
@@ -42,12 +43,14 @@ Rules live in `src/look-model.js` (pure, unit-tested) and are applied by `painte
 
 | Choice | Config | Values | What it colours |
 |---|---|---|---|
-| Style | `surfaceStyle` | `taskbar`, `glass`, `clear`, `solid` | The material (see Materials) |
-| Fill | `surfaceColor` | `auto`, `wallpaper`, `accent`, `#rrggbb` | The dock, notch and flyout background. Ignored by `taskbar` |
+| Style | `surfaceStyle` | `taskbar`, `glass`, `solid` | The material (see Materials) |
+| Fill | `surfaceColor` | `auto`, `wallpaper`, `#rrggbb` | The dock, notch and flyout background. Ignored by `taskbar` |
 | Accent | `colorSource` | `custom`, `windows`, `wallpaper` | Indicators, selection, focus. Never the fill |
 
 - `taskbar` takes the Windows 11 taskbar's fill: `#202020` dark, `#eeeeee` light, or a deep accent shade (accent mixed 45% toward black) when Windows shows the accent on the taskbar (dark mode only). With the theme on System it follows the Windows mode, not the app mode.
-- Fill `auto` is the style's neutral: `#1c1c1c` / `#f3f3f3` for Glass, `#0a0a0a` / `#ffffff` for Clear glass, the theme surface for Solid. `wallpaper` mixes the wallpaper colour 60% toward black (dark) or 72% toward white (light); `accent` mixes the accent 55% toward black or 70% toward white.
+- Fill `auto` is the style's neutral: `#2c2c2c` / `#fcfcfc` for Glass, the theme surface for Solid. `wallpaper` mixes the wallpaper colour 72% toward `#202020` (dark) or toward white (light).
+- What Windows reports and what the desktop picture looks like (its accent, and how dark and light it is along each edge) is read once in Rust (`look.rs`, `wallpaper.rs`) and announced to every window only when it changes.
+- Light and dark are written side by side in `src/styles/tokens.css` with `light-dark()`; a contrast theme has one set of rules, under `[data-high-contrast]`.
 - Config rev 11 migrated the old single source: "Like Windows" became the Taskbar style, "Wallpaper" became the wallpaper fill, a picked glass colour became the fill, and Mica became Solid with the wallpaper fill.
 
 ### Suggested accents
@@ -167,10 +170,11 @@ One style for the dock, the notch and their flyouts (`config.surfaceStyle`, `src
 |---|---|---|
 | **Taskbar** | The Windows 11 taskbar's acrylic, in its colour. Dock and taskbar match. | 0.82 |
 | **Glass** (default) | Tinted acrylic. `materialStrength` 0 to 100 (default 60) sets how much colour covers the blur. | 0.20 + strength × 0.60 |
-| **Clear glass** | Acrylic with a faint tint: the blurred wallpaper shows through. A brighter hairline carries the shape. | 0.14 |
 | **Solid** | Opaque, no effects. Also what reduced transparency paints. | 1 |
 
-The three translucent styles sit on Windows' blur. On Windows 11 it is the system acrylic backdrop drawn through Windows.UI.Composition (a host backdrop brush clipped to the shape's exact rounded corners, `src-tauri/src/win/material.rs`); older systems fall back to blur-behind, inset from the corners. Menus and flyouts never drop below 0.78 opacity (`--panel-alpha`) so text stays readable.
+The two translucent styles sit on Windows' blur. On Windows 11 it is the system acrylic backdrop drawn through Windows.UI.Composition (a host backdrop brush clipped to the shape's exact rounded corners, `src-tauri/src/win/material.rs`); older systems fall back to blur-behind, inset from the corners. The fill is never thinner than its text needs over what can be behind it (`legibleAlpha`, 4.5:1): the desktop picture for a dock that steps aside for windows, anything at all for the rest. Flyouts never drop below 0.84 (`--panel-alpha`).
+
+What opens on top of another surface (a menu over a group, a notice, a tip) has Booki's own text behind it, which Windows cannot blur. It uses `--over-fill` (0.92 or denser) and `--over-filter`, the page's own blur.
 
 A surface is the blurred backdrop, one tint and one hairline: no sheen, no gloss gradient, no inner highlight. Settings uses Mica on Windows 11 (`body.settings-mica`) behind warm cards; that is the Settings window, not a dock style.
 
@@ -222,7 +226,11 @@ Clock, calendar, weather, system (CPU, memory, disk, network), battery, media, v
 
 ### Menus and flyouts
 
-Share the bar's material (`--panel-fill`, `--panel-blur`), 12px radius, thin dividers between sections instead of titles. The hovered row fills with the system blue and turns white, like a native menu.
+The fill and blur of what floats on top (`--over-fill`, `--over-filter`), 12px radius, thin dividers between sections instead of titles. A pin has the same menu on the bar and inside a group, where it opens at the pointer.
+
+### Notices
+
+One line beside the bar for everything (`src/dock/notice-bar.js`): an icon, what happened, a quieter detail and its buttons. What can be undone is done at once and offered back, never asked first; only what nothing brings back is a question. With a group open the notice goes beside it.
 
 ### Settings
 
@@ -250,7 +258,7 @@ Interaction preferences that are part of the identity:
 
 ## 12. Before shipping UI
 
-- It looks right in light, dark and system themes, in Taskbar, Glass, Clear glass and Solid, and on all four edges.
+- It looks right in light, dark and system themes, in Taskbar, Glass and Solid, and on all four edges.
 - It works with high contrast, reduced transparency and reduced motion.
 - Keyboard focus is visible (`:focus-visible` outline in `--ink`).
 - New colours come from the tokens or palettes above. New surfaces reuse `--surf-*` / `--panel-*`.

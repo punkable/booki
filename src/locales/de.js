@@ -768,8 +768,6 @@ export default {
   "plugins.openrgb.feeds": "Ergänzt Beleuchtungssteuerung im Systembereich",
   "plugins.outdated": "Update verfügbar",
   "plugins.profile": "Beleuchtungsprofil anwenden…",
-  "plugins.rclone.desc": "Liest Übertragungen deines Rclone-Steuerdiensts auf localhost:5572. Booki richtet keine Clouds ein und startet keine Synchronisierung.",
-  "plugins.rclone.feeds": "Ergänzt den Synchronisierungsstatus im Systembereich",
   "plugins.refresh": "Daten aktualisieren",
   "plugins.remove": "Entfernen",
   "plugins.review": "Ansehen",

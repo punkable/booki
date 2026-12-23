@@ -768,8 +768,6 @@ export default {
   "plugins.openrgb.feeds": "Adds lighting controls to System",
   "plugins.outdated": "Update available",
   "plugins.profile": "Apply lighting profile…",
-  "plugins.rclone.desc": "Read transfer status from your existing Rclone remote-control service on localhost:5572. Booki does not configure your clouds or start sync jobs.",
-  "plugins.rclone.feeds": "Adds sync status to System",
   "plugins.refresh": "Refresh data",
   "plugins.remove": "Remove",
   "plugins.review": "Review",
