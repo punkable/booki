@@ -25,7 +25,6 @@ import { openWidget, openSystemPanel } from "./widget-editors.js";
 import {
   promptRename,
   relocateShortcut,
-  confirmRemoveGroup,
   changeIcon,
   clearIcon,
   addSeparatorAfter,
@@ -151,10 +150,7 @@ export function openMenu(e, item, parent = null) {
   add(
     "trash",
     t("m.remove"),
-    () => {
-      if (item.kind === "group" && (item.children || []).length > 0) confirmRemoveGroup(item);
-      else removeItem(item.id);
-    },
+    () => removeItem(item.id),
     "danger"
   );
 

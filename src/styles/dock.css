@@ -377,65 +377,6 @@ body.edge-right .menu.measuring { transform: translateX(8px); }
   .menu, .trash-pop, .coach, .undo-toast { transition: none; }
 }
 
-.trash-pop {
-  position: fixed; /* placed beside the bar by placePop() in dock.js */
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--stroke-flyout);
-  color: var(--ink);
-  font: 600 12.5px var(--font);
-  white-space: nowrap;
-  transition: opacity var(--dur-4) var(--ease), transform var(--dur-4) var(--ease);
-}
-
-.trash-pop > svg { flex: 0 0 auto; color: var(--danger-text); }
-.tp-emoji { font-size: 18px; }
-.tp-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.tp-sub { font-size: 0.6875rem; font-weight: 500; color: var(--ink-2); white-space: normal; max-width: 340px; }
-.trash-pop.blocked { white-space: normal; max-width: min(440px, 92vw); }
-.tp-btn {
-  border: 1px solid var(--stroke-light);
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  color: var(--ink);
-  font: 600 12px var(--font);
-  padding: 5px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background var(--dur-1) ease, transform var(--dur-1) ease;
-}
-.tp-btn:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.tp-btn:active { transform: scale(0.96); }
-.tp-btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-.tp-btn.danger:hover { background: color-mix(in srgb, var(--danger) 85%, #000); }
-.trash-pop.rename-pop {
-  gap: 8px;
-  white-space: normal;
-  max-width: min(360px, calc(100vw - 16px));
-}
-.trash-pop.rename-pop > svg { color: var(--accent); }
-.rename-pop-input {
-  flex: 1 1 auto;
-  min-width: 140px;
-  max-width: 220px;
-  margin: 0;
-  padding: 6px 10px;
-  font: 600 13px var(--font);
-  color: var(--ink);
-  background: color-mix(in srgb, var(--layer-strong) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--stroke));
-  border-radius: var(--r-control);
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
-}
-body[data-ink="light"] .rename-pop-input {
-  background: rgba(0, 0, 0, 0.35);
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
 /* ─────────────── First-run tips: WinUI TeachingTip ─────────────── */
 .coach {
   position: fixed; /* placed beside the bar by placePop() */
@@ -1568,49 +1509,88 @@ body.show-labels .tile[data-hint-open] > .label { opacity: 0; transition: none; 
    (placeUpdatePill) with explicit px — no transform centering, because the
    breathe animation owns the transform and would stomp on it (the old
    translateX(-50%) was silently ignored → the pill sat half a width off). */
-.update-pill {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  z-index: 30;
-  font: 600 0.75rem var(--font);
-}
-
-.undo-toast {
+/* ─────────── Notices: one line beside the bar ───────────
+   What was just undone or failed, a question, a name to change, a new
+   version: all the same strip (notice-bar.js). */
+:is(.undo-toast, .trash-pop, .update-pill) {
   position: fixed;
   z-index: 62;
+  top: 0;
+  left: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: min(360px, calc(100vw - 16px));
-  padding: 8px 10px 8px 12px;
+  gap: 6px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 16px));
+  min-height: 44px;
+  padding: 5px 6px 5px 14px;
   color: var(--ink);
   border: 1px solid var(--stroke-flyout);
   border-radius: var(--r-overlay);
-  font: 600 0.75rem var(--font);
-  transform: none;
-  left: 0;
-  top: 0;
+  font: 400 0.8125rem/1.43 var(--font);
   transition: opacity var(--dur-3) var(--ease), transform var(--dur-3) var(--ease);
 }
+.update-pill { z-index: 30; }
 @starting-style {
-  .undo-toast { opacity: 0; transform: translateY(6px) scale(0.97); }
+  .undo-toast { opacity: 0; transform: translateY(6px); }
 }
-
-.undo-toast span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.undo-toast button {
-  flex: 0 0 auto;
+.notice-face { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-right: 4px; color: var(--ink-2); }
+.notice-face :is(svg, img) { width: 18px; height: 18px; object-fit: contain; }
+.notice-face img { width: 20px; height: 20px; }
+:is([data-tone="danger"], [data-tone="error"]) > .notice-face { color: var(--danger-text); }
+.notice-copy { flex: 0 1 auto; display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-right: 8px; }
+.notice-copy :is(strong, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The detail gives way before what the notice is about. */
+.notice-copy strong { flex: 0 1 auto; font-weight: 600; }
+.notice-copy small { flex: 0 20 auto; font-size: 0.75rem; color: var(--ink-2); }
+/* Beside a dock on the side of the screen a line is short: it may turn once. */
+body:is(.edge-left, .edge-right) .notice-copy { flex-direction: column; gap: 0; }
+body:is(.edge-left, .edge-right) .notice-copy :is(strong, small) { max-width: 100%; }
+.notice-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: var(--r-control);
-  padding: 5px 9px;
-  color: var(--accent-contrast);
-  background: var(--accent);
-  font: inherit;
+  border-radius: 7px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  font: 600 0.8125rem/1.43 var(--font);
+  white-space: nowrap;
   cursor: pointer;
+  transition: background var(--dur-1) linear;
 }
-.undo-toast button:active { transform: scale(0.97); }
+.notice-btn svg { width: 14px; height: 14px; }
+.notice-btn:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.notice-btn:active { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-2); }
+.notice-btn:disabled { opacity: 0.5; cursor: default; }
+.notice-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; box-shadow: none; }
+.notice-btn.primary { color: var(--accent-contrast); background: var(--accent); }
+.notice-btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.notice-btn.danger { color: #fff; background: var(--danger); }
+.notice-btn.danger:hover { background: color-mix(in srgb, var(--danger) 86%, #000); }
+.notice-btn.quiet { min-width: 32px; padding: 0; font-size: 1rem; background: transparent; }
+.notice-btn.quiet:hover { background: var(--hover); }
+.notice-field {
+  width: 220px;
+  min-width: 0;
+  min-height: 32px;
+  margin-right: 2px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid var(--ctrl-stroke);
+  border-bottom: 2px solid var(--accent);
+  border-radius: 5px;
+  outline: none;
+  font: inherit;
+}
 .loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--ink-2); }
-img.emo, .emo img, .w-ico img, .tp-emoji img {
+img.emo, .emo img, .w-ico img {
   display: inline-block;
   vertical-align: -0.2em;
   object-fit: contain;
@@ -1618,7 +1598,6 @@ img.emo, .emo img, .w-ico img, .tp-emoji img {
   -webkit-user-drag: none;
 }
 .stack-glyph img.emo { width: 26px !important; height: 26px !important; }
-.tp-emoji img.emo { width: 24px; height: 24px; }
 
 /* Live mini-dock preview — one composition: bar + notch on the anchored edge. */
 .preview:not(.tile) {
@@ -1870,9 +1849,6 @@ body.hide-running-indicators .tile.launching::after { display: none; }
   color: HighlightText;
   background: Highlight;
 }
-/* Notices share the undo toast: a bold line and an optional detail. */
-.undo-toast .notice-copy { display: grid; gap: 2px; min-width: 0; }
-.undo-toast .notice-copy small { opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
 .add-error { color: var(--ink-2); font-size: 0.75rem; padding: 6px 12px; text-align: start; }
 
 /* One overlay radius for every flyout and panel. */
@@ -1895,8 +1871,6 @@ body.surface-glass.native-material .stack.open {
 
 /* Refined Explorer-style groups: stable toolbar, four densities, one material. */
 body.surface-glass.native-material :is(.productivity-panel, .note-editor.note-workspace).is-open { transition: transform var(--dur-4) var(--ease-out); }
-.undo-toast:has(.notice-copy) { flex-wrap: wrap; max-width: min(520px, calc(100vw - 24px)); }
-.undo-toast .notice-copy { flex-basis: 100%; }
 .widget-hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .widget-hub-item { display: grid; grid-template-columns: 24px 1fr; gap: 6px; padding: 10px; border: 1px solid var(--stroke); border-radius: var(--r-card); color: var(--ink); background: var(--ctrl-fill); text-align: left; cursor: pointer; }
 .widget-hub-item:hover { background: var(--hover); }
@@ -1927,16 +1901,6 @@ body:is(.edge-left, .edge-right) .tile.group-drop-after::before { top: auto; bot
 
 .widget-hub-empty { grid-column: 1 / -1; color: var(--ink-2); font: 13px/1.5 var(--font); }
 body.surface-glass.native-material :is(.productivity-panel, .note-editor.note-workspace).is-closing { opacity: 0; transition: none; }
-
-/* Notices share one measured lane outside the live dock, on every edge. */
-.update-pill { display: flex; align-items: stretch; padding: 0; color: var(--ink); border: 1px solid var(--stroke-flyout); border-radius: var(--r-overlay); overflow: auto; box-sizing: border-box; }
-.update-pill button { color: inherit; background: transparent; border: 0; padding: 9px 12px; font: inherit; cursor: pointer; }
-.update-pill [data-update-open] { min-width: 0; overflow-wrap: anywhere; text-align: start; border-inline-start: 3px solid var(--accent); }
-.update-pill [data-update-dismiss] { flex: none; font-size: 18px; }
-.update-pill button:hover { background: var(--hover); }
-.undo-toast { box-sizing: border-box; overflow: auto; scrollbar-width: thin; }
-.undo-toast:has(.notice-copy) { align-content: start; }
-.undo-toast .notice-copy strong, .undo-toast .notice-copy small { white-space: normal; overflow-wrap: anywhere; max-width: none; }
 
 /* Compact, consistent flyout tools: content first, help on demand. */
 .clip-guide[hidden] { display: none; }

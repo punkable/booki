@@ -12,7 +12,7 @@ import { setAllSizes } from "./magnify.js";
 import { reframe, applyFrame } from "./frame.js";
 import { render } from "./render.js";
 import { persist } from "./config-sync.js";
-import { confirmShortcutOut, removeItem } from "./pin-ops.js";
+import { removeItem, takeShortcutOff } from "./pin-ops.js";
 import { launchModifiers, launch } from "./launch.js";
 import { placeHint } from "./file-drop.js";
 
@@ -190,7 +190,7 @@ function processMove(e) {
   if (willUnpin || pullDistance(e) > 30) {
     clearMerge();
     if (!willUnpin) { placeHint(null); return; }
-    placeHint(/\.lnk$/i.test(S.press.item.path || "") ? t("shortcut.unpinHint") : t("m.remove"), S.press.el);
+    placeHint(/\.lnk$/i.test(S.press.item.path || "") ? t("m.remove") : t("m.remove"), S.press.el);
     return; // no reordering/merging while aiming outside the bar
   }
 
@@ -298,7 +298,7 @@ async function onPressUp(e) {
         setTimeout(() => c.remove(), 280);
       }
       willUnpin = false;
-      if (isTauri && /\.lnk$/i.test(p.item.path || "")) confirmShortcutOut(p.item);
+      if (isTauri && /\.lnk$/i.test(p.item.path || "")) await takeShortcutOff(p.item);
       else await removeItem(p.item.id);
       return;
     }

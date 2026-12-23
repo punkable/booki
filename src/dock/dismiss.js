@@ -84,8 +84,12 @@ window.addEventListener("keydown", (e) => {
 // switching to another app closes it. The context menu sits outside #stack;
 // its items act on the open flyout, so pressing it never counts as outside.
 window.addEventListener("pointerdown", (e) => {
-  if (closestSel(e.target, "#ctx-menu")) return;
+  // Neither does a notice: undoing something in an open group keeps it open.
+  if (closestSel(e.target, "#ctx-menu, #undo-toast")) return;
   if (S.stackOpen && !closestSel(e.target, "#stack, .group-view-list") && !closestSel(e.target, ".tile")) closeStack();
   if (S.productivityPanel && !insideWidgetPanel(e.target)) closeProductivityPanel();
-  if (S.trashPop && !S.trashPop.contains(e.target)) { closeTrashPop(); S.pinnedReveal = false; scheduleHide(); }
+  if (S.trashPop && !S.trashPop.contains(e.target)) {
+    if (S.trashPop._leave) S.trashPop._leave();
+    else { closeTrashPop(); S.pinnedReveal = false; scheduleHide(); }
+  }
 });

@@ -1,15 +1,14 @@
 /* Confirmation popovers beside the bar (trash, move) and how they open and close. */
 
 import { dock as dockApi, logMessage } from "../api.js";
-import { icon } from "../icons.js";
-import { emo } from "../emoji.js";
 import { t } from "../i18n.js";
 import { reduceMotion } from "./motion.js";
 import { placeBesideBar } from "./placement.js";
 import { S } from "./state.js";
 import { baseName } from "./helpers.js";
-import { showErrorToast } from "./undo-toast.js";
-import { dockEl, esc } from "./dom.js";
+import { fillNotice } from "./notice-bar.js";
+import { hideUndoToast, showErrorToast, showNotice } from "./undo-toast.js";
+import { dockEl } from "./dom.js";
 import { reframe, applyFrame } from "./frame.js";
 import { scheduleHide } from "./autohide.js";
 import { refreshTrashState } from "./render.js";
@@ -20,34 +19,42 @@ import { refreshTrashState } from "./render.js";
 
 let popSeq = 0;
 
-/** A popover button. The one helper every confirm popover builds with. */
-export function popButton(pop, cls, label, fn) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = `tp-btn ${cls}`.trim();
-  b.textContent = label;
-  b.addEventListener("click", fn);
-  pop.appendChild(b);
-  return b;
+/** A question, or a small editor, beside the bar, in the one line of every
+ *  notice. Closes itself before running what was chosen. */
+export function askBesideBar(content) {
+  closeTrashPop();
+  S.pinnedReveal = true; // keep the dock open while the question is on screen
+  const pop = document.createElement("div");
+  pop.className = "trash-pop";
+  const done = () => { closeTrashPop(); S.pinnedReveal = false; scheduleHide(); };
+  fillNotice(pop, { ...content, actions: content.actions.map((action) => ({ ...action, run: async () => {
+    // The dock stays out until what was chosen has finished.
+    closeTrashPop();
+    try { await action.run?.(); } finally { if (!S.trashPop) { S.pinnedReveal = false; scheduleHide(); } }
+  } })) });
+  pop._leave = content.leave ? () => { content.leave(); done(); } : done;
+  showConfirmPop(pop, content.hint);
+  return pop;
 }
+const cancel = () => ({ label: t("trash.cancel") });
 
 /* Show a yes/no popover as an alertdialog: named by its question, described
    by its detail line, with the first button focused once it is visible so a
    keyboard user can answer it. closeTrashPop hands focus back. */
-export function showConfirmPop(pop) {
+function showConfirmPop(pop, hint = "") {
   const id = `trash-pop-${++popSeq}`;
-  const text = pop.querySelector(".tp-text");
-  const sub = pop.querySelector(".tp-sub");
-  pop.setAttribute("role", "alertdialog");
+  const [text, detail] = [pop.querySelector(".notice-copy strong"), pop.querySelector(".notice-copy small")];
+  pop.setAttribute("role", text ? "alertdialog" : "dialog");
   if (text) { text.id = `${id}-text`; pop.setAttribute("aria-labelledby", text.id); }
-  if (sub) { sub.id = `${id}-sub`; pop.setAttribute("aria-describedby", sub.id); }
+  if (detail) { detail.id = `${id}-sub`; pop.setAttribute("aria-describedby", detail.id); }
+  else if (hint) pop.setAttribute("aria-description", hint);
   const back = document.activeElement;
   pop._returnFocus = back instanceof HTMLElement && back !== document.body ? back : null;
   placePop(pop);
   S.trashPop = pop;
   // placePop reveals the popover after ~70 ms; focus it once it is shown.
   setTimeout(() => requestAnimationFrame(() => {
-    if (S.trashPop === pop) pop.querySelector("button")?.focus({ preventScroll: true });
+    if (S.trashPop === pop) pop.querySelector("input, button")?.focus({ preventScroll: true });
   }), 90);
 }
 // Dismiss a popover along the same path it entered (fade + slight drop), then
@@ -126,100 +133,51 @@ export function placePop(pop) {
 }
 
 export function confirmTrash(paths, emptyBin = false) {
-  closeTrashPop();
-  S.pinnedReveal = true; // keep the dock open while the question is on screen
   const n = paths.length;
-  const text = emptyBin
-    ? t("trash.emptyAsk")
-    : (n === 1 ? t("trash.askOne").replace("{name}", () => esc(baseName(paths[0]))) : t("trash.ask").replace("{n}", n));
-  const pop = document.createElement("div");
-  pop.className = "trash-pop";
-  pop.innerHTML =
-    `${icon("trash")}<span class="tp-col"><span class="tp-text">${text}</span>` +
-    `<span class="tp-sub">${t("trash.sub")}</span></span>`;
-  popButton(pop, "danger", emptyBin ? t("trash.empty") : t("trash.delete"), async () => {
-    closeTrashPop();
-    try {
-      if (emptyBin) await dockApi.emptyTrash();
-      else await dockApi.trashPaths(paths);
-      const tile = dockEl.querySelector(".tile.trash");
-      if (tile) {
-        tile.classList.remove("gulp");
-        void tile.offsetWidth;
-        tile.classList.add("gulp");
+  const text = emptyBin ? t("trash.emptyAsk")
+    : n === 1 ? t("trash.askOne").replace("{name}", () => baseName(paths[0])) : t("trash.ask").replace("{n}", n);
+  askBesideBar({
+    glyph: "trash", tone: "danger", text,
+    // What is thrown away can come back from the bin; what the bin loses cannot.
+    detail: emptyBin ? t("trash.emptySub") : "", hint: emptyBin ? "" : t("trash.sub"),
+    actions: [{ label: t(emptyBin ? "trash.empty" : "trash.delete"), kind: "danger", run: async () => {
+      try {
+        if (emptyBin) await dockApi.emptyTrash();
+        else await dockApi.trashPaths(paths);
+        const tile = dockEl.querySelector(".tile.trash");
+        if (tile) {
+          tile.classList.remove("gulp");
+          void tile.offsetWidth;
+          tile.classList.add("gulp");
+        }
+      } catch (err) {
+        // Deletion was blocked (usually Defender's Controlled Folder Access) —
+        // explain honestly instead of failing in silence.
+        logMessage("error", `trash: ${err}`);
+        showNotice({ glyph: "shield", tone: "error", text: t("trash.blocked"), hint: t("trash.blockedSub"),
+          actions: [{ label: t("trash.blockedOpen"), run: () => { hideUndoToast(); dockApi.launch("ms-settings:windowsdefender", []).catch(() => {}); } }] }, 12000);
+        return;
       }
-    } catch (err) {
-      // Deletion was blocked (usually Defender's Controlled Folder Access) —
-      // explain honestly instead of failing in silence.
-      logMessage("error", `trash: ${err}`);
-      trashBlockedInfo();
-      return;
-    }
-    await refreshTrashState();
-    S.pinnedReveal = false;
-    scheduleHide();
+      await refreshTrashState();
+    } }, cancel()],
   });
-  popButton(pop, "", t("trash.cancel"), () => {
-    closeTrashPop();
-    S.pinnedReveal = false;
-    scheduleHide();
-  });
-  showConfirmPop(pop);
-}
-
-// Shown when Windows refuses the operation: it's almost always Defender's
-// "Controlled folder access" being cautious about an app it doesn't know yet.
-function trashBlockedInfo() {
-  closeTrashPop();
-  S.pinnedReveal = true;
-  const pop = document.createElement("div");
-  pop.className = "trash-pop blocked";
-  pop.innerHTML =
-    `<span class="tp-emoji">${emo("shield", 24)}</span><span class="tp-col">` +
-    `<span class="tp-text">${t("trash.blocked")}</span>` +
-    `<span class="tp-sub">${t("trash.blockedSub")}</span></span>`;
-  const ok = document.createElement("button");
-  ok.className = "tp-btn";
-  ok.textContent = t("trash.ok");
-  ok.addEventListener("click", () => {
-    closeTrashPop();
-    S.pinnedReveal = false;
-    scheduleHide();
-  });
-  pop.appendChild(ok);
-  placePop(pop);
-  S.trashPop = pop;
 }
 
 // Drop-on-folder: ask, then move the files into that folder (shell move —
 // undoable with Ctrl+Z in Explorer).
 export function confirmMove(paths, item) {
-  closeTrashPop();
-  S.pinnedReveal = true;
   const n = paths.length;
-  const what = n === 1 ? `«${esc(baseName(paths[0]))}»` : t("move.n").replace("{n}", n);
-  const pop = document.createElement("div");
-  pop.className = "trash-pop";
-  pop.innerHTML =
-    `${icon("folder")}<span class="tp-col"><span class="tp-text">${t("move.ask")
-      .replace("{what}", () => what)
-      .replace("{dest}", () => esc(item.name))}</span>` +
-    `<span class="tp-sub">${t("move.sub")}</span></span>`;
-  popButton(pop, "", t("move.ok"), async () => {
-    closeTrashPop();
-    try {
-      await dockApi.movePaths(paths, item.path);
-    } catch (err) {
-      logMessage("error", `move: ${err}`);
-      showErrorToast(t("move.failed"));
-    }
-    S.pinnedReveal = false;
-    scheduleHide();
+  const what = n === 1 ? `«${baseName(paths[0])}»` : t("move.n").replace("{n}", n);
+  askBesideBar({
+    glyph: "folder", hint: t("move.sub"),
+    text: t("move.ask").replace("{what}", () => what).replace("{dest}", () => item.name),
+    actions: [{ label: t("move.ok"), kind: "primary", run: async () => {
+      try {
+        await dockApi.movePaths(paths, item.path);
+      } catch (err) {
+        logMessage("error", `move: ${err}`);
+        showErrorToast(t("move.failed"));
+      }
+    } }, cancel()],
   });
-  popButton(pop, "", t("trash.cancel"), () => {
-    closeTrashPop();
-    S.pinnedReveal = false;
-    scheduleHide();
-  });
-  showConfirmPop(pop);
 }

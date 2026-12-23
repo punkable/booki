@@ -14,11 +14,11 @@ let heldTimer = null;
 const noticeActions = createNoticeActions();
 onNoticeAction((payload) => noticeActions.dispatch(payload).catch(() => showNoticeToast(t("overhaul.failed"))));
 
-async function show(title, detail, actions = []) {
+async function show(title, detail, actions = [], glyph) {
   let onNotch = false;
   const registered = actions.length ? noticeActions.register(actions) : null;
   try { onNotch = await invoke("notch_notice", { title, detail, actionId: registered?.id || null, actionLabels: registered?.labels || [] }); } catch (_) { onNotch = false; }
-  if (!onNotch) { if (registered) noticeActions.revoke(registered.id); showNoticeToast(title, detail, actions); }
+  if (!onNotch) { if (registered) noticeActions.revoke(registered.id); showNoticeToast(title, detail, actions, glyph); }
 }
 
 export const quiet = () => isFocusing() || dndActive();
@@ -29,21 +29,21 @@ export async function pictureBusy() {
   catch (_) { return false; }
 }
 
-export async function notify(title, detail = "", { critical = false, actions = [] } = {}) {
+export async function notify(title, detail = "", { critical = false, actions = [], glyph } = {}) {
   if (!critical) await checkDnd();
   if (!critical && quiet()) {
-    if (!held.some((entry) => entry.title === title && entry.detail === detail)) held.push({ title, detail, actions });
+    if (!held.some((entry) => entry.title === title && entry.detail === detail)) held.push({ title, detail, actions, glyph });
     if (held.length > HELD_MAX) held.shift();
     watchHeld();
     return;
   }
-  await show(title, detail, actions);
+  await show(title, detail, actions, glyph);
 }
 
 function flushHeld() {
   if (quiet() || !held.length) return;
   clearTimeout(heldTimer); heldTimer = null;
-  held.splice(0).forEach(({ title, detail, actions }, i) => setTimeout(() => { void notify(title, detail, { actions }).catch(() => {}); }, i * 4000));
+  held.splice(0).forEach(({ title, detail, actions, glyph }, i) => setTimeout(() => { void notify(title, detail, { actions, glyph }).catch(() => {}); }, i * 4000));
 }
 // A held notice must resume even with no Focus widget or a hidden dock.
 // Keep a timer only while there is work to deliver.

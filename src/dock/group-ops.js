@@ -10,6 +10,7 @@ import { render } from "./render.js";
 import { persist } from "./config-sync.js";
 import { openStack, refreshOpenStack } from "./stack.js";
 import { closeStack } from "./flyout.js";
+import { offerPinsBack } from "./undo-toast.js";
 import { t } from "../i18n.js";
 import { scheduleHitReport } from "./hit-regions.js";
 import { mergeTargetAt } from "./edit-reorder.js";
@@ -18,12 +19,14 @@ import { mergeTargetAt } from "./edit-reorder.js";
 export async function ungroup(group) {
   const gi = S.cfg.pinned.findIndex((p) => p.id === group.id);
   if (gi < 0) return;
+  const before = [...S.cfg.pinned];
   const rest = S.cfg.pinned[gi].children || [];
   S.cfg.pinned.splice(gi, 1, ...rest);
   if (!(await persist())) return;
   closeStack();
   await render();
   reframe();
+  offerPinsBack({ glyph: "ungroup", text: t("notice.ungrouped").replace("{name}", () => group.name || "").replace(/  +/, " ") }, before);
 }
 
 // Move one member back to the dock and reopen its preserved group.

@@ -82,10 +82,10 @@ let knownDevices = null;
 function announceDeviceChanges(list) {
   const now = new Map(list.map((d) => [d.name, d]));
   if (knownDevices) {
-    for (const [name, d] of now) if (!knownDevices.has(name)) notify(t("dev.connectedNotice").replace("{name}", () => shortDeviceName(name)), Number.isFinite(d.level) ? `${d.level}%` : "");
-    for (const name of knownDevices) if (!now.has(name)) notify(t("dev.disconnectedNotice").replace("{name}", () => shortDeviceName(name)), "");
+    for (const [name, d] of now) if (!knownDevices.has(name)) notify(t("dev.connectedNotice").replace("{name}", () => shortDeviceName(name, 40)), Number.isFinite(d.level) ? `${d.level}%` : "", { glyph: KIND_ICON[d.kind] || "battery" });
+    for (const [name, d] of knownDevices) if (!now.has(name)) notify(t("dev.disconnectedNotice").replace("{name}", () => shortDeviceName(name, 40)), "", { glyph: KIND_ICON[d.kind] || "battery" });
   }
-  knownDevices = new Set(now.keys());
+  knownDevices = now;
 }
 
 // One notice per device when it crosses 10%, not again until it recovers.
@@ -94,7 +94,7 @@ function warnLowDevices(list) {
   for (const d of list) {
     if (d.settled === false) continue; // one stray reading is no alarm
     if (!d.charging && d.level <= 10) {
-      if (!warnedDevices.has(d.name)) { warnedDevices.add(d.name); notify(t("dev.low"), `${d.name} · ${d.level}%`, { critical: d.level <= 10 }); }
+      if (!warnedDevices.has(d.name)) { warnedDevices.add(d.name); notify(t("dev.low"), `${d.name} · ${d.level}%`, { critical: true, glyph: KIND_ICON[d.kind] || "battery" }); }
     } else if (d.charging || d.level > 15) warnedDevices.delete(d.name);
   }
 }

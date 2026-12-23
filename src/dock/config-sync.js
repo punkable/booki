@@ -11,13 +11,13 @@ import { normalizeGroups, pinsKey } from "../pins.js";
 import { applyMaterial } from "../material.js";
 import { S } from "./state.js";
 import { emitConfigChanged } from "./helpers.js";
-import { dockEl, dockKeys, dropOverlay, undoToast, esc } from "./dom.js";
+import { dockEl, dockKeys, dropOverlay, undoToast } from "./dom.js";
 import { fitDock, reframe, SHADOW_PAD, applyFrame } from "./frame.js";
 import { startPolls } from "./live-widgets.js";
 import { hideMode, setupAutoHide, onForegroundApp } from "./autohide.js";
 import { closeMenu } from "./menu-core.js";
 import { render } from "./render.js";
-import { hideUndoToast, placeUndoToast } from "./undo-toast.js";
+import { hideUndoToast, showErrorToast } from "./undo-toast.js";
 import { closeTrashPop } from "./popovers.js";
 import { syncFocus } from "./focus-dnd.js";
 
@@ -154,7 +154,7 @@ export function applyAll() {
   const pill = document.getElementById("update-pill");
   if (pill) {
     pill.querySelector("[data-update-label]").textContent = pill.dataset.version ? t("toast.updateBody").replace("{version}", () => pill.dataset.version) : t("dock.update");
-    pill.querySelector("[data-update-open]").title = t("dock.updateTip");
+    pill.querySelector("[data-update-open]").textContent = t("plugins.review");
     pill.querySelector("[data-update-dismiss]").setAttribute("aria-label", t("stack.close"));
   }
   dockEl.setAttribute("aria-label", t("a11y.dock"));
@@ -228,25 +228,23 @@ async function performPersist(patch, showError) {
     const conflict = parseConfigConflict(error);
     // Restore the persisted view; retain the proposed edit for explicit retry.
     await reloadConfig({ afterSaves: false }).catch(() => {});
-    if (undoToast && showError) {
-      hideUndoToast();
-      undoToast.innerHTML = `<span>${esc(t(conflict ? "workspace.conflict" : "status.saveError"))}</span><button type="button">${esc(t(conflict ? "workspace.keepMine" : "focus.retry"))}</button>`;
-      undoToast.classList.remove("hidden");
-      placeUndoToast();
-      const retryButton = undoToast.querySelector("button");
-      retryButton?.addEventListener("click", async () => {
-        retryButton.disabled = true;
-        try {
-          await configApi.get(); // Retry is an explicit decision against the latest snapshot.
-          await configApi.patch(changes);
-          await emitConfigChanged().catch(() => {});
-          await reloadConfig();
-          if (undoToast.contains(retryButton)) hideUndoToast();
-        } catch (retryError) {
-          logMessage("error", `dock retry failed: ${retryError}`);
-          retryButton.disabled = false;
-        }
-      });
+    if (showError) {
+      const [retryButton] = showErrorToast(t(conflict ? "workspace.conflict" : "status.saveError"), [{
+        label: t(conflict ? "workspace.keepMine" : "focus.retry"),
+        run: async () => {
+          retryButton.disabled = true;
+          try {
+            await configApi.get(); // Retry is an explicit decision against the latest snapshot.
+            await configApi.patch(changes);
+            await emitConfigChanged().catch(() => {});
+            await reloadConfig();
+            if (undoToast.contains(retryButton)) hideUndoToast();
+          } catch (retryError) {
+            logMessage("error", `dock retry failed: ${retryError}`);
+            retryButton.disabled = false;
+          }
+        },
+      }]);
     }
     return false;
   }

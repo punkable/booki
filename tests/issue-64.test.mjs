@@ -45,7 +45,7 @@ test("shortcut launches as a shortcut and transfer failure leaves the pin intact
   await page.getByRole("menuitem", { name: "Move shortcut into Booki", exact: true }).click();
   await page.waitForTimeout(150);
   assert.equal(await tile.count(), 1);
-  assert.equal(await page.locator(".trash-pop").textContent(), "Could not move the shortcut. The original is preserved.");
+  assert.equal(await page.locator("#undo-toast .notice-copy").textContent(), "Could not move the shortcut. The original is preserved.");
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -140,17 +140,20 @@ test("cancelling a group drag leaves the child inside its group", async () => {
   await page.close();
 });
 
-test("dragging a shortcut out offers an explicit desktop action and cancel keeps the pin", async () => {
+test("a shortcut dragged out goes without a question; undo or the desktop are one click away", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [shortcut] }) });
   const rect = await page.locator('#dock > .tile[data-id="link"]').boundingBox();
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   await page.mouse.down();
   await page.mouse.move(rect.x + rect.width / 2, Math.max(0, rect.y - 110), { steps: 10 });
   await page.mouse.up();
-  await page.getByRole("button", { name: "Return shortcut to desktop", exact: true }).waitFor();
-  assert.equal(await page.locator('#dock > .tile[data-id="link"]').count(), 1);
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal(await page.locator('#dock > .tile[data-id="link"]').count(), 1);
+  const pin = page.locator('#dock > .tile[data-id="link"]');
+  await page.getByRole("button", { name: "Back to desktop", exact: true }).waitFor();
+  assert.equal(await pin.count(), 0);
+  // Ctrl+Z does the same as the button.
+  await page.keyboard.press("Control+z");
+  await pin.waitFor();
+  assert.equal(await page.locator("#undo-toast:not(.hidden)").count(), 0);
   assert.deepEqual(errors, []);
   await page.close();
 });

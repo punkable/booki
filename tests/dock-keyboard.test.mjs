@@ -67,24 +67,24 @@ test("a group member can be taken out with its keyboard context menu", async () 
 });
 
 test("a confirm popover is an alertdialog that takes focus", async () => {
-  const group = { id: "g", kind: "group", name: "Work", path: "", args: [], children: [app("c", "Child")] };
-  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [app("a", "Alpha"), group] }) });
+  const bin = { id: "g", kind: "trash", name: "Recycle Bin", path: "", args: [] };
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [app("a", "Alpha"), bin] }) });
   await page.locator('#dock > .tile[data-id="g"]').click({ button: "right" });
-  await page.locator("#ctx-menu").getByText("Remove from dock").click();
+  await page.locator("#ctx-menu").getByRole("menuitem", { name: /^Empty/ }).click();
   const pop = page.locator('.trash-pop[role="alertdialog"]');
   await pop.waitFor();
   const named = await page.evaluate(() => {
     const p = document.querySelector(".trash-pop");
     return document.getElementById(p.getAttribute("aria-labelledby"))?.textContent || "";
   });
-  assert.match(named, /Work/);
-  await waitForAsyncCondition(page, () => document.activeElement?.classList.contains("tp-btn"));
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Remove");
+  assert.match(named, /\?$/);
+  // Emptying the bin is the one thing here that nothing brings back.
+  assert.match(await pop.textContent(), /can't be undone/);
+  await waitForAsyncCondition(page, () => document.activeElement?.classList.contains("notice-btn"));
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Empty Recycle Bin");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter"); // Cancel
   await pop.waitFor({ state: "detached" });
-  const rows = await page.evaluate(async () => (await window.__TAURI__.core.invoke("get_config")).pinned);
-  assert.deepEqual(rows.map((p) => p.id), ["a", "g"]);
   assert.deepEqual(errors, []);
   await page.close();
 });

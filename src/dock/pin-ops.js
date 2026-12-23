@@ -3,18 +3,16 @@
 import { openPath } from "./open-path.js";
 import { dock as dockApi, pickAppFile, pickFolder, pickImageFile, logMessage } from "../api.js";
 import { setTileLabel } from "./tooltip.js";
-import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { reduceMotion } from "./motion.js";
 import { S } from "./state.js";
-import { iconCache, uid, findPinnedById, widgetLabel, baseName } from "./helpers.js";
-import { dockEl, esc, stackEl } from "./dom.js";
+import { iconCache, syncIcon, uid, findPinnedById, widgetLabel, baseName } from "./helpers.js";
+import { dockEl, stackEl } from "./dom.js";
 import { reframe } from "./frame.js";
-import { scheduleHide } from "./autohide.js";
 import { closeMenu } from "./menu-core.js";
 import { render } from "./render.js";
-import { showUndoToast } from "./undo-toast.js";
-import { popButton, showConfirmPop, closeTrashPop, placePop } from "./popovers.js";
+import { showErrorToast, showUndoToast, undoLast } from "./undo-toast.js";
+import { askBesideBar } from "./popovers.js";
 import { reloadConfig, persist } from "./config-sync.js";
 import { findSamePin, insertPins, removePin } from "../pins.js";
 
@@ -149,77 +147,31 @@ function renamePinnedItem(item, name, { commit = false } = {}) {
 export function renameGroup(group, name, opts) {
   renamePinnedItem(group, name, opts);
 }
-/** Inline rename popover from the dock context menu (apps, folders, groups…). */
+/** Rename in place, beside the bar. Enter or leaving saves; Escape does not. */
 export function promptRename(item) {
   if (!item || item.kind === "separator") return;
-  S.pinnedReveal = true;
   closeMenu();
-  closeTrashPop();
-  const pop = document.createElement("div");
-  pop.className = "trash-pop rename-pop";
-  pop.innerHTML = `${icon("pencil")}<span class="tp-col"><span class="tp-text">${esc(t("apps.rename"))}</span></span>`;
   const input = document.createElement("input");
-  input.className = "rename-pop-input";
+  input.className = "notice-field";
   input.type = "text";
   input.value = item.name || "";
   input.maxLength = 80;
+  input.spellcheck = false;
   input.setAttribute("aria-label", t("apps.rename"));
-  const finish = (commit) => {
-    if (commit) renamePinnedItem(item, input.value, { commit: true });
-    closeTrashPop();
-    S.pinnedReveal = false;
-    scheduleHide();
-  };
+  const save = () => renamePinnedItem(item, input.value, { commit: true });
+  const pop = askBesideBar({ image: syncIcon(item) || "", glyph: "pencil", field: input, leave: save, actions: [{ label: t("w.done"), kind: "primary", run: save }] });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      finish(true);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      finish(false);
-    }
+    if (e.key === "Enter") { e.preventDefault(); pop._leave(); }
   });
-  const ok = document.createElement("button");
-  ok.className = "tp-btn";
-  ok.textContent = t("apps.rename");
-  ok.addEventListener("click", () => finish(true));
-  const cancel = document.createElement("button");
-  cancel.className = "tp-btn";
-  cancel.textContent = t("trash.cancel");
-  cancel.addEventListener("click", () => finish(false));
-  pop.appendChild(input);
-  pop.appendChild(ok);
-  pop.appendChild(cancel);
-  S.trashPop = pop;
-  placePop(pop);
-  requestAnimationFrame(() => {
-    input.focus();
-    input.select();
-  });
+  input.addEventListener("focus", () => input.select(), { once: true });
 }
 
-export function confirmShortcutOut(item) {
-  closeTrashPop();
-  const pop = document.createElement("div");
-  pop.className = "trash-pop";
-  const hint = document.createElement("span");
-  hint.className = "tp-text";
-  hint.textContent = t("shortcut.unpinHint");
-  pop.appendChild(hint);
-  const button = (key, action) => {
-    const b = document.createElement("button");
-    b.className = "tp-btn";
-    b.textContent = t(key);
-    b.addEventListener("click", async () => { closeTrashPop(); await action(); });
-    pop.appendChild(b);
-  };
-  button("shortcut.desktop", async () => {
-    if (await relocateShortcut(item, true)) await removeItem(item.id);
-  });
-  button("m.remove", () => removeItem(item.id));
-  button("trash.cancel", () => {});
-  S.trashPop = pop;
-  placePop(pop);
+/** A shortcut dragged off the dock: it goes like any other pin, and the notice
+ *  that offers it back can also return the file to the desktop. */
+export function takeShortcutOff(item) {
+  return removeItem(item.id, [{ label: t("shortcut.back"), glyph: "external", run: async () => {
+    if (await undoLast() && await relocateShortcut(item, true)) await removeItem(item.id, null);
+  } }]);
 }
 
 export async function relocateShortcut(item, toDesktop) {
@@ -229,38 +181,9 @@ export async function relocateShortcut(item, toDesktop) {
     return true;
   } catch (err) {
     logMessage("error", `shortcut transfer: ${err}`);
-    const pop = document.createElement("div");
-    pop.className = "trash-pop";
-    pop.textContent = t("shortcut.error");
-    closeTrashPop();
-    S.trashPop = pop;
-    placePop(pop);
+    showErrorToast(t("shortcut.error"));
     return false;
   }
-}
-
-/** Two-step confirm before deleting a whole group (children would go with it). */
-export function confirmRemoveGroup(item) {
-  S.pinnedReveal = true;
-  const n = (item.children || []).length;
-  const pop = document.createElement("div");
-  pop.className = "trash-pop";
-  const name = esc(item.name || t("group.new"));
-  pop.innerHTML =
-    `${icon("trash")}<span class="tp-col"><span class="tp-text">${t("group.removeAsk").replace("{name}", () => name).replace("{n}", String(n))}</span>` +
-    `<span class="tp-sub">${t("group.removeSub")}</span></span>`;
-  popButton(pop, "danger", t("apps.remove"), async () => {
-    closeTrashPop();
-    await removeItem(item.id);
-    S.pinnedReveal = false;
-    scheduleHide();
-  });
-  popButton(pop, "", t("trash.cancel"), () => {
-    closeTrashPop();
-    S.pinnedReveal = false;
-    scheduleHide();
-  });
-  showConfirmPop(pop);
 }
 
 export async function changeIcon(item) {
@@ -291,8 +214,9 @@ export async function addSeparatorAfter(id) {
   await render();
   reframe();
 }
-/** Take a pin off the dock, whether it is on the bar or inside a group. */
-export async function removeItem(id) {
+/** Take a pin off the dock, whether it is on the bar or inside a group, and
+ *  offer it back. `extra` are other ways on; null says nothing at all. */
+export async function removeItem(id, extra = []) {
   const group = S.cfg.pinned.find((pin) => (pin.children || []).some((child) => child.id === id));
   const row = group ? group.children : S.cfg.pinned;
   const index = row.findIndex((a) => a.id === id);
@@ -309,7 +233,7 @@ export async function removeItem(id) {
   await render();
   reframe();
   if (group) await deps.refreshOpenStack(S.cfg.pinned.find((pin) => pin.id === group.id));
-  showUndoToast(removed, { index, afterId, groupId: group?.id ?? null });
+  if (extra) showUndoToast(removed, { index, afterId, groupId: group?.id ?? null }, extra);
 }
 
 // Open files with an app and remember them as recents (a small jump list).

@@ -126,7 +126,6 @@ function appCell(item, it) {
   // Booki's own Settings pin reads and looks like Settings, not like a folder
   // called "Booki".
   const title = it.kind === "action" ? menuPinTitle(it) : it.name || "";
-  cell.title = title;
   const known = syncIcon(it);
   cell.innerHTML = `${known ? `<img src="${esc(known)}" alt="" />` : `<span class="stack-glyph skel"></span>`}<span class="stack-name">${esc(title)}</span>`;
   const art = cell.querySelector(".stack-glyph");
@@ -135,6 +134,8 @@ function appCell(item, it) {
     const letter = () => { art.classList.remove("skel"); art.innerHTML = it.kind === "folder" ? emo("folder", 26) : esc((title[0] || "?").toUpperCase()); };
     resolveIcon(it).then((src) => { if (src) art.outerHTML = `<img src="${esc(src)}" alt="" />`; else letter(); }).catch(letter);
   }
+  // The name is right there: say it again only when it does not fit.
+  cell.addEventListener("pointerenter", () => { const name = cell.querySelector(".stack-name"); cell.title = name && name.offsetHeight && name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 ? "" : title; });
   cell.addEventListener("contextmenu", (e) => deps.openMenu(e, it, item));
   cell.addEventListener("click", (e) => {
     if (cell._suppressClick) return; // a drag just happened → don't also launch
