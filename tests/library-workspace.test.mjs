@@ -6,14 +6,11 @@ const browser = await launchBrowser();
 test.after(async () => { await browser.close(); srv.close(); });
 const app = { id: 'editor', kind: 'app', name: 'Editor', path: 'C:/editor.exe', args: [] };
 
-test('selecting a catalog app does not pin it; explicit add and undo preserve configuration', async () => {
+test('an app added from the catalog can be undone once the dialog is closed', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { viewport: { width: 520, height: 680 } });
   await page.evaluate(() => { const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (c,a) => c === 'list_installed_apps' ? Promise.resolve([{items:[{ name:'Editor',path:'C:/editor.exe' }]}]) : old(c,a); });
   await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  // In the Add apps dialog a click selects the app; only + or "Add selected" pins.
-  await page.getByRole('button', { name: 'Select app: Editor', exact: true }).click();
-  assert.equal(await page.evaluate(async () => (await window.__TAURI__.core.invoke('get_config')).pinned.length), 0);
   await page.getByRole('button', { name: 'Add app: Editor', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -52,8 +49,7 @@ test('folder navigation stays inside Booki and back restores the previous direct
 test('widget gallery previews a draft and commits its appearance only when added', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { viewport: { width: 520, height: 720 } });
   await page.getByRole('navigation').getByRole('button', { name: 'Widgets', exact: true }).click();
-  await page.getByRole('button', { name: 'Add widget' }).first().click();
-  await page.locator('.catalog-card', { hasText: 'Clock' }).first().click();
+  await page.locator('.catalog-card[data-widget="clock"] .catalog-open').click();
   assert.equal(await page.locator('.modal[role="dialog"]').count(), 0);
   assert.equal(await page.evaluate(async () => (await window.__TAURI__.core.invoke('get_config')).pinned.length), 0);
   await page.getByRole('tab', { name: 'Appearance', exact: true }).click();
@@ -88,47 +84,6 @@ test('a failed folder page preserves the visible entries and offers retry', asyn
   await page.locator('.stack-item').filter({hasText:'File 36'}).waitFor();
   assert.equal(await page.locator('.stack-load-error').count(),0);
   assert.deepEqual(errors,[]);await page.close();
-});
-
-test('native HTML dragging reorders the persistent dock editor', async () => {
-  const beta = { ...app, id: 'beta', name: 'Beta', path: 'C:/beta.exe' };
-  const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ pinned: [app, beta] }), viewport: { width: 1200, height: 800 } });
-  await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
-  // The side of a pin reorders; its middle is for grouping.
-  await page.locator('.library-pin').filter({ hasText: 'Beta' }).dragTo(page.locator('.library-pin').filter({ hasText: 'Editor' }), { targetPosition: { x: 6, y: 30 } });
-  await page.waitForTimeout(250);
-  assert.deepEqual(await page.evaluate(async () => (await window.__TAURI__.core.invoke('get_config')).pinned.map((p) => p.id)), ['beta', 'editor']);
-  assert.deepEqual(errors, []); await page.close();
-});
-
-test('dragging in the dock editor makes groups, files apps into them and takes them out', async () => {
-  const beta = { ...app, id: 'beta', name: 'Beta', path: 'C:/beta.exe' };
-  const gamma = { ...app, id: 'gamma', name: 'Gamma', path: 'C:/gamma.exe' };
-  const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ pinned: [app, beta, gamma] }), viewport: { width: 1200, height: 800 } });
-  const pinned = () => page.evaluate(async () => (await window.__TAURI__.core.invoke('get_config')).pinned);
-  await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
-  // Middle of an app: a new group with both.
-  await page.locator('.library-pin').filter({ hasText: 'Beta' }).dragTo(page.locator('.library-pin').filter({ hasText: 'Editor' }));
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke('get_config')).pinned.some((p) => p.kind === 'group'));
-  let rows = await pinned();
-  const group = rows.find((p) => p.kind === 'group');
-  assert.deepEqual(group.children.map((c) => c.id), ['editor', 'beta']);
-  // Anywhere across the middle of a group files the app inside it.
-  const groupPin = page.locator('.library-pin').filter({ has: page.locator('.library-group-count') });
-  await page.locator('.library-pin').filter({ hasText: 'Gamma' }).dragTo(groupPin, { targetPosition: { x: 30, y: 60 } });
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke('get_config')).pinned.length === 1);
-  rows = await pinned();
-  assert.deepEqual(rows[0].children.map((c) => c.id), ['editor', 'beta', 'gamma']);
-  // Opening the group turns the strip into its members; dragging one out of
-  // the strip takes it out of the group.
-  await groupPin.locator('button').first().click();
-  await page.locator('.library-pin-strip.in-group').waitFor();
-  await page.locator('.library-pin').filter({ hasText: 'Gamma' }).dragTo(page.locator('.group-hero-text'));
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke('get_config')).pinned.length === 2);
-  rows = await pinned();
-  assert.deepEqual(rows.map((p) => p.id).slice(1), ['gamma']);
-  assert.deepEqual(rows[0].children.map((c) => c.id), ['editor', 'beta']);
-  assert.deepEqual(errors, []); await page.close();
 });
 
 test('overlapping settings edits offer explicit recovery without losing unrelated changes', async () => {
@@ -174,7 +129,7 @@ test('notes autosave while editing and Ctrl+Enter closes after durable saving', 
 test('icon picker previews changes, cancellation preserves the pin and Apply commits the choice', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ pinned: [app] }), viewport: { width: 1200, height: 800 } });
   await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
-  await page.locator('.library-pin').getByRole('button', { name: 'Editor', exact: true }).click();
+  await page.locator('.dock-list').getByRole('button', { name: 'Editor', exact: true }).click();
   await page.getByRole('button', { name: /Change icon/, exact: false }).click();
   const dialog = page.getByRole('dialog', { name: 'Choose icon', exact: true });
   await dialog.getByRole('searchbox', { name: 'Search icons', exact: true }).fill('coffee');
@@ -286,38 +241,19 @@ test('an inaccessible folder offers retry instead of claiming it is empty', asyn
   assert.deepEqual(errors,[]);await page.close();
 });
 
-test('library keeps one compact editable dock, and an item opens as its own page', async () => {
-  const {page,errors}=await openPage(browser,port,'settings.html',{cfg:makeConfig({pinned:[app]}),viewport:{width:1280,height:850}});
-  await page.getByRole('navigation').getByRole('button',{name:'Apps & folders',exact:true}).click();
-  const editor=page.getByRole('region',{name:'In your dock',exact:true});
-  await editor.getByRole('button',{name:'Editor',exact:true}).waitFor();
-  const geometry=await page.evaluate(()=>{
-    const editor=document.querySelector('.library-dock-editor');
-    return {height:editor.getBoundingClientRect().height,previewCount:editor.querySelectorAll('.live-preview-scene').length,catalog:document.querySelectorAll('.app-library-section').length};
-  });
-  assert.ok(geometry.height<=180,`The persistent editor occupies ${geometry.height}px`);
-  assert.equal(geometry.previewCount,0,'The editable dock must not be duplicated by a second preview');
-  assert.equal(geometry.catalog,0,'The catalog waits behind Add apps');
-  await editor.getByRole('button',{name:'Editor',exact:true}).click();
-  await page.locator('.library-inspector').getByRole('textbox',{name:'Rename',exact:true}).waitFor();
-  assert.equal(await page.locator('.ui-breadcrumb [aria-current="page"]').innerText(),'Editor');
-  assert.deepEqual(errors,[]);await page.close();
-});
-
 test('widget filtering narrows the gallery and a widget opens as its own page', async () => {
   const {page,errors}=await openPage(browser,port,'settings.html',{viewport:{width:1280,height:850}});
   await page.getByRole('navigation').getByRole('button',{name:'Widgets',exact:true}).click();
-  await page.getByRole('button',{name:'Add widget'}).first().click();
   const search=page.getByRole('searchbox',{name:'Search widgets',exact:true});
   await search.fill('focus');
   assert.equal(await page.locator('.catalog-card').count(),1);
-  await page.locator('.catalog-card',{hasText:'Focus'}).first().click();
+  await page.locator('.catalog-card .catalog-open').click();
   await page.getByRole('tab', { name: 'Appearance', exact: true }).click();
   await page.locator('.inspector').getByRole('radio',{name:'Solid',exact:true}).click();
   await page.locator('.inspector').getByRole('button',{name:'Add',exact:true}).click();
   await waitForAsyncCondition(page, async()=>{const cfg=await window.__TAURI__.core.invoke('get_config');return cfg.pinned.some(item=>item.widget==='focus' && item.style.variant==='solid');});
   await page.locator('.ui-breadcrumb-parent').click();
-  await page.locator('.widgets-on-dock-item').first().waitFor();
+  await page.locator('.widgets-on-dock li').first().waitFor();
   assert.deepEqual(errors,[]);await page.close();
 });
 
@@ -326,7 +262,7 @@ test('Add apps opens a dialog over the page and Escape closes it', async () => {
   await page.getByRole('navigation').getByRole('button',{name:'Apps & folders',exact:true}).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
   const dialog=page.getByRole('dialog',{name:'Add to your dock',exact:true});
-  await dialog.locator('.app-library-card').first().waitFor();
+  await dialog.locator('.app-card').first().waitFor();
   await dialog.getByRole('searchbox',{name:'Search apps…',exact:true}).fill('App 69');
   await dialog.getByRole('button',{name:'Add app: App 69',exact:true}).click();
   await waitForAsyncCondition(page, async()=>(await window.__TAURI__.core.invoke('get_config')).pinned.some(item=>item.name==='App 69'));
@@ -358,15 +294,15 @@ test('native icon refresh retries extraction while utilities remain searchable i
   const {page,errors}=await openPage(browser,port,'settings.html',{initScript:`const old=window.__TAURI__.core.invoke;window.iconReady=false;window.__TAURI__.core.invoke=(cmd,args)=>cmd==='list_installed_apps'?Promise.resolve([{items:[{name:'Editor',path:'C:/editor.exe'},{name:'Browser',path:'C:/browser.exe'},{name:'PowerShell',path:'C:/Windows/powershell.exe'}]}]):cmd==='app_icon'?Promise.resolve(window.iconReady?'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>':null):old(cmd,args);`});
   await page.getByRole('navigation').getByRole('button',{name:'Apps & folders',exact:true}).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  await page.getByRole('button',{name:'Select app: Editor',exact:true}).waitFor();
-  const tools=page.locator('.app-library-utilities');
+  await page.getByRole('button',{name:'Add app: Editor',exact:true}).waitFor();
+  const tools=page.locator('.add-apps-more').first();
   assert.equal(await tools.getAttribute('open'),null);
-  assert.equal(await page.getByRole('button',{name:'Select app: PowerShell',exact:true}).isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Add app: PowerShell',exact:true}).isVisible(),false);
   await page.evaluate(()=>window.iconReady=true);
   await page.getByRole('button',{name:'Refresh list',exact:true}).click();
-  await page.getByRole('button',{name:'Select app: Editor',exact:true}).locator('img').waitFor();
+  await page.getByRole('button',{name:'Add app: Editor',exact:true}).locator('img').waitFor();
   await page.getByRole('searchbox',{name:'Search apps…',exact:true}).fill('powershell');
-  await page.getByRole('button',{name:'Select app: PowerShell',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add app: PowerShell',exact:true}).waitFor();
   await page.getByRole('button',{name:'Add app: PowerShell',exact:true}).click();
   await waitForAsyncCondition(page, async()=>(await window.__TAURI__.core.invoke('get_config')).pinned.some(item=>item.name==='PowerShell'));
   assert.deepEqual(errors,[]);await page.close();
@@ -385,9 +321,9 @@ test('Windows known folders use the selected group and participate in undo', asy
   const {page,errors}=await openPage(browser,port,'settings.html',{cfg:makeConfig({pinned:[{id:'group',kind:'group',name:'Work',children:[]}]}),initScript:`const old=window.__TAURI__.core.invoke;window.__TAURI__.core.invoke=(cmd,args)=>cmd==='known_folders'?Promise.resolve([['documents','C:/Users/Owner/Documents']]):old(cmd,args);`});
   await page.getByRole('navigation').getByRole('button',{name:'Apps & folders',exact:true}).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  await page.locator('.library-destination select').selectOption('group');
+  await page.locator('.add-apps-into select').selectOption('group');
   await page.getByRole('tab',{name:'Folders',exact:true}).click();
-  await page.getByRole('button',{name:'Documents',exact:true}).click();
+  await page.getByRole('button',{name:'Add app: Documents',exact:true}).click();
   await page.keyboard.press('Escape');
   await waitForAsyncCondition(page, async()=>{const cfg=await window.__TAURI__.core.invoke('get_config');return cfg.pinned.length===1&&cfg.pinned[0].id==='group'&&cfg.pinned[0].name==='Work'&&cfg.pinned[0].children?.[0]?.kind==='folder'&&cfg.pinned[0].children[0].path==='C:/Users/Owner/Documents';});
   await page.getByRole('button',{name:'Undo',exact:true}).click();

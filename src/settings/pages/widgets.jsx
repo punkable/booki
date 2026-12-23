@@ -1,19 +1,17 @@
 /* Widget catalog and per-instance settings, separated into accessible steps. */
-import React, { useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useEffect, useRef, useState } from "react";
 import { t } from "../../i18n.js";
 import { icon } from "../../icons.js";
-import { WIDGET_ORDER, WIDGET_META, WIDGET_GLYPHS, widgetDisplayName } from "../../widgets-meta.js";
+import { WIDGET_ORDER, WIDGET_META, WIDGET_GLYPHS, canonicalWidget, widgetDisplayName } from "../../widgets-meta.js";
 import { WidgetContent, WidgetConnections } from "../widget-content.jsx";
-import { pluginsForWidget, pinnedWidgetInstances } from "../../widget-integrations.js";
+import { pluginsForWidget } from "../../widget-integrations.js";
 import { findPin, updatePin, removePin } from "../../pins.js";
-import { widgetRefs } from "../pin-model.js";
 import { WidgetPreview } from "../dock-preview.jsx";
 import { AccentPicker, PinHotkey } from "../controls.jsx";
-import { BreadcrumbHeader, Icon, PageHeader, Row, SegmentedControl, useModalControls } from "../ui.jsx";
+import { BreadcrumbHeader, Icon, PageHeader, Row, SegmentedControl } from "../ui.jsx";
 
 const name = (widget) => widgetDisplayName(widget, t);
-const CATEGORIES = [["all", "design.allWidgets", "grid"], ["available", "gallery.available", "plus"], ["time", "widgets.time", "clock"], ["system", "overhaul.system", "cpu"], ["media", "w.media", "music"], ["tools", "design.utilityWidgets", "sliders"]];
+const CATEGORIES = [["time", "widgets.time"], ["system", "overhaul.system"], ["media", "w.media"], ["tools", "design.utilityWidgets"]];
 const glyph = (widget) => ({ __html: icon(WIDGET_GLYPHS[widget] || "sparkles") });
 
 /** Settings of one widget copy: a pivot of tabs, the live preview always in view. */
@@ -43,104 +41,83 @@ function WidgetFields({ item, cfg, set, onChange }) {
   </div>;
 }
 
-/** A gallery card: what it looks like, what it does, and one clear action. */
-function CatalogCard({ widget, count, selected, style, onInspect, onAdd }) {
+/** What it looks like, what it does, and a + that puts it on the dock. */
+function CatalogCard({ widget, count, style, onOpen, onAdd }) {
   const meta = WIDGET_META[widget];
-  const pinned = count > 0;
-  return <article className="card catalog-card" data-widget={widget} data-selected={selected || undefined} style={{ "--widget-accent": meta.accent }}>
-    <button type="button" className="catalog-open" aria-pressed={selected} aria-label={`${name(widget)}${pinned ? `, ${t("widget.pinned")}` : ""}`} onClick={onInspect}>
-      <span className="catalog-preview" aria-hidden="true"><span className="catalog-stage"><WidgetPreview widget={widget} style={style} size={widget === "system" ? 30 : 40} /></span></span>
-      <span className="catalog-head">
-        <span className="catalog-icon" dangerouslySetInnerHTML={glyph(widget)} />
-        <span className="catalog-text"><span className="catalog-name"><span className="catalog-title">{name(widget)}</span>{pinned && <span className="catalog-badge" title={count > 1 ? t("gallery.count").replace("{n}", () => count) : t("gallery.onDock")} dangerouslySetInnerHTML={{ __html: icon("check") + (count > 1 ? `<b>${count}</b>` : "") }} />}</span>
-          <span className="catalog-desc">{t(meta.desc)}</span></span>
-      </span>
+  return <li className="card catalog-card" data-widget={widget} style={{ "--widget-accent": meta.accent }}>
+    <button type="button" className="catalog-open" aria-label={`${name(widget)}${count ? `, ${t("widget.pinned")}` : ""}`} onClick={onOpen}>
+      <span className="catalog-preview" aria-hidden="true"><WidgetPreview widget={widget} style={style} size={widget === "system" ? 32 : 44} /></span>
+      <span className="catalog-title">{name(widget)}</span>
+      <span className="catalog-desc">{t(meta.desc)}</span>
     </button>
-    <footer className="catalog-foot">
-      {pinned
-        ? <button type="button" className="button catalog-action" onClick={onInspect}><Icon name="settings" />{t("gallery.configure")}</button>
-        : <button type="button" className="button catalog-action" aria-label={t("widgetFlow.addNamed").replace("{name}", () => name(widget))} onClick={onAdd}><Icon name="plus" />{t("widget.add")}</button>}
+    <footer>
+      {count > 0 && <span className="catalog-badge"><Icon name="check" />{count > 1 ? t("gallery.count").replace("{n}", () => String(count)) : t("gallery.onDock")}</span>}
+      <button type="button" className={count ? "icon-button button-subtle" : "button"} title={count ? t("gallery.another") : undefined} aria-label={t(count ? "gallery.anotherNamed" : "widgetFlow.addNamed").replace("{name}", () => name(widget))} onClick={onAdd}><Icon name="plus" />{!count && t("widget.add")}</button>
     </footer>
-  </article>;
+  </li>;
 }
 
-/** The gallery as a dialog, like "Add apps": search, categories and cards. */
-function AddWidgetDialog({ onClose, children }) {
-  useModalControls(onClose);
-  return createPortal(<div className="modal-scrim" onClick={onClose}>
-    <div className="modal widget-add-dialog" role="dialog" aria-modal="true" aria-label={t("gallery.explore")} onClick={(event) => event.stopPropagation()}>
-      <header className="modal-head">
-        <h2 id="widgets-explore-title">{t("gallery.explore")}</h2>
-        <button type="button" className="icon-button" aria-label={t("stack.close")} title={t("stack.close")} onClick={onClose}><Icon name="x" /></button>
-      </header>
-      <div className="modal-body">{children}</div>
-    </div>
-  </div>, document.body);
-}
-
-/** The widgets on the dock, as they look there, one click from their settings. */
-function OnDock({ cfg, selectedId, onPick, onAdd }) {
-  const pins = WIDGET_ORDER.flatMap((widget) => pinnedWidgetInstances(cfg.pinned, widget));
+/** The widgets on the dock, in its order; a click opens their settings. */
+function OnDock({ pins, onPick, onOrder }) {
   return <section className="widgets-on-dock" aria-labelledby="widgets-on-dock-title">
-    <h2 id="widgets-on-dock-title">{t("gallery.onDock")} <span className="count">{pins.length}</span></h2>
-    {pins.length ? <ul>{pins.map((pin) => <li key={pin.id}>
-      <button type="button" data-pin-id={pin.id} className="widgets-on-dock-item" aria-pressed={selectedId === pin.id} style={{ "--widget-accent": WIDGET_META[pin.widget]?.accent }}
-        aria-label={t("widgetFlow.configureNamed").replace("{name}", () => pin.style?.device || name(pin.widget))} onClick={(event) => onPick(pin.id, event.currentTarget)}>
-        <span className="on-dock-preview" aria-hidden="true"><WidgetPreview widget={pin.widget} style={pin.style} size={32} /></span>
-        <span className="on-dock-name"><span className="catalog-icon" dangerouslySetInnerHTML={glyph(pin.widget)} />{pin.style?.device || name(pin.widget)}</span>
-        {pin.group && <span className="on-dock-group"><Icon name="folder" />{pin.group}</span>}
-      </button>
-    </li>)}</ul> : <div className="empty widgets-empty"><p>{t("gallery.emptyDock")}</p><button type="button" className="button" onClick={onAdd}><Icon name="plus" />{t("gallery.addWidget")}</button></div>}
+    <header><h2 id="widgets-on-dock-title">{t("gallery.onDock")}<span className="count">{pins.length}</span></h2>
+      {pins.length > 1 && <button type="button" className="link" onClick={onOrder}>{t("gallery.order")}</button>}</header>
+    <ul>{pins.map((pin) => <li key={pin.id}><button type="button" data-pin-id={pin.id} style={{ "--widget-accent": pin.style?.color || WIDGET_META[pin.widget]?.accent }}
+      aria-label={t("widgetFlow.configureNamed").replace("{name}", () => pin.style?.device || name(pin.widget))} onClick={() => onPick(pin.id)}>
+      <span className="catalog-icon" dangerouslySetInnerHTML={glyph(pin.widget)} />
+      <span>{pin.style?.device || name(pin.widget)}{pin.group && <small>{pin.group}</small>}</span>
+      <Icon name="settings" />
+    </button></li>)}</ul>
   </section>;
 }
 
-export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
+/** Every widget pin, those inside groups with their group's name. */
+const widgetPins = (pinned, group = "") => pinned.flatMap((pin) => pin.kind === "widget" && canonicalWidget(pin.widget) ? [{ ...pin, widget: canonicalWidget(pin.widget), group }]
+  : pin.kind === "group" ? widgetPins(pin.children || [], pin.name || t("group.new")) : []);
+const fold = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Words people look for that are not in a widget's name or description. */
+const ALSO = { ai: "ChatGPT Claude Codex OpenCode Hermes Cursor", devices: "USB Bluetooth" };
+
+export function WidgetsPage({ cfg, set, navigate, focusedPin, startAdding = false }) {
   const [selectedId, selectId] = useState(focusedPin || null);
-  const [adding, setAdding] = useState(startAdding && !focusedPin);
   const [draft, setDraft] = useState(null);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-  const origin = useRef(null);
+  const library = useRef(null);
   const saved = findPin(cfg.pinned, selectedId);
   const selected = saved?.kind === "widget" ? saved : draft;
+  const pins = widgetPins(cfg.pinned);
+  useEffect(() => {
+    if (!startAdding || focusedPin) return;
+    library.current?.scrollIntoView({ block: "start" });
+    library.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [startAdding, focusedPin]);
   const fresh = (widget) => ({ id: crypto.randomUUID(), kind: "widget", widget, name: name(widget), path: "", args: [], style: {} });
-  const deselect = () => { selectId(null); setDraft(null); };
-  const inspect = (widget) => {
-    // Clicking the widget already open closes its settings again.
-    if (selected?.widget === widget) { deselect(); return; }
-    setAdding(false);
-    origin.current = document.activeElement;
-    const refs = widgetRefs(cfg.pinned, widget);
-    const ref = refs.find((r) => r.id === selectedId) || refs[0];
-    selectId(ref?.id || null);
-    setDraft(ref ? null : fresh(widget));
+  // One on the dock opens as it is; another as a draft to try before adding.
+  const open = (widget) => {
+    const pin = pins.find((item) => item.widget === widget);
+    selectId(pin?.id || null); setDraft(pin ? null : fresh(widget));
   };
-  const pick = (id, from) => { if (selectedId === id && saved) { deselect(); return; } origin.current = from; setDraft(null); selectId(id); };
-  // One click adds it; its settings open beside the gallery to fine-tune.
-  const add = (widget) => { const pin = fresh(widget); set({ pinned: [...cfg.pinned, pin] }); setAdding(false); setDraft(null); selectId(pin.id); };
+  const add = (widget) => set({ pinned: [...cfg.pinned, fresh(widget)] });
   const change = (style) => {
     if (saved) set({ pinned: updatePin(cfg.pinned, saved.id, { style }) });
     else setDraft((item) => ({ ...item, style }));
   };
-  const fold = (value) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const words = fold(query).trim().split(/\s+/).filter(Boolean);
-  const widgets = WIDGET_ORDER.filter((widget) => (category === "all" || (category === "available" && !widgetRefs(cfg.pinned, widget).length) || WIDGET_META[widget].category === category)
-    && words.every((word) => fold(`${name(widget)} ${t(WIDGET_META[widget].desc)} ${widget === "ai" ? "ChatGPT Claude Codex OpenCode Hermes Cursor " + t("sessions.activity") : widget === "devices" ? "USB Bluetooth" : ""}`).includes(word)));
-  const instances = selected ? pinnedWidgetInstances(cfg.pinned, selected.widget) : [];
-  // Windows Settings: a chosen widget opens as its own page, full width,
-  // with "Widgets › name" to go back. Nothing is squeezed into a side column.
-  // The gallery is drawn anew on return, so focus finds the widget again.
+  const matches = (widget) => { const text = fold(`${name(widget)} ${t(WIDGET_META[widget].desc)} ${ALSO[widget] || ""}`); return words.every((word) => text.includes(word)); };
+  const shelves = CATEGORIES.map(([id, label]) => [label, WIDGET_ORDER.filter((widget) => WIDGET_META[widget].category === id && matches(widget))]).filter(([, widgets]) => widgets.length);
+  const instances = selected ? pins.filter((pin) => pin.widget === canonicalWidget(selected.widget)) : [];
+  // The page is drawn anew on return, so focus finds the widget again.
   const back = () => {
     const id = saved?.id, widget = selected?.widget;
     selectId(null); setDraft(null);
-    requestAnimationFrame(() => (document.querySelector(`.widgets-on-dock-item[data-pin-id="${CSS.escape(id || '')}"]`)
-      || document.querySelector(`.catalog-card[data-widget="${CSS.escape(widget || '')}"] .catalog-open`))?.focus());
+    requestAnimationFrame(() => (document.querySelector(`.widgets-on-dock [data-pin-id="${CSS.escape(id || "")}"]`)
+      || document.querySelector(`.catalog-card[data-widget="${CSS.escape(widget || "")}"] .catalog-open`))?.focus());
   };
   if (selected) return <>
     <BreadcrumbHeader parent={t("tab.widgets")} title={saved?.style?.device || name(selected.widget)} onBack={back} />
     <div className="inspector widget-sheet widget-page" style={{ "--widget-accent": WIDGET_META[selected.widget]?.accent }}>
       <header className="widget-page-hero">
-        <span className="widget-page-stage"><span className="catalog-stage"><WidgetPreview widget={selected.widget} style={selected.style || {}} size={56} /></span></span>
+        <span className="catalog-preview"><WidgetPreview widget={selected.widget} style={selected.style || {}} size={56} /></span>
         <div className="widget-page-text">
           <h2><span className="catalog-icon" dangerouslySetInnerHTML={glyph(selected.widget)} />{name(selected.widget)}</h2>
           <p>{saved ? (saved.group ? t("gallery.inGroup").replace("{group}", () => saved.group) : t("gallery.onDock")) : t(WIDGET_META[selected.widget]?.desc || "widget.defaultDesc")}</p>
@@ -158,31 +135,14 @@ export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
   </>;
   return <>
     <PageHeader title={t("tab.widgets")}>{t("apps.widgetsHint")}</PageHeader>
-    <div className="command-bar widgets-commands">
-      <button type="button" className="button button-accent" onClick={() => setAdding(true)}><Icon name="plus" />{t("gallery.addWidget")}</button>
-    </div>
-    <OnDock cfg={cfg} selectedId={saved?.id} onPick={pick} onAdd={() => setAdding(true)} />
-    {adding && <AddWidgetDialog onClose={() => setAdding(false)}>
-      <section className="widgets-explore" aria-labelledby="widgets-explore-title">
-        <div className="widgets-explore-head">
-          <label className="search-field"><Icon name="search" /><input type="search" data-initial-focus aria-label={t("design.widgetsSearch")} placeholder={t("design.widgetsSearch")} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }} /></label>
-        </div>
-        <div className="widget-pivot" role="group" aria-label={t("tab.widgets")}>
-          {CATEGORIES.map(([value, key, glyphName]) => <button key={value} type="button" className="pivot-item" aria-pressed={category === value} onClick={() => setCategory(value)}><Icon name={glyphName} />{t(key)}</button>)}
-        </div>
-        {(query || category !== "all") && <div className="gallery-result">
-          <span role="status">{t("tab.widgets")} · {widgets.length}</span>
-          <button className="button" type="button" onClick={() => { setQuery(""); setCategory("all"); }}>{t("gallery.resetFilters")}</button>
-        </div>}
-        <div className="catalog-grid">
-          {widgets.map((widget) => {
-            const refs = widgetRefs(cfg.pinned, widget);
-            return <CatalogCard key={widget} widget={widget} count={refs.length} selected={selected?.widget === widget}
-              style={findPin(cfg.pinned, refs[0]?.id)?.style} onInspect={() => inspect(widget)} onAdd={() => add(widget)} />;
-          })}
-          {!widgets.length && <p className="empty" role="status">{t("add.none")}</p>}
-        </div>
-      </section>
-    </AddWidgetDialog>}
+    {pins.length > 0 && <OnDock pins={pins} onPick={(id) => { setDraft(null); selectId(id); }} onOrder={() => navigate("apps")} />}
+    <section ref={library} className="widget-library" aria-labelledby="widget-library-title">
+      <header><h2 id="widget-library-title">{t("gallery.explore")}</h2>
+        <label className="search-field"><Icon name="search" /><input type="search" aria-label={t("design.widgetsSearch")} placeholder={t("design.widgetsSearch")} value={query} onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }} /></label></header>
+      {shelves.map(([label, widgets]) => <section key={label}><h3>{t(label)}</h3>
+        <ul className="catalog-grid">{widgets.map((widget) => { const here = pins.filter((pin) => pin.widget === widget); return <CatalogCard key={widget} widget={widget} count={here.length} style={here[0]?.style} onOpen={() => open(widget)} onAdd={() => add(widget)} />; })}</ul></section>)}
+      {!shelves.length && <p className="empty" role="status">{t("add.none")}</p>}
+    </section>
   </>;
 }

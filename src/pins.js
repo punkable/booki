@@ -78,6 +78,41 @@ export function placePin(items, pin, { beforeId, groupId } = {}) {
   return normalizeGroups(next);
 }
 
+/** Move several pins, in that order, before `beforeId` (or to the end) of a
+ * group or of the bar. Groups do not go inside groups. */
+export function placePins(items, ids, { groupId, beforeId } = {}) {
+  const row = groupId ? findPin(items, groupId)?.children || [] : items;
+  let at = beforeId ? row.findIndex((item) => item.id === beforeId) : row.length;
+  // Before one that moves too means before the next that stays.
+  while (at >= 0 && row[at] && ids.includes(row[at].id)) at++;
+  const anchor = row[at]?.id;
+  return ids.map((id) => findPin(items, id)).filter(Boolean)
+    .reduce((next, pin) => placePin(next, pin, { groupId, beforeId: anchor }), items);
+}
+
+const KINDS = ["app", "action", "folder", "group", "widget", "trash"];
+/** Put the bar in order "name", "used" (`rankOf` gives each app its place) or
+ * "kind". Separators divide it, and each part is ordered on its own. By name
+ * or by use only apps, folders and groups trade places; the rest stays put. */
+export function sortPins(items, by, { nameOf = (item) => item.name || "", rankOf = () => Infinity } = {}) {
+  const compare = {
+    name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
+    used: (a, b) => { const x = rankOf(a), y = rankOf(b); return x === y ? 0 : x - y; },
+    kind: (a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind),
+  }[by];
+  const moves = (item) => by === "kind" || ["app", "folder", "group"].includes(item.kind);
+  const out = [];
+  let part = [];
+  const flush = () => {
+    const sorted = part.filter(moves).sort(compare);
+    out.push(...part.map((item) => (moves(item) ? sorted.shift() : item)));
+    part = [];
+  };
+  for (const item of items) if (item.kind === "separator") { flush(); out.push(item); } else part.push(item);
+  flush();
+  return out;
+}
+
 const pathId = (path) => String(path || "").replaceAll("\\", "/").replace(/\/+$/, "").toLowerCase();
 
 /** The pin that already opens `path`, on the bar or inside a group.
@@ -110,27 +145,6 @@ export function insertPins(items, pins, index) {
 
 export function settingsPin() {
   return { id: crypto.randomUUID(), kind: 'action', action: 'settings', name: 'Booki', path: '', args: [] };
-}
-
-export const PIN_DRAG_TYPE = 'application/x-booki-pin';
-export function readPinDrop(dataTransfer) {
-  try {
-    const raw = dataTransfer.getData(PIN_DRAG_TYPE);
-    if (!raw || raw.length > 16384) return null;
-    const item = JSON.parse(raw);
-    const valid = (pin, depth = 0) => {
-      if (!pin || typeof pin.id !== 'string' || !pin.id || pin.id.length > 128 || typeof pin.name !== 'string' || pin.name.length > 1024) return false;
-      if (!['app', 'folder', 'widget', 'action', 'group', 'separator', 'trash'].includes(pin.kind)) return false;
-      if (pin.args !== undefined && (!Array.isArray(pin.args) || pin.args.length > 64 || pin.args.some((arg) => typeof arg !== 'string' || arg.includes('\0')))) return false;
-      if (pin.kind === 'action' && !['settings', 'dictate'].includes(pin.action)) return false;
-      if (['app', 'folder'].includes(pin.kind) && (typeof pin.path !== 'string' || !pin.path || pin.path.includes('\0'))) return false;
-      if (pin.kind === 'widget' && (typeof pin.widget !== 'string' || !pin.widget || pin.widget.length > 64)) return false;
-      if (pin.kind === 'group' && (depth > 0 || !Array.isArray(pin.children) || pin.children.length > 100 || !pin.children.every((child) => valid(child, depth + 1)))) return false;
-      return true;
-    };
-    if (!valid(item)) return null;
-    return item;
-  } catch (_) { return null; }
 }
 
 /** Detect pin kind for a filesystem path (dir → folder, else app). */
@@ -232,16 +246,6 @@ export function mergePins(pinned, fromId, toId, newGroupName = "Group") {
   if (newTo < 0) return list;
   withoutFrom.splice(newTo, 1, group);
   return withoutFrom;
-}
-
-/** Build a complete group in one edit, preserving member data and order. */
-export function groupSelected(pinned, ids, name, id) {
-  const selected = new Set(ids);
-  const children = pinned.filter((item) => selected.has(item.id) && canMergeKind(item.kind));
-  if (children.length < 2) return pinned;
-  const members = new Set(children.map((item) => item.id));
-  const group = { id, name, path: "", args: [], kind: "group", children };
-  return pinned.flatMap((item) => item.id === children[0].id ? [group] : members.has(item.id) ? [] : [item]);
 }
 
 /** Pull a child onto the dock, preserving the named container. */

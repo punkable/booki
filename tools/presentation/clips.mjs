@@ -99,17 +99,15 @@ await record('widgets', 'index.html', { theme: 'dark', surfaceStyle: 'glass', au
 await record('gallery', 'settings.html', { theme: 'light', pinned: [widget('clock'), widget('devices')] }, { width: 1180, height: 760 }, async (page) => {
   await page.getByRole('navigation').getByText('Widgets', { exact: true }).click();
   await pause(page, 900);
-  const open = page.locator('.widgets-commands .button-accent');
-  const o = await open.boundingBox();
-  await page.mouse.move(o.x + o.width / 2, o.y + o.height / 2, { steps: 20 });
-  await open.click();
-  await pause(page, 1000);
-  const add = page.locator('.widget-add-dialog .catalog-card').filter({ hasText: 'Weather' }).getByRole('button', { name: /Add/ });
+  const card = page.locator('.catalog-card[data-widget="weather"]');
+  const add = card.getByRole('button', { name: /^Add/ });
   const b = await add.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 25 });
   await pause(page, 300);
   await add.click();
   await pause(page, 1300);
+  await card.locator('.catalog-open').click();
+  await pause(page, 900);
   await page.getByRole('tab', { name: 'Appearance', exact: true }).click();
   await pause(page, 900);
   await page.locator('.widget-sheet .swatch').nth(9).click();

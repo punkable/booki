@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { matchScore } from "../dock/app-candidates.js";
-import { AppIcon } from "./app-library.jsx";
+import { AppIcon } from "./app-icon.jsx";
 import { Icon } from "./ui.jsx";
 
 const Face = ({ app }) => <AppIcon path={app.path || ""} name={app.name} />;

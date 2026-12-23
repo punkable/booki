@@ -5,8 +5,8 @@ import React, { useEffect, useState } from "react";
 import { dock as dockApi } from "../api.js";
 import { t } from "../i18n.js";
 import { groupPins, pinsKey } from "../pins.js";
-import { appCategory, pathKey, pinnedKeys } from "../dock/app-candidates.js";
-import { AppIcon } from "./app-library.jsx";
+import { pathKey, pinnedKeys } from "../dock/app-candidates.js";
+import { AppIcon } from "./app-icon.jsx";
 import { Icon } from "./ui.jsx";
 
 const SHOWN = 3;
@@ -21,7 +21,7 @@ function ideasFor(cfg, found) {
   const group = (found.group || []).map(pin).filter(Boolean);
   if (group.length > 1) ideas.push({ kind: "group", key: `group:${group.map((item) => item.id).sort().join(",")}`, pins: group });
   const unused = (found.unused || []).map(([id, days]) => ({ item: pin(id), days })).filter(({ item }) => item && !ignored.has(`unused:${item.id}`));
-  for (const app of (found.add || []).filter((app) => appCategory(app) !== "utilities" && !keys.has(pathKey(app.path))).slice(0, 2)) ideas.push({ kind: "add", key: pathKey(app.path), app });
+  for (const app of (found.add || []).filter((app) => !keys.has(pathKey(app.path))).slice(0, 2)) ideas.push({ kind: "add", key: pathKey(app.path), app });
   if (unused.length) ideas.push({ kind: "unused", key: "", pins: unused.slice(0, 4).map(({ item }) => item), days: Math.min(...unused.slice(0, 4).map(({ days }) => days)) });
   return ideas.filter((idea) => !ignored.has(idea.key)).slice(0, SHOWN);
 }

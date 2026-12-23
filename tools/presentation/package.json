@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "capture": "node capture.mjs",
     "render": "node render.mjs",
     "stills": "node stills.mjs",
     "desktop": "node desktop.mjs"

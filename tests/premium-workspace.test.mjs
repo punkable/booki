@@ -14,30 +14,43 @@ async function mockApps(page, fail = false) {
     };
   }, fail);
 }
-test('bulk selection retains apps across searches and adds them together', async () => {
+test('apps are added one after another, across searches, without closing the dialog', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html');
   await mockApps(page); await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Select app: Alpha', exact: true }).check();
-  await page.locator('.app-library-tools input').fill('Beta');
-  await page.getByRole('checkbox', { name: 'Select app: Beta', exact: true }).check();
-  await page.getByRole('button', { name: 'Add selected (2)', exact: true }).click();
+  await page.getByRole('button', { name: 'Add app: Alpha', exact: true }).click();
+  await page.getByRole('button', { name: 'In dock: Alpha', exact: true }).waitFor();
+  await page.getByRole('searchbox', { name: 'Search apps…' }).last().fill('Beta');
+  await page.getByRole('button', { name: 'Add app: Beta', exact: true }).click();
   await page.waitForTimeout(300);
   const cfg = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));
   assert.deepEqual(cfg.pinned.map((p) => p.name), ['Alpha', 'Beta']);
   assert.deepEqual(errors, []); await page.close();
 });
-test('partial discovery failure reports the problem while retaining usable recommendations', async () => {
+test('when the app list fails the dialog says so and tries again', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html');
   await mockApps(page, true); await page.getByRole('button', { name: 'Apps & folders', exact: true }).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: 'Some app sources' }).waitFor();
-  assert.equal(await page.locator('.app-library-card').filter({ hasText: 'Zed' }).count(), 1);
+  const problem = page.getByRole('alert').filter({ hasText: 'Some app sources' });
+  await problem.waitFor();
+  await mockApps(page);
+  await problem.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: 'Add app: Alpha', exact: true }).waitFor();
+  assert.equal(await problem.count(), 0);
+  assert.deepEqual(errors, []); await page.close();
+});
+test('a suggestion sent away stays among all apps and can be brought back', async () => {
+  const { page, errors } = await openPage(browser, port, 'settings.html');
+  await mockApps(page); await page.getByRole('button', { name: 'Apps & folders', exact: true }).click();
+  await page.getByRole('button', { name: 'Add apps', exact: true }).click();
+  const suggested = page.getByRole('heading', { name: 'Most used', exact: true });
+  await suggested.waitFor();
   await page.getByRole('button', { name: 'Hide suggestion: Zed', exact: true }).click();
-  assert.equal(await page.locator('.app-library-card').filter({ hasText: 'Zed' }).count(), 0);
+  await suggested.waitFor({ state: 'detached' });
+  assert.equal(await page.getByRole('button', { name: 'Add app: Zed', exact: true }).count(), 1);
   await page.getByText('Recommendations & privacy', { exact: true }).click();
   await page.getByRole('button', { name: 'Restore hidden suggestions', exact: true }).click();
-  assert.equal(await page.locator('.app-library-card').filter({ hasText: 'Zed' }).count(), 1);
+  await suggested.waitFor();
   assert.deepEqual(errors, []); await page.close();
 });
 test('finish presets preserve pins and the library fits a narrow Settings window', async () => {
@@ -50,7 +63,7 @@ test('finish presets preserve pins and the library fits a narrow Settings window
   assert.deepEqual(saved.pinned, cfg.pinned); assert.equal(saved.surfaceStyle, 'solid');
   await mockApps(page); await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  await page.locator('.app-library-card').first().waitFor();
+  await page.locator('.app-card').first().waitFor();
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []); await page.close();
 });

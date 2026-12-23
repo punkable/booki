@@ -9,9 +9,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findSettings } from "../src/settings/search.js";
-import {
-  widgetRefs,
-} from "../src/settings/pin-model.js";
 
 // ── search ────────────────────────────────────────────────────────────────
 
@@ -49,43 +46,6 @@ test("search returns nothing for gibberish", () => {
 });
 
 // ── pin model ─────────────────────────────────────────────────────────────
-
-const pinned = [
-  { id: "a", kind: "app", name: "One" },
-  { id: "w1", kind: "widget", widget: "clock", style: { variant: "glass" } },
-  {
-    id: "g1",
-    kind: "group",
-    name: "Group",
-    children: [
-      { id: "k1", kind: "app", name: "Kid" },
-      { id: "w2", kind: "widget", widget: "clock", style: { variant: "solid" } },
-    ],
-  },
-];
-
-test("widgetRefs finds the same widget on the bar and inside a group", () => {
-  const refs = widgetRefs(pinned, "clock");
-  assert.equal(refs.length, 2);
-  assert.equal(refs[0].type, "top");
-  assert.equal(refs[0].id, "w1");
-  assert.equal(refs[1].type, "child");
-  assert.equal(refs[1].groupId, "g1");
-  assert.equal(refs[1].id, "w2");
-});
-
-test("widgetRefs copes with an empty or missing list", () => {
-  assert.deepEqual(widgetRefs([], "clock"), []);
-  assert.deepEqual(widgetRefs(null, "clock"), []);
-  assert.deepEqual(widgetRefs(pinned, "battery"), []);
-});
-
-test("widgetRefs finds a widget saved under a name it replaced", () => {
-  const legacy = [{ id: "old", kind: "widget", widget: "cpu" }, { id: "t", kind: "widget", widget: "tasks" }];
-  assert.deepEqual(widgetRefs(legacy, "system").map((ref) => ref.id), ["old"]);
-  assert.deepEqual(widgetRefs(legacy, "focus").map((ref) => ref.id), ["t"]);
-});
-
 
 test("groups saved with the old Apple palette show the matching Windows shade", async () => {
   const { groupAppearance, GROUP_PALETTE } = await import("../src/group-style.js");

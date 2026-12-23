@@ -8,14 +8,14 @@ test.after(async () => { await browser.close(); srv.close(); });
 test('a narrow window opens a dock item as its own page and back returns focus to it', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { viewport: { width: 520, height: 680 }, cfg: makeConfig({ pinned: [{ id:'e', kind:'app', name:'Editor', path:'C:/editor.exe', args:[] }] }) });
   await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
-  const pin = page.locator('.library-pin').getByRole('button', { name: 'Editor', exact: true });
+  const pin = page.locator('.dock-list > li').getByRole('button', { name: 'Editor', exact: true });
   await pin.click();
-  const details = page.locator('.library-inspector');
+  const details = page.locator('.pin-page');
   await details.getByRole('textbox', { name: 'Rename', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
   await page.locator('.ui-breadcrumb-parent').click();
   await page.waitForTimeout(100);
-  assert.equal(await page.locator('.library-pin').getByRole('button', { name: 'Editor', exact: true }).evaluate(e=>e===document.activeElement),true);
+  assert.equal(await page.locator('.dock-list > li').getByRole('button', { name: 'Editor', exact: true }).evaluate(e=>e===document.activeElement),true);
   assert.deepEqual(errors, []); await page.close();
 });
 
@@ -69,8 +69,7 @@ test('an accepted native backdrop follows system appearance and returns to solid
 test('widget inspector options stay readable and support radio-group keyboard navigation', async () => {
   const {page,errors} = await openPage(browser,port,'settings.html',{viewport:{width:1280,height:850}});
   await page.getByRole('navigation').getByRole('button',{name:'Widgets',exact:true}).click();
-  await page.getByRole('button',{name:'Add widget'}).first().click();
-  await page.locator('.catalog-card',{hasText:'Focus'}).first().click();
+  await page.locator('.catalog-card[data-widget="focus"] .catalog-open').click();
   await page.getByRole('tab', { name: 'Appearance', exact: true }).click();
   const group = page.getByRole('radiogroup',{name:'Look',exact:true});
   assert.equal(await group.getByRole('radio',{name:'Minimal',exact:true}).locator('span').evaluate(el=>el.scrollWidth <= el.clientWidth + 1),true);

@@ -252,7 +252,9 @@ pub(crate) async fn dock_ideas() -> Ideas {
             add: used
                 .iter()
                 .filter(|app| {
-                    worth_adding(app, now) && !pinned.contains(&pin_care::program(&app.path))
+                    worth_adding(app, now)
+                        && !crate::app_shelf::is_tool(&app.path)
+                        && !pinned.contains(&pin_care::program(&app.path))
                 })
                 .take(6)
                 .cloned()

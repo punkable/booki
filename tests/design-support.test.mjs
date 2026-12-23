@@ -39,21 +39,21 @@ test('Library keeps pin labels visible in short windows and Escape returns to th
     assert.ok((await item.innerText()).trim().length > 0);
   }
   await page.keyboard.press('Escape');
-  const pin = page.locator('.library-pin').getByRole('button', { name: 'Editor', exact: true });
-  const visibleLabel = await page.locator('.library-pin-name').evaluate((label) => {
+  const pin = page.locator('.dock-list > li').getByRole('button', { name: 'Editor', exact: true });
+  const visibleLabel = await page.locator('.dock-row-name').evaluate((label) => {
     const text = label.getBoundingClientRect();
-    const strip = label.closest('.library-pin-strip').getBoundingClientRect();
-    return text.top >= strip.top && text.bottom <= strip.bottom;
+    const page = label.closest('.settings-main').getBoundingClientRect();
+    return text.top >= page.top && text.bottom <= page.bottom;
   });
-  assert.ok(visibleLabel, 'the pin name is inside the scroll strip');
+  assert.ok(visibleLabel, 'the pin name is in view');
   await pin.click();
   // The item's page opens; Escape goes back and returns focus to the pin.
-  await page.locator('.library-inspector').waitFor();
+  await page.locator('.pin-page').waitFor();
   await page.keyboard.press('Escape');
-  await page.locator('.library-pin').getByRole('button', { name: 'Editor', exact: true }).waitFor();
+  await page.locator('.dock-list > li').getByRole('button', { name: 'Editor', exact: true }).waitFor();
   await page.waitForTimeout(100);
-  assert.equal(await page.locator('.library-pin').getByRole('button', { name: 'Editor', exact: true }).evaluate((button) => button === document.activeElement), true);
-  assert.equal(await page.locator('.library-inspector').count(), 0);
+  assert.equal(await page.locator('.dock-list > li').getByRole('button', { name: 'Editor', exact: true }).evaluate((button) => button === document.activeElement), true);
+  assert.equal(await page.locator('.pin-page').count(), 0);
   assert.deepEqual(errors, []);
   await page.close();
 });

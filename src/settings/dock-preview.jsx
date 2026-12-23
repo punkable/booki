@@ -37,12 +37,12 @@ export function WidgetPreview({ widget: rawWidget, style: rawStyle, size = 48, g
       el.querySelector(".w-pv-title").textContent = widgetDisplayName(widget, t);
       el.querySelector(".w-pv-sub").textContent = t(widget === "notes" ? "w.notesEmpty" : "clip.empty");
     } else if (RING_WIDGETS.includes(widget)) {
-      setMetric(el, widgetDisplayName(widget, t), { battery: 78, devices: 72, ai: 42, volume: 55 }[widget] || 0);
+      setMetric(el, widgetDisplayName(widget, t), { battery: 78, devices: 72, ai: 42, volume: 55, updates: 3 }[widget] || 0);
     } else if (widget === "clock") {
       const parts = clockParts(new Date(), curLang(), style);
       setText(el, parts.date, parts.time);
     } else {
-      const examples = { media: [t("w.media"), t("w.mediaIdle")], focus: [t("w.focus"), "25:00"], calendar: [new Date().toLocaleDateString(curLang(), { month: "short", weekday: "short" }), String(new Date().getDate())], weather: [t("w.weather"), "21°"] };
+      const examples = { media: [t("w.media"), t("w.mediaIdle")], focus: [t("w.focus"), "25:00"], calendar: [new Date().toLocaleDateString(curLang(), { month: "short", weekday: "short" }), String(new Date().getDate())], weather: [t("w.weather"), "21°"], wifi: [t("w.wifi"), t("w.sampleWifi")], bluetooth: [t("w.bluetooth"), "2"], lighting: [t("w.lighting"), t("w.sampleLight")] };
       setText(el, ...(examples[widget] || [widgetDisplayName(widget, t), "—"]));
     }
   }, [widget, style, size]);

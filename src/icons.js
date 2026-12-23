@@ -144,6 +144,9 @@ const iconMap = {
   // Several windows opening at once.
   launch: () => S(`<rect x="3" y="9" width="11" height="11" rx="2"/><path d="M8 6.500A2.500 2.500 0 0 1 10.500 4H18a2.500 2.500 0 0 1 2.500 2.500V14a2.500 2.500 0 0 1-2.500 2.500"/>`),
   send: () => S(`<path d="M20.5 3.5 3.6 9.6a.6.6 0 0 0 0 1.13l6.7 2.67 2.67 6.7a.6.6 0 0 0 1.13 0z"/><path d="m10.4 13.4 4.2-4.2"/>`),
+  "arrow-up": () => S(`<path d="M12 19V5M6 11l6-6 6 6"/>`),
+  "arrow-down": () => S(`<path d="M12 5v14M6 13l6 6 6-6"/>`),
+  sort: () => S(`<path d="M7 5v14M3.500 15.500 7 19l3.500-3.500M13 7h8M13 12h6M13 17h4"/>`),
   gpu: () => S(`<path d="M3 5v14"/><rect x="5" y="7" width="16" height="10" rx="2"/><circle cx="10" cy="12" r="2.4"/><circle cx="16" cy="12" r="2.4"/>`),
   mic: () => S(`<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>`),
   camera: () => S(`<rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 11 4.2-2.6a.8.8 0 0 1 1.3.7v5.8a.8.8 0 0 1-1.3.7L15.5 13"/>`),

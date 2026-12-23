@@ -160,6 +160,19 @@ export function everyKindPinned() {
   ];
 }
 
+/* What Rust's app_shelf answers, from the lists a test gives for what is
+   installed, open and used most. */
+async function shelfOf(ask, refresh) {
+  const key = (path) => path.toLowerCase().replaceAll("\\", "/");
+  const [groups, open, used] = await Promise.all([ask("list_installed_apps", { refresh }), Promise.resolve(ask("list_windows")).catch(() => []), Promise.resolve(ask("frequent_apps", { limit: 50 })).catch(() => [])]);
+  const apps = new Map();
+  const put = (name, path) => { if (!apps.has(key(path))) apps.set(key(path), { name, path, key: key(path), tool: /(powershell|cmd|screensketch)/i.test(path), open: false }); return apps.get(key(path)); };
+  for (const item of (groups || []).flatMap((group) => group.items)) put(item.name, item.path);
+  for (const window of open || []) if (window.exe) put(window.app || window.exe.split(/[\\/]/).pop().replace(/\.exe$/i, ""), window.exe).open = true;
+  (used || []).forEach((app, place) => { put(app.name, app.path).used = place; });
+  return { apps: [...apps.values()].sort((a, b) => a.name.localeCompare(b.name)), keys: {} };
+}
+
 /* The fake bridge. `stats` lets a test drive edge cases — most importantly
    battery < 0, which is what a desktop PC reports and what used to throw. */
 function bridgeSource(cfg, { stats = {} } = {}) {
@@ -181,6 +194,7 @@ function bridgeSource(cfg, { stats = {} } = {}) {
   return `
     let storedConfig = ${JSON.stringify(cfg)};
     const noteDrafts = JSON.parse(sessionStorage.getItem("mock-note-drafts") || "{}");
+    const shelfOf = ${shelfOf};
     window.__bookiErrors = [];
     window.__listeners = {};
     window.__TAURI__ = {
@@ -206,6 +220,8 @@ function bridgeSource(cfg, { stats = {} } = {}) {
             case "list_monitors":
               return Promise.resolve([{ index: 0, name: "D1", x: 0, y: 0, w: 1920, h: 1080, primary: true }]);
             case "list_installed_apps": case "profile_list": case "profile_deleted": case "recent_files": case "app_recent_items": return Promise.resolve([]);
+            case "hotkeys_refused": return Promise.resolve([]);
+            case "app_shelf": return shelfOf((cmd, args) => window.__TAURI__.core.invoke(cmd, args), args.refresh);
             case "recent_files_for": return Promise.resolve(null);
             case "get_autostart": return Promise.resolve(false);
             case "take_pending_tab": return Promise.resolve(null);

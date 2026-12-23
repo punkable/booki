@@ -24,7 +24,7 @@ test("dashboard applies scenarios without replacing pins and stays inside a smal
   assert.deepEqual(errors, []); await page.close();
 });
 
-test("adding apps displays local usage in order and reaches installed apps beyond the first page", async () => {
+test("adding apps displays local usage in order and reaches every installed app", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html");
   await page.evaluate(() => {
     const old = window.__TAURI__.core.invoke;
@@ -36,14 +36,12 @@ test("adding apps displays local usage in order and reaches installed apps beyon
   });
   await page.getByRole("button", { name: "Apps & folders", exact: true }).click();
   await page.getByRole("button", { name: "Add apps", exact: true }).click();
-  await page.locator(".app-library-card").first().waitFor();
-  assert.deepEqual((await page.locator(".app-library-card > span:nth-child(2)").allTextContents()).slice(0, 2), ["Zed", "Atom"]);
+  await page.getByRole("button", { name: "Add app: Zed", exact: true }).waitFor();
+  assert.deepEqual((await page.locator(".app-card-name").allTextContents()).slice(0, 2), ["Zed", "Atom"]);
   await page.getByRole("button", { name: "Add app: Zed", exact: true }).click();
   await page.waitForTimeout(300);
   const saved = await page.evaluate(() => window.__TAURI__.core.invoke("get_config")); assert.equal(saved.pinned[0].name, "Zed");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  assert.equal(await page.locator(".app-library-card").filter({ hasText: "App 089" }).count(), 1);
+  assert.equal(await page.locator(".app-card").filter({ hasText: "App 089" }).count(), 1);
   assert.deepEqual(errors, []); await page.close();
 });
 

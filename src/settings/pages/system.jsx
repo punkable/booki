@@ -37,6 +37,8 @@ function Autostart({ cfg, set }) {
     when another one already has it instead of leaving a shortcut that does nothing. */
 function Shortcuts({ cfg, set }) {
   const [taken, setTaken] = useState("");
+  const say = (names) => setTaken(names.map((name) => formatHotkey(name, curLang())).join(", "));
+  useEffect(() => { dockApi.hotkeysRefused().then(say).catch(() => {}); }, []);
   const apply = async (patch) => {
     const next = { ...cfg, ...patch };
     set(patch);
@@ -45,7 +47,7 @@ function Shortcuts({ cfg, set }) {
       await dockApi.applyHotkeys(next.hotkey || "", next.positionHotkeys !== false, next.hotkeyModifier || "Alt", next.launcherHotkey ?? "Ctrl+Alt+Space");
     } catch (error) {
       const names = String(error?.message ?? error).split(": ").slice(1).join(": ").split(", ").filter(Boolean);
-      setTaken(names.map((name) => formatHotkey(name, curLang())).join(", ") || "?");
+      if (names.length) say(names); else setTaken("?");
     }
   };
   return <SettingsSection icon="keyboard" title={t("tab.shortcuts")}>

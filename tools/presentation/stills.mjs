@@ -143,11 +143,11 @@ async function shootSettings(locale, theme, pageName) {
     await page.waitForTimeout(500);
   }
   if (pageName === 'apps') {
-    // Select the Work group, then open its icon picker.
-    await page.locator('.library-pin-strip button[aria-label="Work"]').click();
+    // Open the Work group, then its icon picker.
+    await page.locator('.dock-row-main[aria-label="Work"]').click();
     await page.waitForTimeout(400);
-    // Opening a group shows its members; the crumb opens its inspector.
-    if (!(await page.locator('.group-look').count())) { await page.locator('.library-crumb-group').click(); await page.waitForTimeout(400); }
+    await page.locator('.group-hero-icon').click();
+    await page.waitForTimeout(300);
     await page.locator('.group-look .look-trigger').nth(1).click();
     await page.waitForTimeout(300);
   }

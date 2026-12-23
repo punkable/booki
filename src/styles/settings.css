@@ -438,17 +438,6 @@
 .search-field input { width: 100%; height: 32px; padding: 0 10px 0 34px; color: var(--ink); font: inherit; background: var(--field); border: 1px solid var(--control-stroke); border-bottom-color: var(--strong-stroke); border-radius: var(--r-control); outline: none; }
 .search-field input:focus { border-bottom: 2px solid var(--accent-mark); }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 16px; }
-.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px; align-content: start; }
-.catalog-card { display: flex; flex-direction: column; gap: 12px; padding: 12px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease); }
-.catalog-card:hover { background: var(--card-hover); }
-.catalog-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent-mark); }
-.catalog-head { display: flex; align-items: flex-start; gap: 10px; }
-.catalog-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; color: var(--widget-accent); background: color-mix(in srgb, var(--widget-accent) 16%, transparent); border-radius: var(--r-control); }
-.catalog-icon svg { width: 18px; height: 18px; }
-.catalog-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.catalog-name { font-weight: 600; }
-.catalog-desc { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); line-height: calc(16px * var(--os-text-scale, 1)); }
-.catalog-preview { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 10px; overflow: hidden; background: var(--subtle-pressed); border-radius: 6px; }
 .inspector, .workspace-inspector { position: sticky; top: 0; display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); outline: none; }
 .inspector > * + *, .workspace-inspector > * + * { border-top: 1px solid var(--divider); }
 .inspector-back, .inspector-dismiss { align-self: flex-start; margin: 8px; }
@@ -529,74 +518,11 @@
 }
 
 /* ── Apps & folders ─────────────────────────────────────────────────────── */
-/* The dock being edited stays in view while the catalog below scrolls. */
-/* ── Apps: the dock being edited, the library, the inspector ─────────────── */
-.library-dock-editor { position: relative; margin: 0 0 20px; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
-.library-dock-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--divider); }
-.library-dock-head > strong { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: calc(15px * var(--os-text-scale, 1)); font-weight: 600; }
-.library-count { min-width: 22px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); font-weight: 600; background: var(--subtle-pressed); border-radius: 999px; }
 .workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.library-dock-head .button { min-height: 30px; padding: 0 10px; font-size: calc(13px * var(--os-text-scale, 1)); }
-.library-pin-strip { display: grid; grid-template-columns: repeat(auto-fill, 88px); gap: 4px; max-height: 180px; overflow-y: auto; padding: 6px 10px; scrollbar-width: thin; }
-.library-pin { position: relative; display: flex; flex-direction: column; align-items: stretch; border-radius: var(--r-card); transition: background var(--dur-1) var(--ease); }
-.library-pin:hover { background: var(--subtle-hover); }
-.library-pin.selected { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--accent-mark); }
-.library-pin > button:first-child { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; width: 100%; padding: 8px 4px 6px; color: var(--ink); font: inherit; font-size: calc(12px * var(--os-text-scale, 1)); line-height: calc(15px * var(--os-text-scale, 1)); background: none; border: 0; border-radius: inherit; cursor: grab; }
-.library-pin > button:first-child > :first-child { flex: none; width: 40px; height: 40px; }
-.library-pin-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.library-pin.is-separator .live-preview-separator { background: linear-gradient(var(--strong-stroke), var(--strong-stroke)) center / 2px 100% no-repeat; border: 0; box-shadow: none; }
-.library-pin.is-separator .library-pin-name { color: var(--ink-2); }
-.library-pin input { position: absolute; top: 6px; left: 6px; margin: 0; accent-color: var(--accent); opacity: 0; transition: opacity var(--dur-1) var(--ease); }
-.library-pin:hover input, .library-pin input:focus-visible, .library-pin input:checked, .library-pin-strip.selecting .library-pin input { opacity: 1; }
-.library-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--divider); }
-.library-bulk-actions > span { min-width: 24px; height: 24px; display: grid; place-items: center; color: var(--accent-contrast); font-size: calc(12px * var(--os-text-scale, 1)); font-weight: 600; background: var(--accent); border-radius: 999px; }
-.library-drop-hint { margin: 0; padding: 8px 14px 10px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); border-top: 1px solid var(--divider); }
-
-.library-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 16px; }
-.library-workspace:has(> .library-inspector[data-empty="true"]) { grid-template-columns: minmax(0, 1fr); }
-.library-inspector[data-empty="true"] { display: none; }
-.library-inspector { top: 240px; gap: 12px; padding-bottom: 16px; box-shadow: var(--card-shadow); }
-.library-inspector > * + * { border-top: 0; }
-.library-inspector label { display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
-.library-inspector label input { height: 34px; padding: 0 10px; color: var(--ink); font: inherit; font-size: calc(14px * var(--os-text-scale, 1)); background: var(--field); border: 1px solid var(--control-stroke); border-radius: var(--r-control); outline: none; }
-.library-inspector label input:focus { border-bottom: 2px solid var(--accent-mark); box-shadow: none; }
-.library-inspector .muted { font-size: calc(12px * var(--os-text-scale, 1)); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
-.library-inspector > .button { justify-content: center; }
 /* Drop feedback in the pin strip: a bar between pins to reorder, a ring
    around a pin to file into it (or make a group with it). */
-.library-pin.drop-before::before, .library-pin.drop-after::after { content: ""; position: absolute; top: 8px; bottom: 8px; width: 3px; background: var(--accent-mark); border-radius: 2px; pointer-events: none; }
-.library-pin.drop-before::before { left: -3px; }
-.library-pin.drop-after::after { right: -3px; }
-.library-pin.drop-into, .library-pin.drop-merge { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 2px var(--accent-mark); }
-.library-pin.drop-into > button:first-child > :first-child, .library-pin.drop-merge > button:first-child > :first-child { transform: scale(1.08); }
-.library-pin > button:first-child > :first-child { transition: transform var(--dur-2) var(--ease); }
-.library-pin.is-dragging { opacity: 0.35; }
-@media (prefers-reduced-motion: reduce) { .library-pin > button:first-child > :first-child { transition: none; } }
-.library-drop-label { position: absolute; left: 50%; top: 2px; z-index: 2; max-width: calc(100% + 24px); overflow: hidden; text-overflow: ellipsis; translate: -50% 0; padding: 3px 8px; color: var(--accent-contrast); font-size: calc(11.5px * var(--os-text-scale, 1)); font-weight: 600; white-space: nowrap; background: var(--accent); border-radius: 999px; pointer-events: none; }
 
 /* An open group takes the strip's place, like opening a folder. */
-.library-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; margin-right: auto; color: var(--ink-2); }
-.library-crumbs > svg { flex: none; width: 14px; height: 14px; }
-.library-dock-head .library-crumb-back { gap: 6px; background: transparent; border-color: transparent; }
-.library-dock-head .library-crumb-back:hover { background: var(--subtle-hover); }
-.library-dock-head .library-crumb-back.drop-out { color: var(--accent-contrast); background: var(--accent); }
-.library-crumb-group { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; padding: 0 8px; color: var(--ink); font: inherit; font-size: calc(15px * var(--os-text-scale, 1)); background: none; border: 0; border-radius: var(--r-control); cursor: pointer; }
-.library-crumb-group:hover, .library-crumb-group[aria-pressed="true"] { background: var(--subtle-hover); }
-.library-crumb-group strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.library-crumb-group > svg { flex: none; width: 14px; height: 14px; color: var(--ink-2); }
-.library-pin-strip { position: relative; transition: background var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease); }
-.library-pin-strip.in-group { min-height: 92px; margin: 6px; padding: 0 4px; background: var(--subtle-pressed); border-radius: var(--r-card); animation: library-group-open var(--dur-2) var(--ease); }
-.library-pin-strip.in-group .library-empty { grid-column: 1 / -1; align-self: center; margin: 0; text-align: center; }
-.library-pin-strip.taking-out { box-shadow: inset 0 0 0 1.5px var(--strong-stroke); }
-@keyframes library-group-open { from { opacity: 0; transform: scale(0.97); } }
-.library-group-count { position: absolute; top: 4px; right: 4px; min-width: 20px; height: 20px; padding: 0 6px; display: inline-grid; place-items: center; color: var(--ink-2); font-size: calc(11px * var(--os-text-scale, 1)); font-weight: 600; background: var(--subtle-pressed); border-radius: 999px; pointer-events: none; }
-.library-take-out { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; color: var(--ink-2); background: var(--card); border: 1px solid var(--card-stroke); border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity var(--dur-1) var(--ease); }
-.library-take-out svg { width: 12px; height: 12px; }
-.library-pin:hover .library-take-out, .library-take-out:focus-visible { opacity: 1; }
-.library-take-out:hover { color: var(--accent-contrast); background: var(--accent); border-color: transparent; }
-.library-take-out-label { position: absolute; top: 6px; right: 8px; padding: 3px 8px; color: var(--accent-contrast); font-size: calc(11.5px * var(--os-text-scale, 1)); font-weight: 600; background: var(--accent); border-radius: 999px; pointer-events: none; }
-@media (hover: none) { .library-take-out { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .library-pin-strip.in-group { animation: none; } }
 
 .group-look { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .look-picker { position: relative; min-width: 0; }
@@ -623,52 +549,9 @@
 .group-glyph svg { width: 18px; height: 18px; }
 .group-glyph:hover { background: var(--subtle-hover); }
 .group-glyph[aria-checked="true"] { color: var(--group-ink); background: var(--group-color); }
-
-.app-library-section { display: flex; flex-direction: column; gap: 12px; }
-.app-library-search .ui-icon { position: absolute; left: 12px; color: var(--ink-2); pointer-events: none; }
-.app-library-search input { width: 100%; height: 36px; padding: 0 12px 0 36px; color: var(--ink); font: inherit; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-control); outline: none; }
-.app-library-search input:focus { border-bottom: 2px solid var(--accent-mark); box-shadow: none; }
-.library-destination { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
-.library-destination select { height: 32px; padding: 0 30px 0 10px; color: var(--ink); font: inherit; font-size: calc(13px * var(--os-text-scale, 1)); background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; border: 1px solid var(--control-stroke); border-radius: var(--r-control); appearance: none; cursor: pointer; }
-.app-library-selection { display: flex; gap: 8px; }
-.app-library-heading { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: calc(14px * var(--os-text-scale, 1)); font-weight: 600; }
-.app-library-heading span, .app-library-utilities summary span { color: var(--ink-2); font-weight: 400; font-size: calc(12px * var(--os-text-scale, 1)); }
-.app-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
-.app-library-choice { position: relative; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease); }
-.app-library-choice:hover { background: var(--card-hover); }
-.app-library-card { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 12px; color: var(--ink); font: inherit; font-size: calc(12px * var(--os-text-scale, 1)); line-height: calc(15px * var(--os-text-scale, 1)); text-align: center; background: none; border: 0; border-radius: inherit; cursor: pointer; }
-.app-library-card > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-library-card.pinned { color: var(--ink-2); }
-.app-library-card.pinned .app-library-icon { opacity: .55; }
 .app-library-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; }
 .app-library-icon img { width: 40px; height: 40px; object-fit: contain; }
 .app-library-monogram { display: grid; place-items: center; width: 40px; height: 40px; color: var(--accent-contrast); font-size: calc(17px * var(--os-text-scale, 1)); font-weight: 600; background: var(--accent); border-radius: 10px; }
-.app-library-add-action { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; color: var(--accent-contrast); background: var(--accent); border: 0; border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity var(--dur-1) var(--ease); }
-.app-library-choice:hover .app-library-add-action, .app-library-add-action:focus-visible, .app-library-add-action:disabled { opacity: 1; }
-.app-library-add-action:disabled { color: var(--accent-mark); background: color-mix(in srgb, var(--accent) 18%, transparent); cursor: default; }
-.app-library-add-action svg { width: 13px; height: 13px; }
-.suggestion-dismiss { position: absolute; bottom: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink-2); background: transparent; border: 0; border-radius: 999px; cursor: pointer; opacity: 0; }
-.app-library-choice:hover .suggestion-dismiss, .suggestion-dismiss:focus-visible { opacity: 1; }
-.suggestion-dismiss:hover { color: var(--ink); background: var(--subtle-hover); }
-.suggestion-dismiss svg { width: 11px; height: 11px; }
-.app-library-choice input { position: absolute; top: 8px; left: 8px; margin: 0; accent-color: var(--accent); opacity: 0; }
-.app-library-choice:hover input, .app-library-choice input:checked, .app-library-choice input:focus-visible { opacity: 1; }
-.app-library-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; color: var(--ink-2); }
-.app-library-utilities, .app-library-privacy { background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); }
-.app-library-utilities > summary, .app-library-privacy > summary { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; cursor: pointer; }
-.app-library-utilities > .app-library-grid { padding: 0 12px 12px; }
-.app-library-folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.app-library-folder { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; color: var(--ink); font: inherit; font-size: calc(13px * var(--os-text-scale, 1)); text-align: left; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); cursor: pointer; }
-.app-library-folder:hover:not(:disabled) { background: var(--card-hover); }
-.app-library-folder:disabled { color: var(--ink-2); cursor: default; }
-.app-library-folder svg { width: 20px; height: 20px; color: #ff9a2e; }
-.app-library-folder.browse { border-style: dashed; }
-.app-library-folder.browse svg { color: var(--accent-mark); }
-.app-library-web { padding: 16px; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); }
-.web-add { display: flex; flex-wrap: wrap; gap: 8px; }
-.web-add input { flex: 1 1 180px; height: 34px; padding: 0 10px; color: var(--ink); font: inherit; background: var(--field); border: 1px solid var(--control-stroke); border-radius: var(--r-control); outline: none; }
-.app-library-privacy > :not(summary) { margin: 0 16px 12px; }
-.app-library-privacy p { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
 
 /* ── Profiles & backup ──────────────────────────────────────────────────── */
 .profiles-section { background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
@@ -722,12 +605,6 @@
 .snapshot-changes li + li { margin-top: 6px; }
 .snapshot-values { display: block; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
 .snapshot-review-footer { justify-content: flex-end; padding: 20px 24px; background: var(--card); border-top: 1px solid var(--divider); }
-.group-creator-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 24px 16px; }
-.group-creator-body input:not([type="checkbox"]) { height: 32px; padding: 0 10px; color: var(--ink); font: inherit; background: var(--field); border: 1px solid var(--control-stroke); border-bottom-color: var(--strong-stroke); border-radius: var(--r-control); outline: none; }
-.group-creator-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
-.group-creator-items label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--card); border: 1px solid var(--card-stroke); border-radius: 6px; cursor: pointer; }
-.group-creator-items input { accent-color: var(--accent); }
-.group-creator-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 20px 24px; background: var(--card); border-top: 1px solid var(--divider); }
 .icon-picker { width: min(620px, 100%); }
 .icon-picker > :not(.modal-head):not(.icon-grid):not(.workspace-actions) { margin: 0 24px 12px; }
 .icon-picker-preview { display: flex; align-items: center; gap: 12px; }
@@ -739,14 +616,8 @@
 .icon-cell[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent-mark); }
 .icon-cell svg, .icon-cell img { width: 22px; height: 22px; }
 .icon-picker > .workspace-actions { justify-content: flex-end; padding: 16px 24px; background: var(--card); border-top: 1px solid var(--divider); }
-
-@container page (max-width: 720px) {
-  .library-workspace { grid-template-columns: minmax(0, 1fr); }
-  .library-inspector[data-empty="true"] { display: none; }
-}
 .live-preview-badge { display: grid; place-items: center; color: var(--group-ink); background: linear-gradient(160deg, color-mix(in srgb, var(--group-color) 82%, #fff), var(--group-color)); }
 .live-preview-badge svg { width: 58%; height: 58%; }
-.library-empty { grid-column: 1 / -1; margin: 0; padding: 18px 4px; color: var(--ink-2); font-size: calc(13px * var(--os-text-scale, 1)); text-align: center; }
 .sticky-preview .live-preview-scene.stage { min-height: 118px; padding: 18px 16px; border-radius: var(--r-card); box-shadow: var(--card-shadow); }
 .sticky-preview .live-preview-scene.stage .live-preview-caption { display: none; }
 
@@ -787,11 +658,9 @@
      paints a Canvas backplate behind the text and hides it. */
   .nav-item[aria-current="page"],
   .search-results button[aria-selected="true"],
-  .app-library-filters button[aria-selected="true"],
   .ui-seg-item.on,
   .button-accent,
   .chip[aria-pressed="true"],
-
   .look-auto[aria-pressed="true"],
   .seg-mini.active {
     forced-color-adjust: none;
@@ -833,13 +702,11 @@
 }
 :root[data-high-contrast] .nav-item[aria-current="page"],
 :root[data-high-contrast] .search-results button[aria-selected="true"],
-:root[data-high-contrast] .app-library-filters button[aria-selected="true"],
 :root[data-high-contrast] .ui-seg-item.on {
   color: HighlightText;
   background: Highlight;
   box-shadow: none;
 }
-:root[data-high-contrast] .catalog-card[aria-pressed="true"],
 :root[data-high-contrast] .icon-cell[aria-pressed="true"],
 :root[data-high-contrast] .finish-card[aria-checked="true"],
 :root[data-high-contrast] .swatch[aria-pressed="true"],
@@ -867,31 +734,10 @@
 /* Apps & folders catalog, in the order you decide: a header that says what
    happens and where (destination), the source as a WinUI SelectorBar, then
    one search field with its refresh built in and a quiet "choose a file". */
-.library-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
-.library-heading h2 { margin: 0; font: 600 calc(20px * var(--os-text-scale, 1)) / 1.3 var(--font-display); color: var(--ink); }
-.library-heading p { margin: 4px 0 0; max-width: 56ch; font-size: calc(13px * var(--os-text-scale, 1)); line-height: 1.45; color: var(--ink-2); }
-.library-destination { display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; font-size: calc(13px * var(--os-text-scale, 1)); color: var(--ink-2); background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-control); }
-.library-destination select { min-height: 28px; font-weight: 600; color: var(--ink); }
-
-.app-library-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; border-bottom: 1px solid var(--card-stroke); }
-.app-library-filters button { position: relative; min-height: 36px; padding: 0 12px; color: var(--ink-2); font: inherit; font-size: calc(14px * var(--os-text-scale, 1)); background: transparent; border: 0; border-radius: var(--r-control) var(--r-control) 0 0; cursor: pointer; }
-.app-library-filters button:hover { color: var(--ink); background: var(--hover); }
-.app-library-filters button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
 /* SelectorBar: a short accent pill under the chosen source. */
-.app-library-filters button[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 16px; height: 3px; translate: -50% 0; border-radius: 2px; background: var(--accent-mark); }
-
-.app-library-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.app-library-search { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
-.app-library-search input { padding-right: 40px; }
-.library-refresh { position: absolute; right: 4px; display: grid; place-items: center; width: 30px; height: 28px; padding: 0; color: var(--ink-2); background: transparent; border: 0; border-radius: var(--r-control); cursor: pointer; }
-.library-refresh:hover { color: var(--ink); background: var(--hover); }
-.library-refresh:disabled { opacity: 0.5; cursor: default; }
-.library-browse { color: var(--ink-2); }
 /* The inspector is narrow: rows stack their control under the label. */
 .inspector:not(.widget-page) .ui-row:not(.ui-toggle-row) { flex-wrap: wrap; }
 .inspector:not(.widget-page) .ui-row:not(.ui-toggle-row) > .ui-row-control { flex: 1 1 100%; justify-content: flex-start; }
-.catalog-desc { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.catalog-badge { flex: none; align-self: flex-start; padding: 2px 8px; border-radius: 999px; font-size: calc(11px * var(--os-text-scale, 1)); font-weight: 600; color: var(--accent-contrast, #fff); background: var(--accent); }
 
 /* WinUI CheckBox: 20px box, 4px corners, strong outline when clear, accent
    fill and a contrast check mark when set. */
@@ -911,13 +757,6 @@
 /* Widget catalog, like the Windows widget picker: the live preview first,
    then the name with a small check when it is on the dock (a badge used to
    cover the name: "Portapapele…"), then two lines of description. */
-.catalog-card { gap: 10px; padding: 8px 8px 12px; }
-.catalog-preview { order: -1; min-height: 76px; border-radius: var(--r-control); }
-.catalog-head { padding: 0 4px; gap: 8px; }
-.catalog-icon { flex: none; }
-.catalog-text { display: grid; gap: 2px; min-width: 0; }
-.catalog-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.catalog-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* While the configuration loads: a WinUI ProgressRing, never an empty window. */
 .settings-loading { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
@@ -944,52 +783,10 @@
 .inline-details > summary:hover { color: var(--ink); }
 
 /* ── Widgets: on your dock, then a gallery to explore, then a settings sheet ── */
-.widgets-on-dock { margin-bottom: 24px; }
-.widgets-on-dock h2, .widgets-explore-head h2 { margin: 0 0 10px; font-size: calc(14px * var(--os-text-scale, 1)); font-weight: 600; }
-.widgets-on-dock h2 .count { margin-left: 6px; padding: 1px 7px; color: var(--ink-2); font-size: 12px; font-weight: 600; background: var(--subtle-pressed); border-radius: 999px; }
-.widgets-on-dock ul { display: flex; gap: 8px; margin: 0; padding: 2px 2px 8px; list-style: none; overflow-x: auto; scrollbar-width: thin; }
-.widgets-on-dock-item { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 148px; padding: 8px; color: var(--ink); font: inherit; text-align: left; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); cursor: pointer; transition: background var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
-.widgets-on-dock-item:hover { background: var(--card-hover); }
-.widgets-on-dock-item:active { transform: scale(0.98); }
-.widgets-on-dock-item[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent-mark); }
-.widgets-on-dock-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-.on-dock-preview { display: grid; place-items: center; height: 56px; overflow: hidden; border-radius: 6px; background: linear-gradient(135deg, color-mix(in srgb, var(--widget-accent) 22%, var(--subtle-pressed)), var(--subtle-pressed)); }
-.on-dock-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.on-dock-name .catalog-icon { width: 20px; height: 20px; border-radius: 4px; }
-.on-dock-name .catalog-icon svg { width: 13px; height: 13px; }
-.on-dock-group { display: flex; align-items: center; gap: 4px; margin-top: -4px; color: var(--ink-2); font-size: 11px; }
-.on-dock-group svg { width: 12px; height: 12px; }
-.widgets-explore { min-width: 0; }
-.widgets-explore-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.widgets-explore-head h2 { margin: 0; }
-.widgets-explore-head .search-field { width: min(280px, 100%); }
 
 /* A Windows pivot: icon + label, the current one underlined in the accent. */
-.widget-pivot { display: flex; gap: 2px; margin-bottom: 14px; overflow-x: auto; border-bottom: 1px solid var(--divider); scrollbar-width: none; }
-.pivot-item { position: relative; display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 8px 12px 10px; color: var(--ink-2); font: inherit; font-size: 13px; background: transparent; border: 0; border-radius: 6px 6px 0 0; cursor: pointer; }
-.pivot-item svg { width: 15px; height: 15px; }
-.pivot-item:hover { color: var(--ink); background: var(--subtle-pressed); }
-.pivot-item[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-.pivot-item[aria-pressed="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; border-radius: 3px; background: var(--accent-mark); }
-.pivot-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
-.catalog-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.catalog-card { gap: 0; padding: 0; overflow: hidden; cursor: default; }
-.catalog-card:hover { background: var(--card); }
-.catalog-card[data-selected] { box-shadow: inset 0 0 0 2px var(--accent-mark); }
-.catalog-open { display: flex; flex-direction: column; gap: 12px; padding: 10px 10px 4px; color: inherit; font: inherit; text-align: left; background: transparent; border: 0; cursor: pointer; }
-.catalog-open:hover .catalog-preview { filter: brightness(1.03); }
-.catalog-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: var(--r-card); }
 /* The preview sits on a little wallpaper so it reads as "on the dock". */
-.catalog-preview { position: relative; min-height: 84px; border-radius: 8px; background:
-  radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--widget-accent) 38%, transparent), transparent 60%),
-  radial-gradient(120% 90% at 100% 100%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
-  var(--subtle-pressed); }
-.catalog-stage { display: inline-flex; padding: 6px; border-radius: 14px; background: color-mix(in srgb, var(--card) 62%, transparent); box-shadow: 0 1px 0 var(--card-stroke), 0 6px 16px rgba(0, 0, 0, 0.08); }
-.catalog-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.catalog-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 10px 10px; }
-.catalog-foot .catalog-action { margin-left: auto; }
-.catalog-action svg { width: 14px; height: 14px; }
 
 /* The settings sheet: header, live preview, pivot tabs, content, actions. */
 .widget-sheet { box-shadow: var(--card-shadow); }
@@ -1003,16 +800,8 @@
 .widget-settings-tabs [role="tab"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 4px; }
 .button-danger-subtle { color: var(--danger-text, #c42b1c); }
 .button-danger-subtle:hover { background: color-mix(in srgb, var(--danger, #c42b1c) 10%, transparent); }
-@media (prefers-reduced-motion: reduce) { .widgets-on-dock-item { transition: none; } }
 .widget-sheet .ui-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); width: 100%; }
-.catalog-foot { padding: 4px 10px 10px; min-height: 0; }
-.catalog-foot .catalog-action { flex: 1; justify-content: center; margin: 0; }
-.catalog-preview { display: flex; align-items: center; justify-content: center; }
 .widget-sheet .ui-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); width: 100%; }
-.catalog-name { display: flex; align-items: center; gap: 6px; }
-.catalog-badge { display: inline-flex; align-items: center; gap: 2px; height: 18px; min-width: 18px; padding: 0 4px; justify-content: center; color: var(--accent-contrast, #1b1b1b); font-size: 11px; background: var(--accent); border-radius: 999px; }
-.catalog-badge svg { width: 11px; height: 11px; }
-.catalog-badge b { font-weight: 700; }
 .widget-sheet .ui-seg:has(> :nth-child(5)) { grid-template-columns: repeat(2, 1fr); }
 /* Plugin cards: an icon tile, name and licence, then what it feeds. */
 .collector-settings > summary { cursor: pointer; padding: 8px 0; color: var(--ink-2); font-size: 0.8125rem; }
@@ -1039,14 +828,7 @@
 .hex-field input { width: 76px; padding: 0; color: var(--ink); font: inherit; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; text-transform: uppercase; background: transparent; border: 0; outline: none; }
 @media (prefers-reduced-motion: reduce) { .swatch { transition: none; } .swatch:hover, .swatch:active { transform: none; } }
 /* Add menu: a WinUI MenuFlyout under the Add button. */
-.add-menu { position: relative; }
-.add-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; padding: 4px 0; background: var(--layer-strong, var(--card)); border: 1px solid var(--card-stroke); border-radius: 8px; box-shadow: var(--shadow-flyout, 0 8px 16px rgba(0,0,0,.14)); animation: add-menu-in var(--dur-4, .25s) var(--ease, ease) both; }
-.add-menu-list [role="menuitem"] { display: flex; align-items: center; gap: 12px; width: calc(100% - 8px); margin: 2px 4px; min-height: 32px; padding: 0 11px; color: var(--ink); font: inherit; text-align: left; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
-.add-menu-list [role="menuitem"]:hover, .add-menu-list [role="menuitem"]:focus-visible { background: var(--subtle-pressed); outline: none; }
-.add-menu-list [role="menuitem"]:disabled { color: var(--ink-3); cursor: default; background: none; }
-.add-menu-list svg { width: 16px; height: 16px; color: var(--ink-2); }
 @keyframes add-menu-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .add-menu-list { animation: none; } }
 /* Position: a small screen beside its caption instead of a tall monitor. */
 .position-picker { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); align-items: center; justify-items: stretch; gap: 20px; padding: 4px 0 8px; }
 @container page (max-width: 560px) { .position-picker { grid-template-columns: 1fr; justify-items: center; } }
@@ -1085,7 +867,6 @@
 
 /* Scrolling Settings stays light: no blur on repeated cards (the window's
    Mica already blurs), and cards off screen are not laid out or painted. */
-.catalog-card, .widgets-on-dock-item { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .live-preview-scene.stage .live-preview-caption { backdrop-filter: none; background: rgba(0, 0, 0, 0.42); }
 /* WinUI page entrance: the new section rises 28px into place and fades in. */
 .page-enter { animation: page-enter var(--dur-4) var(--ease-out) both; }
@@ -1132,33 +913,7 @@
 /* ── Apps & folders, WinUI 3 layout ─────────────────────────────────────
    A CommandBar on top, the dock's grid on the left and its details on the
    right as setting cards; adding apps happens in a ContentDialog. */
-.library-commandbar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin: -4px 0 12px; }
-.library-commandbar .add-menu-list { right: auto; left: 0; }
-.library-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 12px; }
-.library-workspace:has(> .library-inspector[data-empty="true"]) { grid-template-columns: minmax(0, 1fr) 300px; }
-.library-workspace .library-dock-editor { margin: 0; }
-.library-pin-strip { max-height: min(420px, 55vh); }
-.library-inspector, .library-inspector[data-empty="true"] { display: flex; top: 0; gap: 0; padding: 0; }
-.library-detail-head { display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid var(--divider); }
-.library-detail-head > :first-child { flex: none; width: 48px; height: 48px; }
-.library-detail-title { flex: 1; min-width: 0; }
-.library-detail-title h2 { margin: 0; overflow: hidden; font-size: calc(16px * var(--os-text-scale, 1)); line-height: calc(22px * var(--os-text-scale, 1)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.library-detail-title p { margin: 2px 0 0; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
-.library-detail-head .add-menu-list { right: 0; left: auto; }
-.library-path { margin: 0; color: var(--ink-2); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: calc(11.5px * var(--os-text-scale, 1)); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
-.library-card-warning { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--danger-text, #c42b1c); font-size: calc(12px * var(--os-text-scale, 1)); }
-.library-card-warning svg { width: 14px; height: 14px; }
-.add-menu-list .menu-danger { color: var(--danger-text, #c42b1c); }
-.add-menu-icon .icon-button { width: 32px; height: 32px; }
 /* The Add apps dialog is wide: the catalog is a grid. */
-.library-add-dialog { width: min(960px, 100%); height: min(760px, 100%); max-height: min(760px, 100%); }
-.library-add-dialog .modal-body { padding: 20px 24px 16px; }
-.library-add-dialog .library-header { margin-bottom: 4px; }
-.app-library-card.chosen { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 2px var(--accent-mark); }
-@container page (max-width: 640px) {
-  .library-workspace, .library-workspace:has(> .library-inspector[data-empty="true"]) { grid-template-columns: minmax(0, 1fr); }
-  .library-inspector[data-empty="true"] { display: none; }
-}
 
 /* ── Subpages, as in Windows 11 Settings ────────────────────────────────
    "Parent › Item" is the page title; the parent is a link back. */
@@ -1173,25 +928,13 @@
 
 /* Widgets: gallery full width; a widget's own page with its preview on top. */
 .widget-page { position: static; display: flex; flex-direction: column; overflow: hidden; }
-.widget-page-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 20px; background: linear-gradient(135deg, color-mix(in srgb, var(--widget-accent, var(--accent)) 16%, var(--card)), var(--card)); border-bottom: 1px solid var(--divider); }
-.widget-page-stage { flex: none; display: grid; place-items: center; width: 120px; height: 96px; background: var(--subtle-pressed); border-radius: var(--r-card); }
-.widget-page-text { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; }
-.widget-page-text h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: calc(20px * var(--os-text-scale, 1)); line-height: 1.3; font-weight: 600; }
-.widget-page-text p { margin: 0; color: var(--ink-2); font-size: calc(13px * var(--os-text-scale, 1)); }
-.widget-page-instance { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
-.widget-page-actions { display: flex; gap: 8px; margin-left: auto; }
 .widget-page .widget-settings-workspace { padding: 0 8px 12px; }
 .widget-page .widget-settings-tabs { padding: 0 12px; }
 @media (prefers-reduced-motion: reduce) { .page-enter:has(> .ui-breadcrumb) { animation: none; } }
 /* Your dock's widgets wrap instead of scrolling sideways. */
-.widgets-on-dock ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); overflow: visible; }
-.widgets-on-dock-item { width: 100%; }
-.widget-page-stage { width: auto; min-width: 120px; padding: 12px 16px; }
 
 /* Apps & folders item page: the group's contents (when it is one), then
    its settings as cards, full width. */
-.library-page { position: static; display: block; margin-top: 16px; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); outline: none; }
-.ui-breadcrumb + .library-dock-editor, .ui-breadcrumb ~ [role="alert"] + .library-dock-editor { margin-bottom: 0; }
 
 /* WinUI RadioButtons: header, then one option per line with its explanation. */
 .ui-radios { display: grid; gap: 6px; padding: 12px 16px; }
@@ -1243,8 +986,6 @@
 .toggle-tile[aria-checked="true"] .toggle-tile-mark svg { opacity: 1; }
 .search-target > .toggle-tile { outline: 2px solid var(--accent-mark); outline-offset: 1px; }
 .notch-idle { margin-bottom: 16px; }
-.library-fields { border: 0; box-shadow: none; background: none; }
-.library-fields .text-field { width: min(320px, 46vw); }
 .terms-dialog { width: min(520px, calc(100vw - 48px)); }
 .terms-dialog p { margin: 0 0 12px; line-height: 1.5; }
 
@@ -1274,23 +1015,8 @@
 
 /* Widgets › On your dock: compact, aligned rows of cards (preview beside the
    name), like the app library; the gallery lives in the Add widget dialog. */
-.widgets-commands { display: flex; gap: 8px; margin: 0 0 16px; }
-.widgets-on-dock ul { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 6px; padding: 0; overflow: visible; }
-.widgets-on-dock-item { width: 100%; height: 64px; box-sizing: border-box; display: grid; grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; column-gap: 10px; row-gap: 2px; padding: 6px; }
-.widgets-on-dock-item .on-dock-preview { grid-row: 1 / 3; height: 52px; }
-.widgets-on-dock-item .on-dock-name { align-self: end; }
-.widgets-on-dock-item .on-dock-group { margin-top: 0; align-self: start; }
-.widgets-on-dock-item .on-dock-name:only-of-type, .widgets-on-dock-item:not(:has(.on-dock-group)) .on-dock-name { grid-row: 1 / 3; align-self: center; }
-.widgets-empty { display: grid; justify-items: start; gap: 8px; }
-.widget-add-dialog { width: min(980px, 100%); height: min(780px, 100%); max-height: min(780px, 100%); }
-.widget-add-dialog .modal-body { padding: 0 24px 16px; overflow: auto; }
-.widget-add-dialog .widgets-explore-head .search-field { width: 100%; }
-.widget-add-dialog .widgets-explore-head { position: sticky; top: 0; z-index: 1; padding-top: 4px; background: var(--layer-strong, var(--bg)); }
 /* Like a WinUI ContentDialog: an opaque surface, so a scrolled gallery or the
    page behind never shows through its header. */
-.widget-add-dialog, .library-add-dialog { background: var(--card); }
-.widget-add-dialog .widgets-explore-head, .widget-add-dialog .widget-pivot { background: var(--card); }
-.widget-add-dialog .widget-pivot { position: sticky; top: 36px; z-index: 1; }
 
 /* Group editor hero — Windows 11 folder style */
 .group-hero { position: relative; display: flex; align-items: center; gap: 16px; padding: 20px 16px 16px; }
@@ -1344,7 +1070,6 @@
 .home-stats button { display:grid; gap:4px; border:none; border-radius:4px; padding:6px; background:none; font:inherit; color:var(--ink-2); cursor:pointer; }
 .home-stats button strong { grid-row:1; font-size:20px; color:var(--ink); font-weight:600; }
 .home-stats button:hover { background:var(--subtle-hover); }
-.gallery-result { display:flex; align-items:center; justify-content:space-between; margin-block:10px; color:var(--ink-2); }
 .strength-preview .ui-select { margin-bottom:8px; }
 @container page (min-width:690px) {
   .home-workspace { grid-template-columns:minmax(290px,42%) minmax(0,1fr); }
@@ -1383,3 +1108,157 @@
 .plugin-source { margin-inline-start: auto; }
 .plugin-action-error { margin: 0; padding: 0 16px 12px 66px; color: var(--danger-text); }
 @media (max-width: 720px) { .plugin-line { flex-wrap: wrap; } .plugin-open { flex-basis: 100%; } .plugin-line > .button:not(.plugin-chevron) { margin: 0 0 12px 66px; } .plugin-chevron { display: none; } .plugin-more, .plugin-action-error { padding-left: 16px; } }
+
+/* ── Apps & folders, and Widgets ── */
+.command-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.command-bar .search-field { flex: 1 1 220px; }
+.command-bar > strong { margin-right: auto; font-weight: 600; }
+.dock-list-chosen { min-height: 32px; padding: 6px 8px 6px 16px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent-mark) 40%, transparent); border-radius: var(--r-card); }
+
+/* The dock as a list: one surface, a line between rows. */
+.dock-list { margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
+.dock-list > li { position: relative; display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 6px 0 4px; border-radius: 6px; transition: background var(--dur-1) linear, opacity var(--dur-1) linear; }
+.dock-list > li + li::before { content: ""; position: absolute; top: -1px; left: 52px; right: 8px; border-top: 1px solid var(--divider); }
+.dock-list > li:hover { background: var(--subtle-hover); }
+.dock-list > li[data-chosen] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dock-list > li[data-moving] { opacity: 0.4; }
+.dock-list > li[data-into] { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 0 0 2px var(--accent-mark); }
+.dock-list > li[data-inside] { margin-left: 40px; }
+.dock-list > li[data-inside]::after { content: ""; position: absolute; left: -16px; top: 0; bottom: 0; border-left: 2px solid var(--divider); }
+.dock-list > li[data-kind="separator"] { min-height: 32px; color: var(--ink-2); }
+.dock-list > li[data-kind="separator"] .live-preview-separator { rotate: 90deg; }
+.dock-row-grip { flex: none; display: grid; place-items: center; width: 24px; height: 32px; color: var(--ink-3); cursor: grab; touch-action: none; }
+.dock-row-grip svg { width: 16px; height: 16px; }
+.dock-list[data-still] .dock-row-grip { visibility: hidden; }
+.dock-list > li:hover .dock-row-grip { color: var(--ink-2); }
+/* The tick shows on the row under the pointer, and on all once one is chosen. */
+.dock-list > li > input { flex: none; width: 16px; height: 16px; margin: 0 4px 0 0; accent-color: var(--accent); opacity: 0; cursor: pointer; }
+.dock-list > li:hover > input, .dock-list > li > input:focus-visible, .dock-list[data-selecting] > li > input { opacity: 1; }
+.dock-row-main { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; padding: 0 8px 0 4px; color: inherit; font: inherit; text-align: left; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.dock-list > li[data-kind="separator"] .dock-row-main { min-height: 28px; cursor: default; }
+.dock-row-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.dock-row-face { flex: none; display: grid; place-items: center; width: 32px; }
+.dock-row-face .live-preview-app > span:not(.live-preview-group) svg { width: 20px; height: 20px; }
+.dock-row-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-row-kind { margin-left: auto; flex: none; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.dock-row-missing { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; color: var(--danger-text); font-size: calc(12px * var(--os-text-scale, 1)); background: color-mix(in srgb, var(--danger-text) 10%, transparent); border-radius: 999px; }
+.dock-row-missing svg { width: 13px; height: 13px; }
+.dock-row-fold svg { transition: rotate var(--dur-2) var(--ease); }
+.dock-row-fold[aria-expanded="true"] svg { rotate: 180deg; }
+.dock-row-menu { opacity: 0.55; }
+.dock-list > li:hover .dock-row-menu, .dock-row-menu:focus-visible { opacity: 1; }
+.pin-face-widget { display: grid; place-items: center; color: light-dark(color-mix(in srgb, var(--widget-accent) 82%, #000), color-mix(in srgb, var(--widget-accent) 70%, #fff)); background: color-mix(in srgb, var(--widget-accent) 16%, transparent); border-radius: 8px; }
+.pin-face-widget svg { width: 60%; height: 60%; }
+.dock-drop-line { position: absolute; z-index: 2; left: 4px; right: 4px; top: -2px; height: 3px; background: var(--accent-mark); border-radius: 2px; pointer-events: none; }
+.dock-drop-line::before { content: ""; position: absolute; left: -4px; top: -3px; width: 9px; height: 9px; background: var(--card); border: 2px solid var(--accent-mark); border-radius: 50%; box-sizing: border-box; }
+.dock-list > li:last-child > .dock-drop-line:last-child { top: auto; bottom: -2px; }
+.dock-list > li:not([data-inside]) > .dock-drop-line[data-inside] { left: 44px; }
+.dock-list > li[data-inside] > .dock-drop-line:not([data-inside]) { left: -36px; }
+.dock-row-ghost { position: fixed; z-index: 300; left: 0; top: 0; display: flex; align-items: center; gap: 10px; max-width: 260px; height: 40px; padding: 0 14px 0 10px; color: var(--ink); background: var(--layer-strong); border: 1px solid var(--card-stroke); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); pointer-events: none; }
+.dock-row-ghost > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.is-dragging-row, body.is-dragging-row * { cursor: grabbing !important; user-select: none !important; }
+.dock-list-hint { margin: 10px 4px 0; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.dock-list-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; }
+.dock-list-empty p { margin: 0; }
+.dock-list-more { margin-top: 20px; }
+.dock-list-more h2, .widgets-on-dock h2, .widget-library h2 { margin: 0; font-size: calc(16px * var(--os-text-scale, 1)); font-weight: 600; }
+.dock-list-more h2 { margin-bottom: 10px; }
+.group-hero + .dock-list, .group-hero + .command-bar { margin-top: 4px; }
+.group-hero ~ .pin-hotkey { margin-top: 16px; }
+
+/* Apps to add: a click puts one on the dock. */
+.app-cards, .folder-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.app-card { position: relative; content-visibility: auto; contain-intrinsic-size: auto 48px; }
+.app-card > button:first-child, .folder-cards button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; color: var(--ink); font: inherit; text-align: left; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-control); cursor: pointer; transition: background var(--dur-1) linear; }
+.app-card > button:first-child:hover:not(:disabled), .folder-cards button:hover:not(:disabled) { background: var(--card-hover); }
+.app-card > button:first-child:disabled, .folder-cards button:disabled { color: var(--ink-2); cursor: default; }
+.app-card .app-library-icon, .app-card .app-library-icon :is(img, .app-library-monogram) { width: 28px; height: 28px; font-size: calc(13px * var(--os-text-scale, 1)); }
+.app-card-name, .folder-cards button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-card-state { color: var(--ink-3); }
+.app-card > button:first-child:hover .app-card-state, .folder-cards button:hover .app-card-state, .app-card[data-added] .app-card-state, .folder-cards button:disabled .app-card-state { color: var(--accent-mark); }
+.app-card-state svg { width: 16px; height: 16px; }
+.app-card-hide { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; color: var(--ink-2); background: var(--layer-strong); border: 1px solid var(--card-stroke); border-radius: 50%; opacity: 0; cursor: pointer; }
+.app-card:has(.app-card-hide) { content-visibility: visible; }
+.app-card:hover .app-card-hide, .app-card-hide:focus-visible { opacity: 1; }
+.app-card-hide svg { width: 10px; height: 10px; }
+.app-card.is-waiting { height: 48px; background: var(--subtle-pressed); border-radius: var(--r-control); animation: pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.45; } }
+.folder-cards svg { color: #ff9a2e; }
+.folder-cards .app-card-state svg { color: inherit; }
+.add-apps { width: min(860px, 100%); height: min(720px, 100%); background: var(--card); }
+.add-apps-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 0 24px; }
+.add-apps-into { flex: none; display: flex; white-space: nowrap; align-items: center; gap: 8px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.add-apps-tabs { display: flex; gap: 4px; margin: 8px 24px 0; border-bottom: 1px solid var(--divider); }
+.add-apps-tabs button { position: relative; min-height: 36px; padding: 0 12px; color: var(--ink-2); font: inherit; background: none; border: 0; border-radius: var(--r-control); cursor: pointer; }
+.add-apps-tabs button:hover { color: var(--ink); background: var(--subtle-hover); }
+.add-apps-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.add-apps-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; background: var(--accent-mark); border-radius: 2px; }
+.add-apps .modal-body { padding: 16px 24px; }
+.add-apps h3, .widget-library h3 { margin: 16px 0 8px; color: var(--ink-2); font-size: calc(13px * var(--os-text-scale, 1)); font-weight: 600; }
+.add-apps section:first-child h3 { margin-top: 0; }
+.add-apps .modal-foot { padding: 14px 24px; }
+.add-apps .modal-foot .button-accent { min-width: 96px; margin-left: auto; justify-content: center; }
+.add-apps-problem { margin: 0 0 12px; color: var(--danger-text); }
+.add-apps-more { margin-top: 14px; }
+.add-apps-more > summary { padding: 8px 0; color: var(--ink-2); cursor: pointer; }
+.add-apps-more > label, .add-apps-more > p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.add-site { display: flex; flex-wrap: wrap; gap: 8px; }
+.add-site .text-field { flex: 1 1 200px; }
+.count { margin-left: 8px; padding: 1px 8px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); font-weight: 600; background: var(--subtle-pressed); border-radius: 999px; }
+
+/* One pin's page. */
+.pin-page { padding: 4px 0; }
+.pin-page-head { display: flex; align-items: center; gap: 14px; padding: 12px 16px 16px; border-bottom: 1px solid var(--divider); }
+.pin-page-head > div { flex: 1; min-width: 0; }
+.pin-page-head h2 { margin: 0; overflow: hidden; font-size: calc(18px * var(--os-text-scale, 1)); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pin-page-head p { margin: 2px 0 0; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.pin-page .text-field { width: min(320px, 46vw); }
+.pin-path { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: calc(11.5px * var(--os-text-scale, 1)); overflow-wrap: anywhere; user-select: text; }
+.pin-missing { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--danger-text); }
+.pin-missing svg { width: 14px; height: 14px; }
+
+/* A menu over the page. */
+.menu-list { position: fixed; z-index: 200; min-width: 200px; max-width: 320px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 4px; color: var(--ink); background: var(--layer-strong); border: 1px solid var(--card-stroke); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); animation: menu-in var(--dur-2) var(--ease); }
+.menu-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 32px; padding: 4px 12px; color: inherit; font: inherit; text-align: left; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.menu-list button:hover, .menu-list button:focus-visible { background: var(--subtle-pressed); outline: none; }
+.menu-list button:disabled { color: var(--ink-3); background: none; cursor: default; }
+.menu-list svg { width: 16px; height: 16px; }
+.menu-list .menu-danger { color: var(--danger-text); }
+.menu-list [role="separator"] { margin: 4px 8px; border-top: 1px solid var(--divider); }
+@keyframes menu-in { from { opacity: 0; translate: 0 -6px; } }
+
+/* Widgets: the ones on the dock, then the whole library by kind. */
+.widgets-on-dock { margin-bottom: 28px; }
+:is(.widgets-on-dock, .widget-library) > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.widget-library > header .search-field { flex: 0 1 260px; }
+.widgets-on-dock ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.widgets-on-dock li > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px 6px 8px; color: var(--ink); font: inherit; text-align: left; background: var(--card); border: 1px solid var(--card-stroke); border-radius: var(--r-control); cursor: pointer; transition: background var(--dur-1) linear; }
+.widgets-on-dock li > button:hover { background: var(--card-hover); }
+.widgets-on-dock li > button > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.widgets-on-dock small { display: block; color: var(--ink-2); font-size: calc(11px * var(--os-text-scale, 1)); }
+.widgets-on-dock li > button > .ui-icon { color: var(--ink-3); }
+.widgets-on-dock li > button:hover > .ui-icon { color: var(--ink); }
+.widgets-on-dock li > button > .ui-icon svg { width: 16px; height: 16px; }
+.catalog-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: light-dark(color-mix(in srgb, var(--widget-accent) 82%, #000), color-mix(in srgb, var(--widget-accent) 70%, #fff)); background: color-mix(in srgb, var(--widget-accent) 16%, transparent); border-radius: 8px; }
+.catalog-icon svg { width: 18px; height: 18px; }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.catalog-card { display: flex; flex-direction: column; overflow: hidden; padding: 0; content-visibility: auto; contain-intrinsic-size: auto 210px; transition: background var(--dur-1) linear; }
+.catalog-card:hover { background: var(--card-hover); }
+.catalog-open { flex: 1; display: grid; align-content: start; gap: 2px; padding: 6px 6px 0; color: inherit; font: inherit; text-align: left; background: none; border: 0; border-radius: var(--r-card); cursor: pointer; }
+.catalog-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.catalog-preview { display: grid; place-items: center; min-height: 92px; margin-bottom: 8px; padding: 12px 8px; overflow: hidden; background: color-mix(in srgb, var(--widget-accent) 12%, var(--subtle-pressed)); border-radius: 6px; }
+.catalog-preview > * { transition: scale var(--dur-2) var(--ease); }
+.catalog-open:hover .catalog-preview > * { scale: 1.05; }
+.catalog-title { padding: 0 8px; font-weight: 600; }
+.catalog-desc { padding: 0 8px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); line-height: 1.4; }
+.catalog-card footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 44px; padding: 4px 10px 8px 14px; }
+.catalog-badge { display: inline-flex; align-items: center; gap: 4px; margin-right: auto; color: light-dark(#0f7b0f, #6ccb5f); font-size: calc(12px * var(--os-text-scale, 1)); font-weight: 600; }
+.catalog-badge svg { width: 13px; height: 13px; }
+.widget-page-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 16px; }
+.widget-page-hero .catalog-preview { flex: none; min-width: 180px; margin: 0; padding: 20px; }
+.widget-page-text { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; }
+.widget-page-text h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: calc(20px * var(--os-text-scale, 1)); line-height: 1.3; font-weight: 600; }
+.widget-page-text p { margin: 0; color: var(--ink-2); font-size: calc(13px * var(--os-text-scale, 1)); }
+.widget-page-instance { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.widget-page-actions { display: flex; gap: 8px; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .menu-list, .app-card.is-waiting { animation: none; } .catalog-open:hover .catalog-preview > * { scale: none; } .dock-row-fold svg { transition: none; } }

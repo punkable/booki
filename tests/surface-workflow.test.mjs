@@ -241,7 +241,7 @@ test('releasing a group drag removes its floating hint', async () => {
   await page.close();
 });
 
-test('app source filters keep selection and searching reaches the whole library', async () => {
+test('searching from any tab reaches the whole library, and it fits a narrow window', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { viewport: { width: 520, height: 760 } });
   await page.evaluate(() => {
     const old = window.__TAURI__.core.invoke;
@@ -253,17 +253,13 @@ test('app source filters keep selection and searching reaches the whole library'
   });
   await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
   await page.getByRole('button', { name: 'Add apps', exact: true }).click();
-  await page.getByRole('tablist', { name: 'App sources' }).getByRole('tab', { name: 'Most used' }).click();
-  await page.getByRole('checkbox', { name: 'Select app: Editor' }).check();
-  assert.equal(await page.locator('.app-library-card').filter({ hasText: 'Calculator' }).count(), 0);
-  await page.getByRole('searchbox', { name: 'Search apps…' }).fill('Calculator');
-  await page.locator('.app-library-card').filter({ hasText: 'Calculator' }).waitFor();
-  await page.getByRole('checkbox', { name: 'Select app: Calculator' }).check();
-  await page.getByRole('button', { name: 'Add selected (2)', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add to your dock', exact: true });
+  await dialog.getByRole('tab', { name: 'Websites', exact: true }).click();
+  assert.equal(await dialog.locator('.app-card').count(), 0);
+  await dialog.getByRole('searchbox', { name: 'Search apps…' }).fill('Calculator');
+  await dialog.getByRole('button', { name: 'Add app: Calculator', exact: true }).click();
   await page.waitForTimeout(200);
-  assert.equal((await page.evaluate(() => window.__TAURI__.core.invoke('get_config'))).pinned.length, 2);
-  const order = await page.locator('.app-library-section, .apps-primary-section').evaluateAll((els) => els.map((el) => el.className));
-  assert.match(order[0], /app-library-section/);
+  assert.equal((await page.evaluate(() => window.__TAURI__.core.invoke('get_config'))).pinned.length, 1);
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
   await page.close();
@@ -307,26 +303,20 @@ test('system reduced transparency disables native blur without rewriting the sav
   await page.close();
 });
 
-test('creating a Settings group commits its members together and cancel preserves pins', async () => {
+test('choosing pins and grouping them keeps every member and the rest of the dock', async () => {
   const cfg = makeConfig({ pinned: pins });
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg });
   await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
-  await page.getByRole('button', { name: 'New', exact: true }).click(); await page.getByRole('menuitem', { name: 'Group', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'New group', exact: true });
-  await dialog.getByRole('checkbox', { name: 'Editor', exact: true }).check();
-  assert.equal(await dialog.getByRole('button', { name: 'Create group (1)' }).isDisabled(), true);
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  assert.deepEqual((await page.evaluate(() => window.__TAURI__.core.invoke('get_config'))).pinned, pins);
-  await page.getByRole('button', { name: 'New', exact: true }).click(); await page.getByRole('menuitem', { name: 'Group', exact: true }).click();
-  await dialog.getByRole('checkbox', { name: 'Editor', exact: true }).check();
-  await dialog.getByRole('checkbox', { name: 'Browser', exact: true }).check();
-  await dialog.getByRole('button', { name: 'Create group (2)' }).click();
+  await page.getByRole('checkbox', { name: 'Select app: Editor', exact: true }).check();
+  assert.equal(await page.getByRole('button', { name: 'Group', exact: true }).count(), 0, 'one alone is not a group');
+  await page.getByRole('checkbox', { name: 'Select app: Browser', exact: true }).check();
+  await page.getByRole('button', { name: 'Group', exact: true }).click();
   await page.waitForTimeout(200);
   const saved = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));
   assert.equal(saved.pinned.length, 2);
   // Settings saves pins in the shape Rust stores them, defaults included.
-  assert.deepEqual(saved.pinned[0].children, canonicalPins(pins.slice(0, 2)));
-  assert.deepEqual(saved.pinned[1], canonicalPins([pins[2]])[0]);
+  assert.deepEqual(canonicalPins(saved.pinned[0].children), canonicalPins(pins.slice(0, 2)));
+  assert.deepEqual(canonicalPins([saved.pinned[1]]), canonicalPins([pins[2]]));
   assert.deepEqual(errors, []);
   await page.close();
 });

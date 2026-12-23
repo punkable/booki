@@ -8,9 +8,9 @@
  * the dock are marked instead of offered twice, and the panel stays open so
  * several things can be added in one go.
  *
- * The matching and candidate logic is exported and pure, so it is tested
- * without a browser; buildAddPanel() only draws and wires events. Everything
- * that touches config or the backend arrives through `deps`.
+ * The apps come from Rust, told apart by what they launch (app_shelf.rs), and
+ * app-candidates.js sorts them into sections. Everything that touches config
+ * or the backend arrives through `deps`.
  */
 import { icon } from "../icons.js";
 import { WIDGET_ORDER, WIDGET_GLYPHS } from "../widgets-meta.js";
@@ -18,8 +18,7 @@ import { WIDGET_ORDER, WIDGET_GLYPHS } from "../widgets-meta.js";
 /** Most rows drawn at once; typing narrows the list long before this matters. */
 const MAX_ROWS = 80;
 
-import { matchScore, appKey, pinnedKeys, candidateSections, appCategory } from "./app-candidates.js";
-export { norm, matchScore, baseTitle, pinnedKeys, runningCandidates, installedCandidates, frequentCandidates, rank } from "./app-candidates.js";
+import { matchScore, shelve } from "./app-candidates.js";
 
 
 /**
@@ -28,9 +27,8 @@ export { norm, matchScore, baseTitle, pinnedKeys, runningCandidates, installedCa
  * @param {object} deps
  * @param {(key: string) => string} deps.t
  * @param {() => object[]} deps.pinned            current pinned items
- * @param {() => Promise<object[]>} deps.listWindows
- * @param {() => Promise<object[]>} deps.listInstalled
- * @param {() => Promise<object[]>} deps.listFrequent   most used apps, most used first
+ * @param {(refresh: boolean) => Promise<object>} deps.appShelf
+ * @param {() => string[]} [deps.ignored]         suggestions sent away
  * @param {() => void} [deps.invalidateIcons]     retry failed extraction on refresh
  * @param {(path: string) => Promise<string|null>} deps.appIcon
  * @param {(type: string) => string} deps.widgetLabel
@@ -47,9 +45,7 @@ export function buildAddPanel(root, deps) {
   const { t } = deps;
   let tab = deps.tab || "apps";
   let query = "";
-  let running = [];
-  let installed = [];
-  let frequent = [];
+  let shelf = { apps: [], keys: {} };
   let loaded = false;
   let disposed = false;
   let stopDrag = null;
@@ -100,7 +96,6 @@ export function buildAddPanel(root, deps) {
       if (suppressClick && e.detail) e.stopImmediatePropagation();
     }, true);
   }
-  let identities = {};
   let failures = false;
   let rowLimit = MAX_ROWS;
   let utilityLimit = MAX_ROWS;
@@ -127,7 +122,7 @@ export function buildAddPanel(root, deps) {
   refresh.title = t("apps.refresh");
   refresh.setAttribute("aria-label", t("apps.refresh"));
   refresh.innerHTML = icon("refresh");
-  refresh.addEventListener("click", () => { deps.invalidateIcons?.(); load(); });
+  refresh.addEventListener("click", () => { deps.invalidateIcons?.(); load(true); });
   head.append(searchWrap, refresh, close);
 
   const tabs = el("div", "add-tabs");
@@ -232,10 +227,9 @@ export function buildAddPanel(root, deps) {
       for (let i = 0; i < 6; i++) body.appendChild(el("div", "add-row add-skel"));
       return;
     }
-    const sections = candidateSections({ used: frequent, running, groups: installed }, pinnedKeys(deps.pinned(), identities), query, identities);
+    const sections = shelve(shelf, deps.pinned(), query, { ignored: deps.ignored?.() });
     const top = sections.frequent, open = sections.running;
-    const all = sections.installed.filter(item => appCategory(item, identities) !== 'utilities');
-    const utilities = sections.utilities;
+    const all = sections.installed, utilities = sections.utilities;
     if (!top.length && !open.length && !all.length && !utilities.length) {
       // The box searches widgets too: no app match but a widget match → show it.
       if (query.trim() && WIDGET_ORDER.some((w) => matchScore(deps.widgetLabel(w), query) > 0)) { tab = "widgets"; return draw(); }
@@ -320,8 +314,6 @@ export function buildAddPanel(root, deps) {
     body.appendChild(grid);
   }
 
-  function isAlreadyPinned(c) { return c.pinned || pinnedKeys(deps.pinned(), identities).has(appKey(c, identities)); }
-
   function appRow(c) {
     const row = el("button", "add-row" + (c.pinned ? " pinned" : ""));
     row.type = "button";
@@ -332,7 +324,7 @@ export function buildAddPanel(root, deps) {
     ico.textContent = (c.name[0] || "?").toUpperCase();
     markState(row, c.pinned);
     row.addEventListener("click", async () => {
-      if (isAlreadyPinned(c)) return;
+      if (c.pinned) return;
       body.querySelector(".add-error")?.remove();
       row.disabled = true;
       try { await deps.addPath(c.path); } catch (_) { row.disabled = false; showSaveError(); return; }
@@ -380,20 +372,16 @@ export function buildAddPanel(root, deps) {
     }
   }
 
-  async function load() {
+  async function load(again = false) {
     if (disposed) return;
     const request = ++loadGeneration;
     loaded = false;
     refresh.disabled = true;
     if (tab === "apps") draw();
-    const results = await Promise.allSettled([deps.listWindows(), deps.listInstalled(), deps.listFrequent ? deps.listFrequent() : Promise.resolve([])]);
+    const next = await deps.appShelf(again).catch(() => null);
     if (disposed || request !== loadGeneration) return;
-    const value = (i) => results[i].status === "fulfilled" ? results[i].value || [] : [];
-    running = value(0); installed = value(1); frequent = value(2);
-    failures = results.some((r) => r.status === "rejected");
-    const paths = [...new Set([...running.map((w) => w.exe), ...installed.flatMap((g) => g.items.map((i) => i.path)), ...frequent.map((u) => u.path), ...deps.pinned().map((p) => p.path)].filter(Boolean))];
-    if (deps.identities) identities = await deps.identities(paths).then((v) => v || {}).catch(() => ({}));
-    if (disposed || request !== loadGeneration) return;
+    failures = !next;
+    shelf = next || shelf;
     refresh.disabled = false;
     loaded = true;
     if (tab === "apps") draw();

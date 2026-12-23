@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appKey, pinnedKeys, installedCandidates, candidateSections, pathKey } from '../src/dock/app-candidates.js';
+import { appKey, pinnedKeys, pathKey } from '../src/dock/app-candidates.js';
 import { createAsyncCache } from '../src/dock/async-cache.js';
 import { toggleTimer } from '../src/dock/productivity.js';
 import { createUpdateController } from '../src/update-controller.js';
@@ -11,13 +11,6 @@ test('shortcut identities deduplicate aliases but retain distinct arguments and 
   assert.ok(keys.has(appKey({ path: 'C:/Apps/editor.exe' }, identities)));
   assert.ok(!keys.has(appKey({ path: 'C:/Apps/editor.exe', args: ['--safe-mode'] }, identities)));
   assert.notEqual(pathKey('C:/Música/app.exe'), pathKey('C:/Musica/app.exe'));
-  const catalog = installedCandidates([{ items: [{ name: 'Editor', path: 'C:/Start/Editor.lnk' }, { name: 'Editor', path: 'C:/Apps/editor.exe' }, { name: 'Editor', path: 'C:/Other/editor.exe' }] }], keys, identities);
-  assert.equal(catalog.length, 2);
-});
-test('one app appears once across sections with the installed friendly name', () => {
-  const sections = candidateSections({ used: [{ name: 'Package!App', path: 'shell:AppsFolder\\Package!App' }], running: [{ exe: 'shell:AppsFolder\\Package!App' }], groups: [{ items: [{ name: 'Friendly app', path: 'shell:AppsFolder\\Package!App' }] }] }, new Set());
-  assert.equal(sections.frequent[0].name, 'Friendly app');
-  assert.equal(sections.running.length + sections.installed.length, 0);
 });
 test('a completed timer restarts with one click', () => {
   const now = 100000;
@@ -106,26 +99,4 @@ test('a stale icon request failing after refresh does not erase the replacement 
   rejectOld(new Error('old request failed')); await assert.rejects(stale);
   assert.equal(cache.get('app'), fresh);
   resolveNew('new icon'); assert.equal(await fresh, 'new icon'); assert.equal(calls, 2);
-});
-test('removed packaged apps are excluded when discovery succeeds but recommendations survive a source failure', () => {
-  const used = [{ name: 'Removed', path: 'shell:AppsFolder\\Removed!App' }];
-  const groups = [{ items: [{ name: 'Installed', path: 'shell:AppsFolder\\Installed!App' }] }];
-  assert.equal(candidateSections({ used, groups }, new Set()).frequent.length, 0);
-  assert.equal(candidateSections({ used, groups: [] }, new Set()).frequent.length, 1);
-});
-
-test('Windows utilities are folded by launch identity, stay searchable and become suggestions with meaningful use', () => {
-  const shell = {name:'Localized capture tool',path:'shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App'};
-  const terminal = {name:'Terminal shortcut',path:'C:/Start/Console.lnk'};
-  const editor = {name:'Useful app',path:'C:/Apps/editor.exe'};
-  const identities = {[terminal.path]:JSON.stringify(['C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe','-NoProfile','C:/Work']),[shell.path]:JSON.stringify([shell.path,'',''])};
-  const groups = [{items:[shell,terminal,editor]}];
-  const ordinary = candidateSections({groups,used:[{...shell,runs:1,focus_ms:0}]},new Set(),'',identities);
-  assert.equal(ordinary.installed.length,3,'The full catalog remains available to the dock quick-add surface');
-  assert.equal(ordinary.utilities.length,2);
-  assert.equal(ordinary.frequent.length,0);
-  assert.equal(candidateSections({groups},new Set(),'capture',identities).utilities[0].path,shell.path);
-  const frequent = candidateSections({groups,used:[{...shell,runs:8}]},new Set(),'',identities);
-  assert.equal(frequent.frequent[0].path,shell.path);
-  assert.equal(frequent.utilities.length,1);
 });

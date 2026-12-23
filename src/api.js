@@ -186,6 +186,10 @@ async function mockInvoke(cmd, args) {
     }
     case "frequent_apps":
       return [];
+    case "app_shelf": {
+      const groups = await mockInvoke("list_installed_apps", args);
+      return { apps: groups.flatMap((group) => group.items).map(({ name, path }) => ({ name, path, key: path.toLowerCase(), tool: false, open: false })), keys: {} };
+    }
     case "list_installed_apps":
       return [
         {
@@ -648,6 +652,8 @@ export const dock = {
   applyHotkeys: (toggle, positions, modifier, launcher) =>
     invoke("apply_hotkeys", { toggle, positions, modifier, launcher }),
   /** "ok", "invalid", "booki" (one of Booki's own) or "taken" (another app's). */
+  /** Shortcuts that do nothing because another program has them. */
+  hotkeysRefused: () => invoke("hotkeys_refused").then((list) => (Array.isArray(list) ? list : [])),
   hotkeyCheck: (accelerator, pin) => invoke("hotkey_check", { accelerator, pin }),
   movePaths: (paths, dest) => invoke("move_paths", { paths, dest }),
   listMonitors: () => invoke("list_monitors"),
@@ -701,6 +707,8 @@ export const dock = {
     if (!(T && T.event && T.event.listen)) return Promise.resolve(() => {});
     return T.event.listen(`booki://${kind}-changed`, callback);
   },
+  /** Every app that can go on the dock, once each (app_shelf.rs). */
+  appShelf: (refresh = false) => invoke("app_shelf", { refresh }),
   frequentApps: (limit = 12) => invoke("frequent_apps", { limit }),
   /** Tell the backend which language the pages resolved, for the tray menu and the Settings title. */
   syncNativeLanguage: (language) => invoke("sync_native_language", { language }),

@@ -7,10 +7,8 @@ import {
   matchScore,
   baseTitle,
   pinnedKeys,
-  runningCandidates,
-  installedCandidates,
   rank,
-} from "../src/dock/add-panel.js";
+} from "../src/dock/app-candidates.js";
 
 test("matching ignores case and accents and prefers prefixes", () => {
   assert.equal(norm("Música"), "musica");
@@ -26,35 +24,9 @@ test("ranking puts prefix matches first and drops non-matches", () => {
   assert.deepEqual(rank(list, "st").map((c) => c.name), ["Steam", "Visual Studio"]);
 });
 
-test("pinned items use launch identity rather than display name", () => {
-  const keys = pinnedKeys([
-    { name: "Code", path: "C:/Apps/code.exe" },
-    { kind: "group", children: [{ name: "Spotify", path: "C:/Start/Spotify.lnk" }] },
-  ]);
-  const running = runningCandidates(
-    [
-      { exe: "c:/apps/code.exe" },
-      { exe: "c:/apps/code.exe" },
-      { exe: "c:/other/spotify.exe" },
-      { exe: "c:/windows/explorer.exe" },
-      { exe: "" },
-    ],
-    keys,
-  );
-  // One entry per executable, the shell left out, pinned ones sorted last.
-  assert.deepEqual(running.map((c) => [c.name, c.pinned]), [["Spotify", false], ["Code", true]]);
+test("a file's title leaves its extension out", () => {
   assert.equal(baseTitle("C:\\Start\\Visual Studio Code.lnk"), "Visual Studio Code");
-});
-
-test("installed apps are flattened, deduplicated and sorted", () => {
-  const list = installedCandidates(
-    [
-      { name: "Tools", items: [{ name: "Zed", path: "z.lnk" }, { name: "Atom", path: "a.lnk" }] },
-      { name: "", items: [{ name: "atom", path: "a2.lnk" }, { name: "Mail", path: "m.lnk" }] },
-    ],
-    new Set(),
-  );
-  assert.deepEqual(list.map((c) => c.name), ["atom", "Atom", "Mail", "Zed"]);
+  assert.ok(pinnedKeys([{ kind: "group", children: [{ path: "C:/Start/Spotify.lnk" }] }]).has("c:/start/spotify.lnk"));
 });
 
 test('search accepts reordered terms, initials and a single typing error', () => {

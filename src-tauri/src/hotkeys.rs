@@ -88,6 +88,8 @@ impl Keys {
 struct Bound {
     keys: Option<Keys>,
     actions: HashMap<u32, Action>,
+    /// The ones asked for that do nothing: another program has them.
+    refused: Vec<String>,
 }
 
 static BOUND: Mutex<Option<Bound>> = Mutex::new(None);
@@ -124,6 +126,7 @@ fn apply(app: &AppHandle, keys: Keys) -> Result<(), String> {
         *b = Bound {
             keys: Some(keys),
             actions,
+            refused: failed.clone(),
         }
     });
     if failed.is_empty() {
@@ -183,6 +186,12 @@ pub(crate) async fn apply_hotkeys(
         apply(&app, keys)
     })
     .await?
+}
+
+/// The shortcuts that were asked for and do nothing.
+#[tauri::command]
+pub(crate) fn hotkeys_refused() -> Vec<String> {
+    bound(|b| b.refused.clone())
 }
 
 /// Whether `accelerator` can be given to `pin`: "ok", "invalid", "booki" (one

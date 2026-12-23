@@ -1,0 +1,317 @@
+//! Every app that can go on the dock, once each: what is installed, what is
+//! open and what gets used, told apart by what they really launch. Settings
+//! and the dock's add panel draw from this one list.
+use crate::{app_catalog, config, usage, util, win};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub(crate) struct ShelfApp {
+    name: String,
+    path: String,
+    /// What it launches: two shortcuts to the same program share it.
+    key: String,
+    /// One of Windows' own utilities, kept apart from the rest.
+    tool: bool,
+    open: bool,
+    /// Its place among the most used, the first being 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    used: Option<usize>,
+}
+
+#[derive(Serialize, Default)]
+pub(crate) struct Shelf {
+    apps: Vec<ShelfApp>,
+    /// The key of each path on the dock, to tell what is there already.
+    keys: HashMap<String, String>,
+}
+
+/// Reading a shortcut opens its file: once is enough while nothing changes.
+static KEYS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+fn key_of(path: &str) -> String {
+    let known = |keys: &Option<HashMap<String, String>>| {
+        keys.as_ref().and_then(|keys| keys.get(path).cloned())
+    };
+    if let Some(key) = known(&KEYS.lock().unwrap_or_else(|e| e.into_inner())) {
+        return key;
+    }
+    let key = win::app_identity(path);
+    KEYS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(path.to_string(), key.clone());
+    key
+}
+
+fn file(path: &str) -> &str {
+    let file = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    let dot = file.rfind('.').filter(|at| *at > 0);
+    match dot {
+        Some(at) if matches!(&file[at..], ".exe" | ".lnk" | ".url" | ".appref-ms") => &file[..at],
+        _ => file,
+    }
+}
+
+/// Windows' consoles and small utilities. Told by what is launched, since
+/// their names are translated.
+pub(crate) fn is_tool(key: &str) -> bool {
+    let target = serde_json::from_str::<Vec<String>>(key)
+        .ok()
+        .and_then(|parts| parts.into_iter().next())
+        .unwrap_or_else(|| key.to_string())
+        .replace('\\', "/")
+        .to_lowercase();
+    const PROGRAMS: [&str; 7] = [
+        "powershell",
+        "pwsh",
+        "cmd",
+        "wt",
+        "snippingtool",
+        "wmplayer",
+        "uninstall",
+    ];
+    const PACKAGES: [&str; 6] = [
+        "windowsterminal",
+        "powershell",
+        "screensketch",
+        "zunemusic",
+        "zunevideo",
+        "windowsmediaplayer",
+    ];
+    const FOLDERS: [&str; 3] = [
+        "/windows powershell/",
+        "/windows administrative tools/",
+        "/windows tools/",
+    ];
+    let program = file(&target);
+    PROGRAMS.contains(&program)
+        || program
+            .strip_prefix("unins")
+            .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
+        || target
+            .strip_prefix("shell:appsfolder/microsoft.")
+            .is_some_and(|app| {
+                PACKAGES.iter().any(|name| {
+                    app.strip_prefix(name)
+                        .is_some_and(|rest| rest.starts_with(['_', '!']))
+                })
+            })
+        || FOLDERS.iter().any(|folder| target.contains(folder))
+}
+
+/// Parts of Windows, and Booki, that own windows without being apps.
+fn is_furniture(exe: &str) -> bool {
+    const FURNITURE: [&str; 7] = [
+        "booki",
+        "booki-dock",
+        "explorer",
+        "applicationframehost",
+        "searchhost",
+        "shellexperiencehost",
+        "textinputhost",
+    ];
+    FURNITURE.contains(&file(&exe.to_lowercase()))
+}
+
+struct Used {
+    name: String,
+    path: String,
+    /// Used enough for a utility to be worth offering.
+    often: bool,
+}
+
+/// `installed` and `open` are (name, path); the first name for a key stays.
+fn arrange(
+    installed: Vec<(String, String)>,
+    open: Vec<(String, String)>,
+    used: Vec<Used>,
+    key_of: impl Fn(&str) -> String,
+) -> Vec<ShelfApp> {
+    let mut at: HashMap<String, usize> = HashMap::new();
+    let mut apps: Vec<ShelfApp> = Vec::new();
+    let mut find = |apps: &mut Vec<ShelfApp>, name: String, path: String| {
+        let key = key_of(&path);
+        *at.entry(key.clone()).or_insert_with(|| {
+            let tool = is_tool(&key);
+            apps.push(ShelfApp {
+                name,
+                path,
+                key,
+                tool,
+                open: false,
+                used: None,
+            });
+            apps.len() - 1
+        })
+    };
+    let listed = !installed.is_empty();
+    for (name, path) in installed {
+        find(&mut apps, name, path);
+    }
+    let catalog = apps.len();
+    for (name, exe) in open {
+        if exe.is_empty() || is_furniture(&exe) {
+            continue;
+        }
+        let name = if name.is_empty() {
+            file(&exe).to_string()
+        } else {
+            name
+        };
+        let index = find(&mut apps, name, exe);
+        apps[index].open = true;
+    }
+    let mut place = 0;
+    for entry in used {
+        let packaged = entry
+            .path
+            .replace('/', "\\")
+            .to_lowercase()
+            .starts_with("shell:appsfolder\\");
+        let index = find(&mut apps, entry.name, entry.path);
+        // A Store app that is no longer in the catalog was uninstalled.
+        let gone = packaged && listed && index >= catalog && !apps[index].open;
+        if apps[index].used.is_none() && !gone && (entry.often || !apps[index].tool) {
+            apps[index].used = Some(place);
+            place += 1;
+        }
+    }
+    apps.retain(|app| app.used.is_some() || app.open || !listed || at_catalog(app, &at, catalog));
+    apps.sort_by_cached_key(|app| app.name.to_lowercase());
+    apps
+}
+
+fn at_catalog(app: &ShelfApp, at: &HashMap<String, usize>, catalog: usize) -> bool {
+    at.get(&app.key).is_some_and(|index| *index < catalog)
+}
+
+fn paths(pins: &[config::PinnedApp], out: &mut Vec<String>) {
+    for pin in pins {
+        if !pin.path.is_empty() {
+            out.push(pin.path.clone());
+        }
+        paths(&pin.children, out);
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
+    if refresh.unwrap_or(false) {
+        *KEYS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+    let installed = app_catalog::list_installed_apps(refresh).await;
+    util::blocking(move || {
+        let cfg = config::snapshot();
+        let installed = installed
+            .into_iter()
+            .flat_map(|group| group.items)
+            .map(|item| (item.name, item.path))
+            .collect();
+        let open = win::list_windows()
+            .into_iter()
+            .map(|window| (window.app, window.exe))
+            .collect();
+        let used = if cfg.usage_recommendations_enabled {
+            usage::suggestions(50)
+        } else {
+            Vec::new()
+        };
+        let used = used
+            .into_iter()
+            .map(|app| Used {
+                often: app.runs >= 5 || app.focus_ms >= 600_000,
+                name: app.name,
+                path: app.path,
+            })
+            .collect();
+        let mut on_dock = Vec::new();
+        paths(&cfg.pinned, &mut on_dock);
+        Shelf {
+            apps: arrange(installed, open, used, key_of),
+            keys: on_dock
+                .into_iter()
+                .map(|path| {
+                    let key = key_of(&path);
+                    (path, key)
+                })
+                .collect(),
+        }
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pair(name: &str, path: &str) -> (String, String) {
+        (name.into(), path.into())
+    }
+    fn used(name: &str, path: &str, often: bool) -> Used {
+        Used {
+            name: name.into(),
+            path: path.into(),
+            often,
+        }
+    }
+    /// Shortcuts named after their program, as Windows resolves them.
+    fn key(path: &str) -> String {
+        path.replace("Start/", "Apps/").replace(".lnk", ".exe")
+    }
+
+    #[test]
+    fn an_app_is_listed_once_under_its_installed_name() {
+        let apps = arrange(
+            vec![
+                pair("Editor", "C:/Start/editor.lnk"),
+                pair("Atom", "C:/Start/atom.lnk"),
+            ],
+            vec![
+                pair("", "C:/Apps/editor.exe"),
+                pair("", "C:/Windows/explorer.exe"),
+            ],
+            vec![used("editor", "C:/Apps/editor.exe", true)],
+            key,
+        );
+        let brief: Vec<_> = apps
+            .iter()
+            .map(|a| (a.name.as_str(), a.open, a.used))
+            .collect();
+        assert_eq!(brief, [("Atom", false, None), ("Editor", true, Some(0))]);
+    }
+
+    #[test]
+    fn an_uninstalled_store_app_is_not_offered_unless_the_catalog_failed() {
+        let gone = || vec![used("Removed", "shell:AppsFolder\\Removed!App", true)];
+        assert!(!arrange(vec![pair("A", "a.exe")], vec![], gone(), key)
+            .iter()
+            .any(|app| app.name == "Removed"));
+        assert_eq!(arrange(vec![], vec![], gone(), key)[0].used, Some(0));
+    }
+
+    #[test]
+    fn utilities_are_told_by_what_they_launch_and_need_real_use() {
+        let terminal =
+            r#"["c:/windows/system32/windowspowershell/v1.0/powershell.exe","-NoProfile",""]"#;
+        assert!(is_tool(terminal));
+        assert!(is_tool(
+            "shell:AppsFolder\\Microsoft.ScreenSketch_8wekyb3d8bbwe!App"
+        ));
+        assert!(is_tool("C:/Apps/unins000.exe"));
+        assert!(!is_tool("C:/Apps/editor.exe"));
+        assert!(!is_tool("C:/Apps/universe.exe"));
+        let list = |often| {
+            arrange(
+                vec![pair("Shell", "cmd.exe")],
+                vec![],
+                vec![used("Shell", "cmd.exe", often)],
+                key,
+            )[0]
+            .used
+        };
+        assert_eq!(list(false), None);
+        assert_eq!(list(true), Some(0));
+    }
+}

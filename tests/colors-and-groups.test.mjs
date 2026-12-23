@@ -155,34 +155,20 @@ test("choosing 'Like Windows' hides the palette and paints the Windows accent", 
   await page.close();
 });
 
-test("resting on a group opens it in place, and an app drops between its members", async () => {
+test("resting on a group unfolds it, and an app drops between its members", async () => {
   const group = { id: "g", kind: "group", name: "Work", path: "", args: [], children: [app("a", "Alpha"), app("b", "Beta")] };
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ pinned: [group, app("c", "Gamma")] }), viewport: { width: 1200, height: 800 } });
   await page.getByRole("navigation").getByRole("button", { name: "Apps & folders", exact: true }).click();
-  const source = page.locator(".library-pin").filter({ hasText: "Gamma" });
-  const groupPin = page.locator(".library-pin").filter({ has: page.locator(".library-group-count") });
-  // Hold over the group: the strip itself turns into the group's members.
-  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
-  await source.dispatchEvent("dragstart", { dataTransfer });
-  const box = await groupPin.boundingBox();
-  for (let i = 0; i < 12 && !(await page.locator(".library-pin-strip.in-group").count()); i++) {
-    // The strip can switch to the group between the check and this event, which
-    // removes the group pin; don't wait the full default timeout for it.
-    await groupPin.dispatchEvent("dragover", { dataTransfer, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }, { timeout: 500 }).catch(() => {});
-    await page.waitForTimeout(100);
-  }
-  await page.locator(".library-pin-strip.in-group").waitFor();
-  assert.equal(await page.locator(".library-inspector .library-group-members").count(), 0, "nothing unfolds below the strip");
-  const beta = page.locator(".library-pin-strip.in-group .library-pin").filter({ hasText: "Beta" });
-  const target = await beta.boundingBox();
-  await beta.dispatchEvent("dragover", { dataTransfer, clientX: target.x + 4, clientY: target.y + 20 });
-  await beta.dispatchEvent("drop", { dataTransfer, clientX: target.x + 4, clientY: target.y + 20 });
+  const row = (id) => page.locator(`.dock-list [data-pin-id="${id}"]`);
+  const from = await row("c").boundingBox(), over = await row("g").boundingBox();
+  await page.mouse.move(from.x + 200, from.y + 20); await page.mouse.down();
+  await page.mouse.move(over.x + 200, over.y + over.height / 2, { steps: 5 });
+  await row("b").waitFor();
+  const beta = await row("b").boundingBox();
+  await page.mouse.move(beta.x + 200, beta.y + 4, { steps: 3 }); await page.mouse.up();
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).pinned.length === 1);
   const rows = await page.evaluate(async () => (await window.__TAURI__.core.invoke("get_config")).pinned);
   assert.deepEqual(rows[0].children.map((p) => p.id), ["a", "c", "b"]);
-  // Back to the dock: the strip shows the dock's pins again.
-  await page.getByRole("button", { name: "In your dock" }).click();
-  await page.locator(".library-pin-strip:not(.in-group)").waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 });

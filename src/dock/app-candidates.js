@@ -37,63 +37,32 @@ export function pinnedKeys(pinned, identities = {}) {
   const walk = (items) => { for (const item of items || []) { if (item.path) keys.add(appKey(item, identities)); if (item.children) walk(item.children); } };
   walk(pinned); return keys;
 }
-function isPinned(keys, path, _name, identities = {}, args = []) { return keys.has(appKey({ path, args }, identities)); }
-export function runningCandidates(windows, keys, identities = {}) {
-  const seen = new Set(); const out = [];
-  for (const w of windows || []) {
-    const exe = String(w.exe || ''); if (!exe) continue;
-    const id = appKey({ path: exe }, identities); if (seen.has(id)) continue; seen.add(id);
-    const title = baseTitle(exe);
-    if (/^(booki|explorer|applicationframehost|searchhost|shellexperiencehost|textinputhost)$/i.test(title)) continue;
-    out.push({ name: w.app || (title === title.toLowerCase() ? title[0].toUpperCase() + title.slice(1) : title), path: exe, pinned: isPinned(keys, exe, title, identities) });
-  }
-  return out.sort((a, b) => Number(a.pinned) - Number(b.pinned) || a.name.localeCompare(b.name));
-}
-export function frequentCandidates(used, keys, max = 6, identities = {}) {
-  const seen = new Set();
-  return (used || []).map((u) => ({ name: u.name, path: u.path, args: u.args || [], pinned: isPinned(keys, u.path, u.name, identities, u.args) }))
-    .filter((c) => { const key = appKey(c, identities); if (!c.path || c.pinned || seen.has(key)) return false; seen.add(key); return true; }).slice(0, max);
-}
-export function installedCandidates(groups, keys, identities = {}) {
-  const seen = new Set(); const out = [];
-  for (const group of groups || []) for (const item of group.items || []) {
-    const id = appKey(item, identities); if (!item.path || seen.has(id)) continue; seen.add(id);
-    out.push({ ...item, pinned: isPinned(keys, item.path, item.name, identities, item.args) });
-  }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
-}
 export function rank(list, query) {
   if (!norm(query).trim()) return [...list];
   return list.map((c) => ({ c, s: Math.max(matchScore(c.name, query), Math.min(2, matchScore(baseTitle(c.path), query))) })).filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name)).map((x) => x.c);
 }
-/* Prefer native launch identities over translated display names. Utilities remain
-   searchable and pinnable; only the default catalog/suggestions are quieter. */
-export function appCategory(item, identities = {}) {
-  let launchPath = identities[item.path] || item.path;
-  // Windows identities encode target, arguments and working directory as a
-  // JSON tuple. Classification uses only its target; deduplication keeps all.
-  if (typeof launchPath === 'string' && launchPath.startsWith('[')) {
-    try { const identity = JSON.parse(launchPath); launchPath = Array.isArray(identity) && typeof identity[0] === 'string' ? identity[0] : item.path; }
-    catch { launchPath = item.path; }
-  }
-  const path = pathKey(launchPath);
-  const executable = baseTitle(path);
-  if (/^(powershell|pwsh|cmd|wt|snippingtool|wmplayer|unins\d*|uninstall)$/i.test(executable)) return 'utilities';
-  if (/^shell:appsfolder\/(microsoft\.(windowsterminal|powershell|screensketch|zunemusic|zunevideo|windowsmediaplayer))[_!]/i.test(path)) return 'utilities';
-  if (/\/(windows powershell|windows administrative tools|windows tools)\//i.test(path)) return 'utilities';
-  return 'apps';
+/** The app list of Rust (app_shelf.rs) for a search, in the sections both add
+ * panels show: the most used that are not on the dock, what is open, the rest
+ * and Windows' own tools. Each app is in one of them.
+ * @param {{ apps: { name: string, path: string, key: string, tool: boolean, open: boolean, used?: number, args?: string[] }[], keys: Record<string, string> }} shelf
+ * @param {object[]} pinned @param {string} query @param {{ ignored?: string[] }} options */
+export function shelve(shelf, pinned, query = '', { ignored = [] } = {}) {
+  const identities = identitiesOf(shelf);
+  const keys = pinnedKeys(pinned, identities);
+  const hidden = new Set(ignored);
+  const rows = shelf.apps.map((app) => ({ ...app, pinned: keys.has(app.key) }));
+  const suggested = (app) => app.used != null && !app.pinned && !hidden.has(pathKey(app.path));
+  const frequent = rows.filter(suggested).sort((a, b) => a.used - b.used).slice(0, 12);
+  const rest = rows.filter((app) => !frequent.includes(app));
+  const running = rest.filter((app) => app.open).sort((a, b) => Number(a.pinned) - Number(b.pinned));
+  const closed = rest.filter((app) => !app.open);
+  return {
+    frequent: rank(frequent, query), running: rank(running, query),
+    installed: rank(closed.filter((app) => !app.tool), query), utilities: rank(closed.filter((app) => app.tool), query),
+  };
 }
-export function candidateSections(data, keys, query = '', identities = {}) {
-  const catalog = installedCandidates(data.groups, keys, identities);
-  const names = new Map(catalog.map((c) => [appKey(c, identities), c.name]));
-  const catalogIds = new Set(catalog.map((c) => appKey(c, identities)));
-  const used = (data.used || []).filter((u) => !catalog.length || !pathKey(u.path).startsWith('shell:appsfolder/') || catalogIds.has(appKey(u, identities)));
-  const preferred = used.filter(item => appCategory(item, identities) !== 'utilities' || Number(item.runs) >= 5 || Number(item.focus_ms) >= 600000);
-  const frequent = frequentCandidates(preferred, keys, 12, identities).map((c) => ({ ...c, name: names.get(appKey(c, identities)) || c.name }));
-  const seen = new Set(frequent.map((c) => appKey(c, identities)));
-  const running = runningCandidates(data.running, keys, identities).filter((c) => !seen.has(appKey(c, identities)));
-  running.forEach((c) => seen.add(appKey(c, identities)));
-  const installed = installedCandidates(data.groups, keys, identities).filter((c) => !seen.has(appKey(c, identities)));
-  return { frequent: rank(frequent, query), running: rank(running, query), installed: rank(installed, query), utilities: rank(installed.filter(item => appCategory(item, identities) === 'utilities'), query) };
+/** What each path launches, for the apps listed and for the pins. */
+export function identitiesOf(shelf) {
+  return { ...shelf.keys, ...Object.fromEntries(shelf.apps.map((app) => [app.path, app.key])) };
 }

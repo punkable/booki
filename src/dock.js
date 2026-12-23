@@ -25,6 +25,7 @@ import { render, wireRender } from "./dock/render.js";
 import { setAttention, startRunningPoll } from "./dock/running-windows.js";
 import { refreshOpenStack, wireStack } from "./dock/stack.js";
 import { sendWithBlip } from "./dock/partner-actions.js";
+import { sayTakenShortcuts } from "./dock/taken-shortcuts.js";
 import { S } from "./dock/state.js";
 import { observeSystem } from "./dock/system-observer.js";
 import { wireUndoToast } from "./dock/undo-toast.js";
@@ -145,6 +146,7 @@ async function boot() {
     const atLogin = await dockApi.launchedAtLogin();
     setTimeout(maybeSyncCtxMenu, atLogin ? 30000 : 2500);
     setTimeout(checkUpdates, atLogin ? 90000 : 4000);
+    setTimeout(sayTakenShortcuts, atLogin ? 75000 : 7000);
     startPinCare(atLogin ? 60000 : 5000);
     // First-run tips first; changelog only after the user is past onboarding.
     setTimeout(() => {

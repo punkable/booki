@@ -132,7 +132,7 @@ function App() {
   });
   const navigate = (id) => {
     const widgetId = id?.startsWith("widget:") ? decodeURIComponent(id.slice(7)) : null;
-    // "widgets:add" opens Widgets with its Add widget dialog already open.
+    // "widgets:add" opens Widgets at its library.
     const adding = id === "widgets:add";
     const next = widgetId || adding ? "widgets" : pageOf(id) || "home";
     setFocusedPin(widgetId);
@@ -229,8 +229,8 @@ function App() {
           {page === "dock" && <DockPage {...pageProps} />}
           {page === "appearance" && <AppearancePage {...pageProps} />}
           {page === "notch" && <NotchPage {...pageProps} navigate={navigate} />}
-          {page === "widgets" && <WidgetsPage key={targetVisit} {...pageProps} startAdding={startAdding} />}
-          {page === "apps" && <AppsPage {...pageProps} />}
+          {page === "widgets" && <WidgetsPage key={targetVisit} {...pageProps} navigate={navigate} startAdding={startAdding} />}
+          {page === "apps" && <AppsPage key={targetVisit} {...pageProps} />}
           {page === "plugins" && <PluginsPage cfg={cfg} set={set} beforeInstall={store.settled} />}
           {page === "system" && <SystemPage {...pageProps} store={store} />}
           {page === "about" && <AboutPage version={version} onWhatsNew={() => setShowChangelog(true)} />}

@@ -10,6 +10,7 @@ mod agent_windows;
 mod ai_usage;
 mod app_catalog;
 mod app_notices;
+mod app_shelf;
 #[cfg(any(windows, test))]
 mod approach;
 mod apps;
@@ -440,6 +441,7 @@ pub fn run() {
             plugin_tools::app_update,
             plugin_tools::rgb_profiles,
             plugin_tools::rgb_apply,
+            app_shelf::app_shelf,
             partners::partner_status,
             partners::blip_send,
             partners::dictate,
@@ -532,6 +534,7 @@ pub fn run() {
             notch_manners::notch_manner,
             notch_manners::notch_forget,
             hotkeys::apply_hotkeys,
+            hotkeys::hotkeys_refused,
             hotkeys::hotkey_check,
             move_paths,
             list_monitors,

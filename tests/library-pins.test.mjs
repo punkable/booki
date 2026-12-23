@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { placePin, removePin, updatePin, movePinBy, ungroupPin, readPinDrop, PIN_DRAG_TYPE, takeOutOfGroup, normalizeGroups } from '../src/pins.js';
+import { placePin, removePin, updatePin, movePinBy, ungroupPin, takeOutOfGroup, normalizeGroups } from '../src/pins.js';
 const app = (id) => ({ id, name: id, path: `C:/${id}.exe`, kind: 'app', args: [] });
 const group = { id: 'g', name: 'Work', kind: 'group', children: [app('a'), app('b')] };
 test('moving a child to a dock position preserves its data and its named group', () => {
@@ -25,14 +25,6 @@ test('editing and removing group children preserve unrelated pins', () => {
   assert.deepEqual(removePin(changed, 'b').map((item) => item.id), ['g', 'c']);
   assert.deepEqual(removePin(changed, 'b')[0].children.map(item => item.id), ['a']);
 });
-test('pin drops reject malformed actions and oversized or unrelated data', () => {
-  const read = (value) => readPinDrop({ getData: (type) => type === PIN_DRAG_TYPE ? value : '' });
-  assert.equal(read('{broken'), null);
-  assert.equal(read('x'.repeat(16385)), null);
-  assert.equal(read(JSON.stringify({ id: 's', name: 'Settings', kind: 'action', action: 'run' })), null);
-  assert.equal(read(JSON.stringify(app('a'))).id, 'a');
-});
-
 test('folder sessions preserve the root pin and keep independent back histories', async () => {
   const { createFolderNavigation } = await import('../src/dock/folder-navigation.js');
   const root = { path: 'C:/Files', name: 'Files' };
