@@ -51,6 +51,8 @@ fn trouble(status: u16) -> &'static str {
         401 => "key",
         402 | 403 => "plan",
         429 => "limit",
+        // An option this model does not know.
+        400 | 422 => "format",
         _ => "offline",
     }
 }
@@ -226,33 +228,45 @@ pub(super) fn chat(
 ) -> Result<String, String> {
     let models = models()?;
     let model = pick(&models, chosen, global).ok_or("answer")?;
-    let mut body = json!({
-        "model": model.id,
-        "messages": messages,
-        "response_format": { "type": "json_object" },
-        "stream": false,
-    });
+    let plain = json!({ "model": model.id, "messages": messages, "stream": false });
+    let mut body = plain.clone();
+    body["response_format"] = json!({ "type": "json_object" });
     if model.low {
         body["reasoning_effort"] = "low".into();
     }
-    let answer = send(
-        "/openai/v1/chat/completions",
-        Some(key),
-        Some(session),
-        Some(&body),
-    )
-    // Refused although the plan is right: OpenCode has its own switch.
-    .map_err(|word| {
-        if word == "plan" && model.global {
-            "region".into()
-        } else {
-            word
-        }
+    let post = |body: &Value| {
+        send(
+            "/openai/v1/chat/completions",
+            Some(key),
+            Some(session),
+            Some(body),
+        )
+    };
+    let answer = match post(&body) {
+        // The request itself says what to answer; the options only help.
+        Err(word) if word == "format" => post(&plain),
+        answer => answer,
+    };
+    let answer = answer.map_err(|word| match word.as_str() {
+        // Refused although the plan is right: OpenCode has its own switch.
+        "plan" if model.global => "region".into(),
+        "format" => "answer".into(),
+        _ => word,
     })?;
-    answer["choices"][0]["message"]["content"]
-        .as_str()
-        .map(str::to_string)
-        .ok_or_else(|| "answer".into())
+    said(&answer).ok_or_else(|| "answer".into())
+}
+
+/// The text of the answer, whole or in parts.
+fn said(answer: &Value) -> Option<String> {
+    let content = &answer["choices"][0]["message"]["content"];
+    let text = match content {
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(|part| part["text"].as_str())
+            .collect(),
+        _ => content.as_str()?.to_string(),
+    };
+    (!text.is_empty()).then_some(text)
 }
 
 #[cfg(test)]
@@ -271,6 +285,12 @@ mod tests {
             .collect();
         assert_eq!(brief, [("5h", 30.0, 3_600), ("week", 100.0, 0)]);
         assert!(read_quota(&json!({ "error": "x" })).is_empty());
+
+        let answer = |content: Value| json!({ "choices": [{ "message": { "content": content } }] });
+        assert_eq!(said(&answer("{}".into())).as_deref(), Some("{}"));
+        let parts = json!([{ "type": "text", "text": "{" }, { "type": "text", "text": "}" }]);
+        assert_eq!(said(&answer(parts)).as_deref(), Some("{}"));
+        assert_eq!(said(&answer(Value::Null)), None);
 
         let model = |id: &str, zdr: bool, training: bool, format: &str| {
             json!({ "id": id, "name": id, "recommended_api": format,
