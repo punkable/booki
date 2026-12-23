@@ -1,0 +1,1064 @@
+//! The bar on Windows. It lives on a thread of its own, so nothing the engine
+//! or a page is busy with can hold it up. The page still takes the pointer and
+//! the keyboard, and what opens around the bar: it sits on top with a bar
+//! nobody sees, in the same places.
+use super::cards::{Media, Readings, Weather};
+use super::draw::{self, Look, ROOM};
+use super::hears::{self, Topic};
+use super::layout::{self, layout, stand, Layout, Measures};
+use super::paint::{Corner, Paint};
+use super::pictures::Pictures;
+use super::skin::{skin, Skin, World};
+use super::tiles::{tiles, Around, Face, Mini, Picture, Tile};
+use super::wave::{Item, Manner, Pose, Wave};
+use super::words::{words, Now};
+use super::{cards, paint::Pixels, FromPage};
+use crate::config::{self, Config};
+use crate::{dock_window, native_text, win};
+use serde_json::Value;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::ffi::c_void;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+use windows::core::{w, Interface, Result, BOOL};
+use windows::System::DispatcherQueueController;
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DwmFlush, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_USE_HOSTBACKDROPBRUSH,
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+};
+use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::System::WinRT::{
+    CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_NONE, DQTYPE_THREAD_CURRENT,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetWindow,
+    GetWindowThreadProcessId, IsWindowVisible, MsgWaitForMultipleObjectsEx, PeekMessageW,
+    PostMessageW, RegisterClassW, SetLayeredWindowAttributes, SetWindowPos, ShowWindow,
+    TranslateMessage, GW_HWNDPREV, LWA_ALPHA, MSG, MWMO_INPUTAVAILABLE, PM_REMOVE, QS_ALLINPUT,
+    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, WM_APP,
+    WM_QUIT, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+};
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{
+    CompositionDrawingSurface, CompositionEasingFunction, CompositionRoundedRectangleGeometry,
+    CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
+};
+use windows_numerics::{Vector2, Vector3};
+
+/// What the bar is told.
+pub(crate) enum Tell {
+    /// The settings, what is pinned or the screens are different.
+    Settings,
+    Said(Topic, Value),
+    Found(Picture, Option<Pixels>),
+    /// The weather of a place, or that it could not be asked.
+    Weather(String, std::result::Result<Weather, ()>),
+    /// The pointer came to the bar, or left it.
+    Pointer(bool),
+    Page(FromPage),
+    /// The dock's window was shown or hidden.
+    Out(bool),
+    Quit,
+}
+
+static TELLS: Mutex<VecDeque<Tell>> = Mutex::new(VecDeque::new());
+/// The bar's window; 0 while there is none.
+static WINDOW: AtomicIsize = AtomicIsize::new(0);
+
+pub(crate) fn tell(what: Tell) {
+    let window = WINDOW.load(Ordering::Acquire);
+    if window == 0 {
+        return;
+    }
+    TELLS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push_back(what);
+    let window = HWND(window as *mut c_void);
+    let _ = unsafe { PostMessageW(Some(window), WM_APP, WPARAM(0), LPARAM(0)) };
+}
+
+/// Whether the bar is Rust's now.
+pub(crate) fn here() -> bool {
+    WINDOW.load(Ordering::Acquire) != 0
+}
+
+/// Bring the bar up. False when this Windows cannot draw it: the page does.
+pub(crate) fn start(app: &AppHandle) -> bool {
+    if here() {
+        return true;
+    }
+    let (ready, told) = channel();
+    let handle = app.clone();
+    std::thread::Builder::new()
+        .name("booki-bar".into())
+        .spawn(move || {
+            let answer = ready.clone();
+            if let Err(error) = live(handle, ready) {
+                log::warn!("The bar could not be drawn: {error}");
+                let _ = answer.send(false);
+            }
+            WINDOW.store(0, Ordering::Release);
+        })
+        .is_ok()
+        && told.recv_timeout(Duration::from_secs(5)).unwrap_or(false)
+}
+
+fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
+    let queue = unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
+        // The compositor needs one on its thread; the loop below pumps it.
+        CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_NONE,
+        })?
+    };
+    let mut stage = Stage::new(app.clone(), queue)?;
+    WINDOW.store(stage.window.0 as isize, Ordering::Release);
+    set_capture(config::snapshot().capture_visible);
+    hears::listen(&app);
+    stage.refresh();
+    let _ = ready.send(true);
+    std::thread::spawn(move || super::begin::readings(&app));
+    let mut message = MSG::default();
+    loop {
+        unsafe {
+            while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
+                if message.message == WM_QUIT {
+                    return Ok(());
+                }
+                let _ = TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        let tells = std::mem::take(&mut *TELLS.lock().unwrap_or_else(|e| e.into_inner()));
+        if !tells.is_empty() && !stage.hear(tells) {
+            let _ = unsafe { DestroyWindow(stage.window) };
+            return Ok(());
+        }
+        if stage.lost.get() {
+            stage.renew();
+        }
+        if stage.moves {
+            stage.frame();
+            // Until the next picture of the screen.
+            let _ = unsafe { DwmFlush() };
+        } else {
+            let wait = stage.until_next().as_millis().min(60_000) as u32;
+            unsafe { MsgWaitForMultipleObjectsEx(None, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
+            stage.tick();
+        }
+    }
+}
+
+unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    DefWindowProcW(window, kind, w, l)
+}
+
+fn now() -> Now {
+    let now = unsafe { GetLocalTime() };
+    Now {
+        year: now.wYear,
+        month: now.wMonth as u8,
+        day: now.wDay as u8,
+        weekday: now.wDayOfWeek as u8,
+        hour: now.wHour as u8,
+        minute: now.wMinute as u8,
+        second: now.wSecond as u8,
+        ms: crate::clock::now_ms(),
+    }
+}
+
+/// One tile on the screen. An icon has two pictures: as it is, and drawn for
+/// the size it grows to, so it is sharp in both.
+struct Shown {
+    tile: Tile,
+    place: layout::Place,
+    visual: SpriteVisual,
+    faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
+    face: usize,
+}
+
+struct Ground {
+    blur: Option<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
+    fill: SpriteVisual,
+    surface: Option<(CompositionDrawingSurface, [f32; 2])>,
+}
+
+struct Stage {
+    app: AppHandle,
+    _queue: DispatcherQueueController,
+    paint: Paint,
+    window: HWND,
+    _target: DesktopWindowTarget,
+    root: ContainerVisual,
+    ground: Ground,
+    row: ContainerVisual,
+    ease: [CompositionEasingFunction; 2],
+    cfg: Config,
+    world: World,
+    around: Around,
+    page: FromPage,
+    skin: Option<Skin>,
+    layout: Layout,
+    scale: f32,
+    /// The bar on the screen, in pixels.
+    bar: [f32; 4],
+    /// The window's corner on the screen.
+    corner: [f32; 2],
+    shown: Vec<Shown>,
+    pictures: Pictures,
+    wave: Wave,
+    near: bool,
+    over: Option<usize>,
+    moves: bool,
+    last: Instant,
+    out: bool,
+    said_at: Now,
+    /// When the weather of each place is worth asking again.
+    asked: HashMap<String, Instant>,
+    /// The graphics card went away while drawing.
+    lost: Cell<bool>,
+}
+
+/// Around the bar: for icons that grow, counts that stick out and the shadow.
+const AROUND: f32 = 34.0;
+
+impl Stage {
+    fn new(app: AppHandle, queue: DispatcherQueueController) -> Result<Self> {
+        let paint = Paint::new()?;
+        let window = make_window()?;
+        let compositor = &paint.compositor;
+        let interop: ICompositorDesktopInterop = compositor.cast()?;
+        let target = unsafe { interop.CreateDesktopWindowTarget(window, true)? };
+        let root = compositor.CreateContainerVisual()?;
+        target.SetRoot(&root)?;
+        let row = compositor.CreateContainerVisual()?;
+        let fill = compositor.CreateSpriteVisual()?;
+        root.Children()?.InsertAtTop(&fill)?;
+        root.Children()?.InsertAtTop(&row)?;
+        let curve = |a: [f32; 2], b: [f32; 2]| -> Result<CompositionEasingFunction> {
+            compositor
+                .CreateCubicBezierEasingFunction(
+                    Vector2::new(a[0], a[1]),
+                    Vector2::new(b[0], b[1]),
+                )?
+                .cast()
+        };
+        let ease = [
+            curve([0.0, 0.0], [0.0, 1.0])?,
+            curve([0.7, 0.0], [1.0, 0.5])?,
+        ];
+        let pictures = Pictures::new(|picture, pixels| tell(Tell::Found(picture, pixels)));
+        Ok(Self {
+            app,
+            _queue: queue,
+            window,
+            _target: target,
+            root,
+            ground: Ground {
+                blur: None,
+                fill,
+                surface: None,
+            },
+            row,
+            ease,
+            paint,
+            cfg: Config::default(),
+            world: World::default(),
+            around: Around::default(),
+            page: FromPage::default(),
+            skin: None,
+            layout: layout(
+                &[],
+                Measures {
+                    size: 48.0,
+                    gap: 6.0,
+                    compact: false,
+                    vertical: false,
+                    scrolls: false,
+                },
+                0.0,
+                "center",
+            ),
+            scale: 1.0,
+            bar: [0.0; 4],
+            corner: [0.0; 2],
+            shown: Vec::new(),
+            pictures,
+            wave: Wave::new(Vec::new()),
+            near: false,
+            over: None,
+            moves: false,
+            last: Instant::now(),
+            out: false,
+            said_at: now(),
+            asked: HashMap::new(),
+            lost: Cell::new(false),
+        })
+    }
+
+    fn vertical(&self) -> bool {
+        matches!(self.cfg.edge.as_str(), "left" | "right")
+    }
+
+    /// False once the bar has to go.
+    fn hear(&mut self, tells: VecDeque<Tell>) -> bool {
+        let mut again = false;
+        for tell in tells {
+            match tell {
+                Tell::Settings => {
+                    self.pictures.retry();
+                    again = true;
+                }
+                Tell::Said(topic, value) => {
+                    self.take(topic, value);
+                    again = true;
+                }
+                Tell::Found(picture, pixels) => {
+                    let used: HashSet<Picture> = self
+                        .shown
+                        .iter()
+                        .flat_map(|shown| pictures_of(&shown.tile))
+                        .collect();
+                    let found = pixels.is_some();
+                    self.pictures.keep(picture.clone(), pixels, &used);
+                    if found && used.contains(&picture) {
+                        let touched: Vec<usize> = (0..self.shown.len())
+                            .filter(|&at| pictures_of(&self.shown[at].tile).contains(&picture))
+                            .collect();
+                        for at in touched {
+                            self.paint_tile(at);
+                        }
+                    }
+                }
+                Tell::Weather(place, now) => {
+                    self.around.readings.weather.insert(place, now);
+                    again = true;
+                }
+                Tell::Pointer(near) => {
+                    self.near = near;
+                    self.wake();
+                }
+                Tell::Page(page) => {
+                    let was = std::mem::replace(&mut self.page, page);
+                    if was.tucked != self.page.tucked {
+                        self.slide(!self.page.tucked);
+                    }
+                    if was.yields != self.page.yields {
+                        let seen = if self.page.yields { 0.0 } else { 1.0 };
+                        let _ = self.root.SetOpacity(seen);
+                    }
+                    if was.told != self.page.told {
+                        self.around.readings.told = self.page.told.clone();
+                    }
+                    again = true;
+                }
+                Tell::Out(out) => {
+                    self.out = out;
+                    self.settle_window();
+                }
+                Tell::Quit => return false,
+            }
+        }
+        if again {
+            self.refresh();
+        }
+        true
+    }
+
+    fn take(&mut self, topic: Topic, value: Value) {
+        fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
+            serde_json::from_value(value).ok()
+        }
+        let pair = |value: &Value| -> Option<(f32, bool)> {
+            Some((value.get(0)?.as_f64()? as f32, value.get(1)?.as_bool()?))
+        };
+        let seen: &mut Readings = &mut self.around.readings;
+        match topic {
+            Topic::Media => {
+                let media = value.get("media").cloned().unwrap_or(value);
+                seen.media = read::<Media>(media).filter(|media| !media.title.is_empty());
+            }
+            Topic::Volume => seen.volume = pair(&value),
+            Topic::Battery => seen.battery = Some(pair(&value).filter(|(level, _)| *level >= 0.0)),
+            Topic::Dnd => seen.quiet = value == true,
+            Topic::Trash => self.around.trash = value.as_u64().unwrap_or(0) as u32,
+            Topic::Stats => seen.load = read(value),
+            Topic::Devices => seen.devices = read(value),
+            Topic::Plans => seen.plans = read(value).unwrap_or_default(),
+            Topic::Agent => {
+                let all = value.as_array().cloned().unwrap_or_else(|| vec![value]);
+                for one in all {
+                    let text = |key: &str| one[key].as_str().unwrap_or("").to_string();
+                    let (provider, state) = (text("provider"), text("state"));
+                    seen.agents.retain(|(id, _)| *id != provider);
+                    if ["working", "waiting", "error"].contains(&state.as_str()) {
+                        seen.agents.insert(0, (provider, state));
+                    }
+                }
+            }
+            Topic::Updates => seen.updates = Some(read(value)),
+            Topic::Copied => seen.copied = read(value).unwrap_or_default(),
+            Topic::Wifi => seen.wifi = read(value),
+            Topic::Bluetooth => seen.bluetooth = Some(value["on"].as_bool()),
+            Topic::Windows => self.around.open = read(value).unwrap_or_default(),
+            Topic::Attention => self.around.attention = read(value).unwrap_or_default(),
+            Topic::Unread => self.around.unread = read(value).unwrap_or_default(),
+            Topic::Guess => self.around.guess = read(value),
+            Topic::Capture => {
+                let hex = |app: &Value| {
+                    let app = app.as_str().unwrap_or("").to_lowercase();
+                    app == "hex" || app == "hex.exe"
+                };
+                self.around.listening = value["microphone"]
+                    .as_array()
+                    .is_some_and(|apps| apps.iter().any(hex));
+            }
+            Topic::World => self.world = read(value).unwrap_or_default(),
+        }
+    }
+
+    /// The screen the dock is on: what is free of it, in pixels, and its scale.
+    fn screen(&self) -> Option<([f32; 4], f32)> {
+        let dock = self.app.get_webview_window("dock")?;
+        let monitor = dock_window::pick_monitor(&dock)?;
+        let (at, size) = (monitor.position(), monitor.size());
+        let middle = (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2);
+        let (x, y, w, h) = win::work_area_ex(middle.0, middle.1, self.cfg.taskbar_follow)
+            .unwrap_or((at.x, at.y, size.width as i32, size.height as i32));
+        Some((
+            [x as f32, y as f32, w as f32, h as f32],
+            monitor.scale_factor() as f32,
+        ))
+    }
+
+    /// Everything again, touching only what is different.
+    fn refresh(&mut self) {
+        self.cfg = config::snapshot().as_ref().clone();
+        let Some((area, scale)) = self.screen() else {
+            return;
+        };
+        self.said_at = now();
+        let language = words(native_text::current());
+        let tiles = tiles(&self.cfg, &self.around, self.said_at, language);
+        let vertical = self.vertical();
+        let measures = Measures {
+            size: self.cfg.icon_size as f32,
+            gap: self.cfg.spacing as f32,
+            compact: self.cfg.compact,
+            vertical,
+            scrolls: self.cfg.overflow_mode == "scroll",
+        };
+        let room = if vertical { area[3] } else { area[2] } / scale;
+        let slot = self.cfg.notch_position.clone();
+        let lengths: Vec<_> = tiles.iter().map(|tile| tile.length).collect();
+        let layout = layout(&lengths, measures, room, &slot);
+        let gap = self.cfg.edge_gap.min(96) as f32 * scale + crate::make_room::dock_step() as f32;
+        let length = [layout.shown, layout.depth].map(|units| units * scale);
+        let bar = stand(area, &self.cfg.edge, &slot, length, gap);
+        let skin = skin(&self.cfg, &self.world, u32::from(self.said_at.hour));
+
+        let anew = self.skin.as_ref() != Some(&skin)
+            || self.scale != scale
+            || self.layout.size != layout.size
+            || self.layout.depth != layout.depth;
+        let moved = self.bar != bar || anew;
+        self.skin = Some(skin);
+        self.scale = scale;
+        self.bar = bar;
+        let before = std::mem::replace(&mut self.layout, layout);
+        for picture in tiles.iter().flat_map(pictures_of) {
+            self.pictures.want(&picture);
+        }
+        self.ask_weather();
+        if let Err(error) = self.lay(tiles, anew, before.places != self.layout.places) {
+            log::warn!("bar: {error}");
+        }
+        if moved {
+            if let Err(error) = self.lay_ground() {
+                log::warn!("bar: {error}");
+            }
+            self.settle_window();
+        }
+        self.place_row();
+    }
+
+    /// Every ten minutes while the dock is out, and only for places on it.
+    fn ask_weather(&mut self) {
+        if !self.out {
+            return;
+        }
+        let now = Instant::now();
+        for pin in &self.cfg.pinned {
+            let Some((place, latitude, longitude)) = cards::weather_place(pin) else {
+                continue;
+            };
+            if self.asked.get(&place).is_some_and(|again| now < *again) {
+                continue;
+            }
+            self.asked
+                .insert(place.clone(), now + Duration::from_secs(600));
+            std::thread::spawn(move || {
+                let answer = crate::weather::current(latitude, longitude)
+                    .ok()
+                    .and_then(|now| serde_json::from_value(now).ok());
+                tell(Tell::Weather(place, answer.ok_or(())));
+            });
+        }
+    }
+
+    /// Put the tiles on the bar, keeping those that are there.
+    fn lay(&mut self, tiles: Vec<Tile>, anew: bool, moved: bool) -> Result<()> {
+        let mut old: Vec<Option<Shown>> = std::mem::take(&mut self.shown)
+            .into_iter()
+            .map(Some)
+            .collect();
+        let children = self.row.Children()?;
+        let mut touched = Vec::new();
+        for (at, tile) in tiles.into_iter().enumerate() {
+            let place = self.layout.places[at];
+            let kept = old
+                .iter_mut()
+                .find(|shown| {
+                    shown.as_ref().is_some_and(|shown| {
+                        shown.tile.id == tile.id
+                            && std::mem::discriminant(&shown.tile.face)
+                                == std::mem::discriminant(&tile.face)
+                            && shown.place.length == place.length
+                            && !anew
+                    })
+                })
+                .and_then(Option::take);
+            let shown = match kept {
+                Some(mut shown) => {
+                    if shown.tile != tile {
+                        shown.tile = tile;
+                        touched.push(at);
+                    }
+                    shown.place = place;
+                    shown
+                }
+                None => {
+                    touched.push(at);
+                    self.make(tile, place)?
+                }
+            };
+            self.shown.push(shown);
+        }
+        for gone in old.into_iter().flatten() {
+            let _ = children.Remove(&gone.visual);
+        }
+        if anew || moved || !touched.is_empty() {
+            let items = self.shown.iter().map(|shown| Item {
+                center: shown.place.at + shown.place.length / 2.0,
+                length: shown.place.length,
+                grows: shown.tile.grows(),
+            });
+            if anew || moved {
+                self.wave = Wave::new(items.collect());
+            }
+        }
+        for at in touched {
+            self.paint_tile(at);
+        }
+        self.pose();
+        Ok(())
+    }
+
+    fn make(&self, tile: Tile, place: layout::Place) -> Result<Shown> {
+        let compositor = &self.paint.compositor;
+        let visual = compositor.CreateSpriteVisual()?;
+        let size = self.canvas(place.length);
+        visual.SetSize(Vector2::new(size[0], size[1]))?;
+        let zoom = self.cfg.zoom.max(1.0);
+        let grows = tile.grows() && self.cfg.magnification && zoom > 1.01;
+        let sharp: &[f32] = if grows { &[1.0, zoom] } else { &[1.0] };
+        let mut faces = Vec::new();
+        for zoom in sharp {
+            let surface = self.paint.surface(size.map(|side| side * zoom))?;
+            let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;
+            faces.push((*zoom, surface, brush));
+        }
+        visual.SetBrush(&faces[0].2)?;
+        self.row.Children()?.InsertAtTop(&visual)?;
+        Ok(Shown {
+            tile,
+            place,
+            visual,
+            faces,
+            face: 0,
+        })
+    }
+
+    /// The picture of a tile with its room around, in pixels.
+    fn canvas(&self, length: f32) -> [f32; 2] {
+        let size = self.layout.size;
+        let (w, h) = if self.vertical() {
+            (size, length)
+        } else {
+            (length, size)
+        };
+        [w, h].map(|side| ((side + ROOM * 2.0) * self.scale).ceil())
+    }
+
+    /// The graphics card was changed for another: everything is drawn again.
+    fn renew(&mut self) {
+        log::info!("bar: drawing with the graphics card there is now");
+        if self.paint.renew().is_ok() {
+            for at in 0..self.shown.len() {
+                self.paint_tile(at);
+            }
+            let _ = self.lay_ground();
+        }
+        self.lost.set(false);
+    }
+
+    fn paint_tile(&self, at: usize) {
+        let (Some(shown), Some(skin)) = (self.shown.get(at), &self.skin) else {
+            return;
+        };
+        let find = |picture: &Picture| self.pictures.get(picture);
+        let look = Look {
+            skin,
+            size: self.layout.size,
+            gap: self.cfg.spacing as f32,
+            edge: &self.cfg.edge,
+            over: self.over == Some(at),
+            pressed: false,
+            dots: self.cfg.show_indicators,
+            launching: self.page.launching.as_deref() == Some(shown.tile.id.as_str())
+                && shown.tile.running == 0,
+            find: &find,
+        };
+        let width = if self.vertical() {
+            self.layout.size
+        } else {
+            shown.place.length
+        };
+        for (zoom, surface, _) in &shown.faces {
+            let drawn = self.paint.draw(surface, self.scale * zoom, |pen| {
+                draw::tile(pen, &shown.tile, width, &look)
+            });
+            if let Err(error) = drawn {
+                if gone(&error) {
+                    self.lost.set(true);
+                    return;
+                }
+                log::warn!("bar: {} was not drawn: {error}", shown.tile.name);
+            }
+        }
+    }
+
+    /// The fill and the outline of the bar, its shadow and the blur behind it.
+    fn lay_ground(&mut self) -> Result<()> {
+        let Some(skin) = &self.skin else {
+            return Ok(());
+        };
+        let compositor = &self.paint.compositor;
+        let [w, h] = [self.bar[2], self.bar[3]];
+        let radius = (skin.radius * self.scale).min(w.min(h) / 2.0);
+        if skin.blur && self.ground.blur.is_none() {
+            let blur = compositor.CreateSpriteVisual()?;
+            blur.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
+            let shape = compositor.CreateRoundedRectangleGeometry()?;
+            blur.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
+            self.root.Children()?.InsertAtBottom(&blur)?;
+            self.ground.blur = Some((blur, shape));
+        }
+        if let Some((blur, shape)) = &self.ground.blur {
+            blur.SetIsVisible(skin.blur)?;
+            // Half a pixel in: the outline covers its edge.
+            let edge = 0.5;
+            blur.SetSize(Vector2::new(w, h))?;
+            shape.SetOffset(Vector2::new(edge, edge))?;
+            shape.SetSize(Vector2::new(w - edge * 2.0, h - edge * 2.0))?;
+            shape.SetCornerRadius(Vector2::new(radius, radius))?;
+        }
+        let around = AROUND * self.scale;
+        let size = [w + around * 2.0, h + around * 2.0];
+        if self.ground.surface.as_ref().map(|(_, had)| *had) != Some(size) {
+            let surface = self.paint.surface(size)?;
+            let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;
+            self.ground.fill.SetBrush(&brush)?;
+            self.ground.fill.SetSize(Vector2::new(size[0], size[1]))?;
+            self.ground.surface = Some((surface, size));
+        }
+        let Some((surface, _)) = &self.ground.surface else {
+            return Ok(());
+        };
+        let pad = (self.cfg.edge_gap as f32).clamp(4.0, 18.0);
+        let box4 = [AROUND, AROUND, w / self.scale, h / self.scale];
+        self.paint.draw(surface, self.scale, |pen| {
+            let corner = Corner::Round(radius / self.scale);
+            pen.shadow(
+                box4,
+                radius / self.scale,
+                [pad / 3.0, pad * 2.0 / 3.0],
+                ([0; 3], 0.16),
+            )?;
+            pen.plate(box4, corner, skin.fill)?;
+            pen.line(box4, corner, 1.0, skin.line)
+        })
+    }
+
+    /// The window on the screen, just under the page's.
+    fn settle_window(&mut self) {
+        let around = (AROUND * self.scale).ceil();
+        let [x, y, w, h] = self.bar;
+        self.corner = [x - around, y - around];
+        let offset = |visual: &SpriteVisual, at: f32| {
+            let _ = visual.SetOffset(Vector3::new(at, at, 0.0));
+        };
+        offset(&self.ground.fill, around - AROUND * self.scale);
+        if let Some((blur, _)) = &self.ground.blur {
+            offset(blur, around);
+        }
+        let shows = self.out && self.bar[2] > 0.0;
+        unsafe {
+            if !shows {
+                let _ = ShowWindow(self.window, SW_HIDE);
+                return;
+            }
+            let page = self
+                .app
+                .get_webview_window("dock")
+                .and_then(|dock| dock.hwnd().ok())
+                .map(|page| HWND(page.0));
+            let _ = SetWindowPos(
+                self.window,
+                page,
+                self.corner[0] as i32,
+                self.corner[1] as i32,
+                (w + around * 2.0) as i32,
+                (h + around * 2.0) as i32,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+        }
+    }
+
+    /// Where the tiles begin, once scrolled.
+    fn place_row(&self) {
+        let around = (AROUND * self.scale).ceil();
+        let back = -(self.page.scroll.clamp(0.0, self.layout.beyond()) * self.scale).round();
+        let at = if self.vertical() {
+            [around, around + back]
+        } else {
+            [around + back, around]
+        };
+        let _ = self.row.SetOffset(Vector3::new(at[0], at[1], 0.0));
+        let clipped = || -> Result<()> {
+            if self.layout.beyond() <= 0.0 {
+                return self.row.SetClip(None);
+            }
+            // What does not fit is cut at the bar's ends, not over it.
+            let clip = self.paint.compositor.CreateInsetClip()?;
+            let [w, h] = [self.bar[2], self.bar[3]];
+            self.row.SetSize(Vector2::new(w - back, h - back))?;
+            if self.vertical() {
+                clip.SetTopInset(-back)?;
+                clip.SetLeftInset(-around)?;
+                clip.SetRightInset(back - around)?;
+            } else {
+                clip.SetLeftInset(-back)?;
+                clip.SetTopInset(-around)?;
+                clip.SetBottomInset(back - around)?;
+            }
+            self.row.SetClip(&clip)
+        };
+        if let Err(error) = clipped() {
+            log::debug!("bar: {error}");
+        }
+    }
+
+    fn wake(&mut self) {
+        if !self.moves {
+            self.moves = true;
+            self.last = Instant::now();
+        }
+    }
+
+    /// The pointer, from the bar's corner and in units.
+    fn pointer(&self) -> Option<[f32; 2]> {
+        let mut at = POINT::default();
+        unsafe { GetCursorPos(&mut at).ok()? };
+        let [x, y, w, h] = self.bar;
+        let (px, py) = (at.x as f32 - x, at.y as f32 - y);
+        // Over an icon that grew it is still on the bar.
+        let grown = ((self.cfg.zoom.max(1.0) - 1.0) * self.layout.size + 6.0) * self.scale;
+        let reach = if self.over.is_some() { grown } else { 0.0 };
+        let inside = px >= -reach && py >= -reach && px < w + reach && py < h + reach;
+        (self.near && inside).then_some([px / self.scale, py / self.scale])
+    }
+
+    fn frame(&mut self) {
+        let dt = self.last.elapsed().as_secs_f32();
+        self.last = Instant::now();
+        let pointer = self.pointer().filter(|_| self.out && !self.page.yields);
+        let along = pointer.map(|[x, y]| {
+            let along = if self.vertical() { y } else { x };
+            along + self.page.scroll.clamp(0.0, self.layout.beyond())
+        });
+        let over = along.and_then(|x| self.layout.at(x));
+        if over != self.over {
+            let was = std::mem::replace(&mut self.over, over);
+            for at in [was, over].into_iter().flatten() {
+                self.paint_tile(at);
+            }
+        }
+        let grows = self.cfg.magnification
+            && self.cfg.magnify_style != "off"
+            && self.layout.beyond() <= 0.0;
+        let how = Manner {
+            size: self.layout.size,
+            zoom: self.cfg.zoom,
+            springy: self.cfg.magnify_style == "spring",
+            calm: !self.world.animations,
+        };
+        let rests = self.wave.step(along.filter(|_| grows), how, dt);
+        self.pose();
+        // While the pointer is here every frame looks where it is.
+        self.moves = !rests || pointer.is_some();
+    }
+
+    /// Everything where the wave has it.
+    fn pose(&mut self) {
+        let vertical = self.vertical();
+        let (size, pad) = (self.layout.size, self.layout.pad);
+        let away = if matches!(self.cfg.edge.as_str(), "left" | "top") {
+            1.0
+        } else {
+            -1.0
+        };
+        let scale = self.scale;
+        for (shown, pose) in self.shown.iter_mut().zip(self.wave.poses()) {
+            let Pose {
+                scale: grown,
+                lift,
+                push,
+            } = pose;
+            let rests = grown == 1.0 && lift == 0.0 && push == 0.0;
+            let along = shown.place.at - ROOM + push;
+            let across = pad[1] - ROOM + away * lift;
+            let at = if vertical {
+                [across, along]
+            } else {
+                [along, across]
+            };
+            let at = at.map(|units| units * scale);
+            // At rest on whole pixels, so nothing is blurred.
+            let at = if rests { at.map(f32::round) } else { at };
+            let _ = shown.visual.SetOffset(Vector3::new(at[0], at[1], 0.0));
+            // It grows from the edge the bar is on.
+            let length = shown.place.length;
+            let middle = ROOM
+                + if vertical {
+                    length
+                } else {
+                    size.min(length).max(length)
+                } / 2.0;
+            let from = match self.cfg.edge.as_str() {
+                "top" => [middle, ROOM],
+                "left" => [ROOM, middle],
+                "right" => [ROOM + size, middle],
+                _ => [middle, ROOM + size],
+            };
+            let from = from.map(|units| units * scale);
+            let _ = shown
+                .visual
+                .SetCenterPoint(Vector3::new(from[0], from[1], 0.0));
+            let _ = shown.visual.SetScale(Vector3::new(grown, grown, 1.0));
+            let face = usize::from(grown > 1.01).min(shown.faces.len() - 1);
+            if face != shown.face {
+                shown.face = face;
+                let _ = shown.visual.SetBrush(&shown.faces[face].2);
+            }
+        }
+    }
+
+    /// Into its edge, or out of it.
+    fn slide(&self, out: bool) {
+        let moved = || -> Result<()> {
+            let compositor = &self.paint.compositor;
+            let depth = (self.layout.depth + 12.0) * self.scale;
+            let hidden = match self.cfg.edge.as_str() {
+                "top" => [0.0, -depth],
+                "left" => [-depth, 0.0],
+                "right" => [depth, 0.0],
+                _ => [0.0, depth],
+            };
+            let [from, to] = if out {
+                [hidden, [0.0, 0.0]]
+            } else {
+                [[0.0, 0.0], hidden]
+            };
+            let calm = !self.world.animations;
+            let time = Duration::from_millis(if calm {
+                1
+            } else {
+                [167, 250][usize::from(out)]
+            });
+            let ease = &self.ease[usize::from(!out)];
+            let way = compositor.CreateVector3KeyFrameAnimation()?;
+            way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0))?;
+            way.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(to[0], to[1], 0.0), ease)?;
+            way.SetDuration(time.into())?;
+            self.root.StartAnimation(windows::core::h!("Offset"), &way)
+        };
+        if let Err(error) = moved() {
+            log::debug!("bar: {error}");
+        }
+    }
+
+    /// How long until something on the bar changes by itself.
+    fn until_next(&self) -> Duration {
+        let ticks = |shown: &Shown| match &shown.tile.face {
+            Face::Card(card) => matches!(card.body, cards::Body::Lines { .. }),
+            _ => false,
+        };
+        if !self.out || !self.shown.iter().any(ticks) {
+            return Duration::from_secs(60);
+        }
+        let ms = 1000 - self.said_at.ms.rem_euclid(1000);
+        Duration::from_millis(ms as u64 + 5)
+    }
+
+    /// The clock went on.
+    fn tick(&mut self) {
+        let now = now();
+        if self.out && (now.second, now.minute) != (self.said_at.second, self.said_at.minute) {
+            self.refresh();
+        }
+    }
+}
+
+/// Whether drawing failed because the graphics card is another one now.
+fn gone(error: &windows::core::Error) -> bool {
+    // DXGI_ERROR_DEVICE_REMOVED, _RESET, _HUNG and D2DERR_RECREATE_TARGET.
+    const LOST: [u32; 4] = [0x887a_0005, 0x887a_0007, 0x887a_0006, 0x8899_000c];
+    LOST.contains(&(error.code().0 as u32))
+}
+
+fn pictures_of(tile: &Tile) -> Vec<Picture> {
+    let mut all = match &tile.face {
+        Face::Icon(picture, _) | Face::Guess(picture, _) | Face::Wide { picture, .. } => {
+            vec![picture.clone()]
+        }
+        Face::Group { cover, minis, .. } => minis
+            .iter()
+            .filter_map(|mini| match mini {
+                Mini::Picture(picture, _) => Some(picture.clone()),
+                Mini::Glyph(..) => None,
+            })
+            .chain(cover.clone())
+            .collect(),
+        Face::Action { cover, .. } => cover.iter().cloned().collect(),
+        Face::Card(card) => {
+            let of = |kind: &str, id: &str| Picture::Data(format!("{kind}:{id}"));
+            match &card.body {
+                cards::Body::Player { art_id, .. } if !art_id.is_empty() => {
+                    vec![of("art", art_id)]
+                }
+                cards::Body::Player { .. } => card.player.iter().cloned().collect(),
+                cards::Body::Note {
+                    picture: Some(id), ..
+                } => vec![of("copied", id)],
+                _ => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    };
+    all.retain(|picture| !matches!(picture, Picture::Drawn(..)));
+    all
+}
+
+/// It shows what is drawn and nothing else: clicks go through it.
+fn make_window() -> Result<HWND> {
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(message),
+            hInstance: instance.into(),
+            lpszClassName: w!("BookiBar"),
+            ..Default::default()
+        };
+        // A second time, after the bar was turned off and on, it is there.
+        RegisterClassW(&class);
+        let window = CreateWindowExW(
+            WS_EX_NOREDIRECTIONBITMAP
+                | WS_EX_TOPMOST
+                | WS_EX_TOOLWINDOW
+                | WS_EX_NOACTIVATE
+                | WS_EX_LAYERED
+                | WS_EX_TRANSPARENT,
+            w!("BookiBar"),
+            w!(""),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+        SetLayeredWindowAttributes(window, COLORREF(0), 255, LWA_ALPHA)?;
+        let set = |what, value: *const c_void| DwmSetWindowAttribute(window, what, value, 4);
+        let on = BOOL(1);
+        let corners = DWMWCP_DONOTROUND;
+        let no_line = 0xffff_fffe_u32;
+        let _ = set(DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast());
+        let _ = set(DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corners).cast());
+        let _ = set(DWMWA_BORDER_COLOR, (&raw const no_line).cast());
+        Ok(window)
+    }
+}
+
+/// Bring the bar back under the page's window when something else came
+/// between them. Only windows of Booki's own (a panel's blur) may be there.
+/// Called from the pointer's watch; it waits for nobody.
+pub(crate) fn keep_under(page: isize) {
+    let bar = HWND(WINDOW.load(Ordering::Acquire) as *mut c_void);
+    let page = HWND(page as *mut c_void);
+    unsafe {
+        if bar.is_invalid() || !IsWindowVisible(bar).as_bool() || !IsWindowVisible(page).as_bool() {
+            return;
+        }
+        let mut above = bar;
+        for _ in 0..12 {
+            let Ok(next) = GetWindow(above, GW_HWNDPREV) else {
+                break;
+            };
+            if next == page {
+                return;
+            }
+            let mut owner = 0;
+            GetWindowThreadProcessId(next, Some(&mut owner));
+            if owner != std::process::id() {
+                break;
+            }
+            above = next;
+        }
+        let how = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS;
+        let _ = SetWindowPos(bar, Some(page), 0, 0, 0, 0, how);
+    }
+}
+
+/// Whether screen captures see the bar, as they see the dock's other windows.
+pub(crate) fn set_capture(visible: bool) {
+    let bar = WINDOW.load(Ordering::Acquire);
+    if bar != 0 {
+        win::set_capture_visible(bar, visible);
+    }
+}

@@ -551,6 +551,10 @@ export const dock = {
     }),
   // Interactive regions of the stage window (window-relative CSS px); `all`
   // keeps the whole window interactive during drags/overlays.
+  /** Whether Rust draws the bar (src-tauri/src/bar/); it brings it up if it has to. */
+  barEngine: () => invoke("bar_engine"),
+  /** What this page knows of the bar and Rust does not yet. */
+  barPage: (state) => invoke("bar_page", { state }),
   setHitRects: (rects, all = false) => invoke("set_hit_rects", { rects, all }),
   // Backend cursor watcher: fires when the OS cursor enters/leaves the dock's
   // live regions (DOM events can't see it once the window ignores the mouse).

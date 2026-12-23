@@ -19,8 +19,6 @@ mod approach;
 mod apps;
 mod assistant;
 mod auto_profile;
-// Until its window joins, what it decides is only used by its tests.
-#[allow(dead_code)]
 mod bar;
 mod capture_use;
 mod clipboard;
@@ -171,6 +169,7 @@ fn apply_capture_policy(app: &AppHandle, visible: bool) {
             }
         }
         win::material::follow_capture();
+        bar::set_capture(visible);
     }
     #[cfg(not(windows))]
     {
@@ -509,6 +508,8 @@ pub fn run() {
             agent_statusline_set,
             agent_hooks_set,
             dock_window::notch_handoff,
+            bar::bar_engine,
+            bar::bar_page,
             notch_reveal,
             notch_reveal_for_menu,
             notch_screen,
@@ -680,6 +681,7 @@ pub fn run() {
             capture_use::start(app.handle());
             auto_profile::start(app.handle());
             running::start(app.handle());
+            bar::follow_settings(app.handle());
             habits::start();
             on_screen::start(app.handle());
 

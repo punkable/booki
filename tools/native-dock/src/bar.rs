@@ -7,9 +7,8 @@ use std::mem::size_of;
 use std::time::Duration;
 use windows::core::{h, w, Interface, Result, BOOL, HSTRING, PCWSTR};
 use windows::System::DispatcherQueueController;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_HOSTBACKDROPBRUSH};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::{
@@ -471,19 +470,8 @@ pub fn run() -> Result<()> {
             ..Default::default()
         };
         RegisterClassW(&class);
-        // Trying how the room around the bar lets clicks through.
-        let way = std::env::var("BOOKI_WAY").unwrap_or_default();
-        let through = if way == "layered" {
-            WS_EX_LAYERED | WS_EX_TRANSPARENT
-        } else {
-            WINDOW_EX_STYLE::default()
-        };
         let hwnd = CreateWindowExW(
-            WS_EX_NOREDIRECTIONBITMAP
-                | WS_EX_TOPMOST
-                | WS_EX_TOOLWINDOW
-                | WS_EX_NOACTIVATE
-                | through,
+            WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             w!("BookiNativeDock"),
             w!("Booki, drawn by Rust"),
             WS_POPUP,
@@ -496,19 +484,7 @@ pub fn run() -> Result<()> {
             Some(instance.into()),
             None,
         )?;
-        if way == "layered" {
-            SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA)?;
-        }
-        if way == "region" {
-            let [left, top] = ROOM.map(|units| (units * dpi) as i32);
-            let bottom = height - (BELOW * dpi) as i32;
-            let shape = CreateRectRgn(left, top, width - left, bottom);
-            SetWindowRgn(hwnd, Some(shape), true);
-        }
-        let mut made = Bar::new(hwnd, dpi, queue, size)?;
-        if !way.is_empty() {
-            made.wave(Some(ROOM[0] + PAD[0] + (TILE + GAP) * 2.0 + TILE / 2.0))?;
-        }
+        let made = Bar::new(hwnd, dpi, queue, size)?;
         BAR.with(|bar| *bar.borrow_mut() = Some(made));
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         SetTimer(Some(hwnd), 1, 1000, None);

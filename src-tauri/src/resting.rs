@@ -61,6 +61,9 @@ pub(crate) fn start(app: &AppHandle) {
                     continue;
                 };
                 let visible = window.is_visible().unwrap_or(true);
+                if label == "dock" {
+                    crate::bar::shown(visible);
+                }
                 if let Some(rest) = rests.entry(label).or_default().look(visible, now) {
                     #[cfg(windows)]
                     crate::win::rest_webview(&window, rest);

@@ -1,0 +1,75 @@
+//! What the bar hears from the rest of the engine: the same announcements the
+//! pages get, and what each reading was when the bar began.
+use super::screen::{tell, Tell};
+use serde_json::Value;
+use tauri::{AppHandle, Listener};
+
+/// One thing that is read, by its name in the event.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Topic {
+    Media,
+    Volume,
+    Battery,
+    Dnd,
+    Trash,
+    Stats,
+    Devices,
+    Plans,
+    Agent,
+    Updates,
+    Copied,
+    Wifi,
+    Bluetooth,
+    Windows,
+    Attention,
+    Unread,
+    Guess,
+    Capture,
+    World,
+}
+
+const EVENTS: [(&str, Topic); 19] = [
+    ("booki://media-changed", Topic::Media),
+    ("booki://volume-changed", Topic::Volume),
+    ("booki://battery-changed", Topic::Battery),
+    ("booki://dnd-changed", Topic::Dnd),
+    ("booki://trash-changed", Topic::Trash),
+    ("booki://stats-changed", Topic::Stats),
+    ("booki://devices-changed", Topic::Devices),
+    ("booki://ai-usage-changed", Topic::Plans),
+    (crate::agent_activity::EVENT, Topic::Agent),
+    ("booki://app-updates-changed", Topic::Updates),
+    ("booki://clip-history-changed", Topic::Copied),
+    ("booki://wifi-changed", Topic::Wifi),
+    ("booki://bluetooth-changed", Topic::Bluetooth),
+    ("booki://windows-changed", Topic::Windows),
+    ("booki://attention-changed", Topic::Attention),
+    ("booki://unread-changed", Topic::Unread),
+    ("booki://suggestion-changed", Topic::Guess),
+    ("booki://capture-use-changed", Topic::Capture),
+    ("booki://preferences-changed", Topic::World),
+];
+
+/// Once: a bar that is turned off and on again is the same to them.
+pub(super) fn listen(app: &AppHandle) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| begin(app));
+}
+
+fn begin(app: &AppHandle) {
+    for (event, topic) in EVENTS {
+        app.listen_any(event, move |event| {
+            // Without a value the event only says that it is worth a look.
+            match serde_json::from_str(event.payload()) {
+                Ok(Value::Null) | Err(_) => {}
+                Ok(value) => tell(Tell::Said(topic, value)),
+            }
+        });
+    }
+    for event in ["booki://config-changed", "booki://dock-monitor-changed"] {
+        app.listen_any(event, |_| tell(Tell::Settings));
+    }
+    for event in ["booki://display-changed", "booki://workarea-changed"] {
+        app.listen_any(event, |_| tell(Tell::Settings));
+    }
+}

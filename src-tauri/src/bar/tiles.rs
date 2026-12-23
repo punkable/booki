@@ -58,6 +58,16 @@ pub(crate) enum Face {
         full: bool,
     },
     Card(Box<Card>),
+    /// An app as a card: what it plays, its windows or the day.
+    Wide {
+        picture: Picture,
+        stand: Stand,
+        title: String,
+        line: String,
+        playing: Option<bool>,
+        /// What its buttons do, by their glyph.
+        actions: Vec<&'static str>,
+    },
     Line,
     /// The app that usually comes next: a guess, not a pin.
     Guess(Picture, Stand),
@@ -82,7 +92,7 @@ pub(crate) struct Tile {
 impl Tile {
     /// Widgets and lines do not grow under the pointer.
     pub(crate) fn grows(&self) -> bool {
-        !matches!(self.face, Face::Card(_) | Face::Line)
+        !matches!(self.face, Face::Card(_) | Face::Wide { .. } | Face::Line)
     }
 }
 
@@ -331,6 +341,103 @@ fn group(pin: &PinnedApp) -> Face {
     }
 }
 
+/// An app the person wants as a card, if it is one of those that can be:
+/// a player, a browser or a calendar (src/dock/app-widgets.js).
+fn wide(
+    pin: &PinnedApp,
+    windows: &[&Window],
+    around: &Around,
+    now: &Now,
+    words: &Words,
+) -> Option<Face> {
+    const PLAYERS: [&str; 16] = [
+        "spotify",
+        "itunes",
+        "applemusic",
+        "music.ui",
+        "zunemusic",
+        "vlc",
+        "foobar",
+        "tidal",
+        "deezer",
+        "winamp",
+        "musicbee",
+        "aimp",
+        "amazon music",
+        "amazonmusic",
+        "youtube music",
+        "youtubemusic",
+    ];
+    const BROWSERS: [&str; 10] = [
+        "chrome",
+        "msedge",
+        "firefox",
+        "brave",
+        "opera",
+        "vivaldi",
+        "zen",
+        "librewolf",
+        "waterfox",
+        "floorp",
+    ];
+    const CALENDARS: [&str; 4] = ["outlook", "olk.exe", "calendar", "thunderbird"];
+    if pin.kind != "app" || Style::of(pin).text("appWidget") != "wide" {
+        return None;
+    }
+    let said = format!("{} {}", pin.path, pin.name).to_lowercase();
+    let is = |names: &[&str]| names.iter().any(|name| said.contains(name));
+    let (title, line, playing, actions) = if is(&PLAYERS) {
+        let media = around
+            .readings
+            .media
+            .as_ref()
+            .filter(|media| player(std::slice::from_ref(pin), &media.source).is_some());
+        match media {
+            Some(media) => (
+                media.title.clone(),
+                media.artist.clone(),
+                Some(media.playing),
+                vec!["prev", "toggle", "next"],
+            ),
+            None => (
+                words.get("w.mediaIdle").into(),
+                words.get("w.media").into(),
+                None,
+                Vec::new(),
+            ),
+        }
+    } else if is(&BROWSERS) {
+        let count = windows.len();
+        let title = match count {
+            0 => pin.name.clone(),
+            1 => words.with("aw.window", "n", "1"),
+            n => words.with("aw.windows", "n", &n.to_string()),
+        };
+        let line = windows.first().map_or_else(
+            || words.get("aw.notOpen").to_string(),
+            |front| front.title.clone(),
+        );
+        (title, line, None, vec!["plus", "lock", "external"])
+    } else if is(&CALENDARS) {
+        (
+            words.weekday(now),
+            words.day_month(now),
+            None,
+            vec!["external"],
+        )
+    } else {
+        return None;
+    };
+    Some(Face::Wide {
+        picture: picture(pin),
+        stand: stand(&pin.name, &pin.path, &pin.kind),
+        title,
+        line,
+        playing,
+        actions,
+    })
+}
+
 fn count_of(pin: &PinnedApp, unread: &HashMap<String, u32>) -> u32 {
     if pin.kind == "group" {
         return pin
@@ -444,10 +551,13 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
                     }
                     (Length::Icons(cells(pin)), Face::Card(Box::new(card)))
                 }
-                _ => (
-                    Length::Icon,
-                    Face::Icon(picture(pin), stand(&pin.name, &pin.path, &pin.kind)),
-                ),
+                _ => match wide(pin, &windows, around, &now, words) {
+                    Some(card) => (Length::Icons(4), card),
+                    None => (
+                        Length::Icon,
+                        Face::Icon(picture(pin), stand(&pin.name, &pin.path, &pin.kind)),
+                    ),
+                },
             };
             Some(Tile {
                 id: pin.id.clone(),
@@ -644,6 +754,35 @@ mod tests {
             tiles(&cfg, &guess, NOW, words("en")).pop().unwrap().face,
             Face::Guess(..)
         ));
+    }
+
+    #[test]
+    fn an_app_can_be_a_card_with_what_it_plays_its_windows_or_the_day() {
+        let wide = json!({ "appWidget": "wide" });
+        let cfg = cfg(json!([
+            { "id": "p", "kind": "app", "name": "Spotify", "path": "C:\\Spotify.exe", "style": wide },
+            { "id": "b", "kind": "app", "name": "Firefox", "path": "C:\\firefox.exe", "style": wide },
+            { "id": "c", "kind": "app", "name": "Outlook", "path": "C:\\olk.exe", "style": wide },
+            { "id": "n", "kind": "app", "name": "Notepad", "path": "C:\\notepad.exe", "style": wide } ]));
+        let around = Around {
+            open: serde_json::from_value(json!({
+                "windows": [ { "hwnd": 1, "title": "Front page" }, { "hwnd": 2 } ], "pins": { "b": [1, 2] } }))
+            .unwrap(),
+            ..Default::default()
+        };
+        let all = tiles(&cfg, &around, NOW, words("es"));
+        let said = |id: &str| match &at(&all, id).face {
+            Face::Wide { title, line, .. } => format!("{title} | {line}"),
+            other => format!("{other:?}"),
+        };
+        assert_eq!(said("p"), "Nada sonando | Multimedia");
+        assert_eq!(said("b"), "2 ventanas | Front page");
+        assert_eq!(said("c"), "Miércoles | 23 de diciembre");
+        assert!(
+            said("n").starts_with("Icon"),
+            "not every app has something to say"
+        );
+        assert_eq!(at(&all, "b").length, Length::Icons(4));
     }
 
     #[test]

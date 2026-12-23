@@ -14,9 +14,9 @@ on:
         options: [booki, dev]
         default: booki
       measure:
-        description: Weigh Booki Dev on Windows and a bar drawn by Rust alone, or only that bar
+        description: Look at the bar drawn by Rust on a real Windows, or weigh Booki Dev too
         type: choice
-        options: ['no', native, all]
+        options: ['no', bar, all]
         default: 'no'
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    if: inputs.measure != 'native'
+    if: inputs.measure != 'bar'
     uses: ./.github/workflows/checks.yml
   build:
     name: Package Windows ${{ matrix.arch }} (not runtime verification)
@@ -94,26 +94,38 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
             src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
           if-no-files-found: error
-  native:
-    name: The bar drawn by Rust alone
-    if: inputs.measure == 'native' || inputs.measure == 'all'
+  bar:
+    name: The bar drawn by Rust, in pictures
+    if: inputs.measure == 'bar'
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      BOOKI_EDITION: dev
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
-      - run: cargo build --locked --release --manifest-path tools/native-dock/Cargo.toml
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src-tauri
+          key: bar
+          save-if: true
+      - run: npm ci
+      - run: npm run build
+      # Not a package: the program alone is enough to look at it, and sooner.
+      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
       - shell: pwsh
-        run: ./tools/native-dock/measure.ps1 -Program tools/native-dock/target/release/native-dock.exe -Name native
-      - shell: pwsh
-        run: ./tools/native-dock/try.ps1 -Program tools/native-dock/target/release/native-dock.exe
+        run: ./scripts/bar-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: measure-native
-          path: measure/
+          name: bar
+          path: bar/
   page:
     name: What Booki weighs today
     if: inputs.measure == 'all' && inputs.edition == 'dev'

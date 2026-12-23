@@ -126,6 +126,57 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
             pen.glyph("trash", centered(face, face[2] * 0.55), ink)?;
         }
         Face::Card(card) => self::card(pen, card, at, look)?,
+        Face::Wide {
+            picture,
+            stand,
+            title,
+            line,
+            playing,
+            actions,
+        } => {
+            if look.vertical() {
+                icon(pen, picture, stand, at, look)?;
+            } else {
+                pen.plate(at, round, look.ink(if look.over { 0.11 } else { 0.07 }))?;
+                let own = Look {
+                    skin: look.skin,
+                    find: look.find,
+                    edge: look.edge,
+                    over: false,
+                    ..*look
+                };
+                let face = [at[0] + size * 0.06, at[1], size * 0.95, size];
+                icon(pen, picture, stand, face, &own)?;
+                let mut right = at[0] + width - size * 0.12;
+                for action in actions.iter().rev() {
+                    let side = size * 0.46;
+                    right -= side;
+                    let button = [right, at[1] + (size - side) / 2.0, side, side];
+                    let glyph = match *action {
+                        "toggle" if *playing == Some(true) => "media:pause",
+                        "toggle" => "media:play",
+                        "prev" => "media:prev",
+                        "next" => "media:next",
+                        other => other,
+                    };
+                    pen.glyph(glyph, centered(button, side * 0.55), look.ink(0.82))?;
+                    right -= 2.0;
+                }
+                let from = face[0] + face[2] + size * 0.08;
+                let wide = right - size * 0.08 - from;
+                let (first, second) = (size * 0.34, size * 0.27);
+                let top = at[1] + (size - first - second) / 2.0;
+                let ink = look.ink(1.0);
+                pen.words(
+                    title,
+                    [from, top, wide, first],
+                    Type::new(size * 0.25, 600),
+                    ink,
+                )?;
+                let how = Type::new(size * 0.2, 400);
+                pen.words(line, [from, top + first, wide, second], how, look.ink(0.82))?;
+            }
+        }
         Face::Line => {
             let long = size * 0.29;
             let [x, y, w, h] = at;

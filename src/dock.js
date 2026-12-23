@@ -11,6 +11,7 @@ import { cancelDrag, onPointerDown } from "./dock/edit-reorder.js";
 import { setupFileDrop } from "./dock/file-drop.js";
 import { closeStack } from "./dock/flyout.js";
 import { checkScreenChange, forceReframe, reframe } from "./dock/frame.js";
+import { followBarEngine } from "./dock/native-bar.js";
 import { addToFolderFromDock, wireStackDragOut } from "./dock/group-ops.js";
 import { launch, wireLaunch } from "./dock/launch.js";
 import { openLauncher } from "./dock/launcher-flyout.js";
@@ -63,6 +64,7 @@ async function boot() {
     S.cfg.pinned = normalizeGroups(S.cfg.pinned || []);
     await ensureLang(S.cfg.language); // load pt/fr/de before the first paint
     applyAll();
+    await followBarEngine();
     await render(); // render() starts widget polls when visible
     reframe();
     if (booted) return;

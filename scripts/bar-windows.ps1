@@ -1,0 +1,92 @@
+# The bar drawn by Rust on a real Windows: a picture of each way it can be, and
+# the page's own beside it to compare. Runs Booki Dev, whose data is its own.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
+$ErrorActionPreference = 'Stop'
+$null = New-Item -ItemType Directory -Force $Out
+$Out = (Resolve-Path $Out).Path
+$data = Join-Path $env:APPDATA 'Booki Dev'
+$version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int action, int value, string text, int flags);
+'@
+
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen
+$area = $screen.WorkingArea
+
+# Something with colour behind, to see the glass, and nothing over it.
+$ground = [System.Drawing.Bitmap]::new($screen.Bounds.Width, $screen.Bounds.Height)
+$on = [System.Drawing.Graphics]::FromImage($ground)
+$fill = [System.Drawing.Drawing2D.LinearGradientBrush]::new($screen.Bounds, [System.Drawing.Color]::FromArgb(24, 58, 92), [System.Drawing.Color]::FromArgb(214, 128, 84), 35)
+$on.FillRectangle($fill, $screen.Bounds)
+foreach ($spot in 0..7) {
+  $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(70, 40 * $spot % 255, 200 - 18 * $spot, 230))
+  $on.FillEllipse($brush, ($ground.Width / 8) * $spot, $ground.Height - 250 + 22 * ($spot % 4), 90 + 34 * $spot, 90 + 34 * $spot)
+}
+$file = Join-Path $env:TEMP 'booki-ground.bmp'
+$ground.Save($file, [System.Drawing.Imaging.ImageFormat]::Bmp)
+$null = [Booki.Hand]::SystemParametersInfo(20, 0, $file, 3)
+(New-Object -ComObject Shell.Application).MinimizeAll()
+
+function Save-Picture([string]$Label, [int]$Height = 330) {
+  $size = [System.Drawing.Size]::new($screen.Bounds.Width, [Math]::Min($Height, $screen.Bounds.Height))
+  $image = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
+  $on = [System.Drawing.Graphics]::FromImage($image)
+  $on.CopyFromScreen([System.Drawing.Point]::new(0, $screen.Bounds.Height - $size.Height), [System.Drawing.Point]::Empty, $size)
+  $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+  $on.Dispose(); $image.Dispose()
+}
+function Move-Hand([int]$X, [int]$Y) {
+  # In small steps, as a hand does: a window hears of a pointer that moves.
+  foreach ($step in 0..6) { $null = [Booki.Hand]::SetCursorPos($X - 30 + 5 * $step, $Y); Start-Sleep -Milliseconds 25 }
+}
+function Push-Button([uint32]$Down, [uint32]$Up) {
+  [Booki.Hand]::mouse_event($Down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60
+  [Booki.Hand]::mouse_event($Up, 0, 0, 0, [IntPtr]::Zero)
+}
+
+$app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/$path" } }
+$pins = @(
+  (& $app 'explorer' 'Explorer' 'explorer.exe'), (& $app 'notepad' 'Notepad' 'System32/notepad.exe'), (& $app 'paint' 'Paint' 'System32/mspaint.exe'),
+  @{ id = 'tools'; kind = 'group'; name = 'Tools'; children = @((& $app 'regedit' 'Registry Editor' 'regedit.exe'), (& $app 'taskmgr' 'Task Manager' 'System32/Taskmgr.exe'), (& $app 'charmap' 'Character Map' 'System32/charmap.exe'), (& $app 'nothing' 'Gone' 'gone.exe')) },
+  @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'bin'; kind = 'trash' }, @{ id = 'line'; kind = 'separator' },
+  @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' },
+  @{ id = 'clips'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'media'; kind = 'widget'; widget = 'media' })
+
+function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
+  $null = New-Item -ItemType Directory -Force $data
+  Get-ChildItem $data -File | Remove-Item -Force
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
+  foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
+  $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  Move-Hand 300 60
+  $running = Start-Process -FilePath $Program -PassThru
+  Start-Sleep -Seconds 12
+  if ($running.HasExited) { "$Label closed by itself: exit code $($running.ExitCode)" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
+  Save-Picture $Label
+  if ($Then) { & $Then }
+  Move-Hand 300 60
+  Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
+  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-ChildItem $data -Recurse -File -Filter *.log | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out "$Label-$($_.Name)") }
+  Start-Sleep -Seconds 2
+}
+
+# Where the n-th icon is: the bar's measures are known (src/bar/layout.rs).
+$long = 910
+$first = [int](($area.Width - $long) / 2) + 11 + 24
+$row = $area.Bottom - 12 - 33
+Use-Booki 'page' @{ dockEngine = 'page' } { Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'page-over' }
+Use-Booki 'dark' @{} {
+  Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'dark-over'
+  Move-Hand ($first + 162) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'dark-group' 560
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500
+  Move-Hand ($first + 54) $row; Push-Button 8 16; Start-Sleep -Milliseconds 900; Save-Picture 'dark-menu' 560
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 400
+}
+Use-Booki 'light' @{ theme = 'light'; surfaceColor = 'accent'; colorSource = 'custom'; accent = '#2f8f83' } $null
+Use-Booki 'left' @{ edge = 'left' } { Save-Picture 'left' $screen.Bounds.Height; Move-Hand 45 420; Start-Sleep -Milliseconds 900; Save-Picture 'left-over' $screen.Bounds.Height }
+Get-ChildItem $Out | Format-Table Name, Length

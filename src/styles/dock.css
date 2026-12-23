@@ -2066,3 +2066,11 @@ button.stack-head-icon:focus-visible { outline: 2px solid var(--focus-ring); out
   :is(.group-stack, .folder-stack).open.just-opened .stack-item { animation: stack-pop var(--dur-5) var(--ease-out) calc(30ms + var(--i, 0) * 16ms) backwards; }
 }
 @keyframes stack-pop { from { opacity: 0; transform: translateY(16px) scale(0.9); } }
+
+/* Rust draws the bar (dock/native-bar.js). The page's own stays in its place
+   for the pointer, the keyboard and the screen reader; only a tile that has the
+   focus shows its ring. */
+body.native-bar:not(.bar-yields) .dock { background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+body.native-bar:not(.bar-yields) .dock .tile { background: none !important; }
+body.native-bar:not(.bar-yields) .dock .tile:not(:focus-visible) { box-shadow: none !important; }
+body.native-bar:not(.bar-yields) .dock .tile > *, body.native-bar:not(.bar-yields) .dock .tile::before, body.native-bar:not(.bar-yields) .dock .tile::after { opacity: 0 !important; }

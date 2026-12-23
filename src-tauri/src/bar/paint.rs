@@ -1,7 +1,6 @@
 //! Pictures: Direct2D and DirectWrite draw each one once, and Windows'
 //! compositor moves, grows and blends them on the graphics card.
 use super::skin::Tint;
-use crate::colour::Rgb;
 use std::mem::ManuallyDrop;
 use windows::core::{Interface, Result, HSTRING};
 use windows::Foundation::Size;
@@ -129,20 +128,6 @@ impl Paint {
             surface.EndDraw()?;
             drawn
         }
-    }
-
-    /// How wide a line of text is, and how tall it is in that width.
-    pub(super) fn measure(&self, text: &str, how: Type, width: f32) -> [f32; 2] {
-        let measured = || -> Result<[f32; 2]> {
-            let layout = type_set(&self.text, text, how, [width, 1000.0])?;
-            let mut size = DWRITE_TEXT_METRICS::default();
-            unsafe { layout.GetMetrics(&mut size)? };
-            Ok([size.width.ceil(), size.height.ceil()])
-        };
-        measured().unwrap_or([
-            width.min(text.chars().count() as f32 * how.size * 0.6),
-            how.size * 1.4,
-        ])
     }
 }
 
@@ -760,9 +745,4 @@ impl Pixels {
             data,
         })
     }
-}
-
-/// White, black or whatever a colour is over another.
-pub(super) fn over(top: Tint, under: Rgb) -> Tint {
-    (crate::colour::mix(under, top.0, top.1), 1.0)
 }

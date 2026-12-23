@@ -6,6 +6,7 @@ import { rectFromElement, pointInRect, hitSignature } from "./geometry.js";
 import { onMaterialSettled, reportMaterial, shapeOf } from "../material.js";
 import { S } from "./state.js";
 import { baseSize } from "./helpers.js";
+import { drawsBar } from "./native-bar.js";
 import { dockEl, stackEl } from "./dom.js";
 
 /** Hit-test using transformed tile bounds while magnify is live. */
@@ -105,7 +106,7 @@ export function reportDockMaterial() {
   for (const el of document.querySelectorAll(".mat-ready, .mat-wait")) {
     if (!panels.includes(el)) el.classList.remove("mat-ready", "mat-wait");
   }
-  reportMaterial([shapeOf(dockEl), ...shapes]);
+  reportMaterial([drawsBar() ? shapeOf(dockEl) : null, ...shapes]);
 }
 const waiting = new Set();
 onMaterialSettled((shapes) => {

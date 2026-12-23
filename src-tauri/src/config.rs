@@ -348,6 +348,9 @@ pub struct Config {
     pub monitor_name: String,
     #[serde(default = "default_overflow")]
     pub overflow_mode: String,
+    /// Who draws the bar: "page", or "rust" in a window of its own (bar/).
+    #[serde(default)]
+    pub dock_engine: String,
     #[serde(default)]
     pub reduce_transparency: bool,
     /// Glass solidity 0–100 (higher = more opaque fill; blur stays).
@@ -570,6 +573,7 @@ impl Default for Config {
             monitor: default_monitor(),
             monitor_name: String::new(),
             overflow_mode: default_overflow(),
+            dock_engine: String::new(),
             reduce_transparency: false,
             material_strength: default_material(),
             surface_tint: default_surface_tint(),

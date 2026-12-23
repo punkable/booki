@@ -1,0 +1,95 @@
+//! The pictures of the bar, read off its thread: a program on a sleeping disk
+//! or a network share can take seconds to give its icon.
+use super::paint::Pixels;
+use super::tiles::Picture;
+use crate::{clipboard_images, icon_cache, media};
+use base64::Engine;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::mpsc::{channel, Sender};
+
+/// Icons that are not on the bar any more are kept up to this many.
+const MOST: usize = 160;
+
+pub(super) struct Pictures {
+    known: HashMap<Picture, Option<Rc<Pixels>>>,
+    asked: HashSet<Picture>,
+    ask: Sender<Picture>,
+}
+
+impl Pictures {
+    /// `found` is told of every picture, or of its absence.
+    pub(super) fn new(found: impl Fn(Picture, Option<Pixels>) + Send + 'static) -> Self {
+        let (ask, asked) = channel::<Picture>();
+        std::thread::spawn(move || {
+            for picture in asked {
+                let pixels = read(&picture);
+                found(picture, pixels);
+            }
+        });
+        Self {
+            known: HashMap::new(),
+            asked: HashSet::new(),
+            ask,
+        }
+    }
+
+    pub(super) fn get(&self, picture: &Picture) -> Option<Rc<Pixels>> {
+        self.known.get(picture).cloned().flatten()
+    }
+
+    /// Have it read unless it is here or on its way.
+    pub(super) fn want(&mut self, picture: &Picture) {
+        if !self.known.contains_key(picture) && self.asked.insert(picture.clone()) {
+            let _ = self.ask.send(picture.clone());
+        }
+    }
+
+    /// `used` is what the bar shows now: the rest may be let go.
+    pub(super) fn keep(
+        &mut self,
+        picture: Picture,
+        pixels: Option<Pixels>,
+        used: &HashSet<Picture>,
+    ) {
+        self.asked.remove(&picture);
+        self.known.insert(picture, pixels.map(Rc::new));
+        if self.known.len() > MOST {
+            self.known.retain(|picture, _| used.contains(picture));
+        }
+    }
+
+    /// What could not be read is worth another try.
+    pub(super) fn retry(&mut self) {
+        self.known.retain(|_, pixels| pixels.is_some());
+    }
+}
+
+/// The bytes of `data:image/png;base64,…`.
+fn decode(address: &str) -> Option<Vec<u8>> {
+    let (kind, data) = address.split_once(',')?;
+    if !kind.ends_with("base64") {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD.decode(data).ok()
+}
+
+fn read(picture: &Picture) -> Option<Pixels> {
+    let file = match picture {
+        Picture::Of(path) => icon_cache::icon(path),
+        Picture::File(path) => std::fs::metadata(path)
+            .ok()
+            // A photo of the camera is not worth its hundred megabytes here.
+            .filter(|file| file.len() < 24 * 1024 * 1024)
+            .and_then(|_| std::fs::read(path).ok())
+            .filter(|bytes| image::guess_format(bytes).is_ok())
+            .or_else(|| icon_cache::icon(path)),
+        Picture::Data(address) => match address.split_once(':') {
+            Some(("art", id)) => media::media_art(id.into()).and_then(|art| decode(&art)),
+            Some(("copied", id)) => clipboard_images::thumbnail(id).and_then(|art| decode(&art)),
+            _ => decode(address),
+        },
+        Picture::Drawn(..) => None,
+    }?;
+    Pixels::read(&file)
+}
