@@ -171,6 +171,18 @@ pub fn shortcut_target(_path: &str) -> Option<String> {
     None
 }
 
+pub fn shell_name(_path: &str) -> Option<String> {
+    None
+}
+
+pub fn on_fixed_disk(_path: &str) -> bool {
+    true
+}
+
+pub fn file_description(_path: &str) -> Option<String> {
+    None
+}
+
 pub fn assoc_executable(_ext: &str) -> Option<String> {
     None
 }

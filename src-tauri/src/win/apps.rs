@@ -68,6 +68,40 @@ pub(crate) fn packaged_apps() -> Vec<(String, String)> {
     }
 }
 
+/// What Windows calls an item such as `shell:AppsFolder\<id>`; None when it
+/// does not exist (a Store app that is not installed).
+pub(crate) fn shell_name(path: &str) -> Option<String> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY};
+    let path = wide(&path.replace('/', "\\"));
+    unsafe {
+        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let name = (|| {
+            let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(path.as_ptr()), None).ok()?;
+            let display = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
+            let name = display.to_string().ok();
+            CoTaskMemFree(Some(display.0.cast()));
+            name
+        })();
+        if initialized {
+            windows::Win32::System::Com::CoUninitialize();
+        }
+        name.filter(|name| !name.is_empty())
+    }
+}
+
+/// On a disk that is part of this PC and there now. A network folder or a USB
+/// stick can be missing without anything having been uninstalled.
+pub(crate) fn on_fixed_disk(path: &str) -> bool {
+    const DRIVE_FIXED: u32 = 3;
+    let Some(drive) = path.get(..2).filter(|drive| drive.ends_with(':')) else {
+        return false;
+    };
+    let root = wide(&format!("{drive}\\"));
+    let kind = unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(PCWSTR(root.as_ptr())) };
+    kind == DRIVE_FIXED && std::path::Path::new(&format!("{drive}\\")).exists()
+}
+
 /// Launch signature preserves shortcut arguments and working directory.
 pub(crate) fn app_identity(path: &str) -> String {
     let normalize = |p: &str| p.replace('\\', "/").to_lowercase();

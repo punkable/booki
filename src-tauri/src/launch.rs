@@ -253,6 +253,7 @@ pub(crate) fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
         hotkey: None,
         children: vec![],
         recents: vec![],
+        keep: false,
     };
     if config::update(|cfg| {
         match group.and_then(|gid| {

@@ -44,6 +44,7 @@ mod note_commands;
 mod note_journal;
 mod notifications;
 mod on_screen;
+mod pin_care;
 mod plugin_tools;
 mod plugins;
 mod profile_store;
@@ -469,6 +470,7 @@ pub fn run() {
             relocate_shortcut,
             icon_cache::app_icon,
             app_identities,
+            pin_care::check_pins,
             list_windows,
             agent_windows,
             focus_window,

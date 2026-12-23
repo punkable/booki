@@ -92,7 +92,10 @@ pub(crate) unsafe fn extract_icon_png(path: &str) -> Option<Vec<u8>> {
             }
         }
     }
-    icon_png_from(path)
+    // The shell's large drawing; the classic 32-pixel icon is blurry on the bar
+    // and some programs do not have one.
+    shell_image_png(path, 64, windows::Win32::UI::Shell::SIIGBF_ICONONLY)
+        .or_else(|| icon_png_from(path))
 }
 
 pub(crate) unsafe fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {

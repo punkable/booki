@@ -83,7 +83,7 @@ pub(crate) unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BO
     out.push(WindowInfo {
         hwnd: hwnd.0 as isize,
         title,
-        app: name_of_program(&exe),
+        app: crate::pin_care::app_name(&exe),
         exe,
     });
     TRUE
@@ -120,28 +120,6 @@ pub(crate) fn window_program(hwnd: HWND) -> String {
         *last = (hwnd.0 as isize, pid, exe.to_string());
     }
     last.2.clone()
-}
-
-/// What a program calls itself, read from its file once.
-fn name_of_program(exe: &str) -> String {
-    static NAMES: std::sync::Mutex<Option<std::collections::HashMap<String, String>>> =
-        std::sync::Mutex::new(None);
-    if exe.is_empty() {
-        return String::new();
-    }
-    let known = |names: &Option<std::collections::HashMap<String, String>>| {
-        names.as_ref().and_then(|names| names.get(exe).cloned())
-    };
-    if let Some(name) = known(&NAMES.lock().unwrap_or_else(|e| e.into_inner())) {
-        return name;
-    }
-    let name = file_description(exe).unwrap_or_default();
-    NAMES
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(Default::default)
-        .insert(exe.to_string(), name.clone());
-    name
 }
 
 /// Full image path of a process id, lowercased. Uses the limited-information

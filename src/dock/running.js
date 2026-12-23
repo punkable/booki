@@ -42,7 +42,13 @@ export function windowsFor(pin, wins) {
   }
   const path = (pin.path || "").toLowerCase();
   const exeBase = path.endsWith(".exe") ? path.split(/[\\/]/).pop() : "";
-  let matches = exeBase
+  // A Store app: its windows run from "WindowsApps\\Name_version_arch__hash".
+  const store = /^shell:appsfolder[\\/]([^_!]+)_([^!]+)!/.exec(path);
+  const runsFrom = (exe) => {
+    const folder = /[\\/]windowsapps[\\/]([^\\/]+)/.exec(exe)?.[1];
+    return !!folder && folder.startsWith(`${store[1]}_`) && folder.endsWith(`_${store[2]}`);
+  };
+  let matches = store ? wins.filter((w) => runsFrom((w.exe || "").toLowerCase())) : exeBase
     ? wins.filter((w) => ((w.exe || "").toLowerCase().split(/[\\/]/).pop() || "") === exeBase)
     : [];
   if (!matches.length && pin.kind !== "folder" && pin.name) {

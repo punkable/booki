@@ -92,7 +92,11 @@ pub fn suggestions(limit: usize) -> Vec<UsedApp> {
             }
         }
     }
-    rank(entries, limit)
+    let mut entries = rank(entries, limit);
+    for entry in &mut entries {
+        entry.name = crate::pin_care::app_name(&entry.path);
+    }
+    entries
 }
 
 /// ROT13 on ASCII letters; everything else unchanged.

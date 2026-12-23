@@ -52,6 +52,9 @@ pub struct PinnedApp {
     /// jump list of things opened through Booki.
     #[serde(default)]
     pub recents: Vec<String>,
+    /// The person kept it on the dock although its program is not installed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep: bool,
 }
 
 fn default_edge() -> String {
