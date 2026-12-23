@@ -10,7 +10,7 @@ const signal = (page, name, payload) => page.evaluate(([name, payload]) => { for
 
 test('style presets are shortcuts beside the style and never change the notch', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ notchMode: 'attached', notchTrigger: 'click' }) });
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('button', { name: 'Apply Compact', exact: true }).click();
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke('get_config')).spacing === 4);
   const cfg = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));
@@ -33,7 +33,7 @@ test('a conflict does not block unrelated edits and disappears when the remote v
   await page.getByRole('option').filter({ hasText: 'Show names on hover' }).click();
   await page.getByRole('switch', { name: 'Show names on hover', exact: true }).click();
   await page.locator('.conflict-error').waitFor();
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('radio', { name: 'Dark', exact: true }).click();
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke('get_config')).theme === 'dark');
   await page.getByRole('radio', { name: 'Light', exact: true }).click();
@@ -106,7 +106,7 @@ for (const [theme, tint, expected] of [['dark', '#f3f3f3', 'rgb(27, 27, 27)'], [
     assert.equal(await view.evaluate(el => getComputedStyle(el).color), expected);
     assert.equal(await view.evaluate(el => getComputedStyle(el).getPropertyValue('--focus-ring').trim()), expected === 'rgb(27, 27, 27)' ? '#1b1b1b' : '#f2f2f2');
     await view.click();
-    const option = await page.locator('.group-view-option').first().evaluate(el => ({ ink: getComputedStyle(el).color, fill: getComputedStyle(el.parentElement).backgroundColor }));
+    const option = await page.locator('.group-view-option').first().evaluate(el => ({ ink: getComputedStyle(el).color, fill: getComputedStyle(el.closest('.group-view-list')).backgroundColor }));
     assert.equal(option.ink, expected); assert.notEqual(option.ink, option.fill);
     assert.notEqual(option.fill, 'rgba(0, 0, 0, 0)');
     await page.keyboard.press('Escape');

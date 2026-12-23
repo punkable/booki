@@ -121,7 +121,7 @@ function Guide({ counts, navigate, set, toDock }) {
   return <aside className="card home-guide" aria-label={t("guide.title")}>
     <img src="/brand/svg/isotype.svg" alt="" width="42" height="42" />
     <span className="guide-copy" aria-live="polite">{t(message)}</span>
-    <button type="button" className="button" onClick={route === "dock" ? toDock("tab.appearance") : () => navigate(route)}>{t(action)}</button>
+    <button type="button" className="button" onClick={route === "dock" ? toDock("finish.title", "appearance") : () => navigate(route)}>{t(action)}</button>
     <button type="button" className="icon-button" onClick={() => setIndex(index + 1)} title={t("guide.next")} aria-label={t("guide.next")}><Icon name="chevron-right" /></button>
     <button type="button" className="icon-button" onClick={() => set({ homeTips: false })} title={t("guide.hide")} aria-label={t("guide.hide")}><Icon name="x" /></button>
   </aside>;
@@ -132,7 +132,7 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
   const scenario = LAYOUT_SCENARIOS.find((s) => s.id === (cfg.autoHideMode || "smart"));
   const release = currentRelease();
   // Each tile opens the Dock page at the control it summarises.
-  const toDock = (key) => () => (reveal ? reveal("dock", key) : navigate("dock"));
+  const toDock = (key, tab = "dock") => () => (reveal ? reveal(tab, key) : navigate(tab));
   return <>
     <PageHeader title={t("overhaul.home")} meta={
         <div className="home-actions">
@@ -145,11 +145,11 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
     <div className="home-workspace">
     <div className="quick-grid">
       <QuickTile glyph="eye" hue="#6b69d6" label={t("dock.behavior")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
-      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("tab.appearance")} />
-      <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme")} />
+      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("finish.title", "appearance")} />
+      <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme", "appearance")} />
       <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
       <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={() => reveal("notch", "beh.hidden")} />
-      <QuickTile glyph="grid" hue="#29766b" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize")} />
+      <QuickTile glyph="grid" hue="#29766b" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize", "appearance")} />
     </div>
 
 

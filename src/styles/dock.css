@@ -2137,7 +2137,7 @@ button.stack-head-icon:focus-visible { outline: 2px solid var(--focus-ring); out
 .folder-stack .stack-title { padding: 0; margin: 0; }
 .stack-count { min-height: 16px; font-size: 0.75rem; line-height: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .stack-tools { flex: none; display: flex; align-items: center; gap: 2px; }
-.stack-head .stack-tool { width: 32px; height: 32px; }
+.stack-head .stack-tool { width: 32px; height: 32px; color: var(--ink); }
 .stack-tool[aria-expanded="true"] { color: var(--ink); background: var(--hover); }
 .stack-tool.stack-back svg { width: 16px; height: 16px; }
 .stack-tool[hidden] { display: none; }

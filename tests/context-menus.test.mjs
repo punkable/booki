@@ -11,7 +11,7 @@ test("group context menus stay compact and customization cancels drafts and rest
   const tile = page.locator('#dock > [data-id="work"]'); await tile.focus();
   await tile.click({ button: "right" });
   assert.equal(await page.locator('#ctx-menu .menu-swatches, #ctx-menu .menu-glyphs, #ctx-menu input').count(), 0);
-  assert.equal(await page.locator('#ctx-menu [role="menuitem"]').count(), 4);
+  assert.equal(await page.locator('#ctx-menu [role="menuitem"]').count(), 5);
   await page.getByRole("menuitem", { name: "Customize", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Customize group", exact: true });
   await editor.getByRole("textbox", { name: "Name", exact: true }).fill("Draft name");

@@ -30,7 +30,7 @@ test("reduced transparency overrides native and alpha-only finishes", () => {
 test("material changes are staged and cancellable", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ surfaceStyle: "glass" }) });
   page.setDefaultTimeout(5000);
-  await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
   const row = page.locator(".strength-preview");
   await row.locator("select").selectOption("mica");
   await row.getByText("Cancel").click();

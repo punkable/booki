@@ -41,7 +41,7 @@ test("Home tips can be turned off and glass changes remain drafts until Apply", 
   const { page, errors } = await openPage(browser, port, "settings.html", { viewport, cfg: makeConfig({ surfaceStyle: "glass", materialStrength: 60 }) });
   await page.getByRole("button", { name: "Turn off tips" }).click({ timeout: 5000 });
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).homeTips === false, undefined, { timeout: 4000 });
-  await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
   const slider = page.getByRole("slider", { name: "Glass opacity" });
   await slider.press("ArrowRight");
   const action = name => page.locator(".strength-preview").getByRole("button", { name });

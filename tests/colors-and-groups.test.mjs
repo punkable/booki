@@ -113,7 +113,7 @@ test("choosing 'Like Windows' hides the palette and paints the Windows accent", 
     ? Promise.resolve({ build: 22631, systemBackdrop: true, highContrast: false, animations: true, transparency: true, accent: "#0078d4", accentOnTaskbar: false, systemLight: true })
     : old(c, a); }`;
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ accent: "#a47864" }), viewport: { width: 1200, height: 900 }, initScript: platform });
-  await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
   const palette = page.getByRole("group", { name: "Accent color" });
   await palette.waitFor();
   assert.equal(await page.getByText("Mocha Mousse · PANTONE 17-1230").count(), 1, "the picked colour is named");

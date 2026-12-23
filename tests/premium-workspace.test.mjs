@@ -43,7 +43,7 @@ test('partial discovery failure reports the problem while retaining usable recom
 test('finish presets preserve pins and the library fits a narrow Settings window', async () => {
   const cfg = makeConfig({ pinned: [{ id: 'editor', name: 'Editor', kind: 'app', path: 'C:/editor.exe' }] });
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg, viewport: { width: 520, height: 680 } });
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('radio', { name: /^Solid/ }).click();
   await page.waitForTimeout(300);
   const saved = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));

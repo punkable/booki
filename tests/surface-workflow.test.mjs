@@ -20,7 +20,7 @@ async function patch(page, value) {
 test('one style selector preserves layout/theme and shows the selected style', async () => {
   const cfg = makeConfig({ theme: 'light', iconSize: 60, spacing: 3, cornerRadius: 4, nativeMaterial: false, pinned: pins });
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg, viewport: { width: 520, height: 700 } });
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   assert.equal(await page.locator('.finish-card').count(), 3);
   assert.equal(await page.locator('h1').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
   await page.getByRole('radio', { name: /^Solid/ }).click();
@@ -152,7 +152,7 @@ test('closing Settings waits for the final edit and uses the Settings-only destr
       return old(cmd, args);
     };
   });
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('radio', { name: /^Solid/ }).click();
   await page.evaluate(() => window.__nativeCloseRequested({ preventDefault() {} }));
   await page.waitForFunction(() => !!window.__finishSave);
@@ -191,7 +191,7 @@ test('a close that cannot save the last edit says so, and closing again discards
       return old(cmd, args);
     };
   });
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('radio', { name: /^Solid/ }).click();
   await page.evaluate(() => window.__nativeCloseRequested({ preventDefault() {} }));
   await page.locator('.close-error').getByRole('button', { name: 'Close without saving' }).waitFor();

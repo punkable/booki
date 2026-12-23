@@ -31,7 +31,7 @@ test('explicit fresh-config recovery clears a previous conflict and unsaved draf
       if(cmd==='save_config' && args.patch?.theme==='light')throw 'BOOKI_CONFIG_CONFLICT:'+JSON.stringify({keys:['theme'],current:{...await old('get_config'),theme:'dark',revision:2}});
       return old(cmd,args);
     };` });
-  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
   await page.getByRole('radio', { name: 'Light', exact: true }).click();
   await page.locator('.conflict-error').waitFor();
   await page.getByRole('button', { name: 'Start with a fresh configuration', exact: true }).click();

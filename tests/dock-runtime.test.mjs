@@ -154,7 +154,7 @@ test("Settings mounts and every tab renders", async () => {
   });
 
   const tabs = await page.$$(".nav .nav-item");
-  assert.equal(tabs.length, 8, `expected eight pages, got ${tabs.length}`);
+  assert.equal(tabs.length, 9, `expected nine pages, got ${tabs.length}`);
   for (let i = 0; i < tabs.length; i++) {
     await tabs[i].click();
     await page.waitForTimeout(350);

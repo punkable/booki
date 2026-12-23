@@ -11,12 +11,12 @@ import { t } from "../i18n.js";
 export const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "notch"], ["beh.hidden", "notch"], ["be.notchPresence", "notch"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
   ["presence.preview", "notch"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
-  ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["be.notchAgents", "notch"], ["refine.presets", "dock"],
+  ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["be.notchAgents", "notch"], ["refine.presets", "appearance"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
-  ["tab.appearance", "dock"], ["ap.theme", "dock"], ["look.source", "dock"], ["dock.intensity", "dock"], ["finish.title", "dock"], ["surface.color", "dock"],
-  ["gp.size", "dock"], ["ap.iconSize", "dock"], ["ap.spacing", "dock"], ["ap.radius", "dock"],
-  ["dock.more", "dock"], ["be.magnify", "dock"], ["be.zoom", "dock"], ["be.anim", "dock"], ["overhaul.overflow", "dock"],
-  ["be.showLabels", "dock"], ["be.showIndicators", "dock"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
+  ["lookPage.style", "appearance"], ["ap.theme", "appearance"], ["look.source", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
+  ["gp.size", "appearance"], ["ap.iconSize", "appearance"], ["ap.spacing", "appearance"], ["ap.radius", "appearance"],
+  ["dock.more", "dock"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
+  ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
   ["guide.title", "system"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "system"], ["sc.positions", "system"], ["faq.link.data", "system"],
@@ -32,11 +32,11 @@ export const SEARCH_PARENT = {
   "presence.hideVideo": "be.notchPresence", "presence.maximized": "be.notchPresence", "presence.predict": "be.notchPresence", "presence.criticalPower": "be.hideInFullscreen",
   "notch.music": "beh.live", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
-  "dock.intensity": "tab.appearance", "surface.color": "tab.appearance",
+  "dock.intensity": "finish.title", "surface.color": "finish.title",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
 
-const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system" };
+const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", appearance: "tab.appearance", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system" };
 
 const SEARCH_ALIASES = {
   "ab.updates": "actualizar booki buscar actualizaciones update updates",
@@ -44,7 +44,7 @@ const SEARCH_ALIASES = {
   "ap.theme": "tema theme claro oscuro light dark modo mode",
   "ap.accent": "color colour acento accent fondo wallpaper pantone paleta palette",
   "look.source": "color colour windows barra tareas taskbar fondo pantalla wallpaper acento accent automatico automatic tema theme",
-  "tab.appearance": "acabado finish surface fondo background mica acrylic acrilico tintado tinted solido solid material cristal vidrio glass",
+  "lookPage.style": "acabado finish surface fondo background mica acrylic acrilico tintado tinted solido solid material cristal vidrio glass",
   "dock.intensity": "intensidad solidez opacity opacidad translucidez translucency translucent mica acrylic material cristal vidrio glass",
   "surface.color": "color cristal tint tinta fondo glass tint surface background barra tareas taskbar wallpaper",
   "finish.title": "estilo style acabado finish barra tareas taskbar vidrio glass claro clear solido solid acrilico acrylic transparencia",
