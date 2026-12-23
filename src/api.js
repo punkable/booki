@@ -522,6 +522,8 @@ export const dock = {
   clearNoteDraft: (id, expected) => invoke("clear_note_draft", { id, expected }),
   quietUpdateSupported: () => invoke("quiet_update_supported"),
   clearUsage: () => invoke("clear_app_usage"),
+  /** `{ add: UsedApp[], unused: [pinId, days][], group: pinId[] }` */
+  dockIdeas: () => invoke("dock_ideas"),
   /** What should change in these pins: `[{ id, name?, path?, gone }]`. */
   checkPins: (pins) => invoke("check_pins", { pins }),
   appIdentities: (paths) => invoke("app_identities", { paths }),

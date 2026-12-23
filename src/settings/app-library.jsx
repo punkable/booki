@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { dock } from '../api.js';
 import { t } from '../i18n.js';
 import { candidateSections, pinnedKeys, pathKey, appKey, appCategory } from '../dock/app-candidates.js';
+import { launcherMemory } from '../dock/launcher-memory.js';
 import { PIN_DRAG_TYPE } from '../pins.js';
 import { Icon } from './ui.jsx';
 
@@ -138,7 +139,7 @@ export function AppLibrary({ cfg, set, listInstalled, browseFile, browseFolder, 
     <details className="app-library-privacy"><summary>{t('premium.suggestionSettings')}</summary>
       <label><input type="checkbox" checked={cfg.usageRecommendationsEnabled !== false} onChange={(e) => set({ usageRecommendationsEnabled: e.target.checked })} />{t('premium.localRecommendations')}</label>
       <button className="button" onClick={() => set({ ignoredAppSuggestions: [] })}>{t('premium.restoreSuggestions')}</button>
-      <button className="button" onClick={async () => { try { await dock.clearUsage(); await load(); setMessage(t('premium.historyCleared')); } catch (_) { setMessage(t('overhaul.failed')); } }}>{t('premium.clearHistory')}</button>
+      <button className="button" onClick={async () => { try { await dock.clearUsage(); launcherMemory.clear(); await load(); setMessage(t('premium.historyCleared')); } catch (_) { setMessage(t('overhaul.failed')); } }}>{t('premium.clearHistory')}</button>
     </details>
   </section>;
 }

@@ -4,7 +4,7 @@
    its program away for a moment — and always with a way back. */
 
 import { dock as dockApi, isTauri, logMessage } from "../api.js";
-import { updatePin } from "../pins.js";
+import { pinsKey, updatePin } from "../pins.js";
 import { t } from "../i18n.js";
 import { S } from "./state.js";
 import { findPinnedById } from "./helpers.js";
@@ -83,7 +83,7 @@ const look = singleFlight(async () => {
 });
 
 function sayGone(before, ids, names) {
-  const after = JSON.stringify(S.cfg.pinned);
+  const after = pinsKey(S.cfg.pinned);
   const one = names.length === 1;
   showNoticeToast(
     one ? t("pinCare.goneOne").replace("{name}", () => names[0]) : t("pinCare.goneMany").replace("{n}", () => String(names.length)),
@@ -92,7 +92,7 @@ function sayGone(before, ids, names) {
       let back = before;
       for (const id of ids) back = updatePin(back, id, { keep: true });
       // Something else changed meanwhile: put the apps back at the end instead.
-      S.cfg.pinned = JSON.stringify(S.cfg.pinned) === after ? back
+      S.cfg.pinned = pinsKey(S.cfg.pinned) === after ? back
         : [...S.cfg.pinned, ...appPins(before).filter((pin) => ids.includes(pin.id)).map((pin) => ({ ...pin, keep: true }))];
       await persist(); await render(); reframe();
     } }],

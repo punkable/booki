@@ -10,6 +10,7 @@ import { t, curLang } from "../i18n.js";
 import { mediaPosition } from "../live-state.js";
 import { clockParts, MEDIA_SVG } from "../dock/widget-view.js";
 import { N, body, pill, hasRecentMedia } from "./state.js";
+import { anyAgent } from "./agents.js";
 import { nudgePresence, yieldsScreen } from "./presence.js";
 import { paintCard } from "./card.js";
 
@@ -136,7 +137,7 @@ export function cardContent(activity = currentActivity()) {
 function idleCard() {
   if (hasRecentMedia()) return songCard();
   if (capturing()) return captureCard(N.capture);
-  if (N.tray.length) return null;
+  if (N.tray.length || (N.agentsOn && anyAgent())) return null;
   // The other thing people glance at the edge of the screen for.
   const { time, date } = clockParts(new Date(), curLang());
   return { big: true, title: time, sub: date };

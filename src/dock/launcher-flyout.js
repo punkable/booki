@@ -10,6 +10,7 @@ import { persist } from "./config-sync.js";
 import { dockEl, stackEl } from "./dom.js";
 import { clearStackTint, closeStack, onFlyoutClose, showFlyout } from "./flyout.js";
 import { buildLauncher } from "./launcher.js";
+import { launcherMemory } from "./launcher-memory.js";
 import { tickProductivity } from "./cards/time.js";
 import { closeMenu } from "./menu-core.js";
 import { launchChild, openPath } from "./open-path.js";
@@ -69,6 +70,7 @@ export function openLauncher() {
     t,
     lang: curLang(),
     pinned: () => S.cfg.pinned,
+    memory: S.cfg.usageRecommendationsEnabled === false ? null : launcherMemory,
     switchesToOpen: S.cfg.focusIfRunning !== false,
     listActions: actions,
     listWindows: () => dockApi.listWindows(),

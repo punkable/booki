@@ -31,6 +31,7 @@ mod file_search;
 mod file_tray;
 mod files;
 mod focus;
+mod habits;
 mod hotkeys;
 mod icon_cache;
 mod keeper;
@@ -538,6 +539,7 @@ pub fn run() {
             close_window,
             frequent_apps,
             clear_app_usage,
+            habits::dock_ideas,
             hotkeys::apply_hotkeys,
             hotkeys::hotkey_check,
             move_paths,
@@ -654,6 +656,7 @@ pub fn run() {
             capture_use::start(app.handle());
             auto_profile::start(app.handle());
             running::start(app.handle());
+            habits::start();
             on_screen::start(app.handle());
 
             startup::place_windows(app.handle());

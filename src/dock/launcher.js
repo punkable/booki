@@ -5,6 +5,7 @@
  * draws and wires events. Everything that touches the backend arrives
  * through `deps`, like the add panel it shares its look with.
  */
+import { learned, pickKey } from "./launcher-memory.js";
 import { icon } from "../icons.js";
 import { pinFallback } from "../pin-fallback.js";
 import { baseTitle, matchScore, norm, pathKey } from "./app-candidates.js";
@@ -29,14 +30,14 @@ function wordScore(keywords, q) {
  * then what the person put on the dock or uses most, then open windows. Launchers are listed once per
  * path, and carry `hwnd` when the app already has a window.
  */
-export function launcherResults({ pinned = [], installed = [], frequent = [], windows = [], actions = [] }, query, limit = LIMIT) {
+export function launcherResults({ pinned = [], installed = [], frequent = [], windows = [], actions = [], picks = null }, query, limit = LIMIT) {
   const q = norm(query).trim();
   const out = new Map();
   const add = (entry, bonus) => {
     const score = q ? Math.max(matchScore(entry.name, q), Math.min(2, matchScore(baseTitle(entry.path), q)), wordScore(entry.keywords, q)) : 1;
     if (!score || (!entry.path && entry.kind !== "action")) return;
-    const key = entry.kind === "action" ? `a:${entry.id}` : entry.kind === "window" ? `w:${entry.hwnd}` : pathKey(entry.path);
-    const total = score * 10 + bonus;
+    const key = pickKey(entry);
+    const total = score * 10 + bonus + (q && picks ? learned(picks, q, key) : 0);
     const prev = out.get(key);
     if (!prev || prev.total < total) out.set(key, { ...entry, total });
   };
@@ -99,7 +100,8 @@ export function launcherResults({ pinned = [], installed = [], frequent = [], wi
  */
 export function buildLauncher(root, deps) {
   const { t } = deps;
-  let data = { pinned: deps.pinned(), installed: [], frequent: [], windows: [], actions: [] };
+  const picks = deps.memory?.read() || null;
+  let data = { pinned: deps.pinned(), installed: [], frequent: [], windows: [], actions: [], picks };
   let files = { query: "", list: [] };
   let filesTimer = 0;
   let results = [];
@@ -174,7 +176,11 @@ export function buildLauncher(root, deps) {
   }
 
   function choose(entry, reveal = false) {
-    if (entry.kind !== "answer") { deps.open(entry, { reveal }); return; }
+    if (entry.kind !== "answer") {
+      if (entry.kind !== "file") deps.memory?.learn(norm(search.value).trim(), pickKey(entry));
+      deps.open(entry, { reveal });
+      return;
+    }
     const node = body.querySelector(".launcher-answer");
     Promise.resolve(deps.copy(entry.copy)).then(() => {
       if (disposed) return;
@@ -265,7 +271,7 @@ export function buildLauncher(root, deps) {
     const [windows, installed, frequent, actions] = await Promise.allSettled([deps.listWindows(), deps.listInstalled(), deps.listFrequent(), deps.listActions()]);
     if (disposed) return;
     const value = (r) => (r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []);
-    data = { pinned: deps.pinned(), actions: value(actions), windows: value(windows), installed: value(installed), frequent: value(frequent) };
+    data = { picks, pinned: deps.pinned(), actions: value(actions), windows: value(windows), installed: value(installed), frequent: value(frequent) };
     loaded = true;
     draw();
   }

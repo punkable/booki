@@ -8,6 +8,7 @@ import { countContent, LAYOUT_SCENARIOS } from "../../dock/layout-model.js";
 import { activeFinish, glassEffect } from "../../surface.js";
 import { resolveNotchMode } from "../../notch-mode.js";
 import { currentRelease } from "../../release-notes.js";
+import { DockIdeas } from "../dock-ideas.jsx";
 import { DockPreview } from "../dock-preview.jsx";
 import { Icon, InfoBar, PageHeader } from "../ui.jsx";
 
@@ -169,6 +170,8 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
     </div>
     {cfg.homeTips !== false && <Guide toDock={toDock} counts={counts} navigate={navigate} set={set} />}
     <SetupCard cfg={cfg} set={set} apps={counts.apps} navigate={navigate} />
+
+    <DockIdeas cfg={cfg} set={set} />
 
     <UsageCard />
 

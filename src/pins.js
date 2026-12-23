@@ -41,6 +41,14 @@ export function movePinBy(items, id, delta) {
   return items;
 }
 
+/** Put loose pins into a new group where the first of them was. */
+export function groupPins(items, ids, group) {
+  const members = items.filter((item) => ids.includes(item.id));
+  if (members.length < 2) return items;
+  const at = items.indexOf(members[0]);
+  return items.flatMap((item, index) => index === at ? [{ ...group, children: members }] : members.includes(item) ? [] : [item]);
+}
+
 /** Replace a group with its members at the same position in a single edit. */
 export function ungroupPin(items, id) {
   const index = items.findIndex(item => item.id === id && item.kind === 'group');

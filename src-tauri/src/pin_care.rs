@@ -126,6 +126,23 @@ fn package_folder(path: &str) -> Option<(String, String)> {
     (name != folder && !hash.is_empty()).then(|| (name.to_string(), hash.to_string()))
 }
 
+/// The program behind a path, the same for a pin, a shortcut and a window.
+pub(crate) fn program(path: &str) -> String {
+    if let Some(id) = package_id(path) {
+        return id.split('!').next().unwrap_or(id).to_lowercase();
+    }
+    if let Some((name, hash)) = package_folder(path) {
+        return format!("{name}_{hash}");
+    }
+    let shortcut = path.to_lowercase().ends_with(".lnk");
+    let target = shortcut.then(|| win::shortcut_target(path)).flatten();
+    target
+        .as_deref()
+        .unwrap_or(path)
+        .replace('/', "\\")
+        .to_lowercase()
+}
+
 /// The one Store app of that package.
 fn store_app(path: &str, catalog: &[DirItem]) -> Option<String> {
     let (name, hash) = package_folder(path)?;
@@ -282,6 +299,8 @@ mod tests {
         let old = "C:\\Program Files\\WindowsApps\\CiderCollective.Cider_2.0.1_x64__a6qxe093bx5xj\\Cider.exe";
         assert_eq!(store_app(old, &catalog).as_deref(), Some(&*catalog[0].path));
         assert_eq!(store_app("C:\\Apps\\Cider.exe", &catalog), None);
+        assert_eq!(program(old), program(&catalog[0].path));
+        assert_eq!(program("C:/Apps/Cider.exe"), "c:\\apps\\cider.exe");
     }
 
     #[test]

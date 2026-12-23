@@ -1,0 +1,331 @@
+//! What the dock could suggest: an app used a lot that is not on it, one on it
+//! that nobody opens, and apps that are always opened together. Once a minute
+//! it notes which *pinned* apps have a window: the day, never a title, a file
+//! or a time. It stays in one file on this PC, only while recommendations are
+//! on, and "Clear history" deletes it.
+use crate::config::{self, PinnedApp};
+use crate::{pin_care, snapshot, usage, util, win};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const LOOK: Duration = Duration::from_secs(60);
+/// Opened within this many looks of each other counts as together.
+const TOGETHER_LOOKS: u32 = 10;
+const TOGETHER_DAYS: usize = 4;
+const REMEMBER_DAYS: u32 = 28;
+/// Nothing is called unused before knowing the person this long.
+const KNOWN_DAYS: u32 = 21;
+const UNUSED_DAYS: u32 = 30;
+
+/// "Clear history" was pressed: the watcher starts from nothing.
+static FORGET: AtomicBool = AtomicBool::new(false);
+
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+#[serde(default)]
+struct Habits {
+    since: u32,
+    /// Program → last day it had a window.
+    seen: BTreeMap<String, u32>,
+    /// Two programs → the days both were opened at about the same time.
+    together: BTreeMap<String, BTreeSet<u32>>,
+}
+
+fn pair(a: &str, b: &str) -> String {
+    if a < b {
+        format!("{a}\n{b}")
+    } else {
+        format!("{b}\n{a}")
+    }
+}
+
+/// What was open at the last look, and when each one was opened.
+#[derive(Default)]
+struct Session {
+    looks: u32,
+    open: BTreeSet<String>,
+    opened: BTreeMap<String, u32>,
+}
+
+impl Habits {
+    /// One look at the pinned programs that have a window. True when there is
+    /// something new to keep.
+    fn note(
+        &mut self,
+        session: &mut Session,
+        open: BTreeSet<String>,
+        loose: &BTreeSet<String>,
+        day: u32,
+    ) -> bool {
+        let mut news = false;
+        if self.since == 0 {
+            self.since = day;
+            news = true;
+        }
+        for program in &open {
+            news |= self.seen.insert(program.clone(), day) != Some(day);
+        }
+        // What was already open when Booki started was not opened together.
+        if session.looks > 0 {
+            for program in open.difference(&session.open) {
+                for (other, at) in &session.opened {
+                    if other != program
+                        && session.looks - at <= TOGETHER_LOOKS
+                        && loose.contains(other)
+                        && loose.contains(program)
+                    {
+                        news |= self
+                            .together
+                            .entry(pair(program, other))
+                            .or_default()
+                            .insert(day);
+                    }
+                }
+                session.opened.insert(program.clone(), session.looks);
+            }
+        }
+        session.open = open;
+        session.looks += 1;
+        for days in self.together.values_mut() {
+            days.retain(|&then| day.saturating_sub(then) <= REMEMBER_DAYS);
+        }
+        self.together.retain(|_, days| !days.is_empty());
+        news
+    }
+
+    /// The largest set of these programs in which every two are opened
+    /// together, starting from the most frequent pair.
+    fn group(&self, loose: &[String]) -> Vec<String> {
+        let days = |a: &str, b: &str| self.together.get(&pair(a, b)).map_or(0, BTreeSet::len);
+        let mut best: Option<(usize, Vec<String>)> = None;
+        for (i, a) in loose.iter().enumerate() {
+            for b in &loose[i + 1..] {
+                let count = days(a, b);
+                if count >= TOGETHER_DAYS && best.as_ref().map_or(true, |(most, _)| count > *most) {
+                    best = Some((count, vec![a.clone(), b.clone()]));
+                }
+            }
+        }
+        let Some((_, mut group)) = best else {
+            return Vec::new();
+        };
+        for other in loose {
+            if group.len() < 6
+                && !group.contains(other)
+                && group
+                    .iter()
+                    .all(|member| days(member, other) >= TOGETHER_DAYS)
+            {
+                group.push(other.clone());
+            }
+        }
+        group
+    }
+
+    /// Days without a window, once Booki has been watching long enough.
+    fn unused(&self, program: &str, launched: u32, day: u32) -> Option<u32> {
+        if self.since == 0 || day.saturating_sub(self.since) < KNOWN_DAYS {
+            return None;
+        }
+        let last = self.seen.get(program).copied().unwrap_or(0).max(launched);
+        // Never seen at all: as long as Booki has been here is all it knows.
+        let days = day.saturating_sub(last.max(self.since.min(day)));
+        let known = if last == 0 { KNOWN_DAYS } else { UNUSED_DAYS };
+        (days >= known).then_some(days)
+    }
+}
+
+fn file() -> PathBuf {
+    config::config_dir().join("habits.json")
+}
+
+fn load() -> Habits {
+    std::fs::read(file())
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+pub(crate) fn forget() {
+    FORGET.store(true, Ordering::Relaxed);
+    let _ = std::fs::remove_file(file());
+}
+
+fn today() -> u32 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |now| (now.as_secs() / 86_400) as u32)
+}
+
+fn apps(pins: &[PinnedApp]) -> impl Iterator<Item = &PinnedApp> {
+    pins.iter()
+        .filter(|pin| pin.kind == "app" && !pin.path.is_empty())
+}
+
+pub(crate) fn start() {
+    std::thread::spawn(|| {
+        let mut habits = load();
+        let mut session = Session::default();
+        let mut programs: HashMap<String, String> = HashMap::new();
+        loop {
+            std::thread::sleep(LOOK);
+            if FORGET.swap(false, Ordering::Relaxed) {
+                habits = Habits::default();
+                session = Session::default();
+            }
+            let cfg = config::snapshot();
+            if !cfg.usage_recommendations_enabled {
+                session = Session::default();
+                continue;
+            }
+            let mut program = |pin: &PinnedApp| {
+                programs
+                    .entry(pin.path.clone())
+                    .or_insert_with(|| pin_care::program(&pin.path))
+                    .clone()
+            };
+            let loose: BTreeSet<String> = apps(&cfg.pinned).map(&mut program).collect();
+            let mut pinned = loose.clone();
+            for group in cfg.pinned.iter().filter(|pin| pin.kind == "group") {
+                pinned.extend(apps(&group.children).map(&mut program));
+            }
+            let open = win::list_windows()
+                .iter()
+                .map(|window| pin_care::program(&window.exe))
+                .filter(|program| pinned.contains(program))
+                .collect();
+            if habits.note(&mut session, open, &loose, today()) {
+                if let Ok(bytes) = serde_json::to_vec(&habits) {
+                    let _ = snapshot::write_bytes(&file(), &bytes);
+                }
+            }
+        }
+    });
+}
+
+#[derive(Serialize, Default)]
+pub(crate) struct Ideas {
+    /// Used a lot lately and not on the dock.
+    add: Vec<usage::UsedApp>,
+    /// Pin id → days without opening it.
+    unused: Vec<(String, u32)>,
+    /// Pin ids that are always opened together.
+    group: Vec<String>,
+}
+
+fn worth_adding(app: &usage::UsedApp, now: u64) -> bool {
+    let recent = app.last_used > 0 && now.saturating_sub(app.last_used) < 14 * 86_400;
+    recent && (app.runs >= 8 || app.focus_ms >= 2 * 3_600_000)
+}
+
+#[tauri::command]
+pub(crate) async fn dock_ideas() -> Ideas {
+    util::blocking(|| {
+        let cfg = config::snapshot();
+        if !cfg.usage_recommendations_enabled {
+            return Ideas::default();
+        }
+        let day = today();
+        let habits = load();
+        let used = usage::suggestions(200);
+        let launched = |program: &str| {
+            used.iter()
+                .filter(|app| pin_care::program(&app.path) == program)
+                .map(|app| (app.last_used / 86_400) as u32)
+                .max()
+                .unwrap_or(0)
+        };
+        let loose: Vec<(&PinnedApp, String)> = apps(&cfg.pinned)
+            .map(|pin| (pin, pin_care::program(&pin.path)))
+            .collect();
+        let mut pinned: BTreeSet<String> =
+            loose.iter().map(|(_, program)| program.clone()).collect();
+        for group in cfg.pinned.iter().filter(|pin| pin.kind == "group") {
+            pinned.extend(apps(&group.children).map(|pin| pin_care::program(&pin.path)));
+        }
+        let names: Vec<String> = loose.iter().map(|(_, program)| program.clone()).collect();
+        let group = habits.group(&names);
+        let now = u64::from(day) * 86_400;
+        Ideas {
+            add: used
+                .iter()
+                .filter(|app| {
+                    worth_adding(app, now) && !pinned.contains(&pin_care::program(&app.path))
+                })
+                .take(6)
+                .cloned()
+                .collect(),
+            unused: loose
+                .iter()
+                .filter_map(|(pin, program)| {
+                    Some((
+                        pin.id.clone(),
+                        habits.unused(program, launched(program), day)?,
+                    ))
+                })
+                .collect(),
+            group: loose
+                .iter()
+                .filter(|(_, program)| group.contains(program))
+                .map(|(pin, _)| pin.id.clone())
+                .collect(),
+        }
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(names: &[&str]) -> BTreeSet<String> {
+        names.iter().map(|name| name.to_string()).collect()
+    }
+
+    #[test]
+    fn apps_opened_together_on_several_days_make_a_group() {
+        let mut habits = Habits::default();
+        let loose = set(&["code", "term", "figma", "mail"]);
+        for day in 100..104 {
+            let mut session = Session::default();
+            // Mail starts with Windows; the rest one after the other.
+            habits.note(&mut session, set(&["mail"]), &loose, day);
+            habits.note(&mut session, set(&["mail", "code"]), &loose, day);
+            habits.note(&mut session, set(&["mail", "code", "term"]), &loose, day);
+            for _ in 0..TOGETHER_LOOKS + 1 {
+                habits.note(&mut session, set(&["mail", "code", "term"]), &loose, day);
+            }
+            habits.note(
+                &mut session,
+                set(&["mail", "code", "term", "figma"]),
+                &loose,
+                day,
+            );
+            let ready = day == 103;
+            let names: Vec<String> = loose.iter().cloned().collect();
+            assert_eq!(habits.group(&names).len(), if ready { 2 } else { 0 });
+        }
+        assert!(habits.together.keys().all(|key| key == "code\nterm"));
+        // Old days are forgotten.
+        habits.note(&mut Session::default(), set(&[]), &loose, 200);
+        assert!(habits.together.is_empty());
+    }
+
+    #[test]
+    fn unused_is_only_said_after_knowing_the_person() {
+        let mut habits = Habits::default();
+        habits.note(&mut Session::default(), set(&["code"]), &set(&[]), 100);
+        assert_eq!(habits.unused("old", 0, 110), None);
+        assert_eq!(habits.unused("old", 0, 125), Some(25));
+        assert_eq!(habits.unused("code", 0, 125), None);
+        assert_eq!(habits.unused("code", 0, 140), Some(40));
+        assert_eq!(
+            habits.unused("code", 130, 140),
+            None,
+            "Windows saw it start"
+        );
+    }
+}
