@@ -22,14 +22,14 @@ test('one style selector preserves layout/theme and shows the selected style', a
   const cfg = makeConfig({ theme: 'light', iconSize: 60, spacing: 3, cornerRadius: 4, nativeMaterial: false, pinned: pins });
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg, viewport: { width: 520, height: 700 } });
   await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
-  assert.equal(await page.locator('.finish-card').count(), 3);
+  assert.equal(await page.getByRole('radiogroup', { name: 'Style', exact: true }).getByRole('radio').count(), 3);
   assert.equal(await page.locator('h1').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
   await page.getByRole('radio', { name: /^Solid/ }).click();
-  await page.waitForFunction(() => document.querySelector('.finish-solid')?.getAttribute('aria-checked') === 'true');
+  await page.locator('[role=radio][aria-checked=true]', { hasText: /^Solid$/ }).waitFor();
   await page.waitForTimeout(200);
   const saved = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));
   for (const key of ['theme', 'iconSize', 'spacing', 'cornerRadius', 'nativeMaterial', 'pinned']) assert.deepEqual(saved[key], cfg[key]);
-  assert.equal(await page.locator('.finish-card[aria-checked="true"]').count(), 1);
+  assert.equal(await page.getByRole('radiogroup', { name: 'Style', exact: true }).locator('[aria-checked=true]').count(), 1);
   assert.equal(await page.locator('.live-preview-bar').evaluate((el) => getComputedStyle(el).borderRadius), '12px');
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
   const slider = page.getByText('Opacity', { exact: true }).locator('..').locator('..').locator('input[type="range"]');

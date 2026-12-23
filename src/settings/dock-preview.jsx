@@ -116,8 +116,9 @@ function usePaintedLook(cfg) {
   useEffect(() => onLookChange(() => setVersion((v) => v + 1)), []);
   return paintedLook(cfg);
 }
-/** `actual`: drawn at real size, scrolling sideways when it does not fit. */
-export function DockPreview({ cfg: saved, large = false, stage = false, actual = false, onSelect, onDragPin, onDropPin, onDragOver }) {
+/** `actual`: drawn at real size, scrolling sideways when it does not fit.
+ *  `desk`: the desktop to put it on, as a CSS background. */
+export function DockPreview({ cfg: saved, large = false, stage = false, actual = false, desk, onSelect, onDragPin, onDropPin, onDragOver }) {
   const cfg = usePaintedLook(saved);
   const gap = cfg.spacing ?? 6;
   const vertical = cfg.edge === "left" || cfg.edge === "right";
@@ -127,7 +128,7 @@ export function DockPreview({ cfg: saved, large = false, stage = false, actual =
   const items = cfg.pinned || [];
   const { frame, bar, fit } = useFitScale(vertical ? 300 : 140, actual && !vertical);
   // `stage` sets the dock on a small desktop scene, on its own edge.
-  return <div className={"live-preview-scene" + (large ? " large" : "") + (stage ? ` stage at-${cfg.edge || "bottom"}` : "")}>
+  return <div className={"live-preview-scene" + (large ? " large" : "") + (stage ? ` stage at-${cfg.edge || "bottom"}` : "")} style={desk ? { background: `${desk} center / cover` } : undefined}>
     <div ref={frame} className={"live-preview-fit" + (actual && !vertical ? " actual" : "")} style={{ height: (!actual && fit.height) || undefined }}>
     <div ref={bar} className={"live-preview-bar" + (vertical ? " vertical" : "")} data-surface={surface} data-ink={surfaceForeground(cfg) ? (surfaceForeground(cfg) === "#1b1b1b" ? "dark" : "light") : undefined} style={{ "--gap": `${gap}px`, "--ink": surfaceForeground(cfg) || undefined, color: surfaceForeground(cfg) || undefined, gap, borderRadius: dockRadius(cfg),
       transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined,

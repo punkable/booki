@@ -620,6 +620,8 @@ export const dock = {
   openSettings: () => invoke("open_settings"),
   quit: () => invoke("quit"),
   listWindows: () => invoke("list_windows"),
+  /** The desktop of the dock's monitor, as a CSS background; null when unknown. */
+  desktopPicture: () => invoke("desktop_picture"),
   /** { adapter, connected, ssid, signal } from `netsh wlan`. */
   /** Nearby networks, strongest first: [{ ssid, signal }]. */
   wifiNetworks: () => invoke("wifi_networks"),

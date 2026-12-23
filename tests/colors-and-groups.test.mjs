@@ -137,22 +137,74 @@ const { srv, port } = await serveDist();
 const browser = await launchBrowser();
 test.after(async () => { await browser.close(); srv.close(); });
 
-test("choosing 'Like Windows' hides the palette and paints the Windows accent", async () => {
-  const platform = `{ const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (c, a) => c === "platform_capabilities"
-    ? Promise.resolve({ build: 22631, systemBackdrop: true, highContrast: false, animations: true, transparency: true, accent: "#0078d4", accentOnTaskbar: false, systemLight: true })
+test("themes come from the wallpaper and from Booki, are tried by resting on one, and can be your own", async () => {
+  const platform = `{ window.EyeDropper = class { open() { return Promise.resolve({ sRGBHex: "#30A46C" }); } };
+    const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (c, a) => c === "platform_capabilities"
+    ? Promise.resolve({ build: 22631, systemBackdrop: true, highContrast: false, animations: true, transparency: true, accent: "#0078d4", accentOnTaskbar: false, systemLight: true,
+        wallpaper: { accent: "#de8e69", colours: ["#55b0df", "#de8e69"], top: { dark: 0, light: 255 }, bottom: { dark: 0, light: 255 }, left: { dark: 0, light: 255 }, right: { dark: 0, light: 255 } } })
     : old(c, a); }`;
-  const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ accent: "#a47864" }), viewport: { width: 1200, height: 900 }, initScript: platform });
+  const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ accent: "#dfaa75", surfaceColor: "auto", surfaceStyle: "glass", theme: "dark", iconSize: 52 }), viewport: { width: 1200, height: 900 }, initScript: platform });
+  const saved = (keys) => page.evaluate(async (names) => { const cfg = await window.__TAURI__.core.invoke("get_config"); return names.map((name) => cfg[name]); }, keys);
   await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
-  const palette = page.getByRole("group", { name: "Accent color" });
-  await palette.waitFor();
-  assert.equal(await page.getByText("Mocha Mousse · PANTONE 17-1230").count(), 1, "the picked colour is named");
-  // The source is a drop-down, as in Windows Settings > Colors.
-  await page.getByRole("combobox", { name: "Accent color", exact: true }).selectOption("windows");
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).colorSource === "windows");
-  assert.equal(await palette.count(), 0);
+  const theme = (name) => page.getByRole("radiogroup", { name: "Themes", exact: true }).getByRole("radio", { name, exact: true });
+  const hue = page.getByRole("slider", { name: "Hue", exact: true });
+  const bar = () => page.locator(".look-preview .live-preview-bar").evaluate((el) => el.style.background);
+  await theme("Blue").waitFor();
+  assert.equal(await page.locator(".theme-tile").count(), 12);
+  assert.equal(await theme("Orange").count(), 0, "the wallpaper's main colour is already the one that follows it");
+  assert.equal(await theme("Booki").getAttribute("aria-checked"), "true");
+  assert.equal(await hue.count(), 0, "nothing to mix until someone asks for theirs");
+  // Resting on one only tries it.
+  const before = await bar();
+  await theme("Blue").hover();
+  await page.getByText("Trying: Blue", { exact: true }).waitFor();
+  assert.notEqual(await bar(), before);
+  await page.mouse.move(5, 5);
+  await page.getByText("Trying: Blue", { exact: true }).waitFor({ state: "detached" });
+  assert.equal(await bar(), before);
+  assert.deepEqual(await saved(["accent", "surfaceColor"]), ["#dfaa75", "auto"]);
+  await theme("Blue").click();
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#55b0df");
+  assert.deepEqual(await saved(["surfaceColor", "surfaceStyle", "theme", "iconSize"]), ["accent", "glass", "dark", 52], "only the colour changes");
+  await page.getByRole("button", { name: "Back to the previous one", exact: true }).click();
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#dfaa75");
+  await theme("Windows").click();
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).surfaceStyle === "taskbar");
   await waitForAsyncCondition(page, () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#0078d4");
+  // Your own, by eye or from the screen; the taskbar material would not show it.
+  await theme("Your own").click();
+  await hue.press("ArrowRight");
+  await waitForAsyncCondition(page, async () => { const cfg = await window.__TAURI__.core.invoke("get_config"); return cfg.surfaceStyle === "glass" && cfg.surfaceColor === "accent"; });
+  await page.getByRole("button", { name: "Pick a colour from the screen", exact: true }).click();
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#30a46c");
+  assert.equal(await page.locator(".color-code").inputValue(), "#30A46C");
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+test("a theme is known again after saving, and a colour has a name", async () => {
+  const { activeTheme, family, surprise, themesFor, wear } = await import("../src/themes.js");
+  for (const wallpaper of [null, { accent: "#db87a8", colours: ["#80a4ea", "#db87a8", "#b493dc"] }]) {
+    const themes = themesFor(wallpaper);
+    assert.equal(themes.length, 11);
+    assert.equal(new Set(themes.map((theme) => theme.id)).size, 11);
+    for (const theme of themes) assert.equal(activeTheme({ surfaceStyle: "glass", ...theme.patch }, themes)?.id, theme.id);
+    assert.equal(activeTheme({ ...surprise(() => 0.4) }, themes), null);
+  }
+  assert.equal(wear({ colorSource: "windows" }, { surfaceStyle: "taskbar" }).surfaceStyle, undefined);
+  assert.equal(wear({ accent: "#ffffff" }, { surfaceStyle: "solid" }).surfaceStyle, undefined);
+  assert.deepEqual(["#e5484d", "#f5a524", "#30a46c", "#0078d4", "#8e4ec6", "#d6409f", "#8a8a8a"].map(family), ["red", "orange", "green", "blue", "purple", "pink", "grey"]);
+});
+
+test("a fill with a touch of the accent stays readable, dark or light, whatever the colour", async () => {
+  const { surfaceForeground } = await import("../src/surface.js");
+  const { contrast, fromOklch, toOklch } = await import("../src/util-color.js");
+  for (const accent of ["#0000ff", "#ffff00", "#ff0055", "#808080", "#30a46c"]) for (const theme of ["dark", "light"]) {
+    const look = resolveLook({ surfaceStyle: "solid", surfaceColor: "accent", colorSource: "custom", accent, theme }, {});
+    assert.equal(look.theme, theme, "the mode is still the user's");
+    assert.ok(contrast(look.glassTint, surfaceForeground(look)) > 11, `${accent} ${theme} ${look.glassTint}`);
+  }
+  for (const hex of ["#dfaa75", "#0078d4", "#ffffff", "#000000", "#bb2649"]) { const { l, c, h } = toOklch(hex); assert.equal(fromOklch(l, c, h), hex); }
 });
 
 test("resting on a group unfolds it, and an app drops between its members", async () => {

@@ -2,6 +2,7 @@
 //! dark and how light it is along each edge of the screen, where the dock's
 //! glass sits. Read once per picture and shared by every window.
 #![cfg_attr(not(windows), allow(dead_code))]
+use crate::colour;
 use serde::Serialize;
 use std::path::Path;
 use std::sync::Mutex;
@@ -19,10 +20,20 @@ pub(crate) struct Tones {
 pub(crate) struct Wallpaper {
     /// `#rrggbb`, or None for a picture without colour.
     pub accent: Option<String>,
+    /// The colours it is made of, for themes that go with it.
+    pub colours: Vec<String>,
     pub top: Tones,
     pub bottom: Tones,
     pub left: Tones,
     pub right: Tones,
+}
+
+/// What a desktop shows.
+pub(crate) enum Desktop {
+    /// The path of a picture.
+    Picture(String),
+    /// One colour all over.
+    Plain([u8; 3]),
 }
 
 /// The size a picture is looked at: small enough to be instant, large enough
@@ -92,6 +103,7 @@ fn describe(pixels: &[[u8; 3]], width: usize) -> Wallpaper {
     };
     Wallpaper {
         accent: accent(pixels),
+        colours: colour::palette(pixels, 4),
         top: part(&|_, y| y < rows),
         bottom: part(&|_, y| y + rows >= height),
         left: part(&|x, _| x < columns),
@@ -99,8 +111,15 @@ fn describe(pixels: &[[u8; 3]], width: usize) -> Wallpaper {
     }
 }
 
-/// One colour all over: a desktop without a picture.
-pub(crate) fn plain(colour: [u8; 3]) -> Wallpaper {
+/// What a desktop looks like.
+pub(crate) fn seen(desktop: &Desktop) -> Option<Wallpaper> {
+    match desktop {
+        Desktop::Picture(path) => read(path),
+        Desktop::Plain(colour) => Some(plain(*colour)),
+    }
+}
+
+fn plain(colour: [u8; 3]) -> Wallpaper {
     describe(&[colour], 1)
 }
 
@@ -109,7 +128,7 @@ static LAST: Mutex<Option<Read>> = Mutex::new(None);
 
 /// What a picture looks like. The same file with the same date is not opened
 /// twice: Windows announces a "settings change" for many other things.
-pub(crate) fn read(path: &str) -> Option<Wallpaper> {
+fn read(path: &str) -> Option<Wallpaper> {
     let modified = Path::new(path).metadata().and_then(|m| m.modified()).ok();
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((known, date, seen)) = last.as_ref() {
@@ -122,6 +141,18 @@ pub(crate) fn read(path: &str) -> Option<Wallpaper> {
     let seen = describe(&pixels, small.width() as usize);
     *last = Some((path.to_string(), modified, seen.clone()));
     Some(seen)
+}
+
+/// A small copy of the picture, for the preview in Settings: enough for its
+/// width on a sharp display, and light enough to hand over at once.
+pub(crate) fn copy(path: &str) -> Option<Vec<u8>> {
+    const SIZE: (u32, u32) = (1360, 560);
+    let picture = image::open(path).ok()?;
+    let copy = picture.resize_to_fill(SIZE.0, SIZE.1, image::imageops::FilterType::Triangle);
+    let mut jpeg = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 82);
+    copy.to_rgb8().write_with_encoder(encoder).ok()?;
+    Some(jpeg)
 }
 
 #[cfg(test)]
@@ -158,6 +189,19 @@ mod tests {
         let mut pixels = vec![[10, 10, 14]; 400];
         pixels[5] = [255, 255, 255];
         assert!(describe(&pixels, 20).top.light < 20);
+    }
+
+    #[test]
+    fn the_copy_for_the_preview_is_small_and_never_stretched() {
+        let file = std::env::temp_dir().join(format!("booki-desk-{}.png", std::process::id()));
+        image::RgbImage::from_pixel(600, 600, image::Rgb([20, 90, 160]))
+            .save(&file)
+            .unwrap();
+        let copied = copy(&file.to_string_lossy()).unwrap();
+        let copied = image::load_from_memory(&copied).unwrap();
+        assert_eq!((copied.width(), copied.height()), (1360, 560));
+        let _ = std::fs::remove_file(&file);
+        assert!(copy(&file.to_string_lossy()).is_none());
     }
 
     #[test]

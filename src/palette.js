@@ -3,8 +3,9 @@
    values are close sRGB matches for the screen, not print references.
    They come first wherever a colour is picked, so a choice always looks at
    home; any other colour stays one click away. */
+export const BOOKI_TAN = "#dfaa75";
 export const ACCENT_PALETTE = [
-  { id: "booki", name: "Booki", hex: "#dfaa75" },
+  { id: "booki", name: "Booki", hex: BOOKI_TAN },
   { id: "mocha-mousse", name: "Mocha Mousse", code: "17-1230", year: 2025, hex: "#a47864" },
   { id: "peach-fuzz", name: "Peach Fuzz", code: "13-1023", year: 2024, hex: "#ffbe98" },
   { id: "living-coral", name: "Living Coral", code: "16-1546", year: 2019, hex: "#ff6f61" },

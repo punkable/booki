@@ -1,17 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { serveDist, launchBrowser, openPage, makeConfig, waitForAsyncCondition } from "./harness.mjs";
-import { DOCK_PRESETS } from "../src/dock/presets.js";
 const { srv, port } = await serveDist();
 const browser = await launchBrowser();
 test.after(async () => { await browser.close(); srv.close(); });
 const widget = (type) => ({ id: type, kind: "widget", widget: type });
-
-test("appearance presets leave content, profiles and monitor choices alone", () => {
-  for (const { patch } of DOCK_PRESETS) {
-    for (const key of ["pinned", "monitor", "monitorName", "profileRules", "lastProfile", "autoHideMode"]) assert.equal(Object.hasOwn(patch, key), false);
-  }
-});
 
 test("the widget panel contains live cards and opens the existing mixer", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [widget("battery"), widget("volume")] }) });

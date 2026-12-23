@@ -238,9 +238,10 @@ pub(super) fn with_com<T>(act: impl FnOnce() -> T) -> T {
     out
 }
 
-/// The picture on the desktop of the monitor at `area` (left, top, right,
-/// bottom), or the plain colour there. Each monitor can have its own.
-pub(crate) fn wallpaper(area: Option<(i32, i32, i32, i32)>) -> Option<crate::wallpaper::Wallpaper> {
+/// What is on the desktop of the monitor at `area` (left, top, right, bottom).
+/// Each monitor can have its own.
+pub(crate) fn desktop(area: Option<(i32, i32, i32, i32)>) -> Option<crate::wallpaper::Desktop> {
+    use crate::wallpaper::Desktop;
     use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
     use windows::Win32::UI::Shell::{DesktopWallpaper, IDesktopWallpaper};
     let text = |raw: windows::core::PWSTR| unsafe {
@@ -265,16 +266,16 @@ pub(crate) fn wallpaper(area: Option<(i32, i32, i32, i32)>) -> Option<crate::wal
             .map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr()));
         let path = desktop.GetWallpaper(monitor).map(text).unwrap_or_default();
         if !path.is_empty() {
-            return crate::wallpaper::read(&path);
+            return Some(Desktop::Picture(path));
         }
         let colour = desktop.GetBackgroundColor().ok()?.0;
-        Some(crate::wallpaper::plain([
+        Some(Desktop::Plain([
             colour as u8,
             (colour >> 8) as u8,
             (colour >> 16) as u8,
         ]))
     });
-    picked.or_else(|| crate::wallpaper::read(&current_wallpaper()?))
+    picked.or_else(|| current_wallpaper().map(Desktop::Picture))
 }
 
 /// The picture Windows says it uses, whatever the monitor.

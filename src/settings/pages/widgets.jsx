@@ -7,7 +7,8 @@ import { WidgetContent, WidgetConnections } from "../widget-content.jsx";
 import { pluginsForWidget } from "../../widget-integrations.js";
 import { findPin, updatePin, removePin } from "../../pins.js";
 import { WidgetPreview } from "../dock-preview.jsx";
-import { AccentPicker, PinHotkey } from "../controls.jsx";
+import { AccentPicker } from "../color-pick.jsx";
+import { PinHotkey } from "../controls.jsx";
 import { BreadcrumbHeader, Icon, PageHeader, Row, SegmentedControl } from "../ui.jsx";
 
 const name = (widget) => widgetDisplayName(widget, t);
@@ -35,7 +36,7 @@ function WidgetFields({ item, cfg, set, onChange }) {
       {active === "appearance" && <>
         <Row label={t("w.variant")}><SegmentedControl value={["glass", "solid", "minimal"].includes(style.variant) ? style.variant : "glass"} onChange={(variant) => patch({ variant })} options={[{ value: "glass", label: t("w.v.glass") }, { value: "solid", label: t("w.v.solid") }, { value: "minimal", label: t("w.v.minimal") }]} /></Row>
         {item.widget !== "system" && <Row label={t("overhaul.widgetSize")} stack><SegmentedControl value={String(style.span || "auto")} onChange={(value) => patch({ span: value === "auto" ? null : Number(value) })} options={[{ value: "auto", label: t("overhaul.automatic") }, ...[1, 2, 3].map((n) => ({ value: String(n), label: t(`w.span${n}`) }))]} /></Row>}
-        <Row label={t("w.color")} stack><AccentPicker sources value={style.color || WIDGET_META[item.widget]?.accent || cfg.accent} onChange={(color) => patch({ color })} /></Row>
+        <Row label={t("w.color")} stack><AccentPicker value={style.color || WIDGET_META[item.widget]?.accent || cfg.accent} onChange={(color) => patch({ color })} /></Row>
       </>}
     </section>
   </div>;

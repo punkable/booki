@@ -37,19 +37,12 @@ test("releasing away from both dock and unpin zone retains the pin", async () =>
   await page.close();
 });
 
-test("Home tips can be turned off and glass changes remain drafts until Apply", async () => {
+test("Home tips can be turned off and the glass changes as its slider moves", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html", { viewport, cfg: makeConfig({ surfaceStyle: "glass", materialStrength: 60 }) });
   await page.getByRole("button", { name: "Turn off tips" }).click({ timeout: 5000 });
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).homeTips === false, undefined, { timeout: 4000 });
   await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
-  const slider = page.getByRole("slider", { name: "Glass opacity" });
-  await slider.press("ArrowRight");
-  const action = name => page.locator(".strength-preview").getByRole("button", { name });
-  await action("Cancel").click({ timeout: 3000 });
-  assert.equal(await slider.inputValue(), "60");
-  await slider.press("ArrowRight");
-  assert.equal((await config(page)).materialStrength, 60);
-  await action("Apply").click({ timeout: 3000 });
+  await page.getByRole("slider", { name: "Glass opacity" }).press("ArrowRight");
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).materialStrength === 61, undefined, { timeout: 4000 });
   assert.deepEqual(errors, []);
   await page.close();

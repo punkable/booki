@@ -24,6 +24,7 @@ mod clipboard;
 mod clipboard_images;
 mod clipboard_storage;
 mod clock;
+mod colour;
 mod config;
 mod config_document;
 mod config_transaction;
@@ -563,6 +564,7 @@ pub fn run() {
             set_material,
             config_recovery_status,
             platform_capabilities,
+            desktop_picture,
             settings_backdrop,
             acknowledge_config_recovery,
             start_fresh_config,

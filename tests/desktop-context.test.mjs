@@ -27,16 +27,14 @@ test("reduced transparency overrides native and alpha-only finishes", () => {
   assert.equal(glassEffect({ surfaceStyle: "taskbar", glassEffect: "mica" }), "glass");
 });
 
-test("material changes are staged and cancellable", async () => {
+test("the kind of glass waits under More settings and applies at once", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ surfaceStyle: "glass" }) });
   page.setDefaultTimeout(5000);
   await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
-  const row = page.locator(".strength-preview");
-  await row.locator("select").selectOption("mica");
-  await row.getByText("Cancel").click();
-  assert.equal(await row.locator("select").inputValue(), "glass");
-  await row.locator("select").selectOption("acrylic");
-  await row.getByText("Apply").click();
+  const kind = page.getByRole("combobox", { name: "Glass material", exact: true });
+  assert.equal(await kind.isVisible(), false);
+  await page.getByRole("button", { name: /^More settings/ }).click();
+  await kind.selectOption("acrylic");
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).glassEffect === "acrylic");
   assert.deepEqual(errors, []);
   await page.close();

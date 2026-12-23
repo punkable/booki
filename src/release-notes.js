@@ -18,9 +18,21 @@ export function formatReleaseDate(text, lang = curLang()) {
 }
 
 /** From 1.0 on. Before that, docs/releases in the repository. */
-export function previousReleases() { return [release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
+export function previousReleases() { return [release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
 export function currentRelease() {
+  return { version: "1.5.1", date: "2026-12-23", headline: t("release151.headline"), sections: [
+    { icon: "performance", title: t("release151.engineTitle"), notes: [t("release151.engine"), t("release151.open"), t("release151.rest")] },
+    { icon: "palette", title: t("tab.appearance"), notes: [t("release151.look")] },
+    { icon: "bell", title: t("notices.title"), notes: [t("release151.quiet")] },
+    { icon: "sparkles", title: t("learn.title"), notes: [t("release151.learning")] },
+    { icon: "headphones", title: t("release150.batteryTitle"), notes: [t("release151.pods")] },
+    { icon: "settings", title: t("release140.settingsTitle"), notes: [t("release151.settings"), t("release151.updates")] },
+    { icon: "agent-working", title: t("assist.title"), notes: [t("release151.assistant"), t("release151.usage")] },
+    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release151.fixes")] },
+  ] };
+}
+function release150() {
   return { version: "1.5.0", date: "2026-12-23", headline: t("release150.headline"), sections: [
     { icon: "plugins", title: t("plugins.title"), notes: [t("release150.blip"), t("release150.hex"), t("release150.sensors"), t("release150.page")] },
     { icon: "grid", title: t("release150.dockTitle"), notes: [t("release150.menus"), t("release150.groups"), t("release150.notices"), t("release150.steady")] },

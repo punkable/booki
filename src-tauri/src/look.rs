@@ -1,6 +1,7 @@
 //! What the pages need to know to look like the rest of Windows, and the blur
 //! drawn behind them.
 use super::*;
+use base64::Engine;
 
 /// Everything the colours depend on outside Booki: Windows' own settings and the
 /// desktop picture under the dock.
@@ -9,10 +10,17 @@ fn surroundings(app: &AppHandle) -> serde_json::Value {
     let mut seen = serde_json::to_value(win::platform::capabilities()).unwrap_or_default();
     #[cfg(not(windows))]
     let mut seen = serde_json::json!({ "build":0,"systemBackdrop":false,"highContrast":false,"animations":true,"transparency":true,"accent":null,"accentOnTaskbar":false,"systemLight":false,"appsLight":false,"textScale":100 });
+    let look = desktop(app).and_then(|desktop| wallpaper::seen(&desktop));
+    seen["wallpaper"] = serde_json::to_value(look).unwrap_or_default();
+    seen
+}
+
+/// What is on the desktop of the dock's monitor.
+fn desktop(app: &AppHandle) -> Option<wallpaper::Desktop> {
     let monitor = app
         .get_webview_window("dock")
         .and_then(|window| pick_monitor(&window));
-    let area = monitor.map(|m| {
+    win::desktop(monitor.map(|m| {
         let (at, size) = (m.position(), m.size());
         (
             at.x,
@@ -20,9 +28,26 @@ fn surroundings(app: &AppHandle) -> serde_json::Value {
             at.x + size.width as i32,
             at.y + size.height as i32,
         )
-    });
-    seen["wallpaper"] = serde_json::to_value(win::wallpaper(area)).unwrap_or_default();
-    seen
+    }))
+}
+
+/// The desktop behind the preview in Settings: a small copy of the picture, or
+/// its plain colour. It is only shown there; it never leaves the PC.
+#[tauri::command]
+pub(crate) async fn desktop_picture(app: AppHandle) -> Option<String> {
+    util::blocking(move || match desktop(&app)? {
+        wallpaper::Desktop::Picture(path) => {
+            let copy = wallpaper::copy(&path)?;
+            let copy = base64::engine::general_purpose::STANDARD.encode(copy);
+            Some(format!("url(data:image/jpeg;base64,{copy})"))
+        }
+        wallpaper::Desktop::Plain([r, g, b]) => Some(format!(
+            "linear-gradient(rgb({r} {g} {b}), rgb({r} {g} {b}))"
+        )),
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[cfg(windows)]

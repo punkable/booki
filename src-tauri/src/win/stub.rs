@@ -107,7 +107,7 @@ pub fn empty_trash() -> Result<(), String> {
     Err("recycle bin is only available on Windows".into())
 }
 
-pub fn wallpaper(_area: Option<(i32, i32, i32, i32)>) -> Option<crate::wallpaper::Wallpaper> {
+pub fn desktop(_area: Option<(i32, i32, i32, i32)>) -> Option<crate::wallpaper::Desktop> {
     None
 }
 

@@ -18,6 +18,8 @@ const out = resolve(here, '../../docs/presentation');
 const fontPath = resolve(here, 'fonts/Inter.ttf');
 const CLOCK = '2026-10-21T09:41:00Z';
 const NOW = Date.parse(CLOCK) / 1000;
+/** Measured, not estimated: see the file. */
+const WEIGHT = JSON.parse(readFileSync(resolve(here, 'weight.json'), 'utf8'));
 const brand = (name) => `data:image/svg+xml;base64,${readFileSync(resolve(here, `../../assets/brand/svg/${name}.svg`)).toString('base64')}`;
 const widget = (name, style) => ({ id: `w-${name}`, kind: 'widget', widget: name, ...(style ? { style } : {}) });
 const work = { id: 'grp-work', kind: 'group', name: 'Work', style: { color: '#6b69d6', glyph: 'zap' }, children: ['code', 'github', 'figma', 'notion', 'obsidian', 'claude', 'discord', 'telegram'].map((key) => app(key)) };
@@ -103,8 +105,25 @@ try {
         <img src="${brand(light ? 'logo' : 'logowhite')}" style="height:104px">
         <div style="font-size:30px;font-weight:500;letter-spacing:-.02em;opacity:.78">A calm dock for Windows that learns how you work</div>
         <img src="${shots[`dock-${theme}`].src}" style="width:1240px;margin-top:20px">
+        <div style="display:flex;gap:14px;align-items:center;font-size:20px;font-weight:600;letter-spacing:-.01em;opacity:.72">${['Rust engine', `${WEIGHT.installerMB} MB to install`, 'Free and open source'].map((fact) => `<span>${fact}</span>`).join('<i style="width:5px;height:5px;border-radius:5px;background:#dfaa75"></i>')}</div>
       </div>`);
   }
+
+  // The engine: what runs in Rust all day, and what it weighs.
+  const does = ['Open windows', 'Music', 'Volume', 'Batteries', 'Do not disturb', 'Profiles', 'Reminders', 'Clipboard', 'File search', 'App updates', 'AI usage', 'What it learns'];
+  const fact = (value, unit, text) => `<div style="flex:1;padding:30px 32px;border-radius:28px;background:#ffffff0d;border:1px solid #ffffff17">
+      <div style="font-size:68px;font-weight:760;letter-spacing:-.045em;line-height:1">${value}<span style="font-size:30px;font-weight:650;letter-spacing:-.02em;margin-left:8px;opacity:.75">${unit}</span></div>
+      <div style="margin-top:14px;font-size:20px;line-height:1.4;opacity:.66">${text}</div></div>`;
+  await render('engine-en.jpg', 1920, 1000, `<div style="position:absolute;inset:0;background:radial-gradient(900px 700px at 0% 0%, rgba(150,84,46,.7), transparent 70%), radial-gradient(1000px 760px at 100% 0%, rgba(20,92,96,.7), transparent 70%), #0f0e12"></div>
+    <div style="position:absolute;inset:0;padding:84px 100px;color:#f7f4ef;display:flex;flex-direction:column">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:60px">
+        <div><div style="font-size:92px;line-height:.98;font-weight:770;letter-spacing:-.045em">A Rust engine.<br><span style="color:#dfaa75">Light by design.</span></div></div>
+        <div style="width:760px;display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;padding-top:12px">${does.map((what) => `<span style="padding:11px 20px;border-radius:40px;background:#ffffff12;border:1px solid #ffffff1f;font-size:20px;font-weight:560">${what}</span>`).join('')}</div>
+      </div>
+      <p style="margin:34px 0 0;width:1180px;font-size:27px;line-height:1.45;opacity:.76">Rust does the watching and wakes up only when Windows says something changed. The interface paints it, and rests while the dock is hidden.</p>
+      <img src="${shots['dock-dark'].src}" style="width:1180px;margin:44px auto 40px">
+      <div style="display:flex;gap:22px;margin-top:auto">${fact(WEIGHT.installerMB, 'MB', 'The whole installer. Nothing else to add.')}${fact(WEIGHT.engineMB, 'MB', 'Memory of the Rust engine, with everything it follows.')}${fact(WEIGHT.idleCpu, '%', 'Processor used with the dock tucked away.')}</div>
+    </div>`);
 
   const card = (x, y, w, h, title, text, shot, place, dark = false) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:32px;overflow:hidden;background:${dark ? 'radial-gradient(520px 420px at 100% 0%, rgba(24,92,96,.6), transparent 70%), radial-gradient(460px 380px at 0% 100%, rgba(140,78,44,.5), transparent 70%), #151418' : '#ffffffb8'};border:1px solid ${dark ? '#ffffff14' : '#fff'};color:${dark ? '#f7f4ef' : '#1c1a1e'}">
       <div style="position:absolute;left:34px;top:30px;right:34px;z-index:2"><div style="font-size:33px;font-weight:750;letter-spacing:-.035em">${title}</div><div style="margin-top:8px;max-width:430px;font-size:19px;line-height:1.4;opacity:.66">${text}</div></div>
@@ -118,6 +137,6 @@ try {
     ${card(664, 782, 592, 728, 'Live widgets', 'The battery of every device, music, weather, focus, notes, clipboard and more.', shots.devices, 'left:50%;translate:-50%;top:180px;width:540px')}
     ${card(1278, 782, 592, 728, 'Yours', 'Taskbar, glass or solid, any accent, any edge of any screen.', shots.bar, 'left:34px;top:180px;width:524px;border-radius:14px')}
     <img src="${shots.styles.src}" style="position:absolute;left:1312px;top:1124px;width:524px"><img src="${shots.accents.src}" style="position:absolute;left:1312px;top:1356px;width:524px">`);
-  console.log('Rendered banner and features');
+  console.log('Rendered banner, engine and features');
 } finally { await browser.close(); srv.close(); }
 if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1; }

@@ -92,8 +92,8 @@ try {
   const mark = `data:image/svg+xml;base64,${readFileSync(resolve(here, '../../assets/brand/svg/isotype.svg')).toString('base64')}`;
   const shot = (name) => `data:image/jpeg;base64,${readFileSync(resolve(out, name)).toString('base64')}`;
   const COPY = {
-    en: { kicker: 'FREE · OPEN SOURCE · WINDOWS 11', title: ['Your dock,', 'finally alive.'], body: 'Apps, groups and live widgets in one calm bar. Music, windows and your day at a glance, right where your apps are.', chips: ['Live widgets', 'App cards', 'Dynamic notch', 'No account'], cta: 'Download free on GitHub' },
-    es: { kicker: 'GRATIS · CÓDIGO ABIERTO · WINDOWS 11', title: ['Tu dock,', 'por fin vivo.'], body: 'Apps, grupos y widgets en vivo en una barra tranquila. Tu música, tus ventanas y tu día de un vistazo, justo donde están tus apps.', chips: ['Widgets en vivo', 'Apps como tarjetas', 'Notch dinámico', 'Sin cuenta'], cta: 'Descárgalo gratis en GitHub' },
+    en: { kicker: 'RUST ENGINE · FREE · WINDOWS 10 AND 11', title: ['Your dock,', 'finally alive.'], body: 'Apps, groups and live widgets in one calm bar. A Rust engine does the watching, so it stays light while you work.', chips: ['Rust engine', 'Under 4 MB', 'Live widgets', 'No account'], cta: 'Download free on GitHub' },
+    es: { kicker: 'MOTOR EN RUST · GRATIS · WINDOWS 10 Y 11', title: ['Tu dock,', 'por fin vivo.'], body: 'Apps, grupos y widgets en vivo en una barra tranquila. Un motor en Rust lo vigila todo, para que pese poco mientras trabajas.', chips: ['Motor en Rust', 'Menos de 4 MB', 'Widgets en vivo', 'Sin cuenta'], cta: 'Descárgalo gratis en GitHub' },
   };
   const laptop = (img, width) => `<div style="width:${width}px">
       <div style="padding:${width * 0.018}px;border-radius:${width * 0.03}px ${width * 0.03}px 6px 6px;background:linear-gradient(#2b2b30,#141417);box-shadow:0 50px 100px rgba(60,40,20,.35),inset 0 0 0 2px #3a3a40">

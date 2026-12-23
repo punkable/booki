@@ -8,16 +8,6 @@ test.after(async () => { await browser.close(); srv.close(); });
 const group = { id: 'g', kind: 'group', name: 'Work', children: [{ id: 'a', kind: 'app', name: 'Editor', path: 'C:/editor.exe' }] };
 const signal = (page, name, payload) => page.evaluate(([name, payload]) => { for (const cb of window.__listeners[name] || []) cb({ payload }); }, [name, payload]);
 
-test('style presets are shortcuts beside the style and never change the notch', async () => {
-  const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ notchMode: 'attached', notchTrigger: 'click' }) });
-  await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
-  await page.getByRole('button', { name: 'Apply Compact', exact: true }).click();
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke('get_config')).spacing === 4);
-  const cfg = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));
-  assert.equal(cfg.notchMode, 'attached'); assert.equal(cfg.notchTrigger, 'click');
-  assert.deepEqual(errors, []); await page.close();
-});
-
 test('a conflict does not block unrelated edits and disappears when the remote value is resolved', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { initScript: `
     const old=window.__TAURI__.core.invoke; window.once=false;

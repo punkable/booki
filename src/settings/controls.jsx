@@ -4,11 +4,7 @@ import React, { useEffect, useState } from "react";
 import { dock as dockApi } from "../api.js";
 import { t, curLang } from "../i18n.js";
 import { formatHotkey, keyLabel, hotkeyFromEvent } from "./hotkey-labels.js";
-import { SURFACE_TINT_PRESETS } from "../surface.js";
-import { ACCENT_PALETTE, paletteEntry } from "../palette.js";
-import { observePlatformPreferences, platformSnapshot } from "../platform-preferences.js";
-import { COLOR_SOURCES, colorSource } from "../system-look.js";
-import { Icon, Row, Select } from "./ui.jsx";
+import { Row } from "./ui.jsx";
 
 export const LANG_OPTIONS = [
   { value: "system", key: "lang.system" },
@@ -18,130 +14,6 @@ export const LANG_OPTIONS = [
   { value: "fr", label: "Français" },
   { value: "de", label: "Deutsch" },
 ];
-
-/** A row of colour swatches plus a custom colour well. */
-function Swatches({ value, presets, onChange, label, caption, lead, children }) {
-  const current = (value || "").toLowerCase();
-  const isPreset = presets.some(([, hex]) => hex.toLowerCase() === current);
-  return <div className="swatches-block">
-    <div className="swatches" role="group" aria-label={label}>
-      {lead}
-      {presets.map(([name, hex]) => <button key={hex} type="button" className="swatch" style={{ "--sw": hex }}
-        aria-label={name} title={name} aria-pressed={current === hex.toLowerCase()} onClick={() => onChange(hex)} />)}
-      <label className="swatch swatch-custom" title={t("ap.otherColor")} data-active={!!current && !isPreset || undefined}
-        style={{ "--sw": current && !isPreset ? current : "transparent" }}>
-        <input type="color" aria-label={t("ap.otherColor")} value={/^#[0-9a-f]{6}$/.test(current) ? current : "#808080"} onChange={(e) => onChange(e.target.value)} />
-        <Icon name="plus" />
-      </label>
-      {children}
-    </div>
-    <div className="swatch-foot">
-      <HexField value={current} onChange={onChange} />
-      {caption && <p className="swatch-caption">{caption}</p>}
-    </div>
-  </div>;
-}
-
-/** Type or paste an exact colour. Applies once it is a valid #rrggbb. */
-function HexField({ value, onChange }) {
-  const valid = (v) => /^#?[0-9a-f]{6}$/i.test(v);
-  const [text, setText] = useState(valid(value) ? value.toUpperCase() : "");
-  useEffect(() => { if (valid(value)) setText(value.toUpperCase()); }, [value]);
-  const commit = (v) => { const hex = `#${v.replace(/^#/, "").toLowerCase()}`; if (valid(v) && hex !== value) onChange(hex); };
-  return <label className="hex-field" data-invalid={text && !valid(text) || undefined}>
-    <span className="hex-chip" style={{ "--sw": valid(text) ? `#${text.replace(/^#/, "")}` : "transparent" }} aria-hidden="true" />
-    <input type="text" spellCheck={false} maxLength={7} aria-label={t("ap.hex")} placeholder="#RRGGBB" value={text}
-      onChange={(e) => { setText(e.target.value); commit(e.target.value); }}
-      onBlur={() => { if (!valid(text) && valid(value)) setText(value.toUpperCase()); }} />
-  </label>;
-}
-
-/** Name of the picked colour: its palette name and Pantone reference, or
- * "Custom colour" with its hex. */
-function paletteCaption(value) {
-  const entry = paletteEntry(value);
-  if (entry?.code) return `${entry.name} · PANTONE ${entry.code} · ${t("palette.year").replace("{year}", entry.year)}`;
-  if (entry) return t("palette.brand");
-  // A custom colour is already spelled out in the hex field beside it.
-  return "";
-}
-
-/** What Windows reports about colour, kept up to date. */
-function useSurroundings() {
-  const [seen, setSeen] = useState(platformSnapshot);
-  useEffect(() => observePlatformPreferences((value) => setSeen(value)), []);
-  return seen;
-}
-
-/** The suggested palette first; a custom colour stays available. `sources`
- * adds one-off "copy the Windows accent / wallpaper colour" buttons. */
-export function AccentPicker({ value, onChange, sources = false }) {
-  const seen = useSurroundings();
-  const copy = (hex, label) => hex && <button type="button" className="chip" onClick={() => onChange(hex)}>{label}</button>;
-  return <Swatches value={value} label={t("ap.accent")} presets={ACCENT_PALETTE.map(({ name, hex }) => [name, hex])} onChange={onChange} caption={paletteCaption(value)}>
-    {sources && <>
-      {copy(seen?.accent, t("ap.systemShort"))}
-      {copy(seen?.wallpaper?.accent, <><Icon name="image" />{t("ap.wallpaperShort")}</>)}
-    </>}
-  </Swatches>;
-}
-
-/** One colour setting laid out like Windows 11 Settings > Personalization >
- *  Colors: a preview of the colour in use and what it is, a drop-down for
- *  where it comes from, and, when chosen by hand, a grid of swatches that
- *  unfolds below. */
-function ColorSetting({ label, preview, name, mode, modes, onMode, children }) {
-  return <div className="color-setting" data-open={!!children || undefined}>
-    <div className="color-setting-head">
-      <span className="color-setting-preview" style={{ "--sw": preview }} aria-hidden="true" />
-      <span className="color-setting-name">{name}</span>
-      <Select label={label} value={mode} onChange={onMode} options={modes} />
-    </div>
-    {children && <div className="color-setting-body">{children}</div>}
-  </div>;
-}
-
-/** Where the accent comes from: Windows, the wallpaper, or Booki's palette
- *  (which keeps a custom colour well for exact brand colours). */
-export function ColorSourcePicker({ cfg, set, children }) {
-  const source = colorSource(cfg);
-  const seen = useSurroundings();
-  const windows = seen?.accent, wall = seen?.wallpaper?.accent;
-  const custom = /^#[0-9a-f]{6}$/i.test(cfg?.accent || "") ? cfg.accent : "#dfaa75";
-  const swatch = { windows: windows || "var(--accent)", wallpaper: wall || "#8a8a8a", custom };
-  const name = source === "custom" ? (paletteEntry(custom)?.name || custom.toUpperCase()) : t(`look.${source}Now`);
-  return <ColorSetting label={t("look.source")} preview={swatch[source]} name={name} mode={source}
-    modes={COLOR_SOURCES.map((value) => ({ value, label: t(`look.${value}`) }))} onMode={(value) => set({ colorSource: value })}>
-    {source === "custom" ? children : null}
-  </ColorSetting>;
-}
-
-/** The dock's fill: automatic, from the wallpaper, or one of Booki's own
- *  fills. No free colour here: each fill holds up as glass and as solid. */
-export function SurfaceColorPicker({ value, onChange }) {
-  const current = String(value || "auto").toLowerCase();
-  const picked = /^#[0-9a-f]{6}$/.test(current) ? current : "";
-  const mode = picked ? "custom" : current === "wallpaper" ? "wallpaper" : "auto";
-  const wall = useSurroundings()?.wallpaper?.accent;
-  const fallback = SURFACE_TINT_PRESETS[1][1];
-  const preset = SURFACE_TINT_PRESETS.find(([, hex]) => hex === picked);
-  const preview = { auto: "var(--surface-tint, #2c2c2c)", wallpaper: wall || "#8a8a8a", custom: picked || fallback }[mode];
-  const name = mode === "custom" ? (preset ? t(`tint.${preset[0]}`) : picked.toUpperCase()) : t(mode === "wallpaper" ? "surface.wallpaperNow" : "surface.autoNow");
-  // Split by how light the fill is, not by position in the list.
-  const light = ([, hex]) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) > 384;
-  const group = (title, list) => <div className="color-group">
-    <span className="color-group-title">{title}</span>
-    <div className="swatches" role="radiogroup" aria-label={title}>
-      {list.map(([id, hex]) => <button key={hex} type="button" role="radio" className="swatch" style={{ "--sw": hex }}
-        aria-label={t(`tint.${id}`)} title={t(`tint.${id}`)} aria-checked={picked === hex} aria-pressed={picked === hex} onClick={() => onChange(hex)} />)}
-    </div>
-  </div>;
-  return <ColorSetting label={t("surface.color")} preview={preview} name={name} mode={mode}
-    modes={[{ value: "auto", label: t("surface.auto") }, { value: "wallpaper", label: t("surface.wallpaper") }, { value: "custom", label: t("look.custom") }]}
-    onMode={(next) => onChange(next === "custom" ? picked || fallback : next)}>
-    {mode === "custom" ? <>{group(t("surface.darkFills"), SURFACE_TINT_PRESETS.filter((p) => !light(p)))}{group(t("surface.lightFills"), SURFACE_TINT_PRESETS.filter(light))}</> : null}
-  </ColorSetting>;
-}
 
 /** Edge and alignment, with a tiny screen showing where the bar goes. */
 const EDGES = ["top", "bottom", "left", "right"];

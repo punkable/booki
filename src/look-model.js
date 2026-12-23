@@ -5,18 +5,16 @@
    - the style (`surfaceStyle`): "taskbar" looks like the Windows taskbar,
      "glass" is a light frost the wallpaper shows through, "solid" is
      opaque;
-   - the fill (`surfaceColor`): "auto" (the style's own neutral), "wallpaper",
-     "accent" or a colour picked by hand. The taskbar style ignores it and
+   - the fill (`surfaceColor`): "auto" (the style's own neutral), a touch of
+     the "accent" or of the "wallpaper", or a colour picked by hand. The taskbar style ignores it and
      takes the taskbar's colour, as Windows paints it;
    - the accent (`colorSource`): Windows' accent, the wallpaper's colour or
      one picked by hand. It colours indicators and selection, never the fill. */
-import { luminance, mixHex } from "./util-color.js";
+import { fromOklch, luminance, mixHex, toOklch } from "./util-color.js";
 import { resolveSurfaceStyle } from "./surface.js";
 
 export const COLOR_SOURCES = ["windows", "wallpaper", "custom"];
-// "accent" is no longer offered: a dock filled with the accent read as loud.
-// A saved "accent" falls back to auto.
-export const SURFACE_COLORS = ["auto", "wallpaper"];
+export const SURFACE_COLORS = ["auto", "accent", "wallpaper"];
 const HEX = /^#[0-9a-f]{6}$/i;
 // The Windows 11 taskbar's own fills in dark and light mode.
 const TASKBAR_DARK = "#202020";
@@ -24,6 +22,14 @@ const TASKBAR_LIGHT = "#eeeeee";
 // Windows 11 acrylic tints, one per theme: the light flyout fill and the
 // dark one. Over the native blur they read as the system's own material.
 const GLASS_AUTO = { dark: "#2c2c2c", light: "#fcfcfc" };
+
+/** The style's neutral with a touch of a colour: a dock filled with the colour
+ *  itself read as loud, and its text did not always hold. */
+function tinted(hex, dark) {
+  const { c, h } = toOklch(hex);
+  const vivid = Math.min(1, c / 0.12);
+  return dark ? fromOklch(0.235, 0.05 * vivid, h) : fromOklch(0.955, 0.03 * vivid, h);
+}
 
 export function colorSource(cfg) {
   return COLOR_SOURCES.includes(cfg?.colorSource) ? cfg.colorSource : "custom";
@@ -98,6 +104,7 @@ export function resolveLook(cfg, { platform = null, systemDark = false, overWind
   else {
     const fill = surfaceColor(cfg);
     if (HEX.test(fill)) glassTint = fill;
+    else if (fill === "accent" && HEX.test(accent || "")) glassTint = tinted(accent, dark);
     else if (fill === "wallpaper" && wall) glassTint = dark ? mixHex(wall, "#202020", 0.72) : mixHex(wall, "#ffffff", 0.72);
     else if (style === "glass") glassTint = GLASS_AUTO[tone];
   }

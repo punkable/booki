@@ -1,12 +1,13 @@
 # Booki visual identity and design system
 
-This is the reference for how Booki looks, moves and speaks, as shipped in **0.84**. The graphic line is settled: new work extends it, it does not redesign it. When this page and the code disagree, the code in `src/styles/` wins and this page should be corrected.
+This is the reference for how Booki looks, moves and speaks, as shipped in **1.5.1**. The graphic line is settled: new work extends it, it does not redesign it. When this page and the code disagree, the code in `src/styles/` wins and this page should be corrected.
 
 ## 1. Character
 
 Booki is a calm, warm Windows dock. It should feel like part of Windows 11, with one personality detail: the capybara and its tan.
 
 - **Calm.** Quiet surfaces, one accent, few borders, no decoration that does not help.
+- **Light.** The engine is Rust: it follows the PC by itself, wakes up when Windows says something changed and leaves the rest of the time to you. Say "a Rust engine", never "made entirely in Rust" while the interface is still drawn by WebView2, and only quote sizes and memory that were measured.
 - **Native.** Segoe UI Variable, Windows 11 acrylic (Taskbar, Glass) or Solid, Windows accent and taskbar colours when the user asks for them.
 - **Warm.** Tan accent, warm neutrals in Settings, rounded shapes, a capybara mascot.
 - **One object.** The dock, the notch and their flyouts share one material and one motion language. They read as the same thing in different shapes.
@@ -44,26 +45,31 @@ Rules live in `src/look-model.js` (pure, unit-tested) and are applied by `painte
 | Choice | Config | Values | What it colours |
 |---|---|---|---|
 | Style | `surfaceStyle` | `taskbar`, `glass`, `solid` | The material (see Materials) |
-| Fill | `surfaceColor` | `auto`, `wallpaper`, `#rrggbb` | The dock, notch and flyout background. Ignored by `taskbar` |
+| Fill | `surfaceColor` | `auto`, `accent`, `wallpaper`, `#rrggbb` | The dock, notch and flyout background. Ignored by `taskbar` |
 | Accent | `colorSource` | `custom`, `windows`, `wallpaper` | Indicators, selection, focus. Never the fill |
 
 - `taskbar` takes the Windows 11 taskbar's fill: `#202020` dark, `#eeeeee` light, or a deep accent shade (accent mixed 45% toward black) when Windows shows the accent on the taskbar (dark mode only). With the theme on System it follows the Windows mode, not the app mode.
+- Fill `accent` is that neutral with a touch of the accent, dark or light with the theme: the same hue, very little of it (`tinted()` in `src/look-model.js`). Never the accent itself.
 - Fill `auto` is the style's neutral: `#2c2c2c` / `#fcfcfc` for Glass, the theme surface for Solid. `wallpaper` mixes the wallpaper colour 72% toward `#202020` (dark) or toward white (light).
 - What Windows reports and what the desktop picture looks like (its accent, and how dark and light it is along each edge) is read once in Rust (`look.rs`, `wallpaper.rs`) and announced to every window only when it changes.
 - Light and dark are written side by side in `src/styles/tokens.css` with `light-dark()`; a contrast theme has one set of rules, under `[data-high-contrast]`.
 - Config rev 11 migrated the old single source: "Like Windows" became the Taskbar style, "Wallpaper" became the wallpaper fill, a picked glass colour became the fill, and Mica became Solid with the wallpaper fill.
 
-### Suggested accents
+### Themes
 
-`src/palette.js` `ACCENT_PALETTE`, shown first wherever an accent is picked. Booki tan leads, followed by Pantone Colors of the Year that sit well beside it (close sRGB matches, not print references):
+Settings › Appearance starts with twelve (`src/themes.js`). The first come from the desktop picture: Rust finds the colours it is made of (`colour.rs`, in Oklab, so all of them come out equally light) and they change with it. Then Booki's own, and one to make by eye. A theme is a colour and how much of it the bar takes; it never changes light or dark, the size or the apps.
+
+### Suggested colours for groups
+
+`src/palette.js` `ACCENT_PALETTE`. Booki tan leads, followed by Pantone Colors of the Year that sit well beside it (close sRGB matches, not print references):
 
 Booki `#dfaa75` · Mocha Mousse `#a47864` · Peach Fuzz `#ffbe98` · Living Coral `#ff6f61` · Tangerine Tango `#dd4124` · Viva Magenta `#bb2649` · Radiant Orchid `#b163a3` · Very Peri `#6667ab` · Classic Blue `#0f4c81` · Emerald `#009473` · Greenery `#88b04b` · Illuminating `#f5df4d`.
 
 Any other colour stays one click away.
 
-### Glass colour presets
+### Picked fills
 
-`src/surface.js` `SURFACE_TINT_PRESETS`: black `#000000`, graphite `#1c1c1c`, slate `#2d2d30`, night `#0b1a2a`, white `#f3f3f3`, mocha `#2b211c`, cloud `#f0eee9`. When a custom fill is dark or light enough to fight the theme, `surfaceForeground()` picks the ink (`#1b1b1b` or `#f2f2f2`) so text stays readable.
+Any `#rrggbb` saved as a fill by an older version is kept. When it is dark or light enough to fight the theme, `surfaceForeground()` picks the ink (`#1b1b1b` or `#f2f2f2`) so text stays readable.
 
 ### Group colours
 
