@@ -234,10 +234,8 @@ body.settings-body::before {
   --acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
   /* Reaches 8 px above and 16 px below: flyouts keep 16 px to the window
      edge (placeBesideBar), so the shadow is never cut. */
-  --shadow-flyout: 0 4px 12px rgba(0, 0, 0, 0.14);
+  --shadow-flyout: 0 4px 12px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.3));
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --shadow-flyout: 0 4px 12px rgba(0, 0, 0, 0.3); } }
-:root[data-theme="dark"] { --shadow-flyout: 0 4px 12px rgba(0, 0, 0, 0.3); }
 
 .edge-move-hint { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 10px 16px; color: var(--ink); background: var(--layer-strong); border: 1px solid var(--stroke); border-radius: var(--r-card); pointer-events: none; font: 13px/20px var(--font); }
 
