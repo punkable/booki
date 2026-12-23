@@ -70,7 +70,7 @@ test("the AI widget shows remaining Codex quota and never presents Claude elapse
   const hint = await card.getAttribute("aria-label");
   assert.ok(hint.includes("Codex 5h · 42%") && hint.includes("Codex week · 81%"), hint);
   assert.ok(hint.includes("Claude · 5-h block: 1.2 M tokens") && hint.includes("37% of the 5-h block elapsed") && hint.includes("4.1 M tokens"), hint);
-  assert.match(hint, /nothing leaves your PC/);
+  assert.match(hint, /Booki only asks OpenCode about your plan if you connected the Assistant/);
   // Claude's turn: token counts are known; the remaining allowance is not.
   await page.mouse.move(0, 0);
   await card.locator(".w-ring-num", { hasText: "~1.2M" }).waitFor({ timeout: 8000 });

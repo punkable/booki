@@ -235,13 +235,13 @@ test('plugins have their own searchable page and installation stays deliberate',
 });
 
 test('every search result lands on its own setting', async () => {
-  const { SEARCH_INDEX } = await import('../src/settings/search.js');
+  const { SEARCH_INDEX, SEARCH_PARENT } = await import('../src/settings/search.js');
   const { default: en } = await import('../src/locales/en.js');
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ language: 'en', autoHideMode: 'smart' }) });
   const lost = [];
-  // Rows that need another choice first (several screens, a custom colour…)
+  // Rows that need another choice first (several screens, a connected plan…)
   // lead to the setting that shows them, which is tested apart.
-  for (const [key] of SEARCH_INDEX.filter(([name]) => !['be.monitor'].includes(name))) {
+  for (const [key] of SEARCH_INDEX.filter(([name]) => !['be.monitor'].includes(name) && SEARCH_PARENT[name] !== 'assist.title')) {
     const input = page.locator('.search input');
     await input.fill(en[key]);
     await page.locator(`[id="settings-search-${key}"]`).click();

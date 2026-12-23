@@ -34,6 +34,8 @@ export const SEARCH_PARENT = {
   "notch.music": "beh.live", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
   "dock.intensity": "finish.title", "surface.color": "finish.title",
+  // Shown once a plan is connected.
+  "assist.model": "assist.title", "assist.global": "assist.title", "assist.quota": "assist.title",
   "learn.next": "learn.on", "learn.known": "learn.on",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
