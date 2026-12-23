@@ -1,23 +1,29 @@
 /* Slow native readings shared by the dock cards and their panels. */
 import { dock as api } from "../api.js";
-import { devicesState } from "../live-state.js";
-import { sharedReading } from "./async-cache.js";
+import { aiState, appUpdatesState, devicesState } from "../live-state.js";
 
-/** Batteries of the devices. Rust asks them and announces what changes, so a
- *  card or a panel is painted with what is known and never waits for them.
- *  `refresh` (the button) asks the devices again. */
-let devicesAt = 0;
-devicesState.watch(() => { devicesAt = Date.now(); });
-export const deviceReading = {
-  subscribe: devicesState.subscribe,
-  fresh: () => Promise.resolve(devicesState.value),
-  refresh: () => devicesState.settle(api.deviceBatteries(true).then((list) => list || [])),
-  get last() { return devicesState.value; },
-  get checkedAt() { return devicesAt; },
+/* Rust follows these and announces what changes, so a card or a panel is
+   painted with what is known. `fresh` asks for the last answer, which Rust
+   renews when it is old; `refresh` (the button) has it look again now. */
+const shared = (state, ask, fresh = () => state.settle(ask(false))) => {
+  let at = 0;
+  state.watch(() => { at = Date.now(); });
+  return {
+    subscribe: state.subscribe,
+    fresh,
+    refresh: () => state.settle(ask(true)),
+    get last() { return state.value ?? undefined; },
+    get checkedAt() { return at; },
+  };
 };
-export const aiReading = sharedReading(() => api.aiUsage());
-/** A provider has something current to show: plan windows (Codex) or an
- *  active 5-hour block (Claude). See ai_usage.rs. */
+/** Batteries of the devices: what is known, as asking wakes a mouse up. */
+export const deviceReading = shared(devicesState, (again) => api.deviceBatteries(again).then((list) => list || []),
+  () => (devicesState.value === undefined ? devicesState.refresh() : Promise.resolve(devicesState.value)));
+/** What is spent of each AI plan. */
+export const aiReading = shared(aiState, (again) => api.aiUsage(again).then((list) => list || []));
+/** Apps with an update. Rejects when winget is not on this PC. */
+export const updatesReading = shared(appUpdatesState, (again) => api.appUpdates(again));
+
 /** Token counts in a compact form: 820, 12 K, 1.2 M, 3.4 B. */
 export function tokenText(n) {
   n = Math.max(0, Number(n) || 0);
@@ -37,7 +43,6 @@ export function usageTone(percent) {
   return percent >= 95 ? "critical" : percent >= 80 ? "low" : percent >= 50 ? "fair" : "good";
 }
 export const TONE_COLORS = { good: "#30a46c", fair: "#f5a524", low: "#e5484d", critical: "#e5484d", charging: "#30a46c" };
-export const updatesReading = sharedReading(() => api.appUpdates());
 /** The updates still on offer: a dismissed one ("id@version") stays hidden
  *  until a newer version of that package appears. */
 export function shownUpdates(list, ignored = []) {

@@ -177,9 +177,9 @@ async function mockInvoke(cmd, args) {
     case "list_dir": {
       const terms = (args.query || "").toLowerCase().split(/\s+/).filter(Boolean);
       const rows = [
-        { name: "Documentos", path: "C:/Users/Doc", is_dir: true },
-        { name: "informe.pdf", path: "C:/Users/informe.pdf", is_dir: false },
-        { name: "notas.txt", path: "C:/Users/notas.txt", is_dir: false },
+        { name: "Documentos", path: "C:/Users/me/Doc", is_dir: true },
+        { name: "informe.pdf", path: "C:/Users/me/informe.pdf", is_dir: false },
+        { name: "notas.txt", path: "C:/Users/me/notas.txt", is_dir: false },
       ].filter(row => terms.every(term => row.name.toLowerCase().includes(term)));
       rows.sort((a,b) => Number(b.is_dir)-Number(a.is_dir) || (args.order === "name-desc" ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name)));
       return rows.slice(args.offset || 0, (args.offset || 0) + (args.limit || 80));
@@ -484,6 +484,17 @@ export async function onConfigChanged(cb) {
   return T.event.listen("booki://config-changed", (event) => { if (event.payload?.origin !== CONFIG_EVENT_ORIGIN) cb(event.payload); });
 }
 
+/** A plan someone had nearly used up has started over: its name. */
+export async function onPlanBack(cb) {
+  if (!(T && T.event && T.event.listen)) return () => {};
+  return T.event.listen("booki://ai-plan-back", (event) => cb(event.payload));
+}
+/** More apps have an update than before: how many now. */
+export async function onUpdatesFound(cb) {
+  if (!(T && T.event && T.event.listen)) return () => {};
+  return T.event.listen("booki://updates-found", (event) => cb(event.payload));
+}
+
 /** Subscribe to OS file-drop events (dragging items from the desktop). The
     position (physical px, window-relative) lets the dock target a specific tile. */
 export async function onFileDrop({ onEnter, onOver, onLeave, onDrop } = {}) {
@@ -527,8 +538,6 @@ export const dock = {
   /** Start again with what the notch has learnt about opening. */
   notchForget: () => invoke("notch_forget"),
   dockIdeas: () => invoke("dock_ideas"),
-  /** What should change in these pins: `[{ id, name?, path?, gone }]`. */
-  checkPins: (pins) => invoke("check_pins", { pins }),
   appIdentities: (paths) => invoke("app_identities", { paths }),
   imageDataUri: (path) => invoke("image_data_uri", { path }),
   setDockFrame: (edge, width, height, hidden = false, homeWidth = null, homeHeight = null) =>
@@ -626,8 +635,12 @@ export const dock = {
   /** True when Windows started Booki at sign-in. */
   /** What is known of each device's battery; `fresh` asks the devices again. */
   deviceBatteries: (fresh = false) => invoke("device_batteries", { fresh }),
-  aiUsage: () => invoke("ai_usage"),
-  appUpdates: () => invoke("app_updates"),
+  /** `fresh` reads the plans again instead of the last minute's answer. */
+  aiUsage: (fresh = false) => invoke("ai_usage", { fresh }),
+  /** `fresh` asks winget again instead of the last list. */
+  appUpdates: (fresh = false) => invoke("app_updates", { fresh }),
+  /** Booki's own copies of plugins with a newer pinned version. */
+  pluginsOutdated: () => invoke("plugins_outdated"),
   appUpdate: (id = null) => invoke("app_update", { id }),
   rgbProfiles: () => invoke("rgb_profiles"),
   rgbApply: (profile = null) => invoke("rgb_apply", { profile }),

@@ -9,6 +9,7 @@ mod agent_bridge;
 #[cfg(any(windows, test))]
 mod agent_windows;
 mod ai_usage;
+mod ai_watch;
 mod airpods;
 mod app_catalog;
 mod app_notices;
@@ -210,15 +211,6 @@ fn launched_at_login() -> bool {
 #[tauri::command]
 fn agent_activity() -> Vec<agent_activity::Activity> {
     agent_activity::current()
-}
-
-/// Plan usage of the AI services signed in on this PC, for the AI widget.
-/// The dock only asks while that widget is pinned.
-#[tauri::command]
-async fn ai_usage() -> Vec<ai_usage::ProviderUsage> {
-    tauri::async_runtime::spawn_blocking(ai_usage::usage)
-        .await
-        .unwrap_or_default()
 }
 
 /// Installed state of an optional plugin (Settings > Plugins).
@@ -433,7 +425,7 @@ pub fn run() {
             capture_session_active,
             launched_at_login,
             device_battery::device_batteries,
-            ai_usage,
+            ai_watch::ai_usage,
             agent_activity,
             foreground_place,
             connectivity::wifi_status,
@@ -485,7 +477,7 @@ pub fn run() {
             relocate_shortcut,
             icon_cache::app_icon,
             app_identities,
-            pin_care::check_pins,
+            plugins::plugins_outdated,
             list_windows,
             agent_windows,
             focus_window,
@@ -669,6 +661,9 @@ pub fn run() {
             app_notices::start(app.handle());
             resting::start(app.handle());
             foresight::start(app.handle());
+            pin_care::start(app.handle());
+            ai_watch::start(app.handle());
+            plugin_tools::watch_updates(app.handle());
             #[cfg(windows)]
             capture_use::start(app.handle());
             auto_profile::start(app.handle());

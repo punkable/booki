@@ -68,6 +68,26 @@ fn with<T>(app: Option<&AppHandle>, act: impl FnOnce(&mut Vec<Entry>) -> T) -> T
     out
 }
 
+/// Written down by Booki itself.
+pub(crate) fn note(
+    app: &AppHandle,
+    kind: &str,
+    names: Vec<String>,
+    detail: String,
+    pins: Vec<serde_json::Value>,
+) {
+    let entry = Entry {
+        id: 0,
+        at: 0,
+        kind: kind.into(),
+        names,
+        detail,
+        pins,
+        undone: false,
+    };
+    with(Some(app), |list| add(list, entry, clock::now_ms()));
+}
+
 #[tauri::command]
 pub(crate) async fn activity_list() -> Vec<Entry> {
     util::blocking(|| with(None, |list| list.clone()))

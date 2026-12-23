@@ -18,7 +18,6 @@ import { onDisplayPower, onEnergySaver, wireLiveWidgets } from "./dock/live-widg
 import { openBackgroundMenu, openFileMenu, openGroupLook, openMenu } from "./dock/menus.js";
 import { checkChangelog, maybeOnboard } from "./dock/onboarding.js";
 import { launchChild, openPath } from "./dock/open-path.js";
-import { pinsMayHaveChanged, startPinCare } from "./dock/pin-care.js";
 import { addPaths, wirePinOps, removeItem } from "./dock/pin-ops.js";
 import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
@@ -75,7 +74,13 @@ async function boot() {
     document.body.classList.remove("booting");
     document.body.classList.add("boot-animate");
     setTimeout(() => document.body.classList.remove("boot-animate"), 500);
-    onConfigChanged(() => reloadConfig().then(pinsMayHaveChanged).catch((error) => logMessage("error", `dock reload failed: ${error}`)));
+    let later = 0;
+    onConfigChanged(function take(change) {
+      clearTimeout(later);
+      // Something Booki put right by itself waits while the dock is in use.
+      if (change?.quiet && (S.dragging || S.press || S.stackOpen)) { later = setTimeout(take, 3000, change); return; }
+      reloadConfig().catch((error) => logMessage("error", `dock reload failed: ${error}`));
+    });
     observeSystem(dockApi, { windows: (event) => { if (!S.hiddenState) S.appPollTick?.(false, event?.payload?.windows); } }, (support) => {
       const windowsChanged = !!S.nativeSupport.windows !== !!support.windows;
       S.nativeSupport = support;
@@ -142,7 +147,6 @@ async function boot() {
     setTimeout(maybeSyncCtxMenu, atLogin ? 30000 : 2500);
     setTimeout(checkUpdates, atLogin ? 90000 : 4000);
     followSuggestion();
-    startPinCare(atLogin ? 60000 : 5000);
     // First-run tips first; changelog only after the user is past onboarding.
     setTimeout(() => {
       if (!S.cfg.onboarded) maybeOnboard();
@@ -172,7 +176,7 @@ wireLiveWidgets({ startRunningPoll });
 wireRender({ onPointerDown, openMenu, openBackgroundMenu, removeItem, openAddPanel });
 wireUndoToast({ persist, refreshOpenStack });
 wirePinOps({ refreshOpenStack });
-wireConfigSync({ hideTip, closeStack, cancelDrag, pinsMayHaveChanged });
+wireConfigSync({ hideTip, closeStack, cancelDrag });
 wireStack({ wireStackDragOut, openFileMenu, addToFolderFromDock, openMenu, openGroupLook });
 wireLaunch({ hideTip });
 wireSuggestion({ render: () => render().then(reframe), addPaths });

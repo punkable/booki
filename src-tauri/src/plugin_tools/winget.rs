@@ -1,5 +1,6 @@
 //! App updates, through Windows' own package manager.
 use super::*;
+use std::sync::mpsc::RecvTimeoutError;
 
 /// winget: nothing installed matches, so there is nothing to update.
 pub(super) const WINGET_NO_PACKAGES: u32 = 0x8A15_0014;
@@ -173,34 +174,128 @@ pub(super) fn winget_args<'a>(base: &[&'a str]) -> Vec<&'a str> {
 }
 
 /// Apps with an update, from winget (part of Windows' App Installer).
-#[tauri::command]
-pub async fn app_updates() -> Result<Vec<AppUpdate>, String> {
-    let apps: Vec<(String, String)> = crate::app_catalog::list_installed_apps(None)
-        .await
+fn read_updates() -> Result<Vec<AppUpdate>, String> {
+    let installed = tauri::async_runtime::block_on(crate::app_catalog::list_installed_apps(None));
+    let apps: Vec<(String, String)> = installed
         .into_iter()
         .flat_map(|group| group.items)
         .map(|item| (item.name, item.path))
         .collect();
-    util::blocking(move || {
-        let output = capture(
-            &winget()?,
-            // Apps with an unknown installed version are left out: winget
-            // lists them but then has "no applicable update" for them.
-            &winget_args(&["upgrade"]),
-            120,
-        )
-        .or_else(|e| {
-            if failed_with(&e, WINGET_NO_PACKAGES) {
-                Ok(String::new())
-            } else {
-                Err(e)
+    let output = capture(
+        &winget()?,
+        // Apps with an unknown installed version are left out: winget
+        // lists them but then has "no applicable update" for them.
+        &winget_args(&["upgrade"]),
+        120,
+    )
+    .or_else(|e| {
+        if failed_with(&e, WINGET_NO_PACKAGES) {
+            Ok(String::new())
+        } else {
+            Err(e)
+        }
+    })?;
+    let mut updates = parse_winget(&output);
+    find_apps(&mut updates, &apps);
+    Ok(updates)
+}
+
+/// Looking takes winget some seconds: twice a day is plenty.
+const EVERY: Duration = Duration::from_secs(6 * 3600);
+type Found = Result<Vec<AppUpdate>, String>;
+static LAST: Mutex<Option<(Instant, Found)>> = Mutex::new(None);
+
+/// The last list, or a new one when it is older than `recent`. Whoever asks
+/// while winget looks waits for the same answer.
+fn updates(recent: Duration) -> Found {
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, found)) = &*last {
+        // What failed is tried again sooner.
+        let recent = if found.is_ok() { recent } else { recent / 24 };
+        if at.elapsed() < recent {
+            return found.clone();
+        }
+    }
+    let found = read_updates();
+    *last = Some((Instant::now(), found.clone()));
+    found
+}
+
+#[tauri::command]
+pub async fn app_updates(fresh: Option<bool>) -> Result<Vec<AppUpdate>, String> {
+    let recent = if fresh.unwrap_or(false) {
+        Duration::ZERO
+    } else {
+        EVERY
+    };
+    util::blocking(move || updates(recent)).await?
+}
+
+/// The ones still on offer: a dismissed one ("id@version") stays out until a
+/// newer version of it appears.
+fn on_offer(updates: &[AppUpdate], ignored: &[String]) -> usize {
+    updates
+        .iter()
+        .filter(|update| !ignored.contains(&format!("{}@{}", update.id, update.available)))
+        .count()
+}
+
+/// Wrapped, so "winget is not here" is a value and not an empty message.
+#[derive(serde::Serialize, Clone)]
+struct Updates {
+    list: Option<Vec<AppUpdate>>,
+}
+
+/// Look now and then while the updates widget is on the dock, and say so when
+/// there are more than before.
+pub(crate) fn watch_updates(app: &tauri::AppHandle) {
+    use tauri::Emitter;
+    let app = app.clone();
+    let changes = crate::config::changes();
+    std::thread::spawn(move || {
+        let mut before: Option<usize> = None;
+        let mut told: Option<Found> = None;
+        // At sign-in Windows is starting everything at once.
+        let rush = crate::LAUNCHED_AT_LOGIN.load(Ordering::Relaxed);
+        let mut due = Instant::now() + Duration::from_secs(if rush { 90 } else { 8 });
+        loop {
+            let cfg = crate::config::snapshot();
+            let wanted = crate::config::has_widget(&cfg.pinned, "updates", &|_| true);
+            if wanted && Instant::now() >= due {
+                let found = updates(EVERY);
+                if let Ok(list) = &found {
+                    let count = on_offer(list, &cfg.ignored_updates);
+                    if before.is_some_and(|before| count > before) {
+                        crate::activity::note(
+                            &app,
+                            "updates",
+                            Vec::new(),
+                            count.to_string(),
+                            Vec::new(),
+                        );
+                        let _ = app.emit("booki://updates-found", count);
+                    }
+                    before = Some(count);
+                }
+                due = Instant::now() + if found.is_ok() { EVERY } else { EVERY / 24 };
+                if told.as_ref() != Some(&found) {
+                    let list = found.clone().ok();
+                    let _ = app.emit("booki://app-updates-changed", Updates { list });
+                    told = Some(found);
+                }
             }
-        })?;
-        let mut updates = parse_winget(&output);
-        find_apps(&mut updates, &apps);
-        Ok(updates)
-    })
-    .await?
+            let woken = if wanted {
+                changes.recv_timeout(due.saturating_duration_since(Instant::now()))
+            } else {
+                changes.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            };
+            match woken {
+                Ok(()) => while changes.try_recv().is_ok() {},
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    });
 }
 
 /// Update one app by its winget id, or every app when `id` is None.

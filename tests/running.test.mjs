@@ -60,3 +60,11 @@ test("separators, trash and widgets have no windows", () => {
     assert.deepEqual(windowsFor({ kind, name: "Spotify" }, wins), []);
   }
 });
+
+test("a Store app is matched to its windows by package, not by title", () => {
+  const wins = [
+    { hwnd: 1, title: "Now playing", exe: "c:\\program files\\windowsapps\\cidercollective.cider_2.5.0_x64__a6qxe093bx5xj\\cider.exe" },
+    { hwnd: 2, title: "Browser", exe: "c:\\apps\\browser.exe" },
+  ];
+  assert.deepEqual(windowsFor({ id: "c", kind: "app", name: "Cider", path: "shell:AppsFolder\\CiderCollective.Cider_a6qxe093bx5xj!App" }, wins).map((w) => w.hwnd), [1]);
+});

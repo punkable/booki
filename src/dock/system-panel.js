@@ -17,7 +17,7 @@ import { history, remember, traceSvg } from "./trace.js";
 import { imageSrc } from "../image-src.js";
 import { seekBar } from "../seek-bar.js";
 import { deviceReading, aiReading, tokenText, updatesReading, shownUpdates, matchDevice, batteryTone, usageTone } from "./readings.js";
-import { refreshUpdates } from "./live-widgets.js";
+import { recountUpdates, refreshUpdates } from "./live-widgets.js";
 import { paintLighting } from "./cards/small.js";
 import { mountSessions } from "./sessions.js";
 import { notify } from "./notices.js";
@@ -433,7 +433,7 @@ export function buildSystemPanel(item, { close }) {
           lock(true); await updateOne(e); if (!disposed) lock(false);
           refreshUpdates();
         });
-        e.skip.addEventListener("click", async () => { if (await skipUpdate(e)) { paint(latest); refreshUpdates(); } });
+        e.skip.addEventListener("click", async () => { if (await skipUpdate(e)) { paint(latest); recountUpdates(); } });
       }
       all.addEventListener("click", async () => {
         if (running) return;

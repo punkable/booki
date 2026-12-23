@@ -408,12 +408,7 @@ pub(crate) fn clip_sample() -> bool {
 /// Windows-only watcher thread asks, so the whole helper is cfg'd with it.
 #[cfg(windows)]
 pub(crate) fn clipboard_feature_active(cfg: &config::Config) -> bool {
-    fn has_pin(items: &[config::PinnedApp]) -> bool {
-        items
-            .iter()
-            .any(|item| item.widget.as_deref() == Some("clipboard") || has_pin(&item.children))
-    }
-    cfg.clipboard_persist || has_pin(&cfg.pinned)
+    cfg.clipboard_persist || config::has_widget(&cfg.pinned, "clipboard", &|_| true)
 }
 
 #[tauri::command]

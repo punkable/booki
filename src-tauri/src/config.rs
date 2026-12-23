@@ -57,6 +57,14 @@ pub struct PinnedApp {
     pub keep: bool,
 }
 
+/// Whether a widget of this kind is on the dock, inside a group included.
+pub fn has_widget(pins: &[PinnedApp], kind: &str, wanted: &dyn Fn(&PinnedApp) -> bool) -> bool {
+    pins.iter().any(|pin| {
+        pin.kind == "widget" && pin.widget.as_deref() == Some(kind) && wanted(pin)
+            || has_widget(&pin.children, kind, wanted)
+    })
+}
+
 fn default_edge() -> String {
     "bottom".into()
 }

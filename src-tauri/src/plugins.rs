@@ -219,6 +219,22 @@ pub fn status(plugin: &Plugin) -> Status {
     }
 }
 
+/// Booki's own copies that this version of Booki pins newer: "yt-dlp 2026.12".
+#[tauri::command]
+pub(crate) async fn plugins_outdated() -> Vec<String> {
+    crate::util::blocking(|| {
+        catalog()
+            .iter()
+            .filter(|plugin| !plugin.companion && !plugin.external)
+            .map(|plugin| (plugin, status(plugin)))
+            .filter(|(_, status)| status.installed && status.outdated)
+            .map(|(plugin, status)| format!("{} {}", plugin.name, status.latest))
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         // Plugins are up to ~115 MB (FFmpeg): a whole-download cap of a minute

@@ -1,23 +1,19 @@
 /* AI assistants: what is left of each plan, and who is working. */
-import { invoke, onAgentActivity } from "../../api.js";
+import { invoke, onAgentActivity, onPlanBack } from "../../api.js";
 import { curLang, t } from "../../i18n.js";
-import { usageResets, usageSnapshot } from "../../usage-reset.js";
-import { singleFlight } from "../async-cache.js";
 import { findWidgetPin } from "../helpers.js";
-import { notify, pictureBusy, quiet } from "../notices.js";
+import { notify } from "../notices.js";
 import { aiReading, tokenText, TONE_COLORS, usageTone } from "../readings.js";
-import { S } from "../state.js";
 import { setTileLabel } from "../tooltip.js";
 import { setMetric, setText } from "../widget-view.js";
-import { eachWidget, resetGlyph, setCornerGlyph, setWidgetAvailable, widgetPresent } from "./registry.js";
+import { anyPinnedWidget, eachWidget, resetGlyph, setCornerGlyph, setWidgetAvailable, widgetPresent } from "./registry.js";
 import { syncRotation } from "./rotation.js";
 
-// AI usage of the tools found on this PC (Claude Code, Codex), read by the
-// backend from their own local usage logs only: no sign-in, no network.
-// Codex logs carry its plan's windows (used percentages); the card shows
-// the remaining share. Claude's logs carry only token counts, so quota is
-// explicitly unknown instead of displaying elapsed time as an allowance. Asked every five minutes,
-// only while pinned.
+// What is spent of each plan, from the tools' own local records and, once the
+// assistant has a key, OpenCode Go itself. Codex and OpenCode tell the plan's
+// windows (used percentages); the card shows the remaining share. Claude's
+// records carry only token counts, so its quota is said to be unknown instead
+// of showing elapsed time as an allowance.
 const resetClock = (seconds) => seconds > 0
   ? new Date(seconds * 1000).toLocaleString(curLang(), { weekday: "short", hour: "numeric", minute: "2-digit" })
   : "";
@@ -117,68 +113,27 @@ function paintAi(providers) {
     if (el.dataset.autoAccent) el.style.setProperty("--w-accent", TONE_COLORS[tone]);
   });
 }
-let usageBefore = null;
-const usageSeen = new Set();
-try {
-  const saved = JSON.parse(localStorage.getItem("booki.usageResets") || "null");
-  if (saved && Date.now() - saved.at < 8 * 86400000 && saved.at <= Date.now()) {
-    usageBefore = usageSnapshot(saved.providers);
-    for (const key of Array.isArray(saved.seen) ? saved.seen.slice(-64) : []) if (typeof key === "string") usageSeen.add(key);
-  }
-} catch (_) { /* A missing/corrupt local snapshot starts quietly. */ }
-const usageQueue = [];
-let usageRetry = 0;
-let usageFlushing = false;
-async function flushUsage() {
-  if (usageFlushing) return;
-  if (S.cfg?.notchAgents === false) usageQueue.length = 0;
-  if (!usageQueue.length) { if (usageRetry) { clearInterval(usageRetry); usageRetry = 0; } return; }
-  usageFlushing = true;
-  try {
-  if (quiet() || await pictureBusy()) return;
-  const ev = usageQueue.shift();
-  if (usageRetry) { clearInterval(usageRetry); usageRetry = 0; }
-  const title = t(ev.kind === "block" ? "notch.usageBlockEnded" : "notch.usageReady").replace("{agent}", () => ev.name);
-  await notify(title, "", { kind: "ai" });
-  if (usageQueue.length) usageRetry = setInterval(flushUsage, 6000);
-  } finally { usageFlushing = false; }
-}
-function noteUsage(providers) {
-  if (S.cfg?.notchAgents === false) { usageQueue.length = 0; return; }
-  const now = Math.floor(Date.now() / 1000);
-  for (const ev of usageBefore ? usageResets(usageBefore, providers, now) : []) {
-    if (usageSeen.has(ev.key)) continue;
-    usageSeen.add(ev.key);
-    usageQueue.push(ev);
-  }
-  usageBefore = usageSnapshot(providers);
-  while (usageSeen.size > 64) usageSeen.delete(usageSeen.values().next().value);
-  try { localStorage.setItem("booki.usageResets", JSON.stringify({ at: Date.now(), providers: usageBefore, seen: [...usageSeen] })); } catch (_) { /* storage unavailable */ }
-  if (usageQueue.length && !usageRetry) usageRetry = setInterval(flushUsage, 20000);
-  flushUsage();
-}
-function followsUsage(pins = S.cfg?.pinned || []) {
-  return S.cfg?.notchAgents !== false && pins.some((pin) => (pin.kind === "widget" && pin.widget === "ai" && pin.style?.aiView !== "activity") || followsUsage(pin.children || []));
-}
-export const pollAi = singleFlight(async () => {
-  const revision = stageRevision;
-  const stages = await invoke("agent_activity").catch(() => null);
-  if (revision === stageRevision && Array.isArray(stages)) {
-    aiStages.clear();
-    stages.forEach(updateStage);
-    paintAi(aiReading.last || []);
-  }
-  let needUsage = followsUsage();
-  eachWidget("ai", el => {
-    if (findWidgetPin(el.dataset.id)?.style?.aiView !== "activity") needUsage = true;
-  });
-  if (!needUsage) { paintAi([]); return; }
-  let providers = [];
-  try { providers = (await aiReading.fresh(300000)) || []; } catch (_) { return; }
+/** Whether some AI card shows what is spent, and not only who is working. */
+export const showsUsage = () => anyPinnedWidget((pin) => pin.widget === "ai" && pin.style?.aiView !== "activity");
+/** Every reading Rust sends (ai_watch.rs), and again after the cards are drawn. */
+export function paintUsage(providers) {
   if (!Array.isArray(providers)) return;
-  paintAi(providers); syncRotation(); noteUsage(providers);
-});
+  paintAi(providers); syncRotation();
+}
 
-// "Your limit is back" also arrives with the bar tucked away, for who follows
-// it with the AI widget. Nobody else's session logs are read for it.
-setInterval(() => { if (!S.displayOff && followsUsage()) pollAi(); }, 300000);
+let asked = false;
+/** Who is working already. From then on, each change is announced. */
+export async function paintStages() {
+  paintAi(showsUsage() ? aiReading.last || [] : []);
+  if (asked) return;
+  asked = true;
+  const revision = stageRevision;
+  const stages = await invoke("agent_activity").catch(() => { asked = false; return null; });
+  if (revision !== stageRevision || !Array.isArray(stages)) return;
+  aiStages.clear();
+  stages.forEach(updateStage);
+  paintAi(showsUsage() ? aiReading.last || [] : []);
+}
+
+// "Your quota is back" also arrives with the bar tucked away.
+onPlanBack((name) => notify(t("notch.usageReady").replace("{agent}", () => name), "", { kind: "ai" })).catch(() => {});

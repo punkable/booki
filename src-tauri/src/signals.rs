@@ -51,6 +51,8 @@ fn announced(app: &AppHandle, kind: &str) {
     }
     if kind == "catalog" {
         CATALOG_GENERATION.fetch_add(1, Ordering::Relaxed);
+        pin_care::catalog_moved();
+        return;
     }
     let event = format!("booki://{kind}-changed");
     let _ = match kind {

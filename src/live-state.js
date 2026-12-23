@@ -109,6 +109,13 @@ export const captureState = reading("capture-use", () => invoke("capture_use"));
 /** Files left on the notch: `[{ path, name, folder }]`, newest first. */
 export const trayState = reading("tray", async () => (await invoke("tray_files")) || []);
 
+/** What is spent of each AI plan (ai_usage.rs), followed while its widget is on
+ *  the dock. */
+export const aiState = reading("ai-usage", async () => (await invoke("ai_usage")) || []);
+
+/** Apps with an update, or null when winget is not on this PC. */
+export const appUpdatesState = reading("app-updates", () => invoke("app_updates").catch(() => null), (payload) => payload.list ?? null);
+
 /** `{ program, name, path, after? }`: the app that usually comes next, or null. */
 export const suggestionState = reading("suggestion", () => invoke("suggestion"));
 

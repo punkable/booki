@@ -12,7 +12,6 @@ import { isFocusing, dndActive, onFocusDndChange, checkDnd } from "./focus-dnd.j
 
 const HELD_MAX = 5;
 const held = [];
-let heldTimer = null;
 const noticeActions = createNoticeActions();
 onNoticeAction((payload) => noticeActions.dispatch(payload).catch(() => showNoticeToast(t("overhaul.failed"))));
 
@@ -42,7 +41,6 @@ export async function notify(title, detail = "", { critical = false, actions = [
     if (!held.some((entry) => entry.title === title && entry.detail === detail)) held.push({ title, detail, actions, glyph });
     // More than a few at once would be a pile to go through: those are written down.
     if (held.length > HELD_MAX) { const old = held.shift(); void note("held", [old.title], { detail: old.detail }); }
-    watchHeld();
     return;
   }
   await show(title, detail, actions, glyph);
@@ -50,18 +48,6 @@ export async function notify(title, detail = "", { critical = false, actions = [
 
 function flushHeld() {
   if (quiet() || !held.length) return;
-  clearTimeout(heldTimer); heldTimer = null;
   held.splice(0).forEach(({ title, detail, actions, glyph }, i) => setTimeout(() => { void notify(title, detail, { actions, glyph }).catch(() => {}); }, i * 4000));
-}
-// A held notice must resume even with no Focus widget or a hidden dock.
-// Keep a timer only while there is work to deliver.
-function watchHeld() {
-  if (heldTimer || !held.length) return;
-  heldTimer = setTimeout(async () => {
-    heldTimer = null;
-    await checkDnd();
-    flushHeld();
-    watchHeld();
-  }, 10000);
 }
 onFocusDndChange(flushHeld);

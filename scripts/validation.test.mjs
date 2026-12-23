@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { privateThings } from "./check-publication.mjs";
 import { releaseVisibility } from "./release-visibility.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "prepare-release.mjs");
@@ -69,4 +70,16 @@ test("the newest three versions stay public and older ones are withdrawn", () =>
   ], "v1.3.0");
   assert.deepEqual(changes, [{ id: 1, draft: false }, { id: 4, draft: true }]);
   assert.throws(() => releaseVisibility([], "main"));
+});
+
+test("a sample copied from a real PC is told from a made-up one", () => {
+  // Invented, and written in parts so this file passes the check it tests.
+  const address = ["A1B2", "C3D4", "E5F6"].join(""), home = ["C:\\Users", "somebody", "Desktop"].join("\\");
+  assert.deepEqual(privateThings(`"8&1a2b3c4&0&${address}_C00000000"`), ["address of a device"]);
+  assert.deepEqual(privateThings(`Dev_${address}`), ["address of a device"]);
+  assert.deepEqual(privateThings(address.match(/../g).join(":")), ["address of a device"]);
+  assert.deepEqual(privateThings(`let path = "${home}";`), ["folder of a person"]);
+  assert.deepEqual(privateThings(["somebody", "mail.test"].join("@")), ["e-mail address"]);
+  for (const fine of ["0&001122AABBCC_C00000000", "{0000110b-0000-1000-8000-00805f9b34fb}", "0x6fe69556_704a_47a0_8f24_c28d936fda47",
+    "C:/Users/me/Music", "logo@2x.png", "punkable@protonmail.com", "a feedbackdeed of words", "1234567890123 tokens"]) assert.deepEqual(privateThings(fine), [], fine);
 });

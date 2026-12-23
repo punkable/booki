@@ -42,7 +42,7 @@ pub(super) fn capture_cancellable(
         .stderr(Stdio::piped())
         // yt-dlp and gallery-dl are Python: piped, they print in the ANSI code
         // page, which garbled non-English titles and folder names (a user
-        // folder like C:\Users\José) and broke "Show in folder".
+        // folder with an accent in its name) and broke "Show in folder".
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUTF8", "1");
     #[cfg(windows)]

@@ -221,7 +221,6 @@ async function performPersist(patch, showError) {
     // save brings the same answer.
     if (saved?.pinned && pinsKey(normalizeGroups(saved.pinned)) !== pinsKey(sent) && pinsKey(S.cfg.pinned) === pinsKey(sent)) await reloadConfig({ afterSaves: false });
     maybeSyncCtxMenu();
-    deps.pinsMayHaveChanged?.();
     // A started or paused focus timer is saved without a re-render.
     syncFocus(S.cfg.pinned);
     // The write is already durable. A broadcast failure must not offer a

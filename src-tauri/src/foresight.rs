@@ -294,6 +294,23 @@ fn suggest(
 pub(crate) fn start(app: &AppHandle) {
     let (sender, fronts) = channel::<Option<isize>>();
     *FRONT.lock().unwrap_or_else(|e| e.into_inner()) = Some(sender);
+    let changes = config::changes();
+    std::thread::spawn(move || {
+        // Only what a suggestion depends on, not every step of a slider.
+        let facts = || {
+            let cfg = config::snapshot();
+            let pins: Vec<String> = cfg.pinned.iter().map(|pin| pin.path.clone()).collect();
+            (cfg.suggest_next, cfg.usage_recommendations_enabled, pins)
+        };
+        let mut last = facts();
+        while changes.recv().is_ok() {
+            let now = facts();
+            if now != last {
+                last = now;
+                front(None);
+            }
+        }
+    });
     let app = app.clone();
     std::thread::spawn(move || {
         let mut last: Option<(String, Instant)> = None;

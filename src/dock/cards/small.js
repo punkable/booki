@@ -1,13 +1,11 @@
 /* The simpler cards: the PC's load, updates, lighting, clipboard, Wi-Fi,
    Bluetooth and Windows' settings. */
-import { note } from "../../activity.js";
-import { dock as dockApi } from "../../api.js";
+import { dock as dockApi, onUpdatesFound } from "../../api.js";
 import { t } from "../../i18n.js";
-import { singleFlight } from "../async-cache.js";
 import { widgetLabel } from "../helpers.js";
 import { notify } from "../notices.js";
 import { remember } from "../trace.js";
-import { shownUpdates, TONE_COLORS, updatesReading } from "../readings.js";
+import { shownUpdates, TONE_COLORS } from "../readings.js";
 import { S } from "../state.js";
 import { setTileLabel } from "../tooltip.js";
 import { dockPreviewSnippet, setPreviewSubText, setSystem, setText } from "../widget-view.js";
@@ -21,27 +19,20 @@ export function paintStats(stats) {
   eachWidget("system", (el) => setSystem(el, stats, labels));
 }
 
-// Updates (winget): how many apps have an update; asked every six hours.
-// A rise in the count is announced once.
-let lastUpdateCount = -1;
-export const pollUpdates = singleFlight(async () => {
-  let list = null;
-  try { list = shownUpdates((await updatesReading.fresh(6 * 3600000)) || [], S.cfg?.ignoredUpdates); } catch (_) { list = null; }
+// How many apps have an update. Rust asks winget twice a day while the card is
+// on the dock, and says when there are more than before.
+export function paintUpdates(found) {
+  const list = shownUpdates(found, S.cfg?.ignoredUpdates);
   eachWidget("updates", (el) => {
-    setWidgetAvailable(el, list !== null);
-    if (list === null) { setText(el, t("w.updates"), "—"); setTileLabel(el, t("perr.appInstaller")); return; }
+    setWidgetAvailable(el, !!list);
+    if (!list) { setText(el, t("w.updates"), "—"); setTileLabel(el, t("perr.appInstaller")); return; }
     setText(el, list.length ? t("up.some").replace("{n}", () => list.length) : t("up.none"), String(list.length));
     setTileLabel(el, list.length ? list.slice(0, 12).map((u) => `${u.name} · ${u.current} → ${u.available}`).join("\n") : t("up.none"));
     el.dataset.tone = list.length ? "fair" : "good";
     if (el.dataset.autoAccent) el.style.setProperty("--w-accent", TONE_COLORS[list.length ? "fair" : "good"]);
   });
-  if (list && list.length > lastUpdateCount && lastUpdateCount >= 0) {
-    const n = String(list.length);
-    void note("updates", [], { detail: n });
-    notify(t("up.found").replace("{n}", () => n), "", { kind: "updates", glyph: "refresh" });
-  }
-  if (list) lastUpdateCount = list.length;
-});
+}
+onUpdatesFound((n) => notify(t("up.found").replace("{n}", () => String(n)), "", { kind: "updates", glyph: "refresh" })).catch(() => {});
 
 // Lighting (OpenRGB): the card names the profile last applied from Booki.
 export function paintLighting() {

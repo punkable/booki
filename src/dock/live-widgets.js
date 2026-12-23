@@ -1,14 +1,14 @@
 /* When the live cards are painted and asked for, while the dock is visible.
    Most readings are announced by Rust (live-state.js); each card's painting is
    in cards/. */
-import { batteryState, bluetoothState, clipboardState, devicesState, mediaState, statsState, volumeState, wifiState } from "../live-state.js";
+import { aiState, appUpdatesState, batteryState, bluetoothState, clipboardState, devicesState, mediaState, statsState, volumeState, wifiState } from "../live-state.js";
 import { STAT_WIDGETS } from "../widgets-meta.js";
-import { pollAi } from "./cards/ai.js";
+import { paintStages, paintUsage, showsUsage } from "./cards/ai.js";
 import { paintBattery, showDevices } from "./cards/devices.js";
 import { paintMedia, paintVolume } from "./cards/media.js";
 import { anyPinnedWidget, widgetPresent } from "./cards/registry.js";
 import { stopRotation, syncRotation } from "./cards/rotation.js";
-import { paintBluetooth, paintClipboard, paintLighting, paintSettingsWidget, paintStats, paintWifi, pollUpdates } from "./cards/small.js";
+import { paintBluetooth, paintClipboard, paintLighting, paintSettingsWidget, paintStats, paintUpdates, paintWifi } from "./cards/small.js";
 import { tickClocks } from "./cards/time.js";
 import { paintDownloads } from "./collector.js";
 import { interest } from "./interest.js";
@@ -21,7 +21,6 @@ const deps = {};
 export function wireLiveWidgets(fns) { Object.assign(deps, fns); }
 
 let widgetPollTimer = null;
-let pollDue = {};
 // What startPolls last scheduled for, so a re-render that keeps the same live
 // widgets can repaint without throwing away every timer and its cadence.
 let pollKey = "";
@@ -41,8 +40,7 @@ export function stopPolls() {
 // Display power and Energy Saver, as Windows reports them. With the display
 // off nothing on screen can change for anyone, so every poll stops; turning
 // it back on restarts them through startPolls, which still honours a
-// tucked-away dock. Energy Saver doubles the cadence of everything but the
-// clock, which has to tick on time.
+// tucked-away dock. Energy Saver halves how often open apps are looked for.
 let energySaver = false;
 export function pollSlowdown() { return energySaver ? 2 : 1; }
 export function onDisplayPower(on) {
@@ -93,10 +91,10 @@ function paintPolls(k) {
   if (k.battery) follow(batteryState, paintBattery);
   if (k.clipboard) follow(clipboardState, paintClipboard);
   if (k.devices) follow(devicesState, showDevices);
-  if (k.ai) pollAi();
+  if (k.ai) { if (showsUsage()) follow(aiState, paintUsage); void paintStages(); }
   if (!k.devices && !k.ai) syncRotation();
   if (k.collector) paintDownloads();
-  if (k.updates) pollUpdates();
+  if (k.updates) follow(appUpdatesState, paintUpdates);
   if (k.lighting) paintLighting();
   if (k.wifi) follow(wifiState, paintWifi);
   if (k.bluetooth) follow(bluetoothState, paintBluetooth);
@@ -124,27 +122,13 @@ export function startPolls() {
   pollKey = JSON.stringify(k);
   pollsActive = true;
   paintPolls(k);
-  // Only what nobody announces is asked for: the clock, and two slow ones.
-  // With none of them on the screen there is no timer at all.
-  if (!k.clock && !k.local && !k.ai && !k.updates) return;
-  const slow = pollSlowdown();
-  const every = {
-    ai: [k.ai, 300000 * slow, pollAi],
-    // Updates reuse their reading until it is six hours old.
-    updates: [k.updates, 600000, pollUpdates],
-  };
-  // They all ran just now, so each is due a whole interval from here.
-  const start = Date.now();
-  pollDue = Object.fromEntries(Object.entries(every).map(([name, [, interval]]) => [name, start + interval]));
-  widgetPollTimer = setInterval(() => {
-    if (S.hiddenState || S.displayOff) return;
-    const now = Date.now();
-    if (k.clock || k.local) tickClocks();
-    for (const [name, [wanted, interval, poll]] of Object.entries(every)) {
-      if (wanted && now >= pollDue[name]) { pollDue[name] = now + interval; poll(); }
-    }
-  }, k.clock ? 1000 : 60000);
+  // Only the clock is asked for: Rust announces everything else. Without one on
+  // the screen there is no timer at all.
+  if (!k.clock && !k.local) return;
+  widgetPollTimer = setInterval(() => { if (!S.hiddenState && !S.displayOff) tickClocks(); }, k.clock ? 1000 : 60000);
 }
 
-/** After updating apps from the panel, read the list again. */
-export function refreshUpdates() { updatesReading.refreshAfter().catch(() => {}).finally(() => pollUpdates()); }
+/** After updating apps from the panel, have the list read again. */
+export function refreshUpdates() { updatesReading.refresh().catch(() => {}); }
+/** One was dismissed: the card counts without it. */
+export function recountUpdates() { paintUpdates(appUpdatesState.value); }
