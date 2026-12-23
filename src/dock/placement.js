@@ -78,8 +78,11 @@ export function placeBesideBar({ bar, box, edge, viewport, along = null, gap = 1
 }
 
 /** A menu for something inside an open panel: at the pointer, as Windows opens
- * it, turned to the other side when it would not fit. */
+ * it, turned to the other side when it would not fit.
+ * @param {{x:number, y:number, box:{width:number, height:number}, viewport:{width:number, height:number}, pad?:number}} o
+ * @returns {{left: number, top: number}} */
 export function placeAtPoint({ x, y, box, viewport, pad = 16 }) {
+  /** @param {number} at @param {number} size @param {number} room */
   const fit = (at, size, room) => clamp(at + size + pad <= room ? at : at - size, pad, room - size - pad);
   return { left: fit(x, box.width, viewport.width), top: fit(y, box.height, viewport.height) };
 }
