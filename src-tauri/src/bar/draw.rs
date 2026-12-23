@@ -517,6 +517,18 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
             let pad = size * 0.12;
             let [x, y, w, h] = at;
             let inner = w - pad * 2.0;
+            // "10:41 PM" in the width of an icon: the half of the day goes below.
+            if let Some((time, half)) = value.split_once(' ').filter(|_| vertical) {
+                let mut how = Type::new(size * 0.27, 700).display();
+                how.align = Align::Center;
+                let (first, second) = (size * 0.31, size * 0.24);
+                let top = y + (h - first - second) / 2.0;
+                pen.words(time, [x, top, w, first], how, (wear.ink, dim))?;
+                let mut how = Type::new(size * 0.19, 600);
+                how.align = Align::Center;
+                pen.words(half, [x, top + first, w, second], how, wear.quiet)?;
+                return Ok(());
+            }
             let large = match () {
                 _ if vertical => size * 0.26,
                 _ if value.chars().count() > 9 => size * 0.27,

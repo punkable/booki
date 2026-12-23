@@ -21,7 +21,7 @@ pub(crate) fn app_icon_png(path: &str) -> Option<Vec<u8>> {
     {
         unsafe { shell_image_png(&shell_path, 64, windows::Win32::UI::Shell::SIIGBF_ICONONLY) }
     } else {
-        unsafe { extract_icon_png(path) }
+        unsafe { extract_icon_png(&shell_path) }
     }
 }
 

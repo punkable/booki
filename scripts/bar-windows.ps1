@@ -11,6 +11,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int action, int value, string text, int flags);
 '@
 
@@ -29,6 +30,8 @@ foreach ($spot in 0..7) {
 $file = Join-Path $env:TEMP 'booki-ground.bmp'
 $ground.Save($file, [System.Drawing.Imaging.ImageFormat]::Bmp)
 $null = [Booki.Hand]::SystemParametersInfo(20, 0, $file, 3)
+# A server has Windows' animations off, and the bar follows that.
+$null = [Booki.Hand]::SetFlag(0x1043, 0, [IntPtr]1, 3)
 (New-Object -ComObject Shell.Application).MinimizeAll()
 
 function Save-Picture([string]$Label, [int]$Height = 330) {
@@ -63,7 +66,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   Move-Hand 300 60
-  $running = Start-Process -FilePath $Program -PassThru
+  $running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   Start-Sleep -Seconds 12
   if ($running.HasExited) { "$Label closed by itself: exit code $($running.ExitCode)" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   Save-Picture $Label
@@ -87,6 +90,11 @@ Use-Booki 'dark' @{} {
   Move-Hand ($first + 54) $row; Push-Button 8 16; Start-Sleep -Milliseconds 900; Save-Picture 'dark-menu' 560
   [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 400
 }
-Use-Booki 'light' @{ theme = 'light'; surfaceColor = 'accent'; colorSource = 'custom'; accent = '#2f8f83' } $null
-Use-Booki 'left' @{ edge = 'left' } { Save-Picture 'left' $screen.Bounds.Height; Move-Hand 45 420; Start-Sleep -Milliseconds 900; Save-Picture 'left-over' $screen.Bounds.Height }
+$grows = @{ magnification = $true; zoom = 1.5; magnifyStyle = 'smooth' }
+$light = @{ theme = 'light'; surfaceColor = 'accent'; colorSource = 'custom'; accent = '#2f8f83' }
+foreach ($who in 'page', 'rust') {
+  Use-Booki "light-$who" ($light + @{ dockEngine = $who }) $null
+  Use-Booki "grows-$who" ($grows + @{ dockEngine = $who }) { Move-Hand ($first + 60) $row; Start-Sleep -Milliseconds 900; Save-Picture "grows-over-$who" }
+  Use-Booki "left-$who" @{ edge = 'left'; dockEngine = $who } { Move-Hand 45 210; Start-Sleep -Milliseconds 900; Save-Picture "left-$who" $screen.Bounds.Height }
+}
 Get-ChildItem $Out | Format-Table Name, Length
