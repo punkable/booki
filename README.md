@@ -61,7 +61,7 @@ Booki speaks English, Spanish, Portuguese, French and German.
 - Home suggests apps you use a lot, ones you no longer open and ones you always open together.
 - Apps you uninstall leave the dock, with an undo, and apps that an update moved are found again.
 
-None of it leaves your computer, and you can clear it or turn it off.
+None of it leaves your computer. **Apps & folders** clears the usage history and **Notch** has a switch and a **Start over** button.
 
 ## See it move
 
