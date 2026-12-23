@@ -197,18 +197,19 @@ pub(crate) fn cursor_near_window(hwnd: isize, pad: i32) -> bool {
 }
 
 pub(crate) fn cursor_distance(hwnd: isize) -> Option<i32> {
+    cursor_from(window_rect(hwnd)?)
+}
+
+/// How far the pointer is from a rectangle on the screen; 0 inside it.
+pub(crate) fn cursor_from((left, top, right, bottom): (i32, i32, i32, i32)) -> Option<i32> {
     use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
     let mut p = POINT::default();
-    let mut r = RECT::default();
-    unsafe {
-        GetCursorPos(&mut p).ok()?;
-        GetWindowRect(HWND(hwnd as *mut c_void), &mut r).ok()?;
-    }
+    unsafe { GetCursorPos(&mut p).ok()? };
     Some(
-        0.max(r.left - p.x)
-            .max(p.x - r.right)
-            .max(r.top - p.y)
-            .max(p.y - r.bottom),
+        0.max(left - p.x)
+            .max(p.x - right)
+            .max(top - p.y)
+            .max(p.y - bottom),
     )
 }
 

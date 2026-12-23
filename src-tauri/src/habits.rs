@@ -153,7 +153,7 @@ pub(crate) fn forget() {
     let _ = std::fs::remove_file(file());
 }
 
-fn today() -> u32 {
+pub(crate) fn today() -> u32 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |now| (now.as_secs() / 86_400) as u32)

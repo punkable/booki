@@ -41,6 +41,7 @@ mod make_room;
 mod media;
 mod metrics;
 mod native_text;
+mod notch_manners;
 mod notch_window;
 mod note_commands;
 mod note_journal;
@@ -540,6 +541,8 @@ pub fn run() {
             frequent_apps,
             clear_app_usage,
             habits::dock_ideas,
+            notch_manners::notch_manner,
+            notch_manners::notch_forget,
             hotkeys::apply_hotkeys,
             hotkeys::hotkey_check,
             move_paths,

@@ -523,6 +523,8 @@ export const dock = {
   quietUpdateSupported: () => invoke("quiet_update_supported"),
   clearUsage: () => invoke("clear_app_usage"),
   /** `{ add: UsedApp[], unused: [pinId, days][], group: pinId[] }` */
+  /** Start again with what the notch has learnt about opening. */
+  notchForget: () => invoke("notch_forget"),
   dockIdeas: () => invoke("dock_ideas"),
   /** What should change in these pins: `[{ id, name?, path?, gone }]`. */
   checkPins: (pins) => invoke("check_pins", { pins }),

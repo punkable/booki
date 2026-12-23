@@ -137,8 +137,13 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
                     .get("predict")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(true);
-                let pad = (40.0 * win::window_scale(notch_hwnd)).round() as i32;
-                let near = win::cursor_distance(notch_hwnd)
+                // From the tab one sees, not from its window, which is as wide
+                // as the open card.
+                let scale = win::window_scale(notch_hwnd);
+                let pad = (28.0 * scale).round() as i32;
+                let near = win::window_rect(notch_hwnd)
+                    .map(|window| crate::make_room::pill_in(window, &cfg.edge, scale))
+                    .and_then(win::cursor_from)
                     .is_some_and(|d| approach.near(d, pad, predict, Instant::now()))
                     || win::cursor_at_edge(&cfg.edge, notch_hwnd);
                 if near != near_last {

@@ -24,7 +24,7 @@ import { applyMaterial } from "./material.js";
 import { N, body, inTauri, pausedMediaLeft, pill, root, toasting } from "./notch/state.js";
 import { clearAgents, recordAgent } from "./notch/agents.js";
 import { recordDownload, repaint } from "./notch/activity.js";
-import { closeCard, closeIfEmpty } from "./notch/card.js";
+import { closeCard, closeIfEmpty, learnManners } from "./notch/card.js";
 import { nudgePresence, paintPresence, paintScene, setPointerNear, setScreen, yieldsScreen } from "./notch/presence.js";
 import { scheduleHitReport } from "./notch/surface.js";
 import { makeRoom } from "./notch/tray.js";
@@ -154,6 +154,7 @@ captureState.subscribe((now) => {
 
 placeState.subscribe((place) => {
   N.place = place || "desk";
+  learnManners();
   if (!N.canLive) followMedia();
   paintScene();
 });
@@ -162,7 +163,7 @@ document.getElementById("notch-dnd").innerHTML = icon("moon");
 dndState.subscribe((on) => body.classList.toggle("dnd", on === true));
 
 onDownloadEvent(recordDownload);
-onScreen(setScreen);
+onScreen((screen) => { setScreen(screen); learnManners(); });
 onNotchNear(setPointerNear);
 
 // ─── AI agents ────────────────────────────────────────────────────────────

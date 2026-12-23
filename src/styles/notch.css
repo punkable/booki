@@ -410,6 +410,17 @@ body.notch-body.card-clock .nc-bar { grid-column: 1 / -1; height: 4px; }
 .nc-bar.can-seek:hover::after, .nc-bar.is-seeking::after, .nc-bar.can-seek:focus-visible::after { scale: 1; }
 .nc-bar.is-seeking i { transition: none; }
 
+/* A glance: one line, no wider than it has to be. */
+body.notch-body.peekable.card.card-small .notch-pill { width: 232px; border-radius: 21px; }
+body.notch-body.peekable.peek.edge-bottom.card.card-small .notch-pill { border-radius: 18px 18px 0 0; }
+body.notch-body.peekable.peek.edge-top.card.card-small .notch-pill { border-radius: 0 0 18px 18px; }
+.card-small .nc-now { flex-basis: 40px; gap: 10px; padding: 0 12px 0 8px; }
+.card-small .nc-art { width: 28px; height: 28px; border-radius: 8px; }
+.card-small .nc-agent { width: 26px; height: 26px; }
+.card-small :is(.nc-sub, .nc-bar, .nc-keys) { display: none !important; }
+.card-small .nc-now:not([hidden]) ~ :is(.nc-agents, .nc-files),
+body.card-small.card-agents .nc-files { display: none !important; }
+
 /* Who is at work, in one line. */
 .nc-agents { flex: 0 0 34px; display: none; align-items: center; gap: 6px; padding: 0 10px; }
 body.notch-body.card-agents .nc-agents { display: flex; }

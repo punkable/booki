@@ -1,6 +1,6 @@
 /* Notch: what the dock leaves on the edge while it is hidden. How it looks and
    opens, what it tells you, and when it steps aside. */
-import React from "react";
+import React, { useState } from "react";
 import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
 import { overMaximized, resolveNotchMode } from "../../notch-mode.js";
@@ -14,6 +14,7 @@ export function NotchPage({ cfg, set, navigate }) {
   const vertical = cfg.edge === "left" || cfg.edge === "right";
   const live = cfg.notchLive || {};
   const setLive = (patch) => set({ notchLive: { ...live, ...patch } });
+  const [forgot, setForgot] = useState(false);
   const stepsAside = cfg.notchVisibility !== "always";
   return <>
     <PageHeader title={t("notch.section")}>{t("notchPage.hint")}</PageHeader>
@@ -30,6 +31,11 @@ export function NotchPage({ cfg, set, navigate }) {
       </Row>
       {cfg.notchTrigger === "hover" && <Row label={t("beh.revealDelay")} hint={t("beh.revealDelayHint")}>
         <Slider value={cfg.revealDelay ?? 300} min={0} max={1000} step={50} fmt={seconds} onChange={(v) => set({ revealDelay: v })} />
+      </Row>}
+      {!vertical && cfg.notchTrigger !== "hover" && <Row label={t("notchPage.learn")} hint={t("notchPage.learnHint")}>
+        {live.learn !== false && <button type="button" className="button" disabled={forgot} onClick={() => dockApi.notchForget().then(() => setForgot(true)).catch(() => {})}>{t(forgot ? "notchPage.forgot" : "notchPage.forget")}</button>}
+        <SegmentedControl value={live.learn === false ? "off" : "on"} onChange={(value) => { setLive({ learn: value === "on" }); setForgot(false); }}
+          options={[{ value: "on", label: t("notchPage.on") }, { value: "off", label: t("notchPage.off") }]} />
       </Row>}
       {!vertical && cfg.notchTrigger !== "hover" && <Toggle label={t("presence.preview")} checked={live.hoverPreview === true} onChange={(hoverPreview) => setLive({ hoverPreview })} />}
     </SettingsSection>

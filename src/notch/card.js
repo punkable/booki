@@ -7,7 +7,7 @@ import { t } from "../i18n.js";
 import { onMaterialSettled } from "../material.js";
 import { MEDIA_SVG } from "../dock/widget-view.js";
 import { seekBar } from "../seek-bar.js";
-import { N, body, pill, hasRecentMedia } from "./state.js";
+import { N, body, inTauri, pill, hasRecentMedia } from "./state.js";
 import { capturing, cardContent, currentActivity } from "./activity.js";
 import { agentDuration, agentIcon, agentLabel, agentRows, anyAgent, AGENT_NAMES } from "./agents.js";
 import { followMorph, reportNow } from "./surface.js";
@@ -30,7 +30,10 @@ const keys = [["nc-prev", "prev", "w.prev", "media_prev"], ["nc-next", "next", "
 });
 const files = byId("nc-files");
 const agents = byId("nc-agents");
-const OPEN_AFTER_MS = 350;
+const RESTS_WITHIN_PX = 8;
+const MORE_AFTER_MS = 450;
+const GLANCE_MS = 700;
+const READ_MS = 1600;
 const CLOSE_AFTER_MS = 160;
 
 const song = seekBar(bar, { media: () => (bar.dataset.tone === "media" ? N.media : null), label: () => t("media.seek") });
@@ -55,8 +58,11 @@ export function paintCard() {
   body.classList.toggle("card-art", !!content?.art);
   body.classList.toggle("card-files", showsFiles());
   body.classList.toggle("card-agents", showsAgents());
+  body.classList.toggle("card-small", !!small);
   paintAgents();
-  pill.style.setProperty("--card-h", `${(content ? 62 : 4) + (showsAgents() ? AGENTS_PX : 0) + (showsFiles() ? 46 : 0)}px`);
+  // Small shows one line: what is going on, else who is at work, else files.
+  const all = (content ? 62 : 4) + (showsAgents() ? AGENTS_PX : 0) + (showsFiles() ? 46 : 0);
+  pill.style.setProperty("--card-h", `${small ? 42 : all}px`);
   title.textContent = content?.title || "";
   sub.textContent = content?.sub || "";
   mark.hidden = !content?.mark;
@@ -101,11 +107,27 @@ const hasContent = () => !!currentActivity() || hasRecentMedia() || capturing() 
 
 let watch = null;
 let intent = null;
-export function openCard() {
+let small = false;
+let openedAt = 0;
+let touched = false;
+
+/** What Rust has learnt about opening here: how long to wait, or not to. */
+let manner = { waitMs: 420, opens: true };
+const situation = () => `${N.place || "desk"}/${N.screen || "free"}`;
+export function learnManners(wanted = null) {
+  if (!inTauri) return;
+  invoke("notch_manner", { situationName: situation(), wanted }).then((next) => { if (next) manner = next; }).catch(() => {});
+}
+
+/** `glance` opens it small, over as little as possible; resting there brings
+ *  the rest. The keyboard opens all of it. */
+export function openCard({ glance = false } = {}) {
   if (N.watching || N.scene === "game") return;
   if (!N.canPeek || N.cardOpen || N.drag || N.dropping || !hasContent()) return;
   N.cardOpen = true;
+  small = glance; openedAt = Date.now(); touched = false;
   paintCard();
+  if (glance) soon(openRest, MORE_AFTER_MS);
   // The window can turn click-through under a still pointer and never send
   // pointerleave; close as soon as the pointer is really elsewhere.
   clearInterval(watch);
@@ -120,12 +142,27 @@ export function openCard() {
   followMorph();
 }
 
+function openRest() {
+  if (!N.cardOpen || !small || !pill.matches(":hover")) return;
+  small = false; paintCard(); followMorph();
+}
+
+/** Used, or read for a while: welcome. Gone at once: it was in the way.
+ *  Anything between says nothing. */
+function judge() {
+  const lasted = Date.now() - openedAt;
+  if (touched || lasted >= READ_MS + CLOSE_AFTER_MS) learnManners(true);
+  else if (lasted < GLANCE_MS + CLOSE_AFTER_MS) learnManners(false);
+}
+
 let leaving = null;
 export function closeCard() {
   clearTimeout(intent);
   clearInterval(watch);
   if (!N.cardOpen) return;
   N.cardOpen = false;
+  if (openedByPointer) judge();
+  openedByPointer = false;
   // Windows takes the blur away a beat after we ask. Shrinking first left a
   // blurred sheet the size of the card: hold the card, solid, until it is gone.
   if (body.classList.contains("native-material") && body.classList.contains("surface-glass")) {
@@ -141,7 +178,8 @@ export function closeCard() {
 function finishClose() {
   clearTimeout(leaving);
   if (N.cardOpen) return;
-  body.classList.remove("card", "card-leaving", "card-files", "card-agents");
+  small = false;
+  body.classList.remove("card", "card-leaving", "card-files", "card-agents", "card-small");
   followMorph();
   paintPresence();
 }
@@ -156,13 +194,23 @@ onMaterialSettled((shapes) => {
 export function closeIfEmpty() { if (N.cardOpen && !hasContent()) closeCard(); }
 
 const soon = (fn, ms) => { clearTimeout(intent); intent = setTimeout(fn, ms); };
-// Intent delay in, a short grace out: brushing past the edge does nothing, and
-// leaving by a pixel does not snap it shut.
-pill.addEventListener("pointerenter", () => {
-  if (!N.canPeek || (N.live.hoverPreview !== true && !showsFiles() && !showsAgents())) return;
-  soon(() => { if (pill.matches(":hover")) openCard(); }, OPEN_AFTER_MS);
-});
-pill.addEventListener("pointerleave", () => { if (!N.dragging) soon(closeCard, CLOSE_AFTER_MS); });
+let openedByPointer = false;
+let rest = null; // where the pointer came to rest
+// Passing over it does nothing: the pointer has to stop there first.
+function resting(event) {
+  if (N.cardOpen || !manner.opens || !N.canPeek || (N.live.hoverPreview !== true && !showsFiles() && !showsAgents())) return;
+  if (event.type === "pointermove" && rest && Math.hypot(event.clientX - rest.x, event.clientY - rest.y) < RESTS_WITHIN_PX) return;
+  rest = { x: event.clientX, y: event.clientY };
+  soon(() => {
+    if (!pill.matches(":hover")) return;
+    openCard({ glance: true });
+    openedByPointer = N.cardOpen;
+  }, manner.waitMs);
+}
+pill.addEventListener("pointerenter", resting);
+pill.addEventListener("pointermove", resting);
+pill.addEventListener("pointerdown", () => { touched = true; }, true);
+pill.addEventListener("pointerleave", () => { rest = null; if (!N.dragging) soon(closeCard, CLOSE_AFTER_MS); });
 // Keyboard: focusing the pill opens the same card, so its controls are reachable.
 pill.addEventListener("focus", () => { if (pill.matches(":focus-visible")) { clearTimeout(intent); openCard(); } });
 pill.addEventListener("focusout", (e) => { if (!pill.contains(e.relatedTarget)) soon(closeCard, 220); });
@@ -179,4 +227,5 @@ pill.addEventListener("keydown", (e) => {
   invoke("notch_reveal").catch(() => {});
 });
 // A hidden notch starts again from the tab.
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") closeCard(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") closeCard(); else learnManners(); });
+learnManners();
