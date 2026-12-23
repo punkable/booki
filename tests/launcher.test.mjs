@@ -64,3 +64,11 @@ test("actions are searchable without fake executable paths and do not crowd an e
   assert.equal(result.run, run);
   assert.equal(result.path, undefined);
 });
+
+test("a letter brings the apps on the dock before actions and other programs", () => {
+  const pinned = [{ kind: "app", name: "Google Chrome", path: "C:/chrome.exe" }];
+  const installed = [{ items: [{ name: "Calculator", path: "C:/calc.exe" }] }];
+  const actions = [{ id: "audio", name: "Controls" }];
+  assert.deepEqual(launcherResults({ pinned, installed, actions }, "c").map((r) => r.name), ["Google Chrome", "Calculator", "Controls"]);
+  assert.equal(launcherResults({ pinned, installed, actions }, "contr")[0].name, "Controls");
+});

@@ -2,9 +2,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { dock as dockApi } from "../api.js";
 import { t } from "../i18n.js";
-import { InfoBar, SettingsSection, Toggle } from "./ui.jsx";
+import { AppPicker } from "./app-picker.jsx";
+import { InfoBar, Row, SettingsSection, Toggle } from "./ui.jsx";
 
 const REFRESH_MS = 4000;
+const names = (items = []) => items.flatMap((item) => (item.kind === "group" ? names(item.children) : [String(item.name || "").toLowerCase()]));
 
 export function AppNotices({ cfg, set }) {
   const rules = { enabled: false, showText: true, badges: false, apps: [], ...cfg.appNotices };
@@ -33,10 +35,11 @@ export function AppNotices({ cfg, set }) {
     if (on) setAccess(await dockApi.appNoticesAccess(true).catch(() => "unavailable") || "unavailable");
     update({ [key]: on });
   };
-  // A chosen app stays listed even if it has sent nothing lately.
-  const apps = [...rules.apps, ...sources.filter((source) => !rules.apps.some((app) => app.id === source.id))]
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const chosen = (id) => rules.apps.some((app) => app.id === id);
+  // Windows knows an app by an id that is also where its icon is.
+  const face = (app) => ({ ...app, path: `shell:AppsFolder\\${app.id}` });
+  const pinned = new Set(names(cfg.pinned));
+  const suggested = sources.filter((source) => pinned.has(source.name.toLowerCase()));
+  const keep = ({ id, name }) => ({ id, name });
   return <SettingsSection icon="bell" title={t("appNotice.title")} hint={rules.enabled ? t("appNotice.windowsHint") : null}>
     <Toggle label={t("appNotice.toggle")} hint={t("appNotice.hint")} checked={rules.enabled} onChange={(on) => turn("enabled", on)} />
     <Toggle label={t("appNotice.badges")} hint={t("appNotice.badgesHint")} checked={rules.badges} onChange={(on) => turn("badges", on)} />
@@ -45,10 +48,11 @@ export function AppNotices({ cfg, set }) {
       {t(access === "denied" ? "appNotice.denied" : "appNotice.unavailable")}
     </InfoBar>}
     {rules.enabled && access === "allowed" && <>
+      <Row label={t("appNotice.which")} hint={t("appNotice.whichHint")} stack>
+        <AppPicker label={t("appNotice.which")} chosen={rules.apps.map(face)} options={sources.map(face)} suggested={suggested} empty={t("appNotice.nobody")}
+          onAdd={(apps) => update({ apps: [...rules.apps, ...apps.map(keep)] })} onRemove={(app) => update({ apps: rules.apps.filter((item) => item.id !== app.id) })} />
+      </Row>
       <Toggle label={t("appNotice.text")} hint={t("appNotice.textHint")} checked={rules.showText} onChange={(showText) => update({ showText })} />
-      {apps.length ? apps.map((app) => <Toggle key={app.id} label={app.name} checked={chosen(app.id)}
-        onChange={(on) => update({ apps: on ? [...rules.apps, { id: app.id, name: app.name }] : rules.apps.filter((item) => item.id !== app.id) })} />)
-        : <p className="row-block muted" role="status">{t("appNotice.empty")}</p>}
     </>}
   </SettingsSection>;
 }

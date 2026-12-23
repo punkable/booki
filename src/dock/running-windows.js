@@ -80,16 +80,16 @@ export function startRunningPoll() {
         if (!app || app.kind === "separator" || app.kind === "trash" || app.kind === "action") return;
         const matches = matchWins(app);
         if (t.dataset.appWidget) paintAppWidget(t, app, matches);
-        const badge = t.querySelector(".badge");
         if (matches.length) {
           t.dataset.running = "true";
           t.dataset.hwnd = String(matches[0].hwnd);
           t.classList.remove("launching");
-          if (badge) badge.textContent = matches.length > 1 ? String(matches.length) : "";
+          // Up to three dots; numbers are for notifications.
+          t.dataset.windows = String(Math.min(3, matches.length));
         } else {
           t.dataset.running = "false";
           delete t.dataset.hwnd;
-          if (badge) badge.textContent = "";
+          delete t.dataset.windows;
         }
         // The dot and the count are visual; say the same thing to a screen reader.
         const said = say(matches.length);

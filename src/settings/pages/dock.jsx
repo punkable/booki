@@ -4,16 +4,14 @@ import { DOCK_PRESETS } from "../../dock/presets.js";
 import React, { useEffect, useState } from "react";
 import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
-import { overMaximized, resolveNotchMode } from "../../notch-mode.js";
 import { resolveSurfaceStyle, translucent } from "../../surface.js";
 import { colorSource, surfaceColor } from "../../system-look.js";
 import { DockPreview } from "../dock-preview.jsx";
-import { AppNotices } from "../app-notices.jsx";
+import { AppPicker } from "../app-picker.jsx";
+import { baseTitle, pathKey } from "../../dock/app-candidates.js";
 import { FinishPicker } from "../finish-picker.jsx";
 import { AccentPicker, ColorSourcePicker, PositionPicker, SurfaceColorPicker, positionEdges, positionSlots, slotLabel } from "../controls.jsx";
-import { CollapsibleSection, DockScene, RadioGroup, PageHeader, Row, SegmentedControl, Select, SettingsSection, Slider, Toggle } from "../ui.jsx";
-
-const seconds = (ms) => `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : ms % 100 === 0 ? 1 : 2)} s`;
+import { CollapsibleSection, DockScene, RadioGroup, PageHeader, Row, SegmentedControl, Select, SettingsSection, Slider, Toggle, seconds } from "../ui.jsx";
 
 export function DockPage({ cfg, set }) {
   const [monitors, setMonitors] = useState([]);
@@ -23,7 +21,6 @@ export function DockPage({ cfg, set }) {
   const afterPlacement = { flush: true, afterSave: () => dockApi.notchPreview() };
   const afterSurface = { flush: true, afterSave: () => dockApi.notchPreview() };
   const hides = (cfg.autoHideMode || "smart") !== "off";
-  const vertical = cfg.edge === "left" || cfg.edge === "right";
   const style = resolveSurfaceStyle(cfg);
   const seeThrough = translucent(cfg);
   const [strength, setStrength] = useState(null);
@@ -51,55 +48,12 @@ export function DockPage({ cfg, set }) {
       </Row>}
     </SettingsSection>
 
-    {/* The notch is where a hidden dock lives: how it looks, how it opens
-        and what it tells you, in one place. */}
-    {hides && <SettingsSection icon="sparkles" title={t("notch.section")}>
-      <RadioGroup label={t("beh.hidden")} value={resolveNotchMode(cfg)} onChange={(v) => set({ notchMode: v }, afterPlacement)}
-        options={[{ value: "attached", label: t("beh.attached"), hint: t("beh.attachedHint"), art: <DockScene dock={false} notch="attached" /> },
-          { value: "floating", label: t("beh.floating"), hint: t("beh.floatingHint"), art: <DockScene dock={false} notch="floating" /> },
-          { value: "smart", label: t("beh.dot"), hint: t("beh.dotHint"), art: <DockScene dock={false} notch="dot" /> }]} />
-      <RadioGroup label={t("beh.show")} value={cfg.notchTrigger || "click"} onChange={(v) => set({ notchTrigger: v })}
-        options={[{ value: "click", label: t("beh.click"), hint: t("beh.clickHint"), art: <DockScene dock={false} notch="attached" cursor="click" /> },
-          { value: "hover", label: t("beh.hover"), hint: t("beh.hoverHint"), art: <DockScene dock={false} notch="attached" cursor="hover" /> }]} />
-      {cfg.notchTrigger === "hover" && <Row label={t("beh.revealDelay")} hint={t("beh.revealDelayHint")}>
-        <Slider value={cfg.revealDelay ?? 300} min={0} max={1000} step={50} fmt={seconds} onChange={(v) => set({ revealDelay: v })} />
-      </Row>}
-      {!vertical && cfg.notchTrigger !== "hover" && <Toggle label={t("presence.preview")}
-        checked={cfg.notchLive?.hoverPreview === true}
-        onChange={(hoverPreview) => set({ notchLive: { ...cfg.notchLive, hoverPreview } })} />}
-      <Row label={t("beh.live")} hint={vertical ? t("beh.liveSide") : t("beh.liveHint")} stack>
-        <div className="live-toggles">
-          {["media", "timer", "battery", "volume", "download", "capture", "tray"].map((key) => <React.Fragment key={key}>
-            <Toggle label={t(`beh.live${key[0].toUpperCase()}${key.slice(1)}`)} hint={key === "tray" ? t("beh.liveTrayHint") : undefined}
-              checked={(cfg.notchLive || {})[key] !== false} onChange={(v) => set({ notchLive: { ...(cfg.notchLive || {}), [key]: v } })} />
-            {key === "media" && (cfg.notchLive || {}).media !== false && <Row label={t("notch.music")} hint={t(cfg.notchMusic === "playing" ? "notch.musicPlayingHint" : "notch.musicBriefHint")}>
-              <SegmentedControl value={cfg.notchMusic === "playing" ? "playing" : "brief"} onChange={(v) => set({ notchMusic: v })}
-                options={[{ value: "brief", label: t("notch.musicBrief") }, { value: "playing", label: t("notch.musicPlaying") }]} />
-            </Row>}
-          </React.Fragment>)}
-          <Toggle label={t("be.notchAgents")} hint={t("be.notchAgentsHint")} checked={cfg.notchAgents !== false} onChange={(v) => set({ notchAgents: v })} />
-        </div>
-      </Row>
-      <Toggle label={t("be.notchPresence")} hint={t("be.notchPresenceHint")} checked={cfg.notchVisibility !== "always"}
-        onChange={(v) => set({ notchVisibility: v ? "auto" : "always" })} />
-      {cfg.notchVisibility !== "always" && <Row label={t("presence.maximized")} hint={t(`presence.maximized.${overMaximized(cfg.notchLive)}`)}>
-        <SegmentedControl value={overMaximized(cfg.notchLive)}
-          options={["dim", "full", "hide"].map((value) => ({ value, label: t(`presence.maximized.${value}Short`) }))}
-          onChange={(v) => set({ notchLive: { ...cfg.notchLive, overMaximized: v } })} />
-      </Row>}
-      {cfg.notchVisibility !== "always" && ["hideVideo", "predict"].map((key) =>
-        <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
-          onChange={(v) => set({ notchLive: { ...cfg.notchLive, [key]: v } })} />)}
-    </SettingsSection>}
-
-    <AppNotices cfg={cfg} set={set} />
-
     <SettingsSection icon="shield" title={t("beh.exceptions")}>
       <Toggle label={t("be.hideInFullscreen")} hint={t("be.hideInFullscreenHint")} checked={cfg.hideInFullscreen !== false} onChange={(v) => set({ hideInFullscreen: v })} />
       {cfg.hideInFullscreen !== false && ["criticalPower", ...(cfg.notchAgents !== false ? ["urgentAgents"] : [])].map(key =>
         <Toggle key={key} label={t(`presence.${key}`)} checked={cfg.notchLive?.[key] !== false}
           onChange={value => set({ notchLive: { ...cfg.notchLive, [key]: value } })} />)}
-      <AppExceptions apps={cfg.hideForApps || []} onChange={(list) => set({ hideForApps: list })} />
+      <AppExceptions cfg={cfg} apps={cfg.hideForApps || []} onChange={(list) => set({ hideForApps: list })} />
     </SettingsSection>
 
     <SettingsSection icon="app" title={t("be.position")}>
@@ -198,26 +152,31 @@ export function DockPage({ cfg, set }) {
   </>;
 }
 
+const flatPins = (items = []) => items.flatMap((item) => (item.kind === "group" ? flatPins(item.children) : item.kind === "app" ? [item] : []));
+const exeOf = (path) => String(path || "").split(/[\\/]/).pop().toLowerCase();
+const titled = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+
 /** Programs that keep the dock tucked away while they are in front. Picked
- *  from the windows open now, stored as their file name ("code.exe"). */
-function AppExceptions({ apps, onChange }) {
-  const [open, setOpen] = useState([]);
-  const refresh = () => dockApi.listWindows().then((list) => {
-    const names = new Map();
-    for (const w of list || []) {
-      const exe = (w.exe || "").split(/[\\/]/).pop().toLowerCase();
-      if (exe && !apps.includes(exe) && !names.has(exe)) names.set(exe, w.title || exe);
-    }
-    setOpen([...names].map(([value, title]) => ({ value, label: `${title} · ${value}` })));
-  }).catch(() => {});
-  useEffect(() => { refresh(); }, [apps.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+ *  from the windows open now, stored as their file name ("code.exe") and shown
+ *  by the name and icon people know them by. */
+function AppExceptions({ cfg, apps, onChange }) {
+  const [windows, setWindows] = useState([]);
+  useEffect(() => {
+    const look = () => dockApi.listWindows().then((list) => setWindows(list || [])).catch(() => {});
+    void look();
+    // Someone goes and opens the app they are missing here.
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, []);
+  const pins = flatPins(cfg.pinned);
+  const describe = (exe) => {
+    const open = windows.find((w) => exeOf(w.exe) === exe);
+    const pin = pins.find((item) => exeOf(item.path) === exe || (open && pathKey(item.path) === pathKey(open.exe)));
+    return { id: exe, name: pin?.name || open?.app || titled(baseTitle(exe)), path: open?.exe || pin?.path || "" };
+  };
+  const options = [...new Set(windows.map((w) => exeOf(w.exe)).filter(Boolean))].map(describe);
   return <Row label={t("beh.apps")} hint={t("beh.appsHint")} stack>
-    <div className="app-exceptions">
-      {apps.length ? apps.map((exe) => <span className="app-exception" key={exe}>{exe}
-        <button type="button" aria-label={`${t("beh.removeApp")} ${exe}`} title={t("beh.removeApp")} onClick={() => onChange(apps.filter((a) => a !== exe))}>×</button>
-      </span>) : <span className="ui-row-hint">{t("beh.noApps")}</span>}
-    </div>
-    {open.length > 0 && <Select label={t("beh.addApp")} value="" options={[{ value: "", label: t("beh.addApp") }, ...open]}
-      onChange={(v) => v && onChange([...apps, v])} />}
+    <AppPicker label={t("beh.apps")} chosen={apps.map(describe)} options={options} empty={t("beh.noApps")}
+      onAdd={(added) => onChange([...apps, ...added.map((app) => app.id)])} onRemove={(app) => onChange(apps.filter((exe) => exe !== app.id))} />
   </Row>;
 }

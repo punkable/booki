@@ -14,7 +14,7 @@ export async function showBookiMenu(event) {
         await cached?.close();
         cached = await Menu.new({ items: [
           { id: 'booki-show', text: t('m.open'), action: () => dock.summonDock() },
-          { id: 'booki-settings', text: t('m.settings'), action: () => dock.openSettingsTab('dock') },
+          { id: 'booki-settings', text: t('m.settings'), action: () => dock.openSettingsTab('notch') },
           { id: 'booki-library', text: t('workspace.library'), action: () => dock.openSettingsTab('apps') },
         ] });
         language = lang;

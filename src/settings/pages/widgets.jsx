@@ -153,7 +153,7 @@ export function WidgetsPage({ cfg, set, focusedPin, startAdding = false }) {
         </div>
       </header>
       <WidgetFields key={`${selected.id}:${selected.widget}`} item={selected} cfg={cfg} set={set} onChange={change} />
-      {saved && <div className="card pin-hotkey"><PinHotkey pin={saved} onChange={(hotkey) => set({ pinned: updatePin(cfg.pinned, saved.id, { hotkey }) })} /></div>}
+      {saved && <div className="ui-group pin-hotkey"><PinHotkey pin={saved} onChange={(hotkey) => set({ pinned: updatePin(cfg.pinned, saved.id, { hotkey }) })} /></div>}
     </div>
   </>;
   return <>

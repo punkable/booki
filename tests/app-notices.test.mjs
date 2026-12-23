@@ -39,24 +39,30 @@ test("only the app's name when the text is off, and nothing during Do not distur
   assert.deepEqual(errors, []); await page.close();
 });
 
-const openDock = async (page) => { await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click(); };
+const openNotch = async (page) => { await page.getByRole("navigation").getByRole("button", { name: "Notch", exact: true }).click(); };
 const label = "Show Windows notifications on the notch";
 
-test("Settings asks Windows only when switched on, then lists the apps to choose", async () => {
+test("Settings asks Windows only when switched on, and shows only the chosen apps", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({}), viewport: { width: 1100, height: 800 },
-    initScript: bridge(`if (cmd === "app_notices_access") return Promise.resolve("allowed"); if (cmd === "app_notice_sources") return Promise.resolve([{ id: "Chat!App", name: "Chat" }, { id: "Mail!App", name: "Mail" }]);`) });
-  await openDock(page);
+    initScript: bridge(`if (cmd === "app_notices_access") return Promise.resolve("allowed"); if (cmd === "app_notice_sources") return Promise.resolve([{ id: "Chat!App", name: "Chat" }, { id: "Mail!App", name: "Mail" }, ...Array.from({ length: 30 }, (_, i) => ({ id: "x" + i, name: "Other " + i }))]);`) });
+  await openNotch(page);
   await page.getByRole("switch", { name: label, exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.__calls.some(([cmd]) => cmd.startsWith("app_notice"))), false);
   await page.getByRole("switch", { name: label, exact: true }).click();
-  await page.getByRole("switch", { name: "Chat", exact: true }).click();
+  // Thirty apps know how to notify: none is listed until someone looks for one.
+  await page.getByRole("button", { name: "Add app", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search apps…", exact: true }).fill("cha");
+  await page.keyboard.press("Enter");
   await waitForAsyncCondition(page, async () => {
     const rules = (await window.__TAURI__.core.invoke("get_config")).appNotices;
     return rules?.enabled && rules.apps.length === 1 && rules.apps[0].id === "Chat!App";
   });
   assert.equal(await page.evaluate(() => window.__calls.filter(([cmd, args]) => cmd === "app_notices_access" && args.ask).length), 1);
-  assert.equal(await page.getByRole("switch", { name: "Mail", exact: true }).getAttribute("aria-checked"), "false");
-  await page.getByRole("switch", { name: "Chat", exact: true }).scrollIntoViewIfNeeded();
+  assert.deepEqual(await page.locator(".app-chip-name").allTextContents(), ["Chat"]);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".app-picker-list").count(), 0);
+  await page.getByRole("button", { name: /Chat$/ }).click();
+  await page.getByText("None yet: choose at least one.").waitFor();
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   assert.deepEqual(errors, []); await page.close();
 });
@@ -64,7 +70,7 @@ test("Settings asks Windows only when switched on, then lists the apps to choose
 test("without permission Settings says so and opens Windows' page", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ appNotices: { enabled: true, showText: true, apps: [] } }), viewport: { width: 1100, height: 800 },
     initScript: bridge(`if (cmd === "app_notices_access") return Promise.resolve("denied"); if (cmd === "app_notice_sources") return Promise.resolve([]);`) });
-  await openDock(page);
+  await openNotch(page);
   await page.getByRole("button", { name: "Open permissions", exact: true }).click();
   assert.ok(await page.evaluate(() => window.__calls.some(([cmd, args]) => cmd === "launch_app" && args.path === "ms-settings:privacy-notifications")));
   assert.deepEqual(errors, []); await page.close();

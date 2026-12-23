@@ -26,7 +26,7 @@ function wordScore(keywords, q) {
  * `{ kind: "window"|"pin"|"app", name, path, args, hwnd?, folder? }`.
  * An empty query lists what is most likely wanted: pinned items and the apps
  * used most. A typed query searches everything, preferring name prefixes,
- * then open windows, pinned and frequent items. Launchers are listed once per
+ * then what the person put on the dock or uses most, then open windows. Launchers are listed once per
  * path, and carry `hwnd` when the app already has a window.
  */
 export function launcherResults({ pinned = [], installed = [], frequent = [], windows = [], actions = [] }, query, limit = LIMIT) {
@@ -45,9 +45,9 @@ export function launcherResults({ pinned = [], installed = [], frequent = [], wi
   walk(pinned);
   for (const item of flat) {
     if (item.kind !== "app" && item.kind !== "folder") continue;
-    add({ kind: "pin", name: item.name || baseTitle(item.path), path: item.path, args: item.args || [], folder: item.kind === "folder" }, 4);
+    add({ kind: "pin", name: item.name || baseTitle(item.path), path: item.path, args: item.args || [], folder: item.kind === "folder" }, 12);
   }
-  frequent.forEach((app, i) => add({ kind: "app", name: app.name, path: app.path, args: app.args || [] }, 3 - Math.min(2, i / 4)));
+  frequent.forEach((app, i) => add({ kind: "app", name: app.name, path: app.path, args: app.args || [] }, 9 - Math.min(6, i / 2)));
   // Open windows lead, typed or not: like Start, the first thing offered is
   // what you were just using.
   // Without a query, an app already listed (pinned or frequent) is not
@@ -55,10 +55,11 @@ export function launcherResults({ pinned = [], installed = [], frequent = [], wi
   for (const w of windows) {
     if (!w.exe || !w.title) continue;
     if (!q && out.has(pathKey(w.exe))) continue;
-    add({ kind: "window", name: w.title, path: w.exe, args: [], hwnd: w.hwnd }, 5);
+    add({ kind: "window", name: w.title, path: w.exe, args: [], hwnd: w.hwnd }, q ? 5 : 13);
   }
   if (q) {
-    for (const action of actions) add({ ...action, kind: "action" }, 2);
+    // One or two letters are someone reaching for an app, not for an action.
+    for (const action of actions) add({ ...action, kind: "action" }, q.length < 3 ? -8 : 3);
     for (const group of installed) for (const item of group.items || []) {
       if (!item.is_dir) add({ kind: "app", name: item.name, path: item.path, args: item.args || [] }, 0);
     }

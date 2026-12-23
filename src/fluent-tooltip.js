@@ -32,6 +32,19 @@ function show(el) {
   box.textContent = text;
   box.classList.remove("show");
   const r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, gap = 8;
+  // In a menu the rows above and below are the other choices: go beside it.
+  const menu = el.closest('[role="menu"], .menu');
+  if (menu) {
+    const m = menu.getBoundingClientRect();
+    const right = m.right + gap + w <= innerWidth - 4;
+    if (!right && m.left - gap - w < 4) return;
+    box.style.left = `${right ? m.right + gap : m.left - gap - w}px`;
+    box.style.top = `${Math.max(4, Math.min(innerHeight - h - 4, r.top + r.height / 2 - h / 2))}px`;
+    box.dataset.side = "beside";
+    requestAnimationFrame(() => box.classList.add("show"));
+    el.setAttribute("aria-describedby", box.id);
+    return;
+  }
   const below = r.bottom + gap + h <= innerHeight - 4;
   box.style.left = `${Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2))}px`;
   box.style.top = `${below ? r.bottom + gap : Math.max(4, r.top - gap - h)}px`;

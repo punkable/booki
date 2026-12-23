@@ -181,6 +181,17 @@ export function Toggle({ checked, onChange, label, hint }) {
   );
 }
 
+/** Several switches of one kind, side by side: a glyph and a name each. */
+export function ToggleTiles({ items }) {
+  return <div className="toggle-tiles">{items.map(({ key, glyph, label, hint, checked, onChange }) => <div key={key} data-setting-label={label}>
+    <button type="button" role="switch" className="toggle-tile" aria-label={label} aria-checked={!!checked} title={hint} onClick={() => onChange(!checked)}>
+      <Icon name={glyph} className="toggle-tile-glyph" /><span className="toggle-tile-label">{label}</span><span className="toggle-tile-mark" aria-hidden="true"><Icon name="check" /></span>
+    </button>
+  </div>)}</div>;
+}
+
+export const seconds = (ms) => `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : ms % 100 === 0 ? 1 : 2)} s`;
+
 /** Range slider with its value shown beside it. */
 export function Slider({ value, min, max, step, onChange, fmt }) {
   const label = useContext(RowLabel);

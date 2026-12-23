@@ -143,10 +143,6 @@ function appTile(item) {
   label.textContent = item.name;
   el.appendChild(label);
 
-  const badge = document.createElement("span");
-  badge.className = "badge";
-  el.appendChild(badge);
-
   const addGlyph = () => {
     if (el.querySelector(":scope > .glyph, :scope > img")) return;
     const look = pinFallback(item);
@@ -296,10 +292,6 @@ function groupTile(item) {
   label.className = "label";
   label.textContent = unnamed ? "" : (item.name || t("group.new"));
   el.appendChild(label);
-
-  const badge = document.createElement("span");
-  badge.className = "badge";
-  el.appendChild(badge);
 
   const rm = document.createElement("span");
   rm.className = "rm"; rm.setAttribute("aria-hidden", "true");

@@ -134,7 +134,8 @@ test("settings preserve edits during a delayed save and an external dock update"
   await page.getByRole("radio", { name: /^When a window covers it/ }).click();
   await page.waitForFunction(() => window.__saving);
   await page.getByRole("radio", { name: /^Whenever you're not using it/ }).click();
-  await page.getByRole("radio", { name: /^Point at the notch/ }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "Notch", exact: true }).click();
+  await page.getByRole("radio", { name: "On hover", exact: true }).click();
   await page.evaluate(async () => {
     await window.__TAURI__.core.invoke("save_config", { patch: { pinned: [{ id: "external", kind: "app", name: "External", path: "C:/external.exe" }] } });
     for (const cb of window.__listeners["booki://config-changed"] || []) cb({ payload: null });
@@ -146,6 +147,7 @@ test("settings preserve edits during a delayed save and an external dock update"
   const saved = await page.evaluate(() => window.__TAURI__.core.invoke("get_config"));
   assert.equal(saved.autoHideMode, "edge"); assert.equal(saved.notchTrigger, "hover");
   assert.equal(saved.pinned[0].name, "External");
+  await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click();
   assert.equal(await page.getByRole("radio", { name: /^Whenever you're not using it/ }).getAttribute("aria-checked"), "true");
   assert.deepEqual(errors, []); await page.close();
 });

@@ -17,6 +17,7 @@ import { SettingsBoundary } from "./settings/error-boundary.jsx";
 import { ChangelogModal } from "./settings/changelog.jsx";
 import { HomePage } from "./settings/pages/home.jsx";
 import { DockPage } from "./settings/pages/dock.jsx";
+import { NotchPage } from "./settings/pages/notch.jsx";
 import { WidgetsPage } from "./settings/pages/widgets.jsx";
 import { AppsPage } from "./settings/pages/apps.jsx";
 import { PluginsPage } from "./settings/pages/plugins.jsx";
@@ -32,6 +33,7 @@ watchLongTasks("settings");
 const PAGES = [
   ["home", "overhaul.home", "home"],
   ["dock", "tab.dock", "dock"],
+  ["notch", "notch.section", "notch"],
   ["widgets", "tab.widgets", "widgets"],
   ["apps", "overhaul.appsFolders", "folder"],
   ["plugins", "plugins.title", "plugins"],
@@ -40,7 +42,7 @@ const PAGES = [
 ];
 const PAGE_IDS = PAGES.map(([id]) => id);
 /** Pages from older builds (the dock, saved state, search) → where they live now. */
-const MOVED = { appearance: "dock", autohide: "dock", notch: "dock", general: "system", profiles: "system", shortcuts: "system", faq: "about", clipboard: "widgets" };
+const MOVED = { appearance: "dock", autohide: "dock", general: "system", profiles: "system", shortcuts: "system", faq: "about", clipboard: "widgets" };
 const pageOf = (id) => (PAGE_IDS.includes(id) ? id : MOVED[id] || null);
 
 function Search({ onChoose }) {
@@ -223,6 +225,7 @@ function App() {
         <SettingsBoundary key={page} onHome={() => navigate("home")}>
           {page === "home" && <HomePage cfg={cfg} set={set} navigate={navigate} reveal={(tab, key) => { navigate(tab); setSearchTarget({ key, tab, label: t(key) }); }} onSelect={select} onWhatsNew={() => setShowChangelog(true)} />}
           {page === "dock" && <DockPage {...pageProps} />}
+          {page === "notch" && <NotchPage {...pageProps} navigate={navigate} />}
           {page === "widgets" && <WidgetsPage key={targetVisit} {...pageProps} startAdding={startAdding} />}
           {page === "apps" && <AppsPage {...pageProps} />}
           {page === "plugins" && <PluginsPage cfg={cfg} set={set} beforeInstall={store.settled} />}

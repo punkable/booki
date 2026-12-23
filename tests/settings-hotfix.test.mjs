@@ -219,13 +219,12 @@ test('plugins have their own searchable page and installation stays deliberate',
   assert.equal(await page.locator('.plugin-card').count(), 5);
   assert.deepEqual(await page.evaluate(() => window.__pluginInstalls), []);
   const section = page.locator('.plugin-card').filter({ has: page.getByRole('heading', { name: 'HeadsetControl', exact: true }) });
-  assert.equal(await section.getByRole('button', { name: 'Download and install', exact: true }).isDisabled(), true);
-  // One acceptance for the page, not a checkbox on every card.
-  assert.equal(await page.getByRole('checkbox', { name: /I accept the plugin terms/ }).count(), 1);
-  await page.getByRole('checkbox', { name: /I accept the plugin terms/ }).check();
-  await section.getByRole('button', { name: 'Download and install', exact: true }).waitFor({ state: 'visible' });
-  await page.waitForFunction(() => ![...document.querySelectorAll('.plugin-card button')].find((b) => b.textContent === 'Download and install')?.disabled);
+  // The terms come with the first install; Cancel installs nothing.
   await section.getByRole('button', { name: 'Download and install', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert.deepEqual(await page.evaluate(() => window.__pluginInstalls), []);
+  await section.getByRole('button', { name: 'Download and install', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept and install', exact: true }).click();
   const error = section.getByRole('alert');
   await error.waitFor();
   assert.match(await error.innerText(), /Download unavailable/);

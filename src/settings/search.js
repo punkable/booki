@@ -9,9 +9,9 @@ import { t } from "../i18n.js";
 // that hosts it. The label must match the row's data-setting-label so the
 // result can scroll to it.
 export const SEARCH_INDEX = [
-  ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "dock"], ["beh.hidden", "dock"], ["be.notchPresence", "dock"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
-  ["presence.preview", "dock"], ["presence.hideVideo", "dock"], ["presence.maximized", "dock"], ["presence.predict", "dock"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "dock"], ["appNotice.badges", "dock"],
-  ["notch.section", "dock"], ["beh.live", "dock"], ["beh.liveMedia", "dock"], ["beh.liveTimer", "dock"], ["beh.liveBattery", "dock"], ["beh.liveVolume", "dock"], ["beh.liveDownload", "dock"], ["beh.liveCapture", "dock"], ["beh.liveTray", "dock"], ["notch.music", "dock"], ["be.notchAgents", "dock"], ["refine.presets", "dock"],
+  ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "notch"], ["beh.hidden", "notch"], ["be.notchPresence", "notch"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
+  ["presence.preview", "notch"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "dock"], ["presence.urgentAgents", "dock"], ["beh.exceptions", "dock"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
+  ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["be.notchAgents", "notch"], ["refine.presets", "dock"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["tab.appearance", "dock"], ["ap.theme", "dock"], ["look.source", "dock"], ["dock.intensity", "dock"], ["finish.title", "dock"], ["surface.color", "dock"],
   ["gp.size", "dock"], ["ap.iconSize", "dock"], ["ap.spacing", "dock"], ["ap.radius", "dock"],
@@ -28,15 +28,15 @@ export const SEARCH_INDEX = [
 // magnification, a picked colour…). When the row is hidden, the result goes
 // to the section or switch that controls it instead of doing nothing.
 export const SEARCH_PARENT = {
-  "notch.section": "dock.behavior", "presence.preview": "notch.section",
+  "presence.preview": "beh.show",
   "presence.hideVideo": "be.notchPresence", "presence.maximized": "be.notchPresence", "presence.predict": "be.notchPresence", "presence.criticalPower": "be.hideInFullscreen", "presence.urgentAgents": "be.hideInFullscreen",
-  "beh.show": "notch.section", "beh.hidden": "notch.section", ...Object.fromEntries(["Media", "Timer", "Battery", "Volume", "Download", "Capture", "Tray"].map((kind) => [`beh.live${kind}`, "beh.live"])), "be.notchPresence": "notch.section", "beh.live": "notch.section", "notch.music": "beh.live", "be.notchAgents": "notch.section", "be.hideDelay": "dock.behavior",
+  "notch.music": "beh.live", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "look.source",
   "dock.intensity": "tab.appearance", "surface.color": "tab.appearance",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
 
-const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system" };
+const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system" };
 
 const SEARCH_ALIASES = {
   "ab.updates": "actualizar booki buscar actualizaciones update updates",

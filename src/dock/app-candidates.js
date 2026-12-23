@@ -45,7 +45,7 @@ export function runningCandidates(windows, keys, identities = {}) {
     const id = appKey({ path: exe }, identities); if (seen.has(id)) continue; seen.add(id);
     const title = baseTitle(exe);
     if (/^(booki|explorer|applicationframehost|searchhost|shellexperiencehost|textinputhost)$/i.test(title)) continue;
-    out.push({ name: title === title.toLowerCase() ? title[0].toUpperCase() + title.slice(1) : title, path: exe, pinned: isPinned(keys, exe, title, identities) });
+    out.push({ name: w.app || (title === title.toLowerCase() ? title[0].toUpperCase() + title.slice(1) : title), path: exe, pinned: isPinned(keys, exe, title, identities) });
   }
   return out.sort((a, b) => Number(a.pinned) - Number(b.pinned) || a.name.localeCompare(b.name));
 }

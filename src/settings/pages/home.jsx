@@ -147,7 +147,7 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
       <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("tab.appearance")} />
       <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme")} />
       <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
-      <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={toDock("beh.hidden")} />
+      <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={() => reveal("notch", "beh.hidden")} />
       <QuickTile glyph="grid" hue="#29766b" label={t("ap.iconSize")} value={`${cfg.iconSize ?? 48} px`} onClick={toDock("ap.iconSize")} />
     </div>
 

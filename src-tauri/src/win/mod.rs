@@ -16,6 +16,9 @@ pub struct WindowInfo {
     /// matching a pinned app to its live window. Empty if it couldn't be read.
     #[serde(default)]
     pub exe: String,
+    /// The program's own name ("Microsoft Edge", not "msedge").
+    #[serde(default)]
+    pub app: String,
 }
 
 #[cfg(windows)]

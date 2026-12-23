@@ -5,13 +5,13 @@ import { candidateSections, pinnedKeys, pathKey, appKey, appCategory } from '../
 import { PIN_DRAG_TYPE } from '../pins.js';
 import { Icon } from './ui.jsx';
 
-function AppIcon({ path, name, revision }) {
+export function AppIcon({ path, name, revision }) {
   const [src, setSrc] = useState(null); const ref = useRef(null);
   useEffect(() => {
     let alive = true; setSrc(null);
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect(); dock.appIcon(path).then((uri) => { if (alive) setSrc(uri); }).catch(() => {});
+      observer.disconnect(); if (!path) return; dock.appIcon(path).then((uri) => { if (alive) setSrc(uri); }).catch(() => {});
     }, { root: ref.current?.closest('.settings-main') || null, rootMargin: '400px 0px' });
     if (ref.current) observer.observe(ref.current);
     return () => { alive = false; observer.disconnect(); };

@@ -55,6 +55,9 @@ export function createDockTooltip(root, { edge, describe, blocked, dismiss = (ac
   function enter(event) {
     const tile = event.target.closest?.('.tile[data-id]');
     if (!tile || !root.contains(tile) || tile.classList.contains('separator') || blocked() || tile === anchor) return;
+    // A click also moves the focus; its hint would come back over the panel
+    // or the menu that same click opens.
+    if (event.type === 'focusin' && !tile.matches(':focus-visible')) return;
     hide(); anchor = tile;
     // Like the taskbar: the first hint waits for a deliberate hover; while
     // one was just open, sliding to the next tile shows its hint at once.

@@ -546,7 +546,7 @@ body.show-labels .tile.group.unnamed .label { display: none; }
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.34));
 }
 
-/* Window-count badge */
+/* How many things are in the trash. */
 .tile .badge {
   position: absolute;
   top: -3px;
@@ -574,7 +574,7 @@ body.show-labels .tile.group.unnamed .label { display: none; }
 }
 .tile .badge:not(:empty) { display: flex; }
 
-/* Waiting notifications, in the taskbar's red. The window count steps down. */
+/* Waiting notifications, in the taskbar's red. */
 .unread {
   position: absolute;
   top: -4px;
@@ -595,7 +595,6 @@ body.show-labels .tile.group.unnamed .label { display: none; }
   pointer-events: none;
 }
 .stack-item .unread { top: 0; right: 6px; }
-.tile:has(> .unread) .badge { top: auto; bottom: -3px; }
 .unread.grew { animation: unread-hop var(--dur-5) cubic-bezier(0.3, 1.5, 0.5, 1); }
 @keyframes unread-hop { from { scale: 0.4; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unread.grew { animation: none; } }
@@ -783,6 +782,17 @@ body.edge-right .tile.launching::after { bottom: 50%; left: auto; right: -5px; t
 body.edge-top .tile[data-running="true"]::after { bottom: auto; top: -5px; }
 body.edge-left .tile[data-running="true"]::after { bottom: 50%; left: -5px; transform: translateY(50%); width: 3px; height: 6px; }
 body.edge-right .tile[data-running="true"]::after { bottom: 50%; left: auto; right: -5px; transform: translateY(50%); width: 3px; height: 6px; }
+/* Two windows, two dots; three or more, three. */
+.tile[data-running="true"]:is([data-windows="2"], [data-windows="3"])::after {
+  width: 14px;
+  border-radius: 0;
+  box-shadow: none;
+  background: radial-gradient(circle at center, var(--accent) 0 2px, transparent 2.4px) 0 0 / 7px 100%;
+}
+.tile[data-running="true"][data-windows="3"]::after { width: 21px; }
+.tile[data-running="true"]:is([data-windows="2"], [data-windows="3"])::after { height: 4px; }
+body:is(.edge-left, .edge-right) .tile[data-running="true"]:is([data-windows="2"], [data-windows="3"])::after { width: 4px; height: 14px; background-size: 100% 7px; }
+body:is(.edge-left, .edge-right) .tile[data-running="true"][data-windows="3"]::after { height: 21px; }
 /* A window of this app is flashing on the taskbar: the running pill widens,
    turns amber and breathes until that window comes to the front or the tile
    is clicked (dock.js paintAttention). It stays visible even when running
@@ -2098,7 +2108,6 @@ body.stack-open .tile > .label { opacity: 0 !important; transition: none; }
 body:is(.edge-left, .edge-right) .tile.app-wide { width: var(--size); padding: 0; background: transparent; justify-content: center; }
 body:is(.edge-left, .edge-right) .tile.app-wide .aw-body { display: none; }
 .tile.app-wide > img, .tile.app-wide > .glyph { order: -1; }
-.tile.app-wide > .badge { left: calc(var(--size) * 0.5); right: auto; }
 /* Inside a hub card the card is the surface: the read-out drops its own
    fill and border so there is one rounded edge, not two. */
 .stack-item.stack-widget > .tile.widget.in-flyout .w-card { background: transparent !important; border: 0 !important; box-shadow: none !important; }

@@ -20,7 +20,7 @@ import { PreviewPin } from './dock-preview.jsx';
 import { GroupLook } from './group-look.jsx';
 import { PinHotkey } from './controls.jsx';
 import { GroupCreator } from './group-creator.jsx';
-import { BreadcrumbHeader, Icon, PageHeader, useModalControls } from './ui.jsx';
+import { BreadcrumbHeader, Icon, PageHeader, Row, useModalControls } from './ui.jsx';
 
 /** Catalog, destination and inspector share one committed pin model.
  *
@@ -312,7 +312,7 @@ export function LibraryWorkspace({ cfg, set, listInstalled, focusedPin, iconPick
       onLook={(style) => commit(updatePin(latest.current.pinned, selected.id, { style }))}
       onIcon={() => pickIcon(selected)} onAdd={() => addInto(selected.id)} />}
     {selected.kind === 'group' && openGroup?.id === selected.id && editor}
-    {selected.kind === 'group' && <div className="card pin-hotkey"><PinHotkey pin={selected} onChange={keepHotkey} /></div>}
+    {selected.kind === 'group' && <div className="ui-group pin-hotkey"><PinHotkey pin={selected} onChange={keepHotkey} /></div>}
     {selected.kind !== 'group' && <div className="library-inspector library-page" tabIndex={-1}>
 
           <div className="library-detail-head">
@@ -320,39 +320,22 @@ export function LibraryWorkspace({ cfg, set, listInstalled, focusedPin, iconPick
             <div className="library-detail-title"><h2>{pinLabel(selected)}</h2><p>{kindLabel(selected)}</p></div>
             <Menu label={t('library.more')} icon="more" iconOnly items={moreItems} />
           </div>
-          <div className="library-detail-cards">
-            {selected.kind !== 'separator' && <label className="library-card library-field"><span>{t('apps.rename')}</span><input value={selected.name || ''} onChange={(event) => set({ pinned: updatePin(latest.current.pinned, selected.id, { name: event.target.value }) })} /></label>}
-            {selected.kind === 'group' && <div className="library-card">
-              <span className="library-card-title">{t('library.appearance')}</span>
-              <GroupLook key={selected.id} item={selected} onChange={(style) => commit(updatePin(latest.current.pinned, selected.id, { style }))} />
-              {!selected.style?.glyph && <button className="button" onClick={() => pickIcon(selected)}><Icon name="palette" />{t('apps.changeIcon')}</button>}
-            </div>}
-            {selected.kind === 'group' && <div className="library-card">
-              <span className="library-card-title">{t('library.contents')}</span>
-              <p className="library-card-hint">{t('library.contentsHint')}</p>
-              <div className="library-card-actions">
-                {openId !== selected.id && <button className="button" onClick={() => enter(selected)}><Icon name="folder" />{t('library.openGroup')}</button>}
-                <button className="button" onClick={() => addInto(selected.id)}><Icon name="plus" />{t('library.addHere')}</button>
-              </div>
-            </div>}
-            {['app', 'folder', 'action'].includes(selected.kind) && <div className="library-card library-card-row">
-              <span className="library-card-title">{t('library.icon')}</span>
+          <div className="ui-group library-fields">
+            {selected.kind !== 'separator' && <Row label={t('apps.rename')}><input className="text-field" aria-label={t('apps.rename')} value={selected.name || ''} onChange={(event) => set({ pinned: updatePin(latest.current.pinned, selected.id, { name: event.target.value }) })} /></Row>}
+            {['app', 'folder', 'action'].includes(selected.kind) && <Row label={t('library.icon')}>
               <button className="button" onClick={() => pickIcon(selected)}><Icon name="palette" />{t('apps.changeIcon')}</button>
-            </div>}
-            {['app', 'folder'].includes(selected.kind) && <div className="library-card"><PinHotkey pin={selected} onChange={keepHotkey} /></div>}
-            {selected.path && ['app', 'folder'].includes(selected.kind) && <div className="library-card">
-              <span className="library-card-title">{t('library.location')}</span>
-              <p className="library-path">{selected.path}</p>
-              {pathMissing && <p className="library-card-warning" role="status"><Icon name="alert" />{t('apps.missing')}</p>}
-              <div className="library-card-actions">
-                <button className="button" onClick={async () => { try { await dock.openLocation(selected.path); } catch { setError(t('overhaul.failed')); } }}><Icon name="external" />{t('apps.openLoc')}</button>
-                <button className="button" onClick={async () => {
-                  const id = selected.id;
-                  try { const path = await (selected.kind === 'folder' ? pickFolder() : pickAppFile()); if (path && findPin(latest.current.pinned, id)) commit(updatePin(latest.current.pinned, id, { path, icon: null })); }
-                  catch { setError(t('overhaul.failed')); }
-                }}><Icon name="folder" />{t('apps.reassign')}</button>
-              </div>
-            </div>}
+            </Row>}
+            {['app', 'folder'].includes(selected.kind) && <PinHotkey pin={selected} onChange={keepHotkey} />}
+            {selected.path && ['app', 'folder'].includes(selected.kind) && <Row label={t('library.location')} hint={<>
+              <span className="library-path">{selected.path}</span>
+              {pathMissing && <span className="library-card-warning" role="status"><Icon name="alert" />{t('apps.missing')}</span>}</>}>
+              <button className="button" onClick={async () => { try { await dock.openLocation(selected.path); } catch { setError(t('overhaul.failed')); } }}>{t('apps.openLoc')}</button>
+              <button className="button" onClick={async () => {
+                const id = selected.id;
+                try { const path = await (selected.kind === 'folder' ? pickFolder() : pickAppFile()); if (path && findPin(latest.current.pinned, id)) commit(updatePin(latest.current.pinned, id, { path, icon: null })); }
+                catch { setError(t('overhaul.failed')); }
+              }}>{t('apps.reassign')}</button>
+            </Row>}
           </div>
     </div>}
     {dialogs}
