@@ -1,6 +1,7 @@
 /* An open folder: its files as icons, as a list with their date and size, or
    as a gallery when they are pictures. Rust lists, sorts and searches the
    whole folder; this shows a batch at a time, like Explorer. */
+import { partnerNow } from "../partners.js";
 import { dock as dockApi } from "../api.js";
 import { emo } from "../emoji.js";
 import { curLang, t } from "../i18n.js";
@@ -64,6 +65,7 @@ function paintArt(cell, file, gallery) {
 
 /** Fill the flyout with a folder. Returns what to undo when it closes. */
 export function mountFolder(stack, item, { head, tools, title, count, grid, openFileMenu }) {
+  partnerNow("blip"); // asked early: a file's menu cannot wait for it
   const navigation = createFolderNavigation({ path: item.path, name: item.name });
   const saved = item.style || {};
   let order = ORDERS.some(([value]) => value === saved.folderOrder) ? saved.folderOrder

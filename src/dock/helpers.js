@@ -4,6 +4,7 @@ import { dock as dockApi, emitConfigChanged as emitConfigChangedRaw } from "../a
 import { isLibIcon, resolveLibIcon } from "../icon-library.js";
 import { t } from "../i18n.js";
 import { widgetDisplayName } from "../widgets-meta.js";
+import { isDictate } from "../partners.js";
 import { S } from "./state.js";
 
 // The shared bridge filters this WebView's own echo by origin.
@@ -81,6 +82,6 @@ export function menuPinTitle(item) {
   if (item.kind === "separator") return t("m.separator");
   if (item.kind === "trash") return t("trash.name");
   if (item.kind === "widget") return widgetLabel(item.widget);
-  if (item.kind === "action" && item.name === "Booki") return t("m.settings");
+  if (item.kind === "action" && (!item.name || item.name === "Booki")) return t(isDictate(item) ? "hex.dictate" : "m.settings");
   return item.name || baseName(item.path || "") || t("m.pin");
 }

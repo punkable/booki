@@ -4,6 +4,7 @@
 import { dock as dockApi } from "../api.js";
 import { curLang, t } from "../i18n.js";
 import { dndState, mediaState, volumeState } from "../live-state.js";
+import { partner } from "../partners.js";
 import { applyProfile } from "./apply-profile.js";
 import { scheduleHide } from "./autohide.js";
 import { persist } from "./config-sync.js";
@@ -14,6 +15,7 @@ import { launcherMemory } from "./launcher-memory.js";
 import { tickProductivity } from "./cards/time.js";
 import { closeMenu } from "./menu-core.js";
 import { launchChild, openPath } from "./open-path.js";
+import { dictate } from "./partner-actions.js";
 import { timerSeconds, toggleTimer } from "./productivity.js";
 import { openStack } from "./stack.js";
 import { S } from "./state.js";
@@ -25,7 +27,7 @@ function allPins(items = S.cfg.pinned) { return items.flatMap((item) => [item, .
 async function actions() {
   // Nothing on the dock may be following these, so ask when nobody knows.
   const now = (state) => (state.value !== undefined ? state.value : state.refresh().catch(() => null));
-  const [profiles, quiet, volume, song] = await Promise.all([dockApi.profileList().catch(() => []), now(dndState), now(volumeState), now(mediaState)]);
+  const [hex, profiles, quiet, volume, song] = await Promise.all([partner("hex"), dockApi.profileList().catch(() => []), now(dndState), now(volumeState), now(mediaState)]);
   const focus = allPins().find((pin) => pin.kind === "widget" && pin.widget === "focus");
   const counting = !!focus?.style?.endsAt && timerSeconds(focus.style) > 0;
   const action = (id, glyph, name, run) => ({ id, glyph, name, run, keywords: t(`launcher.k.${id}`) });
@@ -36,6 +38,7 @@ async function actions() {
     volume && action("mute", "volume", t(volume.muted ? "launcher.unmute" : "launcher.mute"), () => dockApi.masterVolumeSet(volume.level, !volume.muted).then(() => volumeState.refresh())),
     song && action("media", song.playing ? "pause" : "play", t("w.playPause"), () => dockApi.mediaToggle()),
     focus && action("focus", counting ? "pause" : "timer", t(counting ? "launcher.focusPause" : "launcher.focusStart"), async () => { focus.style = toggleTimer(focus.style); await persist(); tickProductivity(); }),
+    hex.installed && action("dictate", "mic", t("hex.dictate"), dictate),
     action("audio", "sliders", t("refine.audio"), () => openSystemPanel({ id: "__audio", widget: "volume" }, dockEl)),
     action("widgets", "grid", t("refine.hub"), openWidgetHub),
     action("settings", "settings", t("m.settings"), () => dockApi.openSettings()),

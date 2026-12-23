@@ -1,7 +1,8 @@
 /* Files left on the notch. Dragging files over it opens two places to drop
    them: keep them here, or go on to the dock. Later the card shows them, to
    drag out into another app. Rust keeps the list (file_tray.rs). */
-import { dock as dockApi, invoke, onFileDrop } from "../api.js";
+import { dock as dockApi, emitSendFiles, invoke, onFileDrop } from "../api.js";
+import { partner, partnerNow } from "../partners.js";
 import { icon } from "../icons.js";
 import { t } from "../i18n.js";
 import { trayState } from "../live-state.js";
@@ -89,7 +90,15 @@ function paintFiles() {
   clear.title = t("notch.trayClear");
   clear.setAttribute("aria-label", t("notch.trayClear"));
   clear.addEventListener("click", (event) => { event.stopPropagation(); void remove(paths()); });
-  list.replaceChildren(all, ...N.tray.slice(0, SHOWN).map(fileButton), clear);
+  const sends = partnerNow("blip").installed;
+  const send = document.createElement("button");
+  send.type = "button"; send.className = "nc-files-send";
+  send.innerHTML = icon("send");
+  send.title = t("blip.send");
+  send.setAttribute("aria-label", t("blip.send"));
+  send.addEventListener("click", (event) => { event.stopPropagation(); closeCard(); void emitSendFiles(paths()); });
+  // One place fewer for files when there is a button to send them.
+  list.replaceChildren(all, ...N.tray.slice(0, SHOWN - (sends ? 1 : 0)).map(fileButton), ...(sends ? [send] : []), clear);
 }
 
 let room = 0;
@@ -97,7 +106,10 @@ function setTray(files) {
   const before = N.tray.map((file) => file.path).join("\n");
   N.tray = Array.isArray(files) ? files : [];
   const now = N.tray.map((file) => file.path).join("\n");
-  if (before !== now) paintFiles();
+  if (before !== now) {
+    paintFiles();
+    if (N.tray.length) partner("blip").then(({ installed }) => { if (installed !== !!list.querySelector(".nc-files-send") && N.tray.length) paintFiles(); });
+  }
   makeRoom();
   repaint();
   if (N.cardOpen) { paintCard(); closeIfEmpty(); }

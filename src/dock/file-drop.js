@@ -15,6 +15,8 @@ import { confirmTrash, confirmMove } from "./popovers.js";
 import { persist } from "./config-sync.js";
 import { addPaths, openWith, pinnedByPath } from "./pin-ops.js";
 import { insertPins } from "../pins.js";
+import { isBlip, partnerNow } from "../partners.js";
+import { sendWithBlip } from "./partner-actions.js";
 import { openStack } from "./stack.js";
 import { closeStack } from "./flyout.js";
 
@@ -87,6 +89,8 @@ function setDropGap(index) {
 // While files are dragged over the dock, a small label says what letting go
 // will do — open with, move to, add to, trash, or pin — so a drop is never a
 // guess.
+/** Files dropped on Blip are sent, not opened with it. */
+const sendsWithBlip = (item) => isBlip(item) && partnerNow("blip").installed;
 const dropHintEl = document.createElement("div");
 dropHintEl.className = "drop-hint";
 dropHintEl.setAttribute("role", "status");
@@ -94,6 +98,7 @@ document.body.appendChild(dropHintEl);
 function dropHintText(spot) {
   const item = spot.target && S.cfg.pinned.find((p) => p.id === spot.target.dataset.id);
   const name = item ? menuPinTitle(item) : "";
+  if (sendsWithBlip(item)) return t("blip.send");
   if (item?.kind === "app") return t("drop.openWith").replace("{name}", () => name);
   if (item?.kind === "folder") return t("drop.moveTo").replace("{name}", () => name);
   if (item?.kind === "group") return t("drop.addTo").replace("{name}", () => name);
@@ -218,6 +223,10 @@ export function setupFileDrop() {
       if (!paths || !paths.length) return;
       // Dropped onto an app icon → open the files with that app.
       const item = target && S.cfg.pinned.find((p) => p.id === target.dataset.id);
+      if (sendsWithBlip(item)) {
+        await sendWithBlip(paths, target);
+        return;
+      }
       if (item && item.kind === "app") {
         await openWith(item, paths);
         return;

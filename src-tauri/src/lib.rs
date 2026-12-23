@@ -48,6 +48,7 @@ mod note_commands;
 mod note_journal;
 mod notifications;
 mod on_screen;
+mod partners;
 mod pin_care;
 mod plugin_tools;
 mod plugins;
@@ -59,6 +60,7 @@ mod recent_files;
 mod recovery;
 mod reminders;
 mod running;
+mod sensors;
 mod settings_file;
 mod settings_window;
 mod shortcuts;
@@ -331,7 +333,7 @@ fn reposition_surfaces(app: &AppHandle) {
 
 /// Agent status lines and hooks, answered without starting the app.
 pub fn agent_cli() -> bool {
-    agent_bridge::run_cli()
+    agent_bridge::run_cli() || partners::run_errand()
 }
 
 /// Booki's Claude Code status line and each agent's hooks (opt-in).
@@ -438,6 +440,11 @@ pub fn run() {
             plugin_tools::app_update,
             plugin_tools::rgb_profiles,
             plugin_tools::rgb_apply,
+            partners::partner_status,
+            partners::blip_send,
+            partners::dictate,
+            sensors::sensors,
+            sensors::sensors_start,
             plugin_status,
             plugin_install,
             plugin_uninstall,

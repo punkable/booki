@@ -8,6 +8,7 @@ import { t } from "../i18n.js";
 import { clearStackTint, closeStack, emptyFlyout, onFlyoutClose, showFlyout } from "./flyout.js";
 import { enhanceGroupView } from "./group-view.js";
 import { groupAppearance } from "../group-style.js";
+import { actionGlyph } from "../partners.js";
 import { mountFolder } from "./folder-view.js";
 import { headButton } from "./flyout-tools.js";
 import { S } from "./state.js";
@@ -123,13 +124,14 @@ function appCell(item, it) {
   const cell = document.createElement("button");
   cell.className = "stack-item";
   if (it.id) cell.dataset.childId = it.id;
+  if (it.kind === "action") cell.dataset.action = it.action || "settings";
   // Booki's own Settings pin reads and looks like Settings, not like a folder
   // called "Booki".
   const title = it.kind === "action" ? menuPinTitle(it) : it.name || "";
   const known = syncIcon(it);
   cell.innerHTML = `${known ? `<img src="${esc(known)}" alt="" />` : `<span class="stack-glyph skel"></span>`}<span class="stack-name">${esc(title)}</span>`;
   const art = cell.querySelector(".stack-glyph");
-  if (it.kind === "action" && !it.icon) (art || cell.querySelector("img")).outerHTML = `<span class="stack-glyph action-glyph">${icon("settings")}</span>`;
+  if (it.kind === "action" && !it.icon) (art || cell.querySelector("img")).outerHTML = `<span class="stack-glyph action-glyph">${icon(actionGlyph(it))}</span>`;
   else if (!known) {
     const letter = () => { art.classList.remove("skel"); art.innerHTML = it.kind === "folder" ? emo("folder", 26) : esc((title[0] || "?").toUpperCase()); };
     resolveIcon(it).then((src) => { if (src) art.outerHTML = `<img src="${esc(src)}" alt="" />`; else letter(); }).catch(letter);

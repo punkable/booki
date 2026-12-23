@@ -18,6 +18,8 @@ import { confirmTrash } from "./popovers.js";
 import { applyAll, persist } from "./config-sync.js";
 import { FINISH_PRESETS, resolveGlassTint, resolveSurfaceStyle, surfaceAlpha } from "../surface.js";
 import { groupAppearance } from "../group-style.js";
+import { isDictate, partnerNow } from "../partners.js";
+import { dictate, sendWithBlip } from "./partner-actions.js";
 import { libGlyphSVG } from "../icon-library.js";
 import { buildGroupCustomizer } from "./group-customizer.js";
 import { paintedLook } from "../system-look.js";
@@ -41,7 +43,7 @@ import { addToFolderFromDock, ungroup, takeOutChild } from "./group-ops.js";
 
 function menuKindLabel(item) {
   if (!item) return t("m.system");
-  if (item.kind === "action") return t("m.settings");
+  if (item.kind === "action") return isDictate(item) ? "Hex" : t("m.settings");
   if (item.kind === "widget") return t("m.widgets");
   if (item.kind === "folder") return t("m.folder");
   if (item.kind === "group") return t("m.group");
@@ -75,7 +77,11 @@ export function openMenu(e, item, parent = null) {
   }));
   if (wins.length) sep();
 
-  if (item.kind === "action") add("settings", t("m.open"), () => dockApi.openSettings());
+  if (isDictate(item)) {
+    add("mic", t("hex.dictate"), dictate);
+    const { path } = partnerNow("hex");
+    if (path) add("external", t("hex.open"), () => openPath({ path, name: "Hex" }));
+  } else if (item.kind === "action") add("settings", t("m.open"), () => dockApi.openSettings());
   if (item.kind === "app") {
     if (wins.length) add("plus", t("m.newWindow"), () => openPath(item));
     else add("app", t("m.open"), () => openPath(item));
@@ -107,6 +113,7 @@ export function openMenu(e, item, parent = null) {
     add("settings", t("m.settings"), () => dockApi.openWidgetSettings(item.id));
   }
   if (item.kind === "folder" && !parent) add("external", t("stack.openExplorer"), () => openPath({ ...item, args: [] }));
+  if (item.kind === "folder" && partnerNow("blip").installed) add("send", t("blip.send"), () => sendWithBlip([item.path], tileEl || dockEl));
   if (["app", "folder"].includes(item.kind) && item.path && (item.kind === "app" || parent)) add("folder", t("m.showInExplorer"), () => dockApi.openLocation(item.path));
   if (wins.length === 1) add("x", t("m.closeWindow"), () => dockApi.closeWindow(Number(wins[0].hwnd)));
   if (item.kind === "app") addMenuSection(ctxMenu, "external", t("m.recent"), () => openRecents(e, item, again));
@@ -310,6 +317,7 @@ export function openFileMenu(e, item, openFolder) {
   add("copy", t("stack.copyPath"), () => dockApi.copyText(item.path));
   add("folder", t("stack.showInExplorer"), () => dockApi.openLocation(item.path));
   if (!item.is_dir) add("app", t("stack.openWith"), () => dockApi.openWith(item.path));
+  if (partnerNow("blip").installed) add("send", t("blip.send"), () => sendWithBlip([item.path]));
   placeMenu(e);
 }
 

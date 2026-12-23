@@ -749,6 +749,15 @@ export async function onOcclusion(cb) {
   return T.event.listen("booki://occlusion", (e) => cb(!!e.payload));
 }
 
+/** The notch hands its files to the dock, which sends them with Blip. */
+export async function emitSendFiles(paths) {
+  if (T && T.event && T.event.emit) await T.event.emit("booki://send-files", { paths });
+}
+export async function onSendFiles(cb) {
+  if (!(T && T.event && T.event.listen)) return () => {};
+  return T.event.listen("booki://send-files", (event) => cb(event.payload?.paths || []));
+}
+
 /** Right-click on the notch: it brings the dock back and asks it to open
  * its own menu there, so both share one menu. */
 export async function emitNotchMenu() {

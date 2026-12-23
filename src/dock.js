@@ -1,7 +1,7 @@
 /* Booki's dock: starts it and ties its parts together. The parts live in
    ./dock/*.js; what they share, in ./dock/state.js. */
 import "./dock/error-log.js";
-import { config as configApi, dock as dockApi, isTauri, logMessage, onActivatePin, onConfigChanged, onDesktop, onDockMonitorChanged, onFullscreen, onLauncher, onLaunchIndex, onOcclusion, onToggleDock } from "./api.js";
+import { config as configApi, dock as dockApi, isTauri, logMessage, onActivatePin, onConfigChanged, onDesktop, onDockMonitorChanged, onFullscreen, onSendFiles, onLauncher, onLaunchIndex, onOcclusion, onToggleDock } from "./api.js";
 import { openAddPanel } from "./dock/add-flyout.js";
 import { onDesktopSignal, onFullscreenSignal, onOcclusionSignal, pinOpen, setHidden, setupAutoHide } from "./dock/autohide.js";
 import { hideTip } from "./dock/bar-tooltip.js";
@@ -24,6 +24,7 @@ import { startPluginUpdateChecks } from "./dock/plugin-updates.js";
 import { render, wireRender } from "./dock/render.js";
 import { setAttention, startRunningPoll } from "./dock/running-windows.js";
 import { refreshOpenStack, wireStack } from "./dock/stack.js";
+import { sendWithBlip } from "./dock/partner-actions.js";
 import { S } from "./dock/state.js";
 import { observeSystem } from "./dock/system-observer.js";
 import { wireUndoToast } from "./dock/undo-toast.js";
@@ -99,6 +100,8 @@ async function boot() {
       if (scene?.desktop) onDesktopSignal(true);
       if (scene?.fullscreen) onFullscreenSignal(true);
     }).catch(() => {});
+    // Files left on the notch, on their way to another device.
+    onSendFiles((paths) => { if (S.hiddenState) pinOpen(); return sendWithBlip(paths); });
     // Tray / global hotkey: tuck or summon through the same hide/reveal path
     // the notch uses so JS hiddenState stays in sync with the native windows.
     onToggleDock(() => {

@@ -1,23 +1,72 @@
-/* Optional tools live together, independently from Booki's system settings. */
+/* Other people's programs that add something to Booki. Each is a line that
+   says what you gain, whether it is on, and the one thing to do next; who
+   makes it, its licence and the rest open below. */
 import { CollectorSettings } from "../collector-settings.jsx";
 import { pluginError } from "../../plugin-errors.js";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import PLUGINS from "../../plugin-catalog.json";
-import { widgetDisplayName, WIDGET_META, WIDGET_GLYPHS } from "../../widgets-meta.js";
-
-const PLUGIN_GLYPHS = { headsetcontrol: "headphones", "yt-dlp": "download", openrgb: "lightbulb", librehardwaremonitor: "thermometer", winget: "refresh" };
+import { widgetDisplayName, WIDGET_META } from "../../widgets-meta.js";
 import { dock as dockApi, pickRgbProfile } from "../../api.js";
 import { t } from "../../i18n.js";
+import { dictatePin, isDictate, PARTNERS, partner } from "../../partners.js";
 import { PLUGIN_WIDGETS, pinnedWidgetInstances } from "../../widget-integrations.js";
 import { createPortal } from "react-dom";
 import { Icon, PageHeader, useModalControls } from "../ui.jsx";
 
 export const TERMS_URL = "https://github.com/punkable/booki/blob/main/TERMS.md";
 
-/** An optional open-source tool Booki can download into its own folder. It
- *  says what it adds, who makes it, its licence and where its source is,
- *  before anything is installed. */
-function PluginCard({ id, name, repo, source, external, license, open, cfg, set, companions, beforeInstall }) {
+/* In the order most people would want them. */
+const TOOLS = [
+  ["yt-dlp", "download"], ["winget", "refresh"], ["librehardwaremonitor", "thermometer"], ["headsetcontrol", "headphones"], ["openrgb", "lightbulb"],
+];
+const ACCENTS = { blip: "#2f7df6", hex: "#8b5cf6" };
+
+/** One line: a face, what you gain, its state and the next step. */
+function PluginRow({ name, glyph, accent, gain, desc, on, action, error, children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return <article className="card plugin-card" data-setting-label={name} data-open={open || undefined}>
+    <div className="plugin-line">
+      <button type="button" className="plugin-open" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <span className="plugin-icon" style={{ "--widget-accent": accent }}><Icon name={glyph} /></span>
+        <span className="plugin-text">
+          <span className="plugin-gain">{gain}{on && <span className="plugin-badge"><Icon name="check" />{on}</span>}</span>
+          <span className="plugin-desc">{desc}</span>
+        </span>
+      </button>
+      {action}
+      <button type="button" className="button button-subtle plugin-chevron" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Icon name="chevron-down" /></button>
+    </div>
+    {error && <p className="plugin-action-error" role="alert">{error}</p>}
+    {open && <div className="plugin-more" id={id} role="region" aria-label={`${name}: ${t("plugins.details")}`}>{children}</div>}
+  </article>;
+}
+
+/** An app of the person's own: found or not, never downloaded by Booki. */
+function PartnerRow({ id, name, glyph, site, cfg, set, open }) {
+  const [state, setState] = useState({ installed: false, path: null });
+  useEffect(() => {
+    let live = true;
+    const look = () => partner(id, { fresh: true }).then((now) => { if (live) setState(now); });
+    look();
+    // Coming back from installing it.
+    window.addEventListener("focus", look);
+    return () => { live = false; window.removeEventListener("focus", look); };
+  }, [id]);
+  const pins = cfg?.pinned || [];
+  const flat = pins.flatMap((pin) => [pin, ...(pin.children || [])]);
+  const here = id === "hex" ? flat.some(isDictate) : flat.some((pin) => pin.path && pin.path === state.path);
+  const add = () => set({ pinned: [...pins, id === "hex" ? dictatePin("") : { id: crypto.randomUUID(), kind: "app", name, path: state.path, args: [] }] });
+  const action = !state.installed ? <button type="button" className="button" onClick={() => open(site)}>{t("plugins.get")}<Icon name="external" /></button>
+    : !here && (id === "hex" || state.path) ? <button type="button" className="button button-accent" onClick={add}><Icon name="plus" />{t("plugins.addDock")}</button> : null;
+  return <PluginRow name={name} glyph={glyph} accent={ACCENTS[id]} gain={t(`plugins.${id}.gain`)} desc={t(`plugins.${id}.desc`)} on={state.installed ? t("plugins.active") : ""} action={action}>
+    <p>{t(`plugins.${id}.about`)}</p>
+    <div className="plugin-actions"><button type="button" className="link plugin-source" onClick={() => open(site)}>{new URL(site).host}<Icon name="external" /></button></div>
+  </PluginRow>;
+}
+
+/** An open-source tool Booki can download into its own folder. */
+function ToolRow({ id, glyph, name, repo, source, external, license, open, cfg, set, companions, beforeInstall }) {
   const [state, setState] = useState({ installed: false, version: null, source: null, outdated: false, latest: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,44 +87,38 @@ function PluginCard({ id, name, repo, source, external, license, open, cfg, set,
     if (beforeInstall && !(await beforeInstall())) throw new Error(t("status.saveError"));
     await dockApi.pluginInstall(id);
   });
-  return <article className="card plugin-card" data-setting-label={name}>
-    <header className="plugin-head">
-      <span className="plugin-icon" style={{ "--widget-accent": WIDGET_META[(PLUGIN_WIDGETS[id] || [])[0]]?.accent || "var(--accent)" }}><Icon name={PLUGIN_GLYPHS[id] || "sparkles"} /></span>
-      <span className="plugin-title"><h3 className="plugin-name">{name}</h3>
-        <span className="plugin-meta">{license} · {t("plugins.by").replace("{repo}", () => repo)}{state.installed && state.version ? ` · ${state.version}` : ""}</span></span>
-      {state.installed && (state.outdated
-        ? <span className="plugin-badge plugin-badge-update"><Icon name="download" />{t("plugins.outdated")}</span>
-        : <span className="plugin-badge"><Icon name="check" />{t(state.source === "system" || state.source === "shared" ? "plugins.onPc" : "plugins.active")}</span>)}
-    </header>
-    <p className="plugin-desc">{t(`plugins.${id}.desc`)}</p>
-    {companions?.length > 0 && <p className="plugin-desc plugin-fine">{t("plugins.includes").replace("{list}", () => companions.map((c) => { const p = PLUGINS.find((x) => x.id === c); return p ? `${p.name} (${p.license})` : c; }).join(", "))}</p>}
-    {external && <p className="plugin-desc plugin-fine">{t("plugins.winget.managed")}</p>}
-    {state.source === "system" && <p className="plugin-desc plugin-fine">{t("plugins.onPcHint")}</p>}
-    {state.source === "shared" && <p className="plugin-desc plugin-fine">{t("plugins.sharedHint")}</p>}
-    {id === "librehardwaremonitor" && <p className="plugin-warning" role="note">{t("plugins.sensorWarning")}</p>}
-    <p className="plugin-feeds"><Icon name={WIDGET_GLYPHS[(PLUGIN_WIDGETS[id] || [])[0]] || "sparkles"} />{t(`plugins.${id}.feeds`)}</p>
-    {asking && <TermsDialog name={name} open={open} onClose={() => setAsking(false)} onAccept={() => { setAsking(false); set({ pluginTerms: 1 }, { flush: true }); void install(); }} />}
-    {error && <p className="plugin-desc plugin-action-error" role="alert">{error}</p>}
+  const widget = (PLUGIN_WIDGETS[id] || [])[0];
+  const pinned = widget && pinnedWidgetInstances(cfg?.pinned, widget)[0];
+  const add = () => set({ pinned: [...(cfg.pinned || []), { id: crypto.randomUUID(), kind: "widget", widget, name: widgetDisplayName(widget, t), path: "", args: [], style: {} }] });
+  const ask = () => (termsOk ? install() : setAsking(true));
+  const own = state.installed && !external && !["system", "shared"].includes(state.source);
+  const action = !state.installed
+    ? external ? <button type="button" className="button" onClick={() => open("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1")}>{t("plugins.appInstaller")}</button>
+      : <button type="button" className="button button-accent" disabled={busy} onClick={ask}>{busy ? t("plugins.installing") : t("plugins.turnOn")}</button>
+    : state.outdated ? <button type="button" className="button button-accent" disabled={busy} onClick={ask}><Icon name="download" />{busy ? t("plugins.installing") : t("plugins.update").replace("{v}", () => state.latest || "")}</button>
+    : widget && !pinned && cfg ? <button type="button" className="button button-accent" aria-label={t("widgetFlow.addNamed").replace("{name}", () => widgetDisplayName(widget, t))} onClick={add}><Icon name="plus" />{t("plugins.addDock")}</button>
+    : null;
+  return <><PluginRow name={name} glyph={glyph} accent={WIDGET_META[widget]?.accent || "var(--accent)"} gain={t(`plugins.${id}.gain`)} desc={t(`plugins.${id}.desc`)}
+    on={state.installed ? t(state.outdated ? "plugins.outdated" : "plugins.active") : ""} action={action} error={error}>
+    <p>{[name, state.installed && state.version, license, t("plugins.by").replace("{repo}", () => repo)].filter(Boolean).join(" · ")}</p>
+    {companions?.length > 0 && <p>{t("plugins.includes").replace("{list}", () => companions.map((c) => { const p = PLUGINS.find((x) => x.id === c); return p ? `${p.name} (${p.license})` : c; }).join(", "))}</p>}
+    {external && <p>{t("plugins.winget.managed")}</p>}
+    {state.source === "system" && <p>{t("plugins.onPcHint")}</p>}
+    {state.source === "shared" && <p>{t("plugins.sharedHint")}</p>}
+    {id === "librehardwaremonitor" && <p>{t("plugins.sensorWarning")}</p>}
     {id === "yt-dlp" && state.installed && <details className="collector-settings"><summary>{t("refine.collectorSettings")}</summary><CollectorSettings cfg={cfg} set={set} /></details>}
     <div className="plugin-actions">
-      {state.installed && ["openrgb", "librehardwaremonitor"].includes(id) && <button type="button" className="button" disabled={busy} onClick={() => run(() => dockApi.pluginOpen(id))}>{t(id === "librehardwaremonitor" ? "plugins.openAdmin" : "system.open")}</button>}
-      {state.installed && id === "openrgb" && <button type="button" className="button" disabled={busy} onClick={() => run(async () => { const path = await pickRgbProfile(); if (path) await dockApi.pluginOpen(id, path); })}>{t("plugins.profile")}</button>}
-      {state.installed && state.outdated && <button type="button" className="button button-accent" disabled={busy}
-        onClick={() => (termsOk ? install() : setAsking(true))}><Icon name="download" />{busy ? t("plugins.installing") : t("plugins.update").replace("{v}", () => state.latest || "")}</button>}
-      {external ? <button type="button" className="button" onClick={() => open("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1")}>{t("plugins.appInstaller")}</button> : state.source === "system" || state.source === "shared" ? null : state.installed
-        ? <button type="button" className="button" disabled={busy} onClick={() => run(() => dockApi.pluginUninstall(id))}>{t("plugins.remove")}</button>
-        : <button type="button" className="button button-accent" disabled={busy} onClick={() => (termsOk ? install() : setAsking(true))}>{busy ? t("plugins.installing") : t("plugins.install")}</button>}
-      {state.installed && cfg && (PLUGIN_WIDGETS[id] || []).map((widget) => {
-        const instance = pinnedWidgetInstances(cfg.pinned, widget)[0];
-        return instance ? <button key={widget} type="button" className="button" onClick={() => dockApi.openWidgetSettings(instance.id)}>
-          <Icon name="settings" />{t("widgetFlow.configureNamed").replace("{name}", () => widgetDisplayName(widget, t))}
-        </button> : <button key={widget} type="button" className="button button-accent" onClick={() => set({ pinned: [...(cfg.pinned || []), { id: crypto.randomUUID(), kind: "widget", widget, name: widgetDisplayName(widget, t), path: "", args: [], style: {} }] })}>
-          <Icon name="plus" />{t("widgetFlow.addNamed").replace("{name}", () => widgetDisplayName(widget, t))}
-        </button>;
-      })}
+      {state.installed && id === "openrgb" && <>
+        <button type="button" className="button" disabled={busy} onClick={() => run(() => dockApi.pluginOpen(id))}>{t("system.open")}</button>
+        <button type="button" className="button" disabled={busy} onClick={() => run(async () => { const path = await pickRgbProfile(); if (path) await dockApi.pluginOpen(id, path); })}>{t("plugins.profile")}</button>
+      </>}
+      {pinned && <button type="button" className="button" onClick={() => dockApi.openWidgetSettings(pinned.id)}><Icon name="settings" />{t("widgetFlow.configureNamed").replace("{name}", () => widgetDisplayName(widget, t))}</button>}
+      {own && <button type="button" className="button" disabled={busy} onClick={() => run(() => dockApi.pluginUninstall(id))}>{t("plugins.remove")}</button>}
       <button type="button" className="link plugin-source" onClick={() => open(source || `https://github.com/${repo}`)}>{t("plugins.source")}<Icon name="external" /></button>
     </div>
-  </article>;
+  </PluginRow>
+    {asking && <TermsDialog name={name} open={open} onClose={() => setAsking(false)} onAccept={() => { setAsking(false); set({ pluginTerms: 1 }, { flush: true }); void install(); }} />}
+  </>;
 }
 
 /** What every plugin shares, said when it matters: at the first install. */
@@ -97,10 +140,13 @@ function TermsDialog({ name, open, onClose, onAccept }) {
 }
 
 export function PluginsPage({ cfg, set, beforeInstall }) {
+  const open = (url) => dockApi.launch(url);
+  const shared = { cfg, set, open };
   return <>
     <PageHeader title={t("plugins.title")}>{t("plugins.hint")}</PageHeader>
-    <div className="plugin-grid">
-      {PLUGINS.filter((plugin) => !plugin.companion).map((plugin) => <PluginCard key={plugin.id} {...plugin} beforeInstall={beforeInstall} cfg={cfg} set={set} open={(url) => dockApi.launch(url)} />)}
-    </div>
+    <h2 className="plugin-group">{t("plugins.withApps")}</h2>
+    <div className="plugin-list">{PARTNERS.map((app) => <PartnerRow key={app.id} {...app} {...shared} />)}</div>
+    <h2 className="plugin-group">{t("plugins.tools")}</h2>
+    <div className="plugin-list">{TOOLS.map(([id, glyph]) => <ToolRow key={id} {...PLUGINS.find((plugin) => plugin.id === id)} glyph={glyph} beforeInstall={beforeInstall} {...shared} />)}</div>
   </>;
 }

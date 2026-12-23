@@ -2,7 +2,10 @@
    say so: before this the icon pulsed for a few seconds and nothing followed. */
 import { dock as dockApi, logMessage } from "../api.js";
 import { t } from "../i18n.js";
+import { isDictate } from "../partners.js";
+import { scheduleHide } from "./autohide.js";
 import { menuPinTitle } from "./helpers.js";
+import { dictate } from "./partner-actions.js";
 import { S } from "./state.js";
 import { windowsFor } from "./running-windows.js";
 import { showErrorToast } from "./undo-toast.js";
@@ -22,6 +25,10 @@ export async function openPath(item, verb, tile) {
 /** Open something from inside a group. Same as on the bar: an app that is
  *  already open comes forward, unless a new window is asked for. */
 export function launchChild(item, { newInstance = false } = {}) {
+  if (isDictate(item)) {
+    S.pinnedReveal = false; scheduleHide(); // the text goes to the window behind
+    return dictate();
+  }
   if (item.kind === "action") return dockApi.openSettings();
   if (!item.path) return undefined;
   const open = item.kind === "app" && !newInstance && S.cfg.focusIfRunning !== false ? windowsFor(item) : [];

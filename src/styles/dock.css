@@ -1668,6 +1668,11 @@ body.native-material .dock-tip {
 
 .tile .action-icon { display: flex; align-items: center; justify-content: center; width: 82%; height: 82%; pointer-events: none; }
 .tile .action-icon svg { width: 76%; height: 76%; }
+/* The microphone while Hex listens: filled with the accent, breathing. */
+.tile[data-action="dictate"] .action-icon { background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 27%; transition: background var(--dur-2) linear, color var(--dur-2) linear; }
+.tile[data-action="dictate"].is-listening .action-icon { color: var(--accent-contrast); background: var(--accent); animation: listening 1.6s ease-in-out infinite; }
+@keyframes listening { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .tile[data-action="dictate"].is-listening .action-icon { animation: none; } }
 
 .stack-grid[aria-busy="true"] { opacity: .65; }
 

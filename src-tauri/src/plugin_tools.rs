@@ -25,14 +25,18 @@ fn executable(id: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 pub async fn plugin_read(id: String) -> Result<String, String> {
     util::blocking(move || match id.as_str() {
-        "winget" => capture(&winget()?, &["upgrade", "--accept-source-agreements", "--disable-interactivity"], 60),
-        "librehardwaremonitor" => {
-            // Reading requires the person to enable LHM's local web server.
-            let mut response = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(3))).build().new_agent().get("http://127.0.0.1:8085/data.json").call().map_err(|_| "Open LibreHardwareMonitor and enable Options > Remote Web Server on localhost:8085")?;
-            response.body_mut().with_config().limit(1024 * 1024).read_to_string().map_err(|e| e.to_string())
-        }
+        "winget" => capture(
+            &winget()?,
+            &[
+                "upgrade",
+                "--accept-source-agreements",
+                "--disable-interactivity",
+            ],
+            60,
+        ),
         _ => Err("this plugin has no status action".into()),
-    }).await?
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -55,9 +59,6 @@ pub async fn plugin_open(id: String, profile: Option<String>) -> Result<(), Stri
                 }
                 None => apps::launch(&path.to_string_lossy(), &["--gui".into()]),
             },
-            // Elevate only this explicitly requested helper. Booki stays a
-            // normal user process. Never disable Defender or install a driver.
-            "librehardwaremonitor" => apps::launch_elevated(&path.to_string_lossy(), &[]),
             _ => Err("this plugin has no open action".into()),
         }
     })

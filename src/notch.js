@@ -145,7 +145,7 @@ captureState.subscribe((now) => {
   const started = { microphone: use.microphone.filter((name) => !before.has(`m${name}`)), camera: use.camera.filter((name) => !before.has(`c${name}`)) };
   N.capture = use;
   N.captureFlash = started.microphone.length || started.camera.length ? { ...started, until: Date.now() + CAPTURE_FLASH_MS } : null;
-  body.classList.toggle("capturing-camera", use.camera.length > 0);
+  body.classList.toggle("capturing-camera", N.live.capture !== false && use.camera.length > 0);
   repaint();
   closeIfEmpty();
 });

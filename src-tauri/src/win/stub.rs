@@ -17,6 +17,12 @@ pub fn device_batteries() -> crate::device_battery::Look {
     crate::device_battery::Look::default()
 }
 
+pub fn send_with_blip(_paths: &[String], _choice: Option<&str>) -> crate::partners::Sent {
+    crate::partners::Sent::Missing
+}
+
+pub fn let_menu_finish() {}
+
 pub fn list_windows() -> Vec<WindowInfo> {
     Vec::new()
 }

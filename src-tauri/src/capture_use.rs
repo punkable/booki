@@ -24,6 +24,18 @@ pub(crate) fn path_of_key(key: &str) -> String {
     key.replace('#', "\\")
 }
 
+/// The notch says who listens, unless turned off there; the dictation pin
+/// lights up while its program does.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn wanted(cfg: &crate::config::Config) -> bool {
+    fn dictates(pins: &[crate::config::PinnedApp]) -> bool {
+        pins.iter()
+            .any(|pin| pin.action.as_deref() == Some("dictate") || dictates(&pin.children))
+    }
+    let notch = cfg.notch_live.get("capture").and_then(|v| v.as_bool());
+    notch.unwrap_or(true) || dictates(&cfg.pinned)
+}
+
 #[cfg(windows)]
 static NOW: Mutex<CaptureUse> = Mutex::new(CaptureUse {
     microphone: Vec::new(),
@@ -41,11 +53,7 @@ pub(crate) fn start(app: &tauri::AppHandle) {
             return;
         };
         loop {
-            let wanted = config::snapshot()
-                .notch_live
-                .get("capture")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true);
+            let wanted = wanted(&config::snapshot());
             let now = if wanted {
                 watch.read()
             } else {
@@ -89,6 +97,18 @@ mod tests {
         assert!(!in_use(200, 300, 100));
         assert!(!in_use(50, 0, 100), "left over from before the restart");
         assert!(!in_use(0, 0, 0), "never used");
+    }
+
+    #[test]
+    fn the_dictation_pin_needs_it_even_when_the_notch_does_not() {
+        let mut cfg = crate::config::Config::default();
+        assert!(wanted(&cfg));
+        cfg.notch_live = serde_json::from_str(r#"{"capture":false}"#).unwrap();
+        cfg.pinned.clear();
+        assert!(!wanted(&cfg));
+        let group = r#"{"id":"g","name":"G","path":"","children":[{"id":"m","name":"","path":"","kind":"action","action":"dictate"}]}"#;
+        cfg.pinned.push(serde_json::from_str(group).unwrap());
+        assert!(wanted(&cfg));
     }
 
     #[test]

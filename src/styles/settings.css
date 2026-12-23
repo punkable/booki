@@ -863,19 +863,6 @@
 
 /* Settings > Plugins: one card per optional tool. */
 /* Plugins: one terms card, then a grid of compact cards like the widget catalog. */
-.plugin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: stretch; margin-bottom: 28px; }
-.plugin-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; min-width: 0; }
-.plugin-card .plugin-actions { margin-top: auto; padding-top: 6px; }
-.plugin-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.plugin-name { margin: 0; font-size: calc(14px * var(--os-text-scale, 1)); font-weight: 600; }
-.plugin-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--r-pill); font-size: 0.6875rem; font-weight: 600; color: var(--success-text, #0f7b0f); background: color-mix(in srgb, var(--success-text, #0f7b0f) 12%, transparent); }
-.plugin-badge .ui-icon { width: 12px; height: 12px; }
-.plugin-source { margin-inline-start: auto; }
-.plugin-action-error { color: var(--danger-text); }
-.plugin-meta { font-size: 0.75rem; color: var(--ink-2); }
-.plugin-desc { margin: 0; color: var(--ink-2); line-height: 1.45; }
-.plugin-fine { font-size: 0.75rem; }
-.plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
 
 /* Apps & folders catalog, in the order you decide: a header that says what
    happens and where (destination), the source as a WinUI SelectorBar, then
@@ -900,8 +887,6 @@
 .library-refresh:hover { color: var(--ink); background: var(--hover); }
 .library-refresh:disabled { opacity: 0.5; cursor: default; }
 .library-browse { color: var(--ink-2); }
-.plugin-feeds { display: inline-flex; align-items: center; gap: 6px; width: fit-content; margin: 2px 0 0; padding: 3px 10px; font-size: 0.75rem; color: var(--ink); background: var(--subtle-pressed, var(--hover)); border-radius: var(--r-pill); }
-.plugin-feeds .ui-icon { width: 14px; height: 14px; }
 /* The inspector is narrow: rows stack their control under the label. */
 .inspector:not(.widget-page) .ui-row:not(.ui-toggle-row) { flex-wrap: wrap; }
 .inspector:not(.widget-page) .ui-row:not(.ui-toggle-row) > .ui-row-control { flex: 1 1 100%; justify-content: flex-start; }
@@ -1030,16 +1015,9 @@
 .catalog-badge b { font-weight: 700; }
 .widget-sheet .ui-seg:has(> :nth-child(5)) { grid-template-columns: repeat(2, 1fr); }
 /* Plugin cards: an icon tile, name and licence, then what it feeds. */
-.plugin-head { display: flex; align-items: center; gap: 12px; }
-.plugin-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: var(--widget-accent); background: color-mix(in srgb, var(--widget-accent) 15%, transparent); border-radius: 10px; }
-.plugin-icon svg, .plugin-icon .ui-icon { width: 20px; height: 20px; }
-.plugin-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
-.plugin-title .plugin-name { margin: 0; }
-.plugin-card { gap: 10px; padding: 16px; }
 .collector-settings > summary { cursor: pointer; padding: 8px 0; color: var(--ink-2); font-size: 0.8125rem; }
 /* Windows 11: a disabled accent button turns neutral grey, not a washed-out accent. */
 .button-accent:disabled { opacity: 1; color: var(--ink-3); background: var(--subtle-pressed); border-color: transparent; }
-.plugin-badge-update { color: var(--accent-contrast, #1b1b1b); background: var(--accent); }
 
 /* Colour pickers, Windows 11 style: rounded-square swatches, a check on the
    chosen one, a custom well and an exact hex field. */
@@ -1107,7 +1085,7 @@
 
 /* Scrolling Settings stays light: no blur on repeated cards (the window's
    Mica already blurs), and cards off screen are not laid out or painted. */
-.catalog-card, .plugin-card, .widgets-on-dock-item { content-visibility: auto; contain-intrinsic-size: auto 240px; }
+.catalog-card, .widgets-on-dock-item { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .live-preview-scene.stage .live-preview-caption { backdrop-filter: none; background: rgba(0, 0, 0, 0.42); }
 /* WinUI page entrance: the new section rises 28px into place and fades in. */
 .page-enter { animation: page-enter var(--dur-4) var(--ease-out) both; }
@@ -1292,8 +1270,6 @@
 @keyframes scene-ping { from { scale: 0.4; opacity: 1; } to { scale: 1.6; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dock-scene[data-cursor="click"]::after { animation: none; } }
 @media (max-width: 720px) { .ui-radio-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.plugin-title { min-width: 0; }
-.plugin-meta { overflow-wrap: anywhere; }
 .dock-scene[data-notch="dot"] .scene-notch { bottom: 7%; width: 7%; aspect-ratio: 1; height: auto; border-radius: 50%; }
 
 /* Widgets › On your dock: compact, aligned rows of cards (preview beside the
@@ -1382,3 +1358,28 @@
 /* Why a shortcut was not kept. */
 .hotkey-problem { color: var(--danger-text, #c42b1c); }
 .pin-hotkey { margin-top: 12px; }
+
+/* ── Plugins ── one line each: what you gain, its state, the next step. */
+.plugin-group { margin: 20px 0 8px; font-size: calc(14px * var(--os-text-scale, 1)); font-weight: 600; }
+.plugin-list { display: grid; gap: 4px; }
+.plugin-card { min-width: 0; padding: 0; }
+.plugin-line { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.plugin-open { flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 68px; padding: 12px 0 12px 16px; color: inherit; text-align: left; font: inherit; background: none; border: 0; border-radius: var(--r-card); cursor: pointer; }
+.plugin-card:not([data-open]):has(.plugin-open:hover) { background: var(--card-hover); }
+.plugin-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; color: light-dark(color-mix(in srgb, var(--widget-accent) 82%, #000), color-mix(in srgb, var(--widget-accent) 70%, #fff)); background: color-mix(in srgb, var(--widget-accent) 16%, transparent); border-radius: 9px; }
+.plugin-icon .ui-icon, .plugin-icon svg { width: 20px; height: 20px; }
+.plugin-text { display: grid; gap: 2px; min-width: 0; }
+.plugin-gain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; }
+.plugin-desc { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); line-height: 1.4; }
+.plugin-badge { display: inline-flex; align-items: center; gap: 3px; font-size: calc(12px * var(--os-text-scale, 1)); font-weight: 600; color: light-dark(#0f7b0f, #6ccb5f); }
+.plugin-badge .ui-icon { width: 13px; height: 13px; }
+.plugin-line > .button { flex: none; }
+.plugin-chevron { min-width: 32px; padding: 0; }
+.plugin-chevron .ui-icon { transition: rotate var(--dur-2) var(--ease); }
+.plugin-card[data-open] .plugin-chevron .ui-icon { rotate: 180deg; }
+.plugin-more { display: grid; gap: 8px; padding: 12px 16px 14px 66px; color: var(--ink-2); border-top: 1px solid var(--divider); }
+.plugin-more p { margin: 0; line-height: 1.45; }
+.plugin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.plugin-source { margin-inline-start: auto; }
+.plugin-action-error { margin: 0; padding: 0 16px 12px 66px; color: var(--danger-text); }
+@media (max-width: 720px) { .plugin-line { flex-wrap: wrap; } .plugin-open { flex-basis: 100%; } .plugin-line > .button:not(.plugin-chevron) { margin: 0 0 12px 66px; } .plugin-chevron { display: none; } .plugin-more, .plugin-action-error { padding-left: 16px; } }

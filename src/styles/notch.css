@@ -454,6 +454,9 @@ body.notch-body.card .nc-file { animation: nl-swap var(--dur-4) var(--ease-out) 
 .nc-files-all { grid-auto-flow: column; gap: 3px; padding: 0 7px !important; cursor: grab; font: 600 12px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .nc-files-all svg { width: 13px; height: 13px; opacity: 0.6; }
 .nc-files .nc-files-clear { width: 28px; margin-left: auto; cursor: pointer; }
+.nc-files .nc-files-send { width: 32px; margin-left: auto; color: var(--accent-mark); cursor: pointer; }
+.nc-files .nc-files-send + .nc-files-clear { margin-left: 0; }
+.nc-files-send svg { width: 18px; height: 18px; }
 .nc-files-clear svg { width: 13px; height: 13px; }
 
 /* Files dragged over the notch: two places to drop them. */

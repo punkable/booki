@@ -1,9 +1,8 @@
 /* Native widget details and optional providers. Every async result belongs to
    this panel instance; closing it prevents late results from repainting it. */
-import { dock as api, pickRgbProfile } from "../api.js";
+import { dock as api, invoke } from "../api.js";
 import { t, curLang } from "../i18n.js";
 import { icon } from "../icons.js";
-import PLUGINS from "../plugin-catalog.json";
 import { systemMetrics, metricLabel, WIDGET_GLYPHS } from "../widgets-meta.js";
 import { fmtRate, MEDIA_SVG } from "./widget-view.js";
 import { pluginError } from "../plugin-errors.js";
@@ -517,7 +516,6 @@ export function buildSystemPanel(item, { close }) {
     }
     box.append(grid);
   }
-  const ids = item.widget === "devices" ? ["headsetcontrol"] : item.widget === "system" ? ["librehardwaremonitor"] : [];
   // Devices: support for USB headsets is a one-line offer while it is off,
   // and invisible once it is on. No plugin name, no description.
   if (item.widget === "devices") {
@@ -530,40 +528,53 @@ export function buildSystemPanel(item, { close }) {
       body.append(offer);
     }).catch(() => {});
   }
-  for (const id of ids.filter((id) => id !== "headsetcontrol")) {
-    const plugin = PLUGINS.find((p) => p.id === id);
-    const box = section(plugin.name);
-    // Says what it adds instead of a vague "Connections": a sensor offer that
-    // opens into its explanation and install button.
-    const details = document.createElement("details"); details.className = "widget-provider-details sensor-offer";
-    const summary = document.createElement("summary"); summary.innerHTML = icon("thermometer"); summary.append(text("span", t("panelFlow.sensors")));
-    details.append(summary, box); body.append(details);
-    box.append(text("p", t(`plugins.${id}.desc`)));
-    if (id === "librehardwaremonitor") box.append(text("p", t("plugins.sensorWarning"), "plugin-warning"));
-    const controls = document.createElement("div"); controls.className = "plugin-panel-actions"; box.append(controls);
-    const state = text("span", t("overhaul.loading")); controls.append(state);
-    const show = async () => {
-      const status = await api.pluginStatus(id);
-      if (disposed) return;
-      controls.replaceChildren();
-      // Once installed it is a normal part of the panel, not a hidden offer.
-      if (status?.installed) { details.open = true; summary.hidden = true; }
-      if (!status?.installed) {
-        if (plugin.external) button(controls, t("plugins.appInstaller"), () => api.launch("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1", []));
-        else installButton(controls, t("plugins.installForWidget"), id, show);
-        return;
-      }
-      controls.append(text("small", via(plugin.name)));
-      if (["winget", "librehardwaremonitor"].includes(id)) button(controls, t("plugins.refresh"), async () => {
-        const result = await api.pluginRead(id);
-        if (disposed) return;
-        box.querySelector(".plugin-result")?.remove();
-        const output = text("pre", formatPluginResult(id, result), "plugin-result"); output.tabIndex = 0; box.append(output);
-      });
-      if (["openrgb", "librehardwaremonitor"].includes(id)) button(controls, t(id === "librehardwaremonitor" ? "plugins.openAdmin" : "system.open"), () => api.pluginOpen(id));
-      if (id === "openrgb") button(controls, t("plugins.profile"), async () => { const path = await pickRgbProfile(); if (path) await api.pluginOpen(id, path); });
+  // Temperatures and fans: cards like the rest once they are on; while they
+  // are off, the one button that turns them on.
+  if (item.widget === "system") {
+    const LHM = "librehardwaremonitor";
+    const box = section(t("plugins.librehardwaremonitor.gain"));
+    const GLYPHS = { cpu: "cpu", gpu: "gpu", disk: "disk", board: "memory", other: "thermometer" };
+    const heat = (celsius) => (celsius >= 90 ? "critical" : celsius >= 80 ? "low" : celsius >= 65 ? "fair" : "good");
+    const clear = () => box.querySelectorAll(":scope > :not(strong)").forEach((el) => el.remove());
+    let timer = 0;
+    unsubscribe.push(() => clearTimeout(timer));
+    const paint = (list) => {
+      clear();
+      if (!list.length) { box.append(text("p", t("sensors.none"))); return; }
+      cards(box, list.map((sensor) => ({
+        name: sensor.name, glyph: GLYPHS[sensor.part] || "thermometer", tone: sensor.celsius ? heat(sensor.celsius) : undefined,
+        sub: sensor.fans.map((rpm) => t("sensors.fans").replace("{n}", () => String(Math.round(rpm)))).join(" · "),
+        value: sensor.celsius ? `${Math.round(sensor.celsius)} °C` : "", bars: [],
+      })));
     };
-    show().catch((error) => { if (!disposed) { state.textContent = pluginError(error); button(controls, t("focus.retry"), show); } });
+    const follow = async () => {
+      const list = await invoke("sensors").catch(() => null);
+      if (disposed) return;
+      if (!list) { await offer(); return; }
+      paint(list);
+      timer = setTimeout(follow, 4000);
+    };
+    const start = async () => {
+      clear();
+      box.append(text("p", t("sensors.waiting")));
+      try {
+        const list = await invoke("sensors_start");
+        if (!disposed) { paint(list); timer = setTimeout(follow, 4000); }
+      } catch (error) {
+        if (disposed) return;
+        await offer();
+        const message = text("p", pluginError(error), "plugin-action-error"); message.setAttribute("role", "alert"); box.append(message);
+      }
+    };
+    const offer = async () => {
+      const status = await api.pluginStatus(LHM).catch(() => null);
+      if (disposed) return;
+      clear();
+      box.append(text("p", t(status?.installed ? "sensors.off" : `plugins.${LHM}.desc`)));
+      if (status?.installed) button(box, t("sensors.start"), start);
+      else { box.append(text("small", t("plugins.sensorWarning"))); installButton(box, t("plugins.turnOn"), LHM, start); }
+    };
+    void follow();
   }
   function volumeRow(container, name, percent, muted, save, path) {
     const row = document.createElement("div"); row.className = "app-volume-row";
@@ -596,23 +607,10 @@ export function buildSystemPanel(item, { close }) {
   }
   return panel;
 }
-function via(name) { return t("w.devicesVia").replace("{plugin}", () => name); }
 /** Every pin of one widget type, inside groups too. */
 function allWidgetPins(type, items = S.cfg?.pinned || []) {
   return items.flatMap((p) => (p.kind === "group" ? allWidgetPins(type, p.children || []) : p.kind === "widget" && p.widget === type ? [p] : []));
 }
 export function videoUrl(value) {
   try { const url = new URL(value.trim()); return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null; } catch { return null; }
-}
-function formatPluginResult(id, value) {
-  if (id === "winget") return String(value || t("plugins.noData"));
-  let data;
-  try { data = typeof value === "string" ? JSON.parse(value) : value; } catch { return t("plugins.noData"); }
-  const rows = [];
-  function visit(node, depth = 0) {
-    if (!node || depth > 32 || rows.length >= 128) return;
-    if (typeof node.Value === "string" && /°C|RPM/i.test(node.Value)) rows.push(`${node.Text}: ${node.Value}`);
-    if (Array.isArray(node.Children)) for (const child of node.Children.slice(0, 256)) visit(child, depth + 1);
-  }
-  visit(data); return rows.join("\n") || t("plugins.noData");
 }

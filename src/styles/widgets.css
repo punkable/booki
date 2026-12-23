@@ -568,7 +568,6 @@ body:not(.surface-glass) :is(.productivity-panel, .note-editor.note-workspace) {
 .plugin-panel-actions input[type="url"] { width: 100%; padding: 8px; border-radius: var(--r-control); border: 1px solid var(--stroke-strong); background: var(--layer); color: var(--ink); }
 .plugin-panel-actions small { width: 100%; color: var(--ink-2); }
 .plugin-warning { padding: 8px 10px; border-radius: var(--r-card); border: 1px solid color-mix(in srgb, #f7c948 45%, transparent); background: color-mix(in srgb, #f7c948 12%, transparent); color: var(--ink) !important; font-size: 0.75rem; line-height: 1.4; }
-.plugin-result { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: 12px/1.5 var(--font); }
 .plugin-action-error { color: var(--danger-text); }
 /* Plugin blurbs under a widget's readings are secondary: body-small, muted. */
 .system-widget-panel .productivity-section > p { margin: 4px 0 10px; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); }

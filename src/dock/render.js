@@ -25,9 +25,11 @@ import {
   LIVE_WIDGETS,
 } from "./widget-view.js";
 import { groupAppearance } from "../group-style.js";
+import { actionGlyph } from "../partners.js";
+import { followDictation } from "./dictation.js";
 import { pinFallback } from "../pin-fallback.js";
 import { S } from "./state.js";
-import { iconCache, baseSize, findPinnedById, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
+import { iconCache, baseSize, findPinnedById, menuPinTitle, widgetLabel, syncIcon, resolveIcon, isDefaultGroupName } from "./helpers.js";
 import { pinsKey } from "../pins.js";
 import { dockEl, dockKeys } from "./dom.js";
 import { fitDock } from "./frame.js";
@@ -148,14 +150,14 @@ export function render() {
   // kinds changed; it self-guards while the dock is tucked away.
   if (!S.hiddenState) syncPolls();
   paintUnread();
+  followDictation();
 }
 
 function actionTile(item) {
   const el = document.createElement("button"); el.className = "tile action-tile";
-  const label = item.name && item.name !== "Booki" ? item.name : t("m.settings");
-  el.dataset.id = item.id; setTileLabel(el, label);
+  el.dataset.id = item.id; el.dataset.action = item.action || "settings"; setTileLabel(el, menuPinTitle(item));
   el.style.setProperty("--size", `${baseSize()}px`);
-  const fallback = () => { const glyph = document.createElement("span"); glyph.className = "action-icon"; glyph.innerHTML = icon("settings"); el.appendChild(glyph); };
+  const fallback = () => { const glyph = document.createElement("span"); glyph.className = "action-icon"; glyph.innerHTML = icon(actionGlyph(item)); el.appendChild(glyph); };
   if (item.icon) {
     const img = document.createElement("img"); img.alt = "";
     img.addEventListener("error", () => { img.remove(); fallback(); }, { once: true });
@@ -297,8 +299,7 @@ function groupTile(item) {
       mini.style.setProperty("--mini-accent", WIDGET_META[child.widget]?.accent || "var(--accent)");
       mini.innerHTML = WIDGET_GLYPHS[child.widget] ? icon(WIDGET_GLYPHS[child.widget]) : icon("sparkles");
     } else if (child.kind === "action" && !child.icon) {
-      // Booki's Settings pin keeps its gear inside a group.
-      mini.innerHTML = icon("settings");
+      mini.innerHTML = icon(actionGlyph(child));
     } else {
       const now = syncIcon(child);
       if (now) {

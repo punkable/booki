@@ -228,7 +228,7 @@ pub(crate) fn empty_trash() -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-fn with_com<T>(act: impl FnOnce() -> T) -> T {
+pub(super) fn with_com<T>(act: impl FnOnce() -> T) -> T {
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     let ours = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     let out = act();

@@ -62,6 +62,8 @@ mod notices;
 #[cfg(windows)]
 mod shell;
 #[cfg(windows)]
+mod shell_menu;
+#[cfg(windows)]
 mod startup;
 #[cfg(windows)]
 pub mod system_events;
@@ -72,7 +74,7 @@ mod wifi;
 #[cfg(windows)]
 pub(crate) use {
     app_windows::*, apps::*, audio::*, clipboard::*, foreground::*, icons::*, index::*, media::*,
-    notices::*, shell::*, startup::*, taskbar::*, wifi::*,
+    notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, wifi::*,
 };
 
 #[cfg(not(windows))]
@@ -92,13 +94,14 @@ pub use stub::{
     desktop_foreground, device_batteries, empty_trash, file_description, file_thumbnail,
     focus_window, foreground_exe, foreground_is_capture, foreground_maximized_on,
     foreground_occludes, foreground_place, get_autostart, index_rows, is_fullscreen_on,
-    known_folders, list_windows, lock_screen, media_next, media_now_playing, media_prev,
-    media_seek, media_toggle, move_paths, move_window, notice_access, notice_list, notice_remove,
-    on_fixed_disk, packaged_apps, protect_data, quiet_update_supported, raise_topmost,
-    repair_autostart, set_autostart, set_background_priority, set_capture_visible,
-    set_clipboard_image, set_clipboard_text, shell_name, shortcut_target, sleep, sync_context_menu,
-    taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data, volume_get,
-    volume_set, wallpaper, watch_wifi, wifi_status, work_area, work_area_ex,
+    known_folders, let_menu_finish, list_windows, lock_screen, media_next, media_now_playing,
+    media_prev, media_seek, media_toggle, move_paths, move_window, notice_access, notice_list,
+    notice_remove, on_fixed_disk, packaged_apps, protect_data, quiet_update_supported,
+    raise_topmost, repair_autostart, send_with_blip, set_autostart, set_background_priority,
+    set_capture_visible, set_clipboard_image, set_clipboard_text, shell_name, shortcut_target,
+    sleep, sync_context_menu, taskbar_autohide, toggle_window, trash_count, trash_paths,
+    unprotect_data, volume_get, volume_set, wallpaper, watch_wifi, wifi_status, work_area,
+    work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

@@ -63,7 +63,7 @@ function DeviceSelection({ style, patch }) {
 export function WidgetConnections({ widget }) {
   const ids = pluginsForWidget(widget).filter((id) => !PLUGINS.find((plugin) => plugin.id === id)?.companion);
   return <div className="widget-connections"><p>{t("widgetFlow.connectionsHint")}</p>
-    {ids.map((id) => <p key={id}><strong>{PLUGINS.find((plugin) => plugin.id === id)?.name || id}</strong> — {t(`plugins.${id}.feeds`)}</p>)}
+    {ids.map((id) => <p key={id}><strong>{PLUGINS.find((plugin) => plugin.id === id)?.name || id}</strong> — {t(`plugins.${id}.gain`)}</p>)}
     <button type="button" className="button" onClick={() => dockApi.openSettingsTab("plugins")}><Icon name="settings" />{t("plugins.title")}</button>
   </div>;
 }

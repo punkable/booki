@@ -11,7 +11,7 @@ import { addMenuHead, placeMenu, closeMenu, resetMenu } from "./menu-core.js";
 import { windowsFor, clearAttention } from "./running-windows.js";
 import { openWidget } from "./widget-editors.js";
 import { toggleStack } from "./stack.js";
-import { openAll, openPath } from "./open-path.js";
+import { launchChild, openAll, openPath } from "./open-path.js";
 
 // Calls into modules that import this one. dock.js wires them before boot, so
 // the imports never form a cycle.
@@ -28,7 +28,7 @@ export function launchModifiers(e) {
 }
 
 export function launch(el, item, mods = {}) {
-  if (item.kind === "action") { if (item.action === "settings") dockApi.openSettings(); return; }
+  if (item.kind === "action") { launchChild(item); return; }
   // A tile opens its actual content. Explicit playback buttons remain quick actions.
   if (item.kind === "widget") {
     return openWidget(item, el);
