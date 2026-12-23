@@ -47,10 +47,20 @@ pub(crate) fn notch_room(app: AppHandle, height: u32) {
 
 /// Place the small notch window centered on the dock's anchored edge.
 pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), String> {
-    let monitor = pick_monitor(notch.app_handle()).ok_or_else(|| "no monitor found".to_string())?;
+    let ([x, y, w, h], _) =
+        frame(notch.app_handle(), edge).ok_or_else(|| "no monitor found".to_string())?;
+    let _ = notch.set_size(PhysicalSize::new(w as u32, h as u32));
+    notch
+        .set_position(PhysicalPosition::new(x, y))
+        .map_err(|e| e.to_string())
+}
+
+/// Where the notch's window goes, in pixels, and the scale of its screen.
+pub(crate) fn frame(app: &AppHandle, edge: &str) -> Option<([i32; 4], f64)> {
+    let monitor = pick_monitor(app)?;
     let mpos = monitor.position();
     let msize = monitor.size();
-    let dpr = notch.scale_factor().unwrap_or(1.0);
+    let dpr = monitor.scale_factor();
     let cfg = config::load();
     let (ax, ay, aw, ah) = win::work_area_ex(
         mpos.x + msize.width as i32 / 2,
@@ -80,7 +90,6 @@ pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), St
     };
     let ww = (lw * dpr).round() as i32;
     let wh = (lh * dpr).round() as i32;
-    let _ = notch.set_size(PhysicalSize::new(ww as u32, wh as u32));
 
     // Attached: flush to the work-area edge (iPhone tab).
     // Floating / smart: sit at the user's edge gap (0 = glued). When the dock
@@ -106,9 +115,7 @@ pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), St
         _ => (along(ax, aw, ww), ay + ah - wh - margin),
     };
     let (dx, dy) = crate::make_room::notch_step();
-    notch
-        .set_position(PhysicalPosition::new(x + dx, y + dy))
-        .map_err(|e| e.to_string())
+    Some(([x + dx, y + dy, ww, wh], dpr))
 }
 
 /// Briefly show a calm status chip on the notch (fullscreen hide notice).
@@ -182,6 +189,9 @@ pub(crate) fn notch_notice(
         {
             return;
         }
+        if crate::bar::here() {
+            return; // it goes back to its shape once its page has nothing to say
+        }
         if let Some(notch) = app.get_webview_window("notch") {
             let _ = position_notch(&notch, &config::load().edge);
             if !was_visible {
@@ -199,6 +209,23 @@ fn show_toast_frame(
     action_id: Option<String>,
     actions: Vec<String>,
 ) {
+    // The page that shows it may have to be made first.
+    if crate::bar::here() && !crate::page::ready("notch") {
+        crate::page::prepare(app, "notch");
+        let app = app.clone();
+        std::thread::spawn(move || {
+            for _ in 0..120 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                if crate::page::ready("notch") {
+                    show_toast_frame(&app, title, detail, action_id, actions);
+                    return;
+                }
+            }
+            log::warn!("A message was not shown: the notch's page did not come");
+        });
+        return;
+    }
+    crate::bar::call(crate::bar::Call::NotchPage);
     if let Some(notch) = app.get_webview_window("notch") {
         if let Ok(Some(mon)) = notch.current_monitor() {
             let dpr = notch.scale_factor().unwrap_or(1.0);
@@ -270,6 +297,9 @@ pub(crate) fn notch_toast_dismiss(app: AppHandle) {
 /// which case the notch is legitimately on duty and stays).
 #[tauri::command]
 pub(crate) fn notch_preview(app: AppHandle) {
+    if crate::bar::call(crate::bar::Call::NotchPreview) {
+        return;
+    }
     let gen = NOTCH_PREVIEW_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     if let Some(notch) = app.get_webview_window("notch") {
         let cfg = config::load();

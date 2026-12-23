@@ -107,7 +107,7 @@ impl Stage {
                 if out {
                     self.come_out();
                 } else {
-                    dock_window::show_notch(&self.app, &self.cfg.edge);
+                    self.show_notch();
                     self.say_out();
                 }
             }
@@ -118,11 +118,61 @@ impl Stage {
         let _ = self.app.emit("booki://bar-out", self.comings.out());
     }
 
-    fn hide_notch(&self) {
-        if let Some(notch) = self.app.get_webview_window("notch") {
-            let _ = notch.hide();
+    fn hide_notch(&mut self) {
+        self.notch.stand(&self.app, false, &self.cfg.edge);
+        if let Some(page) = self.app.get_webview_window("notch") {
+            let _ = page.hide();
         }
         crate::resting::changed();
+    }
+
+    fn show_notch(&mut self) {
+        if !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+            self.notch.stand(&self.app, true, &self.cfg.edge);
+            self.wake();
+        }
+    }
+
+    pub(super) fn notch_hands(&mut self) {
+        use super::notch::Wish;
+        let delay = Duration::from_millis(u64::from(self.cfg.reveal_delay));
+        let mut wishes = self.notch.hear(&self.app, delay);
+        wishes.extend(self.notch.due(&self.app, Instant::now()));
+        for wish in wishes {
+            let now = Instant::now();
+            match wish {
+                Wish::Dock => {
+                    let next = self.comings.summon(now);
+                    self.follow(next);
+                }
+                Wish::Beckon => {
+                    let next = self.comings.beckon(false, now);
+                    self.follow(next);
+                }
+                Wish::Menu => {
+                    let next = self.comings.summon(now);
+                    self.follow(next);
+                    self.menu(None);
+                }
+                Wish::Edge(edge) => dock_window::set_dock_edge(self.app.clone(), edge.into()),
+            }
+        }
+        if self.notch.waits_to_be_painted() {
+            self.wake();
+        }
+    }
+
+    /// One frame of the notch. True when it rests.
+    pub(super) fn step_notch(&mut self, dt: f32) -> bool {
+        let Some(skin) = &self.skin else { return true };
+        let media = self.around.readings.media.as_ref();
+        let cover = super::screen::cover_of(media);
+        if let Some(cover) = cover.as_ref().filter(|_| self.notch.shows()) {
+            self.pictures.want(cover);
+        }
+        let cover = cover.and_then(|cover| self.pictures.get(&cover));
+        let calm = !self.world.animations;
+        self.notch.step(&self.paint, skin, cover, dt, calm)
     }
 
     pub(super) fn come_out(&mut self) {
@@ -165,7 +215,7 @@ impl Stage {
         let now = Instant::now();
         if self.leaves_at.is_some_and(|at| now >= at) {
             self.leave_now();
-            dock_window::show_notch(&self.app, &self.cfg.edge);
+            self.show_notch();
         }
         if self.guest_until.is_some_and(|until| now >= until) {
             // One that is still being made has its time counted from then.
@@ -200,6 +250,7 @@ impl Stage {
             self.prepare_at,
             Some(self.updates_at),
             crate::page::next_tidy(),
+            self.notch.next(),
             self.comings.next(),
         ]
         .into_iter()
@@ -316,7 +367,7 @@ impl Stage {
     // ───────────────────────────── The hand ─────────────────────────────
 
     pub(super) fn hands(&mut self) {
-        for hand in hands::done() {
+        for hand in hands::done(self.hands.window) {
             let now = Instant::now();
             match hand {
                 Hand::Moved => {
@@ -357,6 +408,7 @@ impl Stage {
                         self.focus_on(self.keyed.min(self.shown.len().saturating_sub(1)));
                     }
                 }
+                Hand::Files => {}
                 Hand::Keys(false) => {
                     if let Some(at) = self.focus.take() {
                         self.keyed = at;
@@ -1117,6 +1169,12 @@ impl Stage {
                 if self.comings.out() {
                     self.ask(what, more);
                 }
+            }
+            Call::NotchPage => self.notch.hand_over(&self.app, false),
+            Call::NotchBusy(busy) => self.notch.page_busy = busy,
+            Call::NotchPreview => {
+                self.notch.preview(&self.app, &self.cfg.edge);
+                self.wake();
             }
             Call::Pin(id) => self.open_pin(&id),
             Call::Nth(at) => {

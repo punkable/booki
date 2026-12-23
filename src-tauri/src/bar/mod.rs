@@ -23,9 +23,12 @@ mod hears;
 mod hint;
 mod layout;
 #[cfg(windows)]
+mod notch;
+#[cfg(windows)]
 mod paint;
 #[cfg(windows)]
 mod pictures;
+mod pill;
 mod reorder;
 #[cfg(windows)]
 mod screen;
@@ -80,6 +83,34 @@ pub(crate) enum Call {
     /// The pin of a shortcut, and the one at a place of the bar.
     Pin(String),
     Nth(usize),
+    /// The notch's page is needed: it has a message to show.
+    NotchPage,
+    /// Whether something of the notch's page is being used.
+    NotchBusy(bool),
+    /// Show the notch for a moment, as its look is being chosen.
+    NotchPreview,
+}
+
+/// The window of the notch that Rust draws, while it is on the screen.
+#[cfg(windows)]
+static NOTCH: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+#[cfg(windows)]
+fn set_notch(window: isize) {
+    NOTCH.store(window, Ordering::Release);
+}
+/// The notch there is now, whoever draws it.
+#[cfg(windows)]
+pub(crate) fn notch_window() -> isize {
+    match NOTCH.load(Ordering::Acquire) {
+        0 => crate::page::window("notch"),
+        own => own,
+    }
+}
+
+/// Files are over the notch that Rust draws.
+#[cfg(windows)]
+pub(crate) fn files_over_notch(window: isize) {
+    hands::files_over(window);
 }
 
 /// Whether the bar is out.
@@ -180,6 +211,12 @@ pub(crate) fn bar_page(state: FromPage) {
     tell(Tell::Page(state));
     #[cfg(not(windows))]
     let _ = state;
+}
+
+/// The notch's page says whether something of it is being used.
+#[tauri::command]
+pub(crate) fn notch_busy(busy: bool) {
+    call(Call::NotchBusy(busy));
 }
 
 /// The page asks the bar to come out, to go, or says that it is done with it.

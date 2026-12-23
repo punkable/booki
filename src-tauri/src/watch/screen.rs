@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 /// How much of its monitor the foreground app takes. The notch dims over a
 /// maximized window and only leaves for a real fullscreen one (#145).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Screen {
     #[default]

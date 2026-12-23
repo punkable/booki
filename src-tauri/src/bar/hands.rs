@@ -49,14 +49,22 @@ pub(super) enum Hand {
     Key(u16, Held),
     /// The keyboard came, or went.
     Keys(bool),
+    /// Files are over it.
+    Files,
 }
 
 thread_local! {
-    static DONE: RefCell<Vec<Hand>> = const { RefCell::new(Vec::new()) };
+    static DONE: RefCell<Vec<(isize, Hand)>> = const { RefCell::new(Vec::new()) };
 }
-/// What was done since the last time.
-pub(super) fn done() -> Vec<Hand> {
-    DONE.take()
+/// What was done to a window since the last time.
+pub(super) fn done(window: HWND) -> Vec<Hand> {
+    let is_mine = |(own, _): &mut (isize, Hand)| *own == window.0 as isize;
+    DONE.with_borrow_mut(|done| done.extract_if(.., is_mine).map(|(_, hand)| hand).collect())
+}
+
+/// Files came over a window.
+pub(super) fn files_over(window: isize) {
+    DONE.with_borrow_mut(|done| done.push((window, Hand::Files)));
 }
 
 fn held() -> Held {
@@ -90,7 +98,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         }
         WM_LBUTTONUP => {
             // Before the capture goes, or it would read as taken away.
-            DONE.with_borrow_mut(|done| done.push(Hand::Up(held())));
+            DONE.with_borrow_mut(|done| done.push((window.0 as isize, Hand::Up(held()))));
             let _ = ReleaseCapture();
             return LRESULT(0);
         }
@@ -105,7 +113,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         WM_KILLFOCUS => Hand::Keys(false),
         _ => return DefWindowProcW(window, kind, w, l),
     };
-    DONE.with_borrow_mut(|done| done.push(hand));
+    DONE.with_borrow_mut(|done| done.push((window.0 as isize, hand)));
     if kind == WM_SYSKEYDOWN {
         return DefWindowProcW(window, kind, w, l);
     }
@@ -117,7 +125,7 @@ pub(super) struct Hands {
 }
 
 impl Hands {
-    pub(super) fn new(app: &AppHandle) -> Result<Self> {
+    pub(super) fn new(app: &AppHandle, notch: bool) -> Result<Self> {
         unsafe {
             let instance = GetModuleHandleW(None)?;
             let class = WNDCLASSW {
@@ -145,7 +153,10 @@ impl Hands {
             )?;
             // Nothing at all would let the clicks through; this is not seen.
             SetLayeredWindowAttributes(window, COLORREF(0), 1, LWA_ALPHA)?;
-            if let Err(error) = RegisterDragDrop(window, &link_drop::target(app)) {
+            if let Err(error) = RegisterDragDrop(
+                window,
+                &link_drop::target(app, notch.then_some(window.0 as isize)),
+            ) {
                 log::warn!("bar: files cannot be dropped on it: {error}");
             }
             Ok(Self { window })

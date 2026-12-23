@@ -35,11 +35,13 @@ struct Payload {
 }
 
 /// The same target for the bar that Rust draws, which has no page under it.
-pub(crate) fn target(app: &tauri::AppHandle) -> IDropTarget {
+/// `notch` is the window of the notch, when it is that one.
+pub(crate) fn target(app: &tauri::AppHandle, notch: Option<isize>) -> IDropTarget {
     Target {
         app: app.clone(),
         valid: Cell::new(false),
-        bar: true,
+        bar: notch.is_none(),
+        notch,
     }
     .into()
 }
@@ -54,6 +56,7 @@ pub fn install(host: isize, app: tauri::AppHandle) {
             app: app.clone(),
             valid: Cell::new(false),
             bar: false,
+            notch: None,
         }
         .into();
         // Match wry's interception: the original target must be revoked first.
@@ -79,6 +82,8 @@ struct Target {
     valid: Cell<bool>,
     /// It is the bar's, which steps in for the page.
     bar: bool,
+    /// It is the notch's: its page steps in as soon as it is there.
+    notch: Option<isize>,
 }
 impl Target {
     /// The dock's page hears it, even if it has to be made first.
@@ -205,6 +210,10 @@ impl IDropTarget_Impl for Target_Impl {
                 DROPEFFECT_NONE
             };
         }
+        if let Some(notch) = self.notch.filter(|_| valid) {
+            crate::bar::files_over_notch(notch);
+            return Ok(());
+        }
         if valid {
             self.over_bar(true);
             self.tell(
@@ -230,7 +239,7 @@ impl IDropTarget_Impl for Target_Impl {
                 DROPEFFECT_NONE
             };
         }
-        if self.valid.get() {
+        if self.valid.get() && self.notch.is_none() {
             let _ = self.app.emit(
                 "tauri://drag-over",
                 Payload {
@@ -244,7 +253,9 @@ impl IDropTarget_Impl for Target_Impl {
     fn DragLeave(&self) -> windows::core::Result<()> {
         self.valid.set(false);
         self.over_bar(false);
-        let _ = self.app.emit("tauri://drag-leave", ());
+        if self.notch.is_none() {
+            let _ = self.app.emit("tauri://drag-leave", ());
+        }
         Ok(())
     }
     fn Drop(
@@ -261,7 +272,14 @@ impl IDropTarget_Impl for Target_Impl {
         }
         if let Some(data) = data.as_ref() {
             let paths = Target::files(data);
-            if !paths.is_empty() {
+            if self.notch.is_some() && !paths.is_empty() {
+                // Let go before the page came: kept in the tray.
+                let app = self.app.clone();
+                tauri::async_runtime::spawn(crate::file_tray::tray_add(app, paths));
+                unsafe {
+                    *effect = DROPEFFECT_COPY;
+                }
+            } else if !paths.is_empty() {
                 self.tell(
                     "tauri://drag-drop",
                     Payload {

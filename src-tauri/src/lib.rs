@@ -514,6 +514,7 @@ pub fn run() {
             bar::bar_engine,
             bar::bar_page,
             bar::bar_ask,
+            bar::notch_busy,
             page::page_ready,
             notch_reveal,
             notch_reveal_for_menu,

@@ -36,10 +36,12 @@ const focusTimersOf = (items = []) => items.flatMap((item) => item.kind === "gro
 
 let hoverTimer = null;
 let generation = 0;
+let nativeNotch = false;
 async function applyLook() {
   const mine = ++generation;
   try {
     const cfg = await configApi.get();
+    nativeNotch = cfg.dockEngine === "rust";
     await ensureLang(cfg.language || "system");
     if (mine !== generation) return;
     pill.title = t("notch.show");
@@ -185,6 +187,7 @@ pill.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
 // one movement. The class must not outlive it, or the tab could never fade out.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
+  if (nativeNotch) { repaint(); scheduleHitReport(); return; } // it takes over one that is already there
   repaint(); // what counted or ended while it was hidden
   pill.classList.remove("notch-enter");
   void pill.offsetWidth; // restart the animation

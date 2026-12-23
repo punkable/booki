@@ -1,0 +1,667 @@
+//! The notch at rest, drawn by Rust. Resting on it, a message or files hand it
+//! over to its page, in the same place, and it takes it back when the page has
+//! nothing left to do.
+use super::draw::centered;
+use super::hands::{self, Hand, Hands};
+use super::paint::{Corner, Paint, Pixels, Type};
+use super::pill::{Glance, Presence, Shape, Sight};
+use super::screen::make_window;
+use super::skin::{Skin, Tint};
+use super::words::words;
+use crate::{native_text, win};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+use windows::core::{Interface, Result};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::WindowsAndMessaging::{
+    SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
+};
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{CompositionDrawingSurface, SpriteVisual};
+use windows_numerics::Vector2;
+
+/// The page is let go this long after its last use.
+const LEAVES: Duration = Duration::from_millis(900);
+/// And given up on when it never comes.
+const COMES: Duration = Duration::from_secs(12);
+const PAD: f32 = 6.0;
+
+/// What the bar has to do about it.
+pub(super) enum Wish {
+    /// The dock was asked for.
+    Dock,
+    /// The pointer alone brings it.
+    Beckon,
+    Menu,
+    /// It was left at an edge of the screen.
+    Edge(&'static str),
+}
+
+struct Press {
+    from: [i32; 2],
+    moved: bool,
+}
+
+pub(super) struct Notch {
+    window: HWND,
+    _target: DesktopWindowTarget,
+    visual: SpriteVisual,
+    surface: Option<(CompositionDrawingSurface, [f32; 2])>,
+    pub hands: Hands,
+    pub sight: Sight,
+    /// The dock is tucked: the notch stands for it.
+    pub duty: bool,
+    /// It is shown while its look is being chosen.
+    preview: Option<Instant>,
+    /// Its page has it, since when nothing of it is used.
+    pub page: bool,
+    page_until: Instant,
+    pub page_busy: bool,
+    scale: f32,
+    frame: [f32; 4],
+    edge: String,
+    /// As it is painted now: width, height, opacity, how far into its edge.
+    now: [f32; 4],
+    over: bool,
+    rests_at: Option<Instant>,
+    press: Option<Press>,
+    beat: Instant,
+    painted: Option<(Glance, i64)>,
+    dirty: bool,
+}
+
+impl Notch {
+    pub(super) fn new(app: &AppHandle, paint: &Paint) -> Result<Self> {
+        let window = make_window()?;
+        let interop: ICompositorDesktopInterop = paint.compositor.cast()?;
+        let target = unsafe { interop.CreateDesktopWindowTarget(window, true)? };
+        let visual = paint.compositor.CreateSpriteVisual()?;
+        target.SetRoot(&visual)?;
+        Ok(Self {
+            window,
+            _target: target,
+            visual,
+            surface: None,
+            hands: Hands::new(app, true)?,
+            sight: Sight::default(),
+            duty: false,
+            preview: None,
+            page: false,
+            page_until: Instant::now(),
+            page_busy: false,
+            scale: 1.0,
+            frame: [0.0; 4],
+            edge: "bottom".into(),
+            now: [0.0, 0.0, 0.0, 1.0],
+            over: false,
+            rests_at: None,
+            press: None,
+            beat: Instant::now(),
+            painted: None,
+            dirty: true,
+        })
+    }
+
+    pub(super) fn window(&self) -> HWND {
+        self.window
+    }
+
+    fn wanted(&self) -> bool {
+        self.duty || self.preview.is_some()
+    }
+
+    pub(super) fn shows(&self) -> bool {
+        self.wanted() && !self.page
+    }
+
+    /// On the screen or off it, and where.
+    pub(super) fn settle(&mut self, app: &AppHandle, edge: &str) {
+        self.dirty = true;
+        if !self.shows() {
+            let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            self.hands.hide();
+            self.over = false;
+            self.rests_at = None;
+            crate::bar::set_notch(0);
+            return;
+        }
+        let Some((frame, scale)) = crate::notch_window::frame(app, edge) else {
+            return;
+        };
+        self.edge = edge.into();
+        self.scale = scale as f32;
+        self.frame = frame.map(|side| side as f32);
+        let [x, y, w, h] = frame;
+        let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
+        let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
+        crate::bar::set_notch(self.window.0 as isize);
+        self.reach();
+    }
+
+    pub(super) fn stand(&mut self, app: &AppHandle, duty: bool, edge: &str) {
+        if duty && !self.duty {
+            // It fades in where it is, already in its size.
+            self.now = [0.0, 0.0, 0.0, 0.0];
+            let window = self.window.0 as isize;
+            self.sight.near(false, Instant::now());
+            self.duty = true;
+            self.settle(app, edge);
+            self.sight.screen = crate::watch::screen::Screen::on(window);
+        }
+        self.duty = duty;
+        if !duty {
+            self.press = None;
+        }
+        self.settle(app, edge);
+    }
+
+    pub(super) fn preview(&mut self, app: &AppHandle, edge: &str) {
+        self.preview = Some(Instant::now() + Duration::from_millis(2800));
+        self.settle(app, edge);
+    }
+
+    // ───────────────────────────── Its page ─────────────────────────────
+
+    /// The page takes it. `open` has it open its card under the pointer.
+    pub(super) fn hand_over(&mut self, app: &AppHandle, open: bool) {
+        if self.page {
+            return;
+        }
+        self.page = true;
+        self.page_busy = true;
+        self.page_until = Instant::now() + COMES;
+        crate::page::used("notch", true);
+        if open {
+            crate::page::tell(app, "notch", "booki://notch-open", serde_json::Value::Null);
+        }
+        self.see_page(app);
+    }
+
+    /// Its page is there: it goes on the screen and this one leaves.
+    pub(super) fn see_page(&mut self, app: &AppHandle) {
+        if !self.page || !crate::page::ready("notch") {
+            return;
+        }
+        let Some(page) = app.get_webview_window("notch") else {
+            return;
+        };
+        if self.wanted() {
+            let _ = crate::notch_window::position_notch(&page, &self.edge);
+        }
+        crate::CURSOR_RESYNC.store(true, std::sync::atomic::Ordering::Release);
+        let _ = page.set_always_on_top(true);
+        let _ = page.show();
+        self.page_until = Instant::now() + LEAVES;
+        let edge = self.edge.clone();
+        self.settle(app, &edge);
+    }
+
+    fn take_back(&mut self, app: &AppHandle) {
+        self.page = false;
+        self.page_busy = false;
+        crate::page::used("notch", false);
+        let edge = self.edge.clone();
+        self.now[2] = 1.0;
+        self.settle(app, &edge);
+        if let Some(page) = app.get_webview_window("notch") {
+            let _ = page.hide();
+        }
+    }
+
+    /// Whether the pointer is on the page's notch or by it.
+    fn pointer_by(&self) -> bool {
+        let [x, y, w, h] = self.frame;
+        let edges = [x, y, x + w, y + h].map(|side| side as i32);
+        let pill = crate::make_room::pill_in(
+            (edges[0], edges[1], edges[2], edges[3]),
+            &self.edge,
+            f64::from(self.scale),
+        );
+        super::acts::pointer_at()
+            .is_some_and(|[x, y]| x >= pill.0 && x < pill.2 && y >= pill.1 && y < pill.3)
+    }
+
+    // ───────────────────────────── The hand ─────────────────────────────
+
+    /// The painted pill on the screen: along, across, and its size.
+    fn pill(&self) -> [f32; 4] {
+        let [fx, fy, fw, fh] = self.frame.map(|side| side / self.scale);
+        let [w, h, _, _] = self.now;
+        let pad = if self.sight.shape == Shape::Tab {
+            0.0
+        } else {
+            PAD
+        };
+        let (x, y) = match self.edge.as_str() {
+            "top" => ((fw - w) / 2.0, pad),
+            "left" => (pad, (fh - h) / 2.0),
+            "right" => (fw - w - pad, (fh - h) / 2.0),
+            _ => ((fw - w) / 2.0, fh - h - pad),
+        };
+        let _ = (fx, fy);
+        [x, y, w, h]
+    }
+
+    fn reach(&self) {
+        if !self.shows() || self.now[2] < 0.05 {
+            self.hands.hide();
+            return;
+        }
+        let [x, y, w, h] = self.pill();
+        // A pixel more all around: it is thin.
+        let place = [
+            self.frame[0] + (x - 1.0) * self.scale,
+            self.frame[1] + (y - 1.0) * self.scale,
+            (w + 2.0) * self.scale,
+            (h + 2.0) * self.scale,
+        ];
+        self.hands.place(place, true);
+    }
+
+    pub(super) fn hear(&mut self, app: &AppHandle, delay: Duration) -> Vec<Wish> {
+        let mut wishes = Vec::new();
+        for hand in hands::done(self.hands.window) {
+            let now = Instant::now();
+            match hand {
+                Hand::Moved => {
+                    if self.press.is_some() {
+                        self.drag();
+                    } else if !self.over {
+                        self.over = true;
+                        self.dirty = true;
+                        let clock = crate::clock::now_ms();
+                        let wait = if self.sight.hover {
+                            Some(delay)
+                        } else if self.sight.opens(now, clock) {
+                            crate::page::prepare(app, "notch");
+                            crate::notch_manners::waits(&self.sight.place, self.sight.screen)
+                        } else {
+                            None
+                        };
+                        self.rests_at = wait.map(|wait| now + wait);
+                    }
+                }
+                Hand::Left if self.press.is_none() => {
+                    self.over = false;
+                    self.rests_at = None;
+                    self.dirty = true;
+                }
+                Hand::Down | Hand::Twice => {
+                    self.rests_at = None;
+                    let from = super::acts::pointer_at().unwrap_or_default();
+                    self.press = Some(Press { from, moved: false });
+                    self.dirty = true;
+                }
+                Hand::Up(_) => {
+                    self.dirty = true;
+                    match self.press.take() {
+                        Some(press) if press.moved => wishes.push(Wish::Edge(self.nearest())),
+                        Some(_) => wishes.push(Wish::Dock),
+                        None => {}
+                    }
+                }
+                Hand::Lost => {
+                    if self.press.take().is_some_and(|press| press.moved) {
+                        let edge = self.edge.clone();
+                        self.settle(app, &edge);
+                    }
+                }
+                Hand::Menu => wishes.push(Wish::Menu),
+                Hand::Files => self.hand_over(app, false),
+                _ => {}
+            }
+        }
+        wishes
+    }
+
+    /// It follows the hand; letting go near an edge moves the dock there.
+    fn drag(&mut self) {
+        let (Some(press), Some([x, y])) = (&mut self.press, super::acts::pointer_at()) else {
+            return;
+        };
+        let away = f64::from(x - press.from[0]).hypot(f64::from(y - press.from[1]));
+        if !press.moved && away < 6.0 {
+            return;
+        }
+        press.moved = true;
+        let [_, _, w, h] = self.frame;
+        let pill = self.pill().map(|side| side * self.scale);
+        let left = x - (pill[0] + pill[2] / 2.0) as i32;
+        let top = y - (pill[1] + pill[3] / 2.0) as i32;
+        let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
+        let on_top = Some(HWND_TOPMOST);
+        let _ = unsafe { SetWindowPos(self.window, on_top, left, top, w as i32, h as i32, how) };
+    }
+
+    fn nearest(&self) -> &'static str {
+        let Some([x, y]) = super::acts::pointer_at() else {
+            return "bottom";
+        };
+        let (left, top, right, bottom) = win::screen_rect(self.window.0 as isize);
+        [
+            ("top", y - top),
+            ("bottom", bottom - y),
+            ("left", x - left),
+            ("right", right - x),
+        ]
+        .into_iter()
+        .min_by_key(|(_, away)| *away)
+        .map_or("bottom", |(edge, _)| edge)
+    }
+
+    /// What was due by now.
+    pub(super) fn due(&mut self, app: &AppHandle, now: Instant) -> Option<Wish> {
+        if self.preview.take_if(|until| now >= *until).is_some() {
+            let edge = self.edge.clone();
+            self.settle(app, &edge);
+        }
+        if self.page && now >= self.page_until {
+            let ready = crate::page::ready("notch");
+            if ready && (self.page_busy || (self.wanted() && self.pointer_by())) {
+                self.page_until = now + Duration::from_millis(400);
+            } else {
+                self.take_back(app);
+            }
+        }
+        if self.rests_at.take_if(|at| now >= *at).is_some() && self.over {
+            if self.sight.hover {
+                return Some(Wish::Beckon);
+            }
+            self.hand_over(app, true);
+        }
+        None
+    }
+
+    pub(super) fn next(&self) -> Option<Instant> {
+        let now = Instant::now();
+        let clock = crate::clock::now_ms();
+        let mut all = vec![self.preview, self.rests_at];
+        if self.page {
+            all.push(Some(self.page_until));
+        }
+        if self.shows() {
+            all.push(self.sight.next(now, clock));
+            if let Some(ticks) = self.painted.as_ref().and_then(|(glance, _)| glance.ticks()) {
+                all.push(Some(self.beat + ticks));
+            }
+        }
+        all.into_iter().flatten().min()
+    }
+
+    pub(super) fn waits_to_be_painted(&self) -> bool {
+        self.dirty && self.shows()
+    }
+
+    /// Something it shows may be different.
+    pub(super) fn touch(&mut self) {
+        self.dirty = true;
+    }
+
+    // ───────────────────────────── The paint ─────────────────────────────
+
+    /// One frame. True when nothing moves any more.
+    pub(super) fn step(
+        &mut self,
+        paint: &Paint,
+        skin: &Skin,
+        cover: Option<Rc<Pixels>>,
+        dt: f32,
+        calm: bool,
+    ) -> bool {
+        if !self.shows() {
+            return true;
+        }
+        let (now, clock) = (Instant::now(), crate::clock::now_ms());
+        let glance = self.sight.glance(now, clock);
+        let presence = self.sight.presence(now);
+        let ticks = glance.as_ref().and_then(Glance::ticks);
+        let beats = ticks.is_some_and(|ticks| now >= self.beat + ticks);
+        let next = glance.clone().map(|glance| (glance, clock / 1000));
+        let changed = next.as_ref().map(|(glance, _)| glance)
+            != self.painted.as_ref().map(|(glance, _)| glance);
+        let said = glance
+            .as_ref()
+            .map_or(0.0, |glance| self.said_width(paint, glance));
+        let mut want = self.size(glance.is_some().then_some(said));
+        let mut seen = 1.0;
+        match presence {
+            Presence::Here => {
+                if self.over && self.press.is_none() && glance.is_none() {
+                    let grown = if self.sight.wide {
+                        [1.18, 1.3]
+                    } else {
+                        [1.3, 1.18]
+                    };
+                    want = [want[0] * grown[0], want[1] * grown[1]];
+                }
+            }
+            Presence::Slim => {
+                want = want.map(|side| side * 0.82);
+                seen = 0.6;
+            }
+            Presence::Away => seen = 0.0,
+        }
+        let away = f32::from(u8::from(presence == Presence::Away));
+        let wanted = [want[0], want[1], seen, away];
+        let first = self.now[0] == 0.0;
+        let close = if calm { 1.0 } else { 1.0 - (-dt / 0.07).exp() };
+        let mut rests = true;
+        for (at, (value, want)) in self.now.iter_mut().zip(wanted).enumerate() {
+            let near = if at < 2 { 0.2 } else { 0.01 };
+            if (first && at != 2) || (want - *value).abs() < near {
+                *value = want;
+            } else {
+                *value += (want - *value) * close;
+                rests = false;
+            }
+        }
+        if rests && !changed && !beats && !self.dirty {
+            return true;
+        }
+        if beats || changed {
+            self.beat = now;
+        }
+        self.painted = next;
+        self.dirty = false;
+        if let Err(error) = self.paint(paint, skin, glance.as_ref(), cover) {
+            log::debug!("notch: {error}");
+        }
+        self.reach();
+        rests
+    }
+
+    /// The pill at rest, or as wide as what it says.
+    fn size(&self, said: Option<f32>) -> [f32; 2] {
+        if let Some(said) = said {
+            return [(said + 24.0).clamp(56.0, 200.0).ceil(), 24.0];
+        }
+        let long = match self.sight.shape {
+            Shape::Tab => [112.0, 12.0],
+            Shape::Capsule => [128.0, 16.0],
+            Shape::Dot => [18.0, 18.0],
+        };
+        if self.sight.wide {
+            long
+        } else {
+            [long[1], long[0]]
+        }
+    }
+
+    /// The words of what it shows.
+    fn said(glance: &Glance) -> String {
+        let words = words(native_text::current());
+        match glance {
+            Glance::Volume { muted: true, .. } => words.get("notch.muted").into(),
+            Glance::Volume { level, .. } | Glance::Charging(level) | Glance::Battery(level) => {
+                format!("{}%", level.round())
+            }
+            Glance::Capture { names, .. } => names.clone(),
+            Glance::Song(_) => String::new(),
+            Glance::Timer { left, .. } => format!("{}:{:02}", left / 60, left % 60),
+            Glance::Download { failed: true, .. } => words.get("dl.failed").into(),
+            Glance::Download {
+                percent: Some(part),
+                ..
+            } => format!("{}%", part.round()),
+            Glance::Download { .. } => "…".into(),
+            Glance::Done => words.get("notch.focusDone").into(),
+            Glance::Tray(count) => count.to_string(),
+        }
+    }
+
+    const TYPE: Type = Type::new(11.5, 600).display();
+
+    /// The mark before the words is this wide.
+    fn mark_width(glance: &Glance) -> f32 {
+        match glance {
+            Glance::Song(_) => 14.0,
+            Glance::Done | Glance::Battery(_) | Glance::Charging(_) => 6.0,
+            _ => 13.0,
+        }
+    }
+
+    fn said_width(&self, paint: &Paint, glance: &Glance) -> f32 {
+        let rest = match glance {
+            // Three bars that dance.
+            Glance::Song(_) => 10.0,
+            _ => paint.measure(&Self::said(glance), Self::TYPE, 160.0)[0].min(160.0),
+        };
+        Self::mark_width(glance) + 6.0 + rest
+    }
+
+    fn paint(
+        &mut self,
+        paint: &Paint,
+        skin: &Skin,
+        glance: Option<&Glance>,
+        cover: Option<Rc<Pixels>>,
+    ) -> Result<()> {
+        let size = [self.frame[2], self.frame[3]];
+        if self.surface.as_ref().map(|(_, had)| *had) != Some(size) {
+            let surface = paint.surface(size)?;
+            let brush = paint.compositor.CreateSurfaceBrushWithSurface(&surface)?;
+            self.visual.SetBrush(&brush)?;
+            self.visual.SetSize(Vector2::new(size[0], size[1]))?;
+            self.surface = Some((surface, size));
+        }
+        let Some((surface, _)) = &self.surface else {
+            return Ok(());
+        };
+        self.visual.SetOpacity(self.now[2])?;
+        let [x, y, w, h] = self.pill();
+        // Out of the way, it goes into its edge.
+        let into = self.now[3] * 0.7;
+        let [x, y] = match self.edge.as_str() {
+            "top" => [x, y - h * into],
+            "left" => [x - w * into, y],
+            "right" => [x + w * into, y],
+            _ => [x, y + h * into],
+        };
+        let whole = [x, y, w, h];
+        let ink = |alpha: f32| (skin.ink, alpha);
+        let fill = (skin.fill.0, skin.fill.1.max(0.94));
+        let tint: Tint = match glance {
+            Some(Glance::Battery(_) | Glance::Download { failed: true, .. }) => {
+                ([229, 72, 77], 1.0)
+            }
+            Some(Glance::Charging(_) | Glance::Capture { camera: true, .. }) => {
+                ([63, 169, 95], 1.0)
+            }
+            Some(Glance::Capture { .. }) => ([232, 163, 23], 1.0),
+            _ => (skin.mark, 1.0),
+        };
+        let (shape, edge) = (self.sight.shape, self.edge.as_str());
+        let capturing = self.sight.capturing();
+        let beat = crate::clock::now_ms() as f32 / 1000.0;
+        paint.draw(surface, self.scale, |pen| {
+            // A tab goes on past its edge, so only its other corners are round.
+            let radius = match shape {
+                Shape::Tab => 11.0_f32.min(w.max(h) / 2.0),
+                _ => w.min(h) / 2.0,
+            };
+            let plate = match (shape, edge) {
+                (Shape::Tab, "top") => [x, y - radius * 2.0, w, h + radius * 2.0],
+                (Shape::Tab, "left") => [x - radius * 2.0, y, w + radius * 2.0, h],
+                (Shape::Tab, "right") => [x, y, w + radius * 2.0, h],
+                (Shape::Tab, _) => [x, y, w, h + radius * 2.0],
+                _ => whole,
+            };
+            if shape != Shape::Tab {
+                pen.shadow(plate, radius, [1.0, 1.5], ([0; 3], 0.2))?;
+            }
+            pen.plate(plate, Corner::Round(radius), fill)?;
+            pen.line(plate, Corner::Round(radius), 1.0, skin.line)?;
+            let Some(glance) = glance else {
+                if shape == Shape::Dot {
+                    pen.plate(centered(whole, 6.0), Corner::Round(3.0), ink(0.7))?;
+                }
+                if let Some(camera) = capturing {
+                    let dot = if camera {
+                        [63, 169, 95]
+                    } else {
+                        [232, 163, 23]
+                    };
+                    let at = [
+                        x + w - 12.0_f32.min(w / 2.0 + 2.5),
+                        y + h / 2.0 - 2.5,
+                        5.0,
+                        5.0,
+                    ];
+                    pen.plate(at, Corner::Round(2.5), (dot, 1.0))?;
+                }
+                return Ok(());
+            };
+            let mark = Self::mark_width(glance);
+            let said = Self::said(glance);
+            let words = match glance {
+                Glance::Song(_) => 10.0,
+                _ => (w - 24.0 - mark - 6.0).max(0.0),
+            };
+            let from = x + (w - mark - 6.0 - words) / 2.0;
+            let middle = y + h / 2.0;
+            let place = [from, middle - mark / 2.0, mark, mark];
+            let ring = |part: f32| {
+                let center = [from + mark / 2.0, middle];
+                pen.ring(center, 5.2, 2.0, part, [tint, ink(0.18)])
+            };
+            match glance {
+                Glance::Volume { level, muted } => {
+                    ring(if *muted { 0.0 } else { level / 100.0 })?;
+                }
+                Glance::Timer { part, .. } => ring(*part)?,
+                Glance::Download {
+                    percent, failed, ..
+                } => ring(match percent {
+                    Some(percent) => percent / 100.0,
+                    None if *failed => 1.0,
+                    // It says nothing of how long it is: it breathes.
+                    None => 0.5 + 0.35 * (beat * 3.0).sin(),
+                })?,
+                Glance::Capture { camera, .. } => {
+                    pen.glyph(if *camera { "camera" } else { "mic" }, place, tint)?;
+                }
+                Glance::Tray(_) => pen.glyph("tray", place, ink(1.0))?,
+                Glance::Song(_) => {
+                    match &cover {
+                        Some(cover) => pen.cover(cover, place, Corner::Round(4.0))?,
+                        None => pen.glyph("music", place, ink(0.8))?,
+                    }
+                    for bar in 0..3 {
+                        let pace = [7.0, 9.0, 5.7][bar];
+                        let tall = 11.0 * (0.3 + 0.7 * ((beat * pace + bar as f32).sin().abs()));
+                        let left = from + mark + 6.0 + bar as f32 * 4.0;
+                        let at = [left, middle - tall / 2.0, 2.0, tall];
+                        pen.plate(at, Corner::Round(1.0), (skin.mark, 1.0))?;
+                    }
+                }
+                Glance::Done | Glance::Battery(_) | Glance::Charging(_) => {
+                    pen.plate(place, Corner::Round(3.0), tint)?;
+                }
+            }
+            let room = [from + mark + 6.0, y, words + 1.0, h];
+            pen.words(&said, room, Self::TYPE, ink(1.0))
+        })
+    }
+}

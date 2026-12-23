@@ -29,9 +29,16 @@ pub(crate) enum Topic {
     Scene,
     /// A capture of the screen is being made.
     Still,
+    /// The notch: what is in front, how much of the screen it takes, the
+    /// pointer by it, files left on it and a download.
+    Place,
+    Screen,
+    Near,
+    Tray,
+    Download,
 }
 
-const EVENTS: [(&str, Topic); 21] = [
+const EVENTS: [(&str, Topic); 26] = [
     ("booki://media-changed", Topic::Media),
     ("booki://volume-changed", Topic::Volume),
     ("booki://battery-changed", Topic::Battery),
@@ -52,6 +59,11 @@ const EVENTS: [(&str, Topic); 21] = [
     ("booki://capture-use-changed", Topic::Capture),
     ("booki://preferences-changed", Topic::World),
     ("booki://scene", Topic::Scene),
+    ("booki://place-changed", Topic::Place),
+    ("booki://screen", Topic::Screen),
+    ("booki://notch-near", Topic::Near),
+    ("booki://tray-changed", Topic::Tray),
+    ("plugin-download", Topic::Download),
     ("booki://capture-session", Topic::Still),
 ];
 

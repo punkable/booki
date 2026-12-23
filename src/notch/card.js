@@ -2,7 +2,7 @@
    the tray's files below it. Clicking the card still brings the dock back, so
    the notch never stops being the dock's handle. */
 import { icon } from "../icons.js";
-import { invoke } from "../api.js";
+import { dock as dockApi, invoke } from "../api.js";
 import { t } from "../i18n.js";
 import { onMaterialSettled } from "../material.js";
 import { MEDIA_SVG } from "../dock/widget-view.js";
@@ -188,6 +188,11 @@ function finishClose() {
 onMaterialSettled((shapes) => {
   if (body.classList.contains("card-leaving")) { if (!shapes) finishClose(); return; }
   if (shapes && !pill.getAnimations().some((a) => a.playState === "running")) pill.classList.remove("mat-wait");
+});
+
+// The pointer came to rest on the notch while Rust drew it (bar/notch.rs).
+void dockApi.onNotchOpen(() => {
+  setTimeout(() => { openCard({ glance: true }); openedByPointer = N.cardOpen; }, 60);
 });
 
 /** Nothing is worth a card any more. */

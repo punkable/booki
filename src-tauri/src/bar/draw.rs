@@ -45,7 +45,7 @@ impl Look<'_> {
     }
 }
 
-fn centered([x, y, w, h]: Box4, side: f32) -> Box4 {
+pub(super) fn centered([x, y, w, h]: Box4, side: f32) -> Box4 {
     [x + (w - side) / 2.0, y + (h - side) / 2.0, side, side]
 }
 

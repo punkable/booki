@@ -47,7 +47,7 @@ pub(super) fn run(handle: AppHandle) {
         tick = tick.wrapping_add(1);
         // From here on only Windows is asked about them, never the UI thread.
         let dock_hwnd = crate::dock_window::anchor();
-        let notch_hwnd = crate::page::window("notch");
+        let notch_hwnd = crate::bar::notch_window();
         // Shared, not copied: a change in Settings counts at the next look.
         let cfg = config::snapshot();
         let capturing = cfg.capture_visible && win::foreground_is_capture();

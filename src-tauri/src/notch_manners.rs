@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
+#[cfg(windows)]
+use std::time::Duration;
 
 const BASE_MS: f64 = 420.0;
 const QUICK_MS: f64 = 220.0;
@@ -99,6 +101,17 @@ fn learns() -> bool {
         .get("learn")
         .and_then(|on| on.as_bool())
         .unwrap_or(true)
+}
+
+/// The same for the notch that Rust draws: how long to wait before opening.
+/// None: it is not welcome there.
+#[cfg(windows)]
+pub(crate) fn waits(place: &str, screen: crate::watch::screen::Screen) -> Option<Duration> {
+    let screen = format!("{screen:?}").to_lowercase();
+    let place = if place.is_empty() { "desk" } else { place };
+    let manner = notch_manner(format!("{place}/{screen}"), None);
+    let wait = Duration::from_millis(u64::from(manner.wait_ms));
+    manner.opens.then_some(wait)
 }
 
 /// How to behave in this situation. With `wanted`, after noting how the last

@@ -10,6 +10,7 @@ use super::hands::Hands;
 use super::hears::{self, Topic};
 use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
+use super::notch::Notch;
 use super::paint::{Corner, Paint};
 use super::pictures::Pictures;
 use super::skin::{skin, Skin, World};
@@ -84,6 +85,7 @@ static TELLS: Mutex<VecDeque<Tell>> = Mutex::new(VecDeque::new());
 /// The bar's window; 0 while there is none.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static HINT: AtomicIsize = AtomicIsize::new(0);
+static PILL: AtomicIsize = AtomicIsize::new(0);
 
 pub(crate) fn tell(what: Tell) {
     let window = WINDOW.load(Ordering::Acquire);
@@ -137,6 +139,7 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     };
     let mut stage = Stage::new(app.clone(), queue)?;
     WINDOW.store(stage.window.0 as isize, Ordering::Release);
+    PILL.store(stage.notch.window().0 as isize, Ordering::Release);
     HINT.store(stage.hint.window().0 as isize, Ordering::Release);
     set_capture(config::snapshot().capture_visible);
     hears::listen(&app);
@@ -161,6 +164,7 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
             return Ok(());
         }
         stage.hands();
+        stage.notch_hands();
         stage.due();
         if stage.lost.get() {
             stage.renew();
@@ -252,6 +256,7 @@ pub(super) struct Stage {
     pub(super) lost: Cell<bool>,
     pub(super) hands: Hands,
     pub(super) hint: Hint,
+    pub(super) notch: Notch,
     pub(super) hint_at: Option<Instant>,
     /// When to have the page ready, as it may be needed.
     pub(super) prepare_at: Option<Instant>,
@@ -319,7 +324,8 @@ impl Stage {
             curve([0.0, 0.0], [0.0, 1.0])?,
             curve([0.7, 0.0], [1.0, 0.5])?,
         ];
-        let hands = Hands::new(&app)?;
+        let hands = Hands::new(&app, false)?;
+        let notch = Notch::new(&app, &paint)?;
         let hint = Hint::new(&paint)?;
         let pictures = Pictures::new(|picture, pixels| tell(Tell::Found(picture, pixels)));
         Ok(Self {
@@ -370,6 +376,7 @@ impl Stage {
             lost: Cell::new(false),
             hands,
             hint,
+            notch,
             hint_at: None,
             prepare_at: None,
             updates_at: Instant::now() + acts::UPDATES,
@@ -420,6 +427,8 @@ impl Stage {
                         .flat_map(|shown| pictures_of(&shown.tile))
                         .collect();
                     let found = pixels.is_some();
+                    self.notch.touch();
+                    self.wake();
                     self.pictures.keep(picture.clone(), pixels, &used);
                     if found && used.contains(&picture) {
                         let touched: Vec<usize> = (0..self.shown.len())
@@ -462,7 +471,9 @@ impl Stage {
                 }
                 Tell::Call(call) => self.called(call),
                 Tell::PageCame(dock) => {
-                    if dock {
+                    if !dock {
+                        self.notch.see_page(&self.app);
+                    } else {
                         // It is put on the screen again: this is another one.
                         self.guest = false;
                         self.page = FromPage::default();
@@ -513,6 +524,8 @@ impl Stage {
         let pair = |value: &Value| -> Option<(f32, bool)> {
             Some((value.get(0)?.as_f64()? as f32, value.get(1)?.as_bool()?))
         };
+        let at = Instant::now();
+        self.notch.touch();
         let seen: &mut Readings = &mut self.around.readings;
         match topic {
             Topic::Scene => {
@@ -528,10 +541,21 @@ impl Stage {
             Topic::Media => {
                 let media = value.get("media").cloned().unwrap_or(value);
                 seen.media = read::<Media>(media).filter(|media| !media.title.is_empty());
+                self.notch.sight.media(seen.media.clone(), at);
             }
-            Topic::Volume => seen.volume = pair(&value),
+            Topic::Place => self.notch.sight.place = value.as_str().unwrap_or("").into(),
+            Topic::Screen => self.notch.sight.screen = read(value).unwrap_or_default(),
+            Topic::Near => self.notch.sight.near(value == true, at),
+            Topic::Tray => self.notch.sight.tray = value.as_array().map_or(0, Vec::len),
+            Topic::Download => self.notch.sight.download(&value, at),
+            Topic::Volume => {
+                seen.volume = pair(&value);
+                self.notch.sight.volume(seen.volume, at);
+            }
             Topic::Battery => {
-                seen.battery = Some(pair(&value).filter(|(level, _)| *level >= 0.0));
+                let now = pair(&value).filter(|(level, _)| *level >= 0.0);
+                seen.battery = Some(now);
+                self.notch.sight.battery(now, at);
                 self.look_at_battery();
             }
             Topic::Dnd => seen.quiet = value == true,
@@ -549,6 +573,7 @@ impl Stage {
                         seen.agents.insert(0, (provider, state));
                     }
                 }
+                self.notch.sight.agents = !seen.agents.is_empty();
             }
             Topic::Updates => seen.updates = Some(read(value)),
             Topic::Copied => seen.copied = read(value).unwrap_or_default(),
@@ -559,6 +584,7 @@ impl Stage {
             Topic::Unread => self.around.unread = read(value).unwrap_or_default(),
             Topic::Guess => self.around.guess = read(value),
             Topic::Capture => {
+                self.notch.sight.capture(&value, at);
                 let hex = |app: &Value| {
                     let app = app.as_str().unwrap_or("").to_lowercase();
                     app == "hex" || app == "hex.exe"
@@ -607,6 +633,8 @@ impl Stage {
         }
         self.stale = false;
         self.cfg = config::snapshot().as_ref().clone();
+        self.notch.sight.follow(&self.cfg);
+        self.notch.touch();
         let Some((area, scale)) = self.screen() else {
             return;
         };
@@ -1085,8 +1113,13 @@ impl Stage {
             springy: self.cfg.magnify_style == "spring",
             calm: !self.world.animations,
         };
+        let notch = self.step_notch(dt);
+        if !self.out {
+            self.moves = !notch;
+            return;
+        }
         let mut rests = self.wave.step(along.filter(|_| grows), how, dt);
-        rests &= self.settle_tiles(dt);
+        rests &= notch & self.settle_tiles(dt);
         let close = 1.0 - (-dt / 0.07).exp();
         if (self.scroll_wanted - self.scroll).abs() > 0.3 && self.world.animations {
             self.scroll += (self.scroll_wanted - self.scroll) * close;
@@ -1284,6 +1317,10 @@ impl Stage {
 
     /// The clock went on.
     fn tick(&mut self) {
+        // A song or a timer on it goes on by itself.
+        if self.notch.shows() && !self.step_notch(0.016) {
+            self.wake();
+        }
         let now = now();
         if now.minute != self.said_at.minute {
             self.look_for_focus();
@@ -1308,7 +1345,15 @@ impl Stage {
     fn close(&mut self) {
         WINDOW.store(0, Ordering::Release);
         super::OUT.store(false, Ordering::Release);
-        for window in [self.window, self.hands.window, self.hint.window()] {
+        let windows = [
+            self.window,
+            self.hands.window,
+            self.hint.window(),
+            self.notch.window(),
+            self.notch.hands.window,
+        ];
+        super::set_notch(0);
+        for window in windows {
             let _ = unsafe { DestroyWindow(window) };
         }
     }
@@ -1326,6 +1371,12 @@ fn gone(error: &windows::core::Error) -> bool {
     // DXGI_ERROR_DEVICE_REMOVED, _RESET, _HUNG and D2DERR_RECREATE_TARGET.
     const LOST: [u32; 4] = [0x887a_0005, 0x887a_0007, 0x887a_0006, 0x8899_000c];
     LOST.contains(&(error.code().0 as u32))
+}
+
+/// The cover of the song that is on.
+pub(super) fn cover_of(media: Option<&Media>) -> Option<Picture> {
+    let id = &media?.art_id;
+    (!id.is_empty()).then(|| Picture::Data(format!("art:{id}")))
 }
 
 fn pictures_of(tile: &Tile) -> Vec<Picture> {
@@ -1421,5 +1472,6 @@ pub(crate) fn set_capture(visible: bool) {
         win::set_capture_visible(bar, visible);
         let hint = HINT.load(Ordering::Acquire);
         win::set_capture_visible(hint, visible);
+        win::set_capture_visible(PILL.load(Ordering::Acquire), visible);
     }
 }

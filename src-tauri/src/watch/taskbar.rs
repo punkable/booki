@@ -113,7 +113,7 @@ pub(super) fn run(handle: AppHandle) {
 
         let edge = cfg.edge.as_str();
         let hovering = cfg.taskbar_hold_while_hover
-            && [crate::dock_window::anchor(), crate::page::window("notch")]
+            && [crate::dock_window::anchor(), crate::bar::notch_window()]
                 .into_iter()
                 .any(cursor_over);
 

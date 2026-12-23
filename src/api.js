@@ -555,6 +555,10 @@ export const dock = {
    *  bringing it up if it has to, whether it is out, and whether this is the
    *  first page since Booki started. */
   barEngine: () => invoke("bar_engine"),
+  /** Whether something of the notch is being used: when not, Rust draws it. */
+  notchBusy: (busy) => invoke("notch_busy", { busy }),
+  /** `callback()`: the pointer rests on the notch that Rust draws. */
+  onNotchOpen: (callback) => (T?.event?.listen ? T.event.listen("booki://notch-open", () => callback()) : Promise.resolve(() => {})),
   /** This page has its listeners: what waits for it can come. */
   pageReady: () => invoke("page_ready"),
   /** Ask the bar to come "out", to "tuck" itself, or say one is "done" with it. */

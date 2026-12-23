@@ -156,7 +156,11 @@ mod watching {
             );
             if let Some(next) = self.notch.update(want) {
                 set_notch_step(next);
-                win::slide_window(hwnd, next.0 - step.0, next.1 - step.1);
+                if crate::bar::here() {
+                    crate::bar::place_again();
+                } else {
+                    win::slide_window(hwnd, next.0 - step.0, next.1 - step.1);
+                }
             }
         }
 

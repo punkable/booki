@@ -130,6 +130,15 @@ Use-Booki 'tucks' @{ autoHideMode = 'edge' } {
 }
 $many = 1..26 | ForEach-Object { & $app "many$_" "Item $_" 'explorer.exe' }
 Use-Booki 'full' @{ pinned = $many; overflowMode = 'scroll' } { Move-Hand 500 $row; [Booki.Hand]::mouse_event(0x800, 0, 0, -360, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Picture 'full-scrolled' }
+# The notch at rest, in each of its shapes, with a timer going, and its page's to compare.
+$soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1500000
+$timer = @(@{ id = 'focus'; kind = 'widget'; widget = 'focus'; style = @{ endsAt = $soon; minutes = 25 } })
+foreach ($who in 'page', 'rust') {
+  foreach ($shape in 'attached', 'floating', 'smart') {
+    Use-Booki "notch-$shape-$who" @{ autoHideMode = 'edge'; notchMode = $shape; dockEngine = $who } $null
+  }
+  Use-Booki "notch-timer-$who" @{ autoHideMode = 'edge'; notchMode = 'floating'; dockEngine = $who; pinned = $pins + $timer } $null
+}
 # What it takes once nobody uses it, and how long the first panel is.
 function Read-Weight([int]$Of) {
   $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true

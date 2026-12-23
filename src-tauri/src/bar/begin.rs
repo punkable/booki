@@ -36,6 +36,9 @@ pub(super) fn readings(app: &AppHandle) {
     say(Topic::Dnd, block_on(crate::dnd_state()));
     say(Topic::Agent, crate::agent_activity());
     say(Topic::Capture, crate::capture_use::capture_use());
+    if let Ok(files) = block_on(crate::file_tray::tray_files()) {
+        say(Topic::Tray, files);
+    }
     if let Some(media) = block_on(crate::media::media_info()) {
         say(Topic::Media, serde_json::json!({ "media": media }));
     }

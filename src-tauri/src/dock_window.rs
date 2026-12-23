@@ -375,6 +375,9 @@ pub(crate) fn is_out(app: &AppHandle) -> bool {
 
 /// The notch takes the place of a dock that tucked itself away.
 pub(crate) fn show_notch(app: &AppHandle, edge: &str) {
+    if bar::here() {
+        return; // it shows its own
+    }
     if let Some(notch) = app.get_webview_window("notch") {
         // Re-assert topmost every time the notch surfaces so it never slides
         // behind a swarm of newly-opened windows.

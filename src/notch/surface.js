@@ -2,16 +2,25 @@
    and gets Windows' blur; everything around it belongs to the app behind.
    WebView2 cannot pass clicks through by CSS alone, so the shape is reported to
    Rust, which toggles the window's click-through (same contract as the dock). */
-import { invoke } from "../api.js";
+import { dock as dockApi, invoke } from "../api.js";
 import { hitSignature, rectFromElement } from "../dock/geometry.js";
 import { followFrames, reportMaterial, shapeOf } from "../material.js";
 import { N, body, pill, toastEl, toasting } from "./state.js";
 
 let lastSignature = "";
 let frame = 0;
+let busy = null;
+/** Rust draws the notch at rest and needs it back once nothing here is used. */
+function tellBusy(toast) {
+  const now = toast || N.cardOpen || !!N.drag || N.dragging || N.dropping || body.classList.contains("card-leaving");
+  if (now === busy) return;
+  busy = now;
+  dockApi.notchBusy(now).catch(() => {});
+}
 
 function report() {
   const toast = toasting();
+  tellBusy(toast);
   const away = !toast && body.classList.contains("away");
   // Windows' blur fills a rectangle pulled in from rounded corners. On the slim
   // tab that inset is a third of the height and split it into two bands, so
