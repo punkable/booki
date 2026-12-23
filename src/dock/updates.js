@@ -34,6 +34,9 @@ function showUpdate(update) {
   }
 }
 
+/** One is known and waits for a better moment to be said. */
+export const updateWaits = () => !!waitingUpdate;
+
 export async function checkUpdates() {
   const pill = document.getElementById("update-pill");
   if (!pill) return;

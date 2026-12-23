@@ -12,7 +12,7 @@ import { setupFileDrop } from "./dock/file-drop.js";
 import { closeStack } from "./dock/flyout.js";
 import { checkScreenChange, forceReframe, reframe } from "./dock/frame.js";
 import { takeBarActs } from "./dock/native-acts.js";
-import { followBarEngine } from "./dock/native-bar.js";
+import { followBarEngine, isFirstPage } from "./dock/native-bar.js";
 import { addToFolderFromDock, wireStackDragOut } from "./dock/group-ops.js";
 import { launch, wireLaunch } from "./dock/launch.js";
 import { openLauncher } from "./dock/launcher-flyout.js";
@@ -70,7 +70,6 @@ async function boot() {
     reframe();
     if (booted) return;
     booted = true;
-    takeBarActs();
     setupAutoHide();
     setupFileDrop();
     // Remove booting class to trigger the slide-in animation.
@@ -138,6 +137,13 @@ async function boot() {
       else if (item.kind === "widget") openWidget(item, tile);
       else launchChild(item);
     });
+    await takeBarActs();
+    followSuggestion();
+    if (!isFirstPage()) {
+      setTimeout(maybeSyncCtxMenu, 2500);
+      logMessage("info", "dock page back");
+      return;
+    }
     // Keep the Explorer "Add to Booki" right-click menu in step with the
     // current groups + language (deferred: registry writes aren't urgent).
     // At sign-in Windows is starting everything at once: the dock is up, but
@@ -146,7 +152,7 @@ async function boot() {
     const atLogin = await dockApi.launchedAtLogin();
     setTimeout(maybeSyncCtxMenu, atLogin ? 30000 : 2500);
     setTimeout(checkUpdates, atLogin ? 90000 : 4000);
-    followSuggestion();
+    startPluginUpdateChecks();
     // First-run tips first; changelog only after the user is past onboarding.
     setTimeout(() => {
       if (!S.cfg.onboarded) maybeOnboard();
@@ -166,7 +172,6 @@ async function boot() {
 
 // Long sessions deserve the pill too — re-check every 4 h, not just at boot.
 setInterval(checkUpdates, 4 * 3600 * 1000);
-startPluginUpdateChecks();
 // Following the pointer to another display: recompute size and anchor there.
 onDockMonitorChanged(() => requestAnimationFrame(forceReframe));
 

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Condvar, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 /// Sleep and clock changes make one long wait end at the wrong time.
 const LOOK: Duration = Duration::from_secs(15);
@@ -169,15 +169,15 @@ pub(crate) fn start(app: &AppHandle) {
 /// The notch shows it with its buttons; Windows keeps a copy in its
 /// notification centre, and pops it up when the notch is not there to.
 fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
-    let _ = app.emit(
-        "booki://reminder",
-        Ring {
-            widget: &reminder.widget,
-            task: &reminder.task,
-            text: &reminder.text,
-            at: &reminder.at,
-        },
-    );
+    let ring = Ring {
+        widget: &reminder.widget,
+        task: &reminder.task,
+        text: &reminder.text,
+        at: &reminder.at,
+    };
+    if let Ok(ring) = serde_json::to_value(ring) {
+        crate::page::tell(app, "dock", "booki://reminder", ring);
+    }
     let covered = !seen || crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
     if let Err(error) = notifications::keep(&reminder.text, &reminder.at, covered) {
         log::warn!("Reminder not shown by Windows: {error}");

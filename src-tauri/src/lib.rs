@@ -57,6 +57,7 @@ mod note_journal;
 mod notifications;
 mod on_screen;
 mod opencode;
+mod page;
 mod partners;
 mod pin_care;
 mod pins_merge;
@@ -335,6 +336,8 @@ fn reposition_surfaces(app: &AppHandle) {
         if let Some(notch) = handle.get_webview_window("notch") {
             let _ = position_notch(&notch, &cfg.edge);
         }
+        #[cfg(windows)]
+        bar::place_again();
     });
     if queued.is_err() {
         REPOSITION_QUEUED.store(false, Ordering::Release);
@@ -511,6 +514,7 @@ pub fn run() {
             bar::bar_engine,
             bar::bar_page,
             bar::bar_ask,
+            page::page_ready,
             notch_reveal,
             notch_reveal_for_menu,
             notch_screen,
@@ -692,6 +696,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running Booki dock")
         .run(|_app, event| {
+            // With Rust drawing the dock there may be no page, and Booki is
+            // still there. Quitting on purpose brings a code.
+            if let tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } = &event
+            {
+                api.prevent_exit();
+            }
             // Never leave Do not disturb on after Booki is gone.
             if let tauri::RunEvent::Exit = event {
                 dnd::restore();

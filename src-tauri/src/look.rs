@@ -17,9 +17,7 @@ fn surroundings(app: &AppHandle) -> serde_json::Value {
 
 /// What is on the desktop of the dock's monitor.
 fn desktop(app: &AppHandle) -> Option<wallpaper::Desktop> {
-    let monitor = app
-        .get_webview_window("dock")
-        .and_then(|window| pick_monitor(&window));
+    let monitor = pick_monitor(app);
     win::desktop(monitor.map(|m| {
         let (at, size) = (m.position(), m.size());
         (

@@ -207,3 +207,4 @@ document.addEventListener("contextmenu", (event) => {
 
 paintPresence();
 scheduleHitReport();
+if (inTauri) invoke("page_ready").catch(() => {});

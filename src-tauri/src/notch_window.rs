@@ -47,7 +47,7 @@ pub(crate) fn notch_room(app: AppHandle, height: u32) {
 
 /// Place the small notch window centered on the dock's anchored edge.
 pub(crate) fn position_notch(notch: &WebviewWindow, edge: &str) -> Result<(), String> {
-    let monitor = pick_monitor(notch).ok_or_else(|| "no monitor found".to_string())?;
+    let monitor = pick_monitor(notch.app_handle()).ok_or_else(|| "no monitor found".to_string())?;
     let mpos = monitor.position();
     let msize = monitor.size();
     let dpr = notch.scale_factor().unwrap_or(1.0);
@@ -243,7 +243,9 @@ fn show_toast_frame(
         crate::resting::changed();
         let _ = notch.set_ignore_cursor_events(FULLSCREEN_BLACKOUT.load(Ordering::Relaxed));
         crate::CURSOR_RESYNC.store(true, Ordering::Release);
-        let _ = app.emit(
+        crate::page::tell(
+            app,
+            "notch",
             "booki://notch-toast",
             serde_json::json!({
                 "title": title,

@@ -69,6 +69,8 @@ pub(crate) enum Tell {
     Call(Call),
     /// Something may have come over it.
     Raise,
+    /// A page is there: the dock's, or the notch's.
+    PageCame(bool),
     /// Files are being dragged over it.
     Files(bool),
     /// The program of this pin did not start.
@@ -251,6 +253,9 @@ pub(super) struct Stage {
     pub(super) hands: Hands,
     pub(super) hint: Hint,
     pub(super) hint_at: Option<Instant>,
+    /// When to have the page ready, as it may be needed.
+    pub(super) prepare_at: Option<Instant>,
+    pub(super) updates_at: Instant,
     /// Names come at once until then.
     pub(super) warm: Instant,
     pub(super) comings: Comings,
@@ -366,6 +371,8 @@ impl Stage {
             hands,
             hint,
             hint_at: None,
+            prepare_at: None,
+            updates_at: Instant::now() + acts::UPDATES,
             warm: Instant::now(),
             comings: Comings::default(),
             begun: false,
@@ -445,6 +452,8 @@ impl Stage {
                         .and_then(|id| self.shown.iter().position(|shown| shown.tile.id == *id));
                     self.light(into);
                     self.see_guest();
+                    let used = self.guest || self.page.works;
+                    crate::page::used("dock", used);
                     self.wake();
                     if was.told != self.page.told {
                         self.around.readings.told = self.page.told.clone();
@@ -452,6 +461,17 @@ impl Stage {
                     }
                 }
                 Tell::Call(call) => self.called(call),
+                Tell::PageCame(dock) => {
+                    if dock {
+                        // It is put on the screen again: this is another one.
+                        self.guest = false;
+                        self.page = FromPage::default();
+                        if self.guest_until.is_some() {
+                            self.guest_until = Some(Instant::now() + acts::ANSWERS);
+                        }
+                        self.see_guest();
+                    }
+                }
                 Tell::Raise => {
                     if self.out && self.cfg.always_on_top && !self.guest {
                         self.settle_window();
@@ -463,7 +483,10 @@ impl Stage {
                     self.ask("failed", serde_json::json!({ "id": id }));
                     again = true;
                 }
-                Tell::Display(on) => self.dark = !on,
+                Tell::Display(on) => {
+                    self.dark = !on;
+                    self.follow_readings();
+                }
                 Tell::Quit => return false,
             }
         }
@@ -550,8 +573,7 @@ impl Stage {
 
     /// The screen the dock is on: what is free of it, in pixels, and its scale.
     fn screen(&self) -> Option<([f32; 4], f32)> {
-        let dock = self.app.get_webview_window("dock")?;
-        let monitor = dock_window::pick_monitor(&dock)?;
+        let monitor = dock_window::pick_monitor(&self.app)?;
         let (at, size) = (monitor.position(), monitor.size());
         let middle = (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2);
         let (x, y, w, h) = win::work_area_ex(middle.0, middle.1, self.cfg.taskbar_follow)
@@ -625,6 +647,7 @@ impl Stage {
             self.pictures.want(&picture);
         }
         self.ask_weather();
+        self.follow_readings();
         if let Err(error) = self.lay(tiles, anew, before.places != self.layout.places) {
             log::warn!("bar: {error}");
         }
@@ -635,6 +658,27 @@ impl Stage {
             self.settle_window();
         }
         self.place_row();
+    }
+
+    /// Readings are taken only while something shows them.
+    pub(super) fn follow_readings(&self) {
+        use crate::on_screen::Shown as Reading;
+        let on = |widget: &str| {
+            self.out && !self.dark && {
+                let any = |pin: &config::PinnedApp| {
+                    pin.kind == "widget" && cards::widget_of(pin) == widget
+                };
+                self.cfg.pinned.iter().any(any)
+            }
+        };
+        let kinds = [
+            ("system", Reading::Stats),
+            ("wifi", Reading::Wifi),
+            ("bluetooth", Reading::Bluetooth),
+            ("devices", Reading::Devices),
+        ];
+        let kinds = kinds.into_iter().filter(|(widget, _)| on(widget));
+        crate::on_screen::follow(1, kinds.map(|(_, reading)| reading).collect());
     }
 
     /// Every ten minutes while the dock is out, and only for places on it.
@@ -958,15 +1002,19 @@ impl Stage {
             // What does not fit is cut at the bar's ends, not over it.
             let clip = self.paint.compositor.CreateInsetClip()?;
             let [w, h] = [self.bar[2], self.bar[3]];
-            self.row.SetSize(Vector2::new(w - back, h - back))?;
+            // Before the round corners.
+            let ends = (6.0 * self.scale).round();
+            let far = -10_000.0;
             if self.vertical() {
-                clip.SetTopInset(-back)?;
-                clip.SetLeftInset(-around)?;
-                clip.SetRightInset(back - around)?;
+                self.row.SetSize(Vector2::new(w, h - back - ends))?;
+                clip.SetTopInset(ends - back)?;
+                clip.SetLeftInset(far)?;
+                clip.SetRightInset(far)?;
             } else {
-                clip.SetLeftInset(-back)?;
-                clip.SetTopInset(-around)?;
-                clip.SetBottomInset(back - around)?;
+                self.row.SetSize(Vector2::new(w - back - ends, h))?;
+                clip.SetLeftInset(ends - back)?;
+                clip.SetTopInset(far)?;
+                clip.SetBottomInset(far)?;
             }
             self.row.SetClip(&clip)
         };

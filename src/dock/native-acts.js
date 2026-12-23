@@ -21,8 +21,11 @@ import { removeItem, takeShortcutOff } from "./pin-ops.js";
 import { closeTrashPop } from "./popovers.js";
 import { render } from "./render.js";
 import { S } from "./state.js";
+import { collectorQueue, onDownloadChange } from "./collector.js";
+import { isFirstPage, soon, staysWhile } from "./native-bar.js";
 import { openSuggestionMenu } from "./suggestion.js";
 import { showErrorToast } from "./undo-toast.js";
+import { checkUpdates, updateWaits } from "./updates.js";
 import { closeProductivityPanel, openWidget } from "./widget-editors.js";
 
 const tileOf = (id) => dockEl.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);
@@ -81,23 +84,31 @@ const acts = {
     item.style = { ...item.style, variant: WIDGET_VARIANTS[(now + step + WIDGET_VARIANTS.length) % WIDGET_VARIANTS.length] };
     await save();
   },
+  // Now and then, when no page has been there to look.
+  updates: () => checkUpdates(),
   failed({ id }) {
     const item = findPinnedById(id);
     if (item) showErrorToast(t("launch.failed").replace("{name}", () => menuPinTitle(item)));
   },
 };
 
-export function takeBarActs() {
-  void dockApi.onBarAct((what) => {
+export async function takeBarActs() {
+  await dockApi.onBarAct((what) => {
     if (!S.cfg) return;
     dockEl[isVertical() ? "scrollTop" : "scrollLeft"] = what.scroll || 0;
     void acts[what.do]?.(what);
   });
-  void dockApi.onBarOut((out) => {
+  await dockApi.onBarOut((out) => {
     if (S.hiddenState === !out) return;
     S.hiddenState = !out;
     document.body.classList.toggle("tucked", !out);
     if (out) startPolls();
     else { stopPolls(); acts.close({}); }
   });
+  // The first page has a few things to look at a while after Booki starts.
+  const leaves = Date.now() + (isFirstPage() ? 120000 : 0);
+  staysWhile(() => !!collectorQueue.active || updateWaits() || Date.now() < leaves);
+  if (isFirstPage()) setTimeout(soon, 121000);
+  onDownloadChange(soon);
+  await dockApi.pageReady().catch(() => {});
 }

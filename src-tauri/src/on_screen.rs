@@ -50,7 +50,24 @@ fn send(wake: Wake) {
 /// Which of them are on the screen now.
 #[tauri::command]
 pub(crate) fn follow_readings(kinds: Vec<Shown>) {
-    send(Wake::Show(kinds));
+    follow(0, kinds);
+}
+
+/// The page (0) and the bar that Rust draws (1) each show their own.
+pub(crate) fn follow(who: usize, kinds: Vec<Shown>) {
+    static WANTED: Mutex<[Vec<Shown>; 2]> = Mutex::new([Vec::new(), Vec::new()]);
+    let mut wanted = WANTED.lock().unwrap_or_else(|e| e.into_inner());
+    if wanted[who] == kinds {
+        return;
+    }
+    wanted[who] = kinds;
+    let mut all = Vec::new();
+    for kind in wanted.concat() {
+        if !all.contains(&kind) {
+            all.push(kind);
+        }
+    }
+    send(Wake::Show(all));
 }
 
 /// A device was plugged in, paired or woke up with the PC.

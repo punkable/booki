@@ -66,7 +66,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   Move-Hand 300 60
-  $running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
+  $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   Start-Sleep -Seconds 12
   if ($running.HasExited) { "$Label closed by itself: exit code $($running.ExitCode)" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   Save-Picture $Label
@@ -130,4 +130,19 @@ Use-Booki 'tucks' @{ autoHideMode = 'edge' } {
 }
 $many = 1..26 | ForEach-Object { & $app "many$_" "Item $_" 'explorer.exe' }
 Use-Booki 'full' @{ pinned = $many; overflowMode = 'scroll' } { Move-Hand 500 $row; [Booki.Hand]::mouse_event(0x800, 0, 0, -360, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Picture 'full-scrolled' }
+# What it takes once nobody uses it, and how long the first panel is.
+function Read-Weight([int]$Of) {
+  $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
+  while ($more) { $next = @($all | Where-Object { $_.ParentProcessId -in $mine -and $_.ProcessId -notin $mine } | ForEach-Object ProcessId); $mine += $next; $more = $next.Count -gt 0 }
+  $sum = 0; foreach ($id in $mine) { $sum += (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$id").WorkingSetPrivate }
+  '{0:n1} MB in {1} processes' -f ($sum / 1MB), $mine.Count
+}
+Use-Booki 'rests' @{} {
+  Say "just started: $(Read-Weight $running.Id)"
+  Start-Sleep -Seconds 185
+  Say "nobody uses it: $(Read-Weight $running.Id)"
+  Move-Hand ($first + 162) $row; $since = Get-Date; Push-Button 2 4
+  foreach ($look in 1..8) { Start-Sleep -Milliseconds 350; Save-Picture "rests-opening-$look" 420 }
+  Say "with a panel open: $(Read-Weight $running.Id)"
+}
 Get-ChildItem $Out | Format-Table Name, Length

@@ -6,7 +6,7 @@ use crate::config::{self, ProfileRules};
 use crate::profiles;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 const LOOK: Duration = Duration::from_secs(30);
 
@@ -60,10 +60,7 @@ pub(crate) fn start(app: &AppHandle) {
         loop {
             let live = config::snapshot();
             let waited = if live.profile_rules.enabled {
-                let monitors = app
-                    .get_webview_window("dock")
-                    .and_then(|dock| dock.available_monitors().ok())
-                    .map_or(1, |list| list.len());
+                let monitors = app.available_monitors().map_or(1, |list| list.len());
                 let want = wanted(
                     &live.profile_rules,
                     &clock::local_now(),

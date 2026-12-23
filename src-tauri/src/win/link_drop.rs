@@ -81,6 +81,13 @@ struct Target {
     bar: bool,
 }
 impl Target {
+    /// The dock's page hears it, even if it has to be made first.
+    fn tell(&self, event: &str, what: impl serde::Serialize) {
+        if let Ok(what) = serde_json::to_value(what) {
+            crate::page::tell(&self.app, "dock", event, what);
+        }
+    }
+
     fn over_bar(&self, over: bool) {
         if self.bar {
             crate::bar::files_over(over);
@@ -200,7 +207,7 @@ impl IDropTarget_Impl for Target_Impl {
         }
         if valid {
             self.over_bar(true);
-            let _ = self.app.emit(
+            self.tell(
                 "tauri://drag-enter",
                 Payload {
                     position: self.position(point),
@@ -255,7 +262,7 @@ impl IDropTarget_Impl for Target_Impl {
         if let Some(data) = data.as_ref() {
             let paths = Target::files(data);
             if !paths.is_empty() {
-                let _ = self.app.emit(
+                self.tell(
                     "tauri://drag-drop",
                     Payload {
                         position: self.position(point),
@@ -268,7 +275,7 @@ impl IDropTarget_Impl for Target_Impl {
             } else if let Some(url) = Target::link(data) {
                 let _ = self.app.emit("tauri://drag-leave", ());
                 // Where it landed: on the Collector card it starts at once.
-                let _ = self.app.emit(
+                self.tell(
                     "booki://link-drop",
                     LinkPayload {
                         url,

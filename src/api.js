@@ -551,8 +551,12 @@ export const dock = {
     }),
   // Interactive regions of the stage window (window-relative CSS px); `all`
   // keeps the whole window interactive during drags/overlays.
-  /** Whether Rust draws the bar (src-tauri/src/bar/); it brings it up if it has to. */
+  /** `{ native, out, first }`: whether Rust draws the bar (src-tauri/src/bar/),
+   *  bringing it up if it has to, whether it is out, and whether this is the
+   *  first page since Booki started. */
   barEngine: () => invoke("bar_engine"),
+  /** This page has its listeners: what waits for it can come. */
+  pageReady: () => invoke("page_ready"),
   /** Ask the bar to come "out", to "tuck" itself, or say one is "done" with it. */
   barAsk: (what) => invoke("bar_ask", { what }),
   /** `callback(what)`: something the bar wants opened (dock/native-acts.js). */

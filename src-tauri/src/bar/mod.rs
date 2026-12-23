@@ -51,6 +51,8 @@ pub(crate) struct FromPage {
     pub open: bool,
     /// So is a notice, which keeps nobody.
     pub notice: bool,
+    /// It has work of its own that must end: a download.
+    pub works: bool,
     /// The tile that files would go into, or the gap they would go in.
     pub drop_on: Option<String>,
     pub drop_gap: Option<usize>,
@@ -129,6 +131,13 @@ pub(crate) fn files_over(over: bool) {
     tell(Tell::Files(over));
 }
 
+/// A page can hear now.
+pub(crate) fn page_came(label: &str) {
+    #[cfg(windows)]
+    tell(Tell::PageCame(label == "dock"));
+    let _ = label;
+}
+
 /// Its place may be another one now.
 #[cfg(windows)]
 pub(crate) fn place_again() {
@@ -154,10 +163,14 @@ fn rearrange(pinned: &mut [PinnedApp], order: &[String]) {
 
 /// The dock's page asks who draws the bar.
 #[tauri::command]
-pub(crate) async fn bar_engine(app: AppHandle) -> bool {
-    crate::util::blocking(move || follow_settings(&app))
+pub(crate) async fn bar_engine(app: AppHandle) -> serde_json::Value {
+    /// The first page of all does what is done once: tips, news, updates.
+    static FIRST: AtomicBool = AtomicBool::new(true);
+    let native = crate::util::blocking(move || follow_settings(&app))
         .await
-        .unwrap_or(false)
+        .unwrap_or(false);
+    let first = FIRST.swap(false, Ordering::AcqRel) || !native;
+    serde_json::json!({ "native": native, "out": !native || out(), "first": first })
 }
 
 /// What the page says of the bar.

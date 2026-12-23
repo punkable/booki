@@ -37,13 +37,6 @@ pub(super) fn run(handle: AppHandle) {
         }
     }
 
-    let hwnd_of = |label: &str| {
-        handle
-            .get_webview_window(label)
-            .and_then(|window| window.hwnd().ok())
-            .map_or(0, |hwnd| hwnd.0 as isize)
-    };
-    let windows = [hwnd_of("dock"), hwnd_of("notch")];
     let cursor_over = |hwnd: isize| win::cursor_near_window(hwnd, 0);
     // The dock's display, asked again only when it can be another: Tauri
     // answers from the UI thread, and this can look 12 times a second.
@@ -69,9 +62,6 @@ pub(super) fn run(handle: AppHandle) {
                 1200
             },
         ));
-        let Some(dock) = handle.get_webview_window("dock") else {
-            continue;
-        };
         cfg_tick = cfg_tick.wrapping_add(1);
         let cfg_every = if watching_taskbar || pending_drop.is_some() {
             8
@@ -92,7 +82,7 @@ pub(super) fn run(handle: AppHandle) {
             .as_ref()
             .is_some_and(|(seen, by)| *seen == displays && std::sync::Arc::ptr_eq(by, &cfg));
         if !known {
-            middle = pick_monitor(&dock).map(|monitor| {
+            middle = pick_monitor(&handle).map(|monitor| {
                 let (at, size) = (monitor.position(), monitor.size());
                 (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2)
             });
@@ -104,12 +94,14 @@ pub(super) fn run(handle: AppHandle) {
             continue;
         };
 
-        let notch = handle.get_webview_window("notch");
-        let apply = |dock: &tauri::WebviewWindow, edge: &str| {
-            let _ = position_dock(dock, edge);
-            if let Some(ref n) = notch {
-                let _ = position_notch(n, edge);
+        let apply = |edge: &str| {
+            if let Some(dock) = handle.get_webview_window("dock") {
+                let _ = position_dock(&dock, edge);
             }
+            if let Some(notch) = handle.get_webview_window("notch") {
+                let _ = position_notch(&notch, edge);
+            }
+            crate::bar::place_again();
         };
 
         // First observation: establish baseline, don't jump.
@@ -120,7 +112,10 @@ pub(super) fn run(handle: AppHandle) {
         }
 
         let edge = cfg.edge.as_str();
-        let hovering = cfg.taskbar_hold_while_hover && windows.into_iter().any(cursor_over);
+        let hovering = cfg.taskbar_hold_while_hover
+            && [crate::dock_window::anchor(), crate::page::window("notch")]
+                .into_iter()
+                .any(cursor_over);
 
         if last_seen != Some(area) {
             let prev = last_seen.unwrap_or(area);
@@ -129,7 +124,7 @@ pub(super) fn run(handle: AppHandle) {
             if !cfg.taskbar_follow {
                 pending_drop = None;
                 if last_applied != Some(area) {
-                    apply(&dock, edge);
+                    apply(edge);
                     last_applied = Some(area);
                 }
                 continue;
@@ -142,7 +137,7 @@ pub(super) fn run(handle: AppHandle) {
             if rising {
                 // Taskbar revealed → climb immediately.
                 pending_drop = None;
-                apply(&dock, edge);
+                apply(edge);
                 last_applied = Some(area);
                 continue;
             }
@@ -153,7 +148,7 @@ pub(super) fn run(handle: AppHandle) {
                 let settle = cfg.taskbar_settle_ms.clamp(0, 5000);
                 if settle == 0 {
                     pending_drop = None;
-                    apply(&dock, edge);
+                    apply(edge);
                     last_applied = Some(area);
                 } else {
                     pending_drop = Some((
@@ -179,7 +174,7 @@ pub(super) fn run(handle: AppHandle) {
 
         if let Some((deadline, pending_area)) = pending_drop {
             if std::time::Instant::now() >= deadline {
-                apply(&dock, edge);
+                apply(edge);
                 last_applied = Some(pending_area);
                 last_seen = Some(pending_area);
                 pending_drop = None;

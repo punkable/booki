@@ -6,13 +6,9 @@ use super::{display_on, DISPLAY_OFF_MS};
 use crate::{approach::Approach, config, win, DOCK_HOME_RECT, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+use tauri::{AppHandle, Emitter};
 
 const LOOK_MS: u64 = 300;
-
-fn hwnd_of(window: &WebviewWindow) -> isize {
-    window.hwnd().map(|h| h.0 as isize).unwrap_or(0)
-}
 
 /// Some apps create their own topmost window after Booki and can slide above
 /// the dock or the notch. Only a window that is on screen is lifted, so a
@@ -23,12 +19,7 @@ fn keep_on_top(windows: &[isize]) {
     }
 }
 
-pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
-    // From here on only Windows is asked about them, never the UI thread.
-    let page_hwnd = hwnd_of(&dock);
-    let notch_hwnd = handle
-        .get_webview_window("notch")
-        .map_or(0, |notch| hwnd_of(&notch));
+pub(super) fn run(handle: AppHandle) {
     let mut occluded = Settled::<bool>::default();
     let mut fullscreen = Settled::<bool>::default();
     let mut desktop = Settled::<bool>::default();
@@ -54,10 +45,9 @@ pub(super) fn run(handle: AppHandle, dock: WebviewWindow) {
         }
         std::thread::sleep(Duration::from_millis(LOOK_MS));
         tick = tick.wrapping_add(1);
-        let dock_hwnd = match crate::bar::window() {
-            0 => page_hwnd,
-            bar => bar,
-        };
+        // From here on only Windows is asked about them, never the UI thread.
+        let dock_hwnd = crate::dock_window::anchor();
+        let notch_hwnd = crate::page::window("notch");
         // Shared, not copied: a change in Settings counts at the next look.
         let cfg = config::snapshot();
         let capturing = cfg.capture_visible && win::foreground_is_capture();

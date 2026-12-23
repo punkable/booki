@@ -69,14 +69,14 @@ pub(crate) const FOLLOW_POINTER: i32 = -2;
 static FOLLOWED: Mutex<String> = Mutex::new(String::new());
 
 #[cfg(windows)]
-fn monitor_name_at_cursor(_: &WebviewWindow) -> Option<String> {
+fn monitor_name_at_cursor(_: &AppHandle) -> Option<String> {
     win::monitor_at_cursor()
 }
 
 #[cfg(not(windows))]
-fn monitor_name_at_cursor(window: &WebviewWindow) -> Option<String> {
-    let point = window.cursor_position().ok()?;
-    window.available_monitors().ok()?.into_iter().find_map(|m| {
+fn monitor_name_at_cursor(app: &AppHandle) -> Option<String> {
+    let point = app.cursor_position().ok()?;
+    app.available_monitors().ok()?.into_iter().find_map(|m| {
         let (p, z) = (m.position(), m.size());
         let inside = point.x >= p.x as f64
             && point.y >= p.y as f64
@@ -105,10 +105,7 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
                 candidate.clear();
                 continue;
             }
-            let Some(dock) = app.get_webview_window("dock") else {
-                continue;
-            };
-            let Some(name) = monitor_name_at_cursor(&dock) else {
+            let Some(name) = monitor_name_at_cursor(&app) else {
                 continue;
             };
             if *FOLLOWED.lock().unwrap() == name {
@@ -130,7 +127,9 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
             }
             *FOLLOWED.lock().unwrap() = candidate.clone();
             crate::DISPLAYS.fetch_add(1, Ordering::Relaxed);
-            let _ = position_dock(&dock, &cfg.edge);
+            if let Some(dock) = app.get_webview_window("dock") {
+                let _ = position_dock(&dock, &cfg.edge);
+            }
             let _ = app.emit("booki://dock-monitor-changed", candidate.clone());
             #[cfg(windows)]
             crate::look::settings_moved(&app); // that screen has its own picture
@@ -139,52 +138,47 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
 }
 
 /// Prefer the stable display name. Keep the preference while disconnected.
-pub(crate) fn pick_monitor(window: &WebviewWindow) -> Option<tauri::Monitor> {
+pub(crate) fn pick_monitor(app: &AppHandle) -> Option<tauri::Monitor> {
     let cfg = config::load();
+    let monitors = app.available_monitors().unwrap_or_default();
+    let named = |name: &str| {
+        let is = |monitor: &&tauri::Monitor| monitor.name().is_some_and(|own| own == name);
+        monitors.iter().find(is).cloned()
+    };
+    let primary = || {
+        let primary = app.primary_monitor().ok().flatten();
+        primary.or_else(|| monitors.first().cloned())
+    };
     if cfg.monitor == FOLLOW_POINTER {
         let followed = FOLLOWED.lock().unwrap().clone();
-        if let Ok(mons) = window.available_monitors() {
-            if let Some(m) = mons
-                .iter()
-                .find(|m| m.name().is_some_and(|n| *n == followed))
-            {
-                return Some(m.clone());
-            }
+        if let Some(monitor) = named(&followed) {
+            return Some(monitor);
         }
     }
-    if let Ok(mons) = window.available_monitors() {
-        if !cfg.monitor_name.is_empty() {
-            if let Some(m) = mons
-                .iter()
-                .find(|m| m.name().is_some_and(|name| name == &cfg.monitor_name))
-            {
-                return Some(m.clone());
-            }
-            return window.primary_monitor().ok().flatten();
-        }
-        if cfg.monitor >= 0 {
-            if let Some(m) = mons.into_iter().nth(cfg.monitor as usize) {
-                return Some(m);
-            }
-        }
+    if !cfg.monitor_name.is_empty() {
+        return named(&cfg.monitor_name).or_else(primary);
     }
-    window
-        .primary_monitor()
+    let numbered = usize::try_from(cfg.monitor)
         .ok()
-        .flatten()
-        .or_else(|| window.current_monitor().ok().flatten())
+        .and_then(|at| monitors.get(at).cloned());
+    numbered.or_else(primary)
+}
+
+/// The dock's window, to ask Windows about its screen: the bar's, or the
+/// page's.
+#[cfg(windows)]
+pub(crate) fn anchor() -> isize {
+    match bar::window() {
+        0 => crate::page::window("dock"),
+        bar => bar,
+    }
 }
 
 /// Anchor a window to a screen edge of the chosen monitor.
 /// Where a dock window of `ww`×`wh` px should sit for `edge` — shared by
 /// position_dock (reposition only) and set_dock_frame (atomic resize+move).
-pub(crate) fn dock_xy(
-    window: &WebviewWindow,
-    edge: &str,
-    ww: i32,
-    wh: i32,
-) -> Result<(i32, i32), String> {
-    let monitor = pick_monitor(window).ok_or_else(|| "no monitor found".to_string())?;
+pub(crate) fn dock_xy(app: &AppHandle, edge: &str, ww: i32, wh: i32) -> Result<(i32, i32), String> {
+    let monitor = pick_monitor(app).ok_or_else(|| "no monitor found".to_string())?;
     let mpos = monitor.position();
     let msize = monitor.size();
 
@@ -227,7 +221,12 @@ pub(crate) fn dock_xy(
 
 pub(crate) fn position_dock(window: &WebviewWindow, edge: &str) -> Result<(), String> {
     let wsize = window.outer_size().map_err(|e| e.to_string())?;
-    let (x, y) = dock_xy(window, edge, wsize.width as i32, wsize.height as i32)?;
+    let (x, y) = dock_xy(
+        window.app_handle(),
+        edge,
+        wsize.width as i32,
+        wsize.height as i32,
+    )?;
     // The occlusion rect is the painted bar that set_dock_frame recorded, not
     // this whole window (flyout room, or the tucked strip). Re-anchor it here.
     let (hw, hh) = *DOCK_HOME_SIZE.lock().unwrap();
@@ -238,7 +237,7 @@ pub(crate) fn position_dock(window: &WebviewWindow, edge: &str) -> Result<(), St
     };
     // The bar that Rust draws says itself where it is.
     if !bar::here() {
-        let (hx, hy) = dock_xy(window, edge, hw, hh).unwrap_or((x, y));
+        let (hx, hy) = dock_xy(window.app_handle(), edge, hw, hh).unwrap_or((x, y));
         *DOCK_HOME_RECT.lock().unwrap() = (hx, hy, hx + hw, hy + hh);
     }
     window
@@ -275,14 +274,14 @@ pub(crate) fn set_dock_frame(
     // Floor at a few px so the thin auto-hide reveal strip is preserved.
     let w = width.max(8);
     let h = height.max(8);
-    let (x, y) = dock_xy(&window, &edge, w as i32, h as i32)?;
+    let (x, y) = dock_xy(window.app_handle(), &edge, w as i32, h as i32)?;
     if hidden != Some(true) && !bar::here() {
         // Occlusion uses the painted bar rect when provided — not the tall
         // stage that includes flyout PANEL_ROOM (that made smart-hide fire for
         // windows that never touched the visible dock).
         let hw = home_width.unwrap_or(w).max(8);
         let hh = home_height.unwrap_or(h).max(8);
-        let (hx, hy) = dock_xy(&window, &edge, hw as i32, hh as i32).unwrap_or((x, y));
+        let (hx, hy) = dock_xy(window.app_handle(), &edge, hw as i32, hh as i32).unwrap_or((x, y));
         *DOCK_HOME_RECT.lock().unwrap() = (hx, hy, hx + hw as i32, hy + hh as i32);
         *DOCK_HOME_SIZE.lock().unwrap() = (hw as i32, hh as i32);
     }
@@ -315,7 +314,8 @@ pub(crate) fn set_dock_frame(
 #[tauri::command]
 pub(crate) fn dock_cover_workarea(window: WebviewWindow) -> Result<(f64, f64), String> {
     require_dock(&window)?;
-    let monitor = pick_monitor(&window).ok_or_else(|| "no monitor found".to_string())?;
+    let monitor =
+        pick_monitor(window.app_handle()).ok_or_else(|| "no monitor found".to_string())?;
     let mpos = monitor.position();
     let msize = monitor.size();
     let dpr = monitor.scale_factor();
@@ -362,6 +362,13 @@ pub(crate) fn is_out(app: &AppHandle) -> bool {
     if bar::here() {
         return bar::out();
     }
+    #[cfg(windows)]
+    {
+        // Asked straight to Windows: the thread of the windows may be busy.
+        let _ = app;
+        win::window_visible(crate::page::window("dock"))
+    }
+    #[cfg(not(windows))]
     app.get_webview_window("dock")
         .is_some_and(|dock| dock.is_visible().unwrap_or(false))
 }

@@ -69,25 +69,35 @@ pub(crate) fn repair_autostart() {
 /// WebView2 registers its drop targets only for windows visible at creation, and
 /// one created hidden keeps a "forbidden" drop cursor for ever.
 pub(crate) fn place_windows(app: &AppHandle) {
-    let cfg = config::load();
-    if let Some(notch) = app.get_webview_window("notch") {
-        let _ = position_notch(&notch, &cfg.edge);
-        let _ = notch.hide();
+    for label in ["notch", "dock"] {
+        if let Some(page) = app.get_webview_window(label) {
+            dress(app, &page);
+        }
     }
-    let dock = app.get_webview_window("dock");
-    if let Some(dock) = &dock {
+    #[cfg(windows)]
+    watch::start(app);
+}
+
+/// What a page's window needs once it is made, at the start or when it is
+/// called for.
+pub(crate) fn dress(app: &AppHandle, page: &WebviewWindow) {
+    let cfg = config::load();
+    page::made(page);
+    if page.label() == "notch" {
+        let _ = position_notch(page, &cfg.edge);
+        let _ = page.hide();
+    } else {
         // The page paints the bar on a transparent window, which gives full
         // control of its corners; no Mica or DWM rounding here.
-        let _ = position_dock(dock, &cfg.edge);
-        let _ = dock.set_always_on_top(cfg.always_on_top);
-        let _ = dock.show();
+        let _ = position_dock(page, &cfg.edge);
+        let _ = page.set_always_on_top(cfg.always_on_top);
+        if !bar::here() {
+            let _ = page.show();
+        }
     }
     apply_capture_policy(app, cfg.capture_visible);
     #[cfg(windows)]
-    if let Some(dock) = dock {
-        accept_links(app, &dock);
-        watch::start(app, &dock);
-    }
+    accept_links(page);
 }
 
 /// Take links dropped from a browser, on the dock and on the notch (a link
@@ -95,24 +105,20 @@ pub(crate) fn place_windows(app: &AppHandle) {
 /// later, and a missed one keeps WebView2's own target, which discards them:
 /// register again once they surely exist.
 #[cfg(windows)]
-fn accept_links(app: &AppHandle, dock: &WebviewWindow) {
-    let register = |host: &WebviewWindow| {
-        let Ok(window) = host.hwnd() else {
+fn accept_links(page: &WebviewWindow) {
+    fn register(page: &WebviewWindow) {
+        let Ok(window) = page.hwnd() else {
             return;
         };
-        let (window, app) = (window.0 as isize, host.app_handle().clone());
-        let _ = host.with_webview(move |_| win::link_drop::install(window, app));
-    };
-    register(dock);
-    let app = app.clone();
+        let (window, app) = (window.0 as isize, page.app_handle().clone());
+        let _ = page.with_webview(move |_| win::link_drop::install(window, app));
+    }
+    register(page);
+    let page = page.clone();
     std::thread::spawn(move || {
         for delay in [1500u64, 6000] {
             std::thread::sleep(std::time::Duration::from_millis(delay));
-            for label in ["dock", "notch"] {
-                if let Some(host) = app.get_webview_window(label) {
-                    register(&host);
-                }
-            }
+            register(&page);
         }
     });
 }

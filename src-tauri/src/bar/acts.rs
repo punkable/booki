@@ -27,7 +27,9 @@ use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 /// Going into the edge takes this long.
 const LEAVES: Duration = Duration::from_millis(183);
 /// The page has this long to open what it was asked for.
-const ANSWERS: Duration = Duration::from_millis(1800);
+pub(super) const ANSWERS: Duration = Duration::from_millis(1800);
+/// A newer Booki is looked for this often; the first page does it at once.
+pub(super) const UPDATES: Duration = Duration::from_secs(4 * 3600);
 const LONG_PRESS: Duration = Duration::from_millis(550);
 /// Holding one tile over another makes a group after this.
 const GROUPS: Duration = Duration::from_millis(160);
@@ -150,6 +152,7 @@ impl Stage {
     fn leave_now(&mut self) {
         self.leaves_at = None;
         self.out = false;
+        self.follow_readings();
         super::OUT.store(false, Ordering::Release);
         self.near = false;
         self.hint.hide();
@@ -165,8 +168,20 @@ impl Stage {
             dock_window::show_notch(&self.app, &self.cfg.edge);
         }
         if self.guest_until.is_some_and(|until| now >= until) {
-            self.guest_until = None;
+            // One that is still being made has its time counted from then.
+            self.guest_until = (!crate::page::ready("dock") && self.guest).then(|| now + ANSWERS);
             self.see_guest();
+        }
+        if crate::page::next_tidy().is_some_and(|at| now >= at) {
+            crate::page::tidy(&self.app);
+        }
+        if now >= self.updates_at {
+            self.updates_at = now + UPDATES;
+            let look = json!({ "do": "updates" });
+            crate::page::tell(&self.app, "dock", "booki://bar-act", look);
+        }
+        if self.prepare_at.take_if(|at| now >= *at).is_some() {
+            crate::page::prepare(&self.app, "dock");
         }
         if let Some((id, _)) = self.starting.take_if(|(_, at)| now >= *at) {
             self.repaint(&id);
@@ -182,6 +197,9 @@ impl Stage {
             self.guest_until,
             self.starting.as_ref().map(|(_, at)| *at),
             self.hint_at,
+            self.prepare_at,
+            Some(self.updates_at),
+            crate::page::next_tidy(),
             self.comings.next(),
         ]
         .into_iter()
@@ -264,7 +282,7 @@ impl Stage {
         }
         more["do"] = json!(what);
         more["scroll"] = json!(self.scroll);
-        let _ = self.app.emit("booki://bar-act", more);
+        crate::page::tell(&self.app, "dock", "booki://bar-act", more);
     }
 
     /// The page is on the screen only while it has something to show.
@@ -277,6 +295,7 @@ impl Stage {
         if std::mem::replace(&mut self.guest, shown) == shown {
             return;
         }
+        crate::page::used("dock", shown || self.page.works);
         let Some(page) = self.app.get_webview_window("dock") else {
             return;
         };
@@ -523,7 +542,9 @@ impl Stage {
             .dragged()
             .and_then(|(_, drag)| drag.armed.clone())
             .filter(|_| far <= 30.0);
-        let armed_at = armed.as_ref().and_then(|(id, _)| {
+        // Only one that already said what it would do holds the hand.
+        let holds = self.dragged().is_some_and(|(_, drag)| drag.groups);
+        let armed_at = armed.as_ref().filter(|_| holds).and_then(|(id, _)| {
             let at = self.shown.iter().position(|shown| shown.tile.id == *id)?;
             Some(at - usize::from(at > moved))
         });
@@ -1029,6 +1050,12 @@ impl Stage {
         }
         self.hint_at =
             speaks.map(|_| now + Duration::from_millis(if now < self.warm { 40 } else { 400 }));
+        // What opens a panel has its page ready by the time it is pressed.
+        let opens = speaks.is_some_and(|at| {
+            let pin = self.pin(&self.shown[at].tile.id);
+            pin.is_some_and(|pin| matches!(pin.kind.as_str(), "group" | "folder" | "widget"))
+        });
+        self.prepare_at = opens.then(|| now + Duration::from_millis(140));
         if speaks.is_none() || now >= self.warm {
             self.hint.hide();
         }
@@ -1135,6 +1162,9 @@ impl Stage {
     /// Files are over the bar.
     pub(super) fn files(&mut self, over: bool) {
         self.dropping = over;
+        if over {
+            crate::page::prepare(&self.app, "dock");
+        }
         if !over {
             // What was dropped may have something to ask.
             self.guest_until = Some(Instant::now() + ANSWERS);

@@ -65,31 +65,45 @@ impl Target {
     }
 }
 
-pub(super) fn start(app: &AppHandle, dock: &WebviewWindow) {
+fn targets(app: &AppHandle) -> Vec<Target> {
     let mut targets = Vec::new();
-    targets.extend(Target::new(dock.clone(), &HIT_RECTS, true));
+    if let Some(dock) = app.get_webview_window("dock") {
+        targets.extend(Target::new(dock, &HIT_RECTS, true));
+    }
     if let Some(notch) = app.get_webview_window("notch") {
         // Click-through until the frontend reports a pill rect, so its
         // transparent padding never steals a click from the app underneath.
         let _ = notch.set_ignore_cursor_events(true);
         targets.extend(Target::new(notch, &NOTCH_HIT_RECTS, false));
     }
-    if targets.is_empty() {
-        return;
-    }
+    targets
+}
+
+pub(super) fn start(app: &AppHandle) {
     let handle = app.clone();
-    std::thread::spawn(move || loop {
-        // A hidden dock or notch must never leave its material behind,
-        // whichever path hid it.
-        win::material::sync();
-        if CURSOR_RESYNC.swap(false, Ordering::AcqRel) {
-            targets.iter_mut().for_each(|t| t.last = None);
+    std::thread::spawn(move || {
+        let mut seen = crate::page::changes();
+        let mut targets = targets(&handle);
+        loop {
+            // A page came or went, and its window with it.
+            let changes = crate::page::changes();
+            if changes != seen {
+                seen = changes;
+                targets = self::targets(&handle);
+            }
+            // A hidden dock or notch must never leave its material behind,
+            // whichever path hid it.
+            win::material::sync();
+            if CURSOR_RESYNC.swap(false, Ordering::AcqRel) {
+                targets.iter_mut().for_each(|t| t.last = None);
+            }
+            let next = targets.iter_mut().filter_map(|t| t.look(&handle)).min();
+            std::thread::sleep(Duration::from_millis(match next {
+                _ if !display_on() => DISPLAY_OFF_MS,
+                Some(next) => next,
+                // Nothing to look at: a page that comes waits this at most.
+                None => 180,
+            }));
         }
-        let next = targets.iter_mut().filter_map(|t| t.look(&handle)).min();
-        std::thread::sleep(Duration::from_millis(if display_on() {
-            next.unwrap_or(180)
-        } else {
-            DISPLAY_OFF_MS
-        }));
     });
 }

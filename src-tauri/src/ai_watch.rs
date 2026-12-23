@@ -117,19 +117,11 @@ fn file() -> PathBuf {
     config::config_dir().join("ai-plans.json")
 }
 
-fn film_or_game(app: &AppHandle) -> bool {
+fn film_or_game() -> bool {
     #[cfg(windows)]
-    let dock = {
-        use tauri::Manager;
-        app.get_webview_window("dock")
-            .and_then(|dock| dock.hwnd().ok())
-            .map_or(0, |hwnd| hwnd.0 as isize)
-    };
+    let dock = crate::dock_window::anchor();
     #[cfg(not(windows))]
-    let dock = {
-        let _ = app;
-        0
-    };
+    let dock = 0;
     matches!(win::foreground_place(dock), "video" | "game")
 }
 
@@ -189,9 +181,9 @@ pub(crate) fn start(app: &AppHandle) {
             if !cfg.notch_agents {
                 waiting.clear();
             }
-            if display && !waiting.is_empty() && !film_or_game(&app) {
+            if display && !waiting.is_empty() && !film_or_game() {
                 if let Some(name) = waiting.pop_front() {
-                    let _ = app.emit("booki://ai-plan-back", name);
+                    crate::page::tell(&app, "dock", "booki://ai-plan-back", name.into());
                 }
             }
             let pause = due.saturating_duration_since(Instant::now());

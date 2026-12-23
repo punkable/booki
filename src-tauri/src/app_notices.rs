@@ -179,7 +179,9 @@ pub(crate) fn start(app: &AppHandle) {
                         remember_sources(&list);
                         let news = feed.news(&list, rules);
                         for news in news.into_iter().filter(|_| rules.enabled) {
-                            let _ = app.emit("booki://app-notice", news);
+                            if let Ok(news) = serde_json::to_value(news) {
+                                crate::page::tell(&app, "dock", "booki://app-notice", news);
+                            }
                         }
                         let counts = if rules.badges {
                             count_by_pin(&list, &live.pinned, &mut |path| {

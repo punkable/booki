@@ -2074,3 +2074,6 @@ body.native-bar:not(.bar-yields) .dock { background: none !important; border-col
 body.native-bar:not(.bar-yields) .dock .tile { background: none !important; }
 body.native-bar:not(.bar-yields) .dock .tile:not(:focus-visible) { box-shadow: none !important; }
 body.native-bar:not(.bar-yields) .dock .tile > *, body.native-bar:not(.bar-yields) .dock .tile::before, body.native-bar:not(.bar-yields) .dock .tile::after { opacity: 0 !important; }
+/* What Rust's bar opens takes the keyboard without a click on this page: the
+   panel itself needs no ring, what is inside it does. */
+body.native-bar :is(.productivity-panel, .stack, .menu):focus-visible { outline: none; }

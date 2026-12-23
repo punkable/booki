@@ -22,11 +22,11 @@ pub(super) fn display_on() -> bool {
 }
 
 #[cfg(windows)]
-pub(crate) fn start(app: &tauri::AppHandle, dock: &tauri::WebviewWindow) {
-    let (handle, window) = (app.clone(), dock.clone());
-    std::thread::spawn(move || foreground::run(handle, window));
+pub(crate) fn start(app: &tauri::AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || foreground::run(handle));
     std::thread::spawn(clipboard::run);
-    cursor::start(app, dock);
+    cursor::start(app);
     let handle = app.clone();
     std::thread::spawn(move || taskbar::run(handle));
 }

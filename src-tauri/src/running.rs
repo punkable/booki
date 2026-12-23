@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 static WAKE: OnceLock<Mutex<Sender<()>>> = OnceLock::new();
 /// At most one look per this long: a terminal can change its title many times
@@ -129,23 +129,7 @@ pub(crate) fn refresh() {
 
 /// Whether the dock is out, asked straight to Windows.
 pub(crate) fn dock_shown(app: &AppHandle) -> bool {
-    if crate::bar::here() {
-        return crate::bar::out();
-    }
-    #[cfg(windows)]
-    {
-        static DOCK: OnceLock<isize> = OnceLock::new();
-        win::window_visible(*DOCK.get_or_init(|| {
-            app.get_webview_window("dock")
-                .and_then(|dock| dock.hwnd().ok())
-                .map_or(0, |hwnd| hwnd.0 as isize)
-        }))
-    }
-    #[cfg(not(windows))]
-    {
-        app.get_webview_window("dock")
-            .is_some_and(|dock| dock.is_visible().unwrap_or(false))
-    }
+    crate::dock_window::is_out(app)
 }
 
 pub(crate) fn start(app: &AppHandle) {
