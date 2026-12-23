@@ -160,6 +160,8 @@ placeState.subscribe((place) => {
 });
 
 document.getElementById("notch-dnd").innerHTML = icon("moon");
+// A song without a cover still looks like a song.
+for (const id of ["nl-art-img", "nc-art-img"]) document.getElementById(id).insertAdjacentHTML("afterend", icon("music"));
 dndState.subscribe((on) => body.classList.toggle("dnd", on === true));
 
 onDownloadEvent(recordDownload);

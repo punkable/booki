@@ -42,7 +42,7 @@ function stabilityRelease() {
   ] };
 }
 
-export function previousReleases() { return [release120(), release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
+export function previousReleases() { return [release130(), release120(), release110(), release102(), release101(), release100(), release98(), release97(), release96(), release951(), release95(), release94(), release93(), release92(), release91(), release90(), release89(), release881(), release88(), release871(), release87(), release86(), release85(), release84(), release83(), release82(), release81(), overhaul80Release(), workspaceRelease(), libraryRelease(), surfaceRelease(), stabilityRelease(), overhaulRelease()]; }
 function surfaceRelease() {
   return { version: "0.70.2", date: "2026-10-05", headline: t("surfaces.headline"), sections: [
     { icon: "sparkles", title: t("surfaces.design"), notes: [t("surfaces.unified"), t("surfaces.opacity"), t("surfaces.motion")] },
@@ -227,6 +227,14 @@ function release97() {
 }
 
 export function currentRelease() {
+  return { version: "1.4.0", date: "2026-12-23", headline: t("release140.headline"), sections: [
+    { icon: "folder", title: t("overhaul.appsFolders"), notes: [t("release140.folders"), t("release140.pins"), t("release140.ideas")] },
+    { icon: "notch", title: t("notch.section"), notes: [t("release140.notch"), t("release140.agents"), t("release140.room")] },
+    { icon: "settings", title: t("release140.settingsTitle"), notes: [t("release140.settings"), t("release140.dock")] },
+    { icon: "performance", title: t("release100.reliabilityTitle"), notes: [t("release140.engine")] },
+  ] };
+}
+function release130() {
   return { version: "1.3.0", date: "2026-12-22", headline: t("release130.headline"), sections: [
     { icon: "search", title: t("sc.launcher"), notes: [t("release130.launcher")] },
     { icon: "sparkles", title: t("notch.section"), notes: [t("release130.notch"), t("release130.tray"), t("release130.notices")] },

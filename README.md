@@ -7,10 +7,10 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.3.0/Booki_1.3.0_x64-setup.exe"><b>Download for Windows v1.3.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.3.0/Booki_1.3.0_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.3.0/Booki_1.3.0_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.3.0.md">What's new v1.3.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v1.4.0/Booki_1.4.0_x64-setup.exe"><b>Download for Windows v1.4.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.4.0/Booki_1.4.0_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.4.0/Booki_1.4.0_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v1.4.0.md">What's new v1.4.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -31,21 +31,21 @@ Launch apps, group project files and check live widgets from any screen edge.</p
 <p align="center"><img src="docs/presentation/hero-real-en.jpg" width="1000" alt="Booki on a Windows desktop: the dock with a browser and music player shown as live cards and an open group with clock, battery, devices, system, focus and weather widgets" /></p>
 
 <!-- booki:news:start -->
-## What's new in 1.3.0
+## What's new in 1.4.0
 
-A dock that tells you, reminds you and finds things
+Better looking, quieter and attentive to how you use it
 
-- The launcher does sums and conversions, finds your files and runs actions such as lock, mute or start focusing.
-- The notch shows how a download is going and which app is using the microphone or camera, and lets you move through the song.
-- Drop files on the notch to keep them there for a while, then drag them into another app.
-- If you want, the notch shows notifications from the apps you choose and icons count the ones waiting. Off by default.
-- Write a task with a time, like “Call Ana 17:30”, and Booki reminds you. It can repeat too.
-- Open a whole group at once, and give any app, group or widget its own keyboard shortcut.
-- Clipboard history keeps the pictures you copy too.
-- Booki does less while idle: Windows tells it what changed, and it only measures what you can see.
-- Moving large folders no longer freezes the dock, you are told whenever something cannot be opened, and folders load to the end however fast you scroll.
+- Folders and groups open with a new design. Downloads are sorted by date, photos open as a gallery, and typing searches.
+- Pinned apps have their real name, follow their updates and leave the dock when you uninstall them, with an undo.
+- On Home, Booki suggests apps you use a lot, ones you no longer open and ones you always open together. The launcher learns what you pick.
+- The notch waits until you stop on it, opens small and learns: where you close it right away, it stops insisting. With music it takes the colour of the cover.
+- AI agents only appear inside the notch, when you open it, and no longer say “working” or “paused” when they are not. Hermes shows up too.
+- The notch and the dock make room for small windows of other programs, such as dictation tools, and go back afterwards.
+- Notch and Appearance have a page of their own, and notifications list only the apps you choose.
+- The icon you point at grows in place without covering its neighbour, and several windows are dots under the icon.
+- Booki knows what is on each screen: watching something on one and working on the other no longer brings out the dock or the notch. It also takes up less.
 
-[Full release notes](docs/releases/v1.3.0.md)
+[Full release notes](docs/releases/v1.4.0.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -77,9 +77,9 @@ Drag an app onto another one to create a group. Give it a name and an icon, then
 
 <p align="center"><img src="docs/presentation/clip-magnify.webp" width="900" alt="The pointer moves along the Booki dock and the icons grow and settle under it" /></p>
 
-<p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="Current Booki Dock settings in dark mode" /></p>
+<p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="Booki Appearance settings in dark mode" /></p>
 
-Under **Dock → Appearance**, select **Glass** and try a material and opacity together. **Apply** saves the pair. **Cancel** restores your previous settings. The preview simulates the tint. Windows draws the actual backdrop.
+In **Appearance**, select **Glass** and try a material and opacity together. **Apply** saves the pair. **Cancel** restores your previous settings. The preview simulates the tint. Windows draws the actual backdrop.
 
 | Material | What appears behind the dock |
 |---|---|
@@ -106,21 +106,19 @@ Add the optional AI widget, open **Content** and choose **Activity**, **Usage** 
 
 The picker omits window titles and conversation text. Use **Show only icons and status in Activity** for presentations. Recognition depends on the executable name. A recognized window does not imply access to usage data or agent progress. Quotas and activity depend on the local sources available for each provider.
 
-<p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The Booki notch shows Claude working, then waiting, then Codex working, then Claude done" /></p>
-
-When the dock hides, its notch can show playback, a timer, battery alerts and supported agent activity. Set separate rules for maximized windows and playing video. Move to the edge to bring it back. Approach detection can anticipate a short movement toward the notch. In full screen, choose whether critical battery and urgent agent requests can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
+When the dock hides, its notch can show playback, a timer and battery alerts. Stop on it and it opens, one line first; supported agents at work are listed there and never show up by themselves. It learns where you want it and where you do not. Set separate rules for maximized windows and playing video. In full screen, choose whether a critical battery can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
 
 <details>
-<summary>See agent states and local data sources</summary>
+<summary>See the notch and the local data sources</summary>
 
-<p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="Claude Code, Cursor and Codex with working, waiting and finished states in the compact Booki notch" /></p>
+<p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="The Booki notch at rest with music, opened to one line, and in full with the song and two agents at work" /></p>
 
 <p align="center"><img src="docs/presentation/privacy-en.jpg" width="1000" alt="AI usage stays on your PC: Booki reads only local session logs, Claude Code's status line if you opt in, agent event kinds and file sizes; never sign-ins, tokens, credential files, the network or made-up quotas. The actual AI usage panel sits in the middle." /></p>
 
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.3.0, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v1.4.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:history:start -->
@@ -128,9 +126,9 @@ When the dock hides, its notch can show playback, a timer, battery alerts and su
 
 | Version | What changed |
 |---|---|
+| [1.3.0](docs/releases/v1.3.0.md) | A dock that tells you, reminds you and finds things |
 | [1.2.0](docs/releases/v1.2.0.md) | A more personal dock and a quieter notch |
 | [1.1.0](docs/releases/v1.1.0.md) | Pin from the gallery and choose when the notch steps aside. |
-| [1.0.2](docs/releases/v1.0.2.md) | Booki 1.0.2: a notch that keeps you company on any monitor and simpler settings. |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

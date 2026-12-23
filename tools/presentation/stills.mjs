@@ -57,10 +57,11 @@ const PINNED = [
 ];
 
 /* Sample answers on top of fixtures.mjs: the track and the app library. */
+const COVER = `data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='#ffb36b'/><stop offset='.55' stop-color='#f0567a'/><stop offset='1' stop-color='#5b2a86'/></linearGradient></defs><rect width='120' height='120' fill='url(#g)'/><circle cx='60' cy='64' r='22' fill='#ffe9b8'/><path d='M0 84h120v36H0z' fill='#2b1650aa'/></svg>")}`;
 const stillsPatch = `(() => { const old = window.__TAURI__.core.invoke;
   const library = ${JSON.stringify(LIBRARY.map((key) => ({ name: APPS[key], path: pathOf(key) })))};
   window.__TAURI__.core.invoke = (cmd, args = {}) => {
-    if (cmd === 'media_info') return Promise.resolve({ title: 'Sunset', artist: 'Sample Artist', album: 'Example', playing: true });
+    if (cmd === 'media_info') return Promise.resolve({ title: 'Sunset', artist: 'Sample Artist', album: 'Example', playing: true, art_id: 'sample', thumb: ${JSON.stringify(COVER)} });
     if (cmd === 'running_windows' || cmd === 'list_windows') return Promise.resolve([]);
     if (cmd === 'device_batteries') return Promise.resolve([{ name: 'MX Master 3S', kind: 'mouse', level: 78, source: 'logitech' }, { name: 'MX Keys Mini', kind: 'keyboard', level: 18, source: 'logitech' }, { name: 'WH-1000XM5', kind: 'headset', level: 64, charging: true, source: 'bluetooth' }]);
     if (cmd === 'ai_usage') return Promise.resolve([{ id: 'claude', name: 'Claude', detected: true, windows: [{ label: '5h', percent: 38, resets_at: ${NOW / 1000} + 7200 }, { label: 'week', percent: 61, resets_at: ${NOW / 1000} + 300000 }], week_tokens: 2400000 }, { id: 'codex', name: 'Codex', detected: true, windows: [{ label: '5h', percent: 22, resets_at: ${NOW / 1000} + 9000 }], week_tokens: 640000 }]);
@@ -105,29 +106,33 @@ async function shootDock(locale, theme) {
   return { file, width: box.width, height: box.height, pad: 40, parts };
 }
 
-async function shootNotch(locale, theme, provider = "claude", state = "working") {
-  // The floating capsule, rounded all round, reads as the Island on its own.
-  const opened = await open('notch.html', config(locale, theme, { autoHideMode: 'smart', notchMode: 'floating', notchVisibility: 'always', pinned: [] }), { width: 360, height: 100 }, `{
-    const old = window.__TAURI__.core.invoke;
-    window.__TAURI__.core.invoke = (cmd, args) => cmd === 'media_info' ? Promise.resolve(null) : old(cmd, args);
-  }`);
+/** The floating notch: `rest` (its tab), `glance` (one line) or `open`. */
+async function shootNotch(locale, theme, stage = 'rest') {
+  const opened = await open('notch.html', config(locale, theme, { autoHideMode: 'smart', notchMode: 'floating', notchVisibility: 'always', notchMusic: 'playing', notchLive: { hoverPreview: true }, pinned: [] }), { width: 400, height: 170 });
   const { page } = opened;
   // Lift the capsule off the window edge so its shadow is not cut off.
-  await page.addStyleTag({ content: '#notch-pill { translate: 0 -20px; }' });
-  await page.evaluate(({ provider, state }) => {
-    for (const cb of window.__listeners['booki://agent-activity'] || []) cb({ payload: { provider, state, since: Date.now() } });
-  }, { provider, state });
-  await page.waitForFunction((state) => document.body.classList.contains(state === 'working' ? 'act-agent' : `act-agent-${state}`), state);
-  await page.waitForTimeout(700); // let the compact agent capsule settle
+  await page.addStyleTag({ content: '#notch-pill { translate: 0 -24px; }' });
+  await page.mouse.move(1, 1);
+  if (stage !== 'rest') {
+    await page.evaluate(() => {
+      for (const [provider, state] of [['claude', 'working'], ['codex', 'working']]) for (const cb of window.__listeners['booki://agent-activity'] || []) cb({ payload: { provider, state, since: Date.now() - 240000 } });
+    });
+    await page.locator('#notch-pill').hover();
+    await page.waitForFunction(() => document.body.classList.contains('card'));
+    // Hold the first line for its picture: resting there would open the rest.
+    if (stage === 'glance') await page.evaluate(() => { const pill = document.getElementById('notch-pill'); pill.matches = (selector) => selector !== ':hover' && pill.constructor.prototype.matches.call(pill, selector); });
+    else await page.waitForFunction(() => !document.body.classList.contains('card-small'));
+  }
+  await page.waitForTimeout(stage === 'glance' ? 450 : 700); // let the size settle
   const box = await page.locator('#notch-pill').boundingBox();
-  const file = resolve(shots, `notch-${provider}-${state}-${theme}-${locale}.png`);
+  const file = resolve(shots, `notch-${stage}-${theme}-${locale}.png`);
   await page.screenshot({ path: file, omitBackground: true, clip: pad(box, 12) });
-  await finish(opened, `notch ${theme} ${locale}`);
+  await finish(opened, `notch ${stage} ${theme} ${locale}`);
   return { file, width: box.width, height: box.height, pad: 12 };
 }
 
 const NAV = {
-  home: { en: 'Home', es: 'Inicio' }, dock: { en: 'Dock', es: 'Dock' },
+  home: { en: 'Home', es: 'Inicio' }, appearance: { en: 'Appearance', es: 'Apariencia' },
   widgets: { en: 'Widgets', es: 'Widgets' }, apps: { en: 'Apps & folders', es: 'Apps y carpetas' },
 };
 async function shootSettings(locale, theme, pageName) {
@@ -187,7 +192,7 @@ const COPY = {
     note: PREVIEW ? `Branch preview · base v${VERSION} · example icons and data` : `v${VERSION} · actual interface · example icons and data`,
     hero: [['One dock for', 'your day.'], 'Pin the apps, files and live widgets you use most. Free and open source for Windows 10 and 11.'],
     widgets: [['Check in', 'with one click.'], 'See individual battery levels or review local AI usage without leaving the app you’re in.'],
-    island: [['A glance at', 'your agents.'], 'See when a supported local agent is working, waiting for input or finished.'],
+    island: [['Quiet until', 'you ask.'], 'The notch waits for you to stop on it, opens one line first, and learns where you want it.'],
     groups: [['Keep a project', 'together.'], 'Group files, apps and widgets. Search inside the group or scroll with Ctrl to resize the icons.'],
     settings: [['Start with', 'Home.'], 'Jump to a setting, open the widget gallery or select a pin in the preview to edit it.'],
     dark: [['Tune the', 'dock.'], 'Choose a finish and try glass opacity in the preview. Apply it when it feels right.'],
@@ -196,7 +201,7 @@ const COPY = {
     note: PREVIEW ? `Vista previa · base v${VERSION} · iconos y datos de ejemplo` : `v${VERSION} · interfaz real · iconos y datos de ejemplo`,
     hero: [['Tu escritorio,', 'más en calma.'], 'Un dock precioso para tus apps, carpetas y widgets en vivo. Gratis y de código abierto para Windows 11.'],
     widgets: [['Un clic,', 'todo el detalle.'], 'Cada widget se abre en su detalle: la batería de cada dispositivo y tu plan de IA con sus reinicios.'],
-    island: [['El notch que', 'te cuenta cosas.'], 'Claude, Codex y Cursor: trabajando, esperándote o listos. Solo con señales locales.'],
+    island: [['Discreto hasta', 'que lo pides.'], 'El notch espera a que te detengas en él, se abre en una línea y aprende dónde lo quieres.'],
     groups: [['Busca. Mueve.', 'Hazlo tuyo.'], 'Grupos con su color e icono. Busca dentro y cambia el tamaño de los iconos con Ctrl + rueda.'],
     settings: [['Ajustes que', 'da gusto usar.'], 'Páginas claras para tu dock, notch, widgets y apps, con una vista previa en vivo.'],
     dark: [['Como en casa', 'a oscuras.'], 'Barra de tareas, vidrio o sólido. Claro u oscuro. Booki sigue a Windows.'],
@@ -266,9 +271,9 @@ function compose(name, locale, s) {
         </div>${dockAt(s.dockLight)}`);
     }
     case 'island': {
-      const pill = 230;
-      return page('dark', note, `<div style="position:absolute;left:120px;top:205px">${headline(title, body, { theme: 'dark', align: 'left', width: 900 })}</div>
-        ${[s.notchDark, s.notchWaiting, s.notchDone].map((shot, i) => piece(shot, { left: 1200, top: 220 + i * 150, width: pill }) + `<span style="position:absolute;left:1480px;top:${242 + i * 150}px;color:#eee;font-size:27px">${['Claude Code', 'Cursor', 'Codex'][i]}</span>`).join('')}
+      const scale = 1.9, right = 1790;
+      return page('dark', note, `<div style="position:absolute;left:120px;top:205px">${headline(title, body, { theme: 'dark', align: 'left', width: 760 })}</div>
+        ${[[s.notchDark, 215], [s.notchGlance, 335], [s.notchOpen, 480]].map(([shot, top]) => piece(shot, { left: right - shot.width * scale, top, width: shot.width * scale })).join('')}
         ${dockAt(s.dockDark)}`);
     }
     case 'groups': return page('light', note, `<div style="position:absolute;left:110px;top:205px">${headline(title, body, { theme: 'light', align: 'left', width: 540, size: 106 })}</div>${piece(s.group, { left: 800, top: 210, width: 900 })}`);
@@ -366,15 +371,15 @@ try {
     if (!COPY[locale]) throw new Error('BOOKI_STILLS_LANGUAGE must list en and/or es.');
     const dockLight = await shootDock(locale, 'light'), dockDark = await shootDock(locale, 'dark');
     const notchDark = await shootNotch(locale, 'dark');
-    const notchWaiting = await shootNotch(locale, 'dark', 'cursor', 'waiting');
-    const notchDone = await shootNotch(locale, 'dark', 'codex', 'done');
+    const notchGlance = await shootNotch(locale, 'dark', 'glance');
+    const notchOpen = await shootNotch(locale, 'dark', 'open');
     const scenes = {
       hero: { dockLight, notch: notchDark }, // the Island reads as dark on any wallpaper
-      island: { dockDark, notchDark, notchWaiting, notchDone },
+      island: { dockDark, notchDark, notchGlance, notchOpen },
       widgets: { devices: await shootPanel(locale, 'devices'), ai: await shootPanel(locale, 'ai') },
       groups: { group: await shootGroup(locale) },
       settings: { window: await shootSettings(locale, 'light', 'home') },
-      dark: { window: await shootSettings(locale, 'dark', 'dock') },
+      dark: { window: await shootSettings(locale, 'dark', 'appearance') },
     };
     for (const [name, pieces] of Object.entries(scenes)) {
       await render(compose(name, locale, pieces), resolve(out, `${name}-${locale}.jpg`));

@@ -303,7 +303,8 @@ body.notch-body.peekable.live:not(.card, .dropping) .nl { opacity: 1; }
 
 .nl-art { width: 14px; height: 14px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--ink) 18%, transparent); }
 .nl-art img, .nc-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.nl-art img:not([src]), .nc-art img:not([src]) { display: none; }
+.nl-art img:not([src]), .nc-art img:not([src]), :is(.nl-art, .nc-art) img[src] ~ svg { display: none; }
+:is(.nl-art, .nc-art) svg { width: 100%; height: 100%; padding: 22%; box-sizing: border-box; color: var(--ink-2); }
 .nl-eq { align-items: center; gap: 2px; height: 11px; }
 .nl-eq i { width: 2px; height: 100%; border-radius: 1px; background: var(--accent); animation: nl-eq 0.9s var(--ease-in-out) infinite alternate; }
 .nl-eq i:nth-child(2) { animation-duration: 0.7s; animation-delay: -0.3s; }
@@ -369,7 +370,7 @@ body.notch-body.peekable.card .nc { pointer-events: auto; }
 .nc-glow:not([src]) { display: none; }
 body.notch-body.card.card-art.has-art .nc-glow { opacity: 0.42; }
 [data-theme="light"] body.notch-body.card.card-art.has-art .nc-glow { opacity: 0.3; }
-body.notch-body.card-art.has-art .nc-art { display: block; }
+body.notch-body.card-art .nc-art { display: block; }
 .nc-agent { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--tint, var(--ink)); background: color-mix(in srgb, var(--tint, var(--ink)) 15%, transparent); }
 .nc-agent[hidden] { display: none; }
 .nc-agent svg { width: 17px; height: 17px; display: block; }
