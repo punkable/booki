@@ -3,7 +3,8 @@
 //! its presence through folder metadata only, without quota.
 //!
 //! Privacy contract: this module never reads, uses, stores or sends any
-//! sign-in, token or credential, and makes no network request. It only opens
+//! sign-in, token or credential of those tools, and makes no network request
+//! of its own (OpenCode Go's plan comes from the assistant's key). It only opens
 //! the tools' session logs (`*.jsonl`) read-only, and of each line it keeps
 //! the usage numbers and timestamps; message text is never kept.
 //!
@@ -71,13 +72,19 @@ pub struct ProviderUsage {
 /// The four supported providers, with explicit source discovery. An absent
 /// source is represented instead of silently removing the provider.
 pub fn usage() -> Vec<ProviderUsage> {
-    usage_from_roots(
+    let mut found = usage_from_roots(
         &claude_dirs(),
         &codex_homes(),
         &cursor_data_dirs(),
         &opencode_data_dirs(),
         now_secs(),
-    )
+    );
+    // With a key for the assistant, OpenCode Go says itself what is left.
+    if let Some(opencode) = found.iter_mut().find(|provider| provider.id == "opencode") {
+        opencode.windows = crate::assistant::windows();
+        opencode.detected |= !opencode.windows.is_empty();
+    }
+    found
 }
 
 fn usage_from_roots(
@@ -584,7 +591,7 @@ fn codex_usage(mut events: Vec<CodexEvent>, now: i64) -> ProviderUsage {
 
 /// Seconds since the Unix epoch for an RFC 3339 time such as
 /// "2026-10-17T21:00:00.123Z" or "…+02:00". None for anything else.
-fn rfc3339_seconds(text: &str) -> Option<i64> {
+pub(crate) fn rfc3339_seconds(text: &str) -> Option<i64> {
     let b = text.as_bytes();
     if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || (b[10] != b'T' && b[10] != b' ') {
         return None;

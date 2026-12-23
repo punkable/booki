@@ -225,6 +225,9 @@ function bridgeSource(cfg, { stats = {} } = {}) {
             case "activity_add": (window.__activity ||= []).unshift({ id: Date.now(), at: Date.now(), undone: false, ...structuredClone(args.entry) }); return Promise.resolve();
             case "suggestion": case "suggestion_dismiss": case "suggestions_restore": return Promise.resolve(null);
             case "learned": return Promise.resolve({ days: 0, hours: [], pairs: [], dismissed: 0 });
+            case "assistant_status": return Promise.resolve({ hasKey: !!window.__assistant });
+            case "assistant_quota": case "assistant_models": return Promise.resolve([]);
+            case "assistant_sends": return Promise.resolve({ dock: [], available: [], settings: {} });
             case "hotkeys_refused": return Promise.resolve([]);
             case "app_shelf": return shelfOf((cmd, args) => window.__TAURI__.core.invoke(cmd, args), args.refresh);
             case "recent_files_for": return Promise.resolve(null);

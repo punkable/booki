@@ -18,7 +18,7 @@ export const SEARCH_INDEX = [
   ["dock.more", "dock"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
-  ["notices.own", "notices"], ["activity.title", "notices"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
+  ["notices.own", "notices"], ["activity.title", "notices"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["guide.title", "learning"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "system"], ["sc.positions", "system"], ["faq.link.data", "system"],
   ["ab.updates", "system"], ["tab.profiles", "system"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
@@ -38,7 +38,7 @@ export const SEARCH_PARENT = {
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
 
-const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", appearance: "tab.appearance", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system", about: "ab.title", notices: "notices.title", learning: "learn.title" };
+const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", appearance: "tab.appearance", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system", about: "ab.title", notices: "notices.title", learning: "learn.title", assistant: "assist.title" };
 
 const SEARCH_ALIASES = {
   "ab.updates": "actualizar booki buscar actualizaciones update updates",
@@ -56,6 +56,9 @@ const SEARCH_ALIASES = {
   "be.taskbarFollow": "taskbar barra tareas autohide ocultar windhawk seguir follow",
   "notices.own": "avisos notificaciones descargas dispositivos actualizaciones silenciar notices notifications mute quiet",
   "activity.title": "historial registro deshacer quitada desinstalada log history undo removed",
+  "assist.title": "ia ai opencode go ordenar organizar pedir asistente assistant ask tidy organize",
+  "assist.global": "deepseek longcat flash pro global region modelos models",
+  "assist.quota": "cuota limite uso opencode go quota limit usage",
   "learn.on": "aprender inteligencia ideas recomendaciones sugerencias learn smart suggestions recommendations",
   "learn.next": "sugerir siguiente app prediccion suggest next predict",
   "learn.forget": "borrar historial olvidar privacidad clear history forget privacy",

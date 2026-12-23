@@ -240,6 +240,12 @@ pub struct Config {
     /// Which of Booki's own notices may show: {downloads, devices, updates, ai}.
     #[serde(default)]
     pub notices: serde_json::Map<String, serde_json::Value>,
+    /// The OpenCode Go model that answers; empty lets Booki choose.
+    #[serde(default)]
+    pub assistant_model: String,
+    /// Allow it models processed outside Europe and the United States.
+    #[serde(default)]
+    pub assistant_global: bool,
     #[serde(default = "default_true")]
     pub home_tips: bool,
     #[serde(default)]
@@ -520,6 +526,8 @@ impl Default for Config {
             revision: 0,
             usage_recommendations_enabled: true,
             suggest_next: true,
+            assistant_model: String::new(),
+            assistant_global: false,
             notices: serde_json::Map::new(),
             home_tips: true,
             ignored_app_suggestions: Vec::new(),

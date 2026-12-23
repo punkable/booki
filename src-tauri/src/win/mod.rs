@@ -64,6 +64,8 @@ mod media;
 #[cfg(windows)]
 mod notices;
 #[cfg(windows)]
+pub(crate) mod secret;
+#[cfg(windows)]
 mod shell;
 #[cfg(windows)]
 mod shell_menu;

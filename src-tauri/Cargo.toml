@@ -81,6 +81,8 @@ features = [
     # Connecting Bluetooth headphones (win/bt_audio.rs).
     "Win32_Media_KernelStreaming",
     "Win32_Security",
+    # The key of the assistant (win/secret.rs).
+    "Win32_Security_Credentials",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",

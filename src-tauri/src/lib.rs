@@ -16,6 +16,7 @@ mod app_shelf;
 #[cfg(any(windows, test))]
 mod approach;
 mod apps;
+mod assistant;
 mod auto_profile;
 mod capture_use;
 mod clipboard;
@@ -457,6 +458,12 @@ pub fn run() {
             foresight::suggestion_dismiss,
             foresight::suggestions_restore,
             foresight::learned,
+            assistant::assistant_status,
+            assistant::assistant_key,
+            assistant::assistant_quota,
+            assistant::assistant_models,
+            assistant::assistant_sends,
+            assistant::assistant_ask,
             connectivity::audio_devices,
             connectivity::audio_connect,
             partners::partner_status,

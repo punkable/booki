@@ -519,6 +519,8 @@
 }
 @media (max-width: 760px) {
   .settings-body { --sidebar-w: 64px; }
+  .nav-heading { display: none; }
+  .nav-group + .nav-group { padding-top: 8px; border-top: 1px solid var(--divider); }
   .sidebar { padding: 12px 8px; }
   .brand-word, .brand .brand-word, .brand-version, .search { display: none !important; }
   .nav-item > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1284,3 +1286,35 @@ body.is-dragging-row, body.is-dragging-row * { cursor: grabbing !important; user
 .learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; padding: 8px; }
 .learn-grid li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px; }
 .notch-more { margin: 0 0 24px; }
+
+/* ── Assistant ──────────────────────────────────────────────────────────── */
+.assist { display: grid; gap: 14px; margin-bottom: 24px; padding: 18px; }
+.assist > *, .assist-setup > * { margin: 0; }
+.assist-setup { display: grid; gap: 14px; padding: 18px; }
+.assist-setup > div:not(.info-bar) { display: flex; gap: 8px; }
+.assist-setup > p:last-child { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.assist-said { display: grid; gap: 8px; max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.assist-said li { justify-self: end; max-width: 82%; padding: 9px 13px; overflow-wrap: anywhere; white-space: pre-wrap; background: color-mix(in srgb, var(--page-hue) 16%, transparent); border-radius: 12px 12px 4px 12px; }
+.assist-said li[data-mine] { justify-self: start; background: var(--subtle-hover); border-radius: 12px 12px 12px 4px; }
+.assist-busy { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+.assist-busy .settings-spinner { width: 18px; height: 18px; border-width: 2px; }
+.assist-draft { display: grid; gap: 12px; padding: 12px; border: 1px solid color-mix(in srgb, var(--page-hue) 35%, var(--card-stroke)); border-radius: var(--r-card); }
+.assist-draft .live-preview-scene { border-radius: 6px; }
+.assist-changes { display: grid; gap: 6px; margin: 0; padding: 0 4px; list-style: none; }
+.assist-changes li { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
+.assist-changes .ui-icon { flex: none; margin-top: 2px; color: var(--page-ink); }
+/* What would go is what has to be seen first. */
+.assist-changes li[data-kind="remove"], .assist-changes li[data-kind="remove"] .ui-icon { color: var(--danger-text); }
+.assist-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.assist-ask { display: flex; align-items: flex-end; gap: 8px; }
+.assist-ask textarea { height: auto; min-height: 56px; padding: 8px 11px; resize: vertical; }
+.assist-quota { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px 24px; padding: 16px 18px; }
+.assist-quota > div { display: grid; gap: 6px; }
+.assist-quota > div > span { display: flex; justify-content: space-between; gap: 8px; }
+.assist-quota strong { font-weight: 600; }
+.assist-quota small { color: var(--ink-2); font-size: calc(12px * var(--os-text-scale, 1)); }
+.assist-quota progress { width: 100%; height: 6px; overflow: hidden; appearance: none; background: var(--track); border: 0; border-radius: 3px; }
+.assist-quota progress::-webkit-progress-bar { background: transparent; }
+.assist-quota progress::-webkit-progress-value { background: var(--page-ink); border-radius: 3px; }
+.assist-quota progress[data-full]::-webkit-progress-value { background: var(--danger); }
+.assist-sends { max-height: 260px; margin: 0; padding: 14px 18px; overflow: auto; font: calc(12px * var(--os-text-scale, 1))/1.5 "Cascadia Mono", Consolas, monospace; }

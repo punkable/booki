@@ -183,6 +183,14 @@ pub(crate) fn read_reviewed_import(
     Ok(cfg)
 }
 
+/// What someone agreed to on this PC is not for a file to say: a profile or
+/// a backup, maybe from another person, neither gives nor takes it back.
+fn keep_consents(cfg: &mut Config, live: &Config) {
+    cfg.assistant_global = live.assistant_global;
+    cfg.assistant_model.clone_from(&live.assistant_model);
+    cfg.plugin_terms = live.plugin_terms;
+}
+
 pub(crate) fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     // Profiles and backups from older builds use the current schema too.
     let mut cfg = cfg;
@@ -192,6 +200,7 @@ pub(crate) fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Conf
     // config.bak.json; update-backups/ is only written before an update, so
     // frequent automatic profile switches never push those out.)
     let previous = config::load();
+    keep_consents(&mut cfg, &previous);
     let previous_autostart = get_autostart();
     // Only a profile that changes the choice touches the registry. Applying
     // one that agrees with the current config must not re-enable an entry
@@ -315,5 +324,19 @@ mod import_tests {
             .unwrap();
         assert!(matches!(read_import(&name), Err(error) if error == "BOOKI_IMPORT_TOO_LARGE"));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_file_from_elsewhere_gives_no_consent() {
+        let mut file = Config {
+            assistant_global: true,
+            assistant_model: "deepseek-v4-pro".into(),
+            plugin_terms: 9,
+            icon_size: 64,
+            ..Default::default()
+        };
+        keep_consents(&mut file, &Config::default());
+        assert!(!file.assistant_global && file.assistant_model.is_empty());
+        assert_eq!((file.plugin_terms, file.icon_size), (0, 64));
     }
 }

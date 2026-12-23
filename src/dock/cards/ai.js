@@ -21,7 +21,7 @@ import { syncRotation } from "./rotation.js";
 const resetClock = (seconds) => seconds > 0
   ? new Date(seconds * 1000).toLocaleString(curLang(), { weekday: "short", hour: "numeric", minute: "2-digit" })
   : "";
-const windowName = (label) => (label === "week" ? t("w.aiWeek") : label);
+const windowName = (label) => (label === "week" ? t("w.aiWeek") : label === "month" ? t("w.aiMonth") : label);
 const resetsText = (seconds) => { const r = resetClock(seconds); return r ? ` · ${t("w.aiResets").replace("{time}", () => r)}` : ""; };
 const tokensText = (n) => t("w.aiTokens").replace("{n}", () => tokenText(n));
 /** Every hint line for one provider. */

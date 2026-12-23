@@ -18,6 +18,9 @@
 
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
+    ; The assistant's key lives in Windows' Credential Manager.
+    nsExec::Exec 'cmdkey.exe /delete:BookiDev/OpenCodeGo'
+    Pop $0
     RMDir /r "$APPDATA\Booki Dev"
     RMDir /r "$LOCALAPPDATA\Booki Dev"
   ${EndIf}

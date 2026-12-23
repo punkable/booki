@@ -197,6 +197,7 @@ export function openBackgroundMenu(e) {
   add("volume", t("refine.audio"), () => openSystemPanel({ id: "__audio", widget: "volume" }, dockEl));
   sep();
   addMenuSection(ctxMenu, "pencil", t("refine.organize"), () => openMenuSection(e, t("refine.organize"), () => openBackgroundMenu(e), ({ add }) => {
+    add("sparkles", t("assist.menu"), () => dockApi.openSettingsTab("assistant"));
     add("grid", t("workspace.library"), () => dockApi.openSettingsTab("apps"));
     add("pencil", t("overhaul.editing"), enterEdit);
     for (const el of dockEl.querySelectorAll(".conditionally-hidden")) {

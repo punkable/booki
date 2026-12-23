@@ -226,7 +226,7 @@ export function buildSystemPanel(item, { close }) {
   if (item.widget === "ai" && showUsage) {
     const ai = section(t("w.ai"));
     const icons = { claude: "ai-claude", chatgpt: "ai-openai", codex: "ai-openai", hermes: "ai-hermes", cursor: "ai-cursor", opencode: "ai-opencode" };
-    const windowName = (label) => (label === "week" ? t("w.aiWeek") : label);
+    const windowName = (label) => (label === "week" ? t("w.aiWeek") : label === "month" ? t("w.aiMonth") : label);
     const clock = (s) => (s > 0 ? new Date(s * 1000).toLocaleString(curLang(), { weekday: "short", hour: "numeric", minute: "2-digit" }) : "");
     const withReset = (label, s) => { const r = clock(s); return r ? `${label} · ${t("w.aiResets").replace("{time}", () => r)}` : label; };
     const tokens = (n) => t("w.aiTokens").replace("{n}", () => tokenText(n));

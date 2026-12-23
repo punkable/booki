@@ -8,23 +8,23 @@ use std::sync::Mutex;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub(crate) struct ShelfApp {
-    name: String,
-    path: String,
+    pub(crate) name: String,
+    pub(crate) path: String,
     /// What it launches: two shortcuts to the same program share it.
-    key: String,
+    pub(crate) key: String,
     /// One of Windows' own utilities, kept apart from the rest.
-    tool: bool,
-    open: bool,
+    pub(crate) tool: bool,
+    pub(crate) open: bool,
     /// Its place among the most used, the first being 0.
     #[serde(skip_serializing_if = "Option::is_none")]
-    used: Option<usize>,
+    pub(crate) used: Option<usize>,
 }
 
 #[derive(Serialize, Default)]
 pub(crate) struct Shelf {
-    apps: Vec<ShelfApp>,
+    pub(crate) apps: Vec<ShelfApp>,
     /// The key of each path on the dock, to tell what is there already.
-    keys: HashMap<String, String>,
+    pub(crate) keys: HashMap<String, String>,
 }
 
 /// Reading a shortcut opens its file: once is enough while nothing changes.

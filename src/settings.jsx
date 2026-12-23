@@ -20,6 +20,7 @@ import { DockPage } from "./settings/pages/dock.jsx";
 import { AppearancePage } from "./settings/pages/appearance.jsx";
 import { NotchPage } from "./settings/pages/notch.jsx";
 import { NoticesPage } from "./settings/pages/notices.jsx";
+import { AssistantPage } from "./settings/pages/assistant.jsx";
 import { LearningPage } from "./settings/pages/learning.jsx";
 import { WidgetsPage } from "./settings/pages/widgets.jsx";
 import { AppsPage } from "./settings/pages/apps.jsx";
@@ -43,6 +44,7 @@ const GROUPS = [
     ["appearance", "tab.appearance", "palette", "#c2487f"],
   ]],
   ["nav.helps", [
+    ["assistant", "assist.title", "sparkles", "#8a55c8"],
     ["notices", "notices.title", "bell", "#cf6a1c"],
     ["learning", "learn.title", "lightbulb", "#a97a08"],
     ["plugins", "plugins.title", "plugins", "#3a8a4d"],
@@ -248,6 +250,7 @@ function App() {
           {page === "apps" && <AppsPage key={targetVisit} {...pageProps} />}
           {page === "plugins" && <PluginsPage cfg={cfg} set={set} beforeInstall={store.settled} />}
           {page === "notices" && <NoticesPage cfg={cfg} set={set} />}
+          {page === "assistant" && <AssistantPage cfg={cfg} set={set} />}
           {page === "learning" && <LearningPage cfg={cfg} set={set} />}
           {page === "system" && <SystemPage {...pageProps} store={store} />}
           {page === "about" && <AboutPage version={version} onWhatsNew={() => setShowChangelog(true)} />}

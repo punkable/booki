@@ -32,11 +32,25 @@ By installing and using a plugin you agree that:
 
 ## 4. Optional connections to other services
 
-The AI usage widget only reads the local usage logs that Claude Code and Codex already write on your PC (token counts, timestamps and, for Codex, its plan percentages), and only while the widget is on the dock. Booki never reads, uses, stores or sends your Claude or ChatGPT credentials or tokens, keeps no message content, and makes no network request for this widget. Weather uses Open-Meteo, and only after you choose a city. Each service's own terms apply to your use of it.
+**AI usage widget.** It only reads the local records that Claude Code, Codex and OpenCode already write on your PC (token counts, timestamps and, for Codex, its plan percentages). Booki never reads, uses, stores or sends the sign-ins, tokens or keys of those tools, and keeps no message content. Unless you connect the Assistant, it makes no network request.
+
+**Weather** uses Open-Meteo, and only after you choose a city.
+
+**Assistant (optional, off until you connect it).** It uses your own OpenCode Go plan and the key you give it:
+
+- **You decide.** Nothing is sent until you ask for something, and nothing changes in your dock or settings until you accept the proposal. An AI can be wrong: read what it proposes before applying it.
+- **What is sent when you ask:** your request and the conversation so far, the names and kinds of what is on your dock, the names of your installed apps, which of them you use most or not at all (only while Learning is on) and how the dock looks. Settings › Assistant › **See what is sent** shows it as it goes. Names you gave to groups, folders or pins are part of it.
+- **What is never sent:** paths, files, notes, tasks, clipboard, notifications, window titles, browsing or anything you do inside your apps.
+- **Who receives it:** OpenCode and the provider of the chosen model. Booki has no server in between and its authors receive nothing. [OpenCode's terms and privacy policy](https://opencode.ai/docs/go/) and the provider's apply. OpenCode says Go is designed for coding agents and watches for abuse; your plan and its limits are between you and OpenCode.
+- **Models.** Booki offers only models that, according to OpenCode, neither keep what they are sent nor train with it. That is OpenCode's statement: Booki cannot verify or guarantee it. Models processed **outside Europe and the United States** (such as DeepSeek Flash, DeepSeek Pro and LongCat) stay out until you allow them after a warning. Do not allow them if your work or your country's law does not let that data leave.
+- **Your key** is kept in Windows Credential Manager for your user, outside Booki's settings, backups, profiles, diagnostics and logs. It is sent only to `opencode.ai`. Removing it in Settings, or choosing **Delete app data** when uninstalling, erases it.
+- **The conversation** lives in memory while Settings is open and is never written to disk by Booki.
+
+Each service's own terms apply to your use of it.
 
 ## 5. Trademarks
 
-Names and logos such as Windows, Claude, ChatGPT, OpenAI, YouTube, Logitech and SteelSeries belong to their respective owners. They appear only to identify the service or device. Booki is not affiliated with, sponsored by or endorsed by any of them.
+Names and logos such as Windows, Claude, ChatGPT, OpenAI, OpenCode, DeepSeek, YouTube, Logitech and SteelSeries belong to their respective owners. They appear only to identify the service or device. Booki is not affiliated with, sponsored by or endorsed by any of them.
 
 ## 6. Changes
 
@@ -76,11 +90,25 @@ Al instalar y usar un complemento aceptas que:
 
 ## 4. Conexiones opcionales con otros servicios
 
-El widget de uso de IA solo lee los registros de uso locales que Claude Code y Codex ya escriben en tu PC (recuentos de tokens, horas y, en Codex, los porcentajes de su plan), y solo mientras el widget está en el dock. Booki nunca lee, usa, guarda ni envía tus credenciales o tokens de Claude o ChatGPT, no conserva el contenido de los mensajes y no hace ninguna petición de red para este widget. El tiempo usa Open-Meteo, y solo después de que eliges una ciudad. Al usar cada servicio se aplican sus propias condiciones.
+**Widget de uso de IA.** Solo lee los registros locales que Claude Code, Codex y OpenCode ya escriben en tu PC (recuentos de tokens, horas y, en Codex, los porcentajes de su plan). Booki nunca lee, usa, guarda ni envía los inicios de sesión, tokens o claves de esas herramientas, y no conserva el contenido de los mensajes. Si no conectas el Asistente, no hace ninguna petición de red.
+
+**El tiempo** usa Open-Meteo, y solo después de que eliges una ciudad.
+
+**Asistente (opcional, apagado hasta que lo conectas).** Usa tu propio plan OpenCode Go y la clave que le das:
+
+- **Decides tú.** No se envía nada hasta que pides algo, y no cambia nada en tu dock ni en tus ajustes hasta que aceptas la propuesta. Una IA puede equivocarse: lee lo que propone antes de aplicarlo.
+- **Qué se envía al pedir algo:** tu petición y la conversación hasta ese momento, los nombres y tipos de lo que hay en tu dock, los nombres de tus apps instaladas, cuáles usas más o no usas (solo con Aprendizaje activado) y el aspecto del dock. En Ajustes › Asistente › **Ver qué se envía** lo ves tal como sale. Los nombres que hayas puesto a grupos, carpetas o elementos forman parte de ello.
+- **Qué no se envía nunca:** rutas, archivos, notas, tareas, portapapeles, notificaciones, títulos de ventanas, navegación ni nada de lo que haces dentro de tus apps.
+- **Quién lo recibe:** OpenCode y quien ofrece el modelo elegido. Booki no tiene ningún servidor en medio y sus autores no reciben nada. Se aplican [las condiciones y la privacidad de OpenCode](https://opencode.ai/docs/go/) y las del proveedor. OpenCode dice que Go está pensado para agentes de programación y que vigila los abusos; tu plan y sus límites son entre OpenCode y tú.
+- **Modelos.** Booki solo ofrece modelos que, según OpenCode, ni guardan lo que reciben ni entrenan con ello. Eso lo declara OpenCode: Booki no puede comprobarlo ni garantizarlo. Los modelos que se procesan **fuera de Europa y Estados Unidos** (como DeepSeek Flash, DeepSeek Pro y LongCat) quedan fuera hasta que los permites tras un aviso. No los permitas si tu trabajo o la ley de tu país no dejan que esos datos salgan.
+- **Tu clave** se guarda en el Administrador de credenciales de Windows para tu usuario, fuera de los ajustes, copias, perfiles, diagnósticos y registros de Booki. Solo se envía a `opencode.ai`. Quitarla en Ajustes, o borrar también los datos al desinstalar, la elimina.
+- **La conversación** vive en memoria mientras Ajustes está abierto y Booki nunca la escribe en el disco.
+
+Al usar cada servicio se aplican sus propias condiciones.
 
 ## 5. Marcas
 
-Nombres y logotipos como Windows, Claude, ChatGPT, OpenAI, YouTube, Logitech y SteelSeries pertenecen a sus respectivos dueños. Aparecen solo para identificar el servicio o el dispositivo. Booki no está afiliado a ninguno de ellos ni cuenta con su patrocinio o aval.
+Nombres y logotipos como Windows, Claude, ChatGPT, OpenAI, OpenCode, DeepSeek, YouTube, Logitech y SteelSeries pertenecen a sus respectivos dueños. Aparecen solo para identificar el servicio o el dispositivo. Booki no está afiliado a ninguno de ellos ni cuenta con su patrocinio o aval.
 
 ## 6. Cambios
 

@@ -34,9 +34,11 @@ Please include, as best you can:
 Booki runs entirely on your PC. It has **no server, no accounts and no
 telemetry**, and it only touches its own data folder (`%APPDATA%\Booki`), your
 pinned items and — if you enable it — the per-user startup registry entry.
-Its only network use is checking for updates on GitHub and fetching the favicon
-of a website you pin. Reports about any behaviour beyond that are especially
-welcome.
+By itself it only checks for updates on GitHub and fetches the favicon of a
+website you pin. Features you turn on add Open-Meteo (weather), the official
+release pages of plugins and, with your own key, `opencode.ai` (Assistant).
+That key is kept in Windows Credential Manager and never in Booki's files or
+logs. Reports about any behaviour beyond that are especially welcome.
 
 Because this beta isn't signed with a commercial certificate yet, Windows
 SmartScreen may warn on first run — that's expected and not a vulnerability.

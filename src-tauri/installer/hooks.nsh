@@ -31,6 +31,9 @@
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
     ; Real Booki data dir (config.json, profiles, clipboard, logs).
+    ; The assistant's key lives in Windows' Credential Manager.
+    nsExec::Exec 'cmdkey.exe /delete:Booki/OpenCodeGo'
+    Pop $0
     RMDir /r "$APPDATA\Booki"
     ; Install dir / local cache leftovers (not used for config, but tidy).
     RMDir /r "$LOCALAPPDATA\Booki"

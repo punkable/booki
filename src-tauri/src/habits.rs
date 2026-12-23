@@ -210,7 +210,7 @@ pub(crate) struct Ideas {
     /// Used a lot lately and not on the dock.
     add: Vec<usage::UsedApp>,
     /// Pin id → days without opening it.
-    unused: Vec<(String, u32)>,
+    pub(crate) unused: Vec<(String, u32)>,
     /// Pin ids that are always opened together.
     group: Vec<String>,
 }
