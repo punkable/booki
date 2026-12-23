@@ -434,7 +434,6 @@ pub fn run() {
             connectivity::wifi_networks,
             connectivity::bluetooth_state,
             connectivity::bluetooth_set,
-            plugin_tools::plugin_read,
             plugin_tools::plugin_open,
             plugin_tools::plugin_download,
             plugin_tools::plugin_cancel_download,

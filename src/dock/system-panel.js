@@ -295,8 +295,8 @@ export function buildSystemPanel(item, { close }) {
     refresh();
   }
   const sourceName = (source) => ({ bluetooth: "Bluetooth", headsetcontrol: "HeadsetControl", logitech: "Logitech HID++", airpods: "Bluetooth", hidpp: "Logitech HID++", xinput: "Xbox" })[source] || source || t("panelFlow.deviceReady");
-  // Earbuds say each one apart: "L 70% · R 60% · Case 40%".
-  const partsText = (d) => (d.parts || []).map((level, index) => (level == null ? "" : `${t(["dev.left", "dev.right", "dev.case"][index])} ${level}%`)).filter(Boolean).join(" · ");
+  // Earbuds say each one apart: "L 70 · R 60 · Case 40", in percent.
+  const partsText = (d) => (d.parts || []).map((level, index) => (level == null ? "" : `${t(["dev.left", "dev.right", "dev.case"][index])} ${level}`)).filter(Boolean).join(" · ");
   if (item.widget === "devices") {
     const devices = section(t("w.devices"));
     headAction("bluetooth", t("dev.bluetoothSettings"), () => api.launch("ms-settings:bluetooth", []));
@@ -384,16 +384,22 @@ export function buildSystemPanel(item, { close }) {
       const all = text("button", t("up.all"), "productivity-button primary"); all.type = "button";
       bar.append(count, all);
       const rows = document.createElement("ul"); rows.className = "update-list";
-      const entries = list.map((u) => {
+      // What is on the dock first; what nobody opens by hand, folded below.
+      const onDock = new Set(S.cfg.pinned.flatMap((pin) => [pin, ...(pin.children || [])]).map((pin) => pin.path).filter(Boolean));
+      const rank = (u) => (u.component ? 2 : onDock.has(u.path) ? 0 : 1);
+      const parts = document.createElement("details"); parts.className = "update-parts";
+      const partRows = document.createElement("ul"); partRows.className = "update-list";
+      const entries = [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).map((u) => {
         const row = document.createElement("li"); row.className = "update-row";
-        const glyph = text("span", "", "update-glyph"); glyph.innerHTML = icon("refresh");
+        const glyph = text("span", "", "update-glyph"); glyph.innerHTML = icon(u.component ? "cpu" : "app");
+        if (u.path) api.appIcon(u.path).then((uri) => { if (uri && !disposed) { const img = document.createElement("img"); img.src = imageSrc(uri); img.alt = ""; glyph.replaceChildren(img); } }).catch(() => {});
         const names = document.createElement("div"); names.className = "update-names";
         const sub = text("small", versionLine(u));
         names.append(text("strong", u.name), sub);
         const go = text("button", t("up.one"), "productivity-button"); go.type = "button";
         const skip = document.createElement("button"); skip.type = "button"; skip.className = "update-skip";
         skip.innerHTML = icon("eye-off"); skip.title = t("up.skip"); skip.setAttribute("aria-label", `${t("up.skip")}: ${u.name}`);
-        row.append(glyph, names, go, skip); rows.append(row);
+        row.append(glyph, names, go, skip); (u.component ? partRows : rows).append(row);
         return { u, row, sub, go, skip };
       });
       const skipUpdate = async (e) => {
@@ -440,6 +446,10 @@ export function buildSystemPanel(item, { close }) {
         refreshUpdates();
       });
       box.append(bar, rows);
+      if (partRows.childElementCount) {
+        parts.append(text("summary", t("up.parts").replace("{n}", () => String(partRows.childElementCount))), partRows);
+        box.append(parts);
+      }
     };
     live(box, updatesReading, 6 * 3600000, paint);
   }

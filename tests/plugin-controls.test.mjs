@@ -250,7 +250,7 @@ test("AirPods say each side and the case, and coming near is not announced", asy
   await page.locator('[data-widget="devices"]').first().click();
   const card = page.locator(".reading-card", { hasText: "AirPods" });
   await card.waitFor();
-  assert.match(await card.innerText(), /L 60% · R 70%/);
+  assert.match(await card.innerText(), /L 60 · R 70/);
   assert.match(await card.innerText(), /60%/);
   assert.equal(await page.getByText("AirPods connected").count(), 0);
   assert.deepEqual(errors, []); await page.close();

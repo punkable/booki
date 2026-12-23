@@ -127,3 +127,18 @@ test("each plugin says what it brings; who makes it is one click further", async
   await page.locator('.plugin-card[data-setting-label="Blip"]').getByRole("button", { name: "Get it" }).waitFor();
   assert.deepEqual(errors, []); await page.close();
 });
+
+test("updates put the dock's apps first and fold the components away", async () => {
+  const update = (name, more = {}) => ({ name, id: `x.${name}`, current: "1", available: "2", component: false, ...more });
+  const { page, errors } = await openPage(browser, port, "index.html", {
+    cfg: makeConfig({ autoHideMode: "off", pinned: [app("z", "Zoom", "C:/Menu/Zoom.lnk"), { id: "u", kind: "widget", widget: "updates", style: {} }] }),
+    initScript: backend({ plugin_status: `() => ({ installed: true })`, app_updates: `() => (${JSON.stringify([update("Visual C++", { component: true }), update("Atom", { path: "C:/Menu/Atom.lnk" }), update("Zoom", { path: "C:/Menu/Zoom.lnk" })])})` }),
+  });
+  await page.locator('#dock > [data-id="u"]').click();
+  await page.locator(".update-row").first().waitFor();
+  assert.deepEqual(await page.locator(".update-row strong").allTextContents(), ["Zoom", "Atom", "Visual C++"]);
+  assert.equal(await page.getByText("Visual C++").isVisible(), false);
+  await page.getByText("Components (1)").click();
+  assert.equal(await page.getByText("Visual C++").isVisible(), true);
+  assert.deepEqual(errors, []); await page.close();
+});

@@ -1043,6 +1043,7 @@ export default {
   "up.newVersion": "Neue Version {v}",
   "up.none": "Alles aktuell",
   "up.one": "Aktualisieren",
+  "up.parts": "Komponenten ({n})",
   "up.skip": "Überspringen",
   "up.some": "{n} mit Update",
   "up.someFailed": "{n} konnten nicht aktualisiert werden",

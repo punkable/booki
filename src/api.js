@@ -635,7 +635,6 @@ export const dock = {
   masterVolumeSet: (percent, muted) => invoke("volume_set_state", { percent, muted }),
   appVolumes: () => invoke("app_volumes"),
   appVolumeSet: (id, percent, muted) => invoke("app_volume_set", { id, percent, muted }),
-  pluginRead: (id) => invoke("plugin_read", { id }),
   pluginOpen: (id, profile = null) => invoke("plugin_open", { id, profile }),
   pluginDownload: (url, directory = null, format = "video", jobId = null, quality = "best") => invoke("plugin_download", { url, directory, format, jobId, quality }),
   pluginCancelDownload: (id) => invoke("plugin_cancel_download", { id }),

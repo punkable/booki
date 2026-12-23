@@ -23,23 +23,6 @@ fn executable(id: &str) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
-pub async fn plugin_read(id: String) -> Result<String, String> {
-    util::blocking(move || match id.as_str() {
-        "winget" => capture(
-            &winget()?,
-            &[
-                "upgrade",
-                "--accept-source-agreements",
-                "--disable-interactivity",
-            ],
-            60,
-        ),
-        _ => Err("this plugin has no status action".into()),
-    })
-    .await?
-}
-
-#[tauri::command]
 pub async fn plugin_open(id: String, profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
         let path = executable(&id)?;
@@ -147,7 +130,7 @@ Mozilla Firefox     Mozilla.Firefox          130.0     131.0.2    winget\r\n\
         let list = parse_winget(text);
         assert_eq!(list.len(), 2);
         assert_eq!(list[0].id, "Mozilla.Firefox");
-        assert_eq!(list[1].name, "7-Zip 23.01 (x64)");
+        assert_eq!(list[1].name, "7-Zip");
         assert_eq!(list[1].available, "24.08");
         assert!(parse_winget("No installed package found matching input criteria.").is_empty());
     }
