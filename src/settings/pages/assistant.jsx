@@ -8,18 +8,23 @@ import { pinsKey } from "../../pins.js";
 import { pinLabel } from "../pin-names.js";
 import { pinChanges } from "../assistant-changes.js";
 import { DockPreview } from "../dock-preview.jsx";
+import { isotype } from "../../brand-mark.js";
 import { CollapsibleSection, Icon, InfoBar, PageHeader, Row, Select, SettingsSection, Toggle } from "../ui.jsx";
 import { TERMS_URL } from "./plugins.jsx";
 
 const CONSOLE = "https://opencode.ai/console";
-const IDEAS = ["assist.ideaTidy", "assist.ideaUsed", "assist.ideaGroups", "assist.ideaSmall"];
-const TROUBLE = ["key", "plan", "region", "limit", "offline", "answer", "text"];
+const ABOUT = "https://opencode.ai/docs/go/";
+/** What can be asked, each with a small picture of what it does to a dock. */
+const IDEAS = [["assist.ideaTidy", "tidy"], ["assist.ideaUsed", "used"], ["assist.ideaGroups", "groups"], ["assist.ideaSmall", "small"]];
+/** How OpenCode writes its keys. Rust holds to it too: nothing else is sent. */
+const KEY = /^oc_\S{17,}$/;
+const TROUBLE = ["shape", "key", "plan", "region", "limit", "offline", "answer", "text"];
 const problem = (error) => { const word = String(error?.message ?? error); return t(`assist.err.${TROUBLE.includes(word) ? word : "offline"}`); };
 const fill = (key, values) => Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, () => value), t(key));
 
 /** The conversation lasts while Settings is open, whatever page is in front.
  *  It is never written down. */
-const kept = { session: "", said: [], draft: null, undo: null };
+const kept = { session: "", said: [], draft: null, undo: null, wider: null };
 
 const SETTINGS = {
   theme: ["ap.theme", (v) => t(`theme.${v}`)], edge: ["be.position", (v) => t(`edge.${v}`)],
@@ -49,35 +54,84 @@ function Quota({ windows }) {
   </div>)}</div>;
 }
 
-function Setup({ onReady }) {
+function Idea({ picture, label, onClick, disabled }) {
+  const Tag = onClick ? "button" : "span";
+  return <Tag className="idea" data-idea={picture} {...(onClick ? { type: "button", onClick, disabled } : {})}>
+    <span className="idea-art" aria-hidden="true"><span className="idea-dock">{picture === "groups"
+      ? [0, 1].map((group) => <b key={group}><i /><i /><i /><i /></b>) : null}<i /><i /><i /><i /><i /></span></span>
+    <span className="idea-name">{label}</span>
+  </Tag>;
+}
+
+/** OpenCode's own mark, as its brand page draws it for light and dark. */
+const OpenCodeMark = () => <svg className="opencode-mark" viewBox="0 0 240 300" aria-hidden="true">
+  <path className="inner" d="M180 240H60V120H180V240Z" /><path d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z" /></svg>;
+
+/** Handing over a key deserves to be told what it is for, where it stays and
+ *  how it ends, before asking for it. */
+function Setup({ gone, onReady }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const field = useRef(null);
+  const typed = key.trim();
+  const wrong = typed.length > 3 && !KEY.test(typed);
   const save = async (event) => {
     event.preventDefault();
+    if (busy || !KEY.test(typed)) return;
     setBusy(true); setError("");
-    try { const quota = await invoke("assistant_key", { key }); setKey(""); onReady(quota); }
+    try { const quota = await invoke("assistant_key", { key: typed }); setKey(""); onReady(quota); }
     catch (problemFound) { setError(problem(problemFound)); setBusy(false); }
   };
-  return <SettingsSection icon="sparkles" title={t("assist.setup")} hint={t("assist.privacy")}>
-    <form className="assist-setup" onSubmit={save}>
-      <p>{t("assist.setupHint")}</p>
-      {error && <InfoBar severity="error">{error}</InfoBar>}
-      <div>
-        <input className="text-field" type="password" autoComplete="off" spellCheck="false" value={key} placeholder={t("assist.key")} aria-label={t("assist.key")} onChange={(event) => setKey(event.target.value)} />
-        <button type="submit" className="button button-accent" disabled={busy || !key.trim()}>{t(busy ? "assist.checking" : "assist.connect")}</button>
-      </div>
-      <p><button type="button" className="link" onClick={() => dockApi.launch(CONSOLE)}>{t("assist.getKey")}<Icon name="external" /></button>
-        <button type="button" className="link" onClick={() => dockApi.launch(TERMS_URL)}>{t("plugins.termsLink")}<Icon name="external" /></button></p>
-    </form>
-  </SettingsSection>;
+  return <section className="card connect" aria-labelledby="connect-title">
+    <header className="connect-head">
+      <span className="connect-marks" aria-hidden="true"><img src={isotype} alt="" />×<OpenCodeMark /></span>
+      <h2 id="connect-title">{t("assist.setup")}</h2>
+      <p>{t("assist.setupHint")} <button type="button" className="link" onClick={() => dockApi.launch(ABOUT)}>{t("assist.about")}<Icon name="external" /></button></p>
+    </header>
+    {gone && <InfoBar severity="success">{t("assist.disconnected")}</InfoBar>}
+    <ol className="connect-steps">
+      <li>
+        <div><strong>{t("assist.step1")}</strong><p>{t("assist.step1Hint")}</p></div>
+        {/* Back from the browser, the key can be pasted at once. */}
+        <button type="button" className="button" onClick={() => { dockApi.launch(CONSOLE); field.current?.focus(); }}>{t("assist.getKey")}<Icon name="external" /></button>
+      </li>
+      <li>
+        <form className="connect-key" onSubmit={save}>
+          <strong id="connect-paste">{t("assist.step2")}</strong>
+          <div>
+            <input ref={field} className="text-field" type="password" autoComplete="off" spellCheck="false" value={key} placeholder="oc_sk_…" aria-label={t("assist.key")} aria-describedby="connect-note" aria-invalid={wrong || undefined}
+              onChange={(event) => { setKey(event.target.value); setError(""); }} />
+            <button type="submit" className="button button-accent" disabled={busy || !KEY.test(typed)}>{t(busy ? "assist.checking" : "assist.connect")}</button>
+          </div>
+          <p id="connect-note" role={wrong || error ? "alert" : undefined} data-wrong={wrong || error ? "" : undefined}>{wrong ? t("assist.err.shape") : error || t("assist.step2Hint")}</p>
+        </form>
+      </li>
+    </ol>
+    <ul className="connect-facts">{[["lock", "safeKept"], ["globe", "safeGoes"], ["undo", "safeEnds"]].map(([glyph, fact]) => <li key={fact}>
+      <Icon name={glyph} /><strong>{t(`assist.${fact}`)}</strong><span>{t(`assist.${fact}Hint`)}</span></li>)}</ul>
+  </section>;
 }
 
-/** Exactly what goes with a question, as it goes. */
-function Sends() {
-  const [sent, setSent] = useState("");
-  useEffect(() => { invoke("assistant_sends").then((value) => setSent(JSON.stringify(value, null, 2))).catch(() => {}); }, []);
-  return <CollapsibleSection title={t("assist.sends")} hint={t("assist.sendsHint")}><pre className="assist-sends selectable" tabIndex="0" aria-label={t("assist.sends")}>{sent || "…"}</pre></CollapsibleSection>;
+/** What goes with a question, first in plain words and then exactly as it goes. */
+const Sends = () => <CollapsibleSection lazy title={t("assist.sends")} hint={t("assist.sendsHint")}><SendsList /></CollapsibleSection>;
+function SendsList() {
+  const [sent, setSent] = useState(null);
+  useEffect(() => { invoke("assistant_sends").then((value) => setSent(value || {})).catch(() => setSent({})); }, []);
+  const names = (items) => (items || []).flatMap((item) => [item, ...(item.items || [])]).filter((item) => item.name && item.kind !== "widget").map((item) => item.name);
+  const list = (items) => { const all = names(items); return all.length ? <span>{all.slice(0, 12).join(", ")}{all.length > 12 ? ` ${t("assist.sendsRest").replace("{n}", all.length - 12)}` : ""}</span> : null; };
+  return <>
+    <ul className="assist-goes">
+      <li><Icon name="check" /><div><strong>{t("assist.sendsAsk")}</strong></div></li>
+      <li><Icon name="check" /><div><strong>{t("assist.sendsDock")}</strong>{list(sent?.dock)}</div></li>
+      <li><Icon name="check" /><div><strong>{t("assist.sendsApps")}</strong>{list(sent?.available)}{sent?.otherApps > 0 && <span>{t("assist.sendsMore").replace("{n}", sent.otherApps)}</span>}</div></li>
+      <li><Icon name="check" /><div><strong>{t("assist.sendsLook")}</strong></div></li>
+      <li data-never><Icon name="x" /><div><strong>{t("assist.sendsNever")}</strong></div></li>
+    </ul>
+    <p className="assist-fine">{t("assist.privacy")} <button type="button" className="link" onClick={() => dockApi.launch(TERMS_URL)}>{t("plugins.termsLink")}<Icon name="external" /></button></p>
+    <details className="assist-exact"><summary>{t("assist.sendsRaw")}<Icon name="chevron-down" /></summary>
+      <pre className="assist-sends selectable" tabIndex="0" aria-label={t("assist.sendsRaw")}>{sent ? JSON.stringify(sent, null, 2) : "…"}</pre></details>
+  </>;
 }
 
 /** Which model answers. Those processed far away need a yes of their own. */
@@ -114,8 +168,10 @@ export function AssistantPage({ cfg, set }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [undo, setUndo] = useState(kept.undo); // { before, pins }: what there was, and the pins it left
+  const [wider, setWider] = useState(kept.wider); // { text, count }: a request that needs the names of all the apps
+  const [gone, setGone] = useState(false);
   kept.session ||= crypto.randomUUID().replaceAll("-", "");
-  Object.assign(kept, { said, draft, undo });
+  Object.assign(kept, { said, draft, undo, wider });
   const turn = useRef(0);
   const latest = useRef(cfg);
   latest.current = cfg;
@@ -126,15 +182,18 @@ export function AssistantPage({ cfg, set }) {
     invoke("assistant_models").then((list) => setModels(list || [])).catch(() => {});
   }, [ready]);
 
-  const ask = async (request) => {
+  const ask = async (request, wide = false) => {
     const question = request.trim();
     if (!question || busy) return;
     const mine = ++turn.current;
-    setBusy(true); setError(""); setUndo(null); setText("");
-    setSaid((before) => [...before, { mine: false, text: question }]);
+    // The same request again, now with the names it lacked.
+    const before = wide ? said.slice(0, -2) : said;
+    setBusy(true); setError(""); setUndo(null); setText(""); setWider(null);
+    setSaid([...before, { mine: false, text: question }]);
     try {
-      const answer = await invoke("assistant_ask", { question: { session: kept.session, text: question, before: said, draft: draft?.pinned || null, language: curLang() } });
+      const answer = await invoke("assistant_ask", { question: { session: kept.session, text: question, before, draft: draft?.pinned || null, language: curLang(), wide } });
       if (mine !== turn.current) return;
+      setWider(answer.needApps ? { text: question, count: answer.needApps } : null);
       setSaid((before) => [...before, { mine: true, text: answer.say }]);
       const next = { pinned: answer.pinned || draft?.pinned || null, settings: { ...draft?.settings, ...answer.settings } };
       setDraft(next.pinned || Object.keys(next.settings).length ? next : null);
@@ -154,12 +213,19 @@ export function AssistantPage({ cfg, set }) {
   };
   const forget = async () => {
     await invoke("assistant_key", { key: "" }).catch(() => {});
-    turn.current++; kept.session = ""; setReady(false); setSaid([]); setDraft(null); setQuota([]); setUndo(null); setError(""); setBusy(false);
+    turn.current++; kept.session = ""; setReady(false); setGone(true); setSaid([]); setDraft(null); setQuota([]); setUndo(null); setWider(null); setError(""); setBusy(false);
   };
 
   const header = <PageHeader title={t("assist.title")} glyph="sparkles">{t("assist.hint")}</PageHeader>;
   if (ready === null) return header;
-  if (!ready) return <>{header}<Setup onReady={(windows) => { setQuota(windows || []); setReady(true); }} /></>;
+  if (!ready) return <>
+    {header}
+    <SettingsSection icon="sparkles" title={t("assist.can")} hint={t("assist.calm")}>
+      <div className="ideas">{IDEAS.map(([key, picture]) => <Idea key={key} picture={picture} label={t(key)} />)}</div>
+    </SettingsSection>
+    <Setup gone={gone} onReady={(windows) => { setQuota(windows || []); setGone(false); setReady(true); }} />
+    <Sends />
+  </>;
   // Only while nothing else has changed the dock since.
   const undoable = undo && pinsKey(cfg.pinned) === undo.pins;
   const next = draft && { ...cfg, ...draft.settings, pinned: draft.pinned || cfg.pinned };
@@ -169,6 +235,9 @@ export function AssistantPage({ cfg, set }) {
       {said.length > 0 && <ol className="assist-said" aria-live="polite">{said.map((line, index) => <li key={index} data-mine={line.mine || undefined}>{line.text}</li>)}</ol>}
       {busy && <p className="assist-busy" role="status"><span className="settings-spinner" aria-hidden="true" />{t("assist.thinking")}<button type="button" className="button button-small" onClick={cancel}>{t("clip.cancel")}</button></p>}
       {error && <InfoBar severity="error">{error}</InfoBar>}
+      {wider && <InfoBar severity="info" title={t("assist.wider")} action={<>
+        <button type="button" className="button" onClick={() => ask(wider.text, true)}>{t("assist.widerYes")}</button>
+        <button type="button" className="button" onClick={() => setWider(null)}>{t("assist.widerNo")}</button></>}>{fill("assist.widerHint", { n: wider.count })}</InfoBar>}
       {undoable && <InfoBar severity="success" action={<button type="button" className="button" onClick={() => { set(undo.before, { flush: true }); setUndo(null); }}><Icon name="undo" />{t("act.undo")}</button>}>{t("assist.done")}</InfoBar>}
       {next && <div className="assist-draft">
         <DockPreview cfg={next} large stage />
@@ -183,12 +252,13 @@ export function AssistantPage({ cfg, set }) {
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(text); } }} />
         <button type="submit" className="button button-accent" disabled={busy || !text.trim()}>{t("assist.send")}</button>
       </form>
-      {!said.length && <div className="chips">{IDEAS.map((key) => <button key={key} type="button" className="chip" disabled={busy} onClick={() => ask(t(key))}>{t(key)}</button>)}</div>}
+      {!said.length && <div className="ideas">{IDEAS.map(([key, picture]) => <Idea key={key} picture={picture} label={t(key)} disabled={busy} onClick={() => ask(t(key))} />)}</div>}
     </section>
-    {quota.length > 0 && <SettingsSection icon="clock" title={t("assist.quota")}><Quota windows={quota} /></SettingsSection>}
-    <SettingsSection icon="shield" title={t("assist.plan")} hint={t("assist.privacy")}>
+    <SettingsSection icon="shield" title={t("assist.plan")}>
+      <div className="ui-row assist-linked"><OpenCodeMark /><div className="ui-row-text"><span className="ui-row-label">{t("assist.connected")}</span><span className="ui-row-hint">{t("assist.keyHint")}</span></div>
+        <button type="button" className="button" onClick={forget}>{t("assist.disconnect")}</button></div>
+      {quota.length > 0 && <Quota windows={quota} />}
       <Models cfg={cfg} set={set} models={models} />
-      <Row label={t("assist.key")} hint={t("assist.keyHint")}><button type="button" className="button" onClick={forget}>{t("assist.forget")}</button></Row>
     </SettingsSection>
     <Sends />
   </>;

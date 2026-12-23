@@ -109,6 +109,24 @@ function useFitScale(maxHeight, actual = false) {
   }, [maxHeight, actual]);
   return { frame, bar, fit };
 }
+/** Which ends of a bar at real size still hide something. */
+function useEnds(frame, on) {
+  const [ends, setEnds] = useState({ back: false, ahead: false });
+  useEffect(() => {
+    const box = frame.current;
+    if (!on || !box) { setEnds({ back: false, ahead: false }); return undefined; }
+    const look = () => {
+      const back = box.scrollLeft > 4, ahead = box.scrollLeft + box.clientWidth < box.scrollWidth - 4;
+      setEnds((was) => (was.back === back && was.ahead === ahead ? was : { back, ahead }));
+    };
+    look();
+    box.addEventListener("scroll", look, { passive: true });
+    const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(look) : null;
+    for (const part of [box, box.firstElementChild]) if (part) sizes?.observe(part);
+    return () => { box.removeEventListener("scroll", look); sizes?.disconnect(); };
+  }, [frame, on]);
+  return ends;
+}
 /** The config as the dock paints it (Windows' taskbar colour, the wallpaper,
  * the accent), repainted when any of those change. */
 function usePaintedLook(cfg) {
@@ -116,9 +134,8 @@ function usePaintedLook(cfg) {
   useEffect(() => onLookChange(() => setVersion((v) => v + 1)), []);
   return paintedLook(cfg);
 }
-/** `actual`: drawn at real size, scrolling sideways when it does not fit.
- *  `desk`: the desktop to put it on, as a CSS background. */
-export function DockPreview({ cfg: saved, large = false, stage = false, actual = false, desk, onSelect, onDragPin, onDropPin, onDragOver }) {
+/** `actual`: drawn at real size, scrolling sideways when it does not fit. */
+export function DockPreview({ cfg: saved, large = false, stage = false, actual = false, onSelect, onDragPin, onDropPin, onDragOver }) {
   const cfg = usePaintedLook(saved);
   const gap = cfg.spacing ?? 6;
   const vertical = cfg.edge === "left" || cfg.edge === "right";
@@ -127,15 +144,20 @@ export function DockPreview({ cfg: saved, large = false, stage = false, actual =
   const fill = glassFillColor(cfg);
   const items = cfg.pinned || [];
   const { frame, bar, fit } = useFitScale(vertical ? 300 : 140, actual && !vertical);
+  const ends = useEnds(frame, actual && !vertical);
+  const slide = (way) => frame.current?.scrollBy({ left: way * frame.current.clientWidth * 0.7, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   // `stage` sets the dock on a small desktop scene, on its own edge.
-  return <div className={"live-preview-scene" + (large ? " large" : "") + (stage ? ` stage at-${cfg.edge || "bottom"}` : "")} style={desk ? { background: `${desk} center / cover` } : undefined}>
-    <div ref={frame} className={"live-preview-fit" + (actual && !vertical ? " actual" : "")} style={{ height: (!actual && fit.height) || undefined }}>
+  return <div className={"live-preview-scene" + (large ? " large" : "") + (stage ? ` stage at-${cfg.edge || "bottom"}` : "")}>
+    <div ref={frame} className={"live-preview-fit" + (actual && !vertical ? " actual" : "")} data-back={ends.back || undefined} data-ahead={ends.ahead || undefined} style={{ height: (!actual && fit.height) || undefined }}>
     <div ref={bar} className={"live-preview-bar" + (vertical ? " vertical" : "")} data-surface={surface} data-ink={surfaceForeground(cfg) ? (surfaceForeground(cfg) === "#1b1b1b" ? "dark" : "light") : undefined} style={{ "--gap": `${gap}px`, "--ink": surfaceForeground(cfg) || undefined, color: surfaceForeground(cfg) || undefined, gap, borderRadius: dockRadius(cfg),
       transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined,
       background: `color-mix(in srgb, ${fill} ${Math.round((transparencyReduced(cfg) ? 1 : surfaceAlpha(cfg)) * 100)}%, transparent)` }}>
       {items.length ? items.map((item) => onSelect && item.kind !== "separator" ? <button key={item.id} className="preview-edit-pin" type="button" aria-label={`${t("apps.rename")}: ${item.name || widgetDisplayName(item.widget, t)}`} onClick={() => onSelect(item)} draggable={!!onDragPin} onDragStart={onDragPin ? (event) => onDragPin(event, item) : undefined} onDragOver={onDragOver} onDrop={onDropPin ? (event) => onDropPin(event, item) : undefined}><PreviewPin item={item} size={size} gap={gap} /></button> : <PreviewPin key={item.id} item={item} size={size} gap={gap} />) : <span className="muted">{t("overhaul.empty")}</span>}
     </div>
     </div>
+    {/* For the mouse: the keyboard walks the pins, and each comes into view. */}
+    {[["back", -1, "chevron-left"], ["ahead", 1, "chevron-right"]].map(([side, way, glyph]) => ends[side] && <button key={side} type="button" className={`preview-slide ${side}`} tabIndex={-1} aria-hidden="true"
+      onClick={() => slide(way)} dangerouslySetInnerHTML={{ __html: icon(glyph) }} />)}
     <span className="live-preview-caption">{onSelect ? t("premium.editPreview") : t("overhaul.previewHint")}</span>
   </div>;
 }

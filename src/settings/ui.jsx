@@ -20,10 +20,11 @@ export function Icon({ name, className = "" }) {
  *  optional action and an optional close button. severity: "info" |
  *  "success" | "warning" | "error". Errors are announced as alerts. */
 export function InfoBar({ severity = "info", title, children, action, onClose, closeLabel = "Close", className = "" }) {
-  const badge = { info: "info", success: "check", warning: "alert", error: "x" }[severity] || "info";
+  const badge = { success: "check", warning: "alert", error: "x" }[severity];
   return (
     <div className={`info-bar info-bar-${severity} ${className}`.trim()} role={severity === "error" || severity === "warning" ? "alert" : "status"}>
-      <span className="info-bar-badge" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(badge) }} />
+      {severity === "info" ? <span className="info-bar-badge" aria-hidden="true">i</span>
+        : <span className="info-bar-badge" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon(badge) }} />}
       <div className="info-bar-body">
         {title ? <strong className="info-bar-title">{title}</strong> : null}
         {children ? <span className="info-bar-message">{children}</span> : null}
@@ -81,12 +82,14 @@ export function SettingsSection({ title, icon: glyph, desc, hint, children, clas
 }
 
 /** A group whose rows fold away behind a disclosure row. */
-export function CollapsibleSection({ title, hint, count, defaultOpen = false, children, className = "" }) {
+/** `lazy`: what it holds is not even prepared until it is opened. */
+export function CollapsibleSection({ title, hint, count, defaultOpen = false, lazy = false, children, className = "" }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [seen, setSeen] = useState(!lazy || defaultOpen);
   return (
     <section data-setting-label={typeof title === "string" ? title : undefined} className={"ui-group-wrap ui-collapsible " + (open ? "open " : "") + className}>
       <div className="ui-group">
-        <button type="button" className="ui-row ui-disclosure" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="ui-row ui-disclosure" aria-expanded={open} onClick={() => { setSeen(true); setOpen((v) => !v); }}>
           <span className="ui-row-text">
             <span className="ui-row-label">{title}</span>
             {hint ? <span className="ui-row-hint">{hint}</span> : null}
@@ -94,7 +97,7 @@ export function CollapsibleSection({ title, hint, count, defaultOpen = false, ch
           {count != null ? <span className="ui-count">{count}</span> : null}
           <Icon name="chevron-right" className="ui-chev" />
         </button>
-        <div className="ui-disclosed" hidden={!open}>{children}</div>
+        <div className="ui-disclosed" hidden={!open}>{seen && children}</div>
       </div>
     </section>
   );
@@ -246,10 +249,9 @@ export function RadioGroup({ label, value, options, onChange }) {
         {options.map((o, index) => (
           <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
             tabIndex={index === idx ? 0 : -1} className={"ui-radio" + (o.art ? " ui-radio-card" : "")} onClick={() => onChange(o.value)}>
-            {o.art ? <span className="ui-radio-art" aria-hidden="true">{o.art}</span> : null}
-            <span className="ui-radio-dot" aria-hidden="true" />
+            {o.art ? <span className="ui-radio-art" aria-hidden="true">{o.art}</span> : <span className="ui-radio-dot" aria-hidden="true" />}
             <span className="ui-radio-text">
-              <span className="ui-radio-name">{o.label}</span>
+              <span className="ui-radio-name">{o.label}{o.art && o.value === value ? <Icon name="check" /> : null}</span>
               {o.hint ? <span className="ui-radio-hint">{o.hint}</span> : null}
             </span>
           </button>

@@ -147,7 +147,7 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
 
     <div className="home-workspace">
     <section className="card home-hero" aria-label={t("overhaul.preview")}>
-      <DockPreview cfg={cfg} large stage onSelect={counts.apps + counts.widgets + counts.groups > 0 ? onSelect : undefined} />
+      <DockPreview cfg={cfg} large stage actual onSelect={counts.apps + counts.widgets + counts.groups > 0 ? onSelect : undefined} />
       <div className="home-hero-bar">
         {/* Label then count, so "1" never needs a plural in five languages. */}
         <div className="home-stats">
@@ -178,12 +178,13 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
       <button type="button" className="ui-row ui-disclosure" onClick={() => navigate("notices")}><span className="ui-row-text"><span className="ui-row-label">{t("home.allActivity")}</span></span><Icon name="chevron-right" className="ui-chev" /></button>
     </SettingsSection>}
 
-    <UsageCard />
-
-    <section className="card whats-new">
-      <span className="whats-new-badge">v{release.version}</span>
-      <div className="whats-new-text"><strong>{t("cl.title")}</strong><span>{release.headline}</span></div>
-      <button type="button" className="button" onClick={onWhatsNew}>{t("ab.whatsNew")}</button>
-    </section>
+    <div className="home-pair">
+      <UsageCard />
+      <section className="card whats-new">
+        <span className="whats-new-badge">v{release.version}</span>
+        <div className="whats-new-text"><strong>{t("cl.title")}</strong><span>{release.headline}</span></div>
+        <button type="button" className="button" onClick={onWhatsNew}>{t("ab.whatsNew")}</button>
+      </section>
+    </div>
   </>;
 }

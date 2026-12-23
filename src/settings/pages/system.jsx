@@ -1,11 +1,9 @@
-/* System and About. System: language, startup, shortcuts, updates, profiles,
-   privacy and reset. About: what Booki is, help, links and support. */
+/* System and About. System: language, startup, shortcuts, updates, privacy and
+   reset. About: what Booki is, help, links and support. */
 import React, { useEffect, useState } from "react";
 import { dock as dockApi, pickSavePath } from "../../api.js";
 import { t, curLang } from "../../i18n.js";
 import { UpdatesCard } from "../updates.jsx";
-import { ProfilesPage } from "../profiles.jsx";
-import { AutoProfiles } from "../auto-profiles.jsx";
 import { HotkeyInput, LANG_OPTIONS, ModifierPicker } from "../controls.jsx";
 import { formatHotkey } from "../hotkey-labels.js";
 import { CollapsibleSection, Icon, InfoBar, PageHeader, Row, Select, SettingsSection, Toggle } from "../ui.jsx";
@@ -125,17 +123,10 @@ export function SystemPage({ cfg, set, store }) {
       <UpdatesCard beforeApply={store.prepareConfigOperation} />
     </SettingsSection>
 
-    <section className="ui-group-wrap profiles-wrap"><ProfilesPage embedded cfg={cfg} set={set} onApply={store.applyProfile} beforeSnapshot={store.prepareConfigOperation} onImport={store.importProfile} /></section>
-
-    <AutoProfiles cfg={cfg} set={set} />
-
     <SettingsSection icon="shield" title={t("system.privacy")} hint={t("faq.fact.net")}>
       <Toggle label={t("gen.captureVisible")} hint={t("gen.captureVisibleHint")} checked={!!cfg.captureVisible} onChange={(v) => set({ captureVisible: v })} />
       <Row label={t("faq.link.data")} hint={<code>{devEdition ? "%APPDATA%\u005cBooki Dev" : "%APPDATA%\u005cBooki"}</code>}><button type="button" className="button" onClick={() => dockApi.openDataDir().catch(() => {})}>{t("system.open")}</button></Row>
       <Diagnostics />
-    </SettingsSection>
-
-    <SettingsSection icon="alert-triangle" title={t("ab.danger")}>
       <Row label={t("act.reset")} hint={t("ab.resetHint")}><ResetButton onReset={store.reset} /></Row>
     </SettingsSection>
   </>;
@@ -145,8 +136,8 @@ export function SystemPage({ cfg, set, store }) {
 export function AboutPage({ version, onWhatsNew }) {
   const open = (url) => dockApi.launch(url);
   return <>
-    <PageHeader glyph="info" title={t("ab.title")}>{t("ab.tagline")}</PageHeader>
-    <SettingsSection icon="info" title={t("ab.title")}>
+    <PageHeader glyph="info" title={t("ab.title")}>{t("ab.pageHint")}</PageHeader>
+    <SettingsSection>
       <div className="about">
         <img className="about-logo" src={isotype} alt="" />
         <div className="about-text">
@@ -155,6 +146,7 @@ export function AboutPage({ version, onWhatsNew }) {
         </div>
         <button type="button" className="button" onClick={onWhatsNew}>{t("ab.whatsNew")}</button>
       </div>
+      <ul className="about-facts">{[["zap", "ab.engine"], ["shield", "ab.private"], ["globe", "ab.open"]].map(([glyph, key]) => <li key={key}><Icon name={glyph} />{t(key)}</li>)}</ul>
       <div className="link-row">
         <button type="button" className="link" onClick={() => open(REPO)}>{t("faq.link.repo")}<Icon name="external" /></button>
         <button type="button" className="link" onClick={() => open(`${REPO}/issues`)}>{t("faq.link.issues")}<Icon name="external" /></button>

@@ -7,7 +7,8 @@ import { SnapshotReview } from "./snapshot-review.jsx";
 import { t } from "../i18n.js";
 import { icon } from "../icons.js";
 import { countContent } from "../dock/layout-model.js";
-import { Button, InfoBar, PageHeader, CollapsibleSection } from "./ui.jsx";
+import { AutoProfiles } from "./auto-profiles.jsx";
+import { Button, CollapsibleSection, Icon, InfoBar, PageHeader } from "./ui.jsx";
 
 // Saved profiles include general preferences; preview before replacing the live configuration.
 function ProfilesCard({ cfg, onApply, beforeSnapshot }) {
@@ -102,7 +103,10 @@ function ProfilesCard({ cfg, onApply, beforeSnapshot }) {
 
 }
 
-export function ProfilesPage({ cfg, set, onApply, beforeSnapshot, onImport, embedded = false }) {
+/** A dock for each moment: the profiles, when they change by themselves and
+ *  the copies of the settings. */
+export function ProfilesPage({ cfg, set, store }) {
+  const { applyProfile: onApply, prepareConfigOperation: beforeSnapshot, importProfile: onImport } = store;
   const [backupMsg, setBackupMsg] = useState("");
   const [review, setReview] = useState(null);
   const flashTimer = useRef(null);
@@ -115,9 +119,11 @@ export function ProfilesPage({ cfg, set, onApply, beforeSnapshot, onImport, embe
   return (
     <>
       {review && <SnapshotReview current={cfg} snapshot={review.snapshot} onClose={() => setReview(null)} onConfirm={async () => { await onImport(review.path,review.snapshot);flash(t("ap.backupImported")); }} />}
-      {embedded ? <h2 className="ui-group-title" data-setting-label={t("tab.profiles")}><span className="ui-icon section-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon("copy") }} />{t("tab.profiles")}</h2> : <PageHeader title={t("tab.profiles")}>{t("prof.hint")}</PageHeader>}
+      <PageHeader glyph="copy" title={t("tab.profiles")}>{t("prof.pageHint")}</PageHeader>
       <ProfilesCard cfg={cfg} onApply={onApply} beforeSnapshot={beforeSnapshot} />
-      <section className="profile-backup"><div><h2>{t("ap.backup")}</h2><p role="status">{backupMsg || t("design.backupHint")}</p></div><div className="workspace-actions">
+      <AutoProfiles cfg={cfg} set={set} />
+      <h2 className="ui-group-title"><Icon name="cloud" className="section-icon" />{t("prof.copies")}</h2>
+      <section className="profile-backup" data-setting-label={t("ap.backup")}><div><h2>{t("ap.backup")}</h2><p role="status">{backupMsg || t("design.backupHint")}</p></div><div className="workspace-actions">
 
           <Button
             onClick={async () => {
@@ -153,7 +159,7 @@ export function ProfilesPage({ cfg, set, onApply, beforeSnapshot, onImport, embe
           </Button>
 
       </div></section>
-      {set && <AutoBackup folder={cfg.backupFolder || ""} set={set} flash={flash} onRestore={async () => {
+      <AutoBackup folder={cfg.backupFolder || ""} set={set} flash={flash} onRestore={async () => {
         try {
           const p = await dockApi.backupFile(cfg.backupFolder);
           if (!p) { flash(t("backup.none")); return; }
@@ -163,7 +169,7 @@ export function ProfilesPage({ cfg, set, onApply, beforeSnapshot, onImport, embe
         } catch (_) {
           flash(t("ap.backupError"));
         }
-      }} />}
+      }} />
     </>
   );
 }
@@ -173,7 +179,7 @@ export function ProfilesPage({ cfg, set, onApply, beforeSnapshot, onImport, embe
 // settings after every change; Restore reviews that copy before applying it.
 function AutoBackup({ folder, set, flash, onRestore }) {
   return (
-    <section className="profile-backup"><div><h2>{t("backup.auto")}</h2><p>{folder ? t("backup.on").replace("{folder}", () => folder) : t("backup.hint")}</p></div><div className="workspace-actions">
+    <section className="profile-backup" data-setting-label={t("backup.auto")}><div><h2>{t("backup.auto")}</h2><p>{folder ? t("backup.on").replace("{folder}", () => folder) : t("backup.hint")}</p></div><div className="workspace-actions">
       <Button onClick={async () => { const p = await pickFolder(); if (p) { set({ backupFolder: p }); flash(t("backup.saved")); } }}>{folder ? t("backup.change") : t("backup.choose")}</Button>
       {folder && <Button onClick={onRestore}>{t("backup.restore")}</Button>}
       {folder && <Button onClick={() => set({ backupFolder: "" })}>{t("backup.off")}</Button>}

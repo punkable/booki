@@ -87,7 +87,7 @@ test('failed profile save keeps the name and explains the failure for retry', as
     const old = window.__TAURI__.core.invoke;
     window.__TAURI__.core.invoke = (command, args) => command === 'profile_save' ? Promise.reject(new Error('disk full')) : old(command, args);
   });
-  await page.getByRole('navigation').getByRole('button', { name: 'System', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Profiles', exact: true }).click();
   await page.getByRole('heading', { name: /^Dock profiles/ }).waitFor();
   await page.getByPlaceholder('Name (e.g. Work)').fill('Work');
   await page.getByRole('button', { name: 'Create profile', exact: true }).click();

@@ -5,7 +5,7 @@ import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
 import { AppPicker } from "../app-picker.jsx";
 import { baseTitle, pathKey } from "../../dock/app-candidates.js";
-import { PositionPicker, positionEdges, positionSlots, slotLabel } from "../controls.jsx";
+import { PositionPicker } from "../controls.jsx";
 import { CollapsibleSection, DockScene, RadioGroup, PageHeader, Row, SegmentedControl, Select, SettingsSection, Slider, Toggle, seconds } from "../ui.jsx";
 
 export function DockPage({ cfg, set }) {
@@ -29,23 +29,12 @@ export function DockPage({ cfg, set }) {
       {hides && <Row label={t("be.hideDelay")} hint={t("be.hideDelayHint")}>
         <Slider value={cfg.autoHideDelay ?? 650} min={0} max={2500} step={50} fmt={seconds} onChange={(v) => set({ autoHideDelay: v })} />
       </Row>}
-    </SettingsSection>
-
-    <SettingsSection icon="shield" title={t("beh.exceptions")}>
       <Toggle label={t("be.hideInFullscreen")} hint={t("be.hideInFullscreenHint")} checked={cfg.hideInFullscreen !== false} onChange={(v) => set({ hideInFullscreen: v })} />
       <AppExceptions cfg={cfg} apps={cfg.hideForApps || []} onChange={(list) => set({ hideForApps: list })} />
     </SettingsSection>
 
     <SettingsSection icon="app" title={t("be.position")}>
       <div className="row-block"><PositionPicker cfg={cfg} set={set} afterPlacement={afterPlacement} monitors={monitors} /></div>
-      <Row label={t("be.edgeLabel")}>
-        <SegmentedControl value={cfg.edge || "bottom"} onChange={(v) => set({ edge: v }, afterPlacement)}
-          options={positionEdges.map((value) => ({ value, label: t(`edge.${value}`) }))} />
-      </Row>
-      <Row label={t("be.alignLabel")}>
-        <SegmentedControl value={cfg.notchPosition || "center"} onChange={(v) => set({ notchPosition: v }, afterPlacement)}
-          options={positionSlots.map((value) => ({ value, label: slotLabel(value) }))} />
-      </Row>
       <Row label={t("be.edgeGap")} hint={t("be.edgeGapHint")}>
         <Slider value={cfg.edgeGap ?? 12} min={0} max={72} step={2} fmt={(v) => (v === 0 ? t("be.edgeGapFlush") : `${v}px`)} onChange={(v) => set({ edgeGap: v }, afterPlacement)} />
       </Row>

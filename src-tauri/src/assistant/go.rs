@@ -45,6 +45,14 @@ pub(super) fn save_key(_: &str) -> Result<(), String> {
 #[cfg(not(windows))]
 pub(super) fn forget_key() {}
 
+/// Whether it is written like OpenCode's keys (`oc_sk_…`). Anything else, such
+/// as another password pasted by mistake, is not sent anywhere to find out.
+pub(super) fn is_key(text: &str) -> bool {
+    text.starts_with("oc_")
+        && (20..=512).contains(&text.len())
+        && text.bytes().all(|b| b.is_ascii_graphic())
+}
+
 /// What went wrong, in one word the page explains.
 fn trouble(status: u16) -> &'static str {
     match status {
@@ -272,6 +280,15 @@ fn said(answer: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_is_written_like_a_key_is_taken_for_one() {
+        assert!(is_key("oc_sk_an_example_of_a_key"));
+        for other in ["", "oc_sk_", "my bank password", "sk-1234567890abcdefghij"] {
+            assert!(!is_key(other), "{other}");
+        }
+        assert!(!is_key(&format!("oc_sk_{}\r\nx-more: 1", "a".repeat(20))));
+    }
 
     #[test]
     fn the_plan_and_its_models_are_read_as_documented() {

@@ -98,7 +98,7 @@ test('profiles select before applying, reject stale previews and recover deleted
       if(command === 'profile_restore') {window.__profiles.Work=${JSON.stringify(candidate)};window.__deleted=[];return 'Work';}
       return original(command,args);
     }`});
-  await page.getByRole('navigation').getByRole('button',{name:'System',exact:true}).click();
+  await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
   await page.getByRole('button',{name:'Work',exact:true}).click();
   await page.getByText('This profile was recovered from its backup. Review it before applying.',{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.__profileCalls),[]);
@@ -127,7 +127,7 @@ test('a late profile preview never replaces the latest selection', async () => {
       if(c==='profile_preview') return Promise.resolve({config:${JSON.stringify(cfg)},recovered:false});
       return original(c,a);
     };`});
-  await page.getByRole('navigation').getByRole('button',{name:'System',exact:true}).click();
+  await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
   await page.getByRole('button',{name:'First',exact:true}).click();
   await page.waitForFunction(()=>typeof window.__finishFirst==='function');
   // A chosen profile takes the list's place; going back shows the list again.
@@ -150,7 +150,7 @@ test('a partial profile operation refreshes recoverable documents and retains it
       if(command==='profile_rename'){window.__profileNames.push(args.newName);return Promise.reject(new Error('original could not be archived'));}
       return original(command,args);
     };`});
-  await page.getByRole('navigation').getByRole('button',{name:'System',exact:true}).click();
+  await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
   await page.getByRole('button',{name:'Work',exact:true}).click();
   const panel=page.locator('.profile-inspector');
   await panel.locator('.profile-manage summary').click();

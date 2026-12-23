@@ -7,7 +7,26 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 
+/// Of the apps that are not on the dock, the names that go with any question.
+const MOST_USED: usize = 20;
 const AVAILABLE: usize = 150;
+
+/// How far a question reaches among the apps that are not on the dock.
+pub(super) enum Reach<'a> {
+    /// The ones used most, and those it names.
+    Near(&'a str),
+    /// All of them: the person said yes to it.
+    All,
+}
+
+/// Its words, to tell whether an app is being named.
+fn words(text: &str) -> HashSet<String> {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| word.chars().count() > 2)
+        .map(str::to_string)
+        .collect()
+}
 
 #[derive(Deserialize, Default)]
 struct Place {
@@ -28,6 +47,8 @@ pub(super) struct Reply {
     remove: Option<Vec<String>>,
     #[serde(default)]
     settings: Option<Map<String, Value>>,
+    #[serde(default, rename = "needApps")]
+    need_apps: Option<bool>,
 }
 
 /// The object in what the model wrote, with or without words around it.
@@ -81,6 +102,10 @@ impl Reply {
         self.say.trim().chars().take(600).collect()
     }
 
+    pub(super) fn need_apps(&self) -> bool {
+        self.need_apps == Some(true)
+    }
+
     /// Only what is really different from now.
     pub(super) fn settings(&self, config: &Value) -> Map<String, Value> {
         self.settings
@@ -99,6 +124,8 @@ pub(super) struct Board {
     inside: HashMap<String, String>,
     /// "a1", "a2"… for the apps that could be added.
     apps: Vec<(String, String, String, Option<usize>)>,
+    /// How many more there are, that are not told.
+    others: usize,
     ranks: HashMap<String, usize>,
     /// Id → days without opening it.
     unused: HashMap<String, u32>,
@@ -109,7 +136,12 @@ fn can_be_grouped(pin: &PinnedApp) -> bool {
 }
 
 impl Board {
-    pub(super) fn new(pins: &[PinnedApp], shelf: &Shelf, unused: &[(String, u32)]) -> Self {
+    pub(super) fn new(
+        pins: &[PinnedApp],
+        shelf: &Shelf,
+        unused: &[(String, u32)],
+        reach: Reach,
+    ) -> Self {
         let used: HashMap<&str, usize> = shelf
             .apps
             .iter()
@@ -119,6 +151,7 @@ impl Board {
             pins: Vec::new(),
             inside: HashMap::new(),
             apps: Vec::new(),
+            others: 0,
             ranks: HashMap::new(),
             unused: HashMap::new(),
         };
@@ -153,9 +186,19 @@ impl Board {
             })
             .collect();
         free.sort_by_key(|app| app.used.unwrap_or(usize::MAX));
+        let all = free.len();
+        if let Reach::Near(request) = reach {
+            let said = words(request);
+            let mut place = 0;
+            free.retain(|app| {
+                place += 1;
+                (app.used.is_some() && place <= MOST_USED) || !words(&app.name).is_disjoint(&said)
+            });
+        }
+        free.truncate(AVAILABLE);
+        board.others = all - free.len();
         board.apps = free
             .into_iter()
-            .take(AVAILABLE)
             .enumerate()
             .map(|(n, app)| {
                 (
@@ -226,6 +269,10 @@ impl Board {
         self.pins
             .iter()
             .filter(move |(id, _)| self.inside.get(id).is_some_and(|parent| parent == group))
+    }
+
+    pub(super) fn others(&self) -> usize {
+        self.others
     }
 
     pub(super) fn available(&self) -> Value {
@@ -395,6 +442,9 @@ mod tests {
         .unwrap()
     }
     fn board() -> Board {
+        reaching(Reach::All)
+    }
+    fn reaching(reach: Reach) -> Board {
         let app = |name: &str, path: &str, used| ShelfApp {
             name: name.into(),
             path: path.into(),
@@ -411,7 +461,7 @@ mod tests {
             ],
             keys: HashMap::from([("C:/secret/chrome.exe".into(), "C:/secret/chrome.exe".into())]),
         };
-        Board::new(&pins(), &shelf, &[("2".into(), 40)])
+        Board::new(&pins(), &shelf, &[("2".into(), 40)], reach)
     }
     /// "Chrome Work(Word Excel) notes"
     fn shape(pins: &[PinnedApp]) -> String {
@@ -454,6 +504,22 @@ mod tests {
             2,
             "Chrome is there already"
         );
+    }
+
+    #[test]
+    fn the_apps_nobody_uses_are_not_told_unless_they_are_named() {
+        let told = |reach| {
+            let board = reaching(reach);
+            let names = board.available().to_string();
+            (
+                names.contains("Spotify"),
+                names.contains("Zoom"),
+                board.others(),
+            )
+        };
+        assert_eq!(told(Reach::Near("Tidy my dock")), (true, false, 1));
+        assert_eq!(told(Reach::Near("put ZOOM first")), (true, true, 0));
+        assert_eq!(told(Reach::All), (true, true, 0));
     }
 
     #[test]

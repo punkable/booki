@@ -121,6 +121,8 @@ pub(crate) fn reset_config(app: AppHandle) -> Result<Config, String> {
         };
         Ok(())
     })?;
+    // The assistant's key is not in the settings, and goes with them.
+    assistant::forget();
     apply_always_on_top(&app);
     apply_capture_policy(&app, c.capture_visible);
     Ok(c)

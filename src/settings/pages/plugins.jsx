@@ -94,7 +94,7 @@ function ToolRow({ id, glyph, name, repo, source, external, license, open, cfg, 
   const own = state.installed && !external && !["system", "shared"].includes(state.source);
   const action = !state.installed
     ? external ? <button type="button" className="button" onClick={() => open("ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1")}>{t("plugins.appInstaller")}</button>
-      : <button type="button" className="button button-accent" disabled={busy} onClick={ask}>{busy ? t("plugins.installing") : t("plugins.turnOn")}</button>
+      : <button type="button" className="button" disabled={busy} onClick={ask}>{busy ? t("plugins.installing") : t("plugins.turnOn")}</button>
     : state.outdated ? <button type="button" className="button button-accent" disabled={busy} onClick={ask}><Icon name="download" />{busy ? t("plugins.installing") : t("plugins.update").replace("{v}", () => state.latest || "")}</button>
     : widget && !pinned && cfg ? <button type="button" className="button button-accent" aria-label={t("widgetFlow.addNamed").replace("{name}", () => widgetDisplayName(widget, t))} onClick={add}><Icon name="plus" />{t("plugins.addDock")}</button>
     : pinned ? <button type="button" className="button" aria-label={t("widgetFlow.configureNamed").replace("{name}", () => widgetDisplayName(widget, t))} onClick={() => dockApi.openWidgetSettings(pinned.id)}>{t("gallery.configure")}</button>

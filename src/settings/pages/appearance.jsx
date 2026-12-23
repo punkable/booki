@@ -1,28 +1,15 @@
 /* Appearance: your own dock, over your own desktop, wears what you try. Themes
    first, then a handful of choices; what few people touch folds away below. */
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { dock as dockApi } from "../../api.js";
 import { t } from "../../i18n.js";
 import { resolveSurfaceStyle, translucent } from "../../surface.js";
-import { onLookChange, surfaceColor } from "../../system-look.js";
+import { surfaceColor } from "../../system-look.js";
 import { activeTheme, lookNow, own, surprise, themesFor, wear } from "../../themes.js";
 import { ColorPick, useSurroundings } from "../color-pick.jsx";
 import { DockPreview } from "../dock-preview.jsx";
 import { ThemeGallery, themeName } from "../theme-gallery.jsx";
 import { CollapsibleSection, Icon, PageHeader, Row, SegmentedControl, Select, SettingsSection, Slider, Toggle } from "../ui.jsx";
-
-/** The desktop of the dock's monitor, as a CSS background. */
-function useDesktop() {
-  const [desk, setDesk] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    const look = () => dockApi.desktopPicture().then((picture) => { if (alive && picture) setDesk(picture); }).catch(() => {});
-    look();
-    const stop = onLookChange(look);
-    return () => { alive = false; stop(); };
-  }, []);
-  return desk;
-}
 
 const pixels = (v) => `${v}px`;
 const percent = (v) => `${v}%`;
@@ -30,7 +17,6 @@ const percent = (v) => `${v}%`;
 export function AppearancePage({ cfg, set }) {
   const afterSurface = { flush: true, afterSave: () => dockApi.notchPreview() };
   const paint = (patch) => set(patch, afterSurface);
-  const desk = useDesktop();
   const style = resolveSurfaceStyle(cfg);
   const glass = style === "glass" && translucent(cfg);
   const fill = surfaceColor(cfg);
@@ -43,7 +29,7 @@ export function AppearancePage({ cfg, set }) {
   return <>
     <PageHeader glyph="palette" title={t("tab.appearance")}>{t("lookPage.hint")}</PageHeader>
     <div className="look-preview">
-      <DockPreview cfg={trying ? { ...cfg, ...wear(trying.patch, cfg) } : cfg} stage large actual desk={desk} />
+      <DockPreview cfg={trying ? { ...cfg, ...wear(trying.patch, cfg) } : cfg} stage large actual />
       <div className="look-preview-bar">
         <span className="look-preview-name" aria-live="polite">{trying ? t("themes.trying").replace("{name}", () => themeName(trying)) : themeName(active)}</span>
         {before && <button type="button" className="button" onClick={() => { paint(before); setBefore(null); }}><Icon name="undo" />{t("themes.back")}</button>}
@@ -52,7 +38,7 @@ export function AppearancePage({ cfg, set }) {
     </div>
 
     <SettingsSection icon="palette" title={t("themes.title")} desc={t(themes[0].desk ? "themes.hintDesk" : "themes.hint")}>
-      <ThemeGallery cfg={cfg} desk={desk} themes={themes} active={active} onTry={setTrying} onPick={(theme) => keep(theme.patch)}
+      <ThemeGallery cfg={cfg} themes={themes} active={active} onTry={setTrying} onPick={(theme) => keep(theme.patch)}
         onOwn={() => { if (active) keep(own(active.patch.accent && active.id !== "booki" ? active.patch.accent : "#5b8def")); }} />
       {!active && <Row label={t("themes.own")} stack><ColorPick value={cfg.accent} label={t("themes.own")} onChange={(accent) => paint({ accent })} /></Row>}
     </SettingsSection>

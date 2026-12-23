@@ -16,9 +16,9 @@ export function NoticesPage({ cfg, set }) {
   const kinds = cfg.notices || {};
   return <>
     <PageHeader title={t("notices.title")} glyph="bell">{t("notices.hint")}</PageHeader>
-    <SettingsSection icon="bell" title={t("notices.own")} hint={t("notices.critical")}>
+    <SettingsSection icon="bell" title={t("notices.own")}>
       <ToggleTiles items={KINDS.map(([key, glyph, usual]) => ({ key, glyph, label: t(`notices.${key}`), checked: kinds[key] ?? usual, onChange: (on) => set({ notices: { ...kinds, [key]: on } }) }))} />
-      <Toggle label={t("presence.criticalPower")} checked={cfg.notchLive?.criticalPower !== false} onChange={(criticalPower) => set({ notchLive: { ...cfg.notchLive, criticalPower } })} />
+      <Toggle label={t("presence.criticalPower")} hint={t("notices.critical")} checked={cfg.notchLive?.criticalPower !== false} onChange={(criticalPower) => set({ notchLive: { ...cfg.notchLive, criticalPower } })} />
     </SettingsSection>
     <SettingsSection icon="clock" title={t("activity.title")} desc={t("activity.desc")}>
       {entries.length ? <ActivityList cfg={cfg} set={set} entries={entries} /> : <p className="activity-empty">{t("activity.empty")}</p>}

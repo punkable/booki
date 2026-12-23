@@ -281,6 +281,7 @@ pub(crate) fn clip_looks_sensitive(text: &str) -> bool {
     }
     for prefix in [
         "sk-",
+        "oc_sk_",
         "ghp_",
         "gho_",
         "github_pat_",
@@ -337,6 +338,19 @@ pub(crate) fn clip_remember_image(copied: &Copied) {
     }
     if let Some(image) = clipboard_images::remember(copied) {
         clip_push(&cfg, String::new(), Some(image));
+    }
+}
+
+/// A secret copied only to hand it over leaves no trace in the history.
+pub(crate) fn clip_forget(secret: &str) {
+    let forgotten = {
+        let mut hist = CLIP_HISTORY.lock().unwrap();
+        let before = hist.len();
+        hist.retain(|entry| !entry.text.contains(secret));
+        hist.len() != before
+    };
+    if forgotten {
+        clip_persist(&config::load());
     }
 }
 
@@ -549,6 +563,24 @@ mod prune_tests {
             favorite,
             private: false,
             image: None,
+        }
+    }
+
+    #[test]
+    fn a_key_is_recognised_and_ordinary_text_is_not() {
+        for secret in [
+            "oc_sk_an_example_of_a_key",
+            "sk-1234567890abcdefghij",
+            "password: hunter22",
+        ] {
+            assert!(clip_looks_sensitive(secret), "{secret}");
+        }
+        for text in [
+            "https://opencode.ai/docs/go/",
+            "oc_sk_",
+            "Call Ana about the tokens",
+        ] {
+            assert!(!clip_looks_sensitive(text), "{text}");
         }
     }
 

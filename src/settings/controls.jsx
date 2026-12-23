@@ -24,9 +24,6 @@ const slotLabel = (slot) => t(`be.notch${slot[0].toUpperCase()}${slot.slice(1)}`
  *  dock should go. The twelve spots are one radio group (arrow keys walk
  *  them); the chosen one holds the dock, a hovered one previews it. With
  *  several screens, a menu above says which screen the picture is. */
-export const positionEdges = ["bottom", "top", "left", "right"];
-export const positionSlots = SLOTS;
-export { slotLabel };
 export function PositionPicker({ cfg, set, afterPlacement, monitors = [] }) {
   const edge = EDGES.includes(cfg.edge) ? cfg.edge : "bottom";
   const slot = SLOTS.includes(cfg.notchPosition) ? cfg.notchPosition : "center";

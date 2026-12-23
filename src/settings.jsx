@@ -26,6 +26,8 @@ import { WidgetsPage } from "./settings/pages/widgets.jsx";
 import { AppsPage } from "./settings/pages/apps.jsx";
 import { PluginsPage } from "./settings/pages/plugins.jsx";
 import { AboutPage, SystemPage } from "./settings/pages/system.jsx";
+import { ProfilesPage } from "./settings/profiles.jsx";
+import { useDesktop } from "./settings/use-desktop.js";
 import { enableFluentSelects } from "./fluent-select.js";
 enableFluentSelects();
 import { enableFluentTooltips } from "./fluent-tooltip.js";
@@ -42,6 +44,7 @@ const GROUPS = [
     ["dock", "tab.dock", "dock", "#0c8387"],
     ["notch", "notch.section", "notch", "#5b61c4"],
     ["appearance", "tab.appearance", "palette", "#c2487f"],
+    ["profiles", "tab.profiles", "copy", "#2c7a9c"],
   ]],
   ["nav.helps", [
     ["assistant", "assist.title", "sparkles", "#8a55c8"],
@@ -58,7 +61,7 @@ const PAGES = GROUPS.flatMap(([, pages]) => pages);
 const PAGE_IDS = PAGES.map(([id]) => id);
 const HUES = Object.fromEntries(PAGES.map(([id, , , hue]) => [id, hue]));
 /** Pages from older builds (the dock, saved state, search) → where they live now. */
-const MOVED = { autohide: "dock", general: "system", profiles: "system", shortcuts: "system", faq: "about", clipboard: "widgets" };
+const MOVED = { autohide: "dock", general: "system", shortcuts: "system", faq: "about", clipboard: "widgets" };
 const pageOf = (id) => (PAGE_IDS.includes(id) ? id : MOVED[id] || null);
 
 function Search({ onChoose }) {
@@ -135,6 +138,7 @@ function App() {
   closeRef.current = store.close;
   const { cfg, set, saveState, configConflict, closeError } = store;
   const main = useRef(null);
+  const desk = useDesktop();
   const [version, setVersion] = useState(null);
   const [showChangelog, setShowChangelog] = useState(false);
   const [searchTarget, setSearchTarget] = useState(null);
@@ -225,7 +229,7 @@ function App() {
         </button>
       </div>
     </aside>
-    <main ref={main} className="settings-main">
+    <main ref={main} className="settings-main" style={desk ? { "--desk": desk } : undefined}>
       <div className={"page page-" + page} style={{ "--page-hue": HUES[page] }}>
         <p className={"save-status is-" + saveState} role="status" aria-live="polite">
           {configConflict ? "" : saveState === "saving" ? t("status.saving") : saveState === "saved" ? t("status.saved") : saveState === "error" ? t("status.saveError") : ""}
@@ -239,7 +243,7 @@ function App() {
           <button type="button" className="button" onClick={() => store.close()}>{t("focus.retry")}</button>
           <button type="button" className="button" onClick={() => store.close({ discard: true })}>{t("workspace.closeDiscard")}</button></>}>{t("workspace.closeUnsaved")}</InfoBar>}
         <NativeBackdrop cfg={cfg} />
-        <RecoveryNotice revision={cfg.revision} onProfiles={() => navigate("system")} onStartFresh={store.startFresh} />
+        <RecoveryNotice revision={cfg.revision} onProfiles={() => navigate("profiles")} onStartFresh={store.startFresh} />
         <div key={page} className="page-enter">
         <SettingsBoundary key={page} onHome={() => navigate("home")}>
           {page === "home" && <HomePage cfg={cfg} set={set} navigate={navigate} reveal={(tab, key) => { navigate(tab); setSearchTarget({ key, tab, label: t(key) }); }} onSelect={select} onWhatsNew={() => setShowChangelog(true)} />}
@@ -252,6 +256,7 @@ function App() {
           {page === "notices" && <NoticesPage cfg={cfg} set={set} />}
           {page === "assistant" && <AssistantPage cfg={cfg} set={set} />}
           {page === "learning" && <LearningPage cfg={cfg} set={set} />}
+          {page === "profiles" && <ProfilesPage cfg={cfg} set={set} store={store} />}
           {page === "system" && <SystemPage {...pageProps} store={store} />}
           {page === "about" && <AboutPage version={version} onWhatsNew={() => setShowChangelog(true)} />}
         </SettingsBoundary>

@@ -16,7 +16,7 @@ test('Profiles report a load failure and retry without changing the dock', async
         ? (++window.profileAttempts === 1 ? Promise.reject(new Error('offline')) : Promise.resolve(['Work']))
         : invoke(command, args);`,
   });
-  await page.getByRole('navigation').getByRole('button', { name: 'System', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Profiles', exact: true }).click();
   const failure = page.locator('.profile-error[role="alert"]');
   await failure.waitFor();
   await failure.getByRole('button', { name: 'Refresh list', exact: true }).click();

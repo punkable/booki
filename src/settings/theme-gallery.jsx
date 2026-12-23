@@ -10,7 +10,7 @@ import { Icon } from "./ui.jsx";
 const NAMES = { booki: "Booki", windows: "Windows" };
 export const themeName = (theme) => (!theme ? t("themes.own") : NAMES[theme.id] || t(theme.id.startsWith("#") ? `hue.${family(theme.id)}` : `themes.${theme.id}`));
 
-export function ThemeGallery({ cfg, desk, themes, active, onTry, onPick, onOwn }) {
+export function ThemeGallery({ cfg, themes, active, onTry, onPick, onOwn }) {
   const chosen = active ? themes.indexOf(active) : themes.length;
   const walk = (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -27,8 +27,8 @@ export function ThemeGallery({ cfg, desk, themes, active, onTry, onPick, onOwn }
     {themes.map((theme, index) => {
       const look = paintedLook({ ...cfg, ...wear(theme.patch, cfg), reduceTransparency: false });
       return tile(theme, index, {
-        className: "theme-tile", "data-theme-id": theme.id,
-        style: { "--fill": resolveGlassTint(look) || "var(--surface-tint)", "--alpha": `${Math.round(surfaceAlpha(look) * 100)}%`, "--tile-ink": surfaceForeground(look) || "var(--ink)", "--tile-accent": look.accent, ...(theme.desk && desk ? { "--desk": desk } : {}) },
+        className: `theme-tile${theme.desk ? " from-desk" : ""}`, "data-theme-id": theme.id,
+        style: { "--fill": resolveGlassTint(look) || "var(--surface-tint)", "--alpha": `${Math.round(surfaceAlpha(look) * 100)}%`, "--tile-ink": surfaceForeground(look) || "var(--ink)", "--tile-accent": look.accent },
         onPointerEnter: () => onTry(theme), onFocus: (event) => { if (event.currentTarget.matches(":focus-visible")) onTry(theme); }, onBlur: () => onTry(null), onClick: () => onPick(theme),
       }, <span className="theme-tile-dock"><i /><i /><i /><b /></span>);
     })}
