@@ -42,6 +42,9 @@ export function confirmedGone(gone, firstSeen, now, total) {
 const firstSeen = new Map();
 let timer = null;
 let known = "";
+/** Some app is ready to leave as soon as the dock is on screen to say so. */
+let waiting = false;
+const away = () => S.hiddenState || document.hidden;
 const signature = () => appPins(S.cfg?.pinned).map((pin) => `${pin.id}|${pin.path}`).join("\n");
 
 function later(delay) { clearTimeout(timer); timer = setTimeout(look, delay); }
@@ -49,7 +52,7 @@ function later(delay) { clearTimeout(timer); timer = setTimeout(look, delay); }
 const look = singleFlight(async () => {
   if (!S.cfg) return;
   // Not under someone's hand, and not where the notice could not be seen.
-  if (S.dragging || S.press || S.stackOpen) return later(RETRY);
+  if (S.dragging || S.press || S.stackOpen || (waiting && away())) return later(RETRY);
   const pins = appPins(S.cfg.pinned);
   known = signature();
   if (!pins.length) return;
@@ -68,7 +71,8 @@ const look = singleFlight(async () => {
   }
   const gone = found.filter((item) => item.gone && unchanged(item.id)).map((item) => item.id);
   const leaving = confirmedGone(gone, firstSeen, Date.now(), pins.length);
-  const seen = !S.hiddenState && !document.hidden;
+  const seen = !away();
+  waiting = leaving.length > 0 && !seen;
   const before = S.cfg.pinned;
   const names = leaving.map((id) => findPinnedById(id).name);
   if (leaving.length && seen) next = withoutPins(next, new Set(leaving));

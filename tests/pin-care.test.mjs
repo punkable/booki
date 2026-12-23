@@ -61,6 +61,22 @@ test("an uninstalled app leaves after a second look, and Undo keeps it for good"
   assert.deepEqual(errors, []); await page.close();
 });
 
+test("with the dock tucked away nothing leaves, and Windows is not asked again and again", async () => {
+  const { page, errors } = await open([app("a", "Notes", "C:/n.exe"), app("o", "Orca", "C:/orca.exe"), app("b", "Mail", "C:/m.exe")], [{ id: "o", gone: true }]);
+  await page.evaluate(() => { const later = window.setTimeout; window.setTimeout = (fn, ms, ...rest) => later(fn, ms === 5000 ? 10 : ms, ...rest); Object.defineProperty(document, "hidden", { configurable: true, get: () => !!window.__tucked }); });
+  await look(page);
+  await page.evaluate(() => { window.__late = 200000; window.__tucked = true; });
+  await look(page);
+  const asked = await page.evaluate(() => window.__asked.length);
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.__asked.length), asked);
+  assert.equal((await pins(page)).length, 3);
+  await page.evaluate(() => { window.__tucked = false; });
+  await page.getByText("Orca is no longer installed").waitFor();
+  assert.equal((await pins(page)).length, 2);
+  assert.deepEqual(errors, []); await page.close();
+});
+
 test("a whole dock missing at once, or no answer from Windows, removes nothing", async () => {
   const all = Array.from({ length: 6 }, (_, i) => app(`p${i}`, `App ${i}`, `C:/${i}.exe`));
   const { page, errors } = await open(all, all.map(({ id }) => ({ id, gone: true })));
