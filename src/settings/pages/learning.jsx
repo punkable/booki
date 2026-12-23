@@ -33,7 +33,7 @@ export function LearningPage({ cfg, set }) {
   const forget = () => {
     if (!armed) return setArmed(true);
     setArmed(false);
-    return act(async () => { await dockApi.clearUsage(); launcherMemory.clear(); }, t("premium.historyCleared"));
+    return act(async () => { await dockApi.clearUsage(); await dockApi.notchForget(); launcherMemory.clear(); }, t("premium.historyCleared"));
   };
   const known = found.hours.length + found.pairs.length > 0;
   const hidden = found.dismissed + (cfg.ignoredAppSuggestions || []).length;
@@ -43,6 +43,8 @@ export function LearningPage({ cfg, set }) {
     <SettingsSection icon="lightbulb" title={t("learn.section")}>
       <Toggle label={t("learn.on")} hint={t("learn.onHint")} checked={learns} onChange={(on) => set({ usageRecommendationsEnabled: on })} />
       {learns && <Toggle label={t("learn.next")} hint={t("learn.nextHint")} checked={cfg.suggestNext !== false} onChange={(on) => set({ suggestNext: on })} />}
+      <Toggle label={t("notchPage.learn")} hint={t("notchPage.learnHint")} checked={cfg.notchLive?.learn !== false} onChange={(learn) => set({ notchLive: { ...cfg.notchLive, learn } })} />
+      <Toggle label={t("guide.title")} checked={cfg.homeTips !== false} onChange={(homeTips) => set({ homeTips })} />
     </SettingsSection>
     {learns && <SettingsSection icon="sparkles" title={t("learn.known")}>
       {next && cfg.suggestNext !== false && <div className="learn-now"><AppIcon path={next.path} name={next.name} />

@@ -65,7 +65,9 @@ export function useSettingsStore() {
       // from another panel. Rebase it on the canonical acknowledgement.
       for (const key of keys) {
         if (dirtyKeys.current.has(key) && JSON.stringify(dirtyBase.current.get(key)) === JSON.stringify(patch[key])) {
-          dirtyBase.current.set(key, structuredClone(toSave[key]));
+          // Except the pins, which Rust joins with the dock's own edits: those
+          // are not in this draft, and must not look taken out of it.
+          dirtyBase.current.set(key, structuredClone(key === "pinned" ? patch[key] : toSave[key]));
         }
       }
       const draft = cfgRef.current;

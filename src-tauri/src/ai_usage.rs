@@ -1,6 +1,6 @@
 //! Opt-in AI usage for the AI widget, computed only from the usage logs that
-//! Claude Code and the Codex CLI already write on this PC. Cursor and
-//! OpenCode expose presence through folder metadata only, without quota.
+//! Claude Code, Codex and OpenCode already write on this PC. Cursor exposes
+//! its presence through folder metadata only, without quota.
 //!
 //! Privacy contract: this module never reads, uses, stores or sends any
 //! sign-in, token or credential, and makes no network request. It only opens
@@ -10,7 +10,9 @@
 //! - Claude Code: `<config dir>/projects/**/*.jsonl`. Local logs carry no plan
 //!   limits, so Claude reports tokens in the current 5-hour block and in the
 //!   last 7 days, plus when the block ends.
-//! - Codex CLI: `<codex home>/sessions/**/*.jsonl`. Its `token_count` events
+//! - OpenCode: times and token counts of its database (opencode.rs).
+//! - Codex: `<codex home>/sessions/**/*.jsonl`, or `.jsonl.zst` since it
+//!   compresses them (zst.rs). Its `token_count` events
 //!   carry the plan's own rate-limit percentages, which are shown as is.
 use serde::Deserialize;
 use serde_json::Value;
@@ -103,20 +105,26 @@ fn usage_from_roots(
         if let Some(mut event) = parse_codex_line(line) {
             event.session = path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
+                // The same session, before and after being compressed.
+                .map(|name| name.to_string_lossy().trim_end_matches(".zst").to_string())
                 .unwrap_or_default();
             events.push(event);
         }
     });
     let mut codex_usage = codex_usage(events, now);
     codex_usage.detected = codex.iter().any(|path| path.is_dir());
-    // Cursor/OpenCode discovery uses directory metadata only. Their account
-    // databases and credentials are never opened for a subscription allowance.
+    // Cursor is known by its folder only. OpenCode's database is asked for
+    // times and token counts, never for its keys (opencode.rs).
+    let mut opencode_usage = discovered("opencode", "OpenCode", opencode);
+    for (at, tokens) in crate::opencode::answers(opencode, now - WEEK) {
+        opencode_usage.week_tokens += tokens;
+        opencode_usage.last_activity = opencode_usage.last_activity.max(at);
+    }
     vec![
         claude_usage,
         codex_usage,
         discovered("cursor", "Cursor", cursor),
-        discovered("opencode", "OpenCode", opencode),
+        opencode_usage,
     ]
 }
 
@@ -202,6 +210,11 @@ fn read_logs_from(roots: &[PathBuf], now: i64, mut each: impl FnMut(&Path, &[u8]
         let Ok(file) = std::fs::File::open(&path) else {
             continue;
         };
+        let file: Box<dyn Read> = if crate::zst::is(&path) {
+            Box::new(crate::zst::Text::new(BufReader::new(file)))
+        } else {
+            Box::new(file)
+        };
         let mut reader = BufReader::new(file.take(budget));
         loop {
             line.clear();
@@ -215,6 +228,12 @@ fn read_logs_from(roots: &[PathBuf], now: i64, mut each: impl FnMut(&Path, &[u8]
         }
         line.clear();
     }
+}
+
+/// `x.jsonl`, or `x.jsonl.zst` as Codex keeps them now.
+fn is_log(path: &Path) -> bool {
+    let log = |path: &Path| path.extension().is_some_and(|e| e == "jsonl");
+    log(path) || (crate::zst::is(path) && path.file_stem().is_some_and(|name| log(name.as_ref())))
 }
 
 pub(crate) fn collect_jsonl(dir: &Path, since: i64, depth: usize, out: &mut Vec<(PathBuf, i64)>) {
@@ -231,7 +250,7 @@ pub(crate) fn collect_jsonl(dir: &Path, since: i64, depth: usize, out: &mut Vec<
         let path = entry.path();
         if kind.is_dir() {
             collect_jsonl(&path, since, depth + 1, out);
-        } else if kind.is_file() && path.extension().is_some_and(|e| e == "jsonl") {
+        } else if kind.is_file() && is_log(&path) {
             let modified = entry
                 .metadata()
                 .and_then(|m| m.modified())
@@ -802,6 +821,26 @@ mod tests {
             codex_usage(vec![first.clone(), first, second], t(T0)).week_tokens,
             10
         );
+        // Compressed by Codex meanwhile: read the same, and counted once.
+        let folder = std::env::temp_dir().join(format!("booki-codex-zst-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("sessions/2026")).unwrap();
+        let log = folder.join("sessions/2026/rollout.jsonl");
+        std::fs::write(&log, format!("{line}\n")).unwrap();
+        std::fs::write(
+            log.with_extension("jsonl.zst"),
+            [
+                crate::zst::pack("{}\n"),
+                crate::zst::pack(&format!("{line}\n")),
+            ]
+            .concat(),
+        )
+        .unwrap();
+        let read =
+            || usage_from_roots(&[], std::slice::from_ref(&folder), &[], &[], t(T0))[1].week_tokens;
+        assert_eq!(read(), 5);
+        std::fs::remove_file(log).unwrap();
+        assert_eq!(read(), 5);
+        std::fs::remove_dir_all(&folder).unwrap();
         assert!(parse_rate_limits(
             &serde_json::json!({"primary":{"used_percent":"NaN"}}),
             t(T0)

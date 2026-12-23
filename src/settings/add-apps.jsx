@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { dock, pickAppFile, pickFolder } from "../api.js";
 import { t } from "../i18n.js";
 import { identitiesOf, pathKey, pinnedKeys, shelve } from "../dock/app-candidates.js";
-import { launcherMemory } from "../dock/launcher-memory.js";
 import { mkPin } from "../pins.js";
 import { AppIcon } from "./app-icon.jsx";
 import { useAppShelf } from "./app-shelf.js";
@@ -100,11 +99,6 @@ export function AddAppsDialog({ cfg, set, into, setInto, onAdd, onClose }) {
           {section(t("add.all"), found.installed)}
           {!loading && !failed && nothing && <p className="empty" role="status">{t("add.none")}</p>}
           {found.utilities.length > 0 && <details className="add-apps-more" open={!!query.trim() || undefined}><summary>{t("design.systemApps")}<span className="count">{found.utilities.length}</span></summary>{cards(found.utilities)}</details>}
-          {!query && <details className="add-apps-more"><summary>{t("premium.suggestionSettings")}</summary>
-            <label><input type="checkbox" checked={cfg.usageRecommendationsEnabled !== false} onChange={async (event) => { await set({ usageRecommendationsEnabled: event.target.checked }, { flush: true }); load(); }} />{t("premium.localRecommendations")}</label>
-            <p><button type="button" className="button" onClick={() => set({ ignoredAppSuggestions: [] })}>{t("premium.restoreSuggestions")}</button>
-              <button type="button" className="button" onClick={async () => { try { await dock.clearUsage(); launcherMemory.clear(); await load(); } catch { fail(); } }}>{t("premium.clearHistory")}</button></p>
-          </details>}
         </>}
       </div>
       <footer className="modal-foot">

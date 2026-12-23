@@ -68,6 +68,8 @@ mod shell;
 #[cfg(windows)]
 mod shell_menu;
 #[cfg(windows)]
+pub(crate) mod sqlite;
+#[cfg(windows)]
 mod startup;
 #[cfg(windows)]
 pub mod system_events;

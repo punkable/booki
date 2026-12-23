@@ -43,6 +43,7 @@ log = "0.4"
 sysinfo = "0.39"
 # Tiny HTTP client to fetch a website's favicon when pinning it as a widget.
 ureq = "3"
+ruzstd = "=0.8.2" # Codex logs; later ones need a newer Rust than ours
 # Verify and unpack optional plugins (plugins.rs).
 sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate"] }

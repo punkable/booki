@@ -11,6 +11,8 @@ pub(super) struct Watch {
     pub(super) machine: Machine,
     pub(super) reported: State,
     pub(super) since: i64,
+    /// What the tool itself says it is doing, when its records tell.
+    pub(super) exact: Option<State>,
 }
 
 impl Watch {
@@ -24,6 +26,7 @@ impl Watch {
             machine: Machine::new(provider),
             reported: State::Idle,
             since: 0,
+            exact: None,
         }
     }
 
@@ -180,9 +183,13 @@ impl Watch {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map_or(now, |d| d.as_millis() as i64);
         let len = meta.len();
-        let start = len.saturating_sub(SEED_BYTES);
-        let mut bytes = read_range(&path, start, len - start);
-        if start > 0 {
+        let (mut bytes, cut) = if crate::zst::is(&path) {
+            (crate::zst::tail(&path, SEED_BYTES as usize), true)
+        } else {
+            let start = len.saturating_sub(SEED_BYTES);
+            (read_range(&path, start, len - start), start > 0)
+        };
+        if cut && bytes.len() as u64 >= SEED_BYTES {
             // Drop the partial first line.
             match bytes.iter().position(|b| *b == b'\n') {
                 Some(i) => {
@@ -222,6 +229,15 @@ impl Watch {
         }
         let take = (len - self.offset).min(MAX_READ);
         let bytes = read_range(&path, self.offset, take);
+        if crate::zst::is(&path) {
+            // Only whole frames; the one being written is read when it ends.
+            let (text, end) = crate::zst::frames(&bytes);
+            self.offset += end as u64;
+            if end > 0 {
+                self.consume(text, now);
+            }
+            return;
+        }
         self.offset += bytes.len() as u64;
         self.consume(bytes, now);
     }
@@ -247,6 +263,19 @@ impl Watch {
         } else if now - self.machine.last_write >= RUN_QUIET_MS {
             self.machine.rest();
         }
+        // Asked again while something moves; at rest a glance at the file is
+        // enough.
+        if self.provider == Provider::OpenCode && (changed || self.reported != State::Idle) {
+            self.exact =
+                crate::opencode::turn(&crate::ai_usage::opencode_data_dirs(), now).map(|turn| {
+                    match turn {
+                        crate::opencode::Turn::Idle => State::Idle,
+                        crate::opencode::Turn::Working => State::Working,
+                        crate::opencode::Turn::Done => State::Done,
+                        crate::opencode::Turn::Failed => State::Error,
+                    }
+                });
+        }
     }
 
     pub(super) fn consume(&mut self, bytes: Vec<u8>, at: i64) {
@@ -267,7 +296,7 @@ impl Watch {
 
     /// The new state when it changed, to be announced.
     pub(super) fn change(&mut self, now: i64) -> Option<Activity> {
-        let mut state = self.machine.state(now);
+        let mut state = self.exact.unwrap_or_else(|| self.machine.state(now));
         // The agent's own hooks, when installed, say exactly what it is doing,
         // except that a turn was interrupted: only its log tells.
         let hooked = crate::agent_bridge::hook_state(self.provider.id(), now)

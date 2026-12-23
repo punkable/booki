@@ -29,7 +29,8 @@
 //! - Quiet end: HEURISTIC fallback for transcripts whose last reply carries
 //!   no stop reason — no pending tool and `QUIET_DONE_MS` of silence after a
 //!   reply counts as done.
-//! - Cursor, OpenCode, Gemini CLI, Windsurf, Goose, Cline, Continue, Hermes
+//! - OpenCode: exact, from the times its database keeps (`opencode`).
+//! - Cursor, Gemini CLI, Windsurf, Goose, Cline, Continue, Hermes
 //!   and the Claude app: size only. The file is never opened. Several writes
 //!   in a row mean working, a short quiet means idle; nothing else can be
 //!   known from a size, so nothing else is claimed. Auth, account and

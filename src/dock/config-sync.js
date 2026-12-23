@@ -61,6 +61,7 @@ export async function reloadConfig({ afterSaves = true } = {}) {
   if (afterSaves && queued !== persistQueue) return reloadConfig({ afterSaves });
   const prev = S.cfg;
   S.cfg = { ...next, pinned: normalizeGroups(next.pinned || []) };
+  pinsStarted();
   // If the language changed, make sure its dictionary is loaded before re-render.
   if (!prev || prev.language !== S.cfg.language) await ensureLang(S.cfg.language);
   if (request !== configReloadGeneration) return;
@@ -201,6 +202,10 @@ export function applyAll() {
 }
 
 let persistQueue = Promise.resolve();
+/** The pins this dock's edits started from. Rust joins them with what Settings
+ *  changed meanwhile (pins_merge.rs), so it has to know what was new here. */
+let pinsBase = null;
+export const pinsStarted = () => { pinsBase = structuredClone(S.cfg.pinned); };
 export function persist(patch = {}, { showError = true } = {}) {
   const pending = persistQueue.then(() => performPersist(patch, showError));
   persistQueue = pending.catch(() => {});
@@ -211,7 +216,12 @@ async function performPersist(patch, showError) {
   S.cfg.pinned = normalizeGroups(S.cfg.pinned);
   const changes = { pinned: S.cfg.pinned, seenVersion: S.cfg.seenVersion || "", onboarded: !!S.cfg.onboarded, settingsIntroSeen: !!S.cfg.settingsIntroSeen, ...patch };
   try {
-    await configApi.patch(changes);
+    const sent = structuredClone(changes.pinned);
+    const saved = await configApi.patch(changes, pinsBase ? { base: { pinned: pinsBase } } : {});
+    pinsBase = sent;
+    // Settings had changed the pins too. If the bar moved on since, its next
+    // save brings the same answer.
+    if (saved?.pinned && pinsKey(normalizeGroups(saved.pinned)) !== pinsKey(sent) && pinsKey(S.cfg.pinned) === pinsKey(sent)) await reloadConfig({ afterSaves: false });
     maybeSyncCtxMenu();
     deps.pinsMayHaveChanged?.();
     // A started or paused focus timer is saved without a re-render.

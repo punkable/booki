@@ -253,7 +253,7 @@ test('every search result lands on its own setting', async () => {
 
 test('the arrows move the focus along with the dock\'s position', async () => {
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg: makeConfig({ language: 'en', edge: 'bottom', notchPosition: 'center' }) });
-  await page.getByRole('navigation').getByRole('button').nth(1).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Dock', exact: true }).click();
   await page.locator('[data-spot="bottom-center"]').focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(() => document.activeElement?.dataset.spot === 'bottom-end' && document.activeElement.getAttribute('aria-checked') === 'true');

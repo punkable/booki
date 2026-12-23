@@ -8,8 +8,8 @@ pub enum Provider {
     /// Cursor's agent. Booki only watches whether a transcript file grows.
     /// The file is never opened, so chats and keys stay unread.
     Cursor,
-    /// OpenCode. Same size-only contract as Cursor: the database growing
-    /// means a turn is in progress. Auth files are never opened.
+    /// OpenCode. Its database says when a turn began and ended (opencode.rs);
+    /// older versions are watched by size, like Cursor.
     OpenCode,
     /// Gemini CLI. Size of a session file under `~/.gemini/tmp`.
     Gemini,

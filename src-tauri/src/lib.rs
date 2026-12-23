@@ -52,8 +52,10 @@ mod note_commands;
 mod note_journal;
 mod notifications;
 mod on_screen;
+mod opencode;
 mod partners;
 mod pin_care;
+mod pins_merge;
 mod plugin_tools;
 mod plugins;
 mod profile_store;
@@ -84,6 +86,7 @@ mod watch;
 mod weather;
 mod win;
 mod windows_commands;
+mod zst;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};

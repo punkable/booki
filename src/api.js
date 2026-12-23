@@ -504,7 +504,8 @@ export const config = {
   get: () => invoke("get_config").then(rememberConfig),
   save: (config) => invoke("save_config", { config }).then(rememberConfig),
   patch: (patch, options = {}) => {
-    const base = options.base || (configSnapshot && Object.fromEntries(Object.keys(patch).map((key) => [key, configSnapshot[key]])));
+    const known = configSnapshot && Object.fromEntries(Object.keys(patch).map((key) => [key, configSnapshot[key]]));
+    const base = known || options.base ? { ...known, ...options.base } : undefined;
     return invoke("save_config", { patch, base, expectedRevision: options.expectedRevision ?? configSnapshot?.revision }).then(rememberConfig);
   },
   reset: () => invoke("reset_config").then(rememberConfig),

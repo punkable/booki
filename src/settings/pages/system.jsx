@@ -116,7 +116,7 @@ export function SystemPage({ cfg, set, store }) {
           options={LANG_OPTIONS.map((o) => ({ value: o.value, label: o.key ? t(o.key) : o.label }))} />
       </Row>
       <Autostart cfg={cfg} set={set} />
-      <Toggle label={t("guide.title")} checked={cfg.homeTips !== false} onChange={(homeTips) => set({ homeTips })} />
+      <Toggle label={t("gen.ctxMenu")} hint={t("gen.ctxMenuHint")} checked={cfg.contextMenu !== false} onChange={(v) => set({ contextMenu: v })} />
     </SettingsSection>
 
     <Shortcuts cfg={cfg} set={set} />
@@ -131,7 +131,6 @@ export function SystemPage({ cfg, set, store }) {
 
     <SettingsSection icon="shield" title={t("system.privacy")} hint={t("faq.fact.net")}>
       <Toggle label={t("gen.captureVisible")} hint={t("gen.captureVisibleHint")} checked={!!cfg.captureVisible} onChange={(v) => set({ captureVisible: v })} />
-      <Toggle label={t("gen.ctxMenu")} hint={t("gen.ctxMenuHint")} checked={cfg.contextMenu !== false} onChange={(v) => set({ contextMenu: v })} />
       <Row label={t("faq.link.data")} hint={<code>{devEdition ? "%APPDATA%\u005cBooki Dev" : "%APPDATA%\u005cBooki"}</code>}><button type="button" className="button" onClick={() => dockApi.openDataDir().catch(() => {})}>{t("system.open")}</button></Row>
       <Diagnostics />
     </SettingsSection>

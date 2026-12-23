@@ -5,7 +5,7 @@ import { config as configApi, dock as dockApi, isTauri, logMessage, onActivatePi
 import { openAddPanel } from "./dock/add-flyout.js";
 import { onDesktopSignal, onFullscreenSignal, onOcclusionSignal, pinOpen, setHidden, setupAutoHide } from "./dock/autohide.js";
 import { hideTip } from "./dock/bar-tooltip.js";
-import { applyAll, maybeSyncCtxMenu, persist, reloadConfig, wireConfigSync } from "./dock/config-sync.js";
+import { applyAll, maybeSyncCtxMenu, persist, reloadConfig, wireConfigSync, pinsStarted } from "./dock/config-sync.js";
 import { dockEl } from "./dock/dom.js";
 import { cancelDrag, onPointerDown } from "./dock/edit-reorder.js";
 import { setupFileDrop } from "./dock/file-drop.js";
@@ -62,6 +62,7 @@ async function boot() {
   try {
     S.cfg = await configApi.get();
     S.cfg.pinned = normalizeGroups(S.cfg.pinned || []);
+    pinsStarted();
     await ensureLang(S.cfg.language); // load pt/fr/de before the first paint
     applyAll();
     await render(); // render() starts widget polls when visible

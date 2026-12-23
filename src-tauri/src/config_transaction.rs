@@ -9,13 +9,22 @@ pub fn merge(
     let fields = patch.as_object().ok_or("invalid config patch")?;
     let object = current.as_object().ok_or("invalid config")?;
     let mut conflicts = Vec::new();
+    let mut both = Vec::new();
     for (key, desired) in fields {
         if key == "revision" || !object.contains_key(key) {
             return Err(format!("unknown or protected config field: {key}"));
         }
         if let Some(base) = base {
             if base.get(key) != object.get(key) && object.get(key) != Some(desired) {
-                conflicts.push(key.clone());
+                // The dock is a list: two edits of it can nearly always be one.
+                let pins = (key == "pinned")
+                    .then(|| Some((base.get(key)?, object.get(key)?)))
+                    .flatten()
+                    .and_then(|(was, now)| crate::pins_merge::three_way(was, now, desired));
+                match pins {
+                    Some(pins) => both.push((key.clone(), pins)),
+                    None => conflicts.push(key.clone()),
+                }
             }
         } else if expected.is_some_and(|value| value != current["revision"].as_u64().unwrap_or(0)) {
             conflicts.push(key.clone());
@@ -30,6 +39,9 @@ pub fn merge(
     let mut next = current;
     for (key, desired) in fields {
         next[key] = desired.clone();
+    }
+    for (key, merged) in both {
+        next[key] = merged;
     }
     Ok(next)
 }

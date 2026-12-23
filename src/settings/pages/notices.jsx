@@ -6,7 +6,7 @@ import { t } from "../../i18n.js";
 import { activityState } from "../../live-state.js";
 import { ActivityList } from "../activity-list.jsx";
 import { AppNotices } from "../app-notices.jsx";
-import { PageHeader, SettingsSection, ToggleTiles } from "../ui.jsx";
+import { PageHeader, SettingsSection, Toggle, ToggleTiles } from "../ui.jsx";
 import { useReading } from "../use-reading.js";
 
 const KINDS = [["downloads", "download", true], ["devices", "headphones", true], ["ai", "agent-working", true], ["updates", "refresh", false]];
@@ -18,6 +18,7 @@ export function NoticesPage({ cfg, set }) {
     <PageHeader title={t("notices.title")} glyph="bell">{t("notices.hint")}</PageHeader>
     <SettingsSection icon="bell" title={t("notices.own")} hint={t("notices.critical")}>
       <ToggleTiles items={KINDS.map(([key, glyph, usual]) => ({ key, glyph, label: t(`notices.${key}`), checked: kinds[key] ?? usual, onChange: (on) => set({ notices: { ...kinds, [key]: on } }) }))} />
+      <Toggle label={t("presence.criticalPower")} checked={cfg.notchLive?.criticalPower !== false} onChange={(criticalPower) => set({ notchLive: { ...cfg.notchLive, criticalPower } })} />
     </SettingsSection>
     <SettingsSection icon="clock" title={t("activity.title")} desc={t("activity.desc")}>
       {entries.length ? <ActivityList cfg={cfg} set={set} entries={entries} /> : <p className="activity-empty">{t("activity.empty")}</p>}
