@@ -819,6 +819,7 @@ export default {
   "notes.restoreDraft": "Recuperar borrador",
   "notes.untitled": "Nota vacía",
   "notes.where": "{n} nota(s) guardadas solo en este PC. Escríbelas desde el widget en el dock: + crea otra nota y la papelera borra la abierta.",
+  "notice.added": "{name} está en Booki",
   "notice.grouped": "Agrupadas en {name}",
   "notice.removed": "Se quitó {name}",
   "notice.ungrouped": "Grupo {name} deshecho",

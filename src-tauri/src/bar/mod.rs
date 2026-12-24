@@ -206,6 +206,12 @@ pub(crate) fn forget_picks() {
     finds::forget();
 }
 
+/// "Add to Booki" of Explorer's menu.
+#[cfg(windows)]
+pub(crate) fn pin_from_menu(app: &tauri::AppHandle, path: String, group: Option<String>) {
+    drops::pin_paths(app, vec![path], drops::Goes::Added(group));
+}
+
 /// Something the person should know. False when the page has to say it.
 pub(crate) fn say(note: Note) -> bool {
     #[cfg(windows)]

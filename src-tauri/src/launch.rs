@@ -225,6 +225,18 @@ pub(crate) fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
     if path.is_empty() {
         return false;
     }
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        std::thread::spawn(move || crate::bar::pin_from_menu(&app, path, group));
+        true
+    }
+    #[cfg(not(windows))]
+    pin_plain(app, path, group)
+}
+
+#[cfg(not(windows))]
+fn pin_plain(app: &AppHandle, path: String, group: Option<String>) -> bool {
     let p = std::path::Path::new(&path);
     let name = p
         .file_stem()

@@ -4,12 +4,12 @@ use super::desk::{fail, keep, text};
 use super::hands::Held;
 use super::notes::{Button, Note};
 use super::pins;
-use super::screen::Stage;
+use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Kind};
 use super::tiles::name_of;
 use super::words::words;
 use crate::config::PinnedApp;
-use crate::native_text;
+use crate::{native_text, win};
 use serde_json::json;
 use std::time::Instant;
 use tauri::async_runtime::{block_on, spawn};
@@ -38,12 +38,6 @@ impl Stage {
             }
             let pin = pins::find(&self.cfg.pinned, &shown.tile.id);
             let kind = pin.map_or("", |pin| pin.kind.as_str());
-            let beside = pin.is_some_and(|pin| {
-                kind == "app" && !self.is_blip(pin) && pins::goes_beside(self.load, pin)
-            });
-            if beside {
-                break;
-            }
             let collects = pin.is_some_and(|pin| pin.widget.as_deref() == Some("collector"));
             // A group takes most of its tile, and all of it across.
             let (margin, side) = match kind {
@@ -77,6 +71,11 @@ impl Stage {
         self.desk.blip && pin.kind == "app" && named
     }
 
+    /// Let go on this app, they make a group with it.
+    fn joins_with(&self, pin: &PinnedApp) -> bool {
+        pin.kind == "app" && !self.is_blip(pin) && pins::goes_together(self.load, pin)
+    }
+
     /// While they are over it: what letting go would do.
     pub(super) fn show_drop(&mut self) {
         let spot = self.drop_spot();
@@ -95,6 +94,9 @@ impl Stage {
         let says = match pin.as_ref().map(|pin| pin.kind.as_str()) {
             Some("app") if pin.as_ref().is_some_and(|pin| self.is_blip(pin)) => {
                 words.get("blip.send").into()
+            }
+            Some("app") if pin.as_ref().is_some_and(|pin| self.joins_with(pin)) => {
+                words.get("drag.makeGroup").into()
             }
             Some("app") => with("drop.openWith"),
             Some("folder") => with("drop.moveTo"),
@@ -140,6 +142,10 @@ impl Stage {
         let cancel = Button::new("", words.get("trash.cancel"), Act::Close);
         match pin {
             Some(pin) if self.is_blip(&pin) => self.run(Act::Blip(paths, None), Held::default()),
+            Some(pin) if self.joins_with(&pin) => {
+                let app = self.app.clone();
+                std::thread::spawn(move || pin_paths(&app, paths, Goes::With(pin.id)));
+            }
             Some(pin) if pin.kind == "app" => {
                 self.change(|all| {
                     if let Some(pin) = pins::find_mut(all, &pin.id) {
@@ -180,7 +186,7 @@ impl Stage {
             }
             Some(pin) if pin.kind == "group" => {
                 let app = self.app.clone();
-                std::thread::spawn(move || pin_paths(&app, paths, Some(pin.id), None));
+                std::thread::spawn(move || pin_paths(&app, paths, Goes::Into(pin.id)));
             }
             _ => {
                 let before = match spot {
@@ -188,7 +194,7 @@ impl Stage {
                     Spot::On(_) => None,
                 };
                 let app = self.app.clone();
-                std::thread::spawn(move || pin_paths(&app, paths, None, before));
+                std::thread::spawn(move || pin_paths(&app, paths, Goes::Before(before)));
             }
         }
     }
@@ -245,14 +251,20 @@ fn is_bin(path: &str) -> bool {
     .any(|sign| path.contains(sign))
 }
 
-/// Pin them, in a group or before a tile. One that is pinned already is moved
-/// there, however it is opened: a shortcut and its program are the same app.
-fn pin_paths(
-    app: &tauri::AppHandle,
-    paths: Vec<String>,
-    group: Option<String>,
-    before: Option<String>,
-) {
+/// Where they are pinned.
+pub(crate) enum Goes {
+    /// Before this one, or after them all.
+    Before(Option<String>),
+    Into(String),
+    /// In a new group with it.
+    With(String),
+    /// At the end; one that is there already stays where it is.
+    Added(Option<String>),
+}
+
+/// Pin them. One that is pinned already is moved there, however it is opened:
+/// a shortcut and its program are the same app.
+pub(crate) fn pin_paths(app: &tauri::AppHandle, paths: Vec<String>, goes: Goes) {
     fn all_paths(pins: &[PinnedApp], into: &mut Vec<String>) {
         for pin in pins {
             into.push(pin.path.clone());
@@ -263,29 +275,76 @@ fn pin_paths(
     all_paths(&crate::config::snapshot().pinned, &mut known);
     known.retain(|path| !path.is_empty());
     let same = block_on(crate::launch::app_identities(known));
-    let new: Vec<(String, bool)> = paths
+    let new: Vec<(String, String, bool)> = paths
         .into_iter()
         .map(|path| {
-            let folder = std::path::Path::new(&path).is_dir();
-            (path, folder)
+            // An app of the Start menu has its name apart from its path.
+            let named = crate::programs::package_id(&path).and_then(|_| win::shell_name(&path));
+            let name = named.unwrap_or_else(|| pins::name_of_file(&path));
+            let folder = is_folder(&path);
+            (path, name, folder)
         })
         .collect();
-    let bin = text("trash.name");
-    keep(app, |all| {
-        for (path, folder) in new {
+    let (bin, unnamed) = (text("trash.name"), text("group.new"));
+    let mut before = Vec::new();
+    let mut said = None;
+    let kept = keep(app, |all| {
+        before.clone_from(all);
+        let mut with = match &goes {
+            Goes::With(other) => Some(other.clone()),
+            _ => None,
+        };
+        let row = match &goes {
+            Goes::Before(before) => before.as_deref(),
+            _ => None,
+        };
+        for (path, name, folder) in new {
             if is_bin(&path) {
                 if !all.iter().any(|pin| pin.kind == "trash") {
                     let id = pins::add(all, None, bin, "", "trash");
-                    pins::place(all, &id, None, before.as_deref());
+                    pins::place(all, &id, None, row);
                 }
                 continue;
             }
             let there = pins::same(all, &path, &same);
+            let known = there.is_some();
             let id = there.unwrap_or_else(|| {
                 let kind = if folder { "folder" } else { "app" };
-                pins::add(all, None, &pins::name_of_file(&path), &path, kind)
+                pins::add(all, None, &name, &path, kind)
             });
-            pins::place(all, &id, group.as_deref(), before.as_deref());
+            match &goes {
+                Goes::Before(before) => {
+                    pins::place(all, &id, None, before.as_deref());
+                }
+                Goes::Into(group) => {
+                    pins::place(all, &id, Some(group), None);
+                }
+                Goes::With(_) => {
+                    let Some(other) = with.clone().filter(|other| *other != id) else {
+                        continue;
+                    };
+                    if pins::group_of(all, &id).is_some() {
+                        pins::take_out(all, &id);
+                    }
+                    if pins::merge(all, &id, &other, unnamed) {
+                        let group = pins::group_of(all, &id);
+                        with = group.map(|group| group.id.clone());
+                        let name = group.map(|group| group.name.clone()).unwrap_or_default();
+                        said = Some(("notice.grouped", name));
+                    }
+                }
+                Goes::Added(group) => {
+                    if !known || group.is_some() {
+                        pins::place(all, &id, group.as_deref(), None);
+                    }
+                    let name = pins::find(all, &id).map(|pin| pin.name.clone());
+                    said = Some(("notice.added", name.unwrap_or_default()));
+                }
+            }
         }
     });
+    if let (true, Some((key, name))) = (kept, said) {
+        let words = words(native_text::current());
+        tell(Tell::Changed(words.with(key, "name", &name), before));
+    }
 }

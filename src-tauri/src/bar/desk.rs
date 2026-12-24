@@ -758,7 +758,7 @@ impl Stage {
     }
 
     /// Say what changed, and offer how it was.
-    fn offer_back(&mut self, glyph: &'static str, said: String, before: Vec<PinnedApp>) {
+    pub(super) fn offer_back(&mut self, glyph: &'static str, said: String, before: Vec<PinnedApp>) {
         let undo = Button::new("undo", text("act.undo"), Act::Undo);
         self.say(Note::done(glyph, said).with(undo));
         self.desk.undo = Some(Undo::Pins {

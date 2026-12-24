@@ -80,6 +80,8 @@ pub(crate) enum Tell {
     Failed(String, String),
     /// Say something beside the bar.
     Note(Box<Note>),
+    /// What was done to the pins from elsewhere, and how they were.
+    Changed(String, Vec<crate::config::PinnedApp>),
     Known(Known),
     /// Captures of the screen see Booki, or not.
     Capture(bool),
@@ -552,6 +554,11 @@ impl Stage {
                     self.follow_readings();
                 }
                 Tell::Note(note) => self.say(*note),
+                Tell::Changed(said, before) => {
+                    // Undo is for the pins as they are now.
+                    self.refresh();
+                    self.offer_back("pin", said, before);
+                }
                 Tell::Known(known) => self.known(known),
                 Tell::Quit => return false,
             }

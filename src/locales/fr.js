@@ -819,6 +819,7 @@ export default {
   "notes.restoreDraft": "Restaurer le brouillon",
   "notes.untitled": "Note vide",
   "notes.where": "{n} note(s), enregistrées sur ce PC uniquement. Écrivez-les depuis le widget du dock : + ajoute une note et la corbeille supprime celle ouverte.",
+  "notice.added": "{name} est dans Booki",
   "notice.grouped": "Regroupés dans {name}",
   "notice.removed": "{name} retiré",
   "notice.ungrouped": "Groupe {name} dissocié",

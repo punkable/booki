@@ -166,6 +166,7 @@ pub(crate) fn load_of(paths: &[String], is_folder: impl Fn(&str) -> bool) -> Loa
         let path = path.to_lowercase();
         PROGRAMS.iter().any(|end| path.ends_with(end))
     };
+    let program = |path: &String| program(path) || crate::programs::package_id(path).is_some();
     if paths.is_empty() {
         Load::Files
     } else if paths.iter().all(|path| is_folder(path)) {
@@ -177,10 +178,10 @@ pub(crate) fn load_of(paths: &[String], is_folder: impl Fn(&str) -> bool) -> Loa
     }
 }
 
-/// Whether what is let go right on this app is pinned beside it instead of
+/// Whether what is let go right on this app makes a group with it instead of
 /// being opened with it: nobody opens a program with another one, and few
 /// apps open a folder.
-pub(crate) fn goes_beside(load: Load, app: &PinnedApp) -> bool {
+pub(crate) fn goes_together(load: Load, app: &PinnedApp) -> bool {
     const EDITORS: [&str; 11] = [
         "visual studio",
         "code",
@@ -404,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn programs_and_folders_are_pinned_beside_an_app_not_opened_with_it() {
+    fn programs_and_folders_make_a_group_with_an_app_and_are_not_opened_with_it() {
         let of = |paths: &[&str]| {
             let paths: Vec<_> = paths.iter().map(|path| path.to_string()).collect();
             load_of(&paths, |path| path.ends_with("folder"))
@@ -413,17 +414,18 @@ mod tests {
         assert_eq!(of(&["C:/a folder"]), Load::Folders);
         assert_eq!(of(&["C:/a folder", "C:/b.exe"]), Load::Programs);
         assert_eq!(of(&["C:/a.txt", "C:/b.exe"]), Load::Files);
+        assert_eq!(of(&["shell:AppsFolder\\Some.App!App"]), Load::Programs);
         assert_eq!(of(&[]), Load::Files);
         let app = |name: &str| PinnedApp {
             name: name.into(),
             kind: "app".into(),
             ..Default::default()
         };
-        assert!(goes_beside(Load::Programs, &app("Visual Studio Code")));
-        assert!(!goes_beside(Load::Folders, &app("Visual Studio Code")));
-        assert!(goes_beside(Load::Folders, &app("Chrome")));
-        assert!(goes_beside(Load::Folders, &app("Codec Player")));
-        assert!(!goes_beside(Load::Files, &app("Chrome")));
+        assert!(goes_together(Load::Programs, &app("Visual Studio Code")));
+        assert!(!goes_together(Load::Folders, &app("Visual Studio Code")));
+        assert!(goes_together(Load::Folders, &app("Chrome")));
+        assert!(goes_together(Load::Folders, &app("Codec Player")));
+        assert!(!goes_together(Load::Files, &app("Chrome")));
     }
 
     #[test]

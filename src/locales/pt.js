@@ -819,6 +819,7 @@ export default {
   "notes.restoreDraft": "Recuperar rascunho",
   "notes.untitled": "Nota vazia",
   "notes.where": "{n} nota(s) guardadas só neste PC. Escreva-as no widget do dock: + cria outra nota e o lixo apaga a aberta.",
+  "notice.added": "{name} está no Booki",
   "notice.grouped": "Agrupados em {name}",
   "notice.removed": "Removido: {name}",
   "notice.ungrouped": "Grupo {name} desfeito",

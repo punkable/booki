@@ -202,18 +202,39 @@ function Get-OnDesktop([string]$Name) {
 }
 Use-Booki 'hands' @{} {
   (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 2
-  foreach ($name in 'A program of mine', 'A folder of mine', 'A text of mine') {
-    $label = $name -replace ' ', '-'; $from = Get-OnDesktop $name
-    if (-not $from) { Trouble "hands: $name is not on the desktop"; Save-Picture "hands-none-$label"; continue }
-    $tile = Get-Tile 'Character'; $count = @(Read-Ids).Count
-    Point-At $from.X $from.Y; Start-Sleep -Milliseconds 200; Do-Mouse 2; Start-Sleep -Milliseconds 200
-    Point-At ($from.X + 30) ($from.Y + 10) 8; Point-At $tile.X $tile.Y 25; Point-At ($tile.X + 2) $tile.Y; Start-Sleep -Milliseconds 700
-    Save-Picture "hands-in-$label"; Do-Mouse 4; Start-Sleep -Seconds 2
-    $now = @((Read-Config).pinned | ForEach-Object { if ($_.name) { $_.name } else { $_.kind } }); Say "hands, after ${name}: $($now -join ', ')"
-    $came = @(Read-Ids).Count - $count
-    if ($name -like '*text*') { if ($came) { Trouble 'hands: a text let go on an app was pinned' } } elseif ($came -ne 1) { Trouble "hands: $name was not pinned" }
-    Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force; Point-At 640 300; Start-Sleep -Milliseconds 400
+  # Take a thing to a point of a tile: 0 is its middle, -0.5 its near end.
+  function Bring([string]$Label, $From, [string]$To, [double]$Part = 0) {
+    $tile = Get-Tile $To; $x = [int]($tile.X + $Part * $tile.At.Width)
+    Point-At $From.X $From.Y; Start-Sleep -Milliseconds 200; Do-Mouse 2; Start-Sleep -Milliseconds 200
+    Point-At ($From.X + 30) ($From.Y + 10) 8; Point-At $x $tile.Y 25; Point-At ($x + 1) $tile.Y; Start-Sleep -Milliseconds 700
+    Save-Picture "hands-$Label"; Do-Mouse 4; Start-Sleep -Seconds 2; Save-Picture "hands-$Label-after"
+    $all = (Read-Config).pinned; $row = $all | ForEach-Object { $name = if ($_.name) { $_.name } else { $_.kind }; if ($_.children) { "$name($(($_.children | ForEach-Object name) -join '+'))" } else { $name } }
+    Say "hands, ${Label}: $($row -join ', ')"; "$($row -join ', ')"
   }
+  function Expect([string]$What, [string]$Row, [string]$Like) { if ($Row -notlike $Like) { Trouble "hands: $What" } }
+  $program = Get-OnDesktop 'A program of mine'; $folder = Get-OnDesktop 'A folder of mine'; $text = Get-OnDesktop 'A text of mine'
+  if (-not $program -or -not $folder -or -not $text) { Trouble 'hands: not on the desktop'; Save-Picture 'hands-none'; return }
+  Expect 'a program on an app did not make a group' (Bring 'program-on-app' $program 'Character')[-1] '*(Character Map+A program of mine)*'
+  Click-Named 'Undo'; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Character')) { Trouble 'hands: the group was not undone' }
+  Expect 'a folder between two was not put there' (Bring 'folder-between' $folder 'Gone' -0.47)[-1] '*Character Map, A folder of mine, Gone*'
+  Expect 'a program did not go into the group' (Bring 'program-in-group' $program 'Tools')[-1] '*Tools(*A program of mine)*'
+  Expect 'a text on an app was pinned' (Bring 'text-on-app' $text 'Character')[-1] '*Explorer, Character Map, A folder*'
+  Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
+  # From the list of apps of Windows, and from the Start menu.
+  Start-Process explorer 'shell:AppsFolder'; Start-Sleep -Seconds 4
+  $app = $null
+  foreach ($window in Get-Windows 'CabinetWClass') { foreach ($name in 'Paint', 'Calculator', 'Notepad', 'Terminal', 'Settings', 'Character Map') { if (-not $app) { $one = $window.FindFirst('Descendants', [System.Windows.Automation.PropertyCondition]::new($Auto::NameProperty, $name)); if ($one -and -not $one.Current.IsOffscreen) { $at = $one.Current.BoundingRectangle; $app = [pscustomobject]@{ X = [int]($at.X + 20); Y = [int]($at.Y + $at.Height / 2); Name = $name } } } } }
+  if ($app) { Expect "$($app.Name), of the list of apps, was not pinned" (Bring 'from-apps' $app 'Gone' -0.47)[-1] "*$($app.Name), Gone*" } else { Trouble 'hands: no app in the list of apps'; Save-Picture 'hands-no-apps' }
+  (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
+  Send-Keys '^{ESC}'; Start-Sleep -Seconds 2; Save-Picture 'hands-start'
+  $app = $Auto::RootElement.FindAll('Children', $everything) | Where-Object { $_.Current.Name -eq 'Start' } | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -like '*Edge*' -or $_.Current.Name -like '*Settings*' -or $_.Current.Name -like '*Explorer*' } | Where-Object { $_.Current.BoundingRectangle.Width -gt 20 } | Select-Object -First 1
+  if ($app) { $at = $app.Current.BoundingRectangle; $null = Bring 'from-start' ([pscustomobject]@{ X = [int]($at.X + $at.Width / 2); Y = [int]($at.Y + $at.Height / 3) }) 'Gone' -0.47 } else { Say 'hands: nothing was found in the Start menu' }
+  Send-Keys '{ESC}'; Start-Sleep -Milliseconds 600
+  # "Add to Booki" of Explorer's menu, twice.
+  $count = @(Read-Ids).Count; $mine = Join-Path $desktop 'A text of mine.txt'
+  foreach ($n in 1, 2) { Start-Process -FilePath $Program -ArgumentList '--pin', "`"$mine`""; Start-Sleep -Seconds 3; if ($n -eq 1) { Save-Picture 'hands-menu' } }
+  if (@(Read-Ids).Count -ne $count + 1) { Trouble "hands: added from the menu twice, there are $(@(Read-Ids).Count - $count) more" }
+  Point-At 640 300; Start-Sleep -Milliseconds 400
   $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y; Do-Mouse 2; Point-At ($tile.X + 260) ($tile.Y - 380) 20; Start-Sleep -Milliseconds 400; Save-Picture 'hands-out'
   Do-Mouse 4; Start-Sleep -Milliseconds 900; Save-Picture 'hands-out-after'
   if (Get-Tile 'Character') { Trouble 'hands: let go far away, it is still there' }

@@ -12,7 +12,7 @@ use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::{
     IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_HDROP,
-    CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_NONE,
+    CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
@@ -113,6 +113,24 @@ impl Target {
             y: point.y,
         }
     }
+    /// What to answer, of what the other side offers: the Start menu lets its
+    /// apps be linked and nothing else.
+    fn taken(offered: DROPEFFECT) -> DROPEFFECT {
+        [DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE]
+            .into_iter()
+            .find(|one| offered.0 & one.0 != 0)
+            .unwrap_or(DROPEFFECT_COPY)
+    }
+
+    fn things(data: &IDataObject) -> Vec<String> {
+        let files = Self::files(data);
+        if files.is_empty() {
+            unsafe { super::shell_things(data) }
+        } else {
+            files
+        }
+    }
+
     fn files(data: &IDataObject) -> Vec<String> {
         let format = FORMATETC {
             cfFormat: CF_HDROP.0,
@@ -199,7 +217,7 @@ impl IDropTarget_Impl for Target_Impl {
         point: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
-        let paths = data.as_ref().map(Target::files).unwrap_or_default();
+        let paths = data.as_ref().map(Target::things).unwrap_or_default();
         let link = || {
             data.as_ref()
                 .is_some_and(|data| Target::link(data).is_some())
@@ -209,7 +227,7 @@ impl IDropTarget_Impl for Target_Impl {
         self.valid.set(valid);
         unsafe {
             *effect = if valid {
-                DROPEFFECT_COPY
+                Target::taken(*effect)
             } else {
                 DROPEFFECT_NONE
             };
@@ -239,7 +257,7 @@ impl IDropTarget_Impl for Target_Impl {
     ) -> windows::core::Result<()> {
         unsafe {
             *effect = if self.valid.get() {
-                DROPEFFECT_COPY
+                Target::taken(*effect)
             } else {
                 DROPEFFECT_NONE
             };
@@ -277,22 +295,32 @@ impl IDropTarget_Impl for Target_Impl {
         if let Some(notch) = self.notch {
             crate::bar::files_over_notch(notch, false);
         }
+        let taken = Target::taken(unsafe { *effect });
         unsafe {
             *effect = DROPEFFECT_NONE;
         }
         if let Some(data) = data.as_ref() {
-            let paths = Target::files(data);
+            let paths = Target::things(data);
             if self.notch.is_some() && !paths.is_empty() {
                 let app = self.app.clone();
-                tauri::async_runtime::spawn(crate::file_tray::tray_add(app, paths));
+                if Target::files(data).is_empty() {
+                    // An app is no file to be kept at hand: it goes on the dock.
+                    std::thread::spawn(move || {
+                        for path in paths {
+                            crate::bar::pin_from_menu(&app, path, None);
+                        }
+                    });
+                } else {
+                    tauri::async_runtime::spawn(crate::file_tray::tray_add(app, paths));
+                }
                 unsafe {
-                    *effect = DROPEFFECT_COPY;
+                    *effect = taken;
                 }
             } else if self.bar {
                 let link = Target::link(data).filter(|_| paths.is_empty());
                 crate::bar::dropped(paths, link);
                 unsafe {
-                    *effect = DROPEFFECT_COPY;
+                    *effect = taken;
                 }
             } else if !paths.is_empty() {
                 self.tell(
@@ -303,7 +331,7 @@ impl IDropTarget_Impl for Target_Impl {
                     },
                 );
                 unsafe {
-                    *effect = DROPEFFECT_COPY;
+                    *effect = taken;
                 }
             } else if let Some(url) = Target::link(data) {
                 let _ = self.app.emit("tauri://drag-leave", ());
@@ -316,7 +344,7 @@ impl IDropTarget_Impl for Target_Impl {
                     },
                 );
                 unsafe {
-                    *effect = DROPEFFECT_COPY;
+                    *effect = taken;
                 }
             }
         }

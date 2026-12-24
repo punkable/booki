@@ -40,6 +40,24 @@ pub(crate) fn package_id(path: &str) -> Option<&str> {
         .map(|_| &path[APPS_FOLDER.len()..])
 }
 
+/// What Windows calls a thing of its own, as a path that opens it: an app of
+/// its list of apps, the Recycle Bin or a file.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn pinnable(name: &str) -> Option<String> {
+    const APPS: [&str; 2] = [
+        "::{4234d49b-0245-4df3-b780-3893943456e1}\\",
+        "shell:appsfolder\\",
+    ];
+    const BIN: &str = "::{645ff040-5081-101b-9f08-00aa002f954e}";
+    let lower = name.to_ascii_lowercase();
+    if let Some(start) = APPS.iter().find(|start| lower.starts_with(*start)) {
+        let app = &name[start.len()..];
+        return (!app.is_empty()).then(|| format!("shell:AppsFolder\\{app}"));
+    }
+    let file = lower.as_bytes().get(1..3) == Some(b":\\") || lower.starts_with("\\\\");
+    (file || lower == BIN).then(|| name.to_string())
+}
+
 /// `WindowsApps\Name_1.2.3_x64__hash\…` → ("name", "hash"). That folder is
 /// another one after each update, and Windows refuses to open from it.
 pub(crate) fn package_folder(path: &str) -> Option<(String, String)> {
@@ -198,6 +216,23 @@ mod tests {
     }
     fn key(target: &str, args: &str) -> String {
         of_shortcut("C:\\Menu\\It.lnk", &link(target, args)).key
+    }
+
+    #[test]
+    fn what_the_start_menu_hands_over_can_be_pinned() {
+        assert_eq!(
+            pinnable("::{4234D49B-0245-4DF3-B780-3893943456E1}\\Some.App_x1!App").as_deref(),
+            Some("shell:AppsFolder\\Some.App_x1!App")
+        );
+        assert_eq!(pinnable("C:\\a.exe").as_deref(), Some("C:\\a.exe"));
+        assert!(pinnable("::{645FF040-5081-101B-9F08-00AA002F954E}").is_some());
+        for other in [
+            "",
+            "https://example.com",
+            "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+        ] {
+            assert_eq!(pinnable(other), None, "{other}");
+        }
     }
 
     #[test]
