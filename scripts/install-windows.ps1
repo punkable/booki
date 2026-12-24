@@ -72,7 +72,9 @@ Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Check 'it is taken 
 Start-Sleep 3; Check 'nothing is left of it' (-not (Test-Path $listed) -and -not (Test-Path $menu) -and -not (Test-Path $desktop)) "$(Get-ChildItem $home1 -ErrorAction SilentlyContinue)"
 Check 'the settings stay' (Test-Path (Join-Path $data 'config.json'))
 # For the first time, on a PC that never had it, and off with everything.
-Remove-Item -Recurse -Force $data; Start-Process $Setup '/S' -Wait; Start-Process $program; Start-Sleep -Seconds 14; Save-Picture 'first'; Start-Process $program; Start-Sleep -Seconds 4; Save-Picture 'first-settings'; Say "the first dock: $(((Read-Config).pinned | ForEach-Object name) -join ', ')"
+Remove-Item -Recurse -Force $data; Start-Process $Setup '/S' -Wait
+# All as it comes, but seen in pictures: a new dock hides from them.
+$null = New-Item -ItemType Directory -Force $data; '{ "captureVisible": true }' | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM; (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Process $program; Start-Sleep -Seconds 14; Save-Picture 'first'; Check 'it is open for the first time' ((Get-Booki).Count -eq 1); Start-Process $program; Start-Sleep -Seconds 4; Save-Picture 'first-settings'; Say "the first dock: $(((Read-Config).pinned | ForEach-Object name) -join ', ')"
 Start-Process (Join-Path $home1 'uninstall.exe') '/S /DELETEAPPDATA' -Wait; Check 'and with everything' (Wait-For { -not (Test-Path $data) -and -not (Test-Path $program) } 40)
 # What a person sees of the installer: the language, the welcome, the licence and the folder.
 $wizard = Start-Process $Setup -PassThru; Start-Sleep -Seconds 3; Save-Picture 'wizard-0'
