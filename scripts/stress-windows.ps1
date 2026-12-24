@@ -172,7 +172,7 @@ Use-Booki 'odd' @{ pinned = @((& $app 'e1' '' 'C:/Windows/explorer.exe'), (& $ap
 }
 Use-Booki 'tiny' @{ iconSize = 20; spacing = 0; edgeGap = 0 } { Save-Picture 'tiny'; $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture 'tiny-group' }
 # What an update leaves in the temporary folder goes; what is newer, or somebody else's, stays.
-$old = Join-Path $env:TEMP 'Booki-1.5.0-updater-old'; $new = Join-Path $env:TEMP 'Booki-1.5.0-updater-new'; $other = Join-Path $env:TEMP 'Booki-photos'
+$old = Join-Path $env:TEMP 'Booki Dev-1.5.0-updater-old'; $new = Join-Path $env:TEMP 'Booki Dev-1.5.0-updater-new'; $other = Join-Path $env:TEMP 'Booki-photos'
 foreach ($folder in $old, $new, $other) { $null = New-Item -ItemType Directory -Force $folder; Set-Content (Join-Path $folder 'installer.exe') 'x' }
 foreach ($folder in $old, $other) { (Get-Item $folder).LastWriteTime = (Get-Date).AddDays(-2) }
 Use-Booki 'leftovers' @{} {

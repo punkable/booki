@@ -4,6 +4,15 @@ use std::io::Read;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 fn request(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
+    // For the pictures; never in a published Booki.
+    #[cfg(debug_assertions)]
+    if let Some(made_up) = std::env::var("BOOKI_SAMPLE")
+        .ok()
+        .and_then(|all| serde_json::from_str::<Value>(&all).ok())
+        .and_then(|mut all| Some(all.get_mut("weather")?.take()))
+    {
+        return Ok(made_up);
+    }
     let began = Instant::now();
     let answer = ask(url, query);
     let took = began.elapsed().as_secs_f32();

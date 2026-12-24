@@ -86,7 +86,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 40
     env:
-      BOOKI_EDITION: dev
+      # The pictures show Booki itself, not its test edition.
+      BOOKI_EDITION: ${{ inputs.measure != 'readme' && 'dev' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable

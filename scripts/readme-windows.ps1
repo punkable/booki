@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
-$data = Join-Path $env:APPDATA 'Booki Dev'
+$data = Join-Path $env:APPDATA 'Booki'
 $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Booki -Name Desk -MemberDefinition @'
@@ -60,15 +60,15 @@ function Save-Clip([string]$Label, [int[]]$Box, [int]$Frames, [scriptblock]$Do) 
   Say "$Label`: $Frames pictures in $($watch.ElapsedMilliseconds) ms"
   foreach ($n in 0..($Frames - 1)) { $all[$n].Save((Join-Path $Out ('{0}/{1:d3}.png' -f $Label, $n)), [System.Drawing.Imaging.ImageFormat]::Png); $all[$n].Dispose() }
 }
-# Where the window of Settings is, without its shadow.
+# Where the window of Settings, or a panel, is without its shadow.
 $script:windows = @{}
-function Save-Place([string]$Label) {
+function Save-Place([string]$Label, [int]$Wider = 600) {
   $one = [IntPtr]::Zero
   do {
     $one = [Booki.Desk]::FindWindowExW([IntPtr]::Zero, $one, 'BookiPanel', [NullString]::Value)
     if ($one -ne [IntPtr]::Zero -and [Booki.Desk]::IsWindowVisible($one)) {
       $box = [Booki.Desk+Box]::new(); $null = [Booki.Desk]::DwmGetWindowAttribute($one, 9, [ref]$box, 16)
-      if ($box.Right - $box.Left -gt 600) { $script:windows[$Label] = @($box.Left, $box.Top, ($box.Right - $box.Left), ($box.Bottom - $box.Top)); $script:windows | ConvertTo-Json | Set-Content (Join-Path $Out 'windows.json'); return $box }
+      if ($box.Right - $box.Left -gt $Wider) { $script:windows[$Label] = @($box.Left, $box.Top, ($box.Right - $box.Left), ($box.Bottom - $box.Top)); $script:windows | ConvertTo-Json | Set-Content (Join-Path $Out 'windows.json'); return $box }
     }
   } while ($one -ne [IntPtr]::Zero)
 }
@@ -104,7 +104,12 @@ $pins = @($pins) + @(@{ id = 'work'; kind = 'group'; name = 'Tools'; style = @{ 
   (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk', 'net') }), (& $widget 'media' @{}), (& $widget 'devices' @{}),
   (& $widget 'notes' @{ note = "Trip to Lisbon`nTickets, charger, umbrella`nAsk Ana about the hotel"; notes = @(@{ id = 'main'; text = "Trip to Lisbon`nTickets, charger, umbrella`nAsk Ana about the hotel"; at = 2 }, @{ id = 'b'; text = 'Ideas for the garden'; at = 1 }); activeNote = 'main' }),
   (& $widget 'focus' @{ minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '17:30'; days = @(); date = '2026-01-01' } }, @{ id = 'b'; text = 'Buy bread'; done = $true }) }))
+$today = (Get-Date).Date; $hour = $today.AddHours((Get-Date).Hour); $hours = 0..7 | ForEach-Object { $hour.AddHours($_).ToString('yyyy-MM-ddTHH:mm') }
+$weather = @{ current = @{ time = $hours[0]; temperature_2m = 19.4; weather_code = 1; is_day = 1 }
+  hourly = @{ time = $hours; temperature_2m = @(19, 20, 21, 21, 20, 18, 17, 16); weather_code = @(1, 1, 0, 2, 2, 3, 61, 61); precipitation_probability = @(0, 0, 0, 5, 10, 25, 60, 55); is_day = @(1, 1, 1, 1, 1, 1, 0, 0) }
+  daily = @{ time = @(0..3 | ForEach-Object { $today.AddDays($_).ToString('yyyy-MM-dd') }); weather_code = @(1, 61, 2, 0); temperature_2m_max = @(21, 18, 20, 23); temperature_2m_min = @(13, 12, 11, 13); precipitation_probability_max = @(10, 70, 15, 0) } }
 $env:BOOKI_SAMPLE = @{
+  weather = $weather
   media = @{ title = 'Sunset'; artist = 'Sample Artist'; playing = $true; position_ms = 83000; duration_ms = 214000; can_seek = $true }; volume = @(62, $false); battery = @(78, $true)
   devices = @(@{ name = 'Headphones'; level = 72; kind = 'headset'; source = 'bluetooth'; parts = @(70, 60, 40) }, @{ name = 'Mouse'; level = 34; kind = 'mouse'; source = 'hidpp' }, @{ name = 'Keyboard'; level = 88; kind = 'keyboard'; source = 'bluetooth' })
 } | ConvertTo-Json -Depth 5 -Compress
@@ -118,25 +123,35 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
   Close-Notices; Save-Picture $Label; if ($Then) { try { & $Then } catch { Say "$Label`: $_" } }
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1
 }
-$dark = ($wall | Where-Object { $_.FullName -match 'img19|img20|dark' } | Select-Object -First 1).FullName; $light = ($wall | Where-Object { $_.FullName -match 'img0' } | Select-Object -First 1).FullName
-if (-not $light) { $light = $wall[0].FullName }; if (-not $dark) { $dark = $light }
-foreach ($look in @(@{ name = 'light'; ground = $light }, @{ name = 'dark'; ground = $dark })) {
-  Set-Ground $look.ground; $tone = $look.name
-  Use-Booki "hero-$tone" @{ theme = $tone; surfaceStyle = 'glass' } '' {
-    Open-Tile 'Holidays*' 9000; Save-Picture "gallery-$tone"; Send-Keys '{ESC}', '{ESC}'
-    foreach ($one in @(@('Tools*', 'group'), @('Weather*', 'weather'), @('System*', 'system'), @('Devices*', 'devices'), @('Note*', 'notes'), @('Focus*', 'focus'))) { Open-Tile $one[0] 2600; Save-Picture "$($one[1])-$tone"; Send-Keys '{ESC}', '{ESC}' }
-    Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; Send-Keys '^a', 'note'; Start-Sleep -Milliseconds 900; Save-Picture "launcher2-$tone"; Send-Keys '{ESC}'
-  }
+# The pond of Booki, by day and by night, and the water alone.
+$grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
+function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
+function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
+foreach ($one in @(@('light', 'day'), @('dark', 'night'))) {
+  $tone, $ground = $one; Use-Ground $ground
+  Use-Booki "hero-$tone" @{ theme = $tone } '' { Save-Panel 'Tools*' "group-$tone"; Save-Panel 'Holidays*' "gallery-$tone" 4200 }
   Use-Booki "home-$tone" @{ theme = $tone } 'home' { $null = Save-Place "home-$tone" }
   Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' {
     $box = Save-Place "appearance-$tone"; $null = [Booki.Desk]::SetCursorPos([int](($box.Left + $box.Right) / 2 + 60), $box.Bottom - 120); Start-Sleep -Milliseconds 200
     foreach ($n in 1..5) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 40 }
     $null = [Booki.Desk]::SetCursorPos(4, 4); Start-Sleep -Milliseconds 900; Save-Picture "styles-$tone"; $null = Save-Place "styles-$tone"
   }
+  Use-Ground "water-$ground"
+  Use-Booki "panels-$tone" @{ theme = $tone } '' {
+    foreach ($panel in @(@('Weather*', 'weather'), @('System*', 'system'), @('Devices*', 'devices'), @('Note*', 'notes'), @('Focus*', 'focus'))) { Save-Panel $panel[0] "$($panel[1])-$tone" }
+    Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; $null = Save-Place "launcher-$tone" 200; Send-Keys '{ESC}'
+  }
+}
+# One dock, six styles: those of Settings, as `styles()` in prefs/look.rs has them.
+Use-Ground 'day'
+foreach ($look in @(@{ n = 'booki'; surfaceStyle = 'glass' }, @{ n = 'windows'; surfaceStyle = 'acrylic'; iconSize = 40; spacing = 4; cornerRadius = 8 }, @{ n = 'desk'; surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; spacing = 8; cornerRadius = 18 },
+    @{ n = 'air'; surfaceStyle = 'none'; iconSize = 56; spacing = 10; cornerRadius = 12 }, @{ n = 'ink'; surfaceStyle = 'solid'; accent = '#8d96a3'; theme = 'dark'; iconSize = 44; cornerRadius = 22 }, @{ n = 'candy'; surfaceStyle = 'clear'; surfaceColor = 'accent'; accent = '#e8639b'; iconSize = 52; spacing = 8; cornerRadius = 24 })) {
+  $config = @{ theme = 'light'; cornerRadius = 16 }; foreach ($key in $look.Keys) { if ($key -ne 'n') { $config[$key] = $look[$key] } }
+  Use-Booki "look-$($look.n)" $config '' $null
 }
 # What moves.
 $half = [int]($wide / 2)
-Use-Booki 'moves' @{ surfaceStyle = 'glass' } '' {
+Use-Booki 'moves' @{ surfaceStyle = 'glass'; theme = 'light' } '' {
   $from = Find-Tile 'Chrome*'; $to = Find-Tile 'Weather*'; $row = $from[1]
   Save-Clip 'clip-magnify' @(($half - 640), ($tall - 230), 1280, 230) 70 { param($n) $null = [Booki.Desk]::SetCursorPos([int]($from[0] - 60 + ($to[0] - $from[0] + 60) * [Math]::Min(1, $n / 60)), $row) }
   $tools = Find-Tile 'Tools*'; $folder = Find-Tile 'Holidays*'
@@ -147,6 +162,7 @@ Use-Booki 'moves' @{ surfaceStyle = 'glass' } '' {
 $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }); $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
 # Out of the way or not, the taskbar keeps its place, and the notch is above it.
 $row = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24
+Use-Ground 'night'
 Use-Booki 'notch' @{ autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $true; notchLive = @{ hoverPreview = $true } } '' {
   Save-Clip 'clip-notch' @(($half - 480), ($tall - 320), 960, 320) 90 { param($n)
     if ($n -lt 20) { $null = [Booki.Desk]::SetCursorPos($half - 300 + 15 * $n, $row) } elseif ($n -gt 74) { $null = [Booki.Desk]::SetCursorPos($half + 20 * ($n - 74), $row - 60 - 8 * ($n - 74)) } }
