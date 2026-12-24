@@ -82,6 +82,8 @@ pub(crate) enum Known {
 }
 
 pub(super) struct Desk {
+    /// What was talked about with the Assistant, while Settings is shut.
+    pub talk: Option<(String, super::prefs::ask::Talk)>,
     pub menu: Option<Panel>,
     which: Option<Menu>,
     anchor: Anchor,
@@ -143,6 +145,7 @@ pub(super) const HUB: &str = "__widgets";
 impl Default for Desk {
     fn default() -> Self {
         Self {
+            talk: None,
             menu: None,
             which: None,
             anchor: Anchor::Bar(0.0),

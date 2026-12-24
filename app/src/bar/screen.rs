@@ -238,7 +238,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
     DefWindowProcW(window, kind, w, l)
 }
 
-fn now() -> Now {
+pub(super) fn now() -> Now {
     let now = unsafe { GetLocalTime() };
     Now {
         year: now.wYear,

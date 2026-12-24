@@ -19,7 +19,7 @@ mod aloud;
 mod begin;
 mod card;
 mod cards;
-mod chores;
+pub(crate) mod chores;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod clips;
 mod comings;
@@ -91,7 +91,7 @@ mod reorder;
 #[cfg(windows)]
 mod screen;
 #[cfg_attr(not(windows), allow(dead_code))]
-mod scribbles;
+pub(crate) mod scribbles;
 mod sheet;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -102,7 +102,7 @@ mod tiles;
 mod vivid;
 mod warmth;
 mod wave;
-mod words;
+pub(crate) mod words;
 pub(crate) use words::civil;
 
 use crate::config::PinnedApp;

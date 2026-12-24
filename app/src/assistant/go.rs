@@ -3,7 +3,7 @@ use crate::ai_usage::{rfc3339_seconds, UsageWindow};
 use crate::util::Secret;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::io::Read;
+use std::io::{BufRead, Read};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -82,20 +82,35 @@ fn trouble(status: u16) -> &'static str {
     }
 }
 
-fn send(
+/// Who hears an answer while it is written: all of it so far. False when
+/// nobody waits for it any more.
+pub(super) type Hears<'a> = &'a mut dyn FnMut(&str) -> bool;
+
+fn send(path: &str, key: Option<&str>, talk: Option<(&str, &Value)>) -> Result<Value, String> {
+    let mut nobody = |_: &str| true;
+    match reach(path, key, talk, &mut nobody)? {
+        Came::Whole(value) => Ok(value),
+        Came::Written(text) => Ok(json!({ "choices": [{ "message": { "content": text } }] })),
+    }
+}
+
+enum Came {
+    Whole(Value),
+    Written(String),
+}
+
+/// `talk`: the conversation it is part of, and what is said.
+fn reach(
     path: &str,
     key: Option<&str>,
-    session: Option<&str>,
-    body: Option<&Value>,
-) -> Result<Value, String> {
+    talk: Option<(&str, &Value)>,
+    hears: Hears,
+) -> Result<Came, String> {
+    let most = Duration::from_secs(if talk.is_some() { 120 } else { 12 });
     let agent = crate::reach::agent(
         ureq::Agent::config_builder()
             .timeout_connect(Some(Duration::from_secs(10)))
-            .timeout_global(Some(Duration::from_secs(if body.is_some() {
-                120
-            } else {
-                12
-            })))
+            .timeout_global(Some(most))
             // The key goes to this address and to no other.
             .max_redirects(0)
             .https_only(true)
@@ -105,15 +120,13 @@ fn send(
     );
     let url = format!("{BASE}{path}");
     let bearer = key.map(|key| Secret::new(format!("Bearer {key}")));
-    let sent = match body {
-        Some(body) => {
+    let sent = match talk {
+        Some((session, body)) => {
             let mut request = agent.post(&url).header("content-type", "application/json");
             if let Some(bearer) = &bearer {
                 request = request.header("authorization", &**bearer);
             }
-            if let Some(session) = session {
-                request = request.header("x-opencode-session", session);
-            }
+            let request = request.header("x-opencode-session", session);
             request.send(body.to_string())
         }
         None => {
@@ -130,14 +143,51 @@ fn send(
     if status != 200 {
         return Err(trouble(status).into());
     }
+    let kind = response.headers().get("content-type");
+    let comes = kind.and_then(|kind| kind.to_str().ok());
+    let comes = comes.is_some_and(|kind| kind.starts_with("text/event-stream"));
+    let mut body = response.body_mut().as_reader().take(4 * 1024 * 1024);
+    if comes {
+        return written(&mut std::io::BufReader::new(body), hears).map(Came::Written);
+    }
     let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .as_reader()
-        .take(2 * 1024 * 1024)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "offline")?;
-    serde_json::from_slice(&bytes).map_err(|_| "answer".into())
+    body.read_to_end(&mut bytes).map_err(|_| "offline")?;
+    let whole = serde_json::from_slice(&bytes).map_err(|_| "answer")?;
+    Ok(Came::Whole(whole))
+}
+
+/// An answer that comes in pieces (server-sent events), put together.
+fn written(from: &mut dyn BufRead, hears: Hears) -> Result<String, String> {
+    let mut text = String::new();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let read = from.read_until(b'\n', &mut line).map_err(|_| "offline")?;
+        let piece = String::from_utf8_lossy(&line);
+        let piece = piece.trim();
+        if read == 0 || piece == "data: [DONE]" || piece == "data:[DONE]" {
+            break;
+        }
+        let Some(piece) = piece.strip_prefix("data:") else {
+            continue;
+        };
+        let Ok(piece) = serde_json::from_str::<Value>(piece) else {
+            continue;
+        };
+        if piece["error"].is_object() {
+            return Err("offline".into());
+        }
+        if let Some(more) = piece["choices"][0]["delta"]["content"].as_str() {
+            text += more;
+            if !hears(&text) {
+                return Err("stopped".into());
+            }
+        }
+    }
+    if text.is_empty() {
+        return Err("answer".into());
+    }
+    Ok(text)
 }
 
 fn read_quota(data: &Value) -> Vec<UsageWindow> {
@@ -162,7 +212,7 @@ pub(super) fn quota(key: &str) -> Result<Vec<UsageWindow>, String> {
     if rehearsed().is_some() {
         return Ok(Vec::new());
     }
-    let found = read_quota(&send("/v1/usage", Some(key), None, None)?);
+    let found = read_quota(&send("/v1/usage", Some(key), None)?);
     *QUOTA.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), found.clone()));
     Ok(found)
 }
@@ -190,8 +240,11 @@ pub(crate) struct Model {
     pub(crate) name: String,
     /// Processed outside Europe and the United States.
     pub(crate) global: bool,
+    /// How much it may think: quickly, or as long as it takes.
     #[serde(skip)]
     low: bool,
+    #[serde(skip)]
+    high: bool,
 }
 
 /// Only models that answer in this format, and whose provider neither keeps
@@ -210,13 +263,17 @@ fn read_models(data: &Value) -> Vec<Model> {
         })
         .filter_map(|model| {
             let id = model["id"].as_str()?;
+            let can = |much: &str| {
+                let all = &model["capabilities"]["reasoning"]["effort"];
+                all.as_array()
+                    .is_some_and(|all| all.iter().any(|one| one == much))
+            };
             Some(Model {
                 id: id.into(),
                 name: model["name"].as_str()?.into(),
                 global: FAR.iter().any(|family| id.starts_with(family)),
-                low: model["capabilities"]["reasoning"]["effort"]
-                    .as_array()
-                    .is_some_and(|efforts| efforts.iter().any(|effort| effort == "low")),
+                low: can("low"),
+                high: can("high"),
             })
         })
         .collect();
@@ -233,7 +290,7 @@ pub(super) fn models() -> Result<Vec<Model>, String> {
             return Ok(models.clone());
         }
     }
-    let models = read_models(&send("/v1/models", None, None, None)?);
+    let models = read_models(&send("/v1/models", None, None)?);
     if models.is_empty() {
         return Err("answer".into());
     }
@@ -249,37 +306,46 @@ fn pick<'a>(models: &'a [Model], chosen: &str, global: bool) -> Option<&'a Model
     allowed.find(|model| model.id == chosen).or(first)
 }
 
+/// `hard`: it is given time to think, since it did not do well without.
 pub(super) fn chat(
     key: &str,
     (chosen, global): (&str, bool),
     session: &str,
-    messages: &[Value],
+    (messages, hard): (&[Value], bool),
+    hears: Hears,
 ) -> Result<String, String> {
     if let Some(all) = rehearsed() {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        return all.get(next).cloned().ok_or_else(|| "offline".into());
+        let text = all.get(next).cloned().ok_or("offline")?;
+        // Some letters at a time, as the real ones come.
+        let ends = text.char_indices().map(|(at, _)| at).step_by(6);
+        for end in ends.chain([text.len()]) {
+            if !hears(&text[..end]) {
+                return Err("stopped".into());
+            }
+            std::thread::sleep(Duration::from_millis(12));
+        }
+        return Ok(text);
     }
     let models = models()?;
     let model = pick(&models, chosen, global).ok_or("answer")?;
     let plain = json!({ "model": model.id, "messages": messages, "stream": false });
     let mut body = plain.clone();
+    body["stream"] = true.into();
     body["response_format"] = json!({ "type": "json_object" });
-    if model.low {
+    if hard && model.high {
+        body["reasoning_effort"] = "high".into();
+    } else if model.low {
         body["reasoning_effort"] = "low".into();
     }
-    let post = |body: &Value| {
-        send(
-            "/openai/v1/chat/completions",
-            Some(key),
-            Some(session),
-            Some(body),
-        )
-    };
-    let answer = match post(&body) {
+    const PATH: &str = "/openai/v1/chat/completions";
+    let answer = match reach(PATH, Some(key), Some((session, &body)), hears) {
+        Ok(Came::Written(text)) => return Ok(text),
+        Ok(Came::Whole(answer)) => Ok(answer),
         // The request itself says what to answer; the options only help.
-        Err(word) if word == "format" => post(&plain),
-        answer => answer,
+        Err(word) if word == "format" => send(PATH, Some(key), Some((session, &plain))),
+        Err(word) => Err(word),
     };
     let answer = answer.map_err(|word| match word.as_str() {
         // Refused although the plan is right: OpenCode has its own switch.
@@ -314,6 +380,36 @@ mod tests {
             assert!(!is_key(other), "{other}");
         }
         assert!(!is_key(&format!("oc_sk_{}\r\nx-more: 1", "a".repeat(20))));
+    }
+
+    #[test]
+    fn an_answer_that_comes_in_pieces_is_put_together() {
+        let piece = |text: &str| {
+            let piece = json!({ "choices": [{ "delta": { "content": text } }] });
+            format!("data: {piece}\r\n\r\n")
+        };
+        let thinks = "data: {\"choices\":[{\"delta\":{\"reasoning\":\"hm\"}}]}\n\n";
+        let all = [
+            ": hello\n",
+            thinks,
+            &piece("Uno, "),
+            &piece("dós"),
+            "data: [DONE]\n",
+        ]
+        .concat();
+        let mut heard = Vec::new();
+        let mut hears = |text: &str| {
+            heard.push(text.to_string());
+            true
+        };
+        let text = written(&mut all.as_bytes(), &mut hears);
+        assert_eq!(text.as_deref(), Ok("Uno, dós"));
+        assert_eq!(heard, ["Uno, ", "Uno, dós"]);
+        let stopped = written(&mut all.as_bytes(), &mut |_| false);
+        assert_eq!(stopped.unwrap_err(), "stopped");
+        let broken = "data: {\"error\":{\"message\":\"x\"}}\n";
+        assert!(written(&mut broken.as_bytes(), &mut |_| true).is_err());
+        assert!(written(&mut "".as_bytes(), &mut |_| true).is_err());
     }
 
     #[test]

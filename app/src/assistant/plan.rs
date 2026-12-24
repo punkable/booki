@@ -46,6 +46,11 @@ pub(super) struct Reply {
     /// It means to change nothing: it only answers.
     only_says: bool,
     deeds: Vec<Deed>,
+    pub(super) acts: Vec<Value>,
+    /// The page of Settings where this is.
+    pub(super) page: Option<String>,
+    /// What the person may want to say next.
+    next: Vec<String>,
 }
 
 fn id_of(value: &Value) -> Option<String> {
@@ -70,7 +75,7 @@ fn place(value: &Value) -> Option<Place> {
 /// The object in what the model wrote, with or without words around it. Models
 /// take liberties with the shape: whatever is understood counts.
 pub(super) fn read(text: &str) -> Option<Reply> {
-    const FIELDS: [&str; 5] = ["say", "do", "dock", "remove", "settings"];
+    const FIELDS: [&str; 6] = ["say", "do", "acts", "dock", "remove", "settings"];
     let starts = text.match_indices('{').take(60);
     let object = starts.into_iter().find_map(|(at, _)| {
         let mut all = serde_json::Deserializer::from_str(&text[at..]).into_iter::<Value>();
@@ -92,45 +97,142 @@ pub(super) fn read(text: &str) -> Option<Reply> {
         need_apps: object["needApps"] == true,
         only_says: object["onlySays"] == true,
         deeds: deeds.iter().filter_map(|name| Deed::of(name)).collect(),
+        acts: object["acts"].as_array().cloned().unwrap_or_default(),
+        page: object["page"].as_str().map(str::to_string),
+        next: object["next"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| Some(one.as_str()?.trim().to_string()))
+            .collect(),
     })
 }
 
-fn number(value: &Value, least: i64, most: i64) -> Option<Value> {
-    let value = value.as_f64().filter(|n| n.is_finite())?.round() as i64;
-    Some(value.clamp(least, most).into())
+/// What it says, of an answer that is still being written.
+pub(super) fn saying(text: &str) -> Option<String> {
+    let after = &text[text.find("\"say\"")? + 5..];
+    let after = after.trim_start().strip_prefix(':')?.trim_start();
+    let after = after.strip_prefix('"')?;
+    let mut end = after.len();
+    let mut escaped = false;
+    for (at, letter) in after.char_indices() {
+        match letter {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '"' => {
+                end = at;
+                break;
+            }
+            _ => {}
+        }
+    }
+    // The last escape may be half there: "\u00e", or a lone "\".
+    let mut said = &after[..end];
+    for _ in 0..7 {
+        if let Ok(text) = serde_json::from_str::<String>(&format!("\"{said}\"")) {
+            return (!text.trim().is_empty()).then_some(text);
+        }
+        said = &said[..said.char_indices().last()?.0];
+    }
+    None
 }
-fn one_of(value: &Value, known: &[&str]) -> Option<Value> {
-    known.contains(&value.as_str()?).then(|| value.clone())
+
+/// What a setting takes.
+enum Takes {
+    One(&'static [&'static str]),
+    Number(i64, i64),
+    Flag,
+    /// "#dfaa75".
+    Colour,
+    /// One of these, or a colour.
+    OneOrColour(&'static [&'static str]),
 }
 /// The settings it may propose, and only with values Settings itself offers.
+/// What is about privacy, keys and other programs is not here: that is changed
+/// by hand.
+const SETTINGS: [(&str, Takes); 35] = [
+    ("theme", Takes::One(&["system", "light", "dark", "auto"])),
+    (
+        "surfaceStyle",
+        Takes::One(&["glass", "acrylic", "mica", "clear", "solid", "none"]),
+    ),
+    ("materialStrength", Takes::Number(0, 100)),
+    (
+        "surfaceColor",
+        Takes::OneOrColour(&["auto", "wallpaper", "accent"]),
+    ),
+    ("accent", Takes::Colour),
+    (
+        "colorSource",
+        Takes::One(&["custom", "windows", "wallpaper"]),
+    ),
+    ("iconSize", Takes::Number(28, 80)),
+    ("spacing", Takes::Number(0, 20)),
+    ("cornerRadius", Takes::Number(0, 24)),
+    ("magnification", Takes::Flag),
+    ("showLabels", Takes::Flag),
+    ("showIndicators", Takes::Flag),
+    ("edge", Takes::One(&["bottom", "top", "left", "right"])),
+    ("notchPosition", Takes::One(&["start", "center", "end"])),
+    ("edgeGap", Takes::Number(0, 72)),
+    ("autoHideMode", Takes::One(&["off", "smart", "edge"])),
+    ("autoHideDelay", Takes::Number(0, 2500)),
+    ("hideInFullscreen", Takes::Flag),
+    ("overflowMode", Takes::One(&["adapt", "scroll"])),
+    ("focusIfRunning", Takes::Flag),
+    ("alwaysOnTop", Takes::Flag),
+    ("taskbarFollow", Takes::Flag),
+    ("notchMode", Takes::One(&["attached", "floating", "smart"])),
+    ("notchTrigger", Takes::One(&["click", "hover"])),
+    ("notchVisibility", Takes::One(&["always", "auto"])),
+    ("notchMusic", Takes::One(&["brief", "playing"])),
+    ("notchAgents", Takes::Flag),
+    ("notchLive.media", Takes::Flag),
+    ("notchLive.timer", Takes::Flag),
+    ("notchLive.battery", Takes::Flag),
+    ("notchLive.volume", Takes::Flag),
+    ("notchLive.download", Takes::Flag),
+    ("notchLive.tray", Takes::Flag),
+    ("notchLive.hideVideo", Takes::Flag),
+    ("suggestNext", Takes::Flag),
+];
+
+#[cfg(test)]
+pub(super) fn known(key: &str) -> bool {
+    SETTINGS.iter().any(|(name, _)| *name == key)
+}
+
 fn setting(key: &str, value: &Value) -> Option<Value> {
-    match key {
-        "notchPosition" => one_of(value, &["start", "center", "end"]),
-        "theme" => one_of(value, &["system", "light", "dark"]),
-        "edge" => one_of(value, &["bottom", "top", "left", "right"]),
-        "autoHideMode" => one_of(value, &["off", "smart", "edge"]),
-        "iconSize" => number(value, 28, 80),
-        "spacing" => number(value, 0, 20),
-        "cornerRadius" => number(value, 0, 24),
-        "magnification" | "showLabels" | "showIndicators" | "hideInFullscreen" => {
-            value.as_bool().map(|_| value.clone())
+    let takes = &SETTINGS.iter().find(|(name, _)| *name == key)?.1;
+    let one = |known: &[&str]| known.contains(&value.as_str()?).then(|| value.clone());
+    let colour = || {
+        let code = value.as_str()?.trim().to_lowercase();
+        let digits = code.strip_prefix('#')?;
+        (digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit())).then(|| code.into())
+    };
+    match takes {
+        Takes::One(known) => one(known),
+        Takes::Number(least, most) => {
+            let value = value.as_f64().filter(|n| n.is_finite())?.round() as i64;
+            Some(value.clamp(*least, *most).into())
         }
-        _ => None,
+        Takes::Flag => value.as_bool().map(Value::from),
+        Takes::Colour => colour(),
+        Takes::OneOrColour(known) => one(known).or_else(colour),
     }
 }
-const SETTINGS: [&str; 11] = [
-    "theme",
-    "edge",
-    "autoHideMode",
-    "iconSize",
-    "spacing",
-    "cornerRadius",
-    "magnification",
-    "showLabels",
-    "showIndicators",
-    "hideInFullscreen",
-    "notchPosition",
-];
+
+/// What is inside of another one: "notchLive.media".
+fn at<'v>(all: &'v Value, path: &str) -> &'v Value {
+    path.split('.').fold(all, |value, part| &value[part])
+}
+pub(super) fn settings_now(config: &Value) -> Value {
+    let known = SETTINGS.iter().map(|(key, _)| (*key, at(config, key)));
+    let known = known.filter(|(_, value)| !value.is_null());
+    let known = known.map(|(key, value)| (key.to_string(), value.clone()));
+    known.collect::<Map<_, _>>().into()
+}
+
 /// Every widget there is: the ones that are not on the dock can be added.
 const WIDGETS: [&str; 18] = [
     "clock",
@@ -153,19 +255,19 @@ const WIDGETS: [&str; 18] = [
     "lighting",
 ];
 
-pub(super) fn settings_now(config: &Value) -> Value {
-    SETTINGS
-        .iter()
-        .map(|key| (key.to_string(), config[*key].clone()))
-        .collect::<Map<_, _>>()
-        .into()
-}
-
 impl Reply {
     pub(super) fn say(&self) -> String {
-        self.say.trim().chars().take(600).collect()
+        // It is shown as it is: the marks of Markdown would be read.
+        let plain = self.say.replace("**", "").replace('`', "");
+        let mut lines: Vec<&str> = plain.lines().map(str::trim).collect();
+        lines.retain(|line| !line.is_empty());
+        lines.join("\n").chars().take(1_500).collect()
     }
 
+    pub(super) fn next(&self) -> Vec<String> {
+        let short = |one: &&String| (2..=60).contains(&one.chars().count());
+        self.next.iter().filter(short).take(3).cloned().collect()
+    }
     pub(super) fn need_apps(&self) -> bool {
         self.need_apps
     }
@@ -183,10 +285,19 @@ impl Reply {
 
     /// Only what is really different from now.
     pub(super) fn settings(&self, config: &Value) -> Map<String, Value> {
-        self.settings
-            .iter()
+        let mut all = self.settings.clone();
+        if all.contains_key("accent") {
+            // A colour of one's own is not Windows' nor the wallpaper's.
+            all.insert("colorSource".into(), "custom".into());
+        }
+        // Some write what is inside of another one as it is.
+        if let Some(Value::Object(live)) = all.remove("notchLive") {
+            let live = live.into_iter();
+            all.extend(live.map(|(key, value)| (format!("notchLive.{key}"), value)));
+        }
+        all.iter()
             .filter_map(|(key, value)| Some((key.clone(), setting(key, value)?)))
-            .filter(|(key, value)| config.get(key) != Some(value))
+            .filter(|(key, value)| at(config, key) != value)
             .collect()
     }
 }
@@ -385,6 +496,18 @@ impl Board {
         };
         let new = WIDGETS.iter().filter(|kind| !there(kind));
         new.map(|kind| Value::from(format!("w:{kind}"))).collect()
+    }
+
+    /// The app an id stands for, to open it.
+    pub(super) fn opens(&self, id: &str) -> Option<PinnedApp> {
+        let pin = self.take(id, &mut HashSet::new())?;
+        (matches!(pin.kind.as_str(), "app" | "folder") && !pin.path.is_empty()).then_some(pin)
+    }
+
+    #[cfg(test)]
+    pub(super) fn empty() -> Self {
+        let none = HashSet::new();
+        Self::new(&[], &Shelf::default(), &[], (&none, &none), Reach::All)
     }
 
     /// The real pin an id stands for, once.
@@ -684,9 +807,26 @@ mod tests {
         let thought = "<think>{maybe} so {\"id\": \"p1\"}</think> Here: {\"do\": \"tidy\", \"say\": \"ok\"} Done!";
         let reply = read(thought).unwrap();
         assert_eq!(reply.deeds().collect::<Vec<_>>(), [Deed::Tidy]);
+        let marked = read(r#"{"say": "**One**\n\n `two`"}"#).unwrap();
+        assert_eq!(marked.say(), "One\ntwo");
         let both = json!({ "do": ["tidy", "fix", "dance"], "dock": ["p1"] }).to_string();
         let both: Vec<Deed> = read(&both).unwrap().deeds().collect();
         assert_eq!(both, [Deed::Fix], "its own order is not undone");
+    }
+
+    #[test]
+    fn what_it_says_is_heard_while_it_is_written() {
+        let whole = r#"{"say": "Año \"nuevo\"\u00e9", "do": ["tidy"]}"#;
+        assert_eq!(saying(whole).as_deref(), Some("Año \"nuevo\"é"));
+        let mut last = String::new();
+        for (at, _) in whole.char_indices() {
+            if let Some(said) = saying(&whole[..at]) {
+                assert!(said.starts_with(&last), "{said} after {last}");
+                last = said;
+            }
+        }
+        assert_eq!(last, "Año \"nuevo\"é");
+        assert_eq!(saying(r#"{"do": []"#), None);
     }
 
     #[test]
@@ -715,6 +855,18 @@ mod tests {
         assert_eq!(
             Value::from(reply.settings(&now)),
             json!({ "iconSize": 80, "theme": "dark" })
+        );
+        let reply = read(
+            &json!({ "settings": { "accent": "#FF8800", "surfaceColor": "red", "notchLive": { "media": false },
+                "notchLive.timer": true, "captureVisible": true, "clipboardPersist": true, "assistantGlobal": true } })
+            .to_string(),
+        )
+        .unwrap();
+        let now = json!({ "colorSource": "windows", "notchLive": { "timer": true } });
+        assert_eq!(
+            Value::from(reply.settings(&now)),
+            json!({ "accent": "#ff8800", "colorSource": "custom", "notchLive.media": false }),
+            "what is private is not its business"
         );
     }
 }

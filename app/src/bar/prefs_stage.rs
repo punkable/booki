@@ -122,8 +122,12 @@ pub(crate) enum Said {
     Quota(Vec<(String, f32, String)>),
     Models(Vec<ask::Model>),
     Sends(Value),
+    /// What is being answered to the question of this number, so far.
+    Live(u32, String),
     /// To the question of this number.
     Answer(u32, Result<crate::assistant::Answer, String>),
+    /// What was accepted, now that the dock is as it was accepted.
+    Begins(Vec<crate::assistant::Also>),
     /// What Booki did by itself, and which of its deeds it was.
     Did(&'static str, Result<crate::assistant::Done, String>),
     /// The key was taken, or why not.
@@ -191,6 +195,9 @@ impl Stage {
         state.facts.version = env!("CARGO_PKG_VERSION").into();
         state.facts.taken = crate::hotkeys::hotkeys_refused();
         (state.mine, state.setup_seen) = (kept.mine, kept.setup_seen);
+        // What was being talked about goes on where it was.
+        let (session, talk) = self.desk.talk.take().unwrap_or_default();
+        state.talk = talk;
         if page.is_none() {
             state.page = prefs::page_of(&kept.page).unwrap_or("home");
         }
@@ -206,7 +213,11 @@ impl Stage {
             keep_at: None,
             disarm_at: None,
             cities: Vec::new(),
-            session: super::pins::new_id(),
+            session: if session.is_empty() {
+                super::pins::new_id()
+            } else {
+                session
+            },
             carried: None,
             edited: None,
         }));
@@ -221,6 +232,8 @@ impl Stage {
     pub(super) fn shut_prefs(&mut self) {
         self.keep_prefs();
         if let Some(mut open) = self.desk.prefs.take() {
+            let talk = std::mem::take(&mut open.state.talk);
+            self.desk.talk = Some((std::mem::take(&mut open.session), talk));
             Kept {
                 mine: open.state.mine.clone(),
                 page: open.state.page.into(),
@@ -1560,8 +1573,7 @@ impl Stage {
             }
             "tool-get" | "tool-gone" | "tool-pin" | "tool-see" | "tool-site" | "tool-page"
             | "terms-yes" | "terms-no" | "lamps-profile" => return self.do_tool(what, about),
-            "ask" | "ask-stop" | "ask-wide" | "ask-narrow" | "ask-yes" | "ask-no" | "ask-undo"
-            | "key-give" | "key-gone" | "far" | "far-yes" | "sends-copy" => {
+            what if prefs::ask::DOES.contains(&what) => {
                 return self.do_talk(what, &about);
             }
             "site-add" => {

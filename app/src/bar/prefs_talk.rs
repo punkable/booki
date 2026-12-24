@@ -1,11 +1,15 @@
 //! What the page of the assistant does: it asks, and nothing changes until
 //! the person says so. The key goes straight to where Windows keeps secrets
 //! and is forgotten here.
+use super::chores;
+use super::hands::Held;
 use super::prefs::ask;
 use super::prefs_stage::{know, Fact, Said};
 use super::screen::Stage;
+use super::sheet::Act;
 use super::words::words;
 use crate::ai_usage::UsageWindow;
+use crate::assistant::Also;
 use crate::host::spawn;
 use crate::util::Secret;
 use crate::{assistant, native_text, win};
@@ -143,11 +147,17 @@ impl Stage {
     }
 
     pub(super) fn heard_talk(&mut self, said: Said) {
-        let Some(open) = &mut self.desk.prefs else {
-            return;
+        // An answer that comes with the window shut waits for it.
+        let mut nobody = ("", String::new());
+        let mut runs = Vec::new();
+        let (talk, writing, written) = match (&mut self.desk.prefs, &mut self.desk.talk) {
+            (Some(open), _) => {
+                let state = &mut open.state;
+                (&mut state.talk, &mut state.writing, &mut state.written)
+            }
+            (None, Some((_, talk))) => (talk, &mut nobody.0, &mut nobody.1),
+            (None, None) => return,
         };
-        let state = &mut open.state;
-        let talk = &mut state.talk;
         match said {
             Said::Ready(ready) => {
                 talk.ready = Some(ready);
@@ -155,7 +165,15 @@ impl Stage {
                     ask_plan();
                 }
             }
+            Said::Live(turn, _) if turn != TURN.load(Ordering::Relaxed) => return,
+            Said::Live(_, text) => {
+                if !talk.busy || talk.live == text {
+                    return;
+                }
+                talk.live = text;
+            }
             Said::Did(..) => return,
+            Said::Begins(also) => return self.bring_about(also),
             Said::Quota(all) => talk.quota = all,
             Said::Models(all) => talk.models = all,
             Said::Sends(all) => talk.sends = Some(all),
@@ -180,6 +198,17 @@ impl Stage {
                     talk.said.push((true, answer.say));
                 }
                 talk.nothing = answer.nothing;
+                talk.live.clear();
+                talk.page = answer.page.as_deref().and_then(super::prefs::page_of);
+                talk.next = answer.next;
+                // Opening something is all that was asked: it is just done.
+                let opens = |one: &Also| matches!(one, Also::Open(..));
+                let only = answer.pinned.is_none() && answer.settings.is_empty();
+                let mut also = answer.also;
+                if only && talk.draft.is_none() && also.iter().all(opens) {
+                    runs = std::mem::take(&mut also);
+                }
+                talk.also.extend(also);
                 talk.wider = answer
                     .need_apps
                     .map(|many| (asked.unwrap_or_default(), many));
@@ -189,21 +218,72 @@ impl Stage {
                     .and_then(|pins| serde_json::to_value(pins).ok());
                 settings.extend(answer.settings);
                 let pins = new.or(pins);
-                let some = pins.is_some() || !settings.is_empty();
+                let some = pins.is_some() || !settings.is_empty() || !talk.also.is_empty();
                 talk.draft = some.then_some((pins, settings));
                 ask_plan();
             }
             Said::Answer(_, Err(why)) => {
                 talk.busy = false;
+                talk.live.clear();
                 talk.trouble = Some(trouble(&why));
                 // The question goes back to where it can be sent again.
                 if let Some((_, text)) = talk.said.pop() {
-                    state.writing = "ask";
-                    state.written = text;
+                    *writing = "ask";
+                    *written = text;
                 }
             }
         }
         self.show_prefs(None);
+        self.see_talk();
+        self.bring_about(runs);
+    }
+
+    /// What was accepted beyond where things are.
+    fn bring_about(&mut self, all: Vec<Also>) {
+        for one in all {
+            match one {
+                // These went with the pins.
+                Also::Task(_) | Also::Note(_) => {}
+                Also::Open(name, path, args) => {
+                    let pin = crate::config::PinnedApp {
+                        name,
+                        path,
+                        args,
+                        kind: "app".into(),
+                        ..Default::default()
+                    };
+                    self.launch(pin, None);
+                }
+                Also::Profile(name) => self.run(Act::Profile(name), Held::default()),
+                Also::Timer(minutes) => {
+                    let now = super::screen::now();
+                    self.change(|pins| {
+                        let mut all =
+                            pins.iter_mut()
+                                .flat_map(|pin| match pin.children.is_empty() {
+                                    true => vec![pin],
+                                    false => pin.children.iter_mut().collect(),
+                                });
+                        let focus = all.find(|pin| pin.widget.as_deref() == Some("focus"));
+                        if let Some(pin) = focus {
+                            let style = pin.style.get_or_insert_with(|| json!({}));
+                            chores::begin(style, minutes, &now);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    /// What was said last is in sight, and where to go on.
+    fn see_talk(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let talks = open.state.page == "assistant" && !open.state.talk.said.is_empty();
+        if talks && open.state.writing == "ask" {
+            open.panel.see_writing();
+        }
     }
 
     fn put_question(&mut self, text: String, wide: bool) {
@@ -227,31 +307,37 @@ impl Stage {
             let asked = talk.said.iter().rposition(|(its, _)| !its);
             talk.said.truncate(asked.unwrap_or(0));
         }
-        let before: Vec<Value> = talk
-            .said
-            .iter()
-            .map(|(its, text)| json!({ "mine": its, "text": text }))
-            .collect();
-        let draft = talk.draft.as_ref().and_then(|(pins, _)| pins.clone());
-        let question = json!({
-            "session": open.session,
-            "text": text,
-            "before": before,
-            "draft": draft,
-            "language": native_text::current(),
-            "wide": wide,
+        let before = talk.said.iter().map(|(its, text)| assistant::Said {
+            mine: *its,
+            text: text.clone(),
         });
+        let draft = talk.draft.as_ref().and_then(|(pins, _)| pins.clone());
+        let question = assistant::Question {
+            session: open.session.clone(),
+            text: text.clone(),
+            before: before.collect(),
+            draft: draft.and_then(|pins| serde_json::from_value(pins).ok()),
+            language: native_text::current().into(),
+            wide,
+            now: super::screen::now(),
+        };
         talk.said.push((false, text));
         (talk.busy, talk.trouble, talk.undo, talk.wider) = (true, None, None, None);
-        (talk.nothing, talk.well) = (false, None);
+        (talk.nothing, talk.well, talk.page) = (false, None, None);
+        talk.next.clear();
+        talk.live.clear();
         state.writing = "ask";
         state.written.clear();
         let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
         spawn(async move {
-            let answer = match serde_json::from_value(question) {
-                Ok(question) => assistant::assistant_ask(question, kind_name).await,
-                Err(_) => Err("text".into()),
+            let hears = move |text: &str| {
+                let waits = TURN.load(Ordering::Relaxed) == turn;
+                if waits && !text.is_empty() {
+                    know(Fact::Talk(Said::Live(turn, text.into())));
+                }
+                waits
             };
+            let answer = assistant::assistant_ask(question, kind_name, hears).await;
             know(Fact::Talk(Said::Answer(turn, answer)));
         });
     }
@@ -296,20 +382,52 @@ impl Stage {
                     state.written = text;
                 }
             }
-            "ask-no" => talk.draft = None,
+            "ask-no" => {
+                talk.draft = None;
+                talk.also.clear();
+            }
+            "ask-other" => {
+                // From how the dock is, and not from what was not liked.
+                talk.draft = None;
+                talk.also.clear();
+                let text = words(native_text::current()).get("assist.otherAsk");
+                self.put_question(text.into(), false);
+            }
+            "ask-new" => {
+                TURN.fetch_add(1, Ordering::Relaxed);
+                *talk = ask::Talk {
+                    ready: talk.ready,
+                    models: std::mem::take(&mut talk.models),
+                    quota: std::mem::take(&mut talk.quota),
+                    sends: talk.sends.take(),
+                    ..Default::default()
+                };
+                open.session = super::pins::new_id();
+            }
             "ask-yes" => {
                 let Some((pins, mut settings)) = talk.draft.take() else {
                     return;
                 };
+                let also = std::mem::take(&mut talk.also);
                 if let Some(pins) = pins {
                     settings.insert("pinned".into(), pins);
                 }
-                let before = settings.keys().map(|key| (key.clone(), now[key].clone()));
-                talk.undo = Some(Value::Object(before.collect()));
+                let was = |key: &String| super::prefs::build::at(&now, key).clone();
+                let before = settings.keys().map(|key| (key.clone(), was(key)));
+                let before: serde_json::Map<String, Value> = before.collect();
+                talk.undo = (!before.is_empty()).then_some(Value::Object(before));
                 for (key, value) in settings {
                     self.set_pref(&key, value);
                 }
                 self.keep_prefs();
+                let waits = |one: &Also| !matches!(one, Also::Task(_) | Also::Note(_));
+                if also.iter().any(waits) {
+                    // Once the pins are on the disk: some of it counts on them.
+                    spawn(async move {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        know(Fact::Talk(Said::Begins(also)));
+                    });
+                }
             }
             "ask-undo" => {
                 let Some(Value::Object(before)) = talk.undo.take() else {

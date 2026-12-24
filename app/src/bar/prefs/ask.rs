@@ -3,9 +3,11 @@
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::build::{words, Build};
 use super::Pref;
+use crate::assistant::Also;
 use serde_json::{json, Map, Value};
 
-/// The conversation. It lasts while the window is open and is never written.
+/// The conversation. It lasts while Booki runs, also with the window shut, and
+/// is never written on the disk.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub(crate) struct Talk {
     /// None until it is known whether there is a key.
@@ -26,6 +28,14 @@ pub(crate) struct Talk {
     pub undo: Option<Value>,
     /// The answer changes nothing, though something was asked for.
     pub nothing: bool,
+    /// What it says so far, while it is still being written.
+    pub live: String,
+    /// What the proposal brings beyond where things are.
+    pub also: Vec<Also>,
+    /// The page of Settings it speaks of.
+    pub page: Option<&'static str>,
+    /// What may be asked next.
+    pub next: Vec<String>,
     /// What Booki says of a deed that changed nothing: all was well, or why.
     pub well: Option<&'static str>,
     /// What goes with a question, as it goes.
@@ -50,7 +60,27 @@ pub(crate) const DEEDS: [(&str, &str, &str); 5] = [
 /// And what takes a model: wishes in somebody's own words.
 const WISHES: [&str; 3] = ["assist.wish1", "assist.wish2", "assist.wish3"];
 
+/// All that this page does. One that is not here would do nothing.
+pub(crate) const DOES: [&str; 15] = [
+    "ask",
+    "ask-stop",
+    "ask-wide",
+    "ask-narrow",
+    "ask-yes",
+    "ask-no",
+    "ask-other",
+    "ask-new",
+    "ask-undo",
+    "deed",
+    "key-give",
+    "key-gone",
+    "far",
+    "far-yes",
+    "sends-copy",
+];
+
 fn act(what: &'static str, about: &str) -> Act {
+    debug_assert!(DOES.contains(&what), "nobody does {what}");
     Act::Pref(Pref::Do(what, about.into()))
 }
 
@@ -59,11 +89,12 @@ pub(super) fn page(to: &mut Build) {
     match to.state.talk.ready {
         None => {}
         Some(ready) => {
-            deeds(to);
             if ready {
                 talk(to);
+                deeds(to);
                 plan(to);
             } else {
+                deeds(to);
                 connect(to);
             }
             sends(to);
@@ -125,7 +156,7 @@ fn came(to: &mut Build, talk: &Talk) {
         }
     }
     if let Some(draft) = &talk.draft {
-        proposal(to, draft);
+        proposal(to, draft, &talk.also);
     }
 }
 
@@ -248,11 +279,22 @@ fn talk(to: &mut Build) {
         to.notice(3, to.words.get(&format!("assist.err.{why}")), None);
     }
     to.section_that("agent-working", to.t("assist.own"), to.t("assist.ownHint"));
-    for (its, says) in &talk.said {
+    let live = (talk.busy && !talk.live.is_empty()).then(|| (true, talk.live.clone()));
+    for (its, says) in talk.said.iter().chain(&live) {
         // The person's at the right, the assistant's at the left.
-        let most = to.wide * 0.76;
-        let long = ((to.measure)(says, 13.0, 400) + 28.0).min(most);
-        let tall = to.tall(says, 13.0, long - 27.0);
+        let most = to.wide * 0.8;
+        let parts: Vec<&str> = says
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .collect();
+        let widest = parts.iter().map(|part| (to.measure)(part, 13.0, 400));
+        let long = (widest.fold(0.0, f32::max) + 30.0).min(most);
+        let talls: Vec<f32> = parts
+            .iter()
+            .map(|part| to.tall(part, 13.0, long - 29.0))
+            .collect();
+        let gaps = parts.len().saturating_sub(1) as f32 * 6.0;
+        let tall = talls.iter().sum::<f32>() + gaps;
         let [x, y, wide, _] = to.row_plain(tall + 28.0);
         let left = if *its {
             x + 14.0
@@ -264,8 +306,12 @@ fn talk(to: &mut Build) {
             Look::Bubble(!its),
             "",
         ));
-        let place = [left + 14.0, y + 16.0, long - 26.0, tall + 2.0];
-        to.push(Cell::new(place, words(13.0, false, false), &**says));
+        let mut down = y + 16.0;
+        for (part, tall) in parts.iter().zip(talls) {
+            let place = [left + 14.0, down, long - 28.0, tall + 2.0];
+            to.push(Cell::new(place, words(13.0, false, false), *part));
+            down += tall + 6.0;
+        }
     }
     if talk.busy {
         let [x, y, wide, _] = to.row_plain(46.0);
@@ -293,6 +339,14 @@ fn talk(to: &mut Build) {
         );
         let place = to.row(40.0);
         to.push(Cell::new(place, Look::Leads, to.t("assist.widerNo")).does(act("ask-narrow", "")));
+    }
+    if let Some(page) = talk.page.filter(|_| !talk.busy) {
+        // The place it speaks of, a click away.
+        let name = super::title_of(page).map_or("", |key| to.t(key));
+        let place = to.row(42.0);
+        let says = to.words.with("assist.goto", "page", name);
+        let cell = Cell::new(place, Look::Leads, says);
+        to.push(cell.does(Act::Pref(Pref::Go(page))));
     }
     if talk.nothing && !talk.busy {
         // It may say otherwise: this is what Booki knows.
@@ -334,15 +388,46 @@ fn talk(to: &mut Build) {
     });
     if talk.said.is_empty() {
         wishes(to);
+    } else if !talk.busy {
+        follow(to, &talk.next);
     }
     to.end("");
 }
 
+/// How it may go on: what it thinks comes next, and from the beginning.
+fn follow(to: &mut Build, next: &[String]) {
+    let begin = to.t("assist.begin").to_string();
+    let mut all: Vec<(String, Kind, Act)> = next
+        .iter()
+        .map(|says| (says.clone(), Kind::Plain, act("ask", says)))
+        .collect();
+    all.push((begin, Kind::Quiet, act("ask-new", "")));
+    let room = to.wide - 28.0;
+    let long: Vec<f32> = all
+        .iter()
+        .map(|(says, ..)| ((to.measure)(says, 13.0, 600) + 28.0).min(room))
+        .collect();
+    let (mut places, mut left, mut line) = (Vec::new(), 0.0, 0.0);
+    for long in long {
+        if left > 0.0 && left + long > room {
+            (left, line) = (0.0, line + 1.0);
+        }
+        places.push([left, line * 38.0, long, 32.0]);
+        left += long + 8.0;
+    }
+    let [x, y, ..] = to.row_plain(line * 38.0 + 46.0);
+    for ((says, kind, does), [left, down, long, tall]) in all.into_iter().zip(places) {
+        let place = [x + 14.0 + left, y + down, long, tall];
+        let look = Look::Button { glyph: "", kind };
+        to.push(Cell::new(place, look, says).does(does));
+    }
+}
+
 /// How it would be, what changes, and the two answers.
-fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value>)) {
+fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value>), also: &[Also]) {
     let mut next = to.now.clone();
     for (key, value) in settings {
-        next[key] = value.clone();
+        super::build::put(&mut next, key, value.clone());
     }
     if let Some(pins) = pins {
         next["pinned"] = pins.clone();
@@ -358,13 +443,19 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
             all.push(("sliders", says));
         }
     }
+    all.extend(also.iter().map(|one| brings(to, one)));
     changes(to, all);
     let [x, y, ..] = to.row_plain(54.0);
     let mut left = x + 14.0;
+    let talks = talking(&to.state.talk);
     for (glyph, key, kind, does) in [
         ("check", "assist.accept", Kind::Primary, "ask-yes"),
-        ("", "assist.discard", Kind::Plain, "ask-no"),
+        ("refresh", "assist.other", Kind::Plain, "ask-other"),
+        ("", "assist.discard", Kind::Quiet, "ask-no"),
     ] {
+        if does == "ask-other" && !talks {
+            continue; // Booki knows one way
+        }
         let says = to.t(key);
         let long = (to.measure)(says, 13.0, 600) + if glyph.is_empty() { 32.0 } else { 52.0 };
         let look = Look::Button { glyph, kind };
@@ -373,45 +464,104 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     }
 }
 
+/// What a proposal brings besides, as it is told.
+fn brings(to: &Build, one: &Also) -> (&'static str, String) {
+    let (glyph, key, name) = match one {
+        Also::Task(text) => ("bell", "assist.do.task", text.clone()),
+        Also::Note(text) => ("note", "assist.do.note", text.clone()),
+        Also::Timer(minutes) => ("timer", "assist.do.timer", minutes.to_string()),
+        Also::Profile(name) => ("copy", "assist.do.profile", name.clone()),
+        Also::Open(name, ..) => ("external", "assist.do.open", name.clone()),
+    };
+    (glyph, to.words.with(key, "names", &name))
+}
+
+/// The settings that are told with the words of their page.
+const NAMES: [(&str, &str); 35] = [
+    ("theme", "ap.theme"),
+    ("surfaceStyle", "finish.title"),
+    ("materialStrength", "dock.intensity"),
+    ("surfaceColor", "surface.color"),
+    ("accent", "ap.accent"),
+    ("colorSource", "ap.accent"),
+    ("iconSize", "ap.iconSize"),
+    ("spacing", "ap.spacing"),
+    ("cornerRadius", "ap.radius"),
+    ("magnification", "be.magnify"),
+    ("showLabels", "be.showLabels"),
+    ("showIndicators", "be.showIndicators"),
+    ("edge", "be.position"),
+    ("notchPosition", "be.position"),
+    ("edgeGap", "be.edgeGap"),
+    ("autoHideMode", "beh.hide"),
+    ("autoHideDelay", "be.hideDelay"),
+    ("hideInFullscreen", "be.hideInFullscreen"),
+    ("overflowMode", "overhaul.overflow"),
+    ("focusIfRunning", "be.focusRunning"),
+    ("alwaysOnTop", "be.alwaysOnTop"),
+    ("taskbarFollow", "be.taskbarFollow"),
+    ("notchMode", "beh.hidden"),
+    ("notchTrigger", "beh.show"),
+    ("notchVisibility", "be.notchPresence"),
+    ("notchMusic", "notch.music"),
+    ("notchAgents", "be.notchAgents"),
+    ("notchLive.media", "beh.liveMedia"),
+    ("notchLive.timer", "beh.liveTimer"),
+    ("notchLive.battery", "beh.liveBattery"),
+    ("notchLive.volume", "beh.liveVolume"),
+    ("notchLive.download", "beh.liveDownload"),
+    ("notchLive.tray", "beh.liveTray"),
+    ("notchLive.hideVideo", "presence.hideVideo"),
+    ("suggestNext", "learn.next"),
+];
+
 fn setting(to: &Build, key: &str, value: &Value) -> Option<String> {
+    let label = NAMES.iter().find(|(name, _)| *name == key)?.1;
     let text = value.as_str().unwrap_or("");
-    let (label, says) = match key {
-        "theme" => ("ap.theme", to.words.of("theme", text, "system").to_string()),
-        "edge" => ("be.position", to.words.of("edge", text, "bottom").into()),
-        "autoHideMode" => {
-            let key = match text {
-                "off" => "beh.never",
-                "edge" => "beh.idle",
-                _ => "beh.covered",
-            };
-            ("beh.hide", to.t(key).into())
+    let on = |on: bool| {
+        to.t(if on {
+            "integral.enabled"
+        } else {
+            "integral.disabled"
+        })
+    };
+    let says = match (key, text) {
+        // The colour is told, and that it is one's own goes without saying.
+        ("colorSource", "custom") => return None,
+        ("colorSource", from) => to.t(if from == "windows" {
+            "assist.fromWindows"
+        } else {
+            "surface.wallpaper"
+        }),
+        ("theme", _) => to.words.of("theme", text, "system"),
+        ("edge", _) => to.words.of("edge", text, "bottom"),
+        ("surfaceStyle", _) => to.words.get(&format!("finish.{text}")),
+        ("surfaceColor", "auto" | "accent" | "wallpaper") => {
+            to.words.get(&format!("surface.{text}"))
         }
-        "iconSize" => ("ap.iconSize", format!("{value} px")),
-        "spacing" => ("ap.spacing", format!("{value} px")),
-        "cornerRadius" => ("ap.radius", format!("{value} px")),
-        "notchPosition" => {
-            let key = match text {
-                "start" => "be.notchStart",
-                "end" => "be.notchEnd",
-                _ => "be.notchCenter",
-            };
-            ("be.position", to.t(key).into())
-        }
-        "magnification" | "showLabels" | "showIndicators" | "hideInFullscreen" => {
-            let label = match key {
-                "hideInFullscreen" => "be.hideInFullscreen",
-                "magnification" => "be.magnify",
-                "showLabels" => "be.showLabels",
-                _ => "be.showIndicators",
-            };
-            let key = if value == true {
-                "integral.enabled"
-            } else {
-                "integral.disabled"
-            };
-            (label, to.t(key).into())
-        }
-        _ => return None,
+        ("notchPosition", "start") => to.t("be.notchStart"),
+        ("notchPosition", "end") => to.t("be.notchEnd"),
+        ("notchPosition", _) => to.t("be.notchCenter"),
+        ("autoHideMode", "off") => to.t("beh.never"),
+        ("autoHideMode", "edge") => to.t("beh.idle"),
+        ("autoHideMode", _) => to.t("beh.covered"),
+        ("overflowMode", "scroll") => to.t("overhaul.scroll"),
+        ("overflowMode", _) => to.t("overhaul.adapt"),
+        ("notchMode", "smart") => to.t("beh.dot"),
+        ("notchMode", "floating") => to.t("beh.floating"),
+        ("notchMode", _) => to.t("beh.attached"),
+        ("notchTrigger", "hover") => to.t("notchPage.hover"),
+        ("notchTrigger", _) => to.t("notchPage.click"),
+        ("notchVisibility", _) => on(text != "always"),
+        ("notchMusic", "playing") => to.t("notch.musicPlaying"),
+        ("notchMusic", _) => to.t("notch.musicBrief"),
+        ("materialStrength", _) => return Some(format!("{}: {value}%", to.t(label))),
+        ("autoHideDelay", _) => return Some(format!("{}: {value} ms", to.t(label))),
+        _ if value.is_number() => return Some(format!("{}: {value} px", to.t(label))),
+        _ => match value.as_bool() {
+            Some(is) => on(is),
+            None => text,
+        },
     };
     Some(format!("{}: {says}", to.t(label)))
 }
@@ -464,13 +614,13 @@ fn pin_changes(before: &Value, after: &Value, to: &Build) -> Vec<(&'static str, 
         new.into_iter().map(|at| now[at].pin).collect(),
     );
     // What was there twice is still there once.
+    let place = |pin: &Value| {
+        let path = pin["path"].as_str().filter(|path| !path.is_empty())?;
+        Some(path.replace('/', "\\").to_lowercase())
+    };
     let still = |pin: &Value| {
-        let path = pin["path"].as_str().filter(|path| !path.is_empty());
-        let same = |row: &Row| {
-            let other = row.pin["path"].as_str().unwrap_or("");
-            path.is_some_and(|path| other.eq_ignore_ascii_case(path))
-        };
-        now.iter().any(same)
+        let path = place(pin);
+        path.is_some() && now.iter().any(|row| place(row.pin) == path)
     };
     let gone = some(&was, &now).into_iter().map(|at| was[at].pin);
     let (twice, gone): (Vec<&Value>, Vec<&Value>) = gone.partition(|pin| still(pin));
@@ -595,8 +745,9 @@ fn plan(to: &mut Build) {
             Kind::Primary,
             act("far-yes", ""),
         );
+        let no = Act::Pref(Pref::Do("terms-no", String::new()));
         let place = to.row(40.0);
-        to.push(Cell::new(place, Look::Leads, to.t("clip.cancel")).does(act("terms-no", "")));
+        to.push(Cell::new(place, Look::Leads, to.t("clip.cancel")).does(no));
     }
 }
 
@@ -742,6 +893,16 @@ mod tests {
             [("iconSize".to_string(), json!(56))].into_iter().collect(),
         ));
         prefs.talk.nothing = true;
+        prefs.talk.next = vec!["Now a note".into()];
+        prefs.talk.page = Some("notch");
+        prefs.talk.wider = Some(("tidy".into(), 9));
+        prefs.talk.also = vec![
+            Also::Task("Call Ana 09:30".into()),
+            Also::Note("Shopping".into()),
+            Also::Timer(25),
+            Also::Profile("Work".into()),
+            Also::Open("Paint".into(), "x".into(), Vec::new()),
+        ];
         prefs.open.insert("sends");
         for lang in ["en", "es", "de"] {
             drawn(&prefs, &now, 720.0, lang);
@@ -754,6 +915,12 @@ mod tests {
             "Out of its group: c",
             "Into “G”: n",
             "Icon size: 56 px",
+            "To do: Call Ana 09:30",
+            "Start focusing: 25 min",
+            "Open Notch",
+            "Now a note",
+            "New conversation",
+            "Another idea",
         ] {
             assert!(has(text), "{text}");
         }
@@ -784,5 +951,52 @@ mod tests {
         assert!(does("ask-undo", ""));
         let has = |text: &str| sheet.cells.iter().any(|cell| cell.name == text);
         assert!(has("Take off, it is there twice: again") && has("Change the order"));
+    }
+
+    #[test]
+    fn every_setting_it_may_change_is_told_in_words() {
+        let now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        let mut prefs = at_ready(true);
+        let values = [
+            ("surfaceStyle", json!("mica"), "Material: Mica"),
+            ("surfaceColor", json!("#112233"), "Dock color: #112233"),
+            (
+                "colorSource",
+                json!("windows"),
+                "Accent color: The one of Windows",
+            ),
+            ("notchLive.media", json!(false), "Music and video: Disabled"),
+            ("materialStrength", json!(40), "Opacity: 40%"),
+        ];
+        let all = values
+            .iter()
+            .map(|(key, value, _)| (key.to_string(), value.clone()));
+        prefs.talk.draft = Some((None, all.collect()));
+        let sheet = drawn(&prefs, &now, 900.0, "en");
+        let names: Vec<&str> = sheet.cells.iter().map(|cell| cell.name.as_str()).collect();
+        for (key, _, says) in values {
+            let label = says.split(": ").nth(1).unwrap();
+            let told = names
+                .iter()
+                .any(|name| name.ends_with(&format!(": {label}")));
+            assert!(told, "{key} in {names:?}");
+        }
+        for (key, _) in NAMES {
+            assert!(
+                crate::assistant::may_change(key),
+                "{key} is not one of them"
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_being_answered_is_seen_before_it_ends() {
+        let now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        let mut prefs = at_ready(true);
+        prefs.talk.said = vec![(false, "hello".into())];
+        (prefs.talk.busy, prefs.talk.live) = (true, "One\ntwo so".into());
+        let sheet = drawn(&prefs, &now, 900.0, "en");
+        let has = |text: &str| sheet.cells.iter().any(|cell| cell.name == text);
+        assert!(has("One") && has("two so"), "each on its line");
     }
 }

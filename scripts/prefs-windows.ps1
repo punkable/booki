@@ -213,7 +213,22 @@ Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, applied: $(Read-Boa
 Send-Keys 'make it nice{ENTER}'; Start-Sleep 2; Save-Window 'asks-nothing'
 Send-Keys 'now really{ENTER}'; Start-Sleep 2; Save-Window 'asks-again'; Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, at last: $(Read-Board)"
 if ((Read-Board) -like '*Lost*') { Fail 'asks: it was not mended' }
-Remove-Item Env:BOOKI_ANSWERS; $script:more = @(); Stop-Settings 'prefs-asks'
+Stop-Settings 'prefs-asks'
+# A conversation that does more: a reminder, a note, a timer, a look, a page, and what may come next. It is seen while it is written, and stays when the window is shut.
+$long = 'I have put a reminder and a note, and a while to focus begins. The notch now shows as a small dot, out of the way until something happens. If you would like it to open by itself when the pointer comes near, that is in its page.'
+@("{`"say`": `"$long`", `"acts`": [{`"act`": `"task`", `"text`": `"Call Ana`", `"at`": `"9:30`"}, {`"act`": `"note`", `"text`": `"Shopping`"}, {`"act`": `"timer`", `"minutes`": 25}], `"settings`": {`"notchMode`": `"smart`", `"accent`": `"#3a8a4d`", `"captureVisible`": false}, `"page`": `"notch`", `"next`": [`"Make it open on hover`", `"Tidy my dock too`"]}",
+  '{"say": "Paint is opening.", "acts": [{"act": "open", "id": "p3"}]}') | Set-Content $answers -Encoding utf8NoBOM
+$script:more = @(); Start-Settings 'prefs-talk' 'light' 'assistant'
+$one = Find-Named "$([char]0x201C)Put my games in a group$([char]0x201D)"; $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; Save-Window 'talk-live'
+Start-Sleep 3; Save-Window 'talk-proposal'; Use-Named 'Apply'; Start-Sleep 2; Save-Window 'talk-applied'
+$now = Read-Config; $focus = ($now.pinned | Where-Object widget -eq 'focus').style; $notes = ($now.pinned | Where-Object widget -eq 'notes').style
+Say "talk: task '$($focus.tasks[0].text)' at $($focus.tasks[0].remind.at), note '$($notes.notes[-1].text)', focus until $($focus.endsAt), notch $($now.notchMode), accent $($now.accent) of $($now.colorSource)"
+if ($focus.tasks[0].remind.at -ne '09:30' -or $notes.notes[-1].text -ne 'Shopping' -or -not $focus.endsAt -or $now.notchMode -ne 'smart' -or $now.accent -ne '#3a8a4d' -or -not $now.captureVisible) { Fail 'talk: not all of it was done, or too much was' }
+Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
+Send-Keys 'open Paint{ENTER}'; Start-Sleep 4; Say "talk: Paint is open: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue)) (True is right)"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+Save-Window 'talk-opened'; Send-Keys 'my key is oc_sk_not0a0real0one0123456789{ENTER}'; Start-Sleep 1; Save-Window 'talk-secret'
+if (-not (Find-Named "That looks like a key or a password, so it has not been sent to anyone. Take it out and ask again.")) { Fail 'talk: a key was taken for words' }
+Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-talk'
 # The rest of the program busy: what is drawn does not wait for it.
 $env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true
 # A screen reader asks every window of the program, and the busy one too: this is asked to Windows alone.

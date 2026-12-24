@@ -281,6 +281,11 @@ pub(crate) fn page_of(name: &str) -> Option<&'static str> {
     };
     all_pages().find(|(id, ..)| *id == name).map(|(id, ..)| *id)
 }
+/// What a page is called.
+pub(crate) fn title_of(page: &str) -> Option<&'static str> {
+    let mut all = all_pages();
+    all.find(|(id, ..)| *id == page).map(|(_, name, ..)| *name)
+}
 pub(crate) fn hue(page: &str) -> Rgb {
     let found = all_pages().find(|(id, ..)| *id == page);
     found

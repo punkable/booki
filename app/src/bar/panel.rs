@@ -773,6 +773,15 @@ impl Panel {
         }
     }
 
+    /// Where it is written comes into sight.
+    pub(super) fn see_writing(&mut self) {
+        let field = |cell: &super::sheet::Cell| cell.writes();
+        if let Some(at) = self.sheet.cells.iter().position(field) {
+            self.wanted = self.sheet.show(at, self.wanted);
+            self.dirty = true;
+        }
+    }
+
     pub(super) fn scroll_to(&mut self, wanted: f32) {
         self.wanted = wanted.clamp(0.0, self.sheet.beyond());
         self.dirty = true;

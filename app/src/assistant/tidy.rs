@@ -543,8 +543,8 @@ pub(super) fn takes_away(before: &[PinnedApp], now: &[PinnedApp]) -> bool {
     let ids: HashSet<&str> = all(now).map(|pin| pin.id.as_str()).collect();
     let gone = all(before).filter(|pin| !ids.contains(pin.id.as_str()));
     let mut gone = gone.filter(|pin| !matches!(pin.kind.as_str(), "separator" | "group"));
-    let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-    gone.any(|pin| pin.path.is_empty() || !all(now).any(|one| same(&one.path, &pin.path)))
+    let place = |pin: &PinnedApp| pin.path.replace('/', "\\").to_lowercase();
+    gone.any(|pin| pin.path.is_empty() || !all(now).any(|one| place(one) == place(pin)))
 }
 
 #[cfg(test)]

@@ -117,6 +117,13 @@ fn minutes(style: &Style) -> i64 {
     asked.unwrap_or(25.0).clamp(1.0, 180.0).round() as i64
 }
 
+/// Begin to count that long, from now.
+pub(crate) fn begin(style: &mut Value, minutes: i64, now: &Now) {
+    style["minutes"] = minutes.clamp(1, 180).into();
+    style["remaining"] = Value::Null;
+    style["endsAt"] = (now.ms + minutes.clamp(1, 180) * 60_000).into();
+}
+
 /// Do it on what the widget keeps. False when there is nothing to change.
 pub(crate) fn apply(
     chore: &Chore,

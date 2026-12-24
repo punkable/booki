@@ -259,3 +259,21 @@ pub(crate) fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
 pub(crate) fn unprotect_data(data: &[u8]) -> Option<Vec<u8>> {
     windows_dpapi::decrypt_data(data, windows_dpapi::Scope::User, None).ok()
 }
+
+#[cfg(test)]
+mod taken_off {
+    #[test]
+    fn a_secret_leaves_the_clipboard_and_other_things_stay() {
+        let secret = format!("oc_sk_test{}", std::process::id());
+        // Another test, or another program, may have it at this moment.
+        if !super::set_clipboard_text(&format!("  {secret} ")) {
+            return;
+        }
+        super::take_off_clipboard("something else");
+        let there = super::clipboard_get_text().unwrap_or_default();
+        super::take_off_clipboard(&secret);
+        let now = super::clipboard_get_text().unwrap_or_default();
+        assert!(there.contains(&secret), "it was not that one");
+        assert!(!now.contains(&secret));
+    }
+}
