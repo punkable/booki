@@ -36,6 +36,9 @@ pub(super) fn page(to: &mut Build) {
         "notch" => notch(to),
         "system" => system(to),
         "about" => about(to),
+        "appearance" => super::look::page(to),
+        "notices" => super::told::notices(to),
+        "learning" => super::told::learning(to),
         page => {
             let (_, name, glyph, _) = super::all_pages()
                 .find(|(id, ..)| *id == page)

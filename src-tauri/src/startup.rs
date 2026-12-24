@@ -2,20 +2,6 @@
 //! windows where they belong.
 use super::*;
 
-/// If Booki comes down on its own, Windows opens it again (once it had been
-/// open for a minute, so never over and over). Not after an update or when the
-/// PC starts: those open it already.
-#[cfg(windows)]
-pub(crate) fn come_back() {
-    use windows::Win32::System::Recovery::{
-        RegisterApplicationRestart, RESTART_NO_PATCH, RESTART_NO_REBOOT,
-    };
-    let flags = RESTART_NO_PATCH | RESTART_NO_REBOOT;
-    if let Err(error) = unsafe { RegisterApplicationRestart(windows::core::w!(""), flags) } {
-        log::warn!("Windows will not open Booki again after a crash: {error}");
-    }
-}
-
 /// Append any panic (with location + version + timestamp) to a crash log next to
 /// the config, written directly so it survives even if logging is down. With
 /// `panic = "abort"` this runs just before the process exits, turning an opaque

@@ -2,7 +2,7 @@
 //! Windows for something, or go to another page.
 use super::desk::{text, Anchor, Known};
 use super::panel::{Panel, Used};
-use super::prefs::{self, build, Pref, Prefs, Program, Screen, Update};
+use super::prefs::{self, build, themes, told, Eyes, Pref, Prefs, Program, Screen, Update};
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Look, Menu};
 use super::skin::{skin, Skin};
@@ -49,6 +49,12 @@ pub(crate) enum Fact {
     /// These were kept, or could not be.
     Kept(Map<String, Value>, bool),
     Told(u8, &'static str),
+    Deeds(Vec<told::Deed>),
+    Learned(told::Learned),
+    Access(String),
+    Senders(Vec<Program>),
+    /// A colour of the screen.
+    Colour(String),
     Look,
 }
 
@@ -81,6 +87,7 @@ impl Stage {
         };
         state.facts.version = env!("CARGO_PKG_VERSION").into();
         state.facts.taken = crate::hotkeys::hotkeys_refused();
+        state.mine = Kept::read().mine;
         self.desk.prefs = Some(Box::new(Open {
             panel,
             skin: self.prefs_skin(),
@@ -100,6 +107,10 @@ impl Stage {
     pub(super) fn shut_prefs(&mut self) {
         self.keep_prefs();
         if let Some(mut open) = self.desk.prefs.take() {
+            Kept {
+                mine: open.state.mine.clone(),
+            }
+            .write();
             open.panel.listen(false);
             open.panel.hide();
             open.panel.destroy();
@@ -157,7 +168,13 @@ impl Stage {
             paint.wide(text, super::paint::Type::new(size, weight))
         };
         let words = words(native_text::current());
-        let (sheet, place) = open.state.sheet(size, (&now, words), &measure);
+        let eyes = Eyes {
+            world: &self.world,
+            around: &self.around,
+            now: self.said_at,
+            mica: super::skin::MICA.load(std::sync::atomic::Ordering::Relaxed),
+        };
+        let (sheet, place) = open.state.sheet(size, (&now, words, eyes), &measure);
         open.panel.calm = !self.world.animations;
         if let Err(error) = open
             .panel
@@ -188,6 +205,9 @@ impl Stage {
             open.state.told = None;
         }
         open.state.page = page;
+        open.state.trying = None;
+        open.state.making = false;
+        open.state.before = None;
         open.state.writing = "search";
         open.state.written.clear();
         open.state.listens = None;
@@ -217,8 +237,32 @@ impl Stage {
                     know(Fact::Programs(programs()));
                 });
             }
+            "notices" => {
+                ask_deeds();
+                self.ask_senders(false);
+            }
+            "learning" => ask_learned(),
             _ => {}
         }
+    }
+
+    /// Whether Windows lets it hear other apps, and which ones speak.
+    fn ask_senders(&self, asks: bool) {
+        let rules = &self.prefs_now()["appNotices"];
+        if !asks && rules["enabled"] != true && rules["badges"] != true {
+            return;
+        }
+        spawn(async move {
+            let access = crate::app_notices::app_notices_access(asks).await;
+            know(Fact::Access(access.unwrap_or("unavailable").into()));
+            let all = crate::app_notices::app_notice_sources().await;
+            let all = all.unwrap_or_default().into_iter().map(|one| Program {
+                path: format!("shell:AppsFolder\\{}", one.id),
+                id: one.id,
+                name: one.name,
+            });
+            know(Fact::Senders(all.collect()));
+        });
     }
 
     pub(super) fn fact(&mut self, fact: Fact) {
@@ -241,6 +285,11 @@ impl Stage {
                 }
                 self.refresh();
             }
+            Fact::Deeds(all) => facts.deeds = Some(all),
+            Fact::Learned(all) => facts.learned = all,
+            Fact::Access(access) => facts.access = Some(access),
+            Fact::Senders(all) => facts.senders = all,
+            Fact::Colour(colour) => return self.wear_own(&colour),
             Fact::Look => {}
         }
         self.renew_prefs();
@@ -265,7 +314,12 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
-        for used in open.panel.hear(&self.paint) {
+        let over = open.panel.over;
+        let all = open.panel.hear(&self.paint);
+        if open.panel.over != over {
+            self.try_on();
+        }
+        for used in all {
             match used {
                 Used::Act(at, Act::Menu(menu @ Menu::Choices(_)), _) => {
                     let place = self.desk.prefs.as_ref();
@@ -295,8 +349,15 @@ impl Stage {
                     }
                 }
                 Used::Wrote(written) => {
+                    let mut code = None;
                     if let Some(open) = &mut self.desk.prefs {
+                        let whole = open.state.writing == "own.code";
+                        code = crate::colour::parse(written.trim()).filter(|_| whole);
                         open.state.written = written;
+                    }
+                    if let Some(code) = code {
+                        self.wear_own(&crate::colour::hex(code));
+                        continue;
                     }
                     self.show_prefs(None);
                 }
@@ -335,6 +396,60 @@ impl Stage {
                 _ => {}
             }
         }
+    }
+
+    /// What the hand is on is worn by the dock of the page, not yet by the
+    /// real one.
+    fn try_on(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if open.state.page != "appearance" || open.panel.pressed() {
+            return;
+        }
+        let cells = &open.panel.sheet.cells;
+        let cell = open.panel.over.and_then(|at| cells.get(at));
+        let tried = cell.and_then(|cell| match &cell.act {
+            Some(Act::Pref(Pref::Wear(patch, name))) => Some((patch.clone(), name.clone())),
+            Some(Act::Pref(Pref::Set("surfaceStyle", style))) => {
+                Some((json!({ "surfaceStyle": style }), cell.name.clone()))
+            }
+            _ => None,
+        });
+        if open.state.trying != tried {
+            open.state.trying = tried;
+            self.show_prefs(None);
+        }
+    }
+
+    /// Put on a whole look, and keep the way back.
+    fn wear(&mut self, patch: &Value) {
+        let now = self.prefs_now();
+        if let Some(open) = &mut self.desk.prefs {
+            let look = ["colorSource", "accent", "surfaceColor", "surfaceTint"];
+            let look = look.map(|key| (key.to_string(), now[key].clone()));
+            open.state
+                .before
+                .get_or_insert_with(|| Value::Object(look.into_iter().collect()));
+            open.state.trying = None;
+        }
+        for (key, value) in patch.as_object().into_iter().flatten() {
+            self.set_pref(key, value.clone());
+        }
+        self.keep_prefs();
+    }
+
+    /// A colour of one's own: it is remembered, to find it again.
+    fn wear_own(&mut self, colour: &str) {
+        for (key, value) in themes::own(colour).as_object().into_iter().flatten() {
+            self.set_pref(key, value.clone());
+        }
+        if let Some(open) = &mut self.desk.prefs {
+            open.state.making = true;
+            open.state.mine = colour.into();
+            open.keep_at.get_or_insert_with(|| Instant::now() + KEEPS);
+        }
+        self.show_prefs(None);
     }
 
     fn key_in_prefs(&mut self, key: u16, held: super::hands::Held) {
@@ -447,7 +562,14 @@ impl Stage {
                 open.state.sought = Some(label);
                 return self.go_to(page);
             }
+            Pref::Wear(patch, _) => {
+                open.state.making = false;
+                self.wear(&patch);
+            }
+            // The one that was written by hand is already there.
+            Pref::Set("surfaceColor", value) if value == "#" => return,
             Pref::Set(path, value) => {
+                open.state.trying = None;
                 if path == "monitor" {
                     let screens = open.state.facts.screens.iter();
                     let mut screens = screens.filter(|one| json!(one.index) == value);
@@ -463,6 +585,31 @@ impl Stage {
                     "notchMode" | "monitor" => self.show_notch_place(),
                     _ => {}
                 }
+            }
+            Pref::Slide(path @ ("own.hue" | "own.light"), _) => {
+                let Some(part) = part else { return };
+                let now = self.prefs_now();
+                let now = now["accent"].as_str().and_then(crate::colour::parse);
+                let now = now.unwrap_or([223, 170, 117]);
+                let Some(open) = &mut self.desk.prefs else {
+                    return;
+                };
+                let lch = crate::colour::seen(now);
+                if lch.vivid > 0.012 && path == "own.light" && open.state.hue == 0.0 {
+                    open.state.hue = lch.hue;
+                }
+                let colour = if path == "own.hue" {
+                    open.state.hue = part * 359.9;
+                    themes::colour_at(open.state.hue, themes::light_of(now))
+                } else {
+                    let hue = if lch.vivid > 0.03 {
+                        lch.hue
+                    } else {
+                        open.state.hue
+                    };
+                    themes::colour_at(hue, part)
+                };
+                return self.wear_own(&crate::colour::hex(colour));
             }
             Pref::Slide(path, [from, to, step]) => {
                 let Some(part) = part else { return };
@@ -604,6 +751,22 @@ impl Stage {
             "app-add" | "app-gone" => {
                 let (list, id) = about.split_once(' ').unwrap_or_default();
                 let mut now = self.prefs_now();
+                if list == "appNotices" {
+                    let mut all = now[list]["apps"].take();
+                    let mut all = all.as_array_mut().map(std::mem::take).unwrap_or_default();
+                    all.retain(|one| one["id"] != id);
+                    let senders = self
+                        .desk
+                        .prefs
+                        .as_ref()
+                        .map(|open| &open.state.facts.senders);
+                    let mut senders = senders.into_iter().flatten();
+                    if let Some(one) = senders.find(|one| one.id == id && what == "app-add") {
+                        all.push(json!({ "id": one.id, "name": one.name }));
+                    }
+                    self.set_pref("appNotices.apps", all.into());
+                    self.keep_prefs();
+                }
                 if list == "hideForApps" {
                     let mut all: Vec<Value> =
                         now[list].take().as_array().cloned().unwrap_or_default();
@@ -616,6 +779,97 @@ impl Stage {
                 }
                 if let Some(open) = &mut self.desk.prefs {
                     open.state.written.clear();
+                }
+            }
+            "surprise" => {
+                let seed = crate::clock::now_ms() as u32;
+                let part = |by: u32| (seed.wrapping_mul(by) >> 16) as f32 / 65_535.0;
+                let colour = themes::surprise(part(2_654_435_761), part(40_503_777));
+                self.wear(&themes::own(&colour));
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.making = true;
+                    open.state.mine = colour;
+                }
+            }
+            "look-back" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.making = false;
+                    if let Some(before) = open.state.before.take() {
+                        for (key, value) in before.as_object().into_iter().flatten() {
+                            self.set_pref(key, value.clone());
+                        }
+                        self.keep_prefs();
+                    }
+                }
+            }
+            "own" => {
+                let now = self
+                    .skin
+                    .as_ref()
+                    .map(|skin| crate::colour::hex(skin.accent));
+                let mine = self.desk.prefs.as_ref().map(|open| open.state.mine.clone());
+                let mine = mine.filter(|mine| !mine.is_empty()).or(now);
+                let mine = mine.unwrap_or_else(|| "#dfaa75".into());
+                self.wear(&themes::own(&mine));
+                return self.wear_own(&mine);
+            }
+            "dropper" => super::dropper::pick(|colour| {
+                know(Fact::Colour(crate::colour::hex(colour)));
+            }),
+            "app-notices" => {
+                let path = if about == "enabled" {
+                    "appNotices.enabled"
+                } else {
+                    "appNotices.badges"
+                };
+                let on = build::at(&self.prefs_now(), path) != true;
+                self.set_pref(path, on.into());
+                self.keep_prefs();
+                if on {
+                    self.ask_senders(true);
+                }
+            }
+            "put-back" => {
+                let id: i64 = about.parse().unwrap_or(0);
+                spawn(async move {
+                    let all = crate::activity::activity_list().await;
+                    let Some(one) = all.into_iter().find(|one| one.id == id) else {
+                        return;
+                    };
+                    super::desk::keep(&app, |pins| super::pins::return_all(pins, &one.pins));
+                    let _ = crate::activity::activity_undone(app, id).await;
+                    ask_deeds();
+                });
+            }
+            "forget-deeds" => {
+                spawn(async move {
+                    let _ = crate::activity::activity_clear(app).await;
+                    ask_deeds();
+                });
+            }
+            "restore-ideas" => {
+                self.set_pref("ignoredAppSuggestions", json!([]));
+                self.keep_prefs();
+                spawn(async {
+                    let done = crate::foresight::suggestions_restore().await;
+                    know(match done {
+                        Ok(()) => Fact::Told(1, "learn.restored"),
+                        Err(_) => Fact::Told(3, "overhaul.failed"),
+                    });
+                    ask_learned();
+                });
+            }
+            "forget" => {
+                if self.arm("forget", ARMED) {
+                    super::forget_picks();
+                    crate::notch_manners::notch_forget();
+                    std::thread::spawn(|| {
+                        know(match crate::usage::clear_local() {
+                            Ok(()) => Fact::Told(1, "premium.historyCleared"),
+                            Err(_) => Fact::Told(3, "overhaul.failed"),
+                        });
+                        ask_learned();
+                    });
                 }
             }
             "update-look" => self.look_for_update(),
@@ -716,4 +970,45 @@ fn programs() -> Vec<Program> {
     }
     all.sort_by_key(|one| one.name.to_lowercase());
     all
+}
+
+fn ask_deeds() {
+    spawn(async {
+        let all = crate::activity::activity_list().await;
+        let (words, now) = (words(native_text::current()), crate::clock::now_ms());
+        let all = all.iter().map(|one| told::deed(one, words, now)).collect();
+        know(Fact::Deeds(all));
+    });
+}
+
+fn ask_learned() {
+    spawn(async {
+        let found = serde_json::to_value(crate::foresight::learned().await);
+        let found = found.ok().and_then(|all| serde_json::from_value(all).ok());
+        know(Fact::Learned(found.unwrap_or_default()));
+    });
+}
+
+/// What is only a comfort of this window, apart from the settings.
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+#[serde(default)]
+struct Kept {
+    /// The last colour of one's own.
+    mine: String,
+}
+
+impl Kept {
+    fn file() -> std::path::PathBuf {
+        crate::config::config_dir().join("settings-window.json")
+    }
+    fn read() -> Self {
+        let file = std::fs::read(Self::file()).ok();
+        file.and_then(|file| serde_json::from_slice(&file).ok())
+            .unwrap_or_default()
+    }
+    fn write(&self) {
+        if let Ok(file) = serde_json::to_vec(self) {
+            let _ = crate::snapshot::write_bytes(&Self::file(), &file);
+        }
+    }
 }

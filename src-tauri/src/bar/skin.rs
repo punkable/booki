@@ -17,7 +17,10 @@ pub(crate) type Tint = (Rgb, f32);
 #[derive(Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub(crate) struct Picture {
-    accent: Option<String>,
+    pub accent: Option<String>,
+    /// The colours it is made of, the most first.
+    #[serde(default)]
+    pub colours: Vec<String>,
     #[serde(flatten)]
     edges: std::collections::HashMap<String, serde_json::Value>,
 }

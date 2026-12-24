@@ -183,7 +183,7 @@ impl Stage {
         }
         match hint {
             _ if leaves => {
-                let of = super::screen::pictures_of(&self.shown[moved].tile);
+                let of = super::tiles::pictures_of(&self.shown[moved].tile);
                 let picture = of.first().and_then(|picture| self.pictures.get(picture));
                 self.show_name_at_pointer(words.get("m.remove"), picture.as_deref());
             }

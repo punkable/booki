@@ -30,6 +30,8 @@ mod drags;
 #[cfg(windows)]
 mod draw;
 #[cfg(windows)]
+mod dropper;
+#[cfg(windows)]
 mod drops;
 mod field;
 #[cfg(windows)]

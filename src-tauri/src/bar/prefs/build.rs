@@ -2,7 +2,7 @@
 //! control each. A page only says what there is; where it goes is told here.
 use super::super::sheet::{Act, Box4, Cell, Kind, Look, Menu, Scene};
 use super::super::words::Words;
-use super::{Pref, Prefs};
+use super::{Eyes, Pref, Prefs};
 use serde_json::Value;
 
 /// How wide a text is: its size and its weight.
@@ -28,6 +28,7 @@ pub(crate) struct Build<'a> {
     pub now: &'a Value,
     pub state: &'a Prefs,
     pub measure: Measure<'a>,
+    pub eyes: Eyes<'a>,
     /// The card that is open, and how many rows it has.
     card: Option<usize>,
     rows: usize,
@@ -83,7 +84,7 @@ impl<'a> Build<'a> {
     pub(crate) fn new(
         [x, y, wide]: [f32; 3],
         (words, now, state): (&'a Words, &'a Value, &'a Prefs),
-        measure: Measure<'a>,
+        (measure, eyes): (Measure<'a>, Eyes<'a>),
     ) -> Self {
         Self {
             cells: Vec::new(),
@@ -94,6 +95,7 @@ impl<'a> Build<'a> {
             now,
             state,
             measure,
+            eyes,
             card: None,
             rows: 0,
             places: Vec::new(),
@@ -303,6 +305,17 @@ impl<'a> Build<'a> {
         let says = now.or(choice.all.first()).map_or("", |(_, says)| says);
         let cell = Cell::new(place, Look::Drop, says).says(label);
         self.push(cell.does(Act::Menu(Menu::Choices(choice.clone()))));
+    }
+
+    /// Where something is written: the field itself while it is, and what it
+    /// has otherwise.
+    pub(crate) fn field(&mut self, id: &'static str, at: Box4, name: &str, has: &str) {
+        self.push(if self.state.writing == id {
+            Cell::new(at, Look::Field, name)
+        } else {
+            let cell = Cell::new(at, Look::Shut(has.into()), name).says(has);
+            cell.does(Act::Pref(Pref::Write(id)))
+        });
     }
 
     pub(crate) fn button(&mut self, (label, hint): (&str, &str), says: &str, kind: Kind, act: Act) {

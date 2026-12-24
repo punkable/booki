@@ -14,7 +14,7 @@ use super::notes::Note;
 use super::paint::Paint;
 use super::pictures::Pictures;
 use super::skin::{skin, Back, Skin, World};
-use super::tiles::{tiles, Around, Face, Mini, Picture, Tile};
+use super::tiles::{pictures_of, tiles, Around, Face, Picture, Tile};
 use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
 use super::{cards, paint::Pixels, Call, FromPage};
@@ -1556,39 +1556,6 @@ fn gone(error: &windows::core::Error) -> bool {
 pub(super) fn cover_of(media: Option<&Media>) -> Option<Picture> {
     let id = &media?.art_id;
     (!id.is_empty()).then(|| Picture::Data(format!("art:{id}")))
-}
-
-pub(super) fn pictures_of(tile: &Tile) -> Vec<Picture> {
-    let mut all = match &tile.face {
-        Face::Icon(picture, _) | Face::Guess(picture, _) | Face::Wide { picture, .. } => {
-            vec![picture.clone()]
-        }
-        Face::Group { cover, minis, .. } => minis
-            .iter()
-            .filter_map(|mini| match mini {
-                Mini::Picture(picture, _) => Some(picture.clone()),
-                Mini::Glyph(..) => None,
-            })
-            .chain(cover.clone())
-            .collect(),
-        Face::Action { cover, .. } => cover.iter().cloned().collect(),
-        Face::Card(card) => {
-            let of = |kind: &str, id: &str| Picture::Data(format!("{kind}:{id}"));
-            match &card.body {
-                cards::Body::Player { art_id, .. } if !art_id.is_empty() => {
-                    vec![of("art", art_id)]
-                }
-                cards::Body::Player { .. } => card.player.iter().cloned().collect(),
-                cards::Body::Note {
-                    picture: Some(id), ..
-                } => vec![of("copied", id)],
-                _ => Vec::new(),
-            }
-        }
-        _ => Vec::new(),
-    };
-    all.retain(|picture| !matches!(picture, Picture::Drawn(..)));
-    all
 }
 
 /// It shows what is drawn and nothing else: clicks go through it.

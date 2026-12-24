@@ -18,7 +18,6 @@ Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
   [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string name; public short spec, driver, size, extra; public int fields, x, y, turn, fixedOut;
   public short color, duplex, yres, tt, collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string form;
   public short log; public int bits, width, height, flags, hertz, a, b, c, d, e, f, g, h; }
-[DllImport("kernel32.dll")] public static extern IntPtr CreateRemoteThread(IntPtr process, IntPtr safety, IntPtr stack, IntPtr start, IntPtr value, uint flags, IntPtr id);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettingsW(string device, int which, ref Mode mode);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
 '@
@@ -121,15 +120,6 @@ $pins = @(
   @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' }, @{ id = 'clips'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'media'; kind = 'widget'; widget = 'media' })
 
 if (-not $Wild) {
-# Brought down after a minute, Windows opens it again. This machine may not report crashes, so it only says what happened.
-Use-Booki 'comes-back' @{} {
-  Start-Sleep -Seconds 62; $was = $running.Id; $null = [Booki.Hand]::CreateRemoteThread($running.Handle, 0, 0, 1, 0, 0, 0)
-  $until = (Get-Date).AddSeconds(40); do { Start-Sleep -Seconds 2; $again = Get-Process ([IO.Path]::GetFileNameWithoutExtension($Program)) -ErrorAction SilentlyContinue | Where-Object Id -ne $was | Select-Object -First 1 } while (-not $again -and (Get-Date) -lt $until)
-  $off = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting' -ErrorAction SilentlyContinue
-  Say "comes back: reports of errors are $(if ($off.Disabled -eq 1) { 'off' } else { 'on' }) here, the service is $((Get-Service WerSvc -ErrorAction SilentlyContinue).StartType)"
-  Say "comes back: closed by the crash: $($running.HasExited), open again: $([bool]$again)"
-  if ($again) { Start-Sleep -Seconds 6; Save-Picture 'comes-back'; $script:running = $again } else { $script:running = Start-Process -FilePath $Program -PassThru; Start-Sleep -Seconds 8 }
-}
 # Every edge, with each thing that opens there.
 foreach ($edge in 'bottom', 'top', 'left', 'right') {
   Use-Booki "edge-$edge" @{ edge = $edge } {
@@ -204,7 +194,7 @@ function Close-Explorer { foreach ($one in @($shell.Windows())) { $one.Quit() };
 function Get-InExplorer([string[]]$Names) {
   foreach ($window in Get-Windows 'CabinetWClass') { foreach ($name in $Names) { foreach ($end in '', '.txt', '.lnk') {
     $one = $window.FindFirst('Descendants', [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.PropertyCondition]::new($Auto::NameProperty, "$name$end"), [System.Windows.Automation.PropertyCondition]::new($Auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
-    if ($one -and -not $one.Current.IsOffscreen) { $at = $one.Current.BoundingRectangle; return [pscustomobject]@{ Name = $name; X = [int]($at.X + 18); Y = [int]($at.Y + $at.Height / 2) } }
+    if ($one -and -not $one.Current.IsOffscreen) { $at = $one.Current.BoundingRectangle; if ($at.Bottom -gt $window.Current.BoundingRectangle.Bottom - 50) { continue }; return [pscustomobject]@{ Name = $name; X = [int]($at.X + 18); Y = [int]($at.Y + $at.Height / 2) } }
   } } }
 }
 Use-Booki 'hands' @{} {
@@ -219,16 +209,16 @@ Use-Booki 'hands' @{} {
     Say "hands, ${Label}: $($row -join ', ')"; "$($row -join ', ')"
   }
   function Expect([string]$What, [string]$Row, [string]$Like) { if ($Row -notlike $Like) { Trouble "hands: $What" } }
-  $program = Get-InExplorer 'A program of mine'; $folder = Get-InExplorer 'A folder of mine'; $text = Get-InExplorer 'A text of mine'
-  if (-not $program -or -not $folder -or -not $text) { Trouble 'hands: not in Explorer'; Save-Picture 'hands-none'; return }
-  Expect 'a program on an app did not make a group' (Bring 'program-on-app' $program 'Character')[-1] '*(Character Map+A program of mine)*'
+  $prog = Get-InExplorer 'A program of mine'; $folder = Get-InExplorer 'A folder of mine'; $text = Get-InExplorer 'A text of mine'
+  if (-not $prog -or -not $folder -or -not $text) { Trouble 'hands: not in Explorer'; Save-Picture 'hands-none'; return }
+  Expect 'a program on an app did not make a group' (Bring 'program-on-app' $prog 'Character')[-1] '*(Character Map+A program of mine)*'
   Click-Named 'Undo'; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Character')) { Trouble 'hands: the group was not undone' }
   Expect 'a folder between two was not put there' (Bring 'folder-between' $folder 'Gone' -0.47)[-1] '*Character Map, A folder of mine, Gone*'
-  Expect 'a program did not go into the group' (Bring 'program-in-group' $program 'Tools')[-1] '*Tools(*A program of mine)*'
+  Expect 'a program did not go into the group' (Bring 'program-in-group' $prog 'Tools')[-1] '*Tools(*A program of mine)*'
   Expect 'a text on an app was pinned' (Bring 'text-on-app' $text 'Character')[-1] '*Explorer, Character Map, A folder*'
   Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
   # From the list of apps of Windows, and from the Start menu.
-  Close-Explorer; Open-Explorer 'shell:AppsFolder'; $app = Get-InExplorer 'Paint', 'Calculator', 'Notepad', 'Terminal', 'Settings', 'Character Map', 'File Explorer', 'Google Chrome', 'Firefox', 'Microsoft Edge'
+  Close-Explorer; Open-Explorer 'shell:AppsFolder'; $app = Get-InExplorer 'Application Verifier (X64)', '7-Zip File Manager', 'Paint', 'Calculator', 'Notepad', 'Terminal', 'Settings', 'Character Map', 'File Explorer', 'Google Chrome', 'Firefox', 'Microsoft Edge'
   if ($app) { Expect "$($app.Name), of the list of apps, was not pinned" (Bring 'from-apps' $app 'Gone' -0.47)[-1] "*$($app.Name), Gone*" } else { Trouble 'hands: no app in the list of apps'; Save-Picture 'hands-no-apps' }
   Close-Explorer
   Send-Keys '^{ESC}'; Start-Sleep -Seconds 2; Save-Picture 'hands-start'
@@ -238,7 +228,7 @@ Use-Booki 'hands' @{} {
   # The right button beside an icon is for the dock, and on it for the app.
   function Read-Menu { @(Get-Windows 'BookiPanel' | ForEach-Object { $_.FindAll('Children', $everything) } | ForEach-Object { $_.Current.Name }) }
   $a = Get-Tile 'Gone'; $line = Get-Tiles | Where-Object { $_.X -gt $a.X } | Select-Object -First 1
-  foreach ($spot in @('on', $a.X, $a.Y), @('between', [int]($a.At.Right + 3), $a.Y), @('over', $a.X, [int]($a.At.Top - 4)), @('under', $a.X, [int]($a.At.Bottom + 4))) {
+  foreach ($spot in @('on', $a.X, $a.Y), @('between', [int]($a.At.Right + 3), $a.Y), @('over', $a.X, [int]($a.At.Top + 3)), @('under', $a.X, [int]($a.At.Bottom - 3))) {
     Point-At $spot[1] $spot[2]; Start-Sleep -Milliseconds 300; Click-Right; Start-Sleep -Milliseconds 700; $menu = Read-Menu; Save-Picture "hands-right-$($spot[0])"
     $dock = $menu -contains 'Dock style'; Say "hands, right button $($spot[0]): $(if ($dock) { 'the dock' } else { 'the app' })"
     if ($dock -ne ($spot[0] -ne 'on')) { Trouble "hands: right button $($spot[0]) an icon: $($menu -join ', ')" }
@@ -262,11 +252,11 @@ Use-Booki 'hands' @{} {
 }
 Remove-Item $desktop -Recurse -Force -ErrorAction SilentlyContinue
 # What it is made of, each over the same page.
-foreach ($look in 'glass', 'acrylic', 'mica', 'clear', 'solid', 'none') {
+foreach ($stuff in 'glass', 'acrylic', 'mica', 'clear', 'solid', 'none') {
   foreach ($theme in 'dark', 'light') {
-    Use-Booki "material-$look-$theme" @{ surfaceStyle = $look; theme = $theme } {
+    Use-Booki "material-$stuff-$theme" @{ surfaceStyle = $stuff; theme = $theme } {
       Start-Process powershell -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form -Property @{ Text = 'A page'; StartPosition = 'Manual'; Left = 420; Top = 380; Width = 420; Height = 360; BackColor = 'White' }; `$t = New-Object Windows.Forms.Label -Property @{ Dock = 'Fill'; Font = 'Segoe UI,13'; Text = ('Words behind the dock, to see what it does. ' * 40) }; `$f.Controls.Add(`$t); `$f.ShowDialog()"
-      Start-Sleep -Seconds 4; Save-Picture "material-$look-$theme"
+      Start-Sleep -Seconds 4; Save-Picture "material-$stuff-$theme"
       Get-Process powershell -ErrorAction SilentlyContinue | Where-Object Id -ne $PID | Stop-Process -Force
     }
   }

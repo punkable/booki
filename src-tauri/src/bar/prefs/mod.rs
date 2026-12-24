@@ -3,11 +3,16 @@
 //! and what its controls do, in `prefs_stage.rs`.
 pub(crate) mod build;
 mod keys;
+pub(crate) mod look;
 mod pages;
+pub(crate) mod themes;
+pub(crate) mod told;
 
 use super::field::Field;
 use super::sheet::{Act, Cell, Kind, Look, Sheet};
-use super::words::Words;
+use super::skin::World;
+use super::tiles::Around;
+use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
 use build::{words as text, Build, Measure};
 #[cfg_attr(not(windows), allow(unused_imports))]
@@ -25,6 +30,8 @@ pub(crate) enum Pref {
     Go(&'static str),
     /// Keep this value, at its place inside the settings.
     Set(&'static str, Value),
+    /// A theme: all that it changes, and its name.
+    Wear(Value, String),
     /// Dragged along: from, to and by how much.
     Slide(&'static str, [f32; 3]),
     /// Fold a part away, or open it.
@@ -66,6 +73,12 @@ pub(crate) struct Facts {
     pub taken: Vec<String>,
     pub version: String,
     pub update: Update,
+    /// What Booki did by itself, and what it has learned.
+    pub deeds: Option<Vec<told::Deed>>,
+    pub learned: told::Learned,
+    /// Whether Windows lets it hear other apps, and those that speak.
+    pub access: Option<String>,
+    pub senders: Vec<Program>,
 }
 
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -99,6 +112,24 @@ pub(crate) struct Prefs {
     pub told: Option<(u8, String)>,
     /// The setting that was looked for, until it was brought into sight.
     pub sought: Option<String>,
+    /// What is worn while the hand is on it, and its name.
+    pub trying: Option<(Value, String)>,
+    /// How it looked before another theme was put on.
+    pub before: Option<Value>,
+    /// A colour of one's own is being made; the last one, and its hue.
+    pub making: bool,
+    pub mine: String,
+    pub hue: f32,
+}
+
+/// What the pages need to see of the rest.
+#[derive(Clone, Copy)]
+pub(crate) struct Eyes<'a> {
+    pub world: &'a World,
+    pub around: &'a Around,
+    pub now: Now,
+    /// This Windows has Mica.
+    pub mica: bool,
 }
 
 impl Default for Prefs {
@@ -113,6 +144,11 @@ impl Default for Prefs {
             facts: Facts::default(),
             told: None,
             sought: None,
+            trying: None,
+            before: None,
+            making: false,
+            mine: String::new(),
+            hue: 0.0,
         }
     }
 }
@@ -283,14 +319,14 @@ impl Prefs {
     pub(crate) fn sheet(
         &self,
         size: [f32; 2],
-        (now, words): (&Value, &Words),
+        (now, words, eyes): (&Value, &Words, Eyes),
         measure: Measure,
     ) -> (Sheet, Option<f32>) {
         let [w, h] = size;
         let room = w - SIDE;
         let wide = (room - 56.0).min(760.0);
         let x = SIDE + ((room - wide) / 2.0).clamp(20.0, 60.0);
-        let mut page = Build::new([x, 26.0, wide], (words, now, self), measure);
+        let mut page = Build::new([x, 26.0, wide], (words, now, self), (measure, eyes));
         if let Some((tone, says)) = &self.told {
             let says = says.clone();
             page.notice(*tone, &says, None);
@@ -417,9 +453,24 @@ pub(crate) mod tests {
     use super::*;
     use crate::config::Config;
 
+    /// A world to look at, with nothing in it.
+    pub(crate) fn see<T>(with: impl FnOnce(Eyes) -> T) -> T {
+        let (world, around) = (World::default(), Around::default());
+        with(Eyes {
+            world: &world,
+            around: &around,
+            now: super::super::words::tests::NOW,
+            mica: true,
+        })
+    }
+
     pub(crate) fn drawn(prefs: &Prefs, now: &Value, width: f32, lang: &str) -> Sheet {
         let measure = |text: &str, size: f32, _| text.chars().count() as f32 * size * 0.52;
-        prefs.sheet([width, 760.0], (now, words(lang)), &measure).0
+        see(|eyes| {
+            prefs
+                .sheet([width, 760.0], (now, words(lang), eyes), &measure)
+                .0
+        })
     }
     fn usual() -> Value {
         serde_json::to_value(Config::default()).unwrap()
@@ -485,7 +536,7 @@ pub(crate) mod tests {
                 sought: Some(en.get(sought).into()),
                 ..Default::default()
             };
-            prefs.sheet([960.0, 760.0], (now, en), &measure).1
+            see(|eyes| prefs.sheet([960.0, 760.0], (now, en, eyes), &measure).1)
         };
         let mut now = usual();
         assert!(place(&now, "be.edgeGap").is_some());

@@ -8,6 +8,7 @@ use super::field::Field;
 use super::fresh::New;
 use super::links::Link;
 use super::prefs::build::Choice;
+use super::prefs::look::Sample;
 use super::prefs::Pref;
 use super::skin::Tint;
 use super::sky::Air;
@@ -296,6 +297,20 @@ pub(crate) enum Look {
     Screen,
     Spot(bool),
     Logo,
+    /// The dock itself, over a piece of desktop.
+    Stage(Box<Sample>),
+    /// A theme, by its fill and its accent; `true` from the desktop picture.
+    Theme(Rgb, Rgb, bool),
+    /// A colour of one's own.
+    Mine(Option<Rgb>),
+    /// What the dock can be made of.
+    Stuff {
+        style: &'static str,
+        fill: Tint,
+        line: Tint,
+    },
+    /// Colours to slide along, and the one that is chosen.
+    Strip(f32, Vec<Rgb>, Rgb),
 }
 
 /// What a small picture of the desktop shows.
@@ -381,6 +396,7 @@ impl Cell {
 
     pub(crate) fn pictures(&self) -> Vec<&Picture> {
         match &self.look {
+            Look::Stage(sample) => sample.pictures.iter().collect(),
             Look::Face(picture, _)
             | Look::Small(picture, _)
             | Look::Photo(picture, _)
@@ -414,7 +430,7 @@ impl Cell {
     pub(crate) fn role(&self) -> Role {
         match &self.look {
             Look::Field => Role::Edit,
-            Look::Slide(..) => Role::Slider,
+            Look::Slide(..) | Look::Strip(..) => Role::Slider,
             Look::Bar(..) if self.act.is_some() => Role::Slider,
             Look::Row { .. } => Role::MenuItem,
             Look::Tile { .. } | Look::Photo(..) | Look::Hit { .. } | Look::Widget(_) => Role::Item,

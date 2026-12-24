@@ -668,8 +668,6 @@ pub fn run() {
                 let _ = handle_pin_argv(app.handle(), &argv);
             }
             startup::repair_autostart();
-            #[cfg(windows)]
-            startup::come_back();
             let name = app.package_info().name.clone();
             std::thread::spawn(move || {
                 icon_cache::tidy();

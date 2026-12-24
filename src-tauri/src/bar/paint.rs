@@ -466,6 +466,55 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// Colours from one end of a shape to the other.
+    pub(super) fn along(
+        &self,
+        at: Box4,
+        corner: Corner,
+        colours: &[crate::colour::Rgb],
+    ) -> Result<()> {
+        let last = (colours.len().max(2) - 1) as f32;
+        let stops: Vec<_> = colours
+            .iter()
+            .enumerate()
+            .map(|(nth, rgb)| D2D1_GRADIENT_STOP {
+                position: nth as f32 / last,
+                color: colour((*rgb, 1.0)),
+            })
+            .collect();
+        let how = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: Vector2::new(at[0], at[1]),
+            endPoint: Vector2::new(at[0] + at[2], at[1]),
+        };
+        unsafe {
+            let on: &ID2D1RenderTarget = self.on;
+            let stops =
+                on.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+            let brush = self.on.CreateLinearGradientBrush(&how, None, &stops)?;
+            self.on.FillGeometry(&self.shape(at, corner)?, &brush, None);
+        }
+        Ok(())
+    }
+
+    /// Paint with another corner and another size, and be back.
+    pub(super) fn moved(
+        &self,
+        [x, y]: [f32; 2],
+        part: f32,
+        with: impl FnOnce(&Self) -> Result<()>,
+    ) -> Result<()> {
+        unsafe {
+            let mut was = Matrix3x2::identity();
+            self.on.GetTransform(&mut was);
+            let mut here = Matrix3x2::translation(x, y);
+            (here.M11, here.M22) = (part, part);
+            self.on.SetTransform(&(here * was));
+            let done = with(self);
+            self.on.SetTransform(&was);
+            done
+        }
+    }
+
     /// Hardly visible points, lighter and darker, always the same ones.
     fn grain(&self, at: Box4, corner: Corner) -> Result<()> {
         const SIDE: u32 = 96;

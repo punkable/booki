@@ -349,6 +349,30 @@ pub(crate) fn style(pins: &mut [PinnedApp], id: &str, key: &str, value: serde_js
     pin.style = (!all.is_empty()).then_some(serde_json::Value::Object(all));
 }
 
+/// Pins that were taken away, where they were: `{ pin, groupId, index }`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn return_all(pins: &mut Vec<PinnedApp>, places: &[serde_json::Value]) {
+    let mut places: Vec<_> = places.iter().collect();
+    places.sort_by_key(|place| place["index"].as_u64().unwrap_or(0));
+    for place in places {
+        let Ok(mut pin) = serde_json::from_value::<PinnedApp>(place["pin"].clone()) else {
+            continue;
+        };
+        if find(pins, &pin.id).is_some() {
+            continue;
+        }
+        // It was asked for: it does not leave by itself again.
+        pin.keep = true;
+        let group = place["groupId"].as_str().unwrap_or("");
+        let row = match pins.iter().position(|one| one.id == group) {
+            Some(at) if !group.is_empty() => &mut pins[at].children,
+            _ => &mut *pins,
+        };
+        let at = place["index"].as_u64().unwrap_or(0) as usize;
+        row.insert(at.min(row.len()), pin);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -509,5 +533,26 @@ mod tests {
         assert_eq!(all[0].style, Some(json!({ "color": "#fff" })));
         style(&mut all, "a", "color", json!(null));
         assert_eq!(all[0].style, None);
+    }
+
+    #[test]
+    fn what_was_taken_away_goes_back_where_it_was() {
+        let pin = |id: &str, kind: &str| PinnedApp {
+            id: id.into(),
+            kind: kind.into(),
+            ..Default::default()
+        };
+        let mut pins = vec![pin("a", "app"), pin("g", "group")];
+        let places = serde_json::json!([
+            { "pin": pin("late", "app"), "index": 9 },
+            { "pin": pin("b", "app"), "index": 1 },
+            { "pin": pin("in", "app"), "index": 0, "groupId": "g" },
+            { "pin": pin("a", "app"), "index": 0 }
+        ]);
+        return_all(&mut pins, places.as_array().unwrap());
+        let ids: Vec<&str> = pins.iter().map(|pin| pin.id.as_str()).collect();
+        assert_eq!(ids, ["a", "b", "g", "late"]);
+        assert_eq!(pins[2].children[0].id, "in");
+        assert!(pins[1].keep);
     }
 }

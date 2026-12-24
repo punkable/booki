@@ -67,8 +67,8 @@ impl Announcement {
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub(crate) struct NoticeSource {
-    id: String,
-    name: String,
+    pub id: String,
+    pub name: String,
 }
 
 /// Apps seen sending notifications since Booki started, to choose from.

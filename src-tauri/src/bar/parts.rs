@@ -2,6 +2,7 @@
 use super::draw::{self, centered, Find};
 use super::field::Field;
 use super::paint::{Align, Corner, Pen, Type};
+use super::prefs::look::Sample;
 use super::sheet::{Box4, Cell, Kind, Look, Scene};
 use super::skin::{Skin, Tint};
 use super::tiles::{Picture, Stand};
@@ -53,6 +54,124 @@ pub(super) const WRITTEN: Type = Type::new(13.0, 400);
 
 fn face(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, mood: &Mood) -> Result<()> {
     draw::plain_icon(pen, picture, stand, at, mood.skin, mood.find)
+}
+
+/// A piece of desktop with a page on it, and the bar over both: what is seen of
+/// the page is what tells one material from another.
+fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4) -> Result<()> {
+    // A piece of desktop with a page on it, and the bar over both:
+    // what is seen of the page is what tells the styles apart.
+    let box4 = [x, y, w, h];
+    let round = Corner::Round(6.0);
+    let sky: crate::colour::Rgb = [0x4f, 0x78, 0xb8];
+    pen.plate(box4, round, (sky, 1.0))?;
+    let page = [x + w * 0.42, y + 5.0, w * 0.5, box4[3] - 5.0];
+    pen.plate(page, Corner::Round(3.0), ([0xf4; 3], 1.0))?;
+    let mut down = page[1] + 6.0;
+    while down < y + box4[3] - 3.0 {
+        let text = [page[0] + 5.0, down, page[2] - 10.0, 2.0];
+        pen.plate(text, Corner::Round(1.0), ([0x55; 3], 0.8))?;
+        down += 5.0;
+    }
+    let bar = [x + 7.0, y + box4[3] - 22.0, w - 14.0, 16.0];
+    let corner = Corner::Round(4.0);
+    if ["glass", "acrylic"].contains(&style) {
+        // Both, blurred into one another.
+        pen.plate(bar, corner, (sky, 1.0))?;
+        for step in 0..6 {
+            let from = bar[2] * (0.28 + step as f32 * 0.05);
+            let part = [bar[0] + from, bar[1], bar[2] - from, bar[3]];
+            pen.plate(part, corner, ([0xe4; 3], 0.24))?;
+        }
+    }
+    if fill.1 > 0.0 {
+        pen.plate(bar, corner, fill)?;
+        let rim = if style == "glass" {
+            ([255; 3], 0.55)
+        } else {
+            line
+        };
+        pen.line(bar, corner, 1.0, rim)?;
+    }
+    let icons: [crate::colour::Rgb; 3] =
+        [[0xf2, 0x70, 0x5f], [0xe3, 0xab, 0x3a], [0x2b, 0xb6, 0xa3]];
+    for (at, colour) in icons.into_iter().enumerate() {
+        let left = bar[0] + 5.0 + at as f32 * 12.0;
+        let icon = [left, bar[1] + 3.5, 9.0, 9.0];
+        pen.plate(icon, Corner::Round(2.5), (colour, 1.0))?;
+    }
+    Ok(())
+}
+
+/// The line around the one that is chosen, or under the hand, and its name.
+fn chosen_one(pen: &Pen, cell: &Cell, art: Box4, mood: &Mood) -> Result<()> {
+    let on = cell.on == Some(true);
+    let (edge, ink) = if on {
+        (2.0, (mood.skin.mark, 1.0))
+    } else {
+        (1.0, mood.ink(if mood.over { 0.3 } else { 0.12 }))
+    };
+    pen.line(art, Corner::Round(8.0), edge, ink)?;
+    let [x, y, w, h] = cell.at;
+    let _ = y;
+    let words = [x, art[1] + h - 19.0, w, 17.0];
+    let how = Type::new(12.0, if on { 600 } else { 400 }).centered();
+    pen.words(
+        &cell.name,
+        words,
+        how,
+        mood.ink(if on { 1.0 } else { 0.86 }),
+    )
+}
+
+/// The dock over a piece of desktop, painted as the dock paints itself.
+fn stage(pen: &Pen, sample: &Sample, at: Box4, mood: &Mood) -> Result<()> {
+    desktop(pen, at, None, mood)?;
+    let [x, y, w, h] = at;
+    let upright = sample.upright();
+    let part = sample.fits([w, h]);
+    let (long, deep) = (sample.long * part, sample.depth * part);
+    let gap = 14.0;
+    let from = match sample.edge.as_str() {
+        "top" => [x + (w - long) / 2.0, y + gap],
+        "left" => [x + gap, y + (h - long) / 2.0],
+        "right" => [x + w - gap - deep, y + (h - long) / 2.0],
+        _ => [x + (w - long) / 2.0, y + h - gap - deep],
+    };
+    let look = |over| draw::Look {
+        skin: &sample.skin,
+        size: sample.size,
+        gap: 0.0,
+        edge: &sample.edge,
+        over,
+        pressed: false,
+        focus: false,
+        dots: sample.dots,
+        launching: false,
+        find: mood.find,
+    };
+    pen.moved(from, part, |pen| {
+        let whole = if upright {
+            [0.0, 0.0, sample.depth, sample.long]
+        } else {
+            [0.0, 0.0, sample.long, sample.depth]
+        };
+        let radius = sample.skin.radius.min(sample.depth / 2.0);
+        if sample.skin.fill.1 > 0.0 {
+            pen.material(whole, radius, sample.skin.fill, &sample.skin)?;
+        }
+        for (tile, [begins, length]) in sample.tiles.iter().zip(&sample.places) {
+            let off = sample.pad[1];
+            let (left, top, wide) = if upright {
+                (off, *begins, sample.size)
+            } else {
+                (*begins, off, *length)
+            };
+            let corner = [left - draw::ROOM, top - draw::ROOM];
+            pen.moved(corner, 1.0, |pen| draw::tile(pen, tile, wide, &look(false)))?;
+        }
+        Ok(())
+    })
 }
 
 /// Several lines, as many as there is room for.
@@ -483,47 +602,9 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             })?;
         }
         Look::Sample { style, fill, line } => {
-            // A piece of desktop with a page on it, and the bar over both:
-            // what is seen of the page is what tells the styles apart.
             let box4 = [x, y, w, h - 20.0];
             let round = Corner::Round(6.0);
-            let sky: crate::colour::Rgb = [0x4f, 0x78, 0xb8];
-            pen.plate(box4, round, (sky, 1.0))?;
-            let page = [x + w * 0.42, y + 5.0, w * 0.5, box4[3] - 5.0];
-            pen.plate(page, Corner::Round(3.0), ([0xf4; 3], 1.0))?;
-            let mut down = page[1] + 6.0;
-            while down < y + box4[3] - 3.0 {
-                let text = [page[0] + 5.0, down, page[2] - 10.0, 2.0];
-                pen.plate(text, Corner::Round(1.0), ([0x55; 3], 0.8))?;
-                down += 5.0;
-            }
-            let bar = [x + 7.0, y + box4[3] - 22.0, w - 14.0, 16.0];
-            let corner = Corner::Round(4.0);
-            if ["glass", "acrylic"].contains(style) {
-                // Both, blurred into one another.
-                pen.plate(bar, corner, (sky, 1.0))?;
-                for step in 0..6 {
-                    let from = bar[2] * (0.28 + step as f32 * 0.05);
-                    let part = [bar[0] + from, bar[1], bar[2] - from, bar[3]];
-                    pen.plate(part, corner, ([0xe4; 3], 0.24))?;
-                }
-            }
-            if fill.1 > 0.0 {
-                pen.plate(bar, corner, *fill)?;
-                let rim = if *style == "glass" {
-                    ([255; 3], 0.55)
-                } else {
-                    *line
-                };
-                pen.line(bar, corner, 1.0, rim)?;
-            }
-            let icons: [crate::colour::Rgb; 3] =
-                [[0xf2, 0x70, 0x5f], [0xe3, 0xab, 0x3a], [0x2b, 0xb6, 0xa3]];
-            for (at, colour) in icons.into_iter().enumerate() {
-                let left = bar[0] + 5.0 + at as f32 * 12.0;
-                let icon = [left, bar[1] + 3.5, 9.0, 9.0];
-                pen.plate(icon, Corner::Round(2.5), (colour, 1.0))?;
-            }
+            stuff(pen, style, (*fill, *line), box4)?;
             let chosen = cell.on == Some(true);
             let edge = if chosen {
                 (mood.skin.mark, 1.0)
@@ -747,6 +828,94 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 let mark = [x + w - 28.0, y + (h - 14.0) / 2.0, 14.0, 14.0];
                 pen.glyph("check", mark, (mood.skin.mark, 1.0))?;
             }
+        }
+        Look::Stage(sample) => stage(pen, sample, at, mood)?,
+        Look::Theme(fill, accent, desk) => {
+            let art = [x, y, w, h - 22.0];
+            let round = Corner::Round(8.0);
+            pen.plate(art, round, (*fill, 1.0))?;
+            light(pen, art, 8.0, mood)?;
+            let side = 12.0;
+            let from = x + (w - side * 4.0 - 15.0) / 2.0;
+            for nth in 0..4 {
+                let place = [
+                    from + nth as f32 * (side + 5.0),
+                    y + (art[3] - side) / 2.0,
+                    side,
+                    side,
+                ];
+                let ink = super::skin::text_on(*fill);
+                let tint = if nth == 3 {
+                    (*accent, 1.0)
+                } else {
+                    (ink, 0.28)
+                };
+                pen.plate(place, Corner::Round(4.0), tint)?;
+            }
+            if *desk {
+                let mark = [x + w - 18.0, y + 6.0, 11.0, 11.0];
+                pen.glyph("image", mark, (super::skin::text_on(*fill), 0.8))?;
+            }
+            chosen_one(pen, cell, art, mood)?;
+        }
+        Look::Mine(colour) => {
+            let art = [x, y, w, h - 22.0];
+            let round = Corner::Round(8.0);
+            let ink = match colour {
+                Some(colour) => {
+                    pen.plate(art, round, (*colour, 1.0))?;
+                    (super::skin::text_on(*colour), 1.0)
+                }
+                None => {
+                    pen.plate(art, round, mood.ink(0.05))?;
+                    pen.dashes(art, 8.0, 1.0, mood.ink(0.35))?;
+                    mood.ink(0.8)
+                }
+            };
+            light(pen, art, 8.0, mood)?;
+            pen.glyph("dropper", centered(art, 18.0), ink)?;
+            chosen_one(pen, cell, art, mood)?;
+        }
+        Look::Stuff { style, fill, line } => {
+            let round = Corner::Round(8.0);
+            let on = cell.on == Some(true);
+            pen.plate(at, round, mood.ink(0.03))?;
+            light(pen, at, 8.0, mood)?;
+            stuff(
+                pen,
+                style,
+                (*fill, *line),
+                [x + 8.0, y + 8.0, w - 16.0, 68.0],
+            )?;
+            let (edge, ink) = if on {
+                (2.0, (mood.skin.mark, 1.0))
+            } else {
+                (1.0, mood.ink(0.1))
+            };
+            pen.line(at, round, edge, ink)?;
+            let name = [x + 12.0, y + 81.0, w - 44.0, 20.0];
+            pen.words(&cell.name, name, Type::new(13.0, 600), mood.ink(1.0))?;
+            if on {
+                let mark = [x + w - 27.0, y + 84.0, 14.0, 14.0];
+                pen.glyph("check", mark, (mood.skin.mark, 1.0))?;
+            }
+            let under = [x + 12.0, y + 102.0, w - 24.0, h - 110.0];
+            pen.words(&cell.detail, under, many(11.5, h - 110.0), mood.ink(0.72))?;
+        }
+        Look::Strip(part, stops, now) => {
+            let track = [x + 8.0, y + h / 2.0 - 7.0, w - 16.0, 14.0];
+            pen.along(track, Corner::Round(7.0), stops)?;
+            let knob = track[0] + track[2] * part.clamp(0.0, 1.0);
+            let side = if mood.over || mood.pressed {
+                22.0
+            } else {
+                20.0
+            };
+            let place = [knob - side / 2.0, y + (h - side) / 2.0, side, side];
+            pen.plate(place, Corner::Round(side / 2.0), ([255; 3], 1.0))?;
+            pen.line(place, Corner::Round(side / 2.0), 1.0, ([0; 3], 0.25))?;
+            let dot = centered(place, side - 7.0);
+            pen.plate(dot, Corner::Round(dot[2] / 2.0), (*now, 1.0))?;
         }
         Look::Emblem(glyph, hue) => {
             pen.plate(at, Corner::Round(11.0), (*hue, 1.0))?;

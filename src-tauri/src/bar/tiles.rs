@@ -642,6 +642,41 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
     all
 }
 
+/// The pictures a tile needs.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn pictures_of(tile: &Tile) -> Vec<Picture> {
+    let mut all = match &tile.face {
+        Face::Icon(picture, _) | Face::Guess(picture, _) | Face::Wide { picture, .. } => {
+            vec![picture.clone()]
+        }
+        Face::Group { cover, minis, .. } => minis
+            .iter()
+            .filter_map(|mini| match mini {
+                Mini::Picture(picture, _) => Some(picture.clone()),
+                Mini::Glyph(..) => None,
+            })
+            .chain(cover.clone())
+            .collect(),
+        Face::Action { cover, .. } => cover.iter().cloned().collect(),
+        Face::Card(card) => {
+            let of = |kind: &str, id: &str| Picture::Data(format!("{kind}:{id}"));
+            match &card.body {
+                cards::Body::Player { art_id, .. } if !art_id.is_empty() => {
+                    vec![of("art", art_id)]
+                }
+                cards::Body::Player { .. } => card.player.iter().cloned().collect(),
+                cards::Body::Note {
+                    picture: Some(id), ..
+                } => vec![of("copied", id)],
+                _ => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    };
+    all.retain(|picture| !matches!(picture, Picture::Drawn(..)));
+    all
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::words::{tests::NOW, words};
