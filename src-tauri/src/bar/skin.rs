@@ -165,6 +165,27 @@ fn behind(cfg: &Config, picture: Option<&Picture>) -> [f32; 2] {
 }
 
 pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
+    if world.high_contrast {
+        // Windows' own rule: no glass, no soft greys, and every edge drawn.
+        let dark = !world.apps_light;
+        let (fill, ink, accent) = if dark {
+            (BLACK, WHITE, [0x1a, 0xeb, 0xff])
+        } else {
+            (WHITE, BLACK, [0x00, 0x37, 0xda])
+        };
+        return Skin {
+            dark,
+            ink,
+            accent,
+            mark: accent,
+            on_accent: text_on(accent),
+            fill: (fill, 1.0),
+            line: (ink, 1.0),
+            blur: false,
+            radius: cfg.corner_radius as f32 + 8.0,
+            tile_radius: cfg.corner_radius as f32,
+        };
+    }
     let windows = world.accent.as_deref().and_then(parse);
     let picture = world.wallpaper.as_ref();
     let wall = picture.and_then(|p| parse(p.accent.as_deref()?));
@@ -285,6 +306,24 @@ mod tests {
     }
     fn look(change: impl FnOnce(&mut Config)) -> Skin {
         skin(&cfg(change), &World::default(), 12)
+    }
+
+    #[test]
+    fn high_contrast_has_no_glass_and_no_soft_edges() {
+        for apps_light in [false, true] {
+            let world = World {
+                high_contrast: true,
+                apps_light,
+                ..World::default()
+            };
+            let skin = skin(&Config::default(), &world, 12);
+            assert_eq!(
+                (skin.fill.1, skin.line, skin.blur),
+                (1.0, (skin.ink, 1.0), false)
+            );
+            assert!(contrast(skin.fill.0, skin.ink) > 20.0);
+            assert!(contrast(skin.fill.0, skin.accent) > 4.5);
+        }
     }
 
     #[test]
