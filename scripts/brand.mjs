@@ -73,6 +73,9 @@ const side = await bitmap("app/installer/sidebar.bmp", tall, 164, 314);
 const head = await bitmap("app/installer/header.bmp", `<div style="background:#fff;position:absolute;inset:0"></div><div style="position:absolute;left:14px;top:15px">${sized(logo(INK), 122, 26)}</div>`, 150, 57);
 for (const [name, text, w, h] of [["isotype", art.isotype, 1024, 1024], ["isotypewhite", art.isotype, 1024, 1024], ["logo", art.logo, 1820, 380], ["logowhite", art.logowhite, 1820, 380], ["tile", svg(tile()), 1024, 1024]]) put(`docs/brand/png/${name}.png`, await shot(sized(text, w, h), w, h));
 
+// All of her shapes together.
+put("docs/brand/png/marks.png", await shot(`<div style="background:#faf7f1;position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);place-items:center">${[...Object.values(marks), tile()].map((one) => sized(svg(one), 400)).join("")}</div>`, 1536, 1024));
+
 if (process.argv[2]) {
   let n = 0;
   const at = (text, w, h = w) => { n += 1; return `<span style="display:inline-block;margin:0 9px 9px 0">${sized(text, w, h).replaceAll("tile\"", `t${n}"`).replaceAll("#tile", `#t${n}`)}</span>`; };
