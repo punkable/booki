@@ -45,7 +45,7 @@ impl Stage {
             self.tell_edge("edgeAt", false);
             return;
         }
-        let Some(id) = press.id.clone() else {
+        let Some(id) = press.id.clone().filter(|_| !press.beside) else {
             // The bar itself: it goes to another edge. The page shows where,
             // and hears of the hand from here, which has the button.
             if moved > 20.0 {

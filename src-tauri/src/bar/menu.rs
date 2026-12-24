@@ -214,6 +214,10 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     }
     let gone = Act::Remove(id());
     all.push(Item::Row("trash", text("m.remove"), gone, Kind::Danger));
+    if parent.is_none() {
+        all.push(Item::Line);
+        all.push(Item::Next("settings", text("m.dockMenu"), Menu::Dock));
+    }
     all
 }
 
@@ -654,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn an_app_offers_its_windows_first_and_leaving_last() {
+    fn an_app_offers_its_windows_first_and_leaving_near_the_end() {
         let cfg = cfg(json!([{ "id": "a", "name": "Notes", "path": "C:\\notes.exe" }]));
         let pin = || Menu::Pin("a".into());
         let shut = sheet(pin(), &cfg, json!({}), None).unwrap();
@@ -669,7 +673,9 @@ mod tests {
                 "Customize",
                 "Organize",
                 "—",
-                "Remove from dock"
+                "Remove from dock",
+                "—",
+                "Dock menu"
             ]
         );
         let one = json!({ "windows": [{ "hwnd": 7, "title": "List" }], "pins": { "a": [7] } });

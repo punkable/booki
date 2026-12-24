@@ -5,6 +5,7 @@ use super::cards::{self, Style};
 use super::drags::Drag;
 use super::draw::{self, ROOM};
 use super::hands::{self, Hand, Held};
+use super::layout::Drawn;
 use super::paint::Pixels;
 use super::screen::{Shown, Stage, AROUND};
 use super::sheet::Menu;
@@ -40,6 +41,9 @@ pub(super) struct Press {
     pub drag: Option<Drag>,
     /// The bar itself is on its way to another edge.
     pub edge: bool,
+    /// Not right on a tile: a click still goes to the nearest one, but it is
+    /// the bar that is dragged.
+    pub beside: bool,
 }
 
 /// Where the pointer is on the screen.
@@ -182,7 +186,7 @@ impl Stage {
                     self.hands.let_go();
                     self.put_back();
                 }
-                Hand::Menu => self.menu(self.over, false),
+                Hand::Menu => self.menu(self.touched(), false),
                 Hand::Wheel(turned, held) => self.wheel(turned, held),
                 Hand::Lost => {
                     if self.press.as_ref().is_some_and(|press| press.edge) {
@@ -222,6 +226,28 @@ impl Stage {
         self.reach();
     }
 
+    /// The tile the pointer is right on. `over` is more generous: there a
+    /// click goes to the nearest one.
+    fn touched(&self) -> Option<usize> {
+        let at = self.over?;
+        let shown = self.shown.get(at)?;
+        let [along, across] = self.along(self.on_bar()?);
+        let far = matches!(self.cfg.edge.as_str(), "top" | "left");
+        let off = if far {
+            across
+        } else {
+            self.layout.depth - across
+        };
+        let pose = self.wave.poses().nth(at);
+        let drawn = Drawn {
+            place: shown.place,
+            whole: matches!(shown.tile.face, Face::Card(_) | Face::Wide { .. }),
+            scale: pose.map_or(1.0, |pose| pose.scale),
+            push: pose.map_or(0.0, |pose| pose.push),
+        };
+        self.layout.touches(drawn, [along, off]).then_some(at)
+    }
+
     fn down(&mut self) {
         // The bar takes the keyboard from nobody: a menu does not hear of it.
         let flyout = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
@@ -247,6 +273,7 @@ impl Stage {
             since: Instant::now(),
             drag: None,
             edge: false,
+            beside: self.touched().is_none(),
         });
         self.see_guest();
         self.wake();

@@ -48,7 +48,38 @@ pub(crate) struct Layout {
     pub pad: [f32; 2],
 }
 
+/// How a tile is drawn just now, for the hand that points at it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Drawn {
+    pub place: Place,
+    /// An icon has air around it; a widget fills its place.
+    pub whole: bool,
+    /// Under the pointer they grow, away from the edge, and push the others.
+    pub scale: f32,
+    pub push: f32,
+}
+
 impl Layout {
+    /// Whether a point is right on what is drawn. All the rest is the dock
+    /// itself: the gaps, over and under the icons, around the lines.
+    /// `[along, off]`: along the bar, and off the edge it stands on.
+    pub(crate) fn touches(&self, drawn: Drawn, [along, off]: [f32; 2]) -> bool {
+        const ICON: f32 = 0.88;
+        const LINE: f32 = 4.0;
+        let Place { at, length } = drawn.place;
+        let line = length < self.size * 0.75;
+        let part = if drawn.whole { 1.0 } else { ICON };
+        let half = if line {
+            LINE
+        } else {
+            length * part * drawn.scale / 2.0
+        };
+        let near = self.pad[1] + self.size * (1.0 - part) / 2.0;
+        let far = near + self.size * part * drawn.scale;
+        let middle = at + length / 2.0 + drawn.push;
+        (along - middle).abs() <= half && (near..=far).contains(&off)
+    }
+
     /// How far it can be scrolled.
     pub(crate) fn beyond(&self) -> f32 {
         (self.length - self.shown).max(0.0)
@@ -158,6 +189,43 @@ mod tests {
         vertical: false,
         scrolls: false,
     };
+
+    #[test]
+    fn between_the_icons_and_around_them_is_the_dock() {
+        let how = Measures {
+            size: 48.0,
+            gap: 6.0,
+            compact: false,
+            vertical: false,
+            scrolls: false,
+        };
+        let bar = arrange(&[Length::Icon, Length::Line, Length::Icons(2)], how, 48.0);
+        let drawn = |at: usize| Drawn {
+            place: bar.places[at],
+            whole: at == 2,
+            scale: 1.0,
+            push: 0.0,
+        };
+        let middle = |at: usize| bar.places[at].at + bar.places[at].length / 2.0;
+        let across = bar.depth / 2.0;
+        for at in 0..3 {
+            assert!(bar.touches(drawn(at), [middle(at), across]), "{at}");
+            for off in [4.0, bar.depth - 4.0] {
+                assert!(!bar.touches(drawn(at), [middle(at), off]), "{at}");
+            }
+        }
+        let gap = bar.places[1].at - 3.0;
+        assert!((0..3).all(|at| !bar.touches(drawn(at), [gap, across])));
+        assert!(
+            !bar.touches(drawn(1), [middle(1) + 8.0, across]),
+            "beside a line"
+        );
+        let grown = Drawn {
+            scale: 1.4,
+            ..drawn(0)
+        };
+        assert!(bar.touches(grown, [middle(0), bar.depth + 4.0]));
+    }
 
     #[test]
     fn it_measures_what_the_page_measures() {

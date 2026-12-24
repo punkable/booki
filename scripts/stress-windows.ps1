@@ -230,6 +230,15 @@ Use-Booki 'hands' @{} {
   $app = $Auto::RootElement.FindAll('Children', $everything) | Where-Object { $_.Current.Name -eq 'Start' } | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -like '*Edge*' -or $_.Current.Name -like '*Settings*' -or $_.Current.Name -like '*Explorer*' } | Where-Object { $_.Current.BoundingRectangle.Width -gt 20 } | Select-Object -First 1
   if ($app) { $at = $app.Current.BoundingRectangle; $null = Bring 'from-start' ([pscustomobject]@{ X = [int]($at.X + $at.Width / 2); Y = [int]($at.Y + $at.Height / 3) }) 'Gone' -0.47 } else { Say 'hands: nothing was found in the Start menu' }
   Send-Keys '{ESC}'; Start-Sleep -Milliseconds 600
+  # The right button beside an icon is for the dock, and on it for the app.
+  function Read-Menu { @(Get-Windows 'BookiPanel' | ForEach-Object { $_.FindAll('Children', $everything) } | ForEach-Object { $_.Current.Name }) }
+  $a = Get-Tile 'Gone'; $line = Get-Tiles | Where-Object { $_.X -gt $a.X } | Select-Object -First 1
+  foreach ($spot in @('on', $a.X, $a.Y), @('between', [int]($a.At.Right + 3), $a.Y), @('over', $a.X, [int]($a.At.Top - 4)), @('under', $a.X, [int]($a.At.Bottom + 4))) {
+    Point-At $spot[1] $spot[2]; Start-Sleep -Milliseconds 300; Click-Right; Start-Sleep -Milliseconds 700; $menu = Read-Menu; Save-Picture "hands-right-$($spot[0])"
+    $dock = $menu -contains 'Dock style'; Say "hands, right button $($spot[0]): $(if ($dock) { 'the dock' } else { 'the app' })"
+    if ($dock -ne ($spot[0] -ne 'on')) { Trouble "hands: right button $($spot[0]) an icon: $($menu -join ', ')" }
+    Send-Keys '{ESC}'; Point-At 640 300; Click; Start-Sleep -Milliseconds 500
+  }
   # "Add to Booki" of Explorer's menu, twice.
   $count = @(Read-Ids).Count; $mine = Join-Path $desktop 'A text of mine.txt'
   foreach ($n in 1, 2) { Start-Process -FilePath $Program -ArgumentList '--pin', "`"$mine`""; Start-Sleep -Seconds 3; if ($n -eq 1) { Save-Picture 'hands-menu' } }
