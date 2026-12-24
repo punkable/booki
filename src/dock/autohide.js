@@ -346,7 +346,7 @@ export function pinOpen() {
 // Only act when JS still thinks we're tucked; otherwise reveal_dock's emit
 // (also used by setHidden / setupAutoHide) would clear pending hide timers.
 export function softOpen() {
-  if (nativeBar() || S.fullscreen || !S.hiddenState || S.cfg.notchTrigger !== "hover") return;
+  if (nativeBar() || S.fullscreen || !S.hiddenState || S.cfg?.notchTrigger !== "hover") return;
   S.manualHide = false;
   clearTimeout(S.hideTimer);
   setHidden(false);

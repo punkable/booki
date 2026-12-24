@@ -3,6 +3,7 @@ use super::*;
 
 #[tauri::command]
 pub(crate) fn quit(app: AppHandle) {
+    log::info!("Booki was closed from its Settings");
     app.exit(0);
 }
 
@@ -18,7 +19,10 @@ pub(crate) fn build_tray(app: &AppHandle) {
             .on_menu_event(|app, event| match event.id.as_ref() {
                 "toggle" => toggle_dock(app),
                 "settings" => open_settings_window(app),
-                "quit" => app.exit(0),
+                "quit" => {
+                    log::info!("Booki was closed from the notification area");
+                    app.exit(0);
+                }
                 _ => {}
             })
             .on_tray_icon_event(|tray, event| match event {

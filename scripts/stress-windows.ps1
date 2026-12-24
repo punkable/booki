@@ -22,6 +22,8 @@ Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
 '@
 $null = [Booki.Hand]::SetFlag(0x1043, 0, [IntPtr]1, 3)
+# A notice of the machine itself is not part of this.
+Get-Process | Where-Object { $_.MainWindowTitle -in 'System Properties', 'Performance Options' } | Stop-Process -Force -ErrorAction SilentlyContinue
 (New-Object -ComObject Shell.Application).MinimizeAll()
 $null = Get-Random -SetSeed 20261224
 $none = [IntPtr]::Zero
@@ -71,7 +73,12 @@ function Assert-Well([string]$After) {
   $crash = Join-Path $data 'crash.log'
   if (Test-Path $crash) { Trouble "${After}: $((Get-Content $crash -Raw).Trim())"; Remove-Item $crash }
   $running.Refresh()
-  if ($running.HasExited) { Trouble "${After}: Booki closed, exit code $($running.ExitCode)"; return }
+  if ($running.HasExited) {
+    # A wild hand can press Quit in Settings too, and that is no fault.
+    $asked = Get-ChildItem $Out -Filter "$After.log" | Select-String -Pattern 'Booki was closed from'
+    if ($asked) { Say "${After}: $($asked.Line)" } else { Trouble "${After}: Booki closed, exit code $($running.ExitCode)" }
+    return
+  }
   Point-At 640 300; Start-Sleep -Milliseconds 300
   if (-not @(Get-Tiles).Count) { Start-Sleep -Seconds 2; if (-not @(Get-Tiles).Count) { Trouble "${After}: the bar is not there"; Save-Picture "gone-$($After -replace '\W', '-')" } }
 }
@@ -111,14 +118,15 @@ $pins = @(
 # Every edge, with each thing that opens there.
 foreach ($edge in 'bottom', 'top', 'left', 'right') {
   Use-Booki "edge-$edge" @{ edge = $edge } {
-    Save-Picture "edge-$edge"
+    $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y 10; Start-Sleep -Milliseconds 900; Save-Picture "edge-$edge"
     foreach ($name in 'Tools', 'Things', 'Clock', 'System', 'Clipboard') {
       $tile = Get-Tile $name; if (-not $tile) { Trouble "${edge}: no tile called $name"; continue }
       Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1500; Assert-Inside "$edge, $name"
       if (-not (Get-Windows 'BookiPanel')) { Trouble "${edge}: $name did not open" }
       Save-Picture "edge-$edge-$name"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 350
     }
-    $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Assert-Inside "$edge, menu"; Save-Picture "edge-$edge-menu"; Send-Keys '{ESC}'
+    $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Assert-Inside "$edge, menu"; Save-Picture "edge-$edge-menu"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400
+    if (Get-Windows 'BookiPanel') { Trouble "${edge}: Escape did not close the menu" }
     $tile = Get-Tile 'Explorer'; Point-At $tile.X $tile.Y 10; Start-Sleep -Milliseconds 900; Save-Picture "edge-$edge-name"
   }
 }
