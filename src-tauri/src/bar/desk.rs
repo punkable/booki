@@ -109,6 +109,8 @@ pub(super) struct Desk {
     pub gauge_shown: Instant,
     /// Settings, while its window is there.
     pub prefs: Option<Box<super::prefs_stage::Open>>,
+    /// The menu was asked for there.
+    pub by_prefs: bool,
     pub listened: Option<Instant>,
     /// The name of what is under the hand in a panel, and when it is told.
     pub named: Option<(String, [f32; 2])>,
@@ -151,6 +153,7 @@ impl Default for Desk {
             gauge_anchor: Anchor::Bar(0.0),
             gauge_shown: Instant::now(),
             prefs: None,
+            by_prefs: false,
             listened: None,
             named: None,
             name_at: None,
@@ -201,8 +204,7 @@ impl Desk {
     /// Something that is being used, and keeps the bar out.
     pub(super) fn open(&self) -> bool {
         let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
-        let of_prefs = matches!(self.which, Some(Menu::Choices(_)));
-        (open(&self.menu) && !of_prefs)
+        (open(&self.menu) && !self.by_prefs)
             || open(&self.ask)
             || open(&self.fly)
             || open(&self.hunt_panel)
@@ -488,7 +490,7 @@ impl Stage {
     }
 
     pub(super) fn close_menu(&mut self) {
-        let by_prefs = matches!(self.desk.which, Some(Menu::Choices(_)));
+        let by_prefs = std::mem::take(&mut self.desk.by_prefs);
         self.desk.which = None;
         self.desk.recents = None;
         self.desk.profiles = None;
@@ -972,7 +974,8 @@ impl Stage {
             };
             return self.open_menu(menu, anchor, keys);
         }
-        if self.run_in_flyout(&act) {
+        let from_prefs = self.desk.by_prefs;
+        if !from_prefs && self.run_in_flyout(&act) {
             return;
         }
         self.close_menu();
@@ -1077,6 +1080,9 @@ impl Stage {
             }
             Act::Style(id, key, value) => {
                 self.change(|pins| pins::style(pins, &id, key, value));
+            }
+            Act::Rename(id) | Act::Customize(id) if from_prefs => {
+                self.use_pref(super::prefs::Pref::Do("pin-open", id), None);
             }
             Act::Rename(id) => {
                 self.close_flyout();

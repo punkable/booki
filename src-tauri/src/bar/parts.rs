@@ -905,6 +905,28 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let under = [x + 12.0, y + 102.0, w - 24.0, h - 110.0];
             pen.words(&cell.detail, under, many(11.5, h - 110.0), mood.ink(0.72))?;
         }
+        Look::Line2 => {
+            let round = Corner::Round(6.0);
+            if cell.on == Some(true) {
+                pen.plate(at, round, (mood.skin.mark, 0.2))?;
+            }
+            light(pen, at, 6.0, mood)?;
+        }
+        Look::Offer(open) => {
+            let round = Corner::Round(8.0);
+            pen.plate(at, round, mood.ink(0.04))?;
+            pen.line(at, round, 1.0, mood.ink(0.07))?;
+            light(pen, at, 8.0, mood)?;
+            let words = [x + 48.0, y, w - 84.0, h];
+            pen.words(&cell.name, words, Type::new(13.0, 400), mood.ink(1.0))?;
+            if *open {
+                let dot = [x + 22.0, y + h - 6.0, 6.0, 3.0];
+                pen.plate(dot, Corner::Round(1.5), (mood.skin.mark, 1.0))?;
+            }
+            let mark = [x + w - 28.0, y + (h - 14.0) / 2.0, 14.0, 14.0];
+            pen.glyph("plus", mark, mood.ink(if mood.over { 1.0 } else { 0.55 }))?;
+        }
+        Look::Bad => pen.words(&cell.name, at, Type::new(12.0, 600), mood.danger())?,
         Look::Strip(part, stops, now) => {
             let track = [x + 8.0, y + h / 2.0 - 7.0, w - 16.0, 14.0];
             pen.along(track, Corner::Round(7.0), stops)?;

@@ -143,6 +143,8 @@ pub(crate) enum Menu {
     Add(String),
     /// One that was copied.
     Clip(Which),
+    /// Of the page of the apps: "sort", or what "also" can be added.
+    Library(&'static str),
     /// The options of a setting.
     Choices(Choice),
     /// Whom Blip can send to.
@@ -309,6 +311,11 @@ pub(crate) enum Look {
         fill: Tint,
         line: Tint,
     },
+    /// A pin in a list, and an app that could be one; `true` while it is open.
+    Line2,
+    Offer(bool),
+    /// Words about something that is wrong.
+    Bad,
     /// Colours to slide along, and the one that is chosen.
     Strip(f32, Vec<Rgb>, Rgb),
 }

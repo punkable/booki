@@ -182,6 +182,10 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
             let _ = SetWindowPos(window, None, to.left, to.top, w, h, how);
             hands::put(window, Hand::Sized);
         }
+        // Alt and the arrows move what is in a list.
+        WM_SYSKEYDOWN if framed && [VK_UP.0, VK_DOWN.0].contains(&(w.0 as u16)) => {
+            hands::put(window, Hand::Key(w.0 as u16, hands::held()));
+        }
         WM_SYSKEYDOWN | WM_SYSCHAR if LISTENS.get() => {
             if kind == WM_SYSKEYDOWN {
                 hands::put(window, Hand::Key(w.0 as u16, hands::held()));
@@ -901,6 +905,10 @@ impl Panel {
             if is(VK_SPACE) {
                 return; // it comes as a letter
             }
+        }
+        if self.framed && held.alt && (is(VK_UP) || is(VK_DOWN)) {
+            used.push(Used::Key(key, held));
+            return;
         }
         let way = match key {
             _ if is(VK_UP) => Some(Way::Up),

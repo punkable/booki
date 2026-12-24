@@ -1,6 +1,7 @@
 //! Settings, drawn by Rust: which page is open, what is looked for and the
 //! frame around the pages. What each page has is in `pages.rs`; the window
 //! and what its controls do, in `prefs_stage.rs`.
+pub(crate) mod apps;
 pub(crate) mod build;
 mod keys;
 pub(crate) mod look;
@@ -85,8 +86,18 @@ pub(crate) struct Facts {
     pub bridge: widgets::Bridge,
     /// Cities that were found: their name and where they are.
     pub cities: Vec<(String, String)>,
+    /// The apps of this PC, and the pins whose file is gone.
+    pub shelf: Option<Shelf>,
+    pub missing: HashSet<String>,
     /// What was copied could not be kept.
     pub clip_failed: bool,
+}
+
+/// The apps of this PC, and what each path opens.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct Shelf {
+    pub apps: Vec<apps::Offer>,
+    pub keys: std::collections::HashMap<String, String>,
 }
 
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -131,6 +142,9 @@ pub(crate) struct Prefs {
     /// The pin whose own page is open, or one that is not on the dock yet.
     pub pin: Option<String>,
     pub draft: Option<PinnedApp>,
+    /// Several pins at once, and the groups that are folded.
+    pub chosen: Vec<String>,
+    pub folded: HashSet<String>,
     /// A shortcut that could not be given: to which pin, why and which.
     pub refused: Option<(String, String, String)>,
 }
@@ -164,6 +178,8 @@ impl Default for Prefs {
             hue: 0.0,
             pin: None,
             draft: None,
+            chosen: Vec::new(),
+            folded: HashSet::new(),
             refused: None,
         }
     }

@@ -506,6 +506,9 @@ impl Stage {
                     let found = pixels.is_some();
                     self.notch.touch();
                     self.desk.touch();
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.panel.touch();
+                    }
                     self.wake();
                     self.pictures.keep(picture.clone(), pixels, &used);
                     if found && used.contains(&picture) {
@@ -619,6 +622,9 @@ impl Stage {
             self.renew_flyout();
             self.renew_gauge();
             self.renew_menu();
+        }
+        if settings {
+            self.renew_prefs();
         }
         true
     }

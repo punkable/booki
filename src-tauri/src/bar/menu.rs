@@ -348,6 +348,38 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 }
             }
         }
+        Menu::Library(which) => {
+            let act = |what, about: &str| Act::Pref(Pref::Do(what, about.into()));
+            if *which == "sort" {
+                all.push(row("list", text("library.sortName"), act("sort", "name")));
+                if on.cfg.usage_recommendations_enabled {
+                    all.push(row("clock", text("library.sortUsed"), act("sort", "used")));
+                }
+                all.push(row("grid", text("library.sortKind"), act("sort", "kind")));
+            } else {
+                let has = |kind: &str| {
+                    let pins = on.cfg.pinned.iter();
+                    let mut all = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+                    all.any(|pin| pin.kind == kind)
+                };
+                all.push(row(
+                    "folder-plus",
+                    text("library.newGroup"),
+                    act("also", "group"),
+                ));
+                all.push(row("minus", text("m.separator"), act("also", "separator")));
+                if !has("action") {
+                    all.push(row(
+                        "settings",
+                        text("next.addSettings"),
+                        act("also", "action"),
+                    ));
+                }
+                if !has("trash") {
+                    all.push(row("trash", text("apps.addTrash"), act("also", "trash")));
+                }
+            }
+        }
         Menu::Choices(choice) => {
             for (value, says) in &choice.all {
                 let glyph = if *value == choice.now { "check" } else { "" };

@@ -36,6 +36,7 @@ pub(super) fn page(to: &mut Build) {
         "notch" => notch(to),
         "system" => system(to),
         "about" => about(to),
+        "apps" => super::apps::page(to),
         "widgets" => super::widgets::page(to),
         "appearance" => super::look::page(to),
         "notices" => super::told::notices(to),

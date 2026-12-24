@@ -24,7 +24,7 @@ pub(crate) const GROUP_VIEWS: [&str; 4] = ["list", "small", "medium", "large"];
 pub(crate) const FOLDER_VIEWS: [&str; 3] = ["list", "icons", "gallery"];
 pub(crate) const ORDERS: [&str; 3] = ["modified", "name", "name-desc"];
 /// Booki's own colours, the same the pages offer first (src/palette.js).
-const COLOURS: [(&str, &str); 12] = [
+pub(crate) const COLOURS: [(&str, &str); 12] = [
     ("Booki", "#dfaa75"),
     ("Mocha Mousse", "#a47864"),
     ("Peach Fuzz", "#ffbe98"),

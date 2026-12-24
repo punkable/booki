@@ -3,12 +3,13 @@
 use super::desk::{text, Anchor, Known};
 use super::panel::{Panel, Used};
 use super::prefs::{
-    self, build, themes, told, widgets, Eyes, Pref, Prefs, Program, Screen, Update,
+    self, apps, build, themes, told, widgets, Eyes, Pref, Prefs, Program, Screen, Update,
 };
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{Act, Look, Menu};
+use super::sheet::{Act, Look};
 use super::skin::{skin, Skin};
 use super::words::words;
+use crate::config::PinnedApp;
 use crate::{native_text, win};
 use serde_json::{json, Map, Value};
 use std::time::{Duration, Instant};
@@ -32,6 +33,18 @@ pub(super) struct Open {
     keep_at: Option<Instant>,
     disarm_at: Option<Instant>,
     cities: Vec<Value>,
+    /// The pin that is in the hand.
+    carried: Option<String>,
+    /// What was changed of a pin and is not kept yet: its style and its name.
+    /// Never the whole dock, which others change too.
+    edited: Option<Edited>,
+}
+
+#[derive(Default)]
+struct Edited {
+    id: String,
+    style: Option<Value>,
+    name: Option<String>,
 }
 
 impl Open {
@@ -39,6 +52,16 @@ impl Open {
         let caret = self.panel.next();
         let all = [caret, self.keep_at, self.disarm_at];
         all.into_iter().flatten().min()
+    }
+
+    fn edit(&mut self, id: String) -> &mut Edited {
+        if self.edited.as_ref().is_none_or(|edited| edited.id != id) {
+            self.edited = Some(Edited {
+                id,
+                ..Default::default()
+            });
+        }
+        self.edited.get_or_insert_default()
     }
 }
 
@@ -61,6 +84,8 @@ pub(crate) enum Fact {
     /// A colour of the screen, for the accent or for a pin.
     Colour(String, bool),
     Bridge(widgets::Bridge),
+    Shelf(prefs::Shelf),
+    Missing(Vec<String>),
     ClipFailed(bool),
     Cities(Vec<serde_json::Value>),
     /// A shortcut can be a pin's: its id, why not, and which.
@@ -107,6 +132,8 @@ impl Stage {
             keep_at: None,
             disarm_at: None,
             cities: Vec::new(),
+            carried: None,
+            edited: None,
         }));
         self.show_prefs(None);
         self.ask_facts();
@@ -152,6 +179,16 @@ impl Stage {
         }
         // The style of the pin whose page is open, as one more part of it.
         if let Some(open) = &self.desk.prefs {
+            if let Some(edited) = &open.edited {
+                if let Some(pin) = pin_in(&mut now, &edited.id) {
+                    if let Some(style) = &edited.style {
+                        pin["style"] = style.clone();
+                    }
+                    if let Some(name) = &edited.name {
+                        pin["name"] = name.as_str().into();
+                    }
+                }
+            }
             let pin = open
                 .state
                 .pin
@@ -271,6 +308,20 @@ impl Stage {
                 self.ask_senders(false);
             }
             "learning" => ask_learned(),
+            "apps" => {
+                ask_shelf(false);
+                let pins = self.cfg.pinned.iter();
+                let pins = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+                let files = pins.filter(|pin| matches!(pin.kind.as_str(), "app" | "folder"));
+                let files = files.filter(|pin| !pin.path.is_empty());
+                let (ids, paths): (Vec<String>, Vec<String>) =
+                    files.map(|pin| (pin.id.clone(), pin.path.clone())).unzip();
+                spawn(async move {
+                    let there = crate::files::paths_exist(paths).await.unwrap_or_default();
+                    let gone = ids.into_iter().zip(there).filter(|(_, there)| !there);
+                    know(Fact::Missing(gone.map(|(id, _)| id).collect()));
+                });
+            }
             _ => {}
         }
     }
@@ -324,6 +375,8 @@ impl Stage {
             Fact::Senders(all) => facts.senders = all,
             Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
             Fact::Bridge(bridge) => facts.bridge = bridge,
+            Fact::Shelf(shelf) => facts.shelf = Some(shelf),
+            Fact::Missing(all) => facts.missing = all.into_iter().collect(),
             Fact::ClipFailed(failed) => facts.clip_failed = failed,
             Fact::Cities(all) => {
                 let text = |one: &Value, key: &str| one[key].as_str().unwrap_or("").to_string();
@@ -380,7 +433,41 @@ impl Stage {
         }
         for used in all {
             match used {
-                Used::Act(at, Act::Menu(menu @ Menu::Choices(_)), _) => {
+                // Several at once, as in Explorer.
+                Used::Act(_, Act::Pref(Pref::Do("pin-open", id)), held)
+                    if held.ctrl || held.shift =>
+                {
+                    if let Some(open) = &mut self.desk.prefs {
+                        let chosen = &mut open.state.chosen;
+                        match chosen.iter().position(|other| *other == id) {
+                            Some(at) => drop(chosen.remove(at)),
+                            None => chosen.push(id),
+                        }
+                    }
+                    self.show_prefs(None);
+                }
+                Used::Menu(Some(menu)) => {
+                    let panel = self.desk.prefs.as_ref().map(|open| &open.panel);
+                    let keys = panel.is_some_and(Panel::by_keyboard);
+                    let place = panel.and_then(Panel::focus_place).filter(|_| keys);
+                    let anchor = place.map_or_else(|| self.at_pointer(), Anchor::Point);
+                    self.open_menu(menu, anchor, keys);
+                    self.desk.by_prefs = true;
+                }
+                Used::Take(at) => {
+                    let cells = self.desk.prefs.as_ref().map(|open| &open.panel.sheet.cells);
+                    let id = cells
+                        .and_then(|cells| cells.get(at))
+                        .map(|cell| cell.id.clone());
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.carried = id;
+                    }
+                    self.carry_pin();
+                }
+                Used::Carry => self.carry_pin(),
+                Used::Drop => self.put_pin(),
+                Used::Lost => self.end_pin(),
+                Used::Act(at, Act::Menu(menu), _) => {
                     let place = self.desk.prefs.as_ref();
                     let place = place.and_then(|open| open.panel.place_of(at));
                     let Some([x, y, w, h]) = place else { continue };
@@ -390,6 +477,7 @@ impl Stage {
                         .as_ref()
                         .is_some_and(|open| open.panel.by_keyboard());
                     self.open_menu(menu, Anchor::Point([x + w / 2.0, y + h]), keys);
+                    self.desk.by_prefs = true;
                 }
                 Used::Act(at, Act::Pref(pref), _) => {
                     let open = self.desk.prefs.as_ref();
@@ -415,7 +503,10 @@ impl Stage {
                         code = crate::colour::parse(written.trim())
                             .filter(|_| whole)
                             .map(|code| (code, writing == "own.code"));
-                        open.state.written = written;
+                        open.state.written = written.clone();
+                        if open.state.writing == "pin.name" {
+                            self.name_pin(&written);
+                        }
                     }
                     if let Some((code, own)) = code {
                         self.wear_colour(&crate::colour::hex(code), own);
@@ -560,6 +651,20 @@ impl Stage {
             return;
         };
         let Some(path) = open.state.listens else {
+            let cells = &open.panel.sheet.cells;
+            let on = open.panel.focus.and_then(|at| cells.get(at));
+            let on = on.map(|cell| cell.id.clone()).filter(|id| !id.is_empty());
+            const DELETE: u16 = 0x2e;
+            const UP: u16 = 0x26;
+            const DOWN: u16 = 0x28;
+            match (on, key) {
+                (Some(id), UP | DOWN) if held.alt => return self.step_pin(&id, key == DOWN),
+                (Some(id), DELETE) => {
+                    self.keep_prefs();
+                    return self.remove(&id, None);
+                }
+                _ => {}
+            }
             if held.ctrl && (key == F || key == K) {
                 open.state.writing = "search";
                 open.state.written.clear();
@@ -588,8 +693,138 @@ impl Stage {
         }
     }
 
+    /// What it is called, as it is written.
+    fn name_pin(&mut self, name: &str) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if let Some(id) = open.state.pin.clone() {
+            open.edit(id).name = Some(name.into());
+            // Once it is not being written any more, or for a moment.
+            open.keep_at = Some(Instant::now() + Duration::from_millis(500));
+        }
+    }
+
+    /// Where what is in the hand would go, over the list.
+    fn pin_goes(&self) -> Option<(apps::Goes, [f32; 4])> {
+        let open = self.desk.prefs.as_ref()?;
+        let carried = open.carried.as_deref()?;
+        let [x, y] = open.panel.pointer()?;
+        let rows: Vec<(String, [f32; 4])> = open
+            .panel
+            .sheet
+            .cells
+            .iter()
+            .filter(|cell| !cell.id.is_empty())
+            .map(|cell| (cell.id.clone(), cell.at))
+            .collect();
+        let y = y + open.panel.scroll;
+        let (first, last) = (rows.first()?.1, rows.last()?.1);
+        let near = y > first[1] - 40.0 && y < last[1] + last[3] + 60.0;
+        let within = x > first[0] - 30.0 && x < first[0] + first[2] + 30.0;
+        let goes = || apps::goes(&self.cfg.pinned, &rows, carried, y);
+        (near && within).then(goes).flatten()
+    }
+
+    fn carry_pin(&mut self) {
+        let goes = self.pin_goes();
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        // Near an end, the list goes on.
+        if let (Some([_, y]), Some([_, h])) = (open.panel.pointer(), open.panel.inside()) {
+            let by = if y < 50.0 {
+                -14.0
+            } else if y > h - 50.0 {
+                14.0
+            } else {
+                0.0
+            };
+            if by != 0.0 {
+                let to = open.panel.scroll + by;
+                open.panel.scroll_to(to);
+            }
+        }
+        open.panel.mark = goes.map(|(_, mark)| mark);
+        open.panel.touch();
+        let pin = open.carried.clone();
+        let Some(pin) = pin.and_then(|id| self.any_pin(&id)) else {
+            return;
+        };
+        let name = super::tiles::name_of(&pin, words(native_text::current()));
+        let picture = self.pictures.get(&super::tiles::picture(&pin));
+        self.show_name_at_pointer(&name, picture.as_deref());
+        self.wake();
+    }
+
+    fn put_pin(&mut self) {
+        let goes = self.pin_goes();
+        let id = self
+            .desk
+            .prefs
+            .as_mut()
+            .and_then(|open| open.carried.take());
+        self.end_pin();
+        let (Some(id), Some((goes, _))) = (id, goes) else {
+            return;
+        };
+        self.keep_prefs();
+        let name = text("group.new");
+        self.change(|pins| match goes {
+            apps::Goes::With(other) => {
+                let group = super::pins::find(pins, &other).is_some_and(|pin| pin.kind == "group");
+                if group {
+                    super::pins::place(pins, &id, Some(&other), None);
+                } else {
+                    // One that was in a group comes out first.
+                    super::pins::place(pins, &id, None, Some(&other));
+                    super::pins::merge(pins, &id, &other, name);
+                }
+            }
+            apps::Goes::Before(group, before) => {
+                super::pins::place(pins, &id, group.as_deref(), before.as_deref());
+            }
+        });
+        self.show_prefs(None);
+    }
+
+    fn end_pin(&mut self) {
+        if let Some(open) = &mut self.desk.prefs {
+            open.carried = None;
+            open.panel.mark = None;
+            open.panel.touch();
+        }
+        self.hint.hide();
+        self.wake();
+    }
+
+    /// One place up or down, inside its own row.
+    fn step_pin(&mut self, id: &str, down: bool) {
+        self.keep_prefs();
+        self.change(|pins| {
+            let holds = |pin: &PinnedApp| pin.children.iter().any(|child| child.id == id);
+            let row = match pins.iter().position(holds) {
+                Some(at) => &mut pins[at].children,
+                None => pins,
+            };
+            let Some(at) = row.iter().position(|pin| pin.id == id) else {
+                return;
+            };
+            let to = if down { at + 1 } else { at.wrapping_sub(1) };
+            if to < row.len() {
+                row.swap(at, to);
+            }
+        });
+        // The keyboard goes with it.
+        self.show_prefs(None);
+        if let Some(open) = &mut self.desk.prefs {
+            let at = open.panel.sheet.cells.iter().position(|cell| cell.id == id);
+            open.panel.go(at);
+        }
+    }
+
     /// The page of one pin, or of one that is not on the dock yet.
-    fn see_pin(&mut self, id: Option<String>, draft: Option<crate::config::PinnedApp>) {
+    fn see_pin(&mut self, id: Option<String>, draft: Option<PinnedApp>) {
         self.keep_prefs();
         let Some(open) = &mut self.desk.prefs else {
             return;
@@ -610,11 +845,41 @@ impl Stage {
         });
     }
 
+    /// The group whose page is open: what is added goes there.
+    fn open_group(&self) -> Option<String> {
+        let id = self.desk.prefs.as_ref()?.state.pin.as_deref()?;
+        let pin = super::pins::find(&self.cfg.pinned, id)?;
+        (pin.kind == "group").then(|| pin.id.clone())
+    }
+
+    fn forget_chosen(&mut self) -> Vec<String> {
+        let open = self.desk.prefs.as_mut();
+        open.map(|open| std::mem::take(&mut open.state.chosen))
+            .unwrap_or_default()
+    }
+
+    /// Ask for a file or a folder, over the window of Settings.
+    fn browse(&self, folder: bool, then: impl FnOnce(tauri::AppHandle, String) + Send + 'static) {
+        use tauri_plugin_dialog::DialogExt;
+        let app = self.app.clone();
+        std::thread::spawn(move || {
+            let dialog = app.dialog().file();
+            let chosen = if folder {
+                dialog.blocking_pick_folder()
+            } else {
+                dialog.blocking_pick_file()
+            };
+            if let Some(path) = chosen {
+                then(app, path.to_string());
+            }
+        });
+    }
+
     fn leave_pin(&mut self) {
         self.see_pin(None, None);
     }
 
-    fn add_pin(&mut self, pin: crate::config::PinnedApp) {
+    fn add_pin(&mut self, pin: PinnedApp) {
         self.keep_prefs();
         self.change(|pins| pins.push(pin));
     }
@@ -705,7 +970,7 @@ impl Stage {
         } else if let Some(id) = open.state.pin.clone() {
             if let Some(pin) = pin_in(&mut now, &id) {
                 put(&mut pin["style"]);
-                open.waits.insert("pinned".into(), now["pinned"].take());
+                open.edit(id).style = Some(pin["style"].take());
             }
         }
     }
@@ -728,6 +993,22 @@ impl Stage {
             return;
         };
         open.keep_at = None;
+        if let Some(edited) = open.edited.take() {
+            self.change(|pins| {
+                if let Some(pin) = super::pins::find_mut(pins, &edited.id) {
+                    if let Some(style) = edited.style {
+                        let some = style.as_object().is_some_and(|all| !all.is_empty());
+                        pin.style = some.then_some(style);
+                    }
+                    if let Some(name) = edited.name {
+                        pin.name = name;
+                    }
+                }
+            });
+        }
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
         if open.waits.is_empty() {
             return;
         }
@@ -772,6 +1053,18 @@ impl Stage {
             }
             // The one that was written by hand is already there.
             Pref::Set("surfaceColor", value) if value == "#" => return,
+            Pref::Set("icon.style", style) => {
+                let id = open.state.pin.clone().unwrap_or_default();
+                let style = style.as_str().unwrap_or("badge").to_string();
+                self.change(|pins| {
+                    let Some(pin) = super::pins::find_mut(pins, &id) else {
+                        return;
+                    };
+                    let icon = pin.icon.clone().unwrap_or_default();
+                    let name = icon.trim_start_matches("lib:").split(':').next();
+                    pin.icon = name.map(|name| format!("lib:{name}:{style}"));
+                });
+            }
             Pref::Set(path, value) => {
                 open.state.trying = None;
                 if path == "monitor" {
@@ -837,6 +1130,11 @@ impl Stage {
             Pref::Write(field) => {
                 open.state.writing = field;
                 open.state.written.clear();
+                if field == "pin.name" {
+                    let pin = open.state.pin.as_deref();
+                    let pin = pin.and_then(|id| super::pins::find(&self.cfg.pinned, id));
+                    open.state.written = pin.map_or(String::new(), |pin| pin.name.clone());
+                }
                 self.show_prefs(None);
                 if let Some(open) = &mut self.desk.prefs {
                     open.panel.write_in(true);
@@ -1018,6 +1316,151 @@ impl Stage {
                 know(Fact::Colour(crate::colour::hex(colour), what == "dropper"));
             }),
             "back" => return self.leave_pin(),
+            "pin-open" => {
+                let kind = self.any_pin(&about).map(|pin| pin.kind);
+                if kind.as_deref() == Some("widget") {
+                    self.go_to("widgets");
+                }
+                if kind.is_some_and(|kind| kind != "separator") {
+                    return self.see_pin(Some(about), None);
+                }
+            }
+            "pin-fold" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    if !open.state.folded.remove(&about) {
+                        open.state.folded.insert(about);
+                    }
+                }
+            }
+            "sort" => {
+                self.close_menu();
+                self.keep_prefs();
+                let shelf = self.desk.prefs.as_ref();
+                let shelf = shelf.and_then(|open| open.state.facts.shelf.clone());
+                let words = words(native_text::current());
+                let place = |path: &str| {
+                    let shelf = shelf.as_ref()?;
+                    let key = shelf.keys.get(path)?;
+                    shelf.apps.iter().find(|one| one.key == *key)?.used
+                };
+                let rank = |pin: &PinnedApp| {
+                    let all = std::iter::once(pin).chain(&pin.children);
+                    all.filter_map(|pin| place(&pin.path))
+                        .min()
+                        .unwrap_or(usize::MAX)
+                };
+                let before = self.cfg.pinned.clone();
+                let name = |pin: &PinnedApp| super::tiles::name_of(pin, words);
+                let done = self.change(|pins| {
+                    *pins = apps::sorted(std::mem::take(pins), &about, name, rank);
+                });
+                if done {
+                    let said = words.get("library.sort").to_string();
+                    self.offer_back("sort", said, before);
+                }
+            }
+            "also" => {
+                self.close_menu();
+                let words = words(native_text::current());
+                let mut pin = PinnedApp {
+                    id: super::pins::new_id(),
+                    kind: about.clone(),
+                    ..Default::default()
+                };
+                match about.as_str() {
+                    "group" => pin.name = words.get("group.new").into(),
+                    "trash" => pin.name = words.get("trash.name").into(),
+                    "action" => {
+                        pin.name = "Booki".into();
+                        pin.action = Some("settings".into());
+                    }
+                    _ => {}
+                }
+                let id = pin.id.clone();
+                self.add_pin(pin);
+                if about == "group" {
+                    self.see_pin(Some(id), None);
+                    return self.use_pref(Pref::Write("pin.name"), None);
+                }
+            }
+            "chosen-none" => drop(self.forget_chosen()),
+            "chosen-gone" => {
+                let all = self.forget_chosen();
+                self.keep_prefs();
+                let before = self.cfg.pinned.clone();
+                let many = all.len().to_string();
+                self.change(|pins| {
+                    for id in &all {
+                        super::pins::remove(pins, id);
+                    }
+                });
+                let words = words(native_text::current());
+                let said = words.with("library.selected", "n", &many);
+                self.offer_back("trash", said, before);
+            }
+            "chosen-group" => {
+                let all = self.forget_chosen();
+                self.keep_prefs();
+                let group = PinnedApp {
+                    id: super::pins::new_id(),
+                    kind: "group".into(),
+                    name: text("group.new").into(),
+                    ..Default::default()
+                };
+                let id = group.id.clone();
+                self.change(|pins| {
+                    // Where the first of them was.
+                    let first = pins.iter().position(|pin| {
+                        all.contains(&pin.id)
+                            || pin.children.iter().any(|child| all.contains(&child.id))
+                    });
+                    let at = first.unwrap_or(pins.len());
+                    pins.insert(at, group);
+                    for one in &all {
+                        super::pins::place(pins, one, Some(&id), None);
+                    }
+                });
+                return self.see_pin(Some(id), None);
+            }
+            "app-pin" => {
+                let one: (String, String) = serde_json::from_str(&about).unwrap_or_default();
+                self.keep_prefs();
+                let into = self.open_group();
+                self.change(|pins| {
+                    super::pins::add(pins, into.as_deref(), &one.0, &one.1, "app");
+                });
+            }
+            "browse" | "browse-folder" => {
+                let folder = what == "browse-folder";
+                let into = self.open_group();
+                self.browse(folder, move |app, path| {
+                    let name = super::pins::name_of_file(&path);
+                    let kind = if folder { "folder" } else { "app" };
+                    super::desk::keep(&app, |pins| {
+                        super::pins::add(pins, into.as_deref(), &name, &path, kind);
+                    });
+                });
+            }
+            "relocate" => {
+                let folder = self.any_pin(&about).is_some_and(|pin| pin.kind == "folder");
+                self.browse(folder, move |app, path| {
+                    super::desk::keep(&app, |pins| {
+                        if let Some(pin) = super::pins::find_mut(pins, &about) {
+                            pin.path = path;
+                            pin.icon = None;
+                        }
+                    });
+                });
+            }
+            "shelf-again" => ask_shelf(true),
+            "icon" => {
+                let (id, icon) = about.split_once(' ').unwrap_or_default();
+                self.change(|pins| {
+                    if let Some(pin) = super::pins::find_mut(pins, id) {
+                        pin.icon = Some(icon.into());
+                    }
+                });
+            }
             "widget-open" => return self.see_pin(Some(about), None),
             "widget-look" => {
                 // One on the dock opens as it is; another, to try it first.
@@ -1287,8 +1730,8 @@ fn pin_in<'a>(now: &'a mut Value, id: &str) -> Option<&'a mut Value> {
     None
 }
 
-fn new_widget(widget: &str) -> crate::config::PinnedApp {
-    crate::config::PinnedApp {
+fn new_widget(widget: &str) -> PinnedApp {
+    PinnedApp {
         id: super::pins::new_id(),
         kind: "widget".into(),
         name: words(native_text::current()).widget(widget).into(),
@@ -1314,6 +1757,29 @@ fn told_bridge(status: Result<crate::agent_bridge::BridgeStatus, String>) {
             know(Fact::Told(3, "overhaul.failed"));
         }
     }
+}
+
+fn ask_shelf(again: bool) {
+    spawn(async move {
+        match crate::app_shelf::app_shelf(Some(again)).await {
+            Ok(shelf) => know(Fact::Shelf(prefs::Shelf {
+                keys: shelf.keys.into_iter().collect(),
+                apps: shelf
+                    .apps
+                    .into_iter()
+                    .map(|one| apps::Offer {
+                        name: one.name,
+                        path: one.path,
+                        key: one.key,
+                        open: one.open,
+                        used: one.used,
+                        tool: one.tool,
+                    })
+                    .collect(),
+            })),
+            Err(error) => log::warn!("Settings: the apps of this PC: {error}"),
+        }
+    });
 }
 
 fn ask_deeds() {
