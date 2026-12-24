@@ -1485,7 +1485,13 @@ impl Panel {
                 .try_for_each(|at| one(pen, at))?;
             if let Some([x, y, w, h]) = self.mark {
                 let at = [x, y - self.scroll, w, h];
-                pen.plate(at, Corner::Round(1.0), (skin.mark, 1.0))?;
+                if w > 4.0 && h > 4.0 {
+                    // With this one.
+                    pen.plate(at, Corner::Round(8.0), (skin.mark, 0.2))?;
+                    pen.line(at, Corner::Round(8.0), 2.0, (skin.mark, 1.0))?;
+                } else {
+                    pen.plate(at, Corner::Round(1.5), (skin.mark, 1.0))?;
+                }
             }
             Ok(())
         })?;

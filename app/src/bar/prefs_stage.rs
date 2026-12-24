@@ -606,7 +606,7 @@ impl Stage {
         for used in all {
             match used {
                 // Several at once, as in Explorer.
-                Used::Act(_, Act::Pref(Pref::Do("pin-open", id)), held)
+                Used::Act(_, Act::Pref(Pref::Do("pin-open" | "pin-fold", id)), held)
                     if held.ctrl || held.shift =>
                 {
                     if let Some(open) = &mut self.desk.prefs {
@@ -947,7 +947,7 @@ impl Stage {
         let open = self.desk.prefs.as_ref()?;
         let carried = open.carried.as_deref()?;
         let [x, y] = open.panel.pointer()?;
-        let rows: Vec<(String, [f32; 4])> = open
+        let tiles: Vec<(String, [f32; 4])> = open
             .panel
             .sheet
             .cells
@@ -956,11 +956,17 @@ impl Stage {
             .map(|cell| (cell.id.clone(), cell.at))
             .collect();
         let y = y + open.panel.scroll;
-        let (first, last) = (rows.first()?.1, rows.last()?.1);
-        let near = y > first[1] - 40.0 && y < last[1] + last[3] + 60.0;
-        let within = x > first[0] - 30.0 && x < first[0] + first[2] + 30.0;
-        let goes = || apps::goes(&self.cfg.pinned, &rows, carried, y);
-        (near && within).then(goes).flatten()
+        let ends = |at: usize| {
+            tiles
+                .iter()
+                .map(move |(_, place)| place[at] + place[at + 2])
+        };
+        let begins = |at: usize| tiles.iter().map(move |(_, place)| place[at]);
+        let (left, top) = (begins(0).reduce(f32::min)?, begins(1).reduce(f32::min)?);
+        let (right, low) = (ends(0).reduce(f32::max)?, ends(1).reduce(f32::max)?);
+        let near = y > top - 40.0 && y < low + 60.0 && x > left - 40.0 && x < right + 160.0;
+        let goes = || apps::goes(&self.cfg.pinned, &tiles, carried, [x, y]);
+        near.then(goes).flatten()
     }
 
     fn carry_pin(&mut self) {
@@ -1006,20 +1012,41 @@ impl Stage {
             return;
         };
         self.keep_prefs();
+        // One of several that are chosen takes the others along.
+        let chosen = self.forget_chosen();
+        let all = if chosen.contains(&id) {
+            chosen
+        } else {
+            vec![id]
+        };
         let name = text("group.new");
-        self.change(|pins| match goes {
-            apps::Goes::With(other) => {
-                let group = super::pins::find(pins, &other).is_some_and(|pin| pin.kind == "group");
-                if group {
-                    super::pins::place(pins, &id, Some(&other), None);
-                } else {
-                    // One that was in a group comes out first.
-                    super::pins::place(pins, &id, None, Some(&other));
-                    super::pins::merge(pins, &id, &other, name);
+        self.change(|pins| {
+            let mut goes = goes;
+            for id in &all {
+                match &goes {
+                    apps::Goes::With(other) if other == id => {}
+                    apps::Goes::With(other) => {
+                        let group = |pins: &[PinnedApp], id: &str| {
+                            super::pins::find(pins, id).is_some_and(|pin| pin.kind == "group")
+                        };
+                        if group(pins, other) {
+                            super::pins::place(pins, id, Some(other), None);
+                            continue;
+                        }
+                        // One that was in a group comes out first.
+                        super::pins::place(pins, id, None, Some(other));
+                        super::pins::merge(pins, id, other, name);
+                        if let Some(made) = super::pins::group_of(pins, other) {
+                            goes = apps::Goes::With(made.id.clone());
+                        }
+                    }
+                    apps::Goes::Before(group, before) => {
+                        if before.as_ref().is_some_and(|before| all.contains(before)) {
+                            continue;
+                        }
+                        super::pins::place(pins, id, group.as_deref(), before.as_deref());
+                    }
                 }
-            }
-            apps::Goes::Before(group, before) => {
-                super::pins::place(pins, &id, group.as_deref(), before.as_deref());
             }
         });
         self.show_prefs(None);
@@ -1654,9 +1681,8 @@ impl Stage {
             }
             "pin-fold" => {
                 if let Some(open) = &mut self.desk.prefs {
-                    if !open.state.folded.remove(&about) {
-                        open.state.folded.insert(about);
-                    }
+                    let shut = open.state.opened.as_ref() == Some(&about);
+                    open.state.opened = (!shut).then_some(about);
                 }
             }
             "sort" => {

@@ -1394,6 +1394,15 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         }
         Look::Logo(name) => pen.glyph(name, at, mood.ink(1.0))?,
         Look::Pond => pen.pond(at, 8.0, mood.skin.dark)?,
+        Look::Held => {
+            let round = Corner::Round(8.0);
+            pen.plate(at, round, mood.ink(0.045))?;
+            pen.line(at, round, 1.0, mood.ink(0.08))?;
+        }
+        Look::Lost => {
+            let how = Type::new(11.5, 600).centered();
+            pen.words(&cell.name, at, how, mood.danger())?;
+        }
         Look::Play(glyph) => {
             let side = if mood.pressed { w * 0.94 } else { w };
             let place = centered(at, side);

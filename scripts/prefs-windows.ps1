@@ -130,7 +130,7 @@ Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Window 'used-found'
 $es = $names['es']['text']
 Use-Named $es['tab.widgets']; $clock = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$($names['es']['text']['w.clock'])*" } | Select-Object -First 1
 if ($clock) { $clock.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; Save-Window 'in-clock'; Turn-Wheel 5; Save-Window 'in-clock-2'; Send-Keys '{ESC}' } else { Fail 'the clock is not on its page' }
-Use-Named $es['overhaul.appsFolders']; Use-Named 'Tools'; Save-Window 'in-group'; Turn-Wheel 5; Save-Window 'in-group-2'; Send-Keys '{ESC}'
+Use-Named $es['overhaul.appsFolders']; Use-Named 'Tools'; Save-Window 'in-tray'; Use-Named $es['refine.customizeGroup']; Save-Window 'in-group'; Turn-Wheel 5; Save-Window 'in-group-2'; Send-Keys '{ESC}'
 Use-Named 'Notepad'; Save-Window 'in-app'; Turn-Wheel 5; Save-Window 'in-app-2'; Send-Keys '{ESC}'; Save-Window 'in-back'
 Use-Named $es['ab.title']; Use-Named $es['ab.whatsNew']; Save-Window 'in-news'; Turn-Wheel 5; Save-Window 'in-news-2'; Send-Keys '{ESC}'
 Use-Named $es['plugins.title']; Use-Named "$($es['plugins.turnOn']): HeadsetControl"; Save-Window 'in-terms'; Use-Named $es['trash.cancel']
@@ -159,6 +159,26 @@ Say "after closing it: $(if (Get-Settings) { 'it is still there' } else { 'gone'
 Stop-Settings 'prefs-used'
 # As someone who needs a bigger text has it.
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
+# The board of the apps, arranged by hand: between two, on one, out of a group and into it.
+Start-Settings 'prefs-board' 'light' 'apps'
+function Read-Board { ((Read-Config).pinned | ForEach-Object { $name = if ($_.name) { $_.name } else { $_.id }; if ($_.children) { "$name($(($_.children | ForEach-Object { if ($_.name) { $_.name } else { $_.id } }) -join '+'))" } else { $name } }) -join ', ' }
+function Move-Tile([string]$What, [string]$To, [double]$Part, [string]$Label) {
+  $from = Find-Named $What; $there = Find-Named $To
+  if (-not $from -or -not $there) { Fail "board: no $What or no $To"; return }
+  $a = $from.Current.BoundingRectangle; $b = $there.Current.BoundingRectangle
+  $x = [int]($a.X + $a.Width / 2); $y = [int]($a.Y + 30); $tox = [int]($b.X + $b.Width * $Part); $toy = [int]($b.Y + 34)
+  $null = [Booki.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 250; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120
+  foreach ($n in 1..18) { $null = [Booki.Win]::SetCursorPos($x + [int](($tox - $x) * $n / 18), $y + [int](($toy - $y) * $n / 18)); Start-Sleep -Milliseconds 25 }
+  Start-Sleep -Milliseconds 400; Save-Screen "board-$Label"; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; $null = [Booki.Win]::SetCursorPos(2, 2)
+  Say "board, ${Label}: $(Read-Board)"
+}
+function Expect-Board([string]$Like) { if ((Read-Board) -notlike $Like) { Fail "board: it is '$(Read-Board)' and not '$Like'" } }
+Move-Tile 'Windows' 'Notepad' 0.06 'between'; Expect-Board 'Explorer, Windows, Notepad, Paint, Tools*'
+Move-Tile 'Paint' 'Notepad' 0.5 'group'; Expect-Board 'Explorer, Windows, *(Notepad+Paint), Tools*'
+Use-Named 'Tools'; Save-Window 'board-open'
+Move-Tile 'Registry Editor' 'Explorer' 0.05 'out'; Expect-Board 'Registry Editor, Explorer, *Tools(Task Manager)*'
+Move-Tile 'Explorer' 'Task Manager' 0.95 'in'; Expect-Board '*Tools(Task Manager+Explorer)*'
+Save-Window 'board-end'; Stop-Settings 'prefs-board'
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
 # The rest of the program busy: what is drawn does not wait for it.

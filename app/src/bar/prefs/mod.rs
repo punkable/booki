@@ -158,9 +158,9 @@ pub(crate) struct Prefs {
     /// The pin whose own page is open, or one that is not on the dock yet.
     pub pin: Option<String>,
     pub draft: Option<PinnedApp>,
-    /// Several pins at once, and the groups that are folded.
+    /// Several pins at once, and the group that is open.
     pub chosen: Vec<String>,
-    pub folded: HashSet<String>,
+    pub opened: Option<String>,
     /// A shortcut that could not be given: to which pin, why and which.
     pub refused: Option<(String, String, String)>,
     /// What each version brought is open.
@@ -206,7 +206,7 @@ impl Default for Prefs {
             pin: None,
             draft: None,
             chosen: Vec::new(),
-            folded: HashSet::new(),
+            opened: None,
             refused: None,
             news: false,
             setup_seen: false,

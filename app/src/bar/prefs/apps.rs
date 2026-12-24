@@ -12,8 +12,9 @@ use crate::colour::parse;
 use crate::config::PinnedApp;
 use serde_json::{json, Value};
 
-const ROW: f32 = 46.0;
-const IN: f32 = 34.0;
+/// A thing of the dock on the board, and between two of them.
+const TILE: [f32; 2] = [96.0, 96.0];
+const GAP: f32 = 6.0;
 
 /// An app that can go on the dock.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -117,12 +118,6 @@ pub(super) fn page(to: &mut Build) {
         to.t("overhaul.appsFolders"),
         to.t("library.pageHint"),
     );
-    if !all.is_empty() {
-        let now = to.now.clone();
-        let upright = matches!(to.text("edge", "bottom"), "left" | "right");
-        to.stage(&now, if upright { 260.0 } else { 150.0 });
-        to.y += 22.0;
-    }
     let many = all.iter().filter(|pin| pin.kind != "separator").count();
     let query = if to.state.writing == "apps" {
         super::plain(&to.state.written)
@@ -133,17 +128,11 @@ pub(super) fn page(to: &mut Build) {
     // In line with its name: look for one, put in order, add something else.
     let top = to.y - 42.0;
     let mut end = to.x + to.wide;
-    for (glyph, key, menu) in [
-        ("plus", "library.alsoAdd", "also"),
-        ("sort", "library.sort", "sort"),
-    ] {
-        end -= 34.0;
-        let place = [end, top, 34.0, 32.0];
-        let menu = Menu::Library(menu);
-        let cell = Cell::new(place, Look::Icon(glyph), to.t(key));
-        to.push(cell.does(Act::Menu(menu)));
-        end -= 6.0;
-    }
+    end -= 34.0;
+    let place = [end, top, 34.0, 32.0];
+    let sort = Cell::new(place, Look::Icon("sort"), to.t("library.sort"));
+    to.push(sort.does(Act::Menu(Menu::Library("sort"))));
+    end -= 6.0;
     let title = (to.measure)(to.t("gallery.onDock"), 15.0, 600) + 56.0;
     let wide = (end - to.x - title).clamp(110.0, 260.0);
     to.field(
@@ -156,51 +145,116 @@ pub(super) fn page(to: &mut Build) {
     if to.state.chosen.len() > 1 {
         chosen(to, &all);
     }
-    let mut any = false;
-    to.open();
-    for pin in &all {
-        let name = name_of(pin, to.words);
-        let inside = pin.children.iter();
-        let found: Vec<&PinnedApp> = inside
-            .filter(|child| fits(&name_of(child, to.words), &query))
-            .collect();
-        let here = fits(&name, &query) && (query.is_empty() || pin.kind != "separator");
-        if !here && (query.is_empty() || found.is_empty()) {
-            continue;
-        }
-        any = true;
-        let folded = query.is_empty() && to.state.folded.contains(&pin.id);
-        row(to, pin, 0.0, (pin.kind == "group").then_some(folded));
-        if !folded {
-            for child in if here {
-                pin.children.iter().collect()
-            } else {
-                found
-            } {
-                row(to, child, IN, None);
-            }
-        }
-    }
-    to.end("");
-    if all.is_empty() {
-        let says = to.t("overhaul.empty");
-        let place = [to.x, to.y, to.wide, 40.0];
-        to.push(Cell::new(place, words(13.0, false, true), says));
-        to.y += 50.0;
-    } else if query.is_empty() {
-        to.y -= 10.0;
-        let place = [to.x + 4.0, to.y, to.wide, 18.0];
-        let hint = to.t("library.orderHint");
-        to.push(Cell::new(place, words(12.0, false, true), hint));
-        to.y += 34.0;
+    // What is looked for is found inside the groups too.
+    let shown: Vec<&PinnedApp> = if query.is_empty() {
+        all.iter().collect()
+    } else {
+        all.iter()
+            .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+            .filter(|pin| pin.kind != "separator" && fits(&name_of(pin, to.words), &query))
+            .collect()
+    };
+    let any = !shown.is_empty();
+    if query.is_empty() {
+        board(to, &shown, Some(&all));
+        let says = if all.is_empty() {
+            to.t("overhaul.empty")
+        } else {
+            to.t("library.orderHint")
+        };
+        to.y -= 12.0;
+        let tall = to.tall(says, 12.0, to.wide - 8.0);
+        let place = [to.x + 4.0, to.y, to.wide - 8.0, tall + 2.0];
+        to.push(Cell::new(place, words(12.0, false, true), says));
+        to.y += tall + 20.0;
+    } else if any {
+        board(to, &shown, None);
     }
     offers(to, &all, &query, any);
 }
 
-/// A pin: a click opens its page, and it is dragged to its place.
-fn row(to: &mut Build, pin: &PinnedApp, inset: f32, folded: Option<bool>) {
-    let [x, y, wide, tall] = to.row(ROW);
-    let (x, wide) = (x + inset, wide - inset);
+/// The pins as they are on the dock, one after another and as many as fit
+/// beside each other. With the whole dock at hand, `all`, a group opens under
+/// its line and there is a place to add something at the end.
+fn board(to: &mut Build, pins: &[&PinnedApp], all: Option<&[PinnedApp]>) {
+    let room = to.wide - 20.0 + GAP;
+    let many = (room / (TILE[0] + GAP)).floor().max(1.0);
+    let wide = room / many - GAP;
+    let mut places: Vec<Option<&PinnedApp>> = pins.iter().copied().map(Some).collect();
+    if all.is_some() {
+        places.push(None);
+    }
+    to.open();
+    to.row_plain(10.0);
+    for line in places.chunks(many as usize) {
+        let [x, y, ..] = to.row_plain(TILE[1] + GAP);
+        for (at, pin) in line.iter().enumerate() {
+            let place = [x + 10.0 + at as f32 * (wide + GAP), y, wide, TILE[1]];
+            match pin {
+                Some(pin) => tile(to, pin, place, all),
+                None => {
+                    let look = Look::Icon("plus");
+                    let add = Cell::new(place, look, to.t("library.alsoAdd"));
+                    to.push(add.does(Act::Menu(Menu::Library("also"))));
+                }
+            }
+        }
+        let open = to.state.opened.clone();
+        let group = line
+            .iter()
+            .flatten()
+            .find(|pin| Some(&pin.id) == open.as_ref());
+        if let Some(group) = group.filter(|pin| all.is_some() && pin.kind == "group") {
+            tray(to, group);
+        }
+    }
+    to.row_plain(10.0 - GAP);
+    to.end("");
+}
+
+/// What a group holds, under it: things are dragged in and out of here.
+fn tray(to: &mut Build, group: &PinnedApp) {
+    let (inner, was) = (to.wide - 20.0, (to.x, to.wide));
+    let room = inner - 20.0 + GAP;
+    let many = (room / (TILE[0] + GAP)).floor().max(1.0);
+    let wide = room / many - GAP;
+    let lines = (group.children.len() as f32 / many).ceil().max(1.0);
+    let tall = 52.0 + lines * (TILE[1] + GAP) + 4.0;
+    let [x, y, ..] = to.row_plain(tall + GAP);
+    let x = x + 10.0;
+    to.push(Cell::new([x, y, inner, tall], Look::Held, ""));
+    let name = name_of(group, to.words);
+    let says = to.t("refine.customizeGroup");
+    let button = (to.measure)(says, 13.0, 600) + 48.0;
+    let title = [x + 14.0, y + 9.0, inner - button - 40.0, 32.0];
+    to.push(Cell::new(title, words(14.0, true, false), &*name));
+    let place = [x + inner - button - 10.0, y + 9.0, button, 32.0];
+    let look = Look::Button {
+        glyph: "pencil",
+        kind: Kind::Quiet,
+    };
+    to.push(Cell::new(place, look, says).does(act("pin-open", &group.id)));
+    if group.children.is_empty() {
+        let place = [x + 14.0, y + 52.0, inner - 28.0, TILE[1]];
+        let says = to.t("library.groupEmpty");
+        to.push(Cell::new(place, words(12.5, false, true), says));
+    }
+    for (at, child) in group.children.iter().enumerate() {
+        let (column, line) = (at as f32 % many, (at as f32 / many).floor());
+        let place = [
+            x + 10.0 + column * (wide + GAP),
+            y + 48.0 + line * (TILE[1] + GAP),
+            wide,
+            TILE[1],
+        ];
+        tile(to, child, place, None);
+    }
+    (to.x, to.wide) = was;
+}
+
+/// A pin: a click opens it, and it is dragged to its place.
+fn tile(to: &mut Build, pin: &PinnedApp, at: Box4, all: Option<&[PinnedApp]>) {
+    let [x, y, wide, _] = at;
     let name = match &pin.style {
         Some(style) if pin.kind == "widget" => {
             let own = style["device"].as_str().filter(|own| !own.is_empty());
@@ -208,51 +262,49 @@ fn row(to: &mut Build, pin: &PinnedApp, inset: f32, folded: Option<bool>) {
         }
         _ => name_of(pin, to.words),
     };
-    let on = to.state.chosen.contains(&pin.id);
-    let cell = Cell::new(
-        [x + 3.0, y + 2.0, wide - 6.0, tall - 4.0],
-        Look::Line2,
-        &*name,
-    );
-    let kind = kind(pin, to.words);
-    let cell = cell.says(&*kind).of(&*pin.id).chosen(on);
-    to.push(
-        cell.does(act("pin-open", &pin.id))
-            .menu(Menu::Pin(pin.id.clone())),
-    );
-    let side = 26.0;
-    to.push(face(pin, [x + 14.0, y + (tall - side) / 2.0, side, side]));
+    let line = pin.kind == "separator";
+    let name = if line {
+        to.t("m.separator").into()
+    } else {
+        name
+    };
+    let opens = pin.kind == "group" && all.is_some();
+    let does = if line {
+        Act::Menu(Menu::Pin(pin.id.clone()))
+    } else {
+        act(if opens { "pin-fold" } else { "pin-open" }, &pin.id)
+    };
     let missing = to.state.facts.missing.contains(&pin.id);
-    let room = wide - 54.0 - 90.0;
-    let label = [x + 54.0, y, room * 0.62, tall];
-    to.push(Cell::new(label, words(13.5, false, false), name.clone()));
-    let about = if missing {
+    let kind = if missing {
         to.t("library.missing").to_string()
     } else {
-        kind
+        kind(pin, to.words)
     };
-    let under = [x + 54.0 + room * 0.62, y, room * 0.38, tall];
-    let look = if missing {
-        Look::Bad
+    let open = opens && to.state.opened.as_ref() == Some(&pin.id);
+    let on = open || to.state.chosen.contains(&pin.id);
+    let cell = Cell::new(at, Look::Line2, &*name).says(&*kind);
+    let menu = Menu::Pin(pin.id.clone());
+    to.push(cell.of(&*pin.id).chosen(on).does(does).menu(menu));
+    if line {
+        let place = [x + (wide - 2.0) / 2.0, y + 12.0, 2.0, 36.0];
+        to.push(Cell::new(place, Look::Line, ""));
     } else {
-        words(12.0, false, true)
+        to.push(face(pin, [x + (wide - 40.0) / 2.0, y + 10.0, 40.0, 40.0]));
+    }
+    let room = wide - 8.0;
+    let tall = to
+        .tall(&name, 12.0, room)
+        .min(if missing { 17.0 } else { 33.0 });
+    let label = Look::Words {
+        size: 12.0,
+        bold: false,
+        quiet: line,
+        middle: true,
     };
-    to.push(Cell::new(under, look, about));
-    let more = [x + wide - 42.0, y + 8.0, 30.0, 30.0];
-    let says = format!("{}: {name}", to.t("library.more"));
-    let menu = Act::Menu(Menu::Pin(pin.id.clone()));
-    to.push(Cell::new(more, Look::Icon("more"), says).does(menu));
-    if let Some(folded) = folded {
-        let key = if folded {
-            "library.unfold"
-        } else {
-            "library.fold"
-        };
-        let says = to.words.with(key, "name", &name);
-        let glyph = if folded { "chevron-down" } else { "chevron-up" };
-        let place = [x + wide - 76.0, y + 8.0, 30.0, 30.0];
-        let cell = Cell::new(place, Look::Icon(glyph), says);
-        to.push(cell.does(act("pin-fold", &pin.id)));
+    to.push(Cell::new([x + 4.0, y + 55.0, room, tall], label, name));
+    if missing {
+        let place = [x + 4.0, y + 73.0, room, 17.0];
+        to.push(Cell::new(place, Look::Lost, kind));
     }
 }
 
@@ -462,11 +514,8 @@ fn detail(to: &mut Build, pin: &PinnedApp, all: &[PinnedApp]) {
             to.push(Cell::new(place, words(13.0, false, true), says));
             to.y += tall + 22.0;
         } else {
-            to.open();
-            for child in &pin.children {
-                row(to, child, 0.0, None);
-            }
-            to.end("");
+            let all: Vec<&PinnedApp> = pin.children.iter().collect();
+            board(to, &all, None);
         }
         let query = if to.state.writing == "apps" {
             super::plain(&to.state.written)
@@ -609,13 +658,14 @@ pub(crate) enum Goes {
     Before(Option<String>, Option<String>),
 }
 
-/// Over which row it is, and which part of it; and where to show it.
+/// What it is over, or between which two; and where to show it. `tiles` are the
+/// ones of the board with where each is.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn goes(
     pins: &[PinnedApp],
-    rows: &[(String, Box4)],
+    tiles: &[(String, Box4)],
     carried: &str,
-    y: f32,
+    [x, y]: [f32; 2],
 ) -> Option<(Goes, Box4)> {
     let find = super::super::pins::find;
     let kind = |id: &str| find(pins, id).map_or("", |pin| pin.kind.as_str());
@@ -624,56 +674,46 @@ pub(crate) fn goes(
         pins.iter().find(holds).map(|pin| pin.id.clone())
     };
     let joins = matches!(kind(carried), "app" | "folder" | "action" | "widget");
-    let at = rows
+    let far = |[_, top, _, tall]: Box4| (top - y).max(y - top - tall).max(0.0);
+    // In an open group, whatever is nearest at that height; a group, or a
+    // line, does not go into another.
+    let near = tiles
         .iter()
-        .position(|(_, [_, top, _, tall])| y < top + tall);
-    let at = at.unwrap_or(rows.len().checked_sub(1)?);
-    let (id, [x, top, w, h]) = &rows[at];
-    let part = (y - top) / h;
-    let other = kind(id);
-    let inside = group_of(id);
-    let meets = match other {
+        .filter(|(id, _)| joins || group_of(id).is_none())
+        .min_by(|(_, a), (_, b)| far(*a).total_cmp(&far(*b)))?;
+    let inside = group_of(&near.0);
+    let top = near.1[1];
+    let line: Vec<&(String, Box4)> = tiles
+        .iter()
+        .filter(|(id, at)| (at[1] - top).abs() < 1.0 && group_of(id) == inside)
+        .collect();
+    let at = line
+        .iter()
+        .position(|(_, [left, _, wide, _])| x < left + wide + GAP / 2.0);
+    let (id, [left, top, wide, tall]) = line.get(at.unwrap_or(line.len() - 1))?;
+    let part = (x - left) / wide;
+    let meets = match kind(id) {
         "group" => joins,
         "app" | "folder" | "action" => joins && inside.is_none() && kind(carried) != "widget",
         _ => false,
     };
-    if id != carried && meets && (0.28..0.72).contains(&part) {
-        return Some((Goes::With(id.clone()), [*x, *top, *w, *h]));
+    let over = far([*left, *top, *wide, *tall]) == 0.0;
+    if id != carried && meets && over && (0.27..0.73).contains(&part) {
+        return Some((Goes::With(id.clone()), [*left, *top, *wide, *tall]));
     }
-    // A group does not go inside another.
-    let inside = if kind(carried) == "group" {
-        None
-    } else {
-        inside
-    };
     let row = match &inside {
         Some(group) => find(pins, group)?.children.as_slice(),
         None => pins,
     };
-    let here = row.iter().position(|pin| pin.id == *id);
     let after = part >= 0.5;
-    let opened = after
-        && other == "group"
-        && joins
-        && rows
-            .get(at + 1)
-            .is_some_and(|(next, _)| group_of(next).as_ref() == Some(id));
-    let line = if after { top + h - 1.0 } else { top - 1.0 };
-    let mark = [*x, line, *w, 2.0];
-    if opened {
-        let first = find(pins, id)?.children.first().map(|pin| pin.id.clone());
-        return Some((Goes::Before(Some(id.clone()), first), mark));
-    }
-    let next = match here {
-        Some(here) if after => row.get(here + 1).map(|pin| pin.id.clone()),
-        Some(_) => Some(id.clone()),
-        // One inside a group, for something that cannot go in: after it.
-        None => {
-            let group = group_of(id)?;
-            let at = pins.iter().position(|pin| pin.id == group)?;
-            pins.get(at + 1).map(|pin| pin.id.clone())
-        }
+    let here = row.iter().position(|pin| pin.id == *id)?;
+    let next = if after {
+        row.get(here + 1).map(|pin| pin.id.clone())
+    } else {
+        Some(id.clone())
     };
+    let side = if after { left + wide + 1.5 } else { left - 4.5 };
+    let mark = [side, top + 8.0, 3.0, tall - 16.0];
     Some((Goes::Before(inside, next), mark))
 }
 
@@ -729,11 +769,18 @@ mod tests {
         group.children = vec![pin("in1", "app"), pin("in2", "app")];
         vec![pin("a", "app"), group, pin("b", "app"), pin("w", "widget")]
     }
-    fn rows() -> Vec<(String, Box4)> {
-        let ids = ["a", "g", "in1", "in2", "b", "w"];
-        let place =
-            |(at, id): (usize, &&str)| (id.to_string(), [0.0, at as f32 * 50.0, 300.0, 50.0]);
-        ids.iter().enumerate().map(place).collect()
+    /// Two lines of three, and the two of the group open under the first.
+    fn tiles() -> Vec<(String, Box4)> {
+        [
+            ("a", 0.0, 0.0),
+            ("g", 100.0, 0.0),
+            ("in1", 10.0, 150.0),
+            ("in2", 110.0, 150.0),
+            ("b", 0.0, 300.0),
+            ("w", 100.0, 300.0),
+        ]
+        .map(|(id, x, y)| (id.to_string(), [x, y, 96.0, 96.0]))
+        .to_vec()
     }
 
     #[test]
@@ -759,24 +806,28 @@ mod tests {
     }
 
     #[test]
-    fn a_pin_goes_with_another_before_it_or_inside_its_group() {
-        let to = |carried: &str, y: f32| goes(&some(), &rows(), carried, y).unwrap().0;
+    fn a_pin_goes_with_another_beside_it_or_inside_its_group() {
+        let to = |carried: &str, at: [f32; 2]| goes(&some(), &tiles(), carried, at).unwrap();
         let before = |group: Option<&str>, id: Option<&str>| {
             Goes::Before(group.map(str::to_string), id.map(str::to_string))
         };
-        assert_eq!(to("b", 25.0), Goes::With("a".into()));
-        assert_eq!(to("b", 4.0), before(None, Some("a")));
-        assert_eq!(to("b", 75.0), Goes::With("g".into()));
-        assert_eq!(to("b", 97.0), before(Some("g"), Some("in1")), "its first");
-        assert_eq!(to("b", 125.0), before(Some("g"), Some("in2")));
-        assert_eq!(to("b", 197.0), before(Some("g"), None), "its last");
-        assert_eq!(to("a", 900.0), before(None, None), "under all of them");
-        assert_eq!(to("g", 125.0), before(None, Some("b")), "a group stays out");
-        assert_eq!(
-            to("w", 25.0),
-            before(None, Some("g")),
-            "a widget groups nobody"
-        );
+        assert_eq!(to("b", [48.0, 40.0]).0, Goes::With("a".into()));
+        assert_eq!(to("b", [5.0, 40.0]).0, before(None, Some("a")));
+        assert_eq!(to("b", [92.0, 40.0]).0, before(None, Some("g")));
+        assert_eq!(to("b", [148.0, 40.0]).0, Goes::With("g".into()));
+        assert_eq!(to("b", [300.0, 40.0]).0, before(None, Some("b")), "its end");
+        assert_eq!(to("b", [12.0, 200.0]).0, before(Some("g"), Some("in1")));
+        assert_eq!(to("b", [112.0, 200.0]).0, before(Some("g"), Some("in2")));
+        assert_eq!(to("b", [600.0, 200.0]).0, before(Some("g"), None), "last");
+        assert_eq!(to("a", [900.0, 900.0]).0, before(None, None), "after all");
+        let out = to("in1", [5.0, 340.0]).0;
+        assert_eq!(out, before(None, Some("b")), "out of its group");
+        let group = to("g", [60.0, 180.0]).0;
+        assert!(matches!(group, Goes::Before(None, _)), "a group stays out");
+        let widget = to("w", [48.0, 40.0]).0;
+        assert!(matches!(widget, Goes::Before(None, _)), "it groups nobody");
+        let ([x, _, wide, _], whole) = (to("b", [5.0, 40.0]).1, to("b", [48.0, 40.0]).1);
+        assert!(x < 0.0 && wide < 5.0 && whole[2] == 96.0, "seen in between");
     }
 
     #[test]
@@ -834,16 +885,16 @@ mod tests {
                 .filter(|cell| matches!(cell.look, Look::Offer(_)));
             (rows, offers.count())
         };
-        assert_eq!(looks(&prefs), (6, 0));
+        assert_eq!(looks(&prefs), (4, 0), "a group is one thing");
+        prefs.opened = Some("g".into());
+        assert_eq!(looks(&prefs), (6, 0), "until it is opened");
         prefs.writing = "apps";
         prefs.written = "in1".into();
-        assert_eq!(looks(&prefs), (2, 0), "with the group it is in");
+        assert_eq!(looks(&prefs), (1, 0), "inside a group too");
         prefs.written = "zed".into();
         assert_eq!(looks(&prefs), (0, 1));
         prefs.writing = "search";
         prefs.written.clear();
-        prefs.folded.insert("g".into());
-        assert_eq!(looks(&prefs), (4, 0));
         for id in ["a", "g", "b"] {
             prefs.pin = Some(id.into());
             for lang in ["es", "de"] {

@@ -311,6 +311,10 @@ pub(crate) enum Look {
     Logo(&'static str),
     /// Her pond, behind some words.
     Pond,
+    /// What a group holds lies on this.
+    Held,
+    /// Something that is not there any more, under its icon.
+    Lost,
     /// The dock itself, over a piece of desktop.
     Stage(Box<Sample>),
     /// The bar alone, this much smaller: where it would go.
