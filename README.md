@@ -12,10 +12,10 @@ Free, open source, no account. A Rust engine that stays light. For Windows 10 an
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.5.0/Booki_1.5.0_x64-setup.exe"><b>Download for Windows v1.5.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.5.0/Booki_1.5.0_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.5.0/Booki_1.5.0_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.5.0.md">What's new v1.5.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v1.5.1/Booki_1.5.1_x64-setup.exe"><b>Download for Windows v1.5.1 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.5.1/Booki_1.5.1_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v1.5.1/Booki_1.5.1_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v1.5.1.md">What's new v1.5.1</a>
 </p>
 <!-- booki:download:end -->
 
@@ -71,9 +71,9 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
 - **Rust draws the dock and the notch**, with Direct2D and Windows' own compositor. There is no web page behind them.
 - **Panels come and go.** Groups, menus and widget panels are loaded when you open one and leave when you are done, so at rest Booki is a single process.
-- **Small to install.** One installer under 4 MB, for you only, with nothing else to add.
+- **Small to install.** One installer of about 4 MB, for you only, with nothing else to add.
 
-WEIGHT_LINE
+Measured on a real Windows with six apps and two widgets: **9.2 MB** with the dock in sight and **6.5 MB** tucked away, in one process. The same dock drawn by a web page took 76.7 MB in seven. While a panel is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
 
 ## See it move
 
@@ -90,22 +90,27 @@ WEIGHT_LINE
 <p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
-## What's new in 1.5.0
+## What's new in 1.5.1
 
-Blip and Hex, menus you can read and batteries you can trust
+A Rust engine that knows your apps better, interrupts less and weighs less
 
-- Send files with Blip: drop them on its icon, choose “Send with Blip” in a folder on the dock, or do it from the notch.
-- A microphone on the dock to dictate with Hex. It lights up while it listens.
-- Temperatures and fans turn on with one button, with nothing to set up, and read like the rest of the System widget.
-- The Plugins page says first what each one gives you and what to do next.
-- Menus are no longer see-through over groups and panels.
-- An app inside a group can be removed from the dock directly, with the same menu it has outside.
-- Notices and the Undo button fit on one line beside the dock and do not cover what you have open.
-- A click on the dock no longer reloads icons and readings: each one keeps what it was showing.
-- Each device has a single source for its reading. A sleeping mouse or keyboard keeps its last value, and an odd jump is checked before it is shown.
-- Booki looks at the Windows colour and the wallpaper behind the dock so text and icons stay readable in light and dark.
+- Rust now draws the dock and the notch, with Windows’ own compositor. Panels and menus are loaded only while you use them, so at rest Booki is a single process. If it does not look right on your PC, Settings → System goes back to the earlier one.
+- Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.
+- An open app is recognised by its program and not by the title of its window: a song playing or an open file no longer make it look closed, or open twice.
+- When the dock hides, it gives back the memory it does not need.
+- Appearance is new: themes made from the colours of your wallpaper, tried on by hovering, your own colour with a strip or a dropper, and what people change most in plain sight.
+- If an app is uninstalled or moves, Booki sorts it out without interrupting you and writes it down in Settings › Notices, with a button to bring it back. You also choose there what may notify you.
+- Booki learns which app you use at each hour and which one you open next, and offers it at the end of the dock. It stays on your PC: see it, turn it off or erase it in Settings › Learning.
+- The battery of AirPods and Beats, each side and the case, and headphones connect from the volume panel.
+- Settings is arranged in categories, each page with its colour. Apps & folders and Widgets are new.
+- Profiles and backups have a page of their own, and Home, Dock and Notch show with pictures what each choice changes.
+- Updates for your apps show their icon, with the parts of Windows apart.
+- Optional: with your own OpenCode Go plan, ask Booki in your own words to arrange the dock. You see the changes before accepting them and can undo them.
+- The AI usage widget reads Codex again, and now OpenCode too.
+- Blip also works if you installed it from the Microsoft Store, and an app you decide to keep no longer disappears again.
+- What hides from screen captures no longer leaves its glass behind, and a crowded dock shrinks until everything fits.
 
-[Full release notes](docs/releases/v1.5.0.md)
+[Full release notes](docs/releases/v1.5.1.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -181,7 +186,7 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.5.0, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v1.5.1, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
 
 ## Everyday controls
@@ -237,9 +242,9 @@ Collector supports video, audio, files and galleries: paste one link per line to
 
 | Version | What changed |
 |---|---|
+| [1.5.0](docs/releases/v1.5.0.md) | Blip and Hex, menus you can read and batteries you can trust |
 | [1.4.0](docs/releases/v1.4.0.md) | Better looking, quieter and attentive to how you use it |
 | [1.3.0](docs/releases/v1.3.0.md) | A dock that tells you, reminds you and finds things |
-| [1.2.0](docs/releases/v1.2.0.md) | A more personal dock and a quieter notch |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

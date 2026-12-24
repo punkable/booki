@@ -90,7 +90,7 @@ try {
       await page.locator('#stack input').first().fill('15% of 80');
     }); })(),
     (async () => { shots.devices = await piece('devices', 'index.html', { theme: 'light', ...solid, pinned: [app('chrome'), widget('devices')] }, { width: 900, height: 620 }, '.system-widget-panel', click('w-devices')); })(),
-...[['bar', '.sticky-preview'], ['styles', '.finish-grid'], ['accents', '.swatches']].map(async ([name, selector]) => {
+...[['bar', '.look-preview'], ['themes', '.theme-gallery']].map(async ([name, selector]) => {
       shots[name] = await piece(name, 'settings.html', { theme: 'light', pinned: wide }, { width: 860, height: 1500 }, selector, async (page) => { await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click(); });
     }),
   ]);
@@ -114,7 +114,7 @@ try {
   const fact = (value, unit, text) => `<div style="flex:1;padding:30px 32px;border-radius:28px;background:#ffffff0d;border:1px solid #ffffff17">
       <div style="font-size:68px;font-weight:760;letter-spacing:-.045em;line-height:1">${value}<span style="font-size:30px;font-weight:650;letter-spacing:-.02em;margin-left:8px;opacity:.75">${unit}</span></div>
       <div style="margin-top:14px;font-size:20px;line-height:1.4;opacity:.66">${text}</div></div>`;
-  await render('engine-en.jpg', 1920, 1000, `<div style="position:absolute;inset:0;background:radial-gradient(900px 700px at 0% 0%, rgba(150,84,46,.7), transparent 70%), radial-gradient(1000px 760px at 100% 0%, rgba(20,92,96,.7), transparent 70%), #0f0e12"></div>
+  await render('engine-en.jpg', 1920, 880, `<div style="position:absolute;inset:0;background:radial-gradient(900px 700px at 0% 0%, rgba(150,84,46,.7), transparent 70%), radial-gradient(1000px 760px at 100% 0%, rgba(20,92,96,.7), transparent 70%), #0f0e12"></div>
     <div style="position:absolute;inset:0;padding:84px 100px;color:#f7f4ef;display:flex;flex-direction:column">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:60px">
         <div><div style="font-size:92px;line-height:.98;font-weight:770;letter-spacing:-.045em">A Rust engine.<br><span style="color:#dfaa75">Light by design.</span></div></div>
@@ -122,7 +122,7 @@ try {
       </div>
       <p style="margin:34px 0 0;width:1180px;font-size:27px;line-height:1.45;opacity:.76">Rust watches, decides and draws the dock and the notch. Panels are loaded when you open them, and leave when you are done.</p>
       <img src="${shots['dock-dark'].src}" style="width:1180px;margin:44px auto 40px">
-      <div style="display:flex;gap:22px;margin-top:auto">${fact(WEIGHT.installerMB, 'MB', 'The whole installer. Nothing else to add.')}${fact(WEIGHT.restMB, 'MB', 'All of Booki at rest: one process and no browser.')}${fact(WEIGHT.idleCpu, '%', 'Processor used with the dock tucked away.')}</div>
+      <div style="display:flex;gap:22px;margin-top:auto">${fact(WEIGHT.installerMB, 'MB', 'The whole installer. Nothing else to add.')}${fact(WEIGHT.restMB, 'MB', 'All of Booki at rest: one process and no browser.')}${fact(WEIGHT.idleCpu, '%', 'Of one processor core, with the dock tucked away.')}</div>
     </div>`);
 
   const card = (x, y, w, h, title, text, shot, place, dark = false) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:32px;overflow:hidden;background:${dark ? 'radial-gradient(520px 420px at 100% 0%, rgba(24,92,96,.6), transparent 70%), radial-gradient(460px 380px at 0% 100%, rgba(140,78,44,.5), transparent 70%), #151418' : '#ffffffb8'};border:1px solid ${dark ? '#ffffff14' : '#fff'};color:${dark ? '#f7f4ef' : '#1c1a1e'}">
@@ -135,8 +135,8 @@ try {
     ${card(50, 782, 592, 330, 'A notch that waits', 'Opens when you stop on it, and learns when not to.', shots.notch, 'left:50%;translate:-50%;bottom:4px;width:520px', true)}
     ${card(50, 1134, 592, 376, 'Launcher', 'Apps, files, sums and actions.', shots.launcher, 'left:50%;translate:-50%;top:126px;width:540px', true)}
     ${card(664, 782, 592, 728, 'Live widgets', 'The battery of every device, music, weather, focus, notes, clipboard and more.', shots.devices, 'left:50%;translate:-50%;top:180px;width:540px')}
-    ${card(1278, 782, 592, 728, 'Yours', 'Taskbar, glass or solid, any accent, any edge of any screen.', shots.bar, 'left:34px;top:180px;width:524px;border-radius:14px')}
-    <img src="${shots.styles.src}" style="position:absolute;left:1312px;top:1124px;width:524px"><img src="${shots.accents.src}" style="position:absolute;left:1312px;top:1356px;width:524px">`);
+    ${card(1278, 782, 592, 728, 'Yours', 'Themes from your wallpaper, or any colour. On any edge of any screen.', shots.bar, 'left:34px;top:180px;width:524px;border-radius:14px')}
+    <img src="${shots.themes.src}" style="position:absolute;left:1346px;top:1168px;width:456px">`);
   console.log('Rendered banner, engine and features');
 } finally { await browser.close(); srv.close(); }
 if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1; }
