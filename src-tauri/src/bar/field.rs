@@ -186,6 +186,66 @@ impl Field {
         at
     }
 
+    /// Whether the letters at both sides are one for who reads: an accent on
+    /// its letter, a family, a flag, a skin.
+    fn joined(&self, at: usize) -> bool {
+        let (Some(&last), Some(&next)) = (
+            at.checked_sub(1).and_then(|at| self.text.get(at)),
+            self.text.get(at),
+        ) else {
+            return false;
+        };
+        let flag = |letter: char| ('\u{1f1e6}'..='\u{1f1ff}').contains(&letter);
+        if flag(last) && flag(next) {
+            // Flags are two each: the odd one is with the next.
+            let before = self.text[..at].iter().rev().take_while(|one| flag(**one));
+            return before.count() % 2 == 1;
+        }
+        last == '\u{200d}'
+            || matches!(next, '\u{200d}' | '\u{300}'..='\u{36f}' | '\u{1ab0}'..='\u{1aff}'
+            | '\u{20d0}'..='\u{20ff}' | '\u{fe00}'..='\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}' | '\u{e0020}'..='\u{e007f}')
+    }
+    /// The next place a caret can be.
+    fn beside(&self, back: bool) -> usize {
+        let mut at = self.at;
+        loop {
+            at = if back {
+                at.saturating_sub(1)
+            } else {
+                (at + 1).min(self.text.len())
+            };
+            if !self.joined(at) {
+                return at;
+            }
+        }
+    }
+
+    /// The word the caret is in, or the spaces.
+    pub(crate) fn choose_word(&mut self) {
+        let Some(&here) = self
+            .text
+            .get(self.at.min(self.text.len().saturating_sub(1)))
+        else {
+            return;
+        };
+        let sort = |letter: char| match letter {
+            '\n' => 0,
+            letter if letter.is_whitespace() => 1,
+            letter if letter.is_alphanumeric() || letter == '_' => 2,
+            _ => 3,
+        };
+        let same = |letter: &&char| sort(**letter) == sort(here);
+        let at = self.at.min(self.text.len() - 1);
+        let before = self.text[..at].iter().rev().take_while(same).count();
+        let after = self.text[at..].iter().take_while(same).count();
+        (self.from, self.at) = (at - before, at + after);
+        if self.secret {
+            // Where its words begin is not told.
+            (self.from, self.at) = (0, self.text.len());
+        }
+        self.typing = false;
+    }
+
     /// True when the text is another one.
     pub(crate) fn edit(&mut self, edit: Edit) -> bool {
         let chosen = self.selection();
@@ -195,7 +255,7 @@ impl Field {
                     true => self.word(true),
                     // Leaving a selection goes to its end.
                     false if !select && !chosen.is_empty() => chosen.start,
-                    false => self.at.saturating_sub(1),
+                    false => self.beside(true),
                 };
                 self.go(at, select);
             }
@@ -203,7 +263,7 @@ impl Field {
                 let at = match word {
                     true => self.word(false),
                     false if !select && !chosen.is_empty() => chosen.end,
-                    false => self.at + 1,
+                    false => self.beside(false),
                 };
                 self.go(at, select);
             }
@@ -219,8 +279,8 @@ impl Field {
                     self.from = self.at;
                     self.at = match (word, back) {
                         (true, back) => self.word(back),
-                        (false, true) => self.at.saturating_sub(1),
-                        (false, false) => (self.at + 1).min(self.text.len()),
+                        (false, true) => self.beside(true),
+                        (false, false) => self.beside(false),
                     };
                 }
                 let gone = self.selection();
@@ -311,5 +371,38 @@ mod tests {
         );
         assert_eq!(field.real(), "abc");
         assert!(!format!("{field:?}").contains('a') || !format!("{field:?}").contains("abc"));
+    }
+
+    #[test]
+    fn what_is_one_for_who_reads_is_one_for_the_caret() {
+        let left = || Edit::Left {
+            word: false,
+            select: false,
+        };
+        for one in ["👩‍👩‍👧‍👦", "🇪🇸", "e\u{301}", "👍🏽", "❤️"] {
+            let mut field = Field::new(&format!("a{one}"), 80);
+            field.edit(left());
+            assert_eq!(field.up_to_caret(), "a", "{one}");
+            field.edit(Edit::Delete { word: false });
+            assert_eq!(field.real(), "a", "{one}");
+        }
+        let mut field = Field::new("🇪🇸🇫🇷", 80);
+        field.edit(Edit::Back { word: false });
+        assert_eq!(field.real(), "🇪🇸");
+    }
+
+    #[test]
+    fn a_word_is_chosen_whole() {
+        let mut field = Field::new("uno dos-tres", 80);
+        field.go(5, false);
+        field.choose_word();
+        assert_eq!(field.selected(), "dos");
+        field.go(12, false);
+        field.choose_word();
+        assert_eq!(field.selected(), "tres");
+        Field::new("", 80).choose_word();
+        let mut key = Field::new("ab cd", 80).hidden();
+        key.choose_word();
+        assert_eq!(key.selected(), "•••••");
     }
 }

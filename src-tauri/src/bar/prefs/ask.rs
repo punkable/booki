@@ -299,11 +299,8 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
 fn setting(to: &Build, key: &str, value: &Value) -> Option<String> {
     let text = value.as_str().unwrap_or("");
     let (label, says) = match key {
-        "theme" => (
-            "ap.theme",
-            to.words.get(&format!("theme.{text}")).to_string(),
-        ),
-        "edge" => ("be.position", to.words.get(&format!("edge.{text}")).into()),
+        "theme" => ("ap.theme", to.words.of("theme", text, "system").to_string()),
+        "edge" => ("be.position", to.words.of("edge", text, "bottom").into()),
         "autoHideMode" => {
             let key = match text {
                 "off" => "beh.never",

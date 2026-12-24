@@ -734,7 +734,10 @@ impl Stage {
                     .as_array()
                     .is_some_and(|apps| apps.iter().any(hex));
             }
-            Topic::World => self.world = read(value).unwrap_or_default(),
+            Topic::World => {
+                self.world = read(value).unwrap_or_default();
+                super::panel::read_at(self.world.text_scale);
+            }
         }
     }
 
@@ -996,6 +999,9 @@ impl Stage {
             self.hint.hide();
             self.notch.touch();
             self.desk.touch();
+            if let Some(open) = &mut self.desk.prefs {
+                open.panel.touch();
+            }
             self.wake();
         }
         self.lost.set(false);

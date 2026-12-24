@@ -131,6 +131,13 @@ impl Words {
         self.text.get(key).map_or("", String::as_str)
     }
 
+    /// The text of a value that came from the settings: one that is not known
+    /// (another version's, or written by hand) is told as the usual one.
+    pub(crate) fn of(&self, sort: &str, value: &str, usual: &str) -> &str {
+        let own = self.text.get(&format!("{sort}.{value}"));
+        own.map_or_else(|| self.get(&format!("{sort}.{usual}")), String::as_str)
+    }
+
     /// The name of a kind of widget. One that a newer Booki left in a profile
     /// has none here, and is told by its own.
     pub(crate) fn widget<'a>(&'a self, kind: &'a str) -> &'a str {

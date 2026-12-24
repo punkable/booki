@@ -108,7 +108,7 @@ pub(super) fn page(to: &mut Build) {
         Some((_, name)) => to.words.with("themes.trying", "name", name),
         None => {
             let theme = worn.filter(|_| !making).map(|at| &all[at]);
-            let stuff = to.words.get(&format!("finish.{style}"));
+            let stuff = to.words.of("finish", &style, "glass");
             format!("{} · {stuff}", themes::name(theme, to.words))
         }
     };

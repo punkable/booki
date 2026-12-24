@@ -85,7 +85,7 @@ for (const key of [...SEARCH_INDEX.map(([key]) => key), ...Object.entries(SEARCH
 GLYPHS.push("app"); // what icon() gives for a name it does not know
 // And the texts whose names are put together: "launcher.k.{id}".
 for (const name of rust) {
-  for (const [, start, end] of readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.]*\.)\{\w+\}([\w.]*)"/gi)) {
+  for (const [, start, end] of readFileSync(new URL(name, sources), "utf8").replace(/\.of\(\s*"([a-z]+)",/g, '"$1.{value}"').matchAll(/"([a-z][\w.]*\.)\{\w+\}([\w.]*)"/gi)) {
     for (const key of Object.keys(english)) if (key.startsWith(start) && key.endsWith(end) && !TEXTS.includes(key)) TEXTS.push(key);
   }
 }

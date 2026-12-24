@@ -551,6 +551,7 @@ pub(crate) mod tests {
     use super::super::words::words;
     use super::*;
     use crate::config::Config;
+    use serde_json::json;
 
     /// A world to look at, with nothing in it.
     pub(crate) fn see<T>(with: impl FnOnce(Eyes) -> T) -> T {
@@ -602,6 +603,184 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    /// Values nobody would choose, the same ones each time.
+    pub(crate) struct Dice(pub u64);
+    impl Dice {
+        pub(crate) fn roll(&mut self, sides: usize) -> usize {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            (self.0 >> 33) as usize % sides
+        }
+        pub(crate) fn text(&mut self) -> String {
+            let long = "a very long name ".repeat(40);
+            let all = [
+                "",
+                " ",
+                "\u{0}",
+                "ñandú",
+                "👩‍👩‍👧‍👦🏳️‍🌈",
+                "مرحبا",
+                "e\u{301}\u{301}\u{301}",
+                "#12",
+                "#zzzzzz",
+                "é#12345",
+                "auto",
+                "video",
+                "C:\\",
+                "\\\\x\\y",
+                "{n}",
+                "ß→ﬀ",
+                "25:99",
+                "-1",
+                &long,
+            ];
+            all[self.roll(all.len())].into()
+        }
+        pub(crate) fn value(&mut self, deep: usize) -> Value {
+            match self.roll(if deep == 0 { 5 } else { 7 }) {
+                0 => Value::Null,
+                1 => json!(self.roll(2) == 0),
+                2 => json!([-1e12, -1.0, 0.0, 0.3, 7.0, 1e12][self.roll(6)]),
+                3 | 4 => json!(self.text()),
+                5 => (0..self.roll(4)).map(|_| self.value(deep - 1)).collect(),
+                _ => json!({ "id": self.text(), "text": self.value(0), "at": self.value(0) }),
+            }
+        }
+        /// Another value of the same sort, as far as a file would be read.
+        fn shake(&mut self, value: &mut Value) {
+            match value {
+                Value::String(text) if self.roll(2) == 0 => *text = self.text(),
+                Value::Bool(on) => *on = self.roll(2) == 0,
+                Value::Number(number) if self.roll(2) == 0 => {
+                    let wild = [0, 1, 7, 100, 255];
+                    *number = wild[self.roll(5)].into();
+                }
+                Value::Array(all) => all.iter_mut().for_each(|one| self.shake(one)),
+                Value::Object(all) => all.values_mut().for_each(|one| self.shake(one)),
+                _ => {}
+            }
+        }
+    }
+
+    /// Settings of a file someone wrote by hand, a profile of another version,
+    /// names in any script: a page is drawn all the same, and never ends Booki.
+    #[test]
+    fn no_page_falls_over_strange_settings() {
+        const STYLES: [&str; 22] = [
+            "color",
+            "cities",
+            "city",
+            "latitude",
+            "longitude",
+            "tasks",
+            "notes",
+            "note",
+            "minutes",
+            "endsAt",
+            "remaining",
+            "variant",
+            "span",
+            "icon",
+            "aiView",
+            "provider",
+            "metrics",
+            "format",
+            "device",
+            "zones",
+            "glyph",
+            "view",
+        ];
+        let widgets: Vec<&str> = widgets::SHELVES
+            .iter()
+            .flat_map(|(_, all)| *all)
+            .copied()
+            .collect();
+        let mut read_well = 0;
+        for seed in 0..600 {
+            let mut dice = Dice(seed * 7919 + 1);
+            let mut now = usual();
+            dice.shake(&mut now);
+            let pins: Vec<Value> = (0..dice.roll(6))
+                .map(|nth| {
+                    let kind = ["app", "folder", "group", "widget", "separator", "action", "?"][dice.roll(7)];
+                    let mut style = json!({});
+                    for _ in 0..dice.roll(6) {
+                        style[STYLES[dice.roll(STYLES.len())]] = dice.value(2);
+                    }
+                    json!({
+                        "id": format!("p{nth}"), "kind": kind, "name": dice.text(), "path": dice.text(),
+                        "widget": widgets[dice.roll(widgets.len())], "style": style,
+                        "children": [{ "id": format!("c{nth}"), "kind": "app", "name": dice.text() }],
+                    })
+                })
+                .collect();
+            now["pinned"] = pins.into();
+            // As it would come from the file.
+            let Ok(read) = serde_json::from_value::<Config>(now) else {
+                continue;
+            };
+            read_well += 1;
+            let now = serde_json::to_value(read).unwrap();
+            let lang = ["en", "es", "pt", "fr", "de"][dice.roll(5)];
+            for (page, ..) in all_pages() {
+                let about = format!("p{}", dice.roll(6));
+                let writing = [
+                    "search",
+                    "pin.name",
+                    "key",
+                    "ask",
+                    "city",
+                    "own.code",
+                    "profile.new",
+                ];
+                let mut prefs = Prefs {
+                    page,
+                    writing: writing[dice.roll(7)],
+                    written: dice.text(),
+                    news: dice.roll(3) == 0,
+                    asks: (dice.roll(4) == 0).then(|| dice.text()),
+                    pin: (dice.roll(2) == 0).then_some(about),
+                    ..Default::default()
+                };
+                prefs.open.extend([
+                    "dock.more",
+                    "notch.more",
+                    "faq",
+                    "sends",
+                    "sends-raw",
+                    "blip",
+                ]);
+                prefs.talk.ready = [None, Some(true), Some(false)][dice.roll(3)];
+                prefs.talk.said = vec![(dice.roll(2) == 0, dice.text())];
+                prefs.talk.sends = Some(dice.value(3));
+                let changed = [
+                    (dice.text(), dice.value(2)),
+                    ("iconSize".into(), dice.value(1)),
+                ];
+                prefs.talk.draft = Some((Some(dice.value(2)), changed.into_iter().collect()));
+                if dice.roll(4) == 0 {
+                    prefs.review = Some(profiles::Review {
+                        from: profiles::From::File(dice.text()),
+                        next: dice.value(3),
+                    });
+                }
+                let sheet = drawn(&prefs, &now, 720.0, lang);
+                for cell in &sheet.cells {
+                    let sound = cell.at.iter().all(|side| side.is_finite());
+                    assert!(
+                        sound && cell.at[2] >= 0.0,
+                        "{seed} {page} {} {:?}",
+                        cell.name,
+                        cell.at
+                    );
+                }
+            }
+        }
+        assert!(read_well > 300, "most of them are read: {read_well}");
     }
 
     #[test]

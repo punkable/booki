@@ -8,7 +8,9 @@ use super::paint::{Corner, Paint};
 use super::parts::{self, Mood, NOTED, PAPER, WRITTEN};
 use super::sheet::{Act, Look, Menu, Sheet, Way};
 use super::skin::{Back, Skin};
+use std::cell::Cell;
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 use windows::core::{w, Interface, Result, BOOL, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -18,13 +20,15 @@ use windows::Win32::Graphics::Dwm::{
     DWMWCP_ROUND,
 };
 use windows::Win32::Graphics::Gdi::{
-    ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+    ClientToScreen, GetMonitorInfoW, MonitorFromPoint, LOGFONTW, MONITORINFO,
+    MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::Ime::{
-    ImmGetContext, ImmReleaseContext, ImmSetCompositionWindow, CFS_POINT, COMPOSITIONFORM,
+    ImmGetContext, ImmNotifyIME, ImmReleaseContext, ImmSetCompositionFontW,
+    ImmSetCompositionWindow, CFS_POINT, COMPOSITIONFORM, CPS_CANCEL, NI_COMPOSITIONSTR,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_A, VK_APPS,
@@ -32,18 +36,20 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetCursorPos,
-    GetForegroundWindow, GetWindowLongPtrW, IsIconic, KillTimer, LoadCursorW, LoadIconW,
-    RegisterClassW, SendMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos,
-    SetWindowTextW, ShowWindow, CS_DBLCLKS, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST,
-    ICON_BIG, ICON_SMALL, IDC_ARROW, MA_NOACTIVATE, MINMAXINFO, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
-    WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED,
-    WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_GETOBJECT, WM_KEYDOWN,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER,
-    WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetCaretBlinkTime, GetClientRect, GetCursorPos,
+    GetForegroundWindow, GetMessageExtraInfo, GetWindowLongPtrW, IsIconic, KillTimer, LoadCursorW,
+    LoadIconW, RegisterClassW, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, CS_DBLCLKS,
+    GWL_EXSTYLE, GWL_STYLE, HTCLIENT, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG, ICON_SMALL,
+    IDC_ARROW, IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO, SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE,
+    SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WM_ACTIVATE,
+    WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+    WM_GETMINMAXINFO, WM_GETOBJECT, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETCURSOR,
+    WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSW, WS_EX_APPWINDOW,
+    WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
@@ -51,7 +57,42 @@ use windows::UI::Composition::{
 };
 use windows_numerics::{Vector2, Vector3};
 
-const BLINK: Duration = Duration::from_millis(530);
+/// How the caret blinks, as Windows is told to; None: it does not.
+fn blink() -> Option<u128> {
+    let each = unsafe { GetCaretBlinkTime() };
+    (each > 0 && each != u32::MAX).then_some(u128::from(each.max(100)))
+}
+/// Notches of the wheel are this many lines here, unless Windows says others.
+const LINES: u32 = 3;
+/// How far one notch goes, in heights of a usual one. None: a whole page.
+fn notch() -> Option<f32> {
+    let mut lines = LINES;
+    let how = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0);
+    let to = Some((&raw mut lines).cast());
+    let _ = unsafe { SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, to, how) };
+    (lines != u32::MAX).then_some(lines.min(30) as f32 / LINES as f32)
+}
+/// How much bigger Windows was told to make what is read, in hundredths.
+static READ_AT: AtomicU32 = AtomicU32::new(100);
+pub(super) fn read_at(percent: f32) {
+    READ_AT.store((percent.clamp(100.0, 160.0)) as u32, Ordering::Relaxed);
+}
+/// The scale of a window with a frame: of its screen, and of its reader.
+fn scale_of(window: HWND) -> f32 {
+    let dots = unsafe { GetDpiForWindow(window) } as f32 / 96.0;
+    dots * READ_AT.load(Ordering::Relaxed) as f32 / 100.0
+}
+thread_local! {
+    /// The window whose pointer is over something that is written in.
+    static WRITES: Cell<isize> = const { Cell::new(0) };
+    /// The press that goes on is of a finger.
+    static FINGER: Cell<bool> = const { Cell::new(false) };
+}
+/// What Windows signs the presses of a finger with, and not those of a pen.
+fn by_finger() -> bool {
+    let sign = unsafe { GetMessageExtraInfo() }.0 as u32;
+    sign & 0xffff_ff80 == 0xff51_5780
+}
 
 /// What someone did to a panel that is for others to do.
 #[derive(Debug)]
@@ -89,6 +130,17 @@ struct Press {
     from: [i32; 2],
     /// Where in the field the selection began.
     writing: bool,
+    /// Where the page was, when a finger or its bar takes it along.
+    page: f32,
+    takes: Takes,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Takes {
+    Nothing,
+    /// A finger that may still be a press.
+    Maybe,
+    Page,
+    Bar,
 }
 
 pub(super) struct Panel {
@@ -170,13 +222,13 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         }
         WM_TIMER if w.0 == TURNS => super::screen::turn_meanwhile(),
         WM_GETMINMAXINFO if framed => {
-            let scale = GetDpiForWindow(window) as f32 / 96.0;
-            let least = super::prefs::LEAST.map(|side| (side * scale) as i32);
+            let least = super::prefs::LEAST.map(|side| (side * scale_of(window)) as i32);
             let how = &mut *(l.0 as *mut MINMAXINFO);
-            // With its frame around.
+            // With its frame around, and never more than there is.
+            let room = how.ptMaxSize;
             how.ptMinTrackSize = POINT {
-                x: least[0] + 16,
-                y: least[1] + 40,
+                x: (least[0] + 16).min(room.x),
+                y: (least[1] + 40).min(room.y),
             };
         }
         WM_DPICHANGED if framed => {
@@ -217,9 +269,19 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
             hands::put(window, Hand::Moved);
         }
         windows::Win32::UI::Controls::WM_MOUSELEAVE => hands::put(window, Hand::Left),
+        WM_SETCURSOR if l.0 as u16 == HTCLIENT as u16 && WRITES.get() == window.0 as isize => {
+            if let Ok(line) = LoadCursorW(None, IDC_IBEAM) {
+                SetCursor(Some(line));
+            }
+            return LRESULT(1);
+        }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             SetCapture(window);
+            FINGER.set(by_finger());
             hands::put(window, Hand::Down);
+            if kind == WM_LBUTTONDBLCLK {
+                hands::put(window, Hand::Twice);
+            }
         }
         WM_LBUTTONUP => {
             hands::put(window, Hand::Up(hands::held()));
@@ -363,7 +425,7 @@ impl Panel {
             let area = info.rcWork;
             let (mut x, mut y) = (96, 96);
             let _ = GetDpiForMonitor(screen, MDT_EFFECTIVE_DPI, &mut x, &mut y);
-            let scale = x as f32 / 96.0;
+            let scale = x as f32 / 96.0 * READ_AT.load(Ordering::Relaxed) as f32 / 100.0;
             let room = [area.right - area.left, area.bottom - area.top];
             let w = ((size[0] * scale) as i32 + 16).min(room[0] - 24);
             let h = ((size[1] * scale) as i32 + 40).min(room[1] - 24);
@@ -385,7 +447,7 @@ impl Panel {
             let mut at = POINT::default();
             let _ = ClientToScreen(self.window, &mut at);
             self.at = [at.x as f32, at.y as f32];
-            self.scale = GetDpiForWindow(self.window) as f32 / 96.0;
+            self.scale = scale_of(self.window);
         }
     }
 
@@ -472,6 +534,8 @@ impl Panel {
         if let (Some(old), Some(new)) = (field, &mut self.sheet.field) {
             if old.real() == new.real() {
                 *new = old;
+            } else {
+                self.end_letters();
             }
         }
         if writing {
@@ -648,6 +712,20 @@ impl Panel {
             self.over = over;
             self.dirty = true;
         }
+        let writes = over.is_some_and(|at| self.sheet.cells[at].writes());
+        let own = self.window.0 as isize;
+        if writes {
+            WRITES.set(own);
+        } else if WRITES.get() == own {
+            WRITES.set(0);
+        }
+    }
+
+    /// The bar of the page is under the pointer.
+    fn on_bar(&self) -> bool {
+        let [top, tall] = self.sheet.view;
+        let there = |[x, y]: [f32; 2]| x >= self.sheet.size[0] - 12.0 && y >= top && y < top + tall;
+        self.sheet.beyond() > 0.0 && self.pointer().is_some_and(there)
     }
 
     pub(super) fn go(&mut self, at: Option<usize>) {
@@ -717,13 +795,14 @@ impl Panel {
                 Hand::Down => {
                     self.look_under();
                     self.keys = false;
-                    let cell = self.over;
+                    let bar = self.on_bar();
+                    let cell = self.over.filter(|_| !bar);
                     let writing = cell.is_some_and(|at| self.sheet.cells[at].writes());
                     if writing {
                         self.focus = cell;
                         let at = self.letter_at(paint);
                         if let Some(field) = &mut self.sheet.field {
-                            field.go(at, false);
+                            field.go(at, hands::held().shift);
                         }
                         self.written_at = Instant::now();
                     }
@@ -731,9 +810,24 @@ impl Panel {
                         cell,
                         from: super::acts::pointer_at().unwrap_or_default(),
                         writing,
+                        page: self.scroll,
+                        takes: match self.sheet.beyond() > 0.0 {
+                            true if bar => Takes::Bar,
+                            true if FINGER.get() && !writing => Takes::Maybe,
+                            _ => Takes::Nothing,
+                        },
                     });
                     self.dirty = true;
                     self.seek(&mut used);
+                }
+                Hand::Twice => {
+                    let writing = self.press.as_ref().is_some_and(|press| press.writing);
+                    if let Some(field) = self.sheet.field.as_mut().filter(|_| writing) {
+                        field.choose_word();
+                        // It stays chosen while the hand shakes.
+                        self.press = None;
+                        self.dirty = true;
+                    }
                 }
                 Hand::Up(held) => {
                     self.look_under();
@@ -741,6 +835,9 @@ impl Panel {
                     let Some(press) = self.press.take() else {
                         continue;
                     };
+                    if matches!(press.takes, Takes::Page | Takes::Bar) {
+                        continue;
+                    }
                     if press.cell.is_none() && self.over.is_none() {
                         used.push(Used::Blank);
                     }
@@ -761,7 +858,11 @@ impl Panel {
                     used.push(Used::Menu(menu));
                 }
                 Hand::Wheel(turned, held) if held.ctrl => used.push(Used::Zoom(turned)),
-                Hand::Wheel(turned, _) => self.scroll_to(self.wanted + turned * 96.0),
+                Hand::Wheel(turned, _) => {
+                    let page = (self.sheet.view[1] - 60.0).max(96.0);
+                    let far = notch().map_or(page, |notch| notch * 96.0);
+                    self.scroll_to(self.wanted + turned * far);
+                }
                 Hand::Letter(_) if LISTENS.get() && self.framed => {}
                 Hand::Key(key, held) if LISTENS.get() && self.framed => {
                     used.push(Used::Key(key, held));
@@ -817,10 +918,37 @@ impl Panel {
             self.dirty = true;
             return;
         }
-        self.seek(used);
         let Some([x, y]) = super::acts::pointer_at() else {
             return;
         };
+        let down = (y - press.from[1]) as f32 / self.scale;
+        let slides = press.cell.is_some_and(|at| self.slides(at).is_some());
+        let (page, takes) = (press.page, press.takes);
+        let to = match takes {
+            Takes::Bar => {
+                let [_, tall] = self.sheet.view;
+                let long = (tall * tall / self.sheet.long).max(24.0);
+                Some(page + down * self.sheet.beyond() / (tall - long).max(1.0))
+            }
+            Takes::Page => Some(page - down),
+            Takes::Maybe if down.abs() > 8.0 && !slides => Some(page - down),
+            _ => None,
+        };
+        if let Some(to) = to {
+            if let Some(press) = self
+                .press
+                .as_mut()
+                .filter(|press| press.takes == Takes::Maybe)
+            {
+                (press.takes, press.cell) = (Takes::Page, None);
+            }
+            self.scroll_to(to);
+            self.scroll = self.wanted;
+            self.over = None;
+            return;
+        }
+        self.seek(used);
+        let Some(press) = &self.press else { return };
         let far = f64::from(x - press.from[0]).hypot(f64::from(y - press.from[1]));
         let taken = press.cell.filter(|&at| {
             let cell = &self.sheet.cells[at];
@@ -1087,8 +1215,10 @@ impl Panel {
         if !self.shown || !self.writing() {
             return None;
         }
-        let since = self.written_at.elapsed().as_millis() / BLINK.as_millis();
-        Some(self.written_at + BLINK * (since as u32 + 1))
+        let each = blink()?;
+        let since = self.written_at.elapsed().as_millis() / each;
+        let next = Duration::from_millis((each * (since + 1)) as u64);
+        Some(self.written_at + next)
     }
 
     pub(super) fn waits_to_be_painted(&self) -> bool {
@@ -1185,7 +1315,8 @@ impl Panel {
         let Some((surface, _)) = &self.surface else {
             return Ok(());
         };
-        let caret = (self.written_at.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2);
+        let since = self.written_at.elapsed().as_millis();
+        let caret = blink().is_none_or(|each| (since / each).is_multiple_of(2));
         if let (Some(field), Some(cell)) = (
             &self.sheet.field,
             self.sheet.cells.iter().find(|cell| cell.writes()),
@@ -1301,6 +1432,17 @@ impl Panel {
         Ok(())
     }
 
+    /// What is being put together was for another text: it is not brought here.
+    fn end_letters(&self) {
+        unsafe {
+            let input = ImmGetContext(self.window);
+            if !input.is_invalid() {
+                let _ = ImmNotifyIME(input, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+                let _ = ImmReleaseContext(self.window, input);
+            }
+        }
+    }
+
     /// Where the letters that are being put together go (Chinese, Japanese…).
     fn place_letters(&self, paint: &Paint) {
         let place = self.sheet.cells.iter().find(|cell| cell.writes());
@@ -1328,6 +1470,16 @@ impl Panel {
                 ..Default::default()
             };
             let _ = ImmSetCompositionWindow(input, &form);
+            // They are as big as the text they go into.
+            let size = if field.has_lines() { NOTED } else { WRITTEN }.size;
+            let mut face = LOGFONTW {
+                lfHeight: -(size * self.scale) as i32,
+                ..Default::default()
+            };
+            for (to, from) in face.lfFaceName.iter_mut().zip("Segoe UI".encode_utf16()) {
+                *to = from;
+            }
+            let _ = ImmSetCompositionFontW(input, &face);
             let _ = ImmReleaseContext(self.window, input);
         }
     }

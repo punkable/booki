@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use std::sync::OnceLock;
 
 /// In their shelves, in the order most people would want them.
-const SHELVES: [(&str, &[&str]); 4] = [
+pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     ("widgets.time", &["clock", "calendar", "weather"]),
     (
         "overhaul.system",

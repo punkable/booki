@@ -167,7 +167,7 @@ fn card(to: &mut Build, one: &Profile, [x, y, w, h]: [f32; 4], on: Option<bool>)
         Some(false) => one.now.as_ref().map_or(String::new(), |now| {
             let pins = now["pinned"].as_array().map_or(0, Vec::len);
             let edge = now["edge"].as_str().unwrap_or("bottom");
-            let edge = to.words.get(&format!("edge.{edge}"));
+            let edge = to.words.of("edge", edge, "bottom");
             format!("{pins} · {edge}")
         }),
     };

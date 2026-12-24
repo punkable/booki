@@ -939,4 +939,83 @@ mod tests {
         assert!(says("system").contains("CPU|12%") && !says("system").contains("Disk"));
         assert!(says("battery").contains("Battery"));
     }
+
+    /// What a widget keeps may be anything: its panel opens all the same.
+    #[test]
+    fn no_panel_falls_over_what_a_widget_keeps() {
+        use super::super::prefs::tests::Dice;
+        const KEYS: [&str; 20] = [
+            "color",
+            "cities",
+            "city",
+            "latitude",
+            "longitude",
+            "tasks",
+            "notes",
+            "note",
+            "minutes",
+            "endsAt",
+            "remaining",
+            "aiView",
+            "provider",
+            "quotaOnly",
+            "device",
+            "zones",
+            "activeNote",
+            "metrics",
+            "format",
+            "startedAt",
+        ];
+        let kinds = [
+            "media",
+            "volume",
+            "clipboard",
+            "battery",
+            "devices",
+            "system",
+            "clock",
+            "calendar",
+            "wifi",
+            "bluetooth",
+            "winsettings",
+            "lighting",
+            "weather",
+            "updates",
+            "focus",
+            "notes",
+            "ai",
+            "collector",
+        ];
+        for seed in 0..1500 {
+            let mut dice = Dice(seed * 104_729 + 3);
+            let mut style = json!({});
+            for _ in 0..dice.roll(8) {
+                style[KEYS[dice.roll(KEYS.len())]] = dice.value(3);
+            }
+            let widget = kinds[seed as usize % kinds.len()];
+            assert!(has(widget));
+            let plans = json!([{ "id": dice.text(), "name": dice.text(), "windows": [{ "label": dice.text(), "percent": 1e9, "resets_at": -5 }] }]);
+            let seen = Readings {
+                plans: serde_json::from_value(plans).unwrap(),
+                ..Default::default()
+            };
+            let mut gauge = Gauge {
+                id: "w".into(),
+                written: dice.text(),
+                month: [0, -5000, 90_000][dice.roll(3)],
+                ..Default::default()
+            };
+            gauge.scribbles.sure = true;
+            gauge.minds.windows = Some(vec![(dice.text(), 1), (dice.text(), 1)]);
+            let all = {
+                let mut own = pin(widget);
+                own.style = Some(style.clone());
+                sheet(&gauge, &own, &seen)
+            };
+            for cell in &all.cells {
+                let sound = cell.at.iter().all(|side| side.is_finite());
+                assert!(sound, "{seed} {widget} {style} {:?}", cell.at);
+            }
+        }
+    }
 }

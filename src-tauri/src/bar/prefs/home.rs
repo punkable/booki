@@ -178,13 +178,11 @@ fn glance(to: &mut Build) {
         "edge" => "beh.idle",
         _ => "beh.covered",
     };
-    let theme = to
-        .words
-        .get(&format!("theme.{}", to.text("theme", "system")));
-    let edge = to.words.get(&format!("edge.{}", to.text("edge", "bottom")));
+    let theme = to.words.of("theme", to.text("theme", "system"), "system");
+    let edge = to.words.of("edge", to.text("edge", "bottom"), "bottom");
     let stuff = to
         .words
-        .get(&format!("finish.{}", to.text("surfaceStyle", "glass")));
+        .of("finish", to.text("surfaceStyle", "glass"), "glass");
     let notch = match to.text("notchMode", "attached") {
         "floating" => "be.notchModeFloating",
         "smart" => "be.notchModeSmart",

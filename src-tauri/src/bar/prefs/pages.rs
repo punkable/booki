@@ -225,7 +225,7 @@ fn place(to: &mut Build) {
                 "center" => "be.notchCenter",
                 _ => "be.notchEnd",
             };
-            let side = to.words.get(&format!("edge.{on_edge}"));
+            let side = to.words.of("edge", on_edge, "bottom");
             let name = format!("{side} · {}", to.t(end));
             let on = on_edge == edge && on_slot == slot;
             if on {
