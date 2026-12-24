@@ -7,6 +7,7 @@ pub(crate) mod look;
 mod pages;
 pub(crate) mod themes;
 pub(crate) mod told;
+pub(crate) mod widgets;
 
 use super::field::Field;
 use super::sheet::{Act, Cell, Kind, Look, Sheet};
@@ -14,6 +15,7 @@ use super::skin::World;
 use super::tiles::Around;
 use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
+use crate::config::PinnedApp;
 use build::{words as text, Build, Measure};
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub(crate) use keys::accelerator;
@@ -79,6 +81,12 @@ pub(crate) struct Facts {
     /// Whether Windows lets it hear other apps, and those that speak.
     pub access: Option<String>,
     pub senders: Vec<Program>,
+    /// What agents report of themselves.
+    pub bridge: widgets::Bridge,
+    /// Cities that were found: their name and where they are.
+    pub cities: Vec<(String, String)>,
+    /// What was copied could not be kept.
+    pub clip_failed: bool,
 }
 
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -120,6 +128,11 @@ pub(crate) struct Prefs {
     pub making: bool,
     pub mine: String,
     pub hue: f32,
+    /// The pin whose own page is open, or one that is not on the dock yet.
+    pub pin: Option<String>,
+    pub draft: Option<PinnedApp>,
+    /// A shortcut that could not be given: to which pin, why and which.
+    pub refused: Option<(String, String, String)>,
 }
 
 /// What the pages need to see of the rest.
@@ -149,6 +162,9 @@ impl Default for Prefs {
             making: false,
             mine: String::new(),
             hue: 0.0,
+            pin: None,
+            draft: None,
+            refused: None,
         }
     }
 }

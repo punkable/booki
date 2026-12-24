@@ -36,6 +36,7 @@ pub(super) fn page(to: &mut Build) {
         "notch" => notch(to),
         "system" => system(to),
         "about" => about(to),
+        "widgets" => super::widgets::page(to),
         "appearance" => super::look::page(to),
         "notices" => super::told::notices(to),
         "learning" => super::told::learning(to),
@@ -517,7 +518,11 @@ fn notch(to: &mut Build) {
 
 /// A shortcut: what it is, and a way to have another or none.
 fn shortcut(to: &mut Build, path: &'static str, usual: &'static str, label: &str, hint: &str) {
-    let kept = at(to.now, path).as_str().unwrap_or(usual);
+    let kept = at(to.now, path).as_str().unwrap_or(usual).to_string();
+    keys_row(to, path, &kept, (label, hint));
+}
+
+fn keys_row(to: &mut Build, path: &'static str, kept: &str, (label, hint): (&str, &str)) {
     let listens = to.state.listens == Some(path);
     let lang = to.text("language", "system");
     let lang = if lang == "system" {
@@ -539,6 +544,24 @@ fn shortcut(to: &mut Build, path: &'static str, usual: &'static str, label: &str
         let none = Cell::new(none, Look::Icon("x"), to.t("sc.clear")).says(label);
         to.push(none.does(Act::Pref(Pref::NoKeys(path))));
     }
+}
+
+/// The shortcut of a pin, and why the last one could not be.
+pub(super) fn pin_shortcut(to: &mut Build, pin: &crate::config::PinnedApp) {
+    let refused = to.state.refused.as_ref().filter(|(id, ..)| *id == pin.id);
+    let refused = refused.map(|(_, why, keys)| {
+        let keys = spoken(keys, crate::native_text::current());
+        let says = to.words.get(&format!("sc.pin.{why}"));
+        says.replace("{keys}", &keys)
+    });
+    let kept = pin.hotkey.clone().unwrap_or_default();
+    let hint = to.t("sc.pinHint");
+    keys_row(
+        to,
+        "pin.keys",
+        &kept,
+        (to.t("sc.pin"), refused.as_deref().unwrap_or(hint)),
+    );
 }
 
 fn system(to: &mut Build) {

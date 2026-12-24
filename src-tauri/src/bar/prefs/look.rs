@@ -271,10 +271,36 @@ pub(super) fn page(to: &mut Build) {
     }
 }
 
-/// A colour by eye: a strip of hues, one of light, any point of the screen
-/// and its exact code.
+/// What the controls of a colour are called, for each colour there is to make.
+pub(super) struct Hand {
+    hue: &'static str,
+    light: &'static str,
+    code: &'static str,
+    dropper: &'static str,
+}
+pub(super) const OWN: Hand = Hand {
+    hue: "own.hue",
+    light: "own.light",
+    code: "own.code",
+    dropper: "dropper",
+};
+/// The colour of one widget or group.
+pub(super) const TINT: Hand = Hand {
+    hue: "tint.hue",
+    light: "tint.light",
+    code: "tint.code",
+    dropper: "dropper-tint",
+};
+
 fn own(to: &mut Build) {
     let now = parse(to.text("accent", "#dfaa75")).unwrap_or([223, 170, 117]);
+    to.line(to.t("themes.own"), to.t("themes.ownHint"), [0.0, 0.0]);
+    colour(to, &OWN, now);
+}
+
+/// A colour by eye: a strip of hues, one of light, any point of the screen
+/// and its exact code.
+pub(super) fn colour(to: &mut Build, hand: &Hand, now: crate::colour::Rgb) {
     let light = themes::light_of(now);
     let lch = seen(now);
     // A grey has no hue: the last one stays, so the strip does not jump.
@@ -283,13 +309,12 @@ fn own(to: &mut Build) {
     } else {
         to.state.hue
     };
-    to.line(to.t("themes.own"), to.t("themes.ownHint"), [0.0, 0.0]);
     let (x, wide) = (to.x + 16.0, to.wide - 32.0);
     let hues = (0..13).map(|at| themes::colour_at(at as f32 * 30.0, light));
     let lights = (0..9).map(|at| themes::colour_at(hue, at as f32 / 8.0));
     let strips = [
-        ("pick.hue", "own.hue", hue / 360.0, hues.collect::<Vec<_>>()),
-        ("pick.light", "own.light", light, lights.collect()),
+        ("pick.hue", hand.hue, hue / 360.0, hues.collect::<Vec<_>>()),
+        ("pick.light", hand.light, light, lights.collect()),
     ];
     for (key, path, part, stops) in strips {
         let place = [x + 80.0, to.y, wide - 80.0, 28.0];
@@ -303,14 +328,14 @@ fn own(to: &mut Build) {
     }
     let field = [x, to.y + 2.0, 110.0, 32.0];
     let code = hex(now).to_uppercase();
-    to.field("own.code", field, to.t("ap.hex"), &code);
+    to.field(hand.code, field, to.t("ap.hex"), &code);
     let says = to.t("pick.screen");
     let long = ((to.measure)(says, 13.0, 600) + 46.0).min(wide - 120.0);
     let look = Look::Button {
         glyph: "dropper",
         kind: Kind::Plain,
     };
-    let act = Act::Pref(Pref::Do("dropper", String::new()));
+    let act = Act::Pref(Pref::Do(hand.dropper, String::new()));
     let place = [x + 120.0, to.y + 2.0, long, 32.0];
     to.push(Cell::new(place, look, says).does(act));
     to.y += 50.0;

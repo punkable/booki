@@ -2,7 +2,9 @@
 //! Windows for something, or go to another page.
 use super::desk::{text, Anchor, Known};
 use super::panel::{Panel, Used};
-use super::prefs::{self, build, themes, told, Eyes, Pref, Prefs, Program, Screen, Update};
+use super::prefs::{
+    self, build, themes, told, widgets, Eyes, Pref, Prefs, Program, Screen, Update,
+};
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Look, Menu};
 use super::skin::{skin, Skin};
@@ -29,6 +31,7 @@ pub(super) struct Open {
     waits: Map<String, Value>,
     keep_at: Option<Instant>,
     disarm_at: Option<Instant>,
+    cities: Vec<Value>,
 }
 
 impl Open {
@@ -49,12 +52,19 @@ pub(crate) enum Fact {
     /// These were kept, or could not be.
     Kept(Map<String, Value>, bool),
     Told(u8, &'static str),
+    /// A folder was chosen for a setting.
+    Chosen(&'static str, Value),
     Deeds(Vec<told::Deed>),
     Learned(told::Learned),
     Access(String),
     Senders(Vec<Program>),
-    /// A colour of the screen.
-    Colour(String),
+    /// A colour of the screen, for the accent or for a pin.
+    Colour(String, bool),
+    Bridge(widgets::Bridge),
+    ClipFailed(bool),
+    Cities(Vec<serde_json::Value>),
+    /// A shortcut can be a pin's: its id, why not, and which.
+    PinKeys(String, String, String),
     Look,
 }
 
@@ -96,6 +106,7 @@ impl Stage {
             waits: Map::new(),
             keep_at: None,
             disarm_at: None,
+            cities: Vec::new(),
         }));
         self.show_prefs(None);
         self.ask_facts();
@@ -137,6 +148,20 @@ impl Stage {
         if let (Some(open), Some(all)) = (&self.desk.prefs, now.as_object_mut()) {
             for (key, value) in &open.waits {
                 all.insert(key.clone(), value.clone());
+            }
+        }
+        // The style of the pin whose page is open, as one more part of it.
+        if let Some(open) = &self.desk.prefs {
+            let pin = open
+                .state
+                .pin
+                .as_deref()
+                .and_then(|id| pin_in(&mut now, id));
+            let style = pin.map(|pin| pin["style"].clone());
+            let draft = || open.state.draft.as_ref()?.style.clone();
+            let style = style.or_else(draft).filter(Value::is_object);
+            if open.state.pin.is_some() || open.state.draft.is_some() {
+                now["pin"] = style.unwrap_or_else(|| json!({}));
             }
         }
         now
@@ -208,6 +233,10 @@ impl Stage {
         open.state.trying = None;
         open.state.making = false;
         open.state.before = None;
+        open.state.pin = None;
+        open.state.draft = None;
+        open.state.refused = None;
+        open.state.facts.cities.clear();
         open.state.writing = "search";
         open.state.written.clear();
         open.state.listens = None;
@@ -285,11 +314,41 @@ impl Stage {
                 }
                 self.refresh();
             }
+            Fact::Chosen(path, value) => {
+                self.set_pref(path, value);
+                self.keep_prefs();
+            }
             Fact::Deeds(all) => facts.deeds = Some(all),
             Fact::Learned(all) => facts.learned = all,
             Fact::Access(access) => facts.access = Some(access),
             Fact::Senders(all) => facts.senders = all,
-            Fact::Colour(colour) => return self.wear_own(&colour),
+            Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
+            Fact::Bridge(bridge) => facts.bridge = bridge,
+            Fact::ClipFailed(failed) => facts.clip_failed = failed,
+            Fact::Cities(all) => {
+                let text = |one: &Value, key: &str| one[key].as_str().unwrap_or("").to_string();
+                let about = |one: &Value| {
+                    let all = [text(one, "admin1"), text(one, "country")];
+                    let all: Vec<String> =
+                        all.into_iter().filter(|part| !part.is_empty()).collect();
+                    all.join(", ")
+                };
+                facts.cities = all
+                    .iter()
+                    .map(|one| (text(one, "name"), about(one)))
+                    .collect();
+                open.cities = all;
+            }
+            Fact::PinKeys(id, why, keys) if why == "ok" => {
+                open.state.refused = None;
+                let kept = (!keys.is_empty()).then_some(keys);
+                self.change(|pins| {
+                    if let Some(pin) = super::pins::find_mut(pins, &id) {
+                        pin.hotkey = kept;
+                    }
+                });
+            }
+            Fact::PinKeys(id, why, keys) => open.state.refused = Some((id, why, keys)),
             Fact::Look => {}
         }
         self.renew_prefs();
@@ -351,12 +410,15 @@ impl Stage {
                 Used::Wrote(written) => {
                     let mut code = None;
                     if let Some(open) = &mut self.desk.prefs {
-                        let whole = open.state.writing == "own.code";
-                        code = crate::colour::parse(written.trim()).filter(|_| whole);
+                        let writing = open.state.writing;
+                        let whole = matches!(writing, "own.code" | "tint.code");
+                        code = crate::colour::parse(written.trim())
+                            .filter(|_| whole)
+                            .map(|code| (code, writing == "own.code"));
                         open.state.written = written;
                     }
-                    if let Some(code) = code {
-                        self.wear_own(&crate::colour::hex(code));
+                    if let Some((code, own)) = code {
+                        self.wear_colour(&crate::colour::hex(code), own);
                         continue;
                     }
                     self.show_prefs(None);
@@ -373,6 +435,10 @@ impl Stage {
                         });
                         found.next().cloned()
                     });
+                    let open = self.desk.prefs.as_ref();
+                    if open.is_some_and(|open| open.state.writing == "city") {
+                        self.find_city();
+                    }
                     if let Some(pref) = first {
                         self.use_pref(pref, None);
                     }
@@ -383,12 +449,15 @@ impl Stage {
                     let Some(open) = &mut self.desk.prefs else {
                         continue;
                     };
+                    let inside = open.state.pin.is_some() || open.state.draft.is_some();
                     let busy = !open.state.written.is_empty() || open.state.writing != "search";
                     let by_keys = win::platform::escape_is_down();
                     if busy && by_keys {
                         open.state.written.clear();
                         open.state.writing = "search";
                         self.show_prefs(None);
+                    } else if inside && by_keys {
+                        self.leave_pin();
                     } else {
                         self.shut_prefs();
                     }
@@ -437,6 +506,37 @@ impl Stage {
             self.set_pref(key, value.clone());
         }
         self.keep_prefs();
+    }
+
+    /// The accent, or the colour of the pin whose page is open.
+    fn wear_colour(&mut self, colour: &str, own: bool) {
+        if own {
+            return self.wear_own(colour);
+        }
+        self.set_style("color", colour.into());
+        if let Some(open) = &mut self.desk.prefs {
+            open.keep_at.get_or_insert_with(|| Instant::now() + KEEPS);
+        }
+        self.show_prefs(None);
+    }
+
+    /// The colour the hand is on: the accent, or the one of the pin.
+    fn colour_now(&self, own: bool) -> crate::colour::Rgb {
+        let now = self.prefs_now();
+        let open = self.desk.prefs.as_ref();
+        let pin = open.and_then(|open| {
+            let id = open.state.pin.as_deref()?;
+            super::pins::find(&self.cfg.pinned, id)
+        });
+        let pin = pin.or(open.and_then(|open| open.state.draft.as_ref()));
+        let kept = if own {
+            now["accent"].as_str().map(str::to_string)
+        } else {
+            let kept = now["pin"]["color"].as_str().map(str::to_string);
+            kept.or(pin.map(widgets::tint))
+        };
+        kept.and_then(|kept| crate::colour::parse(&kept))
+            .unwrap_or([223, 170, 117])
     }
 
     /// A colour of one's own: it is remembered, to find it again.
@@ -488,7 +588,74 @@ impl Stage {
         }
     }
 
+    /// The page of one pin, or of one that is not on the dock yet.
+    fn see_pin(&mut self, id: Option<String>, draft: Option<crate::config::PinnedApp>) {
+        self.keep_prefs();
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let state = &mut open.state;
+        (state.pin, state.draft, state.refused) = (id, draft, None);
+        state.writing = "search";
+        state.written.clear();
+        state.facts.cities.clear();
+        open.panel.scroll_to(0.0);
+        open.panel.scroll = 0.0;
+        self.show_prefs(None);
+        spawn(async { told_bridge(crate::agent_bridge_status().await) });
+        spawn(async {
+            know(Fact::ClipFailed(
+                crate::clipboard::clipboard_storage_failed(),
+            ));
+        });
+    }
+
+    fn leave_pin(&mut self) {
+        self.see_pin(None, None);
+    }
+
+    fn add_pin(&mut self, pin: crate::config::PinnedApp) {
+        self.keep_prefs();
+        self.change(|pins| pins.push(pin));
+    }
+
+    fn find_city(&mut self) {
+        let open = self.desk.prefs.as_ref();
+        let city = open.map_or(String::new(), |open| open.state.written.trim().into());
+        if city.is_empty() {
+            return;
+        }
+        std::thread::spawn(move || {
+            know(match crate::weather::search(&city) {
+                Ok(all) if all.is_empty() => Fact::Told(0, "weather.noResults"),
+                Ok(all) => {
+                    let all = all.into_iter();
+                    let all = all.filter_map(|one| serde_json::to_value(one).ok());
+                    Fact::Cities(all.collect())
+                }
+                Err(_) => Fact::Told(3, "focus.weatherError"),
+            });
+        });
+    }
+
     fn set_keys(&mut self, path: &'static str, kept: &str) {
+        if path == "pin.keys" {
+            let open = self.desk.prefs.as_ref();
+            let Some(id) = open.and_then(|open| open.state.pin.clone()) else {
+                return;
+            };
+            let (app, kept) = (self.app.clone(), kept.to_string());
+            spawn(async move {
+                let why = if kept.is_empty() {
+                    "ok".to_string()
+                } else {
+                    let asked = crate::hotkeys::hotkey_check(app, kept.clone(), id.clone());
+                    asked.await.map_or("ok".into(), |why| why.to_string())
+                };
+                know(Fact::PinKeys(id, why, kept));
+            });
+            return self.show_prefs(None);
+        }
         self.set_pref(path, kept.into());
         self.keep_prefs();
         self.give_keys();
@@ -509,7 +676,44 @@ impl Stage {
         });
     }
 
+    /// The style of the pin whose page is open.
+    fn set_style(&mut self, key: &str, value: Value) {
+        // What it does by itself is not written down.
+        let value = match (key, value.as_str()) {
+            ("span", Some("auto")) | ("device" | "city", Some("")) => Value::Null,
+            ("span", Some(many)) => json!(many.parse::<u8>().unwrap_or(1)),
+            _ => value,
+        };
+        let mut now = self.prefs_now();
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let put = |style: &mut Value| {
+            if !style.is_object() {
+                *style = json!({});
+            }
+            if let Some(all) = style.as_object_mut() {
+                if value.is_null() {
+                    all.remove(key);
+                } else {
+                    all.insert(key.into(), value);
+                }
+            }
+        };
+        if let Some(draft) = &mut open.state.draft {
+            put(draft.style.get_or_insert_with(|| json!({})));
+        } else if let Some(id) = open.state.pin.clone() {
+            if let Some(pin) = pin_in(&mut now, &id) {
+                put(&mut pin["style"]);
+                open.waits.insert("pinned".into(), now["pinned"].take());
+            }
+        }
+    }
+
     fn set_pref(&mut self, path: &str, value: Value) {
+        if let Some(key) = path.strip_prefix("pin.") {
+            return self.set_style(key, value);
+        }
         let mut now = self.prefs_now();
         let whole = path.split('.').next().unwrap_or(path);
         build::put(&mut now, path, value);
@@ -586,22 +790,19 @@ impl Stage {
                     _ => {}
                 }
             }
-            Pref::Slide(path @ ("own.hue" | "own.light"), _) => {
+            Pref::Slide(path @ ("own.hue" | "own.light" | "tint.hue" | "tint.light"), _) => {
                 let Some(part) = part else { return };
-                let now = self.prefs_now();
-                let now = now["accent"].as_str().and_then(crate::colour::parse);
-                let now = now.unwrap_or([223, 170, 117]);
+                let own = path.starts_with("own");
+                let now = self.colour_now(own);
                 let Some(open) = &mut self.desk.prefs else {
                     return;
                 };
                 let lch = crate::colour::seen(now);
-                if lch.vivid > 0.012 && path == "own.light" && open.state.hue == 0.0 {
-                    open.state.hue = lch.hue;
-                }
-                let colour = if path == "own.hue" {
+                let colour = if path.ends_with("hue") {
                     open.state.hue = part * 359.9;
                     themes::colour_at(open.state.hue, themes::light_of(now))
                 } else {
+                    // A grey has none of its own: the last one stays.
                     let hue = if lch.vivid > 0.03 {
                         lch.hue
                     } else {
@@ -609,7 +810,7 @@ impl Stage {
                     };
                     themes::colour_at(hue, part)
                 };
-                return self.wear_own(&crate::colour::hex(colour));
+                return self.wear_colour(&crate::colour::hex(colour), own);
             }
             Pref::Slide(path, [from, to, step]) => {
                 let Some(part) = part else { return };
@@ -813,9 +1014,108 @@ impl Stage {
                 self.wear(&themes::own(&mine));
                 return self.wear_own(&mine);
             }
-            "dropper" => super::dropper::pick(|colour| {
-                know(Fact::Colour(crate::colour::hex(colour)));
+            "dropper" | "dropper-tint" => super::dropper::pick(move |colour| {
+                know(Fact::Colour(crate::colour::hex(colour), what == "dropper"));
             }),
+            "back" => return self.leave_pin(),
+            "widget-open" => return self.see_pin(Some(about), None),
+            "widget-look" => {
+                // One on the dock opens as it is; another, to try it first.
+                let all = self.cfg.pinned.iter();
+                let mut all = all.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+                let here =
+                    all.find(|pin| pin.kind == "widget" && super::cards::widget_of(pin) == about);
+                return match here.map(|pin| pin.id.clone()) {
+                    Some(id) => self.see_pin(Some(id), None),
+                    None => self.see_pin(None, Some(new_widget(&about))),
+                };
+            }
+            "widget-add" => {
+                let pin = new_widget(&about);
+                self.add_pin(pin);
+            }
+            "widget-keep" => {
+                let draft = self.desk.prefs.as_mut();
+                let draft = draft.and_then(|open| open.state.draft.take());
+                if let Some(pin) = draft {
+                    let id = pin.id.clone();
+                    self.add_pin(pin);
+                    return self.see_pin(Some(id), None);
+                }
+            }
+            "widget-remove" => {
+                self.keep_prefs();
+                self.leave_pin();
+                self.remove(&about, None);
+            }
+            "metric" => {
+                let now = self.prefs_now();
+                let has = |id: &str| match now["pin"]["metrics"].as_array() {
+                    Some(all) => all.iter().any(|one| one == id),
+                    None => matches!(id, "cpu" | "ram"),
+                };
+                let all = ["cpu", "ram", "disk", "net"].into_iter();
+                let all: Vec<&str> = all.filter(|id| has(id) != (*id == about)).collect();
+                // One always stays.
+                if !all.is_empty() {
+                    self.set_style("metrics", json!(all));
+                    self.keep_prefs();
+                }
+            }
+            "city" => {
+                let open = self.desk.prefs.as_mut();
+                let at: usize = about.parse().unwrap_or(0);
+                let city = open.and_then(|open| {
+                    open.state.facts.cities.clear();
+                    open.state.writing = "search";
+                    open.state.written.clear();
+                    let all = std::mem::take(&mut open.cities);
+                    all.into_iter().nth(at)
+                });
+                if let Some(mut city) = city {
+                    self.set_style("city", city["name"].take());
+                    self.set_style("latitude", city["latitude"].take());
+                    self.set_style("longitude", city["longitude"].take());
+                    self.keep_prefs();
+                }
+            }
+            "restore-updates" => {
+                self.set_pref("ignoredUpdates", json!([]));
+                self.keep_prefs();
+            }
+            "lamps" => drop(spawn(crate::plugin_tools::plugin_open(
+                "openrgb".into(),
+                None,
+            ))),
+            "statusline" => {
+                let open = self.desk.prefs.as_ref();
+                let on = !open.is_some_and(|open| open.state.facts.bridge.statusline);
+                spawn(async move { told_bridge(crate::agent_statusline_set(on).await) });
+            }
+            "hooks" => {
+                let open = self.desk.prefs.as_ref();
+                let agents = open.map(|open| open.state.facts.bridge.agents.clone());
+                let mut agents = agents.into_iter().flatten();
+                let on = !agents.any(|(id, on)| id == about && on);
+                spawn(async move { told_bridge(crate::agent_hooks_set(about, on).await) });
+            }
+            "clear-clips" => {
+                if self.arm("clear-clips", ARMED) {
+                    spawn(async move {
+                        crate::clipboard::clipboard_clear().await;
+                    });
+                }
+            }
+            "collector-folder" => {
+                use tauri_plugin_dialog::DialogExt;
+                app.dialog().file().pick_folder(|folder| {
+                    let folder = folder.and_then(|folder| folder.into_path().ok());
+                    if let Some(folder) = folder {
+                        let folder = folder.to_string_lossy().into_owned();
+                        know(Fact::Chosen("collectorDirectory", folder.into()));
+                    }
+                });
+            }
             "app-notices" => {
                 let path = if about == "enabled" {
                     "appNotices.enabled"
@@ -970,6 +1270,50 @@ fn programs() -> Vec<Program> {
     }
     all.sort_by_key(|one| one.name.to_lowercase());
     all
+}
+
+/// A pin of the settings as they are kept, wherever it is.
+fn pin_in<'a>(now: &'a mut Value, id: &str) -> Option<&'a mut Value> {
+    for pin in now["pinned"].as_array_mut()? {
+        if pin["id"] == id {
+            return Some(pin);
+        }
+        let inside = pin["children"].as_array().into_iter().flatten();
+        let at = inside.enumerate().find(|(_, one)| one["id"] == id);
+        if let Some(at) = at.map(|(at, _)| at) {
+            return pin["children"].get_mut(at);
+        }
+    }
+    None
+}
+
+fn new_widget(widget: &str) -> crate::config::PinnedApp {
+    crate::config::PinnedApp {
+        id: super::pins::new_id(),
+        kind: "widget".into(),
+        name: words(native_text::current()).widget(widget).into(),
+        widget: Some(widget.into()),
+        style: Some(json!({})),
+        ..Default::default()
+    }
+}
+
+fn told_bridge(status: Result<crate::agent_bridge::BridgeStatus, String>) {
+    match status {
+        Ok(now) => {
+            let agents = now.agents.iter().filter(|one| one.available);
+            know(Fact::Bridge(widgets::Bridge {
+                statusline: now.statusline,
+                seen: now.statusline_seen,
+                limits: now.statusline_limits,
+                agents: agents.map(|one| (one.id.to_string(), one.hooks)).collect(),
+            }));
+        }
+        Err(error) => {
+            log::warn!("Settings: agents: {error}");
+            know(Fact::Told(3, "overhaul.failed"));
+        }
+    }
 }
 
 fn ask_deeds() {

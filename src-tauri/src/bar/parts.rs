@@ -358,9 +358,12 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
             let mut words = at;
             if !glyph.is_empty() {
-                let mark = [x + 10.0, y + (h - 14.0) / 2.0, 14.0, 14.0];
+                // The glyph and its words go together, in the middle.
+                let long = pen.wide(&cell.name, Type::new(13.0, 600)).min(w - 34.0);
+                let from = x + ((w - long - 22.0) / 2.0).max(8.0);
+                let mark = [from, y + (h - 14.0) / 2.0, 14.0, 14.0];
                 pen.glyph(glyph, mark, ink)?;
-                words = [x + 22.0, y, w - 22.0, h];
+                words = [from + 22.0, y, long + 2.0, h];
             }
             pen.words(&cell.name, words, Type::new(13.0, 600).centered(), ink)?;
         }

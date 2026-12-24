@@ -33,7 +33,7 @@ pub(crate) fn group_of<'a>(pins: &'a [PinnedApp], id: &str) -> Option<&'a Pinned
         .find(|pin| pin.children.iter().any(|child| child.id == id))
 }
 
-fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     use std::sync::atomic::{AtomicU32, Ordering};
     static MORE: AtomicU32 = AtomicU32::new(0);
     let more = MORE.fetch_add(1, Ordering::Relaxed);
