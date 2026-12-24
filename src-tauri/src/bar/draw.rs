@@ -690,22 +690,27 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
             if !vertical {
                 let buttons = player_buttons(at, size, look.over);
                 let x = face[0] + face[2] + size * 0.18;
+                // With its three buttons a small one has no room for the
+                // song: its whole name is over the bar meanwhile.
+                let named = !look.over || room_for_song(at, size) >= SONG * size;
                 let wide =
                     buttons.last().map_or(at[0] + at[2], |(_, first)| first[0]) - size * 0.1 - x;
                 let (first, second) = (size * 0.35, size * 0.25);
                 let top = at[1] + (size - first - second - 1.0) / 2.0;
-                pen.words(
-                    title,
-                    [x, top, wide, first],
-                    Type::new(size * 0.26, 600),
-                    (wear.ink, 1.0),
-                )?;
-                pen.words(
-                    artist,
-                    [x, top + first + 1.0, wide, second],
-                    Type::new(size * 0.2, 600),
-                    wear.quiet,
-                )?;
+                if named {
+                    pen.words(
+                        title,
+                        [x, top, wide, first],
+                        Type::new(size * 0.26, 600),
+                        (wear.ink, 1.0),
+                    )?;
+                    pen.words(
+                        artist,
+                        [x, top + first + 1.0, wide, second],
+                        Type::new(size * 0.2, 600),
+                        wear.quiet,
+                    )?;
+                }
                 for (what, button) in buttons {
                     let ink = if what == "toggle" {
                         pen.plate(
@@ -765,9 +770,14 @@ pub(super) fn wide_buttons(
 /// The buttons of the player, the last one first; the two at the sides are
 /// only there while the pointer is on the card.
 pub(super) fn player_buttons(at: Box4, size: f32, over: bool) -> Vec<(&'static str, Box4)> {
+    let room = room_for_song(at, size);
     let mut right = at[0] + at[2] - size * 0.12;
-    let all: &[(&str, f32)] = if over {
-        &[("next", 0.44), ("toggle", 0.56), ("prev", 0.44)]
+    if over && room < SONG * size {
+        // In the middle of what the song leaves.
+        right -= room.max(0.0) / 2.0;
+    }
+    let all = if over {
+        &PLAYER[..]
     } else {
         &[("toggle", 0.56)]
     };
@@ -780,6 +790,17 @@ pub(super) fn player_buttons(at: Box4, size: f32, over: bool) -> Vec<(&'static s
             (what, button)
         })
         .collect()
+}
+
+const PLAYER: [(&str, f32); 3] = [("next", 0.44), ("toggle", 0.56), ("prev", 0.44)];
+/// Less than this, by the size of the bar, says nothing of a song.
+const SONG: f32 = 1.3;
+
+/// What is left between the cover and the three buttons.
+fn room_for_song(at: Box4, size: f32) -> f32 {
+    let face = face_box(at, size, false);
+    let buttons: f32 = PLAYER.iter().map(|(_, part)| size * part + 2.0).sum();
+    at[0] + at[2] - size * 0.12 - buttons - (face[0] + face[2])
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -876,4 +897,20 @@ fn rings_card(
         pen.words(up, [from, top + line + 2.0, wide, line], how, wear.quiet)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_buttons_of_the_player_never_touch_its_cover() {
+        for (long, size) in [(156.0, 48.0), (96.0, 32.0), (330.0, 48.0), (250.0, 80.0)] {
+            let at = [10.0, 0.0, long, size];
+            let face = face_box(at, size, false);
+            let buttons = player_buttons(at, size, true);
+            assert!(buttons[2].1[0] >= face[0] + face[2] - 0.5, "{long} {size}");
+            assert!(buttons[0].1[0] + buttons[0].1[2] <= at[0] + long);
+        }
+    }
 }
