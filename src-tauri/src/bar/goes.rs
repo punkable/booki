@@ -8,7 +8,6 @@ use crate::{native_text, FULLSCREEN_BLACKOUT};
 use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::Emitter;
 
 /// Going into the edge takes this long.
 const LEAVES: Duration = Duration::from_millis(183);
@@ -26,7 +25,6 @@ impl Stage {
                 FULLSCREEN_BLACKOUT.store(true, Ordering::Relaxed);
                 self.leave_now();
                 self.hide_notch();
-                self.say_out();
             }
             Some(Move::Return { out }) => {
                 FULLSCREEN_BLACKOUT.store(false, Ordering::Relaxed);
@@ -35,14 +33,9 @@ impl Stage {
                     self.come_out();
                 } else {
                     self.show_notch();
-                    self.say_out();
                 }
             }
         }
-    }
-
-    pub(super) fn say_out(&self) {
-        let _ = self.app.emit("booki://bar-out", self.comings.out());
     }
 
     pub(super) fn hide_notch(&mut self) {
@@ -112,7 +105,6 @@ impl Stage {
         self.slide(true);
         self.hide_notch();
         self.move_note();
-        self.say_out();
         // The pointer may already be where it comes out.
         self.wake();
     }
@@ -124,7 +116,6 @@ impl Stage {
         self.leaves_at = Some(Instant::now() + LEAVES);
         self.over = None;
         self.near = false;
-        self.say_out();
     }
 
     pub(super) fn leave_now(&mut self) {

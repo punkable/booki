@@ -15,6 +15,8 @@ fn say(topic: Topic, value: impl Serialize) {
 
 /// On a thread of its own: some of these take their time.
 pub(super) fn readings(app: &AppHandle) {
+    // The picture of the desktop may take a while the first time.
+    say(Topic::World, crate::look::plain_surroundings());
     say(
         Topic::World,
         block_on(crate::look::platform_capabilities(app.clone())),

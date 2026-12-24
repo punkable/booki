@@ -51,7 +51,7 @@ Free, open source, no account. For Windows 10 and 11.</p>
 | **Notch** | While the dock is hidden: the song, a timer, volume, battery, downloads, the microphone or camera in use, files you left on it and AI agents at work. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums and conversions, and actions such as lock, mute or start focusing. |
 | **Profiles** | A dock for work and another for play, switched by hand, by the hour or when you connect a monitor. |
-| **Look** | Taskbar, glass or solid. Light or dark. Themes made of your wallpaper's colours, Booki's own, or any colour on the screen. |
+| **Look** | Glass, acrylic, mica, clear, solid or no background. Light or dark. Themes made of your wallpaper's colours, Booki's own, or any colour on the screen. |
 | **Plugins** | Optional: video and audio downloads, app updates, temperatures and fans, USB headset battery and RGB lighting. Sends files with Blip and dictates with Hex if you have them. Nothing is installed until you ask. |
 
 Booki speaks English, Spanish, Portuguese, French and German.
@@ -70,20 +70,11 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 <p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A light dock, made in Rust: what Rust follows all day, the dock it draws, and what it weighs" /></p>
 
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
-- **Rust draws the dock, the notch, Settings and almost everything they open**: menus, notices, groups and folders, the notch's card, the launcher and the panels of the widgets, with Direct2D and Windows' own compositor. There is no web page behind them.
-- **What is still a page comes and goes.** The dock's edit mode, moving it to another edge and the panel of all the widgets are loaded when you use them and leave when you are done, so at rest Booki is a single process.
-- **Small to install.** One installer of about 4 MB, for you only, with nothing else to add.
+- **Rust draws everything.** The dock, the notch, menus, notices, groups, folders, the launcher, the panels of the widgets and Settings are painted by Booki itself with Direct2D and Windows' own compositor. There is no web page and no browser inside.
+- **One process, one dock.** Nothing waits in reserve. If the graphics driver restarts, Booki draws again; if the card itself is the problem, it draws without it; and if Booki ever falls, Windows opens it again.
+- **Small to install.** One installer, for you only, with nothing else to add.
 
-**Is all of it Rust?** No, and here is what is and what is not. About two thirds of Booki's own code is Rust.
-
-| Rust | Still a web page |
-|---|---|
-| The engine that follows your PC and what Booki learns | Moving the dock to another edge, and its edit mode |
-| The dock, the notch and Settings | The panel that shows all the widgets together |
-| Menus, notices, groups, folders and the launcher | The first welcome |
-| The panels of the widgets | The earlier dock and Settings, kept as a spare for a PC where the new ones do not draw well |
-
-Measured on a real Windows with six apps and two widgets: **9.4 MB** with the dock in sight and **7.1 MB** tucked away, in one process. The same dock drawn by a web page took 77.5 MB in seven. Menus, groups and folders open in that same process. While one of those pages is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
+@@WEIGHT@@
 
 ## See it move
 
@@ -126,7 +117,7 @@ The dock, redrawn in Rust: lighter, quieter, and it learns how you work
 
 ## Get started
 
-1. Install the **x64** build for an Intel or AMD PC, or **ARM64** for Windows on Arm. The installer is per user and fetches WebView2 if needed.
+1. Install the **x64** build for an Intel or AMD PC, or **ARM64** for Windows on Arm. The installer is per user and needs nothing else.
 2. Drag apps and folders from the desktop or Explorer onto the bar, or open **Settings → Apps & folders → Add apps**.
 3. Drop one app on another to make a group. Hover over the end of the bar to add a widget.
 4. Right-click the bar for everything else.
@@ -159,7 +150,7 @@ Start typing to find something inside a group. `Ctrl` + wheel changes the size o
 
 <p align="center"><img src="docs/presentation/widgets-en.jpg" width="1000" alt="Booki live widget panel and Collector session queue" /></p>
 
-Pin a specific headset to keep it separate from other devices. Filter the gallery to **Unpinned** or search for Bluetooth to find the card.
+Pin a specific headset to keep it separate from other devices.
 
 </details>
 
@@ -170,16 +161,18 @@ Pin a specific headset to keep it separate from other devices. Filter the galler
 
 <p align="center"><img src="docs/presentation/hero-en.jpg" width="1000" alt="Booki dock with example apps, a group, clock, system readings, focus timer and Collector" /></p>
 
-In **Appearance**, select **Glass** and try a material and opacity together. **Apply** saves the pair. **Cancel** restores your previous settings. The preview simulates the tint. Windows draws the actual backdrop.
+In **Appearance**, rest on a material to try it and click to keep it.
 
-| Material | What appears behind the dock |
+| Material | What it is |
 |---|---|
-| Glass | A rounded composition backdrop where supported, with blur as a fallback |
-| Mica | A system background based on the wallpaper and theme |
-| Acrylic | A system backdrop that blurs the windows behind the dock |
-| Translucent | Tint with no native blur |
+| Glass | Thin and polished, with vivid colours |
+| Acrylic | Windows' own: matt, with its grain |
+| Mica | Opaque, with the tones of your wallpaper (Windows 11, build 22621 or newer) |
+| Clear | A tint with nothing blurred |
+| Solid | One colour |
+| No background | The icons alone |
 
-Mica and Acrylic require Windows 11 build 22621 or newer and enabled system transparency. On older builds Booki requests blur instead. Reduced transparency uses an opaque fill.
+With transparency turned off in Windows, the dock is opaque.
 
 </details>
 
@@ -206,9 +199,8 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 |---|---|
 | Click a pin | Launch it or focus its window |
 | Drag desktop → dock | Pin an app, folder, file or image; ordinary pinning preserves the original |
-| Drop a pin on the removal target | Unpin with Undo, or confirm a desktop shortcut move |
+| Drag a pin off the dock | Unpin it, with Undo |
 | Drop an app that is already pinned | Moves it instead of adding it twice |
-| Release away from the target and the bar | Keep the pin |
 | Right-click the dock | Add items, choose a profile or open Settings |
 | Middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
@@ -275,15 +267,17 @@ Questions or bugs: **[punkable@protonmail.com](mailto:punkable@protonmail.com)**
 
 ## Development
 
-Booki's engine is Rust, on Tauri 2 and Win32 (`src-tauri/`). It also draws the dock, the notch, their menus, notices, groups, folders and the launcher, with Direct2D and Windows' compositor (`src-tauri/src/bar/`). The larger widget panels and Settings are pages (plain JavaScript and React) shown by WebView2, and exist only while they are open. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
+Booki is Rust: Win32, Direct2D, DirectWrite and Windows' compositor. What it draws is in `src-tauri/src/bar/`, Settings in `src-tauri/src/bar/prefs/`, and what follows the PC beside them. Tauri 2 gives it its installer, updates, tray and shortcuts. The texts of the five languages and the drawings of the icons live in `data/`; `npm run bar:assets` writes the copy Rust reads.
 
 ```bash
 npm ci
-npm run dev          # browser preview at http://localhost:1420
-npm run check:all    # contracts, build and functional tests
-npm run tauri:dev    # native app on Windows with Rust installed
+npm run check:all    # texts, drawings, versions and scripts
+cargo test --manifest-path src-tauri/Cargo.toml --lib   # also on Linux
+npm run tauri:dev    # Booki, on Windows with Rust installed
 npm run tauri:build  # Windows packages
 ```
+
+What is drawn is looked at on a real Windows: `scripts/bar-windows.ps1`, `prefs-windows.ps1` and `stress-windows.ps1` open Booki, use it with the mouse, the keyboard and a screen reader's eyes, and keep pictures.
 
 UI changes follow the [visual identity and design system](docs/brand/README.md).
 

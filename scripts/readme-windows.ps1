@@ -1,0 +1,126 @@
+# The pictures of the README, taken of Booki itself on a real Windows, with
+# made-up notes and tasks. Needs a debug build: only that one takes samples.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
+$ErrorActionPreference = 'Stop'
+$null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
+$data = Join-Path $env:APPDATA 'Booki Dev'
+$version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Booki -Name Desk -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Mode {
+  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public short Spec, Driver, Size, Extra; public int Fields, X, Y, Turned, Fixed;
+  public short Colour, Duplex, YRes, Option, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short LogPixels; public int Bits, Width, Height, Flags, Rate, A, B, C, D, E, F, G, H; }
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettingsW(string name, int which, ref Mode mode);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(int action, int value, string text, int flags);
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int which);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string name);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr of, IntPtr after, string kind, string name);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+'@
+function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
+$null = [Booki.Desk]::SetProcessDPIAware()
+# The biggest screen it can be, up to the usual one.
+$mode = [Booki.Desk+Mode]::new(); $mode.Size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $best = $null; $nth = 0
+while ([Booki.Desk]::EnumDisplaySettingsW($null, $nth++, [ref]$mode)) { if ($mode.Width -le 1920 -and $mode.Height -le 1080 -and (-not $best -or $mode.Width * $mode.Height -gt $best.Width * $best.Height)) { $best = $mode } }
+if ($best) { Say "screen $($best.Width)x$($best.Height): $([Booki.Desk]::ChangeDisplaySettingsW([ref]$best, 0))"; Start-Sleep -Seconds 2 }
+$wide = [Booki.Desk]::GetSystemMetrics(0); $tall = [Booki.Desk]::GetSystemMetrics(1); Say "it is ${wide}x$tall"
+# A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
+$wall = Get-ChildItem 'C:/Windows/Web' -Recurse -Filter *.jpg | Sort-Object Length -Descending; Say "wallpapers: $(($wall | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring(15) }) -join ', ')"
+function Set-Ground([string]$File) { $null = [Booki.Desk]::SystemParametersInfoW(20, 0, $File, 3); Start-Sleep -Seconds 1 }
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord
+Set-ItemProperty 'HKCU:\Control Panel\Desktop' PaintDesktopVersion 0 -Type DWord
+Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 5
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }
+foreach ($bar in 'Shell_TrayWnd') { $null = [Booki.Desk]::ShowWindow([Booki.Desk]::FindWindowW($bar, $null), 0) }
+
+function Save-Picture([string]$Label) {
+  $image = [System.Drawing.Bitmap]::new($wide, $tall); $on = [System.Drawing.Graphics]::FromImage($image)
+  $on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png); $on.Dispose(); $image.Dispose()
+}
+# Pictures one after another of a part of the screen, while something is done.
+function Save-Clip([string]$Label, [int[]]$Box, [int]$Frames, [scriptblock]$Do) {
+  $null = New-Item -ItemType Directory -Force (Join-Path $Out $Label); $all = @(); $watch = [Diagnostics.Stopwatch]::StartNew()
+  foreach ($n in 0..($Frames - 1)) {
+    & $Do $n
+    $image = [System.Drawing.Bitmap]::new($Box[2], $Box[3]); $on = [System.Drawing.Graphics]::FromImage($image); $on.CopyFromScreen($Box[0], $Box[1], 0, 0, $image.Size); $on.Dispose(); $all += $image
+    $rest = 50 * ($n + 1) - $watch.ElapsedMilliseconds; if ($rest -gt 0) { Start-Sleep -Milliseconds $rest }
+  }
+  Say "$Label`: $Frames pictures in $($watch.ElapsedMilliseconds) ms"
+  foreach ($n in 0..($Frames - 1)) { $all[$n].Save((Join-Path $Out ('{0}/{1:d3}.png' -f $Label, $n)), [System.Drawing.Imaging.ImageFormat]::Png); $all[$n].Dispose() }
+}
+function Push-Button([uint32]$Down = 2, [uint32]$Up = 4) { [Booki.Desk]::mouse_event($Down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Desk]::mouse_event($Up, 0, 0, 0, [IntPtr]::Zero) }
+function Move-Hand([int]$X, [int]$Y) { foreach ($step in 0..6) { $null = [Booki.Desk]::SetCursorPos($X - 30 + 5 * $step, $Y); Start-Sleep -Milliseconds 20 } }
+function Send-Keys([string[]]$Keys) { foreach ($key in $Keys) { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 160 } }
+# Where something of the bar is, as a screen reader finds it.
+function Find-Tile([string]$Like) {
+  $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands')
+  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $is)) {
+    foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) {
+      if ($one.Current.Name -like $Like) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) }
+    }
+  }
+  Say "nothing is called $Like"; @(2, 2)
+}
+function Open-Tile([string]$Like, [int]$Wait = 1600) { $at = Find-Tile $Like; Move-Hand $at[0] $at[1]; Push-Button; Start-Sleep -Milliseconds $Wait; $null = [Booki.Desk]::SetCursorPos(4, 4); Start-Sleep -Milliseconds 700 }
+
+# What is on the dock: programs this machine has, with their own icons.
+$apps = [ordered]@{ Chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'; Edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'; Firefox = 'C:/Program Files/Mozilla Firefox/firefox.exe'
+  Explorer = 'C:/Windows/explorer.exe'; Notepad = 'C:/Windows/System32/notepad.exe'; Paint = 'C:/Windows/System32/mspaint.exe'; Android = 'C:/Program Files/Android/Android Studio/bin/studio64.exe'
+  'Visual Studio' = (Get-ChildItem 'C:/Program Files/Microsoft Visual Studio/*/*/Common7/IDE/devenv.exe' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName; Docker = 'C:/Program Files/Docker/Docker/Docker Desktop.exe'
+  'Registry Editor' = 'C:/Windows/regedit.exe'; 'Task Manager' = 'C:/Windows/System32/Taskmgr.exe'; 'Character Map' = 'C:/Windows/System32/charmap.exe'; Calculator = 'C:/Windows/System32/calc.exe'; PowerShell = 'C:/Program Files/PowerShell/7/pwsh.exe'; 'Remote Desktop' = 'C:/Windows/System32/mstsc.exe' }
+$there = @($apps.Keys | Where-Object { $apps[$_] -and (Test-Path $apps[$_]) }); Say "programs: $($there -join ', ')"
+function New-App([string]$Name) { @{ id = "a-$Name"; kind = 'app'; name = $Name; path = $apps[$Name] } }
+$photos = Join-Path $env:USERPROFILE 'Pictures/Holidays'; $null = New-Item -ItemType Directory -Force $photos
+$nth = 0; foreach ($one in $wall | Where-Object { $_.Length -gt 200KB } | Select-Object -First 10) { $nth++; Copy-Item $one.FullName (Join-Path $photos "Holiday $nth.jpg") }
+$group = @('Notepad', 'Paint', 'Calculator', 'Character Map', 'PowerShell', 'Task Manager', 'Registry Editor', 'Remote Desktop') | Where-Object { $_ -in $there } | ForEach-Object { New-App $_ }
+$pins = @('Chrome', 'Edge', 'Firefox', 'Explorer', 'Visual Studio') | Where-Object { $_ -in $there } | ForEach-Object { New-App $_ }
+$widget = { param($kind, $style) @{ id = "w-$kind"; kind = 'widget'; widget = $kind; style = $style } }
+$soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1080000
+$pins = @($pins) + @(@{ id = 'work'; kind = 'group'; name = 'Tools'; style = @{ color = '#6b69d6'; glyph = 'zap' }; children = @($group) }, @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos }, @{ id = 'line'; kind = 'separator' },
+  (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk', 'net') }), (& $widget 'media' @{}), (& $widget 'devices' @{}),
+  (& $widget 'notes' @{ note = "Trip to Lisbon`nTickets, charger, umbrella`nAsk Ana about the hotel"; notes = @(@{ id = 'main'; text = "Trip to Lisbon`nTickets, charger, umbrella`nAsk Ana about the hotel"; at = 2 }, @{ id = 'b'; text = 'Ideas for the garden'; at = 1 }); activeNote = 'main' }),
+  (& $widget 'focus' @{ minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '17:30'; days = @(); date = '2026-01-01' } }, @{ id = 'b'; text = 'Buy bread'; done = $true }) }))
+$env:BOOKI_SAMPLE = @{
+  media = @{ title = 'Sunset'; artist = 'Sample Artist'; playing = $true; position_ms = 83000; duration_ms = 214000; can_seek = $true }; volume = @(62, $false); battery = @(78, $true)
+  devices = @(@{ name = 'Headphones'; level = 72; kind = 'headset'; source = 'bluetooth'; parts = @(70, 60, 40) }, @{ name = 'Mouse'; level = 34; kind = 'mouse'; source = 'hidpp' }, @{ name = 'Keyboard'; level = 88; kind = 'keyboard'; source = 'bluetooth' })
+} | ConvertTo-Json -Depth 5 -Compress
+function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock]$Then) {
+  $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Where-Object Name -ne 'wallpaper.json' | Remove-Item -Force
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 14; magnification = $true; zoom = 1.35 }
+  foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
+  $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  $env:BOOKI_PREFS = if ($Page) { $Page } else { $null }; $null = [Booki.Desk]::SetCursorPos(4, 4)
+  $running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log"); Start-Sleep -Seconds 12
+  Save-Picture $Label; if ($Then) { try { & $Then } catch { Say "$Label`: $_" } }
+  Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1
+}
+$dark = ($wall | Where-Object { $_.FullName -match 'img19|img20|dark' } | Select-Object -First 1).FullName; $light = ($wall | Where-Object { $_.FullName -match 'img0' } | Select-Object -First 1).FullName
+if (-not $light) { $light = $wall[0].FullName }; if (-not $dark) { $dark = $light }
+foreach ($look in @(@{ name = 'light'; ground = $light }, @{ name = 'dark'; ground = $dark })) {
+  Set-Ground $look.ground; $tone = $look.name
+  Use-Booki "hero-$tone" @{ theme = $tone; surfaceStyle = 'glass' } '' {
+    foreach ($one in @(@('Tools*', 'group'), @('Holidays*', 'gallery'), @('Weather*', 'weather'), @('System*', 'system'), @('Devices*', 'devices'), @('Notes*', 'notes'), @('Focus*', 'focus'))) { Open-Tile $one[0] 2600; Save-Picture "$($one[1])-$tone"; Send-Keys '{ESC}', '{ESC}' }
+    Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; Send-Keys '^a', 'note'; Start-Sleep -Milliseconds 900; Save-Picture "launcher2-$tone"; Send-Keys '{ESC}'
+  }
+  Use-Booki "home-$tone" @{ theme = $tone } 'home' $null; Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' $null; Use-Booki "widgets-$tone" @{ theme = $tone } 'widgets' $null
+}
+# What moves.
+$half = [int]($wide / 2)
+Use-Booki 'moves' @{ surfaceStyle = 'glass' } '' {
+  $from = Find-Tile 'Chrome*'; $to = Find-Tile 'Weather*'; $row = $from[1]
+  Save-Clip 'clip-magnify' @(($half - 640), ($tall - 230), 1280, 230) 70 { param($n) $null = [Booki.Desk]::SetCursorPos([int]($from[0] - 60 + ($to[0] - $from[0] + 60) * [Math]::Min(1, $n / 60)), $row) }
+  $tools = Find-Tile 'Tools*'; $folder = Find-Tile 'Holidays*'
+  Save-Clip 'clip-folders' @(($half - 640), ($tall - 720), 1280, 720) 90 { param($n)
+    if ($n -lt 12) { $null = [Booki.Desk]::SetCursorPos($tools[0] - 120 + 10 * $n, $row) } elseif ($n -eq 13 -or $n -eq 52) { Push-Button }
+    elseif ($n -ge 40 -and $n -lt 51) { $null = [Booki.Desk]::SetCursorPos([int]($tools[0] + ($folder[0] - $tools[0]) * ($n - 40) / 10), $row) } }
+}
+Use-Booki 'notch' @{ autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true } } '' {
+  Save-Clip 'clip-notch' @(($half - 480), ($tall - 320), 960, 320) 90 { param($n)
+    if ($n -lt 20) { $null = [Booki.Desk]::SetCursorPos($half - 300 + 15 * $n, $tall - 20) } elseif ($n -gt 74) { $null = [Booki.Desk]::SetCursorPos($half + 20 * ($n - 74), $tall - 200 - 8 * ($n - 74)) } }
+}
+$env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null

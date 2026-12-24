@@ -6,7 +6,7 @@ use crate::{clock, config, snapshot, util};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 const MOST: usize = 60;
 const KEEP_MS: i64 = 21 * 86_400_000;
@@ -59,11 +59,10 @@ fn with<T>(app: Option<&AppHandle>, act: impl FnOnce(&mut Vec<Entry>) -> T) -> T
             .unwrap_or_default()
     });
     let out = act(list);
-    if let Some(app) = app {
+    if app.is_some() {
         if let Ok(bytes) = serde_json::to_vec(list) {
             let _ = snapshot::write_bytes(&file(), &bytes);
         }
-        let _ = app.emit("booki://activity-changed", &*list);
     }
     out
 }

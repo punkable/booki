@@ -7,8 +7,8 @@ This is the reference for how Booki looks, moves and speaks, as shipped in **2.0
 Booki is a calm, warm Windows dock. It should feel like part of Windows 11, with one personality detail: the capybara and its tan.
 
 - **Calm.** Quiet surfaces, one accent, few borders, no decoration that does not help.
-- **Light.** The engine is Rust: it follows the PC by itself, wakes up when Windows says something changed and leaves the rest of the time to you. Say "a Rust engine", never "made entirely in Rust" while the interface is still drawn by WebView2, and only quote sizes and memory that were measured.
-- **Native.** Segoe UI Variable, Windows 11 acrylic (Taskbar, Glass) or Solid, Windows accent and taskbar colours when the user asks for them.
+- **Light.** Booki is Rust: it follows the PC by itself, wakes up when Windows says something changed and leaves the rest of the time to you. It is drawn by Rust too, with no web page inside; only quote sizes and memory that were measured.
+- **Native.** Segoe UI Variable, glass, Windows' own acrylic and mica, or solid, Windows accent and taskbar colours when the user asks for them.
 - **Warm.** Tan accent, warm neutrals in Settings, rounded shapes, a capybara mascot.
 - **One object.** The dock, the notch and their flyouts share one material and one motion language. They read as the same thing in different shapes.
 
