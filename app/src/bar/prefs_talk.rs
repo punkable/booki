@@ -7,14 +7,15 @@ use super::screen::Stage;
 use super::words::words;
 use crate::ai_usage::UsageWindow;
 use crate::host::spawn;
+use crate::util::Secret;
 use crate::{assistant, native_text, win};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Which question is being answered: an answer to an older one is not heard.
 static TURN: AtomicU32 = AtomicU32::new(0);
-const TROUBLE: [&str; 8] = [
-    "shape", "key", "plan", "region", "limit", "offline", "answer", "text",
+const TROUBLE: [&str; 9] = [
+    "shape", "key", "plan", "region", "limit", "offline", "answer", "text", "secret",
 ];
 
 fn trouble(error: &str) -> String {
@@ -214,6 +215,13 @@ impl Stage {
         if text.trim().is_empty() || talk.busy {
             return;
         }
+        if assistant::tells_a_secret(&text) {
+            // It is not even kept in the talk.
+            zeroize::Zeroize::zeroize(&mut { text });
+            zeroize::Zeroize::zeroize(&mut state.written);
+            talk.trouble = Some("secret".into());
+            return self.show_prefs(None);
+        }
         // The same request again, now with the names it lacked.
         if wide {
             let asked = talk.said.iter().rposition(|(its, _)| !its);
@@ -316,7 +324,7 @@ impl Stage {
                 if talk.busy {
                     return;
                 }
-                let key = std::mem::take(&mut state.written);
+                let key = Secret::new(std::mem::take(&mut state.written));
                 state.writing = "search";
                 if !ask::is_key(key.trim()) {
                     talk.trouble = Some("shape".into());
@@ -338,7 +346,7 @@ impl Stage {
                     ..Default::default()
                 };
                 open.session = super::pins::new_id();
-                spawn(assistant::assistant_key(String::new()));
+                spawn(assistant::assistant_key(Secret::new(String::new())));
             }
             "far" if now["assistantGlobal"] == true => {
                 let far = talk

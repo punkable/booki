@@ -126,9 +126,9 @@ pub use stub::{
     notice_access, notice_list, notice_remove, on_fixed_disk, packaged_apps, private_memory,
     protect_data, quiet_update_supported, raise_topmost, repair_autostart, send_with_blip,
     set_autostart, set_background_priority, set_capture_visible, set_clipboard_image,
-    set_clipboard_text, shell_name, shortcut, sleep, sync_context_menu, taskbar_autohide,
-    toggle_window, trash_count, trash_paths, unprotect_data, volume_get, volume_set, watch_wifi,
-    wifi_status, work_area, work_area_ex,
+    set_clipboard_text, shell_name, shortcut, sleep, sync_context_menu, take_off_clipboard,
+    taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data, volume_get,
+    volume_set, watch_wifi, wifi_status, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

@@ -31,6 +31,17 @@ pub(crate) struct Field {
     typing: bool,
 }
 
+/// Nothing is left behind of what nobody was to see.
+impl Drop for Field {
+    fn drop(&mut self) {
+        if self.secret {
+            let before = self.before.iter_mut().chain(&mut self.after);
+            before.for_each(|(text, _)| zeroize::Zeroize::zeroize(text));
+            zeroize::Zeroize::zeroize(&mut self.text);
+        }
+    }
+}
+
 impl std::fmt::Debug for Field {
     fn fmt(&self, to: &mut std::fmt::Formatter) -> std::fmt::Result {
         to.debug_tuple("Field").field(&self.text()).finish()

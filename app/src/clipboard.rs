@@ -323,7 +323,9 @@ pub(crate) fn clip_remember(text: &str) {
     if text.trim().is_empty() {
         return;
     }
-    if cfg.clipboard_sensitive_guard && clip_looks_sensitive(&text) {
+    // A key of the Assistant never stays, whatever was chosen for the others.
+    let key = text.trim().starts_with("oc_sk_") && clip_looks_sensitive(&text);
+    if key || cfg.clipboard_sensitive_guard && clip_looks_sensitive(&text) {
         return;
     }
     clip_push(&cfg, text, None);

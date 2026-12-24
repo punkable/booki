@@ -1,15 +1,34 @@
 //! One secret in Windows' Credential Manager: encrypted for this user, out of
-//! Booki's own files, its copies and its profiles.
+//! Booki's own files, its copies and its profiles. The Manager hands what it
+//! keeps to any program of this user that asks for it by its name, so what it
+//! is given is encrypted already, for this user and for Booki: those programs
+//! and the tools that list credentials find no key to read.
+use crate::util::Secret;
 use windows::core::{HSTRING, PWSTR};
 use windows::Win32::Security::Credentials::{
     CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
     CRED_TYPE_GENERIC,
 };
 
+/// What is written this way begins so; before 2.2 it was the secret itself.
+const MARK: &[u8] = b"booki1:";
+
+fn lock(name: &str, secret: &str) -> Option<Vec<u8>> {
+    let user = windows_dpapi::Scope::User;
+    let shut = windows_dpapi::encrypt_data(secret.as_bytes(), user, Some(name.as_bytes())).ok()?;
+    Some([MARK, &shut].concat())
+}
+fn unlock(name: &str, kept: &[u8]) -> Option<Secret> {
+    let user = windows_dpapi::Scope::User;
+    let kept = kept.strip_prefix(MARK)?;
+    let open = windows_dpapi::decrypt_data(kept, user, Some(name.as_bytes())).ok()?;
+    Secret::of(open)
+}
+
 pub(crate) fn save(name: &str, secret: &str) -> Result<(), String> {
     let mut target: Vec<u16> = name.encode_utf16().chain([0]).collect();
     let mut user: Vec<u16> = "Booki\0".encode_utf16().collect();
-    let mut blob = secret.as_bytes().to_vec();
+    let mut blob = lock(name, secret).ok_or("it could not be encrypted")?;
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: PWSTR(target.as_mut_ptr()),
@@ -22,17 +41,30 @@ pub(crate) fn save(name: &str, secret: &str) -> Result<(), String> {
     unsafe { CredWriteW(&credential, 0) }.map_err(|error| error.to_string())
 }
 
-pub(crate) fn read(name: &str) -> Option<String> {
+fn kept(name: &str) -> Option<Vec<u8>> {
     let mut found: *mut CREDENTIALW = std::ptr::null_mut();
     unsafe {
         CredReadW(&HSTRING::from(name), CRED_TYPE_GENERIC, None, &mut found).ok()?;
         let credential = &*found;
         let size = credential.CredentialBlobSize as usize;
-        let secret = (size > 0 && !credential.CredentialBlob.is_null())
+        let kept = (size > 0 && !credential.CredentialBlob.is_null())
             .then(|| std::slice::from_raw_parts(credential.CredentialBlob, size).to_vec());
         CredFree(found as *const _);
-        String::from_utf8(secret?).ok()
+        kept
     }
+}
+
+pub(crate) fn read(name: &str) -> Option<Secret> {
+    let kept = kept(name)?;
+    if kept.starts_with(MARK) {
+        return unlock(name, &kept);
+    }
+    // From an earlier version: locked now, the first time it is needed.
+    let secret = Secret::of(kept)?;
+    if let Err(error) = save(name, &secret) {
+        log::warn!("a kept secret could not be locked again: {error}");
+    }
+    Some(secret)
 }
 
 pub(crate) fn forget(name: &str) {
@@ -44,11 +76,17 @@ mod tests {
     #[test]
     fn a_secret_is_kept_replaced_and_forgotten() {
         let name = format!("Booki test {}", std::process::id());
-        assert_eq!(super::read(&name), None);
+        let read = || super::read(&name).map(|secret| secret.to_string());
+        assert_eq!(read(), None);
         super::save(&name, "one").unwrap();
-        super::save(&name, "twö").unwrap();
-        assert_eq!(super::read(&name).as_deref(), Some("twö"));
+        super::save(&name, "a secret twö").unwrap();
+        assert_eq!(read().as_deref(), Some("a secret twö"));
+        // Who asks Windows for it does not find it.
+        let kept = super::kept(&name).unwrap();
+        let shown = String::from_utf8_lossy(&kept);
+        assert!(!shown.contains("secret"), "{shown}");
+        assert!(super::unlock("another name", &kept).is_none());
         super::forget(&name);
-        assert_eq!(super::read(&name), None);
+        assert_eq!(read(), None);
     }
 }

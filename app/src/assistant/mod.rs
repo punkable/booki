@@ -34,7 +34,7 @@ pub(crate) fn forget() {
 }
 
 /// Keep the key once OpenCode has recognised it. An empty one is forgotten.
-pub(crate) async fn assistant_key(key: String) -> Result<Vec<UsageWindow>, String> {
+pub(crate) async fn assistant_key(key: util::Secret) -> Result<Vec<UsageWindow>, String> {
     util::blocking(move || {
         let key = key.trim();
         if key.is_empty() {
@@ -48,6 +48,8 @@ pub(crate) async fn assistant_key(key: String) -> Result<Vec<UsageWindow>, Strin
         clipboard::clip_forget(key);
         let quota = go::quota(key)?;
         go::save_key(key)?;
+        // Nor does Windows', where any program could still paste it.
+        crate::win::take_off_clipboard(key);
         Ok(quota)
     })
     .await?
@@ -57,6 +59,18 @@ pub(crate) async fn assistant_quota() -> Result<Vec<UsageWindow>, String> {
 }
 pub(crate) async fn assistant_models() -> Result<Vec<go::Model>, String> {
     util::blocking(go::models).await?
+}
+
+/// Whether something in it is written like a key or a password of a service:
+/// that is never part of a question.
+pub(crate) fn tells_a_secret(text: &str) -> bool {
+    let words = text.split(|c: char| c.is_whitespace() || "\"'`,;()<>=".contains(c));
+    clipboard::clip_looks_sensitive(text)
+        || words.into_iter().any(|word| {
+            // "sk-" may be anything; a key goes on, and has a figure in it.
+            clipboard::clip_looks_sensitive(word) && word.bytes().any(|b| b.is_ascii_digit())
+                || word.starts_with("oc_") && word.len() >= 20
+        })
 }
 
 #[derive(Deserialize)]
@@ -285,6 +299,9 @@ pub(crate) async fn assistant_ask(
     if question.text.trim().is_empty() || question.text.chars().count() > 2_000 {
         return Err("text".into());
     }
+    if tells_a_secret(&question.text) {
+        return Err("secret".into());
+    }
     let scene = scene(question.draft.take()).await?;
     util::blocking(move || {
         let key = go::key().ok_or("key")?;
@@ -369,6 +386,28 @@ mod tests {
     fn names(answer: &Answer) -> Vec<&str> {
         let pins = answer.pinned.iter().flatten();
         pins.map(|pin| pin.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_key_written_in_the_talk_goes_nowhere() {
+        for text in [
+            "oc_sk_0123456789abcdefghij",
+            "my key is oc_sk_abcdefghijklmnopqrst, use it",
+            "token=ghp_0123456789abcdefghij0123",
+        ] {
+            assert!(tells_a_secret(text), "{text}");
+        }
+        for text in [
+            "Put Discord first",
+            "a sk-ateboarding-game-group-please",
+            "oc_ is what?",
+        ] {
+            assert!(!tells_a_secret(text), "{text}");
+        }
+        assert_eq!(
+            format!("{:?}", util::Secret::new("oc_x".into())),
+            "(secret)"
+        );
     }
 
     #[test]

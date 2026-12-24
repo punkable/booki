@@ -52,6 +52,7 @@ pub fn foreground_is_capture() -> bool {
     false
 }
 
+pub fn take_off_clipboard(_secret: &str) {}
 pub fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
     Some(data.to_vec())
 }

@@ -219,6 +219,39 @@ pub(crate) fn set_clipboard_text(text: &str) -> bool {
     }
 }
 
+/// Take a secret off the clipboard once it was handed over, and off the
+/// history Windows keeps of it (Win+V). Anything else that is there stays.
+pub(crate) fn take_off_clipboard(secret: &str) {
+    use windows::ApplicationModel::DataTransfer::{Clipboard, StandardDataFormats};
+    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard};
+    if secret.is_empty() {
+        return;
+    }
+    if clipboard_get_text().is_some_and(|text| text.contains(secret)) && unsafe { open_to_write() }
+    {
+        unsafe {
+            let _ = EmptyClipboard();
+            let _ = CloseClipboard();
+        }
+    }
+    let clean = || -> windows::core::Result<()> {
+        let format = StandardDataFormats::Text()?;
+        for item in Clipboard::GetHistoryItemsAsync()?.join()?.Items()? {
+            let content = item.Content()?;
+            if content.Contains(&format)? {
+                let text = content.GetTextAsync()?.join()?.to_string_lossy();
+                if text.contains(secret) {
+                    Clipboard::DeleteItemFromHistory(&item)?;
+                }
+            }
+        }
+        Ok(())
+    };
+    if let Err(error) = clean() {
+        log::info!("Windows' clipboard history was not looked through: {error}");
+    }
+}
+
 pub(crate) fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
     windows_dpapi::encrypt_data(data, windows_dpapi::Scope::User, None).ok()
 }

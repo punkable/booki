@@ -98,6 +98,36 @@ pub(crate) fn percent_decoded(text: &str) -> String {
     String::from_utf8_lossy(&all).into_owned()
 }
 
+/// Something nobody is to see: it is never printed, and its memory is wiped
+/// when it is not needed any more.
+pub(crate) struct Secret(zeroize::Zeroizing<String>);
+impl Secret {
+    pub(crate) fn new(text: String) -> Self {
+        Self(zeroize::Zeroizing::new(text))
+    }
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn of(bytes: Vec<u8>) -> Option<Self> {
+        match String::from_utf8(bytes) {
+            Ok(text) => Some(Self::new(text)),
+            Err(error) => {
+                zeroize::Zeroize::zeroize(&mut error.into_bytes());
+                None
+            }
+        }
+    }
+}
+impl std::ops::Deref for Secret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, to: &mut std::fmt::Formatter) -> std::fmt::Result {
+        to.write_str("(secret)")
+    }
+}
+
 #[cfg(test)]
 mod percent_tests {
     #[test]

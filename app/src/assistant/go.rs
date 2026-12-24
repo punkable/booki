@@ -1,5 +1,6 @@
 //! OpenCode Go over its documented address, with the person's own key.
 use crate::ai_usage::{rfc3339_seconds, UsageWindow};
+use crate::util::Secret;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::Read;
@@ -33,9 +34,9 @@ fn rehearsed() -> Option<Vec<String>> {
 }
 
 #[cfg(windows)]
-pub(super) fn key() -> Option<String> {
+pub(super) fn key() -> Option<Secret> {
     if rehearsed().is_some() {
-        return Some(String::new());
+        return Some(Secret::new(String::new()));
     }
     crate::win::secret::read(NAME)
 }
@@ -51,7 +52,7 @@ pub(super) fn forget_key() {
 }
 /// Elsewhere Booki only runs while it is being made: nothing is kept.
 #[cfg(not(windows))]
-pub(super) fn key() -> Option<String> {
+pub(super) fn key() -> Option<Secret> {
     None
 }
 #[cfg(not(windows))]
@@ -103,12 +104,12 @@ fn send(
             .build(),
     );
     let url = format!("{BASE}{path}");
-    let bearer = key.map(|key| format!("Bearer {key}"));
+    let bearer = key.map(|key| Secret::new(format!("Bearer {key}")));
     let sent = match body {
         Some(body) => {
             let mut request = agent.post(&url).header("content-type", "application/json");
             if let Some(bearer) = &bearer {
-                request = request.header("authorization", bearer);
+                request = request.header("authorization", &**bearer);
             }
             if let Some(session) = session {
                 request = request.header("x-opencode-session", session);
@@ -118,7 +119,7 @@ fn send(
         None => {
             let mut request = agent.get(&url);
             if let Some(bearer) = &bearer {
-                request = request.header("authorization", bearer);
+                request = request.header("authorization", &**bearer);
             }
             request.call()
         }

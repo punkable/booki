@@ -15,6 +15,8 @@ name = "booki_dock_lib"
 embed-resource = "3"
 
 [dependencies]
+# What nobody is to see leaves nothing behind in memory (util.rs, Secret).
+zeroize = "1.9"
 # Two threads for what waits: servers, files, other programs.
 tokio = { version = "1", features = ["rt-multi-thread"] }
 # Whether an update is signed by us (host/renew.rs).
@@ -53,6 +55,7 @@ windows-dpapi = "0.2"
 version = "0.62"
 features = [
     "ApplicationModel",
+    "ApplicationModel_DataTransfer",
     # Battery of Bluetooth headsets, mice and keyboards (win/devices.rs).
     "Devices_Enumeration_Pnp",
     # What AirPods announce about their battery (win/airpods.rs).
