@@ -39,7 +39,7 @@ const END: u32 = WM_APP + 2;
 /// What a second Booki says it carries.
 const ARGS: usize = 0xB00C1;
 /// The icon among the resources of the program (build.rs).
-const ICON: u16 = 1;
+const ICON: u16 = 32512;
 /// With the keyboard: Windows' own name for it is not in the bindings.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 

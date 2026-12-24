@@ -12,7 +12,7 @@ export default {
   "ab.devUpdates": "Booki Dev verwendet lokale Builds. Offizielle Updates sind in dieser Edition deaktiviert.",
   "ab.donateHint": "Wenn es dir gefällt und du es unterstützen willst, sind Spenden willkommen (optional, danke!):",
   "ab.downloading": "Wird geladen…",
-  "ab.engine": "Dock, Notch und Einstellungen in Rust",
+  "ab.engine": "Alles in Rust, in einem Prozess",
   "ab.error": "Suche nach Updates fehlgeschlagen. Prüfe deine Verbindung und versuche es noch einmal.",
   "ab.free": "Freies Projekt",
   "ab.keeps": "Updates behalten deine angehefteten Apps und Einstellungen.",

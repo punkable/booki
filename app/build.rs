@@ -31,7 +31,7 @@ fn resources(dev: bool) {
     println!("cargo:rerun-if-changed={icons}/icon.ico");
     println!("cargo:rerun-if-changed=booki.manifest");
     let text = format!(
-        r#"1 ICON "{here}/{icons}/icon.ico"
+        r#"32512 ICON "{here}/{icons}/icon.ico"
 1 24 "{here}/booki.manifest"
 1 VERSIONINFO
 FILEVERSION {numbers}
