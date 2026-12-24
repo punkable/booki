@@ -17,7 +17,7 @@ export const isFirstPage = () => firstPage;
 let works = () => false;
 /** `ask()` says whether the page has something to finish before it goes. */
 export function staysWhile(ask) { works = ask; }
-let told = "";
+let said = "";
 let waiting = 0;
 
 /** Whether Rust draws the bar. */
@@ -41,9 +41,9 @@ function tell() {
     dropGap: before >= 0 ? before : tiles.at(-1)?.classList.contains("drop-gap-after") ? tiles.length : null,
   };
   const next = JSON.stringify(state);
-  if (next === told) return;
-  told = next;
-  dockApi.barPage(state).catch(() => { told = ""; });
+  if (next === said) return;
+  said = next;
+  dockApi.barPage(state).catch(() => { said = ""; });
 }
 // Not a frame: a page nobody sees has none.
 export const soon = () => { waiting ||= setTimeout(tell, 8); };
@@ -52,7 +52,8 @@ let watching = false;
 /** Ask who draws the bar, now and when the setting changes. */
 export async function followBarEngine() {
   if (!isTauri) return;
-  const { native, out, first } = await dockApi.barEngine().catch((error) => { logMessage("warn", `bar engine: ${error}`); return { native: false, out: true, first: true }; });
+  const told = await dockApi.barEngine().catch((error) => { logMessage("warn", `bar engine: ${error}`); return null; });
+  const { native = false, out = true, first = true } = told || {};
   body.classList.toggle("native-bar", native);
   firstPage = first;
   if (native) S.hiddenState = !out;
@@ -62,6 +63,6 @@ export async function followBarEngine() {
     new MutationObserver(soon).observe(body, classes);
     for (const el of [dockEl, stackEl, ...document.querySelectorAll("#ctx-menu, .undo-toast, .update-pill")]) new MutationObserver(soon).observe(el, { ...classes, subtree: el === dockEl });
   }
-  told = "";
+  said = "";
   tell();
 }
