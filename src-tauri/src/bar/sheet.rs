@@ -2,6 +2,7 @@
 //! each one does and what a screen reader says of it. How they are painted is
 //! in `parts.rs`; the window that shows them, in `panel.rs`.
 use super::cards::Card;
+use super::clips::{Clip, Which};
 use super::field::Field;
 use super::skin::Tint;
 use super::tiles::{Picture, Stand};
@@ -90,6 +91,8 @@ pub(crate) enum Act {
     OwnCard(String, String, String),
     CancelDownload(String),
     Untray(Option<String>),
+    /// What was copied.
+    Clip(Clip),
     /// A result of the launcher.
     Result(usize),
     Close,
@@ -120,6 +123,8 @@ pub(crate) enum Menu {
     Views,
     /// What to put in a group.
     Add(String),
+    /// One that was copied.
+    Clip(Which),
     /// Whom Blip can send to.
     People(Vec<String>, Vec<String>),
 }

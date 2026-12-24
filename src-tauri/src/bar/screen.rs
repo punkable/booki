@@ -657,7 +657,10 @@ impl Stage {
                 self.hear_agents(&whole);
             }
             Topic::Updates => seen.updates = Some(read(value)),
-            Topic::Copied => seen.copied = read(value).unwrap_or_default(),
+            Topic::Copied => {
+                seen.copied = read(value).unwrap_or_default();
+                self.read_clips();
+            }
             Topic::Wifi => seen.wifi = read(value),
             Topic::Bluetooth => seen.bluetooth = Some(value["on"].as_bool()),
             Topic::Windows => self.around.open = read(value).unwrap_or_default(),

@@ -14,7 +14,7 @@ import { clearStackTint, closeStack, placeStackNear, showFlyout } from "./flyout
 // hit-region reporting and open/close transition for free.
 let clipStackQuery = "";
 let clipRenderSeq = 0;
-export async function toggleClipboardStack(tileEl, widgetId = tileEl?.dataset.id) {
+export async function toggleClipboardStack(tileEl, widgetId = tileEl?.dataset.id, editId = null) {
   if (S.stackOpen) {
     closeStack();
     return;
@@ -103,6 +103,8 @@ export async function toggleClipboardStack(tileEl, widgetId = tileEl?.dataset.id
   S.pendingReplace = () => placeStackNear(tileEl);
 
   await renderClipboardList(grid, foot);
+  // Asked for from the list that Rust draws: that one, to be edited.
+  if (editId) grid.querySelector(`[data-clip="${CSS.escape(String(editId))}"]`)?.startEdit?.();
   // Closed (second click, Escape, blur) while the list loaded: stay closed.
   if (!S.stackOpen || !stackEl.contains(grid)) return;
   showFlyout(tileEl);
@@ -158,7 +160,8 @@ async function renderClipboardList(grid, foot) {
     if (pinned.length && i === pinned.length && recent.length) heading("clip.recentSection");
     const row = document.createElement("div");
     row.className = "clip-row" + (entry.favorite ? " favorite" : "") + (entry.private ? " private" : "");
-    row.tabIndex = 0;
+    row.tabIndex = 0; row.dataset.clip = entry.id;
+    if (!entry.image) row.startEdit = () => startClipEdit(row, entry, grid, foot);
     row.style.setProperty("--i", Math.min(i, 6));
     if (entry.image) row.append(pictureOf(entry.image)); else {
       const text = document.createElement("div");

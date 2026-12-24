@@ -1,6 +1,8 @@
 //! The panels of the widgets that are looked at most: the song, the volume of
 //! each app, batteries, how loaded the PC is, and the clock with its month.
 use super::cards::{widget_of, Device, Load, Media, Readings, Style};
+use super::clips::{Clip, Clips};
+use super::field::Field;
 use super::sheet::{Act, Cell, Kind, Look, Sheet};
 use super::tiles::{stand, Picture};
 use super::words::{civil, days_of, Now, Words};
@@ -33,6 +35,7 @@ pub(crate) struct Gauge {
     pub month: i32,
     /// None until they are read.
     pub sounds: Option<Vec<Sound>>,
+    pub clips: Clips,
 }
 
 /// The last couple of minutes of what the PC was doing.
@@ -62,7 +65,7 @@ impl Trace {
 pub(crate) fn has(widget: &str) -> bool {
     matches!(
         widget,
-        "media" | "volume" | "battery" | "devices" | "system" | "clock" | "calendar"
+        "media" | "volume" | "clipboard" | "battery" | "devices" | "system" | "clock" | "calendar"
     )
 }
 
@@ -195,6 +198,14 @@ impl Gauge {
             "media" if on.player.is_some() => {
                 tools.push(("external", words.get("aw.openApp"), Act::Player));
             }
+            "clipboard" => {
+                let says = if self.clips.clearing {
+                    "clip.clearConfirm"
+                } else {
+                    "clip.clear"
+                };
+                tools.push(("trash", words.get(says), Act::Clip(Clip::Clear)));
+            }
             "devices" => {
                 let page = Act::Launch("ms-settings:bluetooth".into(), Vec::new());
                 tools.push(("bluetooth", words.get("dev.bluetoothSettings"), page));
@@ -205,15 +216,29 @@ impl Gauge {
         for (glyph, says, act) in tools {
             end -= 34.0;
             let at = [end, 10.0, 32.0, 32.0];
-            cells.push(Cell::new(at, Look::Icon(glyph), says).does(act).stays());
+            let sure = act == Act::Clip(Clip::Clear) && self.clips.clearing;
+            let tool = Cell::new(at, Look::Icon(glyph), says).does(act).stays();
+            cells.push(if sure { tool.chosen(true) } else { tool });
         }
         let name = [PAD + 38.0, 12.0, end - PAD - 42.0, 28.0];
         cells.push(Cell::new(name, said(14.0, true, false, false), title).stays());
         cells.push(Cell::new([0.0, 52.0, WIDE, 1.0], Look::Line, "").stays());
-        let top = 62.0;
+        let mut top = 62.0;
+        let (mut field, mut hint) = (None, String::new());
+        if widget == "clipboard" {
+            hint = words.get("clip.search").into();
+            let at = [PAD, top, INNER, 32.0];
+            cells.push(Cell::new(at, Look::Field, &*hint).stays());
+            field = Some(Field::new(&self.clips.query, 200));
+            top += 42.0;
+        }
         let end = match widget {
             "media" => song(&mut cells, top, on),
             "volume" => self.volume(&mut cells, top, on),
+            "clipboard" => {
+                let place = [PAD, top, INNER];
+                self.clips.cells(&mut cells, place, (words, on.now.ms))
+            }
             "battery" => battery(&mut cells, top, on),
             "devices" => devices(&mut cells, top, pin, on, &self.id),
             "system" => system(&mut cells, top, pin, on),
@@ -227,6 +252,8 @@ impl Gauge {
             cells,
             view: [top - 4.0, tall.ceil() - top],
             long,
+            field,
+            hint,
             ..Default::default()
         }
     }

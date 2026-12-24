@@ -1,6 +1,7 @@
 //! What each menu offers. An app's windows come first, then what can be done
 //! with it, then how it sits on the dock, and leaving it last.
 use super::cards::Style;
+use super::clips::Clip;
 use super::pins::{find, group_of};
 use super::sheet::{Act, Cell, Kind, Look, Menu, Sheet};
 use super::skin::{skin, World};
@@ -439,6 +440,34 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             all.push(row("app", text("m.app"), app));
             let folder = Act::AddTo(id.clone(), true);
             all.push(row("folder", text("m.folder"), folder));
+        }
+        Menu::Clip(one) => {
+            let does = |act: Clip| Act::Clip(act);
+            all.push(row("copy", text("clip.save"), does(Clip::Copy(one.id))));
+            let (glyph, says) = if one.kept {
+                ("pin-off", "clip.unfavorite")
+            } else {
+                ("pin", "clip.favorite")
+            };
+            all.push(row(glyph, text(says), does(Clip::Keep(one.id, !one.kept))));
+            let (glyph, says) = if one.private {
+                ("check", "clip.makePersistent")
+            } else {
+                ("lock", "clip.private")
+            };
+            let private = Clip::Private(one.id, !one.private);
+            all.push(row(glyph, text(says), does(private)));
+            if !one.image {
+                all.push(row("pencil", text("clip.edit"), does(Clip::Edit(one.id))));
+            }
+            all.push(Item::Line);
+            let forget = does(Clip::Forget(one.id));
+            all.push(Item::Row(
+                "trash",
+                text("clip.delete"),
+                forget,
+                Kind::Danger,
+            ));
         }
         Menu::People(paths, names) => {
             all.push(Item::Head(text("blip.choose"), String::new()));

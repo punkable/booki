@@ -2,6 +2,7 @@
    to open the panel, the menu or the question of a tile. */
 import { dock as dockApi } from "../api.js";
 import { openAddPanel } from "./add-flyout.js";
+import { toggleClipboardStack } from "./clipboard-stack.js";
 import { dockEl } from "./dom.js";
 import { endEdgeMove, enterEdgeMove, updateEdgePreview } from "./edge-move.js";
 import { enterEdit } from "./edit-reorder.js";
@@ -35,6 +36,8 @@ const acts = {
     const item = findPinnedById(id);
     if (item) openSystemPanel(item, tileOf(id) || dockEl);
   },
+  // Rust shows what was copied; a text is edited here.
+  clip: ({ id, clip }) => toggleClipboardStack(tileOf(id) || dockEl, id, clip),
   audio: () => openSystemPanel({ id: "__audio", widget: "volume" }, dockEl),
   hub: () => openWidgetHub(),
   // A press on the bar while a panel is open; its own tile toggles it.

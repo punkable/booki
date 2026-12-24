@@ -23,8 +23,21 @@
    "blip.open": "Open Blip",
    "blip.opening": "Opening Blip…",
    "blip.send": "Send with Blip",
+   "clip.clear": "Clear history",
+   "clip.clearConfirm": "Click again to clear the history",
+   "clip.delete": "Delete",
+   "clip.edit": "Edit",
    "clip.empty": "Nothing copied yet",
+   "clip.favorite": "Keep",
    "clip.image": "Image",
+   "clip.makePersistent": "Allow persistence",
+   "clip.noMatches": "No matches",
+   "clip.pinnedSection": "Pinned",
+   "clip.private": "This session only",
+   "clip.recentSection": "Recent",
+   "clip.save": "Copy",
+   "clip.search": "Search history...",
+   "clip.unfavorite": "Let expire",
    "conn.noAdapter": "Not available",
    "conn.off": "Off",
    "conn.offline": "Not connected",
@@ -136,6 +149,7 @@
    "launcher.title": "App search",
    "launcher.unmute": "Unmute",
    "library.groupItems": "{n} items",
+   "library.more": "More options",
    "m.addFolder": "Add folder…",
    "m.addSep": "Add separator",
    "m.app": "App",
@@ -414,6 +428,21 @@
     "November",
     "December"
    ],
+   "now": "now",
+   "ago": [
+    [
+     "1 min. ago",
+     "{n} min. ago"
+    ],
+    [
+     "1 hr. ago",
+     "{n} hr. ago"
+    ],
+    [
+     "yesterday",
+     "{n} days ago"
+    ]
+   ],
    "date": "{weekday}, {month} {day}",
    "dayMonth": "{month} {day}",
    "monthWeekday": "{month} {weekday}",
@@ -457,8 +486,21 @@
    "blip.open": "Abrir Blip",
    "blip.opening": "Abriendo Blip…",
    "blip.send": "Enviar con Blip",
+   "clip.clear": "Vaciar historial",
+   "clip.clearConfirm": "Pulsa otra vez para vaciar el historial",
+   "clip.delete": "Eliminar",
+   "clip.edit": "Editar",
    "clip.empty": "Nada copiado todavía",
+   "clip.favorite": "Conservar",
    "clip.image": "Imagen",
+   "clip.makePersistent": "Permitir persistencia",
+   "clip.noMatches": "No hay coincidencias",
+   "clip.pinnedSection": "Fijados",
+   "clip.private": "Solo esta sesión",
+   "clip.recentSection": "Recientes",
+   "clip.save": "Copiar",
+   "clip.search": "Buscar en historial...",
+   "clip.unfavorite": "Dejar expirar",
    "conn.noAdapter": "No disponible",
    "conn.off": "Desactivado",
    "conn.offline": "Sin conexión",
@@ -570,6 +612,7 @@
    "launcher.title": "Buscador de apps",
    "launcher.unmute": "Activar el sonido",
    "library.groupItems": "{n} elementos",
+   "library.more": "Más opciones",
    "m.addFolder": "Añadir carpeta…",
    "m.addSep": "Añadir separador",
    "m.app": "App",
@@ -848,6 +891,21 @@
     "noviembre",
     "diciembre"
    ],
+   "now": "ahora",
+   "ago": [
+    [
+     "hace 1 min",
+     "hace {n} min"
+    ],
+    [
+     "hace 1 h",
+     "hace {n} h"
+    ],
+    [
+     "ayer",
+     "hace {n} d"
+    ]
+   ],
    "date": "{weekday}, {day} {month}",
    "dayMonth": "{day} de {month}",
    "monthWeekday": "{month} {weekday}",
@@ -888,8 +946,21 @@
    "blip.open": "Abrir o Blip",
    "blip.opening": "Abrindo o Blip…",
    "blip.send": "Enviar com Blip",
+   "clip.clear": "Limpar histórico",
+   "clip.clearConfirm": "Clique outra vez para limpar o histórico",
+   "clip.delete": "Excluir",
+   "clip.edit": "Editar",
    "clip.empty": "Nada copiado ainda",
+   "clip.favorite": "Manter",
    "clip.image": "Imagem",
+   "clip.makePersistent": "Permitir persistência",
+   "clip.noMatches": "Nenhum resultado",
+   "clip.pinnedSection": "Fixados",
+   "clip.private": "Só nesta sessão",
+   "clip.recentSection": "Recentes",
+   "clip.save": "Copiar",
+   "clip.search": "Pesquisar no histórico...",
+   "clip.unfavorite": "Deixar expirar",
    "conn.noAdapter": "Indisponível",
    "conn.off": "Desativado",
    "conn.offline": "Sem conexão",
@@ -1001,6 +1072,7 @@
    "launcher.title": "Busca de apps",
    "launcher.unmute": "Ativar o som",
    "library.groupItems": "{n} itens",
+   "library.more": "Mais opções",
    "m.addFolder": "Adicionar pasta…",
    "m.addSep": "Adicionar separador",
    "m.app": "App",
@@ -1279,6 +1351,21 @@
     "novembro",
     "dezembro"
    ],
+   "now": "agora",
+   "ago": [
+    [
+     "há 1 min.",
+     "há {n} min."
+    ],
+    [
+     "há 1 h",
+     "há {n} h"
+    ],
+    [
+     "ontem",
+     "há {n} dias"
+    ]
+   ],
    "date": "{weekday}, {day} de {month}",
    "dayMonth": "{day} de {month}",
    "monthWeekday": "{month} {weekday}",
@@ -1319,8 +1406,21 @@
    "blip.open": "Ouvrir Blip",
    "blip.opening": "Ouverture de Blip…",
    "blip.send": "Envoyer avec Blip",
+   "clip.clear": "Vider l’historique",
+   "clip.clearConfirm": "Cliquez encore pour vider l’historique",
+   "clip.delete": "Supprimer",
+   "clip.edit": "Modifier",
    "clip.empty": "Rien de copié pour l’instant",
+   "clip.favorite": "Garder",
    "clip.image": "Image",
+   "clip.makePersistent": "Autoriser la conservation",
+   "clip.noMatches": "Aucun résultat",
+   "clip.pinnedSection": "Épinglés",
+   "clip.private": "Cette session seulement",
+   "clip.recentSection": "Récents",
+   "clip.save": "Copier",
+   "clip.search": "Rechercher dans l'historique...",
+   "clip.unfavorite": "Laisser expirer",
    "conn.noAdapter": "Non disponible",
    "conn.off": "Désactivé",
    "conn.offline": "Non connecté",
@@ -1432,6 +1532,7 @@
    "launcher.title": "Recherche d’apps",
    "launcher.unmute": "Rétablir le son",
    "library.groupItems": "{n} éléments",
+   "library.more": "Plus d’options",
    "m.addFolder": "Ajouter un dossier…",
    "m.addSep": "Ajouter un séparateur",
    "m.app": "App",
@@ -1710,6 +1811,21 @@
     "novembre",
     "décembre"
    ],
+   "now": "maintenant",
+   "ago": [
+    [
+     "il y a 1 min",
+     "il y a {n} min"
+    ],
+    [
+     "il y a 1 h",
+     "il y a {n} h"
+    ],
+    [
+     "hier",
+     "il y a {n} j"
+    ]
+   ],
    "date": "{weekday} {day} {month}",
    "dayMonth": "{day} {month}",
    "monthWeekday": "{month} {weekday}",
@@ -1750,8 +1866,21 @@
    "blip.open": "Blip öffnen",
    "blip.opening": "Blip wird geöffnet…",
    "blip.send": "Mit Blip senden",
+   "clip.clear": "Verlauf leeren",
+   "clip.clearConfirm": "Erneut klicken, um den Verlauf zu leeren",
+   "clip.delete": "Löschen",
+   "clip.edit": "Bearbeiten",
    "clip.empty": "Noch nichts kopiert",
+   "clip.favorite": "Behalten",
    "clip.image": "Bild",
+   "clip.makePersistent": "Speichern erlauben",
+   "clip.noMatches": "Keine Treffer",
+   "clip.pinnedSection": "Angeheftet",
+   "clip.private": "Nur diese Sitzung",
+   "clip.recentSection": "Zuletzt",
+   "clip.save": "Kopieren",
+   "clip.search": "Verlauf durchsuchen...",
+   "clip.unfavorite": "Ablaufen lassen",
    "conn.noAdapter": "Nicht verfügbar",
    "conn.off": "Aus",
    "conn.offline": "Nicht verbunden",
@@ -1863,6 +1992,7 @@
    "launcher.title": "App-Suche",
    "launcher.unmute": "Ton einschalten",
    "library.groupItems": "{n} Elemente",
+   "library.more": "Weitere Optionen",
    "m.addFolder": "Ordner hinzufügen…",
    "m.addSep": "Trenner hinzufügen",
    "m.app": "App",
@@ -2140,6 +2270,21 @@
     "Oktober",
     "November",
     "Dezember"
+   ],
+   "now": "jetzt",
+   "ago": [
+    [
+     "vor 1 Min.",
+     "vor {n} Min."
+    ],
+    [
+     "vor 1 Std.",
+     "vor {n} Std."
+    ],
+    [
+     "gestern",
+     "vor {n} Tagen"
+    ]
    ],
    "date": "{weekday}, {day}. {month}",
    "dayMonth": "{day}. {month}",

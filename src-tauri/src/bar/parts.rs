@@ -521,8 +521,20 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         }
         Look::Plate => {
             let round = Corner::Round(8.0);
-            pen.plate(at, round, mood.ink(0.04))?;
-            pen.line(at, round, 1.0, mood.ink(0.07))?;
+            let used = cell.act.is_some();
+            let light = match (used && mood.pressed, used && mood.over) {
+                (true, _) => 0.06,
+                (_, true) => 0.09,
+                _ => 0.04,
+            };
+            pen.plate(at, round, mood.ink(light))?;
+            // Just used: it says so for a moment.
+            let line = if cell.on == Some(true) {
+                (mood.skin.mark, 1.0)
+            } else {
+                mood.ink(0.07)
+            };
+            pen.line(at, round, 1.0, line)?;
         }
         Look::Slide(part, muted) => {
             let track = [x, y + h / 2.0 - 2.0, w, 4.0];

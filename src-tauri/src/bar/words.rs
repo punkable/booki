@@ -23,6 +23,9 @@ struct Dates {
     group: String,
     /// "AM" and "PM", where the day is told in halves.
     halves: Option<[String; 2]>,
+    /// How long ago: now, and one and several minutes, hours and days.
+    now: String,
+    ago: [[String; 2]; 3],
 }
 
 #[derive(Deserialize)]
@@ -234,6 +237,20 @@ impl Words {
         } else {
             format!("{text} {year}")
         }
+    }
+
+    /// "5 min. ago", between two moments in milliseconds.
+    pub(crate) fn ago(&self, now: i64, then: i64) -> String {
+        let minutes = (now - then).max(0) / 60_000;
+        let (unit, many) = match minutes {
+            0 => return self.dates.now.clone(),
+            1..60 => (0, minutes),
+            60..1440 => (1, minutes / 60),
+            _ => (2, minutes / 1440),
+        };
+        let [one, several] = &self.dates.ago[unit];
+        let form = if many == 1 { one } else { several };
+        form.replace("{n}", &many.to_string())
     }
 
     /// 0 is Sunday.

@@ -68,3 +68,15 @@ test('what a page has to say is said by Rust, and its buttons come back', async 
   assert.equal(await page.locator('.undo-toast:not(.hidden)').count(), 0);
   await page.close();
 });
+
+test('a copied text is edited here, when Rust asks for that one', async () => {
+  const { page, errors, act } = await open(false);
+  await page.evaluate(() => { const old = window.__TAURI__.core.invoke;
+    window.__TAURI__.core.invoke = (cmd, args = {}) => (cmd === 'clipboard_history'
+      ? Promise.resolve([{ id: 1, text: 'one' }, { id: 2, text: 'two' }]) : old(cmd, args)); });
+  await act({ do: 'clip', id: 't', clip: 2, scroll: 0 });
+  await page.locator('.clip-edit-area').waitFor();
+  assert.equal(await page.locator('.clip-edit-area').inputValue(), 'two');
+  assert.deepEqual(errors, []);
+  await page.close();
+});

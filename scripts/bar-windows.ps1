@@ -140,7 +140,7 @@ if ($Only -eq 'panels') {
     } catch { "aloud: $_" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   }
   # The panels of the widgets, beside the page's own.
-  $widgets = @(foreach ($kind in 'clock', 'system', 'volume', 'media', 'battery', 'devices') { @{ id = "w$kind"; kind = 'widget'; widget = $kind; style = @{ metrics = @('cpu', 'ram', 'disk', 'net') } } })
+  $widgets = @(foreach ($kind in 'clock', 'system', 'volume', 'media', 'clipboard', 'devices') { @{ id = "w$kind"; kind = 'widget'; widget = $kind; style = @{ metrics = @('cpu', 'ram', 'disk', 'net') } } })
   $widgets[0].style.tasks = @(@{ id = 't'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } })
   foreach ($who in 'page', 'rust') {
     foreach ($tone in 'dark', 'light') {

@@ -17,6 +17,7 @@ use super::screen::{tell, Stage, Tell};
 use super::sheet::{beside, Act, Kind, Menu, Sheet};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::words::words;
+use crate::clipboard::ClipEntry;
 use crate::config::{self, PinnedApp};
 use crate::directory::{DirItem, Summary};
 use crate::partners::Sent;
@@ -73,6 +74,8 @@ pub(crate) enum Known {
     /// What the launcher looks through, and the files of a query.
     /// What makes a sound now.
     Sounds(Vec<Sound>),
+    /// What was copied.
+    Clips(Vec<ClipEntry>),
     Things(Things),
     Found(String, Vec<FileHit>),
 }
@@ -101,6 +104,7 @@ pub(super) struct Desk {
     pub gauge_anchor: Anchor,
     pub gauge_shown: Instant,
     pub listened: Option<Instant>,
+    pub clip_at: Option<Instant>,
     pub trace: Trace,
     /// The member that is in the hand.
     pub carried: Option<String>,
@@ -138,6 +142,7 @@ impl Default for Desk {
             gauge_anchor: Anchor::Bar(0.0),
             gauge_shown: Instant::now(),
             listened: None,
+            clip_at: None,
             trace: super::gauges::trace(),
             carried: None,
             closed: None,
@@ -461,6 +466,8 @@ impl Stage {
             // Back to what it was opened from.
             if let Some(fly) = self.desk.fly.as_ref().filter(|fly| fly.shown) {
                 fly.take_keyboard();
+            } else if let Some(panel) = self.desk.gauge_panel.as_ref().filter(|one| one.shown) {
+                panel.take_keyboard();
             }
         }
         self.see_guest();
@@ -524,6 +531,7 @@ impl Stage {
             }
             Known::Things(things) => self.known_things(things),
             Known::Sounds(sounds) => self.heard_sounds(sounds),
+            Known::Clips(clips) => self.known_clips(clips),
             Known::Found(query, files) => self.found_files(query, files),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
             Known::Files(asked, from, found) => {
@@ -766,9 +774,17 @@ impl Stage {
                 Used::Away => {
                     // Another program was chosen, or what it was opened from.
                     let on_fly = self.desk.fly.as_ref().is_some_and(Panel::has_keyboard);
+                    let on_gauge = self
+                        .desk
+                        .gauge_panel
+                        .as_ref()
+                        .is_some_and(Panel::has_keyboard);
                     self.close_menu();
                     if !on_fly {
                         self.close_flyout();
+                    }
+                    if !on_gauge {
+                        self.close_gauge();
                     }
                 }
                 _ => {}
@@ -867,6 +883,7 @@ impl Stage {
         let now = Instant::now();
         let app = self.app.clone();
         match act {
+            Act::Clip(clip) => self.use_clip(clip),
             Act::Focus(window) => {
                 self.comings.done(now);
                 win::focus_window(window);

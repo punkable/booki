@@ -18,6 +18,8 @@ mod aloud;
 mod begin;
 mod card;
 mod cards;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod clips;
 mod comings;
 #[cfg(windows)]
 mod desk;

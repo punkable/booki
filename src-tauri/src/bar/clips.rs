@@ -1,0 +1,282 @@
+//! What was copied, as a list: found by its words, copied again with a press,
+//! kept or forgotten from its own menu.
+use super::sheet::{Act, Cell, Kind, Look, Menu};
+use super::tiles::{stand, Picture};
+use super::words::Words;
+use crate::clipboard::ClipEntry;
+
+/// What is done with one of them, or with all.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Clip {
+    Copy(u64),
+    /// It stays when the others go; it is never written to the disk.
+    Keep(u64, bool),
+    Private(u64, bool),
+    Edit(u64),
+    Forget(u64),
+    /// All of them: asked for twice.
+    Clear,
+}
+
+/// One of them, as its menu needs it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Which {
+    pub id: u64,
+    pub kept: bool,
+    pub private: bool,
+    pub image: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Clips {
+    /// None until they are read.
+    pub all: Option<Vec<ClipEntry>>,
+    pub query: String,
+    /// The one that was just copied again.
+    pub copied: Option<u64>,
+    /// The next press forgets them all.
+    pub clearing: bool,
+    /// One line each.
+    pub compact: bool,
+}
+
+const IN: f32 = 12.0;
+/// Letters that fit in a line, more or less, and the most that are shown.
+const LINE: usize = 40;
+const MOST: usize = 240;
+
+/// The words of one as they are shown: no blank lines, and not the whole book.
+fn shown(text: &str) -> String {
+    let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    let all = lines.take(4).collect::<Vec<_>>().join("\n");
+    all.chars().take(MOST).collect()
+}
+fn lines_of(text: &str) -> usize {
+    let long = |line: &str| line.chars().count().div_ceil(LINE).max(1);
+    text.lines().map(long).sum::<usize>().clamp(1, 3)
+}
+
+impl Clips {
+    /// The ones the search leaves: those that are kept, and the others.
+    fn found(&self, words: &Words) -> [Vec<&ClipEntry>; 2] {
+        let query = self.query.trim().to_lowercase();
+        // Pictures have no words: they answer to "image" and to their size.
+        let says = |entry: &ClipEntry| match &entry.image {
+            Some(image) => {
+                let name = words.get("clip.image");
+                format!("{name} {} × {}", image.width, image.height)
+            }
+            None => entry.text.clone(),
+        };
+        let all = self.all.iter().flatten();
+        let found = all.filter(|one| query.is_empty() || says(one).to_lowercase().contains(&query));
+        let (kept, rest) = found.partition(|one| one.favorite);
+        [kept, rest]
+    }
+
+    /// What Return copies.
+    pub(crate) fn first(&self, words: &Words) -> Option<u64> {
+        self.found(words).iter().flatten().next().map(|one| one.id)
+    }
+
+    pub(crate) fn get(&self, id: u64) -> Option<&ClipEntry> {
+        self.all.iter().flatten().find(|one| one.id == id)
+    }
+
+    /// Its cells, from `y` down. Says where they end.
+    pub(crate) fn cells(
+        &self,
+        cells: &mut Vec<Cell>,
+        [x, mut y, wide]: [f32; 3],
+        (words, now): (&Words, i64),
+    ) -> f32 {
+        let quiet = |size: f32, middle: bool| Look::Words {
+            size,
+            bold: false,
+            quiet: true,
+            middle,
+        };
+        let found = self.found(words);
+        if found.iter().all(Vec::is_empty) {
+            let says = match &self.all {
+                None => "overhaul.loading",
+                Some(all) if all.is_empty() => "clip.empty",
+                Some(_) => "clip.noMatches",
+            };
+            let look = quiet(12.5, true);
+            cells.push(Cell::new([x, y, wide, 52.0], look, words.get(says)));
+            return y + 56.0;
+        }
+        let many = self.all.as_ref().map_or(0, Vec::len);
+        let compact = self.compact || many > 18;
+        let parted = !found[0].is_empty();
+        for (part, title) in found
+            .iter()
+            .zip(["clip.pinnedSection", "clip.recentSection"])
+        {
+            if part.is_empty() {
+                continue;
+            }
+            if parted {
+                cells.push(Cell::new([x, y, wide, 24.0], Look::Label, words.get(title)));
+                y += 28.0;
+            }
+            for one in part {
+                y = self.row(cells, [x, y, wide], one, compact, (words, now));
+            }
+        }
+        y
+    }
+
+    fn row(
+        &self,
+        cells: &mut Vec<Cell>,
+        [x, y, wide]: [f32; 3],
+        one: &ClipEntry,
+        compact: bool,
+        (words, now): (&Words, i64),
+    ) -> f32 {
+        let room = wide - IN * 2.0;
+        let mut info = words.ago(now, one.ts as i64);
+        let (name, look, place, text) = match &one.image {
+            Some(image) => {
+                let (w, h) = (image.width.max(1) as f32, image.height.max(1) as f32);
+                let most: f32 = if compact { 64.0 } else { 132.0 };
+                // Never bigger than it is, and never too thin to be seen.
+                let fits = (room / w).min(most / h).min(1.0);
+                let size = [(w * fits).max(28.0), (h * fits).max(28.0)];
+                let name = words.get("clip.image");
+                let picture = Picture::Data(format!("copied:{}", image.id));
+                let look = Look::Photo(picture, stand(name, "", "file"));
+                info = format!("{info} · {} × {}", image.width, image.height);
+                let place = [x + IN, y + 10.0, size[0], size[1]];
+                (name.to_string(), look, place, String::new())
+            }
+            None => {
+                let text = shown(&one.text);
+                let lines = if compact { 1 } else { lines_of(&text) };
+                let text = if lines == 1 {
+                    text.replace('\n', " ")
+                } else {
+                    text
+                };
+                let look = Look::Words {
+                    size: 12.5,
+                    bold: false,
+                    quiet: false,
+                    middle: false,
+                };
+                let place = [x + IN, y + 8.0, room, 18.0 * lines as f32];
+                (text.clone(), look, place, text)
+            }
+        };
+        let foot = place[1] + place[3] + 2.0;
+        let tall = foot + 28.0 - y;
+        let which = Which {
+            id: one.id,
+            kept: one.favorite,
+            private: one.private,
+            image: one.image.is_some(),
+        };
+        let row = Cell::new([x, y, wide, tall], Look::Plate, name)
+            .says(&*info)
+            .does(Act::Clip(Clip::Copy(one.id)))
+            .menu(Menu::Clip(which));
+        cells.push(row.chosen(self.copied == Some(one.id)));
+        cells.push(Cell::new(place, look, text));
+        let mut from = x + IN;
+        if one.private {
+            let at = [from, foot + 6.0, 13.0, 13.0];
+            cells.push(Cell::new(at, Look::Mark("lock", Kind::Quiet), ""));
+            from += 19.0;
+        }
+        let look = Look::Words {
+            size: 11.0,
+            bold: false,
+            quiet: true,
+            middle: false,
+        };
+        let place = [from, foot, x + wide - 72.0 - from, 24.0];
+        cells.push(Cell::new(place, look, info));
+        let (glyph, says) = if one.favorite {
+            ("pin-off", "clip.unfavorite")
+        } else {
+            ("pin", "clip.favorite")
+        };
+        let keeps = Act::Clip(Clip::Keep(one.id, !one.favorite));
+        let more = Act::Menu(Menu::Clip(which));
+        for (nth, (glyph, says, act)) in [(glyph, says, keeps), ("more", "library.more", more)]
+            .into_iter()
+            .enumerate()
+        {
+            let at = [x + wide - 66.0 + nth as f32 * 30.0, foot - 2.0, 28.0, 26.0];
+            cells.push(Cell::new(at, Look::Icon(glyph), words.get(says)).does(act));
+        }
+        y + tall + 6.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::words::words;
+    use super::*;
+    use serde_json::json;
+
+    fn clips(query: &str) -> Clips {
+        let all = json!([
+            { "id": 1, "text": "Hello  \n\n  world", "ts": 1_000 },
+            { "id": 2, "text": "https://example.com", "ts": 1_000, "favorite": true },
+            { "id": 3, "text": "", "ts": 1_000, "private": true, "image": { "id": "p", "width": 1920, "height": 1080, "bytes": 9 } }
+        ]);
+        Clips {
+            all: serde_json::from_value(all).unwrap(),
+            query: query.into(),
+            ..Default::default()
+        }
+    }
+    fn copies(clips: &Clips) -> Vec<(u64, [f32; 4])> {
+        let mut cells = Vec::new();
+        let place = [14.0, 0.0, 292.0];
+        let end = clips.cells(&mut cells, place, (words("en"), 61_000));
+        for cell in &cells {
+            let [x, y, w, h] = cell.at;
+            assert!(x >= 14.0 && x + w <= 306.1 && y + h <= end, "{cell:?}");
+        }
+        let copy = |cell: &Cell| match cell.act {
+            Some(Act::Clip(Clip::Copy(id))) => Some((id, cell.at)),
+            _ => None,
+        };
+        cells.iter().filter_map(copy).collect()
+    }
+
+    #[test]
+    fn what_is_kept_goes_first_and_nothing_overlaps() {
+        let all = copies(&clips(""));
+        let ids: Vec<_> = all.iter().map(|one| one.0).collect();
+        assert_eq!(ids, [2, 1, 3]);
+        for pair in all.windows(2) {
+            assert!(pair[0].1[1] + pair[0].1[3] <= pair[1].1[1]);
+        }
+    }
+
+    #[test]
+    fn a_search_finds_words_and_pictures() {
+        let ids =
+            |query: &str| -> Vec<u64> { copies(&clips(query)).iter().map(|one| one.0).collect() };
+        assert_eq!(ids("WORLD"), [1]);
+        assert_eq!(ids("image"), [3]);
+        assert_eq!(ids("1920"), [3]);
+        assert_eq!(ids("nothing"), [0; 0]);
+        assert_eq!(clips("").first(words("en")), Some(2));
+    }
+
+    #[test]
+    fn long_texts_are_cut_short() {
+        assert_eq!(shown("a\n\n  b "), "a\nb");
+        assert_eq!(lines_of("short"), 1);
+        assert_eq!(lines_of(&"x".repeat(900)), 3);
+        assert_eq!(shown(&"x".repeat(900)).len(), MOST);
+        assert_eq!(words("en").ago(61_000, 1_000), "1 min. ago");
+        assert_eq!(words("en").ago(1_000, 1_000), "now");
+    }
+}

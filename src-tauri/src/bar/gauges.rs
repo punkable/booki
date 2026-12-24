@@ -1,6 +1,7 @@
 //! The panel of a widget on the screen: opened beside its card, kept up to
 //! date while it is open, and used.
 use super::cards::widget_of;
+use super::clips::Clip;
 use super::desk::{Anchor, Known};
 use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
 use super::hands::Held;
@@ -10,6 +11,7 @@ use super::screen::{cover_of, tell, Stage, Tell};
 use super::sheet::{Act, Look, Sheet};
 use super::tiles::{name_of, player};
 use super::words::{days_of, words};
+use crate::clipboard::ClipEntry;
 use crate::config::PinnedApp;
 use crate::native_text;
 use serde_json::json;
@@ -46,6 +48,7 @@ impl Stage {
         self.desk.gauge_anchor = anchor;
         self.follow_readings();
         self.listen_to_apps();
+        self.read_clips();
         self.show_gauge(keys);
         true
     }
@@ -129,6 +132,64 @@ impl Stage {
         self.see_guest();
     }
 
+    /// What was copied, when that is what is open.
+    pub(super) fn read_clips(&mut self) {
+        let pin = self.desk.gauge.as_ref();
+        let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
+        if !pin.is_some_and(|pin| widget_of(&pin) == "clipboard") {
+            return;
+        }
+        std::thread::spawn(|| {
+            let clips = block_on(crate::clipboard::clipboard_history(Some(200)));
+            tell(Tell::Known(Known::Clips(clips)));
+        });
+    }
+
+    pub(super) fn known_clips(&mut self, clips: Vec<ClipEntry>) {
+        let compact = self.cfg.clipboard_compact;
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.clips.compact = compact;
+            gauge.clips.all = Some(clips);
+            self.show_gauge(false);
+        }
+    }
+
+    pub(super) fn use_clip(&mut self, clip: Clip) {
+        use crate::clipboard as clips;
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let clearing = std::mem::take(&mut gauge.clips.clearing);
+        match clip {
+            Clip::Copy(id) => {
+                let Some(entry) = gauge.clips.get(id) else {
+                    return;
+                };
+                match entry.image.as_ref().map(|image| image.id.clone()) {
+                    Some(image) => drop(spawn(clips::clipboard_copy_image(image))),
+                    None => drop(spawn(clips::clipboard_copy(entry.text.clone()))),
+                }
+                gauge.clips.copied = Some(id);
+                self.desk.clip_at = Some(Instant::now());
+            }
+            Clip::Keep(id, on) => drop(spawn(clips::clipboard_favorite(id, on))),
+            Clip::Private(id, on) => drop(spawn(clips::clipboard_private(id, on))),
+            Clip::Forget(id) => drop(spawn(clips::clipboard_delete(id))),
+            Clip::Edit(id) => {
+                let pin = gauge.id.clone();
+                self.close_gauge();
+                return self.ask("clip", json!({ "id": pin, "clip": id }));
+            }
+            Clip::Clear if clearing => drop(spawn(clips::clipboard_clear())),
+            Clip::Clear => {
+                gauge.clips.clearing = true;
+                self.desk.clip_at = Some(Instant::now());
+            }
+        }
+        self.show_gauge(false);
+        self.wake();
+    }
+
     fn listen_to_apps(&mut self) {
         let volume = |id: &str| {
             let pin = self.gauge_pin(id);
@@ -172,13 +233,31 @@ impl Stage {
             let shown = self.desk.gauge_shown;
             shown + Duration::from_secs(1)
         });
-        listens.into_iter().chain(song).min()
+        let clip = self.desk.clip_at.map(|at| at + self.clip_lasts());
+        listens.into_iter().chain(song).chain(clip).min()
+    }
+
+    /// How long a copy is told, and how long the second press is waited for.
+    fn clip_lasts(&self) -> Duration {
+        let gauge = self.desk.gauge.as_ref();
+        let clearing = gauge.is_some_and(|gauge| gauge.clips.clearing);
+        Duration::from_millis(if clearing { 3000 } else { 700 })
     }
 
     pub(super) fn due_gauge(&mut self, now: Instant) {
         if self.desk.gauge.is_none() {
             self.desk.listened = None;
+            self.desk.clip_at = None;
             return;
+        }
+        let lasts = self.clip_lasts();
+        if self.desk.clip_at.is_some_and(|at| now >= at + lasts) {
+            self.desk.clip_at = None;
+            if let Some(gauge) = &mut self.desk.gauge {
+                gauge.clips.copied = None;
+                gauge.clips.clearing = false;
+            }
+            self.show_gauge(false);
         }
         if self.desk.listened.is_some_and(|at| now >= at + LISTEN) {
             self.listen_to_apps();
@@ -216,7 +295,33 @@ impl Stage {
                     let part = part.map(|part| (part + by).clamp(0.0, 1.0));
                     self.use_gauge(part, act, Held::default());
                 }
-                Used::Close | Used::Away => self.close_gauge(),
+                Used::Wrote(text) => {
+                    if let Some(gauge) = &mut self.desk.gauge {
+                        gauge.clips.query = text;
+                    }
+                    self.show_gauge(false);
+                }
+                Used::Entered(_) => {
+                    let words = words(native_text::current());
+                    let gauge = self.desk.gauge.as_ref();
+                    if let Some(id) = gauge.and_then(|gauge| gauge.clips.first(words)) {
+                        self.use_clip(Clip::Copy(id));
+                    }
+                }
+                Used::Menu(Some(menu)) => {
+                    let panel = self.desk.gauge_panel.as_ref();
+                    let keys = panel.is_some_and(Panel::by_keyboard);
+                    let anchor = match panel.and_then(Panel::focus_place) {
+                        Some(place) if keys => Anchor::Point(place),
+                        _ => self.at_pointer(),
+                    };
+                    self.open_menu(menu, anchor, keys);
+                }
+                Used::Close => self.close_gauge(),
+                // Its own menu is not somewhere else.
+                Used::Away if !self.desk.menu.as_ref().is_some_and(|menu| menu.shown) => {
+                    self.close_gauge();
+                }
                 _ => {}
             }
         }
@@ -271,6 +376,8 @@ impl Stage {
                 }
             }
             Act::Song(what) => self.press_button("", what),
+            Act::Clip(clip) => return self.use_clip(clip),
+            Act::Menu(menu) => return self.run(Act::Menu(menu), held),
             Act::OwnCard(beside, name, kind) => {
                 self.change(|all| {
                     let label = "";

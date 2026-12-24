@@ -51,6 +51,8 @@ function dates(lang) {
     weekdays: names("short"), longWeekdays: names("long"),
     months: months("short", { weekday: "short", day: "numeric" }), longMonths: months("long", { day: "numeric" }),
     monthNames: Array.from({ length: 12 }, (_, n) => new Date(2026, n, 9).toLocaleDateString(locale, { month: "long" })),
+    now: new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" }).format(0, "second"),
+    ago: ["minute", "hour", "day"].map((unit) => [1, 5].map((many) => new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" }).format(-many, unit).replace("5", "{n}"))),
     date: pattern({ weekday: "short", day: "numeric", month: "short" }),
     dayMonth: pattern({ day: "numeric", month: "long" }), monthWeekday: pattern({ month: "short", weekday: "short" }),
     dayShort: pattern({ day: "numeric", month: "short" }),
