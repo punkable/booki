@@ -349,7 +349,7 @@ pub struct Config {
     #[serde(default = "default_overflow")]
     pub overflow_mode: String,
     /// Who draws the bar: "page", or "rust" in a window of its own (bar/).
-    #[serde(default)]
+    #[serde(default = "default_dock_engine")]
     pub dock_engine: String,
     #[serde(default)]
     pub reduce_transparency: bool,
@@ -527,6 +527,9 @@ fn default_notch_visibility() -> String {
     "auto".into()
 }
 
+fn default_dock_engine() -> String {
+    "rust".into()
+}
 fn default_overflow() -> String {
     "scroll".into()
 }
@@ -573,7 +576,7 @@ impl Default for Config {
             monitor: default_monitor(),
             monitor_name: String::new(),
             overflow_mode: default_overflow(),
-            dock_engine: String::new(),
+            dock_engine: default_dock_engine(),
             reduce_transparency: false,
             material_strength: default_material(),
             surface_tint: default_surface_tint(),

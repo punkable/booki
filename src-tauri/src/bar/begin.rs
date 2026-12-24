@@ -35,6 +35,7 @@ pub(super) fn readings(app: &AppHandle) {
     say(Topic::Trash, block_on(crate::files::trash_count()));
     say(Topic::Dnd, block_on(crate::dnd_state()));
     say(Topic::Agent, crate::agent_activity());
+    say(Topic::Lighting, crate::plugin_tools::rgb_last());
     say(Topic::Capture, crate::capture_use::capture_use());
     if let Ok(files) = block_on(crate::file_tray::tray_files()) {
         say(Topic::Tray, files);

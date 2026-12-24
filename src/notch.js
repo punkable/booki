@@ -41,7 +41,7 @@ async function applyLook() {
   const mine = ++generation;
   try {
     const cfg = await configApi.get();
-    nativeNotch = cfg.dockEngine === "rust";
+    nativeNotch = cfg.dockEngine !== "page";
     await ensureLang(cfg.language || "system");
     if (mine !== generation) return;
     pill.title = t("notch.show");

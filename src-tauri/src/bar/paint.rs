@@ -360,6 +360,30 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// The hollow curve between an edge and what stands on it: its corner is at
+    /// `[x, y]` and it goes out to `side` (-1 left, 1 right).
+    pub(super) fn fillet(&self, [x, y]: [f32; 2], r: f32, side: f32, fill: Tint) -> Result<()> {
+        let steps = 10;
+        let mut points = vec![Vector2::new(x, y), Vector2::new(x, y - r)];
+        for step in 1..=steps {
+            let turn = step as f32 / steps as f32 * std::f32::consts::FRAC_PI_2;
+            points.push(Vector2::new(
+                x + side * r * (1.0 - turn.cos()),
+                y - r * (1.0 - turn.sin()),
+            ));
+        }
+        unsafe {
+            let path = self.on.GetFactory()?.CreatePathGeometry()?;
+            let sink = path.Open()?;
+            sink.BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLines(&points[1..]);
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink.Close()?;
+            self.on.FillGeometry(&path, &self.brush(fill)?, None);
+        }
+        Ok(())
+    }
+
     pub(super) fn dashes(&self, at: Box4, radius: f32, width: f32, tint: Tint) -> Result<()> {
         unsafe {
             let how = D2D1_STROKE_STYLE_PROPERTIES {

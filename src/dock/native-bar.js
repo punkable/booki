@@ -19,8 +19,6 @@ let works = () => false;
 export function staysWhile(ask) { works = ask; }
 let told = "";
 let waiting = 0;
-/** Cards whose work is still this page's, by widget. */
-const cards = {};
 
 /** Whether Rust draws the bar. */
 export const nativeBar = () => body.classList.contains("native-bar");
@@ -41,7 +39,6 @@ function tell() {
     works: works(),
     dropOn: tiles.find((tile) => tile.classList.contains("drop-target"))?.dataset.id ?? null,
     dropGap: before >= 0 ? before : tiles.at(-1)?.classList.contains("drop-gap-after") ? tiles.length : null,
-    told: cards,
   };
   const next = JSON.stringify(state);
   if (next === told) return;
@@ -50,9 +47,6 @@ function tell() {
 }
 // Not a frame: a page nobody sees has none.
 export const soon = () => { waiting ||= setTimeout(tell, 8); };
-
-/** What the card of a widget says, while its work is done here. */
-export function tellCard(widget, card) { cards[widget] = card; soon(); }
 
 let watching = false;
 /** Ask who draws the bar, now and when the setting changes. */

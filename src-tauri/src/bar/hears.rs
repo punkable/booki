@@ -36,9 +36,11 @@ pub(crate) enum Topic {
     Near,
     Tray,
     Download,
+    /// The profile of the lights that was put on last.
+    Lighting,
 }
 
-const EVENTS: [(&str, Topic); 26] = [
+const EVENTS: [(&str, Topic); 27] = [
     ("booki://media-changed", Topic::Media),
     ("booki://volume-changed", Topic::Volume),
     ("booki://battery-changed", Topic::Battery),
@@ -64,6 +66,7 @@ const EVENTS: [(&str, Topic); 26] = [
     ("booki://notch-near", Topic::Near),
     ("booki://tray-changed", Topic::Tray),
     ("plugin-download", Topic::Download),
+    (crate::plugin_tools::LIGHTING, Topic::Lighting),
     ("booki://capture-session", Topic::Still),
 ];
 

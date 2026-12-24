@@ -112,8 +112,9 @@ function computeHomeFrame() {
 }
 
 let lastFrameEdge = null;
+/** Resolves once Windows has been told, for who needs to measure after it. */
 export function applyFrame() {
-  if (!S.cfg) return; // still booting: nothing to frame yet
+  if (!S.cfg) return undefined; // still booting: nothing to frame yet
   const full = computeFrame();
   const home = computeHomeFrame();
   // Skip the native resize when the change is small: the transparent SHADOW_PAD
@@ -128,12 +129,12 @@ export function applyFrame() {
     S.lastFull && lastFrameEdge === key &&
     Math.abs(full.w - S.lastFull.w) <= slack && Math.abs(full.h - S.lastFull.h) <= slack
   ) {
-    return;
+    return undefined;
   }
   S.lastFull = full;
   lastFrameEdge = key;
   // Stage stays large for flyouts; home rect is bar-sized for smart-hide.
-  dockApi.setDockFrame(S.cfg.edge, full.w, full.h, false, home.w, home.h);
+  return dockApi.setDockFrame(S.cfg.edge, full.w, full.h, false, home.w, home.h);
 }
 
 // Reposition when the screen metrics change — resolution, DPI/scale, taskbar
@@ -161,3 +162,12 @@ export function checkScreenChange() {
   applyFrame();
 }
 lastScreenSig = screenSig();
+
+/** A window that was just made still has another size: what opens beside the
+ *  bar is placed by it. */
+export async function frameSettled() {
+  S.lastFull = null;
+  await Promise.resolve(applyFrame()).catch(() => {});
+  const right = () => !S.lastFull || Math.abs(window.innerWidth * (window.devicePixelRatio || 1) - S.lastFull.w) < 4;
+  for (let looks = 0; looks < 30 && !right(); looks++) await new Promise((resolve) => setTimeout(resolve, 16));
+}

@@ -10,7 +10,7 @@ import { dockEl } from "./dom.js";
 import { enterEdgeMove } from "./edge-move.js";
 import { enterEdit } from "./edit-reorder.js";
 import { closeStack } from "./flyout.js";
-import { reframe } from "./frame.js";
+import { fitDock, frameSettled, reframe } from "./frame.js";
 import { findPinnedById, isVertical, menuPinTitle } from "./helpers.js";
 import { launch, launchModifiers } from "./launch.js";
 import { openLauncher } from "./launcher-flyout.js";
@@ -22,7 +22,7 @@ import { closeTrashPop } from "./popovers.js";
 import { render } from "./render.js";
 import { S } from "./state.js";
 import { collectorQueue, onDownloadChange } from "./collector.js";
-import { isFirstPage, soon, staysWhile } from "./native-bar.js";
+import { isFirstPage, nativeBar, soon, staysWhile } from "./native-bar.js";
 import { openSuggestionMenu } from "./suggestion.js";
 import { showErrorToast } from "./undo-toast.js";
 import { checkUpdates, updateWaits } from "./updates.js";
@@ -110,5 +110,6 @@ export async function takeBarActs() {
   staysWhile(() => !!collectorQueue.active || updateWaits() || Date.now() < leaves);
   if (isFirstPage()) setTimeout(soon, 121000);
   onDownloadChange(soon);
+  if (nativeBar()) { fitDock(); await frameSettled(); }
   await dockApi.pageReady().catch(() => {});
 }

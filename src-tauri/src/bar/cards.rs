@@ -102,14 +102,60 @@ pub(crate) struct Weather {
     temperature_min: Option<f32>,
 }
 
-/// What the page says of a card whose work is still its own.
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default)]
+/// What a card says when it is not a reading.
+#[derive(Clone, Default, PartialEq, Debug)]
 pub(crate) struct Told {
     label: String,
     value: String,
     percent: Option<f32>,
     hint: String,
+}
+
+impl Told {
+    pub(crate) fn says(value: &str) -> Self {
+        Self {
+            value: value.into(),
+            ..Default::default()
+        }
+    }
+
+    /// How a download of the Collector goes.
+    pub(crate) fn download(event: &Value, words: &Words) -> Self {
+        let text = |key: &str| event[key].as_str().unwrap_or("").to_string();
+        let title = match text("title") {
+            title if title.is_empty() => words.get("w.collector").to_string(),
+            title => title,
+        };
+        match event["state"].as_str() {
+            Some("start" | "progress") => {
+                let percent = event["percent"].as_f64().filter(|percent| *percent >= 0.0);
+                let percent = percent.map(|percent| percent.round().min(99.0) as f32);
+                let how = percent.map_or("…".into(), |percent| format!("{percent}%"));
+                Self {
+                    label: String::new(),
+                    value: "…".into(),
+                    percent,
+                    hint: format!("{title} · {how}"),
+                }
+            }
+            Some("done") => {
+                let path = text("path");
+                let name = path.rsplit(['/', '\\']).next().unwrap_or("");
+                Self {
+                    label: words.get("dl.done").into(),
+                    value: String::new(),
+                    percent: Some(100.0),
+                    hint: format!("{} · {name}", words.get("dl.done")),
+                }
+            }
+            Some("error") => Self {
+                value: "!".into(),
+                hint: words.get("dl.failed").into(),
+                ..Default::default()
+            },
+            _ => Self::default(),
+        }
+    }
 }
 
 /// The last thing known of everything. Outer `None`: nothing was said yet.
@@ -1399,6 +1445,22 @@ mod tests {
             )
             .gone
         );
+    }
+
+    #[test]
+    fn a_download_says_how_it_goes_on_its_card() {
+        let words = words("en");
+        let told = |event| Told::download(&event, words);
+        let going = told(json!({ "state": "progress", "percent": 41.6, "title": "Song" }));
+        assert_eq!(
+            (going.percent, going.hint.as_str()),
+            (Some(42.0), "Song · 42%")
+        );
+        let unknown = told(json!({ "state": "progress", "percent": -1 }));
+        assert_eq!((unknown.percent, unknown.value.as_str()), (None, "…"));
+        let done = told(json!({ "state": "done", "path": "C:\\\\Music\\\\a.mp3" }));
+        assert!(done.hint.ends_with("a.mp3"), "{}", done.hint);
+        assert_eq!(told(json!({ "state": "cancelled" })), Told::default());
     }
 
     #[test]

@@ -534,6 +534,8 @@ export default {
   "gen.ctxMenu": "“Add to Booki” in the Explorer right-click menu",
   "gen.ctxMenuHint": "Right-click any file or folder in Windows to pin it to the dock or send it to a group.",
   "gen.langHint": "Booki’s language (or follow the system).",
+  "gen.rustDock": "Dock drawn by Rust",
+  "gen.rustDockHint": "It uses far less memory. If it does not look right on this PC, turn it off and Booki goes back to the earlier dock.",
   "gen.title": "General",
   "group.auto": "Automatic",
   "group.color": "Colour",

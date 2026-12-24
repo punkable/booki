@@ -46,6 +46,7 @@ const DEMO_CONFIG = {
   autoHide: false,
   autoHideMode: "smart",
   hideInFullscreen: true,
+  dockEngine: "rust",
   autoHideDelay: 650,
   notchPosition: "center",
   surfaceStyle: "glass",

@@ -534,6 +534,8 @@ export default {
   "gen.ctxMenu": "« Ajouter à Booki » dans le menu de l’Explorateur",
   "gen.ctxMenuHint": "Clic droit sur un fichier ou un dossier pour l’épingler au dock ou l’envoyer dans un groupe.",
   "gen.langHint": "La langue de Booki (ou celle du système).",
+  "gen.rustDock": "Dock dessiné par Rust",
+  "gen.rustDockHint": "Il utilise beaucoup moins de mémoire. S’il s’affiche mal sur ce PC, désactivez-le et Booki reprend l’ancien dock.",
   "gen.title": "Général",
   "group.auto": "Automatique",
   "group.color": "Couleur",

@@ -77,7 +77,10 @@ export async function reloadConfig({ afterSaves = true } = {}) {
     document.body.classList.add("edge-swap");
   }
   applyAll();
-  if (prev && prev.dockEngine !== S.cfg.dockEngine) await followBarEngine();
+  // Another one was chosen, or Rust's could not go on.
+  const native = nativeBar();
+  if (prev) await followBarEngine();
+  if (prev && native !== nativeBar()) { S.lastFull = null; S.hiddenState = false; }
   // Only rebuild the bar when the pinned items actually changed — sliders and
   // toggles in Settings shouldn't make the whole dock flash.
   const languageChanged = !!prev && prev.language !== S.cfg.language;
@@ -102,7 +105,8 @@ export async function reloadConfig({ afterSaves = true } = {}) {
     prev.edge !== S.cfg.edge ||
     (prev.autoHideMode || "") !== (S.cfg.autoHideMode || "") ||
     prev.notchMode !== S.cfg.notchMode ||
-    prev.notchPosition !== S.cfg.notchPosition;
+    prev.notchPosition !== S.cfg.notchPosition ||
+    native !== nativeBar();
   if (hideChanged) setupAutoHide();
   if (edgeSwapped) {
     // Briefly SHOW the dock in its new spot so the user actually sees it move —

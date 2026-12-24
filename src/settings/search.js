@@ -21,7 +21,7 @@ export const SEARCH_INDEX = [
   ["notices.own", "notices"], ["activity.title", "notices"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["guide.title", "learning"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "profiles"], ["sc.positions", "system"], ["faq.link.data", "system"],
-  ["ab.updates", "system"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
+  ["ab.updates", "system"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"], ["gen.rustDock", "system"],
   ["overhaul.diagnostics", "system"], ["faq.title", "about"], ["ab.title", "about"], ["act.reset", "system"],
 ];
 

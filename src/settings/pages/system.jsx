@@ -115,6 +115,7 @@ export function SystemPage({ cfg, set, store }) {
       </Row>
       <Autostart cfg={cfg} set={set} />
       <Toggle label={t("gen.ctxMenu")} hint={t("gen.ctxMenuHint")} checked={cfg.contextMenu !== false} onChange={(v) => set({ contextMenu: v })} />
+      <Toggle label={t("gen.rustDock")} hint={t("gen.rustDockHint")} checked={cfg.dockEngine !== "page"} onChange={(v) => set({ dockEngine: v ? "rust" : "page" })} />
     </SettingsSection>
 
     <Shortcuts cfg={cfg} set={set} />

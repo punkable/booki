@@ -574,6 +574,7 @@ impl Notch {
         };
         let (shape, edge) = (self.sight.shape, self.edge.as_str());
         let capturing = self.sight.capturing();
+        let (quiet, wide) = (self.sight.quiet, self.sight.wide);
         let beat = crate::clock::now_ms() as f32 / 1000.0;
         paint.draw(surface, self.scale, |pen| {
             // A tab goes on past its edge, so only its other corners are round.
@@ -593,6 +594,22 @@ impl Notch {
             }
             pen.plate(plate, Corner::Round(radius), fill)?;
             pen.line(plate, Corner::Round(radius), 1.0, skin.line)?;
+            if shape == Shape::Tab && edge == "bottom" && skin.blur {
+                // Two small curves make it part of the taskbar.
+                pen.fillet([x + 1.0, y + h], 9.0, -1.0, fill)?;
+                pen.fillet([x + w - 1.0, y + h], 9.0, 1.0, fill)?;
+            }
+            if quiet && glance.is_none() {
+                match shape {
+                    Shape::Tab if wide => {
+                        let at = [x + w - 16.0, y + h / 2.0 - 4.5, 9.0, 9.0];
+                        pen.glyph("moon", at, ink(0.55))?;
+                    }
+                    // It does not fit on the round one: a line says it.
+                    Shape::Dot => pen.line(whole, Corner::Round(radius), 1.0, ink(0.32))?,
+                    _ => {}
+                }
+            }
             let Some(glance) = glance else {
                 if shape == Shape::Dot {
                     pen.plate(centered(whole, 6.0), Corner::Round(3.0), ink(0.7))?;
@@ -603,13 +620,12 @@ impl Notch {
                     } else {
                         [232, 163, 23]
                     };
-                    let at = [
-                        x + w - 12.0_f32.min(w / 2.0 + 2.5),
-                        y + h / 2.0 - 2.5,
-                        5.0,
-                        5.0,
-                    ];
-                    pen.plate(at, Corner::Round(2.5), (dot, 1.0))?;
+                    let [left, top] = match shape {
+                        Shape::Dot => [x + w - 6.0, y + 3.0],
+                        _ if wide => [x + 9.0, y + h / 2.0 - 2.5],
+                        _ => [x + w / 2.0 - 2.5, y + 9.0],
+                    };
+                    pen.plate([left, top, 5.0, 5.0], Corner::Round(2.5), (dot, 1.0))?;
                 }
                 return Ok(());
             };

@@ -110,6 +110,8 @@ pub(crate) struct Sight {
     download: Option<(String, Option<f32>)>,
     failed: Option<Instant>,
     pub tray: usize,
+    /// Windows is holding notifications.
+    pub quiet: bool,
     pub agents: bool,
     near: bool,
     left: Option<Instant>,

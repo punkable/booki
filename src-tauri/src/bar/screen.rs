@@ -3,7 +3,7 @@
 //! the keyboard, and what opens around the bar: it sits on top with a bar
 //! nobody sees, in the same places.
 use super::acts::{self, Press};
-use super::cards::{Media, Readings, Weather};
+use super::cards::{Media, Readings, Told, Weather};
 use super::comings::Comings;
 use super::draw::{self, Look, ROOM};
 use super::hands::Hands;
@@ -24,7 +24,7 @@ use serde_json::Value;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -84,6 +84,8 @@ pub(crate) enum Tell {
 static TELLS: Mutex<VecDeque<Tell>> = Mutex::new(VecDeque::new());
 /// The bar's window; 0 while there is none.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
+/// It failed once: it is not tried again until Booki starts again.
+static BROKEN: AtomicBool = AtomicBool::new(false);
 static HINT: AtomicIsize = AtomicIsize::new(0);
 static PILL: AtomicIsize = AtomicIsize::new(0);
 
@@ -110,15 +112,26 @@ pub(crate) fn start(app: &AppHandle) -> bool {
     if here() {
         return true;
     }
+    if BROKEN.load(Ordering::Acquire) {
+        return false;
+    }
     let (ready, told) = channel();
     let handle = app.clone();
     std::thread::Builder::new()
         .name("booki-bar".into())
         .spawn(move || {
             let answer = ready.clone();
+            let app = handle.clone();
             if let Err(error) = live(handle, ready) {
-                log::warn!("The bar could not be drawn: {error}");
+                log::error!("The bar could not be drawn: {error}");
+                BROKEN.store(true, Ordering::Release);
+                let was = WINDOW.swap(0, Ordering::AcqRel);
                 let _ = answer.send(false);
+                if was != 0 {
+                    // It was there: the page draws it from now on.
+                    super::set_notch(0);
+                    crate::page::tell(&app, "dock", "booki://config-changed", Value::Null);
+                }
             }
             WINDOW.store(0, Ordering::Release);
         })
@@ -145,6 +158,14 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     hears::listen(&app);
     stage.refresh();
     stage.follow_settings();
+    // A page that drew them until now steps back.
+    for label in ["dock", "notch"] {
+        if crate::page::ready(label) {
+            if let Some(page) = app.get_webview_window(label) {
+                let _ = page.hide();
+            }
+        }
+    }
     let _ = ready.send(true);
     std::thread::spawn(move || super::begin::readings(&app));
     let mut message = MSG::default();
@@ -464,10 +485,6 @@ impl Stage {
                     let used = self.guest || self.page.works;
                     crate::page::used("dock", used);
                     self.wake();
-                    if was.told != self.page.told {
-                        self.around.readings.told = self.page.told.clone();
-                        again = true;
-                    }
                 }
                 Tell::Call(call) => self.called(call),
                 Tell::PageCame(dock) => {
@@ -481,6 +498,12 @@ impl Stage {
                             self.guest_until = Some(Instant::now() + acts::ANSWERS);
                         }
                         self.see_guest();
+                        if !self.guest {
+                            // It was made on the screen, as WebView2 needs.
+                            if let Some(page) = self.app.get_webview_window("dock") {
+                                let _ = page.hide();
+                            }
+                        }
                     }
                 }
                 Tell::Raise => {
@@ -500,6 +523,13 @@ impl Stage {
                 }
                 Tell::Quit => return false,
             }
+        }
+        if settings && config::snapshot().dock_engine == "page" {
+            // From now on the pages draw both, and they may not be there.
+            let nothing = Value::Null;
+            crate::page::tell(&self.app, "dock", "booki://config-changed", nothing);
+            crate::page::prepare(&self.app, "notch");
+            return false;
         }
         if settings {
             let was = (self.cfg.edge.clone(), self.cfg.notch_position.clone());
@@ -547,7 +577,16 @@ impl Stage {
             Topic::Screen => self.notch.sight.screen = read(value).unwrap_or_default(),
             Topic::Near => self.notch.sight.near(value == true, at),
             Topic::Tray => self.notch.sight.tray = value.as_array().map_or(0, Vec::len),
-            Topic::Download => self.notch.sight.download(&value, at),
+            Topic::Download => {
+                self.notch.sight.download(&value, at);
+                let words = words(native_text::current());
+                seen.told
+                    .insert("collector".into(), Told::download(&value, words));
+            }
+            Topic::Lighting => {
+                let told = Told::says(value.as_str().unwrap_or(""));
+                seen.told.insert("lighting".into(), told);
+            }
             Topic::Volume => {
                 seen.volume = pair(&value);
                 self.notch.sight.volume(seen.volume, at);
@@ -558,7 +597,10 @@ impl Stage {
                 self.notch.sight.battery(now, at);
                 self.look_at_battery();
             }
-            Topic::Dnd => seen.quiet = value == true,
+            Topic::Dnd => {
+                seen.quiet = value == true;
+                self.notch.sight.quiet = seen.quiet;
+            }
             Topic::Trash => self.around.trash = value.as_u64().unwrap_or(0) as u32,
             Topic::Stats => seen.load = read(value),
             Topic::Devices => seen.devices = read(value),

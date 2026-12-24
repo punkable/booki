@@ -16,6 +16,7 @@ use std::sync::{
     Arc, Mutex,
 };
 use std::time::{Duration, Instant};
+use tauri::Emitter;
 
 fn executable(id: &str) -> Result<PathBuf, String> {
     plugins::executable(plugins::find(id).ok_or("unknown plugin")?)
@@ -93,8 +94,9 @@ fn rgb_dirs() -> Vec<PathBuf> {
 
 /// Apply a saved OpenRGB profile by name, or turn every light off.
 #[tauri::command]
-pub async fn rgb_apply(profile: Option<String>) -> Result<(), String> {
+pub async fn rgb_apply(app: tauri::AppHandle, profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
+        let name = profile.clone().unwrap_or_default();
         let openrgb = executable("openrgb")?;
         match profile {
             Some(name) => {
@@ -112,9 +114,35 @@ pub async fn rgb_apply(profile: Option<String>) -> Result<(), String> {
                 60,
             )
             .map(|_| ()),
+        }?;
+        // Its card says which one is on. None is dark.
+        if let Err(error) = crate::snapshot::write(&rgb_file(), &name) {
+            log::warn!("The lighting profile was not remembered: {error}");
         }
+        let _ = app.emit(LIGHTING, rgb_last());
+        Ok(())
     })
     .await?
+}
+
+/// Another profile of the lights was put on.
+pub(crate) const LIGHTING: &str = "booki://lighting-changed";
+
+fn rgb_file() -> std::path::PathBuf {
+    crate::config::config_dir().join("rgb-profile.txt")
+}
+
+/// The profile put on last from Booki, as its card says it.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn rgb_last() -> String {
+    match std::fs::read_to_string(rgb_file()) {
+        Ok(name) if name.is_empty() => {
+            let words = crate::native_text::current();
+            crate::bar::word(words, "rgb.off").into()
+        }
+        Ok(name) => name,
+        Err(_) => String::new(),
+    }
 }
 
 #[cfg(test)]

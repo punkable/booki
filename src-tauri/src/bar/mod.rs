@@ -39,7 +39,6 @@ mod words;
 
 use crate::config::PinnedApp;
 use serde::Deserialize;
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::AppHandle;
 
@@ -59,8 +58,6 @@ pub(crate) struct FromPage {
     /// The tile that files would go into, or the gap they would go in.
     pub drop_on: Option<String>,
     pub drop_gap: Option<usize>,
-    /// Cards whose work is the page's.
-    pub told: HashMap<String, cards::Told>,
 }
 
 /// What the rest of Booki asks of the bar.
@@ -113,6 +110,11 @@ pub(crate) fn files_over_notch(window: isize) {
     hands::files_over(window);
 }
 
+/// One of the texts the bar says.
+pub(crate) fn word(language: &str, key: &str) -> &'static str {
+    words::words(language).get(key)
+}
+
 /// Whether the bar is out.
 static OUT: AtomicBool = AtomicBool::new(false);
 
@@ -147,7 +149,7 @@ pub(crate) fn call(call: Call) -> bool {
 pub(crate) fn follow_settings(app: &AppHandle) -> bool {
     #[cfg(windows)]
     {
-        if crate::config::snapshot().dock_engine == "rust" {
+        if crate::config::snapshot().dock_engine != "page" {
             return screen::start(app);
         }
         tell(Tell::Quit);

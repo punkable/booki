@@ -62,7 +62,7 @@ $pins = @(
 function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data
   Get-ChildItem $data -File | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   Move-Hand 300 60
@@ -125,11 +125,24 @@ Use-Booki 'opens' @{} {
 }
 Use-Booki 'tucks' @{ autoHideMode = 'edge' } {
   Save-Picture 'tucks-tucked'; $half = [int]($area.Width / 2)
-  Move-Hand $half ($area.Bottom - 14); Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'tucks-called'
+  Move-Hand $half ($area.Bottom - 5); Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'tucks-called'
   Move-Hand $half $row; Start-Sleep -Milliseconds 1500; Save-Picture 'tucks-stays'; Move-Hand 300 60; Start-Sleep -Milliseconds 1800; Save-Picture 'tucks-again'
 }
 $many = 1..26 | ForEach-Object { & $app "many$_" "Item $_" 'explorer.exe' }
 Use-Booki 'full' @{ pinned = $many; overflowMode = 'scroll' } { Move-Hand 500 $row; [Booki.Hand]::mouse_event(0x800, 0, 0, -360, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Picture 'full-scrolled' }
+# The keyboard: a second start calls the dock, and the arrows go along it.
+Use-Booki 'keys' @{ autoHideMode = 'edge' } {
+  $again = Start-Process -FilePath $Program -PassThru -NoNewWindow; Start-Sleep -Milliseconds 1500
+  foreach ($key in '{RIGHT}', '{RIGHT}', '{RIGHT}') { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 200 }
+  Save-Picture 'keys-fourth'; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 1500; Save-Picture 'keys-opened' 420
+  if (-not $again.HasExited) { Stop-Process -Id $again.Id -Force }
+}
+# The bar taken by its end goes to another edge.
+Use-Booki 'edge' @{} {
+  $end = $first - 32; Move-Hand $end $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly $end $row 200 300; Start-Sleep -Milliseconds 700; Move-Slowly 200 300 30 330
+  Start-Sleep -Milliseconds 400; Save-Picture 'edge-moving' $screen.Bounds.Height; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 3
+  Say "after taking it to the left: $((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).edge)"; Save-Picture 'edge-moved' $screen.Bounds.Height
+}
 # The notch at rest, in each of its shapes, with a timer going, and its page's to compare.
 $soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1500000
 $timer = @(@{ id = 'focus'; kind = 'widget'; widget = 'focus'; style = @{ endsAt = $soon; minutes = 25 } })
