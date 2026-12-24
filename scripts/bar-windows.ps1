@@ -145,7 +145,7 @@ if ($Only -eq 'panels') {
   # This machine has no sound, no battery and nothing playing: a test build is told some.
   $env:BOOKI_SAMPLE = @{
     media = @{ title = 'A song with a rather long name that needs two lines'; artist = 'Some Band'; playing = $true; position_ms = 83000; duration_ms = 214000; can_seek = $true }
-    volume = @{ level = 62; muted = $false }; battery = @{ level = 18; charging = $false }
+    volume = @(62, $false); battery = @(18, $false)
     devices = @(@{ name = 'Wireless Headphones'; level = 72; kind = 'headset'; source = 'bluetooth'; parts = @(70, 60, 40) }, @{ name = 'Mouse'; level = 34; kind = 'mouse'; source = 'hidpp' }, @{ name = 'Keyboard'; level = 12; kind = 'keyboard'; source = 'bluetooth' })
     sounds = @(@{ name = 'Notepad'; path = 'C:\Windows\notepad.exe'; percent = 80 }, @{ name = 'Paint'; path = 'C:\Windows\explorer.exe'; percent = 35; muted = $true }, @{ name = 'System sounds'; path = ''; percent = 100 })
   } | ConvertTo-Json -Depth 5 -Compress
