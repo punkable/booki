@@ -3,39 +3,25 @@ use serde_json::Value;
 use std::io::Read;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use ureq::config::IpFamily;
-/// A home whose IPv6 leads nowhere answers a browser at once, because it tries
-/// both ways together. One after the other, the way that always works is first.
 fn request(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
     let began = Instant::now();
-    let answer = [IpFamily::Ipv4Only, IpFamily::Any]
-        .into_iter()
-        .find_map(|family| match ask(url, query, family) {
-            Err(ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Io(_)) => {
-                None
-            }
-            answer => Some(answer),
-        });
+    let answer = ask(url, query);
     let took = began.elapsed().as_secs_f32();
     // Never the place that was asked for.
     match &answer {
-        Some(Err(error)) => log::warn!("weather: {error} after {took:.1} s"),
-        None => log::warn!("weather: it cannot be reached, after {took:.1} s"),
+        Err(error) => log::warn!("weather: {error} after {took:.1} s"),
         _ if took > 3.0 => log::info!("weather: it took {took:.1} s"),
         _ => {}
     }
-    let bytes = answer
-        .and_then(Result::ok)
-        .ok_or("weather request failed")?;
+    let bytes = answer.map_err(|_| "weather request failed")?;
     serde_json::from_slice(&bytes).map_err(|_| "invalid weather response".to_string())
 }
-fn ask(url: &str, query: &[(&str, String)], family: IpFamily) -> Result<Vec<u8>, ureq::Error> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(4)))
-        .timeout_global(Some(Duration::from_secs(10)))
-        .ip_family(family)
-        .build()
-        .into();
+fn ask(url: &str, query: &[(&str, String)]) -> Result<Vec<u8>, ureq::Error> {
+    let agent = crate::reach::agent(
+        ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(10)))
+            .build(),
+    );
     let mut req = agent.get(url);
     for (key, value) in query {
         req = req.query(key, value);

@@ -71,20 +71,21 @@ fn send(
     session: Option<&str>,
     body: Option<&Value>,
 ) -> Result<Value, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(10)))
-        .timeout_global(Some(Duration::from_secs(if body.is_some() {
-            120
-        } else {
-            12
-        })))
-        // The key goes to this address and to no other.
-        .max_redirects(0)
-        .https_only(true)
-        .http_status_as_error(false)
-        .user_agent(AGENT)
-        .build()
-        .into();
+    let agent = crate::reach::agent(
+        ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_secs(10)))
+            .timeout_global(Some(Duration::from_secs(if body.is_some() {
+                120
+            } else {
+                12
+            })))
+            // The key goes to this address and to no other.
+            .max_redirects(0)
+            .https_only(true)
+            .http_status_as_error(false)
+            .user_agent(AGENT)
+            .build(),
+    );
     let url = format!("{BASE}{path}");
     let bearer = key.map(|key| format!("Bearer {key}"));
     let sent = match body {

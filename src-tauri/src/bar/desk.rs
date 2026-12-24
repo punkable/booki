@@ -118,6 +118,8 @@ pub(super) struct Desk {
     pub clip_at: Option<Instant>,
     /// What the Collector saves, its panel open or not.
     pub fetches: super::fetches::Fetches,
+    /// Where the bar would go, while it is held.
+    pub ghost: Option<Panel>,
     /// When what is written in a note is kept.
     pub note_at: Option<Instant>,
     pub trace: Trace,
@@ -135,6 +137,9 @@ pub(super) struct Desk {
     pub hex: Option<String>,
     partners_at: Option<Instant>,
 }
+
+/// The panel of all the widgets.
+pub(super) const HUB: &str = "__widgets";
 
 impl Default for Desk {
     fn default() -> Self {
@@ -163,6 +168,7 @@ impl Default for Desk {
             name_at: None,
             clip_at: None,
             fetches: super::fetches::Fetches::default(),
+            ghost: None,
             note_at: None,
             trace: super::gauges::trace(),
             carried: None,
@@ -965,6 +971,19 @@ impl Stage {
     }
 
     pub(super) fn any_pin(&self, id: &str) -> Option<PinnedApp> {
+        if id == HUB {
+            // All the widgets together, as if they were a group.
+            let all = self.cfg.pinned.iter();
+            let all = all.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+            let widgets = all.filter(|pin| pin.kind == "widget").cloned();
+            return Some(PinnedApp {
+                id: HUB.into(),
+                kind: "group".into(),
+                name: text("refine.hub").into(),
+                children: widgets.collect(),
+                ..Default::default()
+            });
+        }
         pins::find(&self.cfg.pinned, id).cloned()
     }
 
@@ -1057,6 +1076,10 @@ impl Stage {
                 if !self.open_gauge(&id, self.beside_tile(at), false) {
                     self.ask(what, more);
                 }
+            }
+            Act::Ask("hub", _) => {
+                let anchor = self.beside_tile(None);
+                self.open_flyout(HUB, anchor, false);
             }
             Act::Ask(what, more) => {
                 self.close_flyout();

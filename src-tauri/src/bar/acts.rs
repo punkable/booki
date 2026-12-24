@@ -185,7 +185,7 @@ impl Stage {
                 // The other button in the middle of a drag: leave it as it was.
                 Hand::Menu if self.press.is_some() => {
                     if self.press.as_ref().is_some_and(|press| press.edge) {
-                        self.tell_edge("edgeEnd", true);
+                        self.put_bar(true);
                     }
                     self.press = None;
                     self.hands.let_go();
@@ -299,7 +299,7 @@ impl Stage {
             return;
         };
         if press.edge {
-            self.tell_edge("edgeEnd", false);
+            self.put_bar(false);
             self.reach();
             return;
         }

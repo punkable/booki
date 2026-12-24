@@ -9,7 +9,7 @@ use super::tiles::Face;
 use super::words::words;
 use crate::config;
 use crate::native_text;
-use serde_json::json;
+use crate::win;
 use std::time::{Duration, Instant};
 use tauri::Emitter;
 
@@ -42,17 +42,21 @@ impl Stage {
             return;
         }
         if press.edge {
-            self.tell_edge("edgeAt", false);
-            return;
+            if win::platform::escape_is_down() {
+                self.press = None;
+                self.hands.let_go();
+                return self.put_bar(true);
+            }
+            return self.carry_bar();
         }
         let Some(id) = press.id.clone().filter(|_| !press.beside) else {
-            // The bar itself: it goes to another edge. The page shows where,
-            // and hears of the hand from here, which has the button.
+            // The bar itself: it goes to another edge.
             if moved > 20.0 {
                 if let Some(press) = &mut self.press {
                     press.edge = true;
                 }
-                self.ask("edge", json!({}));
+                self.close_panels();
+                self.carry_bar();
             }
             return;
         };
@@ -65,7 +69,8 @@ impl Stage {
             if rests && press.since.elapsed() > LONG_PRESS {
                 self.press = None;
                 self.hands.let_go();
-                self.ask("edit", json!({}));
+                // For a finger, which has no right button.
+                self.menu(Some(tile), false);
             }
             return;
         }

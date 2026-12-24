@@ -206,6 +206,7 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     if let Ok(page) = std::env::var("BOOKI_PREFS") {
         stage.open_prefs(Some(&page));
     }
+    super::alone::begin(&app);
     std::thread::spawn(move || super::begin::readings(&app));
     let mut message = MSG::default();
     loop {
@@ -322,6 +323,8 @@ pub(super) struct Stage {
     pub(super) scale_now: f32,
     /// The bar on the screen, in pixels.
     pub(super) bar: [f32; 4],
+    /// Where the bar would go, while the hand has it.
+    pub(super) goes: Option<super::moving::Goes>,
     /// The window's corner on the screen.
     pub(super) corner: [f32; 2],
     pub(super) shown: Vec<Shown>,
@@ -450,6 +453,7 @@ impl Stage {
             scale: 1.0,
             scale_now: 1.0,
             bar: [0.0; 4],
+            goes: None,
             corner: [0.0; 2],
             shown: Vec::new(),
             pictures,

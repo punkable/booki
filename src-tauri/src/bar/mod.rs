@@ -13,6 +13,8 @@
 #[cfg(windows)]
 mod acts;
 #[cfg(windows)]
+mod alone;
+#[cfg(windows)]
 mod aloud;
 #[cfg(windows)]
 mod begin;
@@ -60,6 +62,8 @@ mod links;
 mod menu;
 mod minds;
 #[cfg(windows)]
+mod moving;
+#[cfg(windows)]
 mod notch;
 mod notes;
 #[cfg(windows)]
@@ -76,6 +80,8 @@ mod pill;
 mod pins;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod prefs;
+#[cfg(windows)]
+pub(crate) use prefs_stage::NEWS;
 #[cfg(windows)]
 mod prefs_stage;
 #[cfg(windows)]

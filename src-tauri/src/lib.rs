@@ -68,6 +68,7 @@ mod profile_store;
 mod profiles;
 mod programs;
 mod quick_actions;
+mod reach;
 mod readings;
 mod recent_files;
 mod recovery;

@@ -345,7 +345,7 @@ impl Stage {
             }
             "dictate" => self.dictate(),
             "audio" => self.run(Act::Ask("audio", json!({})), Held::default()),
-            "widgets" => self.ask("hub", json!({})),
+            "widgets" => self.run(Act::Ask("hub", json!({})), Held::default()),
             "settings" => {
                 spawn(crate::settings_window::open_settings(app));
             }

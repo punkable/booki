@@ -339,8 +339,6 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             all.push(Item::Head(text("refine.organize"), String::new()));
             all.push(row("sparkles", text("assist.menu"), page("assistant")));
             all.push(row("grid", text("workspace.library"), page("apps")));
-            let edit = Act::Ask("edit", json!({}));
-            all.push(row("pencil", text("overhaul.editing"), edit));
             for id in on.away {
                 if let Some(pin) = pin(id) {
                     let show = Act::Style(id.clone(), "hideWhenUnavailable", json!(false));

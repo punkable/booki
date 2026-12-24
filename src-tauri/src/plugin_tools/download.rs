@@ -328,14 +328,15 @@ pub(super) fn direct_file(
         path = folder.join(format!("{stem} ({n}){ext}"));
         n += 1;
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_connect(Some(Duration::from_secs(20)))
-        .timeout_recv_response(Some(Duration::from_secs(30)))
-        // A whole-body budget, not a stall check: a minute failed every large
-        // file. Four hours still frees the download turn from a dead server.
-        .timeout_global(Some(Duration::from_secs(4 * 3600)))
-        .build()
-        .into();
+    let agent = crate::reach::agent(
+        ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_secs(20)))
+            .timeout_recv_response(Some(Duration::from_secs(30)))
+            // A whole-body budget, not a stall check: a minute failed every large
+            // file. Four hours still frees the download turn from a dead server.
+            .timeout_global(Some(Duration::from_secs(4 * 3600)))
+            .build(),
+    );
     let mut response = agent
         .get(url)
         .header("User-Agent", "Booki")
