@@ -145,6 +145,11 @@ impl Clips {
                 Some(_) => "clip.noMatches",
             };
             let look = quiet(12.5, true);
+            if says == "clip.empty" {
+                let bed = [x + (wide - 64.0) / 2.0, y + 2.0, 64.0, 64.0];
+                cells.push(Cell::new(bed, Look::Logo("brand:asleep"), ""));
+                y += 48.0;
+            }
             cells.push(Cell::new([x, y, wide, 52.0], look, words.get(says)));
             return y + 56.0;
         }

@@ -1392,7 +1392,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             };
             little_dock(pen, place, if on { 1.0 } else { 0.45 }, mood)?;
         }
-        Look::Logo => pen.glyph("brand:logo", at, mood.ink(1.0))?,
+        Look::Logo(name) => pen.glyph(name, at, mood.ink(1.0))?,
+        Look::Pond => pen.pond(at, 8.0, mood.skin.dark)?,
         Look::Play(glyph) => {
             let side = if mood.pressed { w * 0.94 } else { w };
             let place = centered(at, side);

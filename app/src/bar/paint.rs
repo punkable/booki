@@ -708,6 +708,36 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// The pond of Booki, whole across a box and standing on its lower end.
+    pub(super) fn pond(&self, at: Box4, radius: f32, dark: bool) -> Result<()> {
+        const DRAWN: [f32; 2] = [640.0, 200.0];
+        let [x, y, w, h] = at;
+        let by = (w / DRAWN[0]).max(h / DRAWN[1]);
+        let [wide, tall] = DRAWN.map(|side| side * by);
+        let name = if dark {
+            "brand:pond-dark"
+        } else {
+            "brand:pond"
+        };
+        let how = D2D1_LAYER_PARAMETERS1 {
+            contentBounds: rect(at),
+            geometricMask: ManuallyDrop::new(Some(self.shape(at, Corner::Round(radius))?.cast()?)),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: Matrix3x2::identity(),
+            opacity: 1.0,
+            opacityBrush: ManuallyDrop::new(None),
+            layerOptions: D2D1_LAYER_OPTIONS1_NONE,
+        };
+        unsafe {
+            self.on.PushLayer(&how, None);
+            let place = [x + (w - wide) / 2.0, y + h - tall, wide, tall];
+            let done = self.svg(super::words::glyph(name).unwrap_or(""), place, 1.0);
+            self.on.PopLayer();
+            drop(ManuallyDrop::into_inner(how.geometricMask));
+            done
+        }
+    }
+
     /// Paint only inside a box.
     pub(super) fn clipped(&self, at: Box4, with: impl FnOnce(&Self) -> Result<()>) -> Result<()> {
         unsafe {

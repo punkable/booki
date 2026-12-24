@@ -260,7 +260,7 @@ Interaction preferences that are part of the identity:
 - White backgrounds, near-black `#1d1d1f` headlines, neutral `#6e6e73` supporting copy, warm tones from the capybara used sparingly.
 - Show the real interface in its light theme with sample data. Pictures are taken of Booki on Windows, never of a drawing of it.
 - Soft shadows, gentle camera movement, fades to white. One clear idea per scene.
-- Finished media lives in `docs/presentation/`; they are made with `tools/presentation/pictures.py`.
+- Finished media lives in `docs/presentation/`; they are made with `tools/presentation/pictures.mjs` and `clips.py`, on the desktops of `grounds.mjs`.
 
 ## 12. Before shipping UI
 

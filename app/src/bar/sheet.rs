@@ -307,7 +307,10 @@ pub(crate) enum Look {
     /// The desktop, small, and a place in it for the dock; along or upright.
     Screen,
     Spot(bool),
-    Logo,
+    /// The capybara, in one of her shapes.
+    Logo(&'static str),
+    /// Her pond, behind some words.
+    Pond,
     /// The dock itself, over a piece of desktop.
     Stage(Box<Sample>),
     /// The bar alone, this much smaller: where it would go.

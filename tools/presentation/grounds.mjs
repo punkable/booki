@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { marks } from "./marks.mjs";
+import { marks } from "../../data/marks.js";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
 

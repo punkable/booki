@@ -39,7 +39,8 @@ const END: u32 = WM_APP + 2;
 /// What a second Booki says it carries.
 const ARGS: usize = 0xB00C1;
 /// The icon among the resources of the program (build.rs).
-const ICON: u16 = 32512;
+/// Beside the clock she has no tile: it is `tray.ico`.
+const TRAY_ICON: u16 = 32513;
 /// With the keyboard: Windows' own name for it is not in the bindings.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 
@@ -186,7 +187,7 @@ fn put_icon(window: HWND) -> bool {
         data.uCallbackMessage = TRAY;
         let side = GetSystemMetrics(SM_CXSMICON);
         let own = GetModuleHandleW(None).ok();
-        let name = PCWSTR(ICON as usize as *const u16);
+        let name = PCWSTR(TRAY_ICON as usize as *const u16);
         let own = own.map(|own| HINSTANCE(own.0));
         if let Ok(icon) = LoadImageW(own, name, IMAGE_ICON, side, side, LR_SHARED) {
             data.hIcon = HICON(icon.0);

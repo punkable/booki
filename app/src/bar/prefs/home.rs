@@ -129,6 +129,9 @@ fn begin(to: &mut Build, apps: usize) {
     if to.state.setup_seen || (apps >= 3 && starts) {
         return;
     }
+    to.end("");
+    let (title, says) = (to.t("hello.title"), to.t("hello.says"));
+    to.pond(title, says, 130.0);
     to.section("sparkles", to.t("setup.title"));
     if apps >= 3 {
         done(to, to.t("setup.appsTitle"), to.t("setup.appsDone"));
@@ -302,7 +305,7 @@ fn tip(to: &mut Build, [_, widgets, groups]: [usize; 3]) {
     let high = (tall + 28.0).max(64.0);
     let [x, y, wide, _] = to.row(high);
     let logo = [x + 16.0, y + (high - 38.0) / 2.0, 38.0, 38.0];
-    to.push(Cell::new(logo, Look::Logo, ""));
+    to.push(Cell::new(logo, Look::Logo("brand:front"), ""));
     let place = [x + 70.0, y + (high - tall) / 2.0, room, tall];
     to.push(Cell::new(place, words(13.0, false, false), says));
     let mut end = x + wide - 10.0;

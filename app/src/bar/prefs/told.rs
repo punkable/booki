@@ -93,6 +93,17 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
 }
 
 /// A line in a card with nothing else to say.
+/// Nothing yet: she sleeps until there is.
+fn asleep(to: &mut Build, says: &str) {
+    let tall = to.tall(says, 12.5, to.wide - 104.0);
+    let high = (tall + 32.0).max(72.0);
+    let [x, y, wide, _] = to.row(high);
+    let bed = [x + 18.0, y + (high - 56.0) / 2.0, 56.0, 56.0];
+    to.push(Cell::new(bed, Look::Logo("brand:asleep"), ""));
+    let place = [x + 88.0, y + (high - tall) / 2.0, wide - 104.0, tall + 2.0];
+    to.push(Cell::new(place, words(12.5, false, true), says));
+}
+
 pub(super) fn empty(to: &mut Build, says: &str) {
     let tall = to.tall(says, 12.5, to.wide - 32.0);
     let [x, y, wide, _] = to.row(tall + 32.0);
@@ -131,7 +142,7 @@ pub(super) fn notices(to: &mut Build) {
     to.section_that("clock", to.t("activity.title"), to.t("activity.desc"));
     let all = to.state.facts.deeds.clone().unwrap_or_default();
     if all.is_empty() {
-        empty(to, to.t("activity.empty"));
+        asleep(to, to.t("activity.empty"));
     } else {
         deeds(to, &all);
         let says = to.t("activity.clear");

@@ -29,9 +29,11 @@ fn resources(dev: bool) {
     let version = std::env::var("CARGO_PKG_VERSION").unwrap();
     let numbers = format!("{},0", version.replace('.', ","));
     println!("cargo:rerun-if-changed={icons}/icon.ico");
+    println!("cargo:rerun-if-changed={icons}/tray.ico");
     println!("cargo:rerun-if-changed=booki.manifest");
     let text = format!(
         r#"32512 ICON "{here}/{icons}/icon.ico"
+32513 ICON "{here}/{icons}/tray.ico"
 1 24 "{here}/booki.manifest"
 1 VERSIONINFO
 FILEVERSION {numbers}

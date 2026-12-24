@@ -988,6 +988,8 @@ export default {
   "setup.startDone": "Booki opens when Windows starts.",
   "setup.startHint": "Booki is there when your PC starts, without opening it yourself.",
   "setup.startOn": "Turn on",
+  "hello.title": "Welcome to Booki",
+  "hello.says": "Your apps, your music and your day, on one bar.",
   "setup.title": "Get started",
   "shortcut.back": "Back to desktop",
   "shortcut.desktop": "Return shortcut to desktop",

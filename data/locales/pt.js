@@ -988,6 +988,8 @@ export default {
   "setup.startDone": "O Booki abre ao iniciar o Windows.",
   "setup.startHint": "O Booki aparece quando liga o PC, sem o abrir à mão.",
   "setup.startOn": "Ativar",
+  "hello.title": "Boas-vindas ao Booki",
+  "hello.says": "Seus apps, sua música e seu dia, em uma só barra.",
   "setup.title": "Primeiros passos",
   "shortcut.back": "Para a área de trabalho",
   "shortcut.desktop": "Devolver atalho à área de trabalho",

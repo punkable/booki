@@ -163,6 +163,22 @@ impl<'a> Build<'a> {
         self.y += (30.0 + tall).max(44.0) + 22.0;
     }
 
+    /// The pond of Booki with a title and a line on it; under them there is
+    /// room for a button, and it says where.
+    pub(crate) fn pond(&mut self, title: &str, says: &str, tall: f32) -> [f32; 2] {
+        let [x, y, wide] = [self.x, self.y, self.wide];
+        self.push(Cell::new([x, y, wide, tall], Look::Pond, ""));
+        let room = wide * 0.52 - 24.0;
+        let first = self.tall(title, 20.0, room).max(26.0);
+        let place = [x + 24.0, y + 18.0, room, first];
+        self.push(Cell::new(place, words(20.0, true, false), title));
+        let second = self.tall(says, 12.5, room);
+        let place = [x + 24.0, y + 20.0 + first, room, second + 2.0];
+        self.push(Cell::new(place, words(12.5, false, false), says));
+        self.y += tall + 14.0;
+        [x + 24.0, y + tall - 48.0]
+    }
+
     /// The name of a part, over its card.
     pub(crate) fn section(&mut self, glyph: &'static str, title: &str) {
         self.section_that(glyph, title, "");

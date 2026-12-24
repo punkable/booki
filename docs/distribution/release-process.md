@@ -8,7 +8,7 @@ No publicar desde Booki Dev: con `BOOKI_EDITION=dev` (o `scripts/package.mjs --d
 2. Actualizar `currentRelease()` en `data/release-notes.js`, sus textos en los cinco idiomas y `docs/releases/v<VERSION>.md`. Describir solo lo comprobado.
 3. `npm run check:all`; en `app/`: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` y `cargo test --locked --lib`.
 4. En GitHub, el flujo CI con `measure`: `bar`, `panels`, `prefs`, `stress`, `wild` e `install`. Este último instala la versión publicada, la actualiza con el instalador nuevo y la quita.
-5. Fotos: `measure: readme` las saca de Booki en Windows; `python tools/presentation/pictures.py <carpeta>` las prepara y apunta en `docs/presentation/release-captures.json`.
+5. Fotos: `measure: readme` las saca de Booki en Windows; `python tools/presentation/clips.py <carpeta>` y `node tools/presentation/pictures.mjs <carpeta>` las preparan y apunta en `docs/presentation/release-captures.json`.
 6. `npm run release:prepare` pone al día los bloques del README y lo comprueba todo.
 7. Publicar solo cuando el usuario dé por lista la actualización.
 

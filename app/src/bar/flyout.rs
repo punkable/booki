@@ -475,6 +475,13 @@ impl Flyout {
         }
     }
 
+    /// Nothing in it at all: she sleeps over the words.
+    fn asleep(cells: &mut Vec<Cell>, flow: &mut Flow) {
+        let [x, y, wide, _] = flow.put(INNER, 54.0);
+        let bed = [x + (wide - 64.0) / 2.0, y, 64.0, 64.0];
+        cells.push(Cell::new(bed, Look::Logo("brand:asleep"), ""));
+    }
+
     fn says(cells: &mut Vec<Cell>, flow: &mut Flow, text: &str) {
         let at = flow.put(INNER, 44.0);
         cells.push(Cell::new(at, said(12.5, false, true, true), text));
@@ -490,6 +497,9 @@ impl Flyout {
             } else {
                 "refine.noMatches"
             };
+            if empty {
+                Self::asleep(cells, flow);
+            }
             return Self::says(cells, flow, words.get(says));
         }
         let (columns, icon, tall) = match self.view {
@@ -562,6 +572,9 @@ impl Flyout {
                 } else {
                     "integral.noFolderMatches"
                 };
+                if says == "stack.empty" {
+                    Self::asleep(cells, flow);
+                }
                 return Self::says(cells, flow, words.get(says));
             }
             _ => {}

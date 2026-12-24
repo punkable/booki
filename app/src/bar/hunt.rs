@@ -434,6 +434,11 @@ impl Hunt {
                 quiet: true,
                 middle: true,
             };
+            if key == "add.none" {
+                let bed = [PAD + (INNER - 64.0) / 2.0, y + 4.0, 64.0, 64.0];
+                cells.push(Cell::new(bed, Look::Logo("brand:asleep"), ""));
+                y += 54.0;
+            }
             cells.push(Cell::new([PAD, y, INNER, 48.0], look, words.get(key)));
             y += 52.0;
         }

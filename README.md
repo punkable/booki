@@ -276,7 +276,7 @@ What is drawn is looked at on a real Windows: `scripts/bar-windows.ps1`, `prefs-
 
 UI changes follow the [visual identity and design system](docs/brand/README.md).
 
-README images and clips are photographs of Booki on a real Windows, with made-up notes, tasks and readings: `scripts/readme-windows.ps1` takes them and [tools/presentation](tools/presentation/pictures.py) cuts them. The icons of other programs belong to their owners and do not imply endorsement.
+README images and clips are photographs of Booki on a real Windows, with made-up notes, tasks and readings: `scripts/readme-windows.ps1` takes them and [tools/presentation](tools/presentation/pictures.mjs) cuts them. The icons of other programs belong to their owners and do not imply endorsement.
 
 To audit the current public release without running its installers:
 

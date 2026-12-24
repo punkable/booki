@@ -490,7 +490,11 @@ impl Prefs {
         // Its name leads to what it is.
         let about = Cell::new([x, 11.0, wide, 36.0], Look::Line2, words.get("ab.title"));
         all.push(about.does(Act::Pref(Pref::Go("about"))));
-        all.push(Cell::new([x + 4.0, 16.0, 26.0, 26.0], Look::Logo, "Booki"));
+        all.push(Cell::new(
+            [x + 4.0, 16.0, 26.0, 26.0],
+            Look::Logo("brand:front"),
+            "Booki",
+        ));
         let name = [x + 38.0, 14.0, 90.0, 30.0];
         all.push(Cell::new(name, text(17.0, true, false), "Booki"));
         let version = [x + 90.0, 15.0, wide - 90.0, 30.0];

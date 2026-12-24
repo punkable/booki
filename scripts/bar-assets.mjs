@@ -3,6 +3,7 @@
    and the texts of the five languages. `npm run bar:assets` writes the copies
    again after changing any of them; `--check` only says whether they are the
    same. */
+import { marks, pond } from "../data/marks.js";
 import { KINDS, NATURAL } from "../data/units.js";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -94,11 +95,9 @@ TEXTS.sort(); GLYPHS.sort();
 const glyphs = {};
 for (const name of GLYPHS) glyphs[name] = glyph(icon(name));
 for (const name of ICON_LIBRARY) glyphs[`lib:${name}`] = glyph(libGlyphSVG(name));
-// Direct2D reads no style sheet: each shape says its own colour.
-const logo = readFileSync(new URL("../assets/brand/svg/isotype.svg", import.meta.url), "utf8");
-const paints = Object.fromEntries([...logo.matchAll(/\.(cls-\d+)\s*\{\s*fill:\s*(#\w+)/g)].map(([, name, fill]) => [name, fill]));
-glyphs["brand:logo"] = logo.replace(/<\?xml[^>]*>\s*/, "").replace(/<defs>[\s\S]*?<\/defs>/, "").replace(/ (id|data-name)="[^"]*"/g, "")
-  .replace(/class="(cls-\d+)"/g, (_, name) => `fill="${paints[name]}"`).replace(/>\s+</g, "><").trim();
+// The capybara, and her pond by day and by night.
+for (const name of ["front", "dock", "asleep"]) glyphs[`brand:${name}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">${marks[name]}</svg>`;
+for (const [name, dark] of [["pond", false], ["pond-dark", true]]) glyphs[`brand:${name}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200">${pond(dark)}</svg>`;
 for (const [name, text] of Object.entries(MEDIA_SVG)) glyphs[`media:${name}`] = glyph(text);
 const words = {};
 for (const lang of LANGUAGES) {

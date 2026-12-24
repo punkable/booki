@@ -239,8 +239,13 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
         } else {
             Kind::Quiet
         };
-        let at = [x + 2.0, (tall - 18.0) / 2.0, 18.0, 18.0];
-        cells.push(Cell::new(at, Look::Mark(note.glyph, kind), ""));
+        if note.glyph.starts_with("brand:") {
+            let at = [x, (tall - 22.0) / 2.0, 22.0, 22.0];
+            cells.push(Cell::new(at, Look::Logo(note.glyph), ""));
+        } else {
+            let at = [x + 2.0, (tall - 18.0) / 2.0, 18.0, 18.0];
+            cells.push(Cell::new(at, Look::Mark(note.glyph, kind), ""));
+        }
     }
     x += face;
     let words = |size, bold, quiet| Look::Words {

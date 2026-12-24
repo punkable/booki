@@ -720,31 +720,19 @@ fn updates(to: &mut Build) {
 
 fn about(to: &mut Build) {
     to.title("info", to.t("ab.title"), to.t("ab.pageHint"));
-    to.open();
     let says = to.t("ab.whatsNew");
     let button = (to.measure)(says, 13.0, 600) + 30.0;
-    let [x, y, wide, _] = to.row(92.0);
-    to.push(Cell::new([x + 18.0, y + 18.0, 56.0, 56.0], Look::Logo, ""));
-    let room = wide - 124.0 - button;
     let name = format!("Booki v{}", to.state.facts.version);
     let line = to.t("ab.tagline");
-    let tall = to.tall(line, 12.5, room).min(34.0);
-    to.push(Cell::new(
-        [x + 90.0, y + 20.0, room, 24.0],
-        words(17.0, true, false),
-        name,
-    ));
-    to.push(Cell::new(
-        [x + 90.0, y + 45.0, room, tall],
-        words(12.5, false, true),
-        line,
-    ));
-    let place = [x + wide - 16.0 - button, y + 30.0, button, 32.0];
+    let [x, y] = to.pond(&name, line, 170.0);
+    let place = [x, y, button, 32.0];
     let look = Look::Button {
         glyph: "",
         kind: Kind::Plain,
     };
     to.push(Cell::new(place, look, says).does(act("whats-new")));
+    to.open();
+    let wide = to.wide;
     for (glyph, key) in [
         ("zap", "ab.engine"),
         ("shield", "ab.private"),

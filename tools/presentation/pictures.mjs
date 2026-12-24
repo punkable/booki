@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { marks } from "./marks.mjs";
+import { marks } from "../../data/marks.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const out = join(root, "docs/presentation");
