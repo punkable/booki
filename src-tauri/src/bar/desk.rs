@@ -104,6 +104,9 @@ pub(super) struct Desk {
     pub gauge_anchor: Anchor,
     pub gauge_shown: Instant,
     pub listened: Option<Instant>,
+    /// The name of what is under the hand in a panel, and when it is told.
+    pub named: Option<(String, [f32; 2])>,
+    pub name_at: Option<Instant>,
     pub clip_at: Option<Instant>,
     pub trace: Trace,
     /// The member that is in the hand.
@@ -142,6 +145,8 @@ impl Default for Desk {
             gauge_anchor: Anchor::Bar(0.0),
             gauge_shown: Instant::now(),
             listened: None,
+            named: None,
+            name_at: None,
             clip_at: None,
             trace: super::gauges::trace(),
             carried: None,
@@ -211,6 +216,7 @@ impl Desk {
             .into_iter()
             .chain(caret)
             .chain(copied)
+            .chain(self.name_at)
             .min()
     }
 }
@@ -364,7 +370,9 @@ impl Stage {
                 log::warn!("bar: a panel was not shown: {error}");
             }
         }
-        self.hint.hide();
+        if self.desk.named.is_none() {
+            self.hint.hide();
+        }
         self.wake();
         self.see_guest();
     }
@@ -480,6 +488,7 @@ impl Stage {
         self.close_flyout();
         self.close_hunt();
         self.close_gauge();
+        self.over_named();
     }
 
     pub(super) fn look_for_partners(&mut self) {
@@ -758,6 +767,41 @@ impl Stage {
 
     // ───────────────────────────── Using them ─────────────────────────────
 
+    /// The hand is over another thing without a name of its own, or over none.
+    fn over_named(&mut self) {
+        let named = self.desk.all().find_map(Panel::nameless);
+        if named == self.desk.named {
+            return;
+        }
+        let told = self.desk.named.is_some() && self.desk.name_at.is_none();
+        if self.desk.named.is_some() {
+            self.hint.hide();
+        }
+        // The first waits for a hand that rests; the next one comes at once.
+        let waits = Duration::from_millis(if told { 60 } else { 450 });
+        self.desk.name_at = named.is_some().then(|| Instant::now() + waits);
+        self.desk.named = named;
+    }
+
+    pub(super) fn tell_name(&mut self, now: Instant) {
+        if self.desk.name_at.is_none_or(|at| now < at) {
+            return;
+        }
+        self.over_named(); // it may have closed meanwhile
+        self.desk.name_at = None;
+        let (Some((name, at)), Some(skin)) = (&self.desk.named, &self.skin) else {
+            return;
+        };
+        let scale = self.panel_scale();
+        let texts = [name.as_str(), ""];
+        let shown = self
+            .hint
+            .show(&self.paint, skin, scale, texts, *at, "bottom", self.area);
+        if let Err(error) = shown {
+            log::debug!("bar: {error}");
+        }
+    }
+
     /// What was done to the panels since the last time.
     pub(super) fn desk_hands(&mut self) {
         let hear = |panel: &mut Option<Panel>, paint: &_| {
@@ -820,6 +864,7 @@ impl Stage {
         self.card_hands();
         self.hunt_hands();
         self.gauge_hands();
+        self.over_named();
         self.read_on();
         if self.desk.all().any(Panel::waits_to_be_painted) {
             self.wake();

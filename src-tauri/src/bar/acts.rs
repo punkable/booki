@@ -249,6 +249,7 @@ impl Stage {
         self.follow(next);
         self.due_notes(now);
         self.due_gauge(now);
+        self.tell_name(now);
         self.see_hint(now);
     }
 

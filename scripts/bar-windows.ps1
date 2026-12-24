@@ -189,6 +189,8 @@ if ($Only -eq 'panels') {
     # A member taken out of it, onto the desktop.
     Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 600; Save-Picture 'group-menu' 720; Send-Keys '{ESC}', '{ESC}'
+    # The name of a button that is only a glyph.
+    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Move-Hand 300 394; Start-Sleep -Milliseconds 900; Save-Picture 'group-name' 720; Send-Keys '{ESC}', '{ESC}'
     Move-Hand $folder $row; Push-Button 2 4; Start-Sleep -Milliseconds 1500; [System.Windows.Forms.SendKeys]::SendWait('system'); Start-Sleep -Milliseconds 900; Save-Picture 'folder-search' 720; Send-Keys '{ESC}', '{ESC}'
   }
   # The notch's card: a glance first, all of it for who stays.

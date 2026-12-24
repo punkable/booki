@@ -321,6 +321,14 @@ impl Cell {
     pub(crate) fn stops(&self) -> bool {
         self.act.is_some() || self.look == Look::Field
     }
+    /// It is only a glyph or a colour: its name has to be told.
+    pub(crate) fn nameless(&self) -> bool {
+        let drawn = matches!(
+            self.look,
+            Look::Icon(_) | Look::Round(..) | Look::Play(_) | Look::Swatch(_) | Look::Small(..)
+        );
+        drawn && self.act.is_some()
+    }
     pub(crate) fn role(&self) -> Role {
         match &self.look {
             Look::Field => Role::Edit,

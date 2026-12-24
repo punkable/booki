@@ -29,10 +29,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetForegroundWindow, GetWindowLongPtrW,
     LoadCursorW, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, CS_DBLCLKS,
-    GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-    WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_GETOBJECT, WM_KEYDOWN,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOACTIVATE,
+    GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOZORDER,
+    SWP_SHOWWINDOW, SW_HIDE, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_GETOBJECT,
+    WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOACTIVATE,
     WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -324,10 +324,18 @@ impl Panel {
                 y,
                 w,
                 h,
-                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                // Once shown it keeps its place: a menu or a name may be over it.
+                if again {
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER
+                } else {
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW
+                },
             )
         };
         self.shown = true;
+        if again {
+            self.look_under(); // the hand did not move, but what is under it may be new
+        }
         if !again {
             self.press = None;
             hands::done(self.window);
@@ -423,6 +431,22 @@ impl Panel {
             (x as f32 - self.at[0]) / self.scale,
             (y as f32 - self.at[1]) / self.scale,
         ])
+    }
+
+    /// What is under the hand and shows no name of its own: the name, and the
+    /// middle of its upper side on the screen.
+    pub(super) fn nameless(&self) -> Option<(String, [f32; 2])> {
+        let still = self.shown && self.press.is_none() && !self.carries;
+        let cell = self.sheet.cells.get(self.over.filter(|_| still)?)?;
+        if !cell.nameless() || cell.name.is_empty() {
+            return None;
+        }
+        let [x, y, w, _] = self.sheet.seen(cell, self.scroll);
+        let at = [
+            self.at[0] + (x + w / 2.0) * self.scale,
+            self.at[1] + (y - 4.0) * self.scale,
+        ];
+        Some((cell.name.clone(), at.map(f32::round)))
     }
 
     fn look_under(&mut self) {
