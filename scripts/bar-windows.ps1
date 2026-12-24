@@ -32,6 +32,8 @@ $ground.Save($file, [System.Drawing.Imaging.ImageFormat]::Bmp)
 $null = [Booki.Hand]::SystemParametersInfo(20, 0, $file, 3)
 # A server has Windows' animations off, and the bar follows that.
 $null = [Booki.Hand]::SetFlag(0x1043, 0, [IntPtr]1, 3)
+# And its transparency, which is what the glass is made of.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1
 (New-Object -ComObject Shell.Application).MinimizeAll()
 
 function Save-Picture([string]$Label, [int]$Height = 330) {
@@ -83,6 +85,7 @@ $long = 910
 $first = [int](($area.Width - $long) / 2) + 11 + 24
 $row = $area.Bottom - 12 - 33
 Use-Booki 'page' @{ dockEngine = 'page' } { Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'page-over' }
+foreach ($who in 'page', 'rust') { Use-Booki "glass-$who" @{ surfaceStyle = 'glass'; dockEngine = $who } $null; Use-Booki "glass-light-$who" @{ surfaceStyle = 'glass'; theme = 'light'; dockEngine = $who } $null }
 Use-Booki 'dark' @{} {
   Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'dark-over'
   Move-Hand ($first + 162) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'dark-group' 560
