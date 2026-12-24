@@ -167,6 +167,60 @@ pub(crate) fn start(app: &AppHandle) {
     });
 }
 
+/// One that is still to ring.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Coming {
+    /// The day it rings next, counted from the first of 1970.
+    pub day: i64,
+    pub at: String,
+    pub text: String,
+    /// Weekdays it repeats on; none means once.
+    pub days: Vec<u8>,
+}
+
+impl Coming {
+    /// Whether it rings on that day.
+    pub(crate) fn on(&self, day: i64, weekday: u8) -> bool {
+        day == self.day || (day > self.day && self.days.contains(&weekday))
+    }
+}
+
+/// What is to ring from now on, the soonest first. `days_of` counts a date.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn coming(
+    pins: &[PinnedApp],
+    today: i64,
+    minute: u32,
+    days_of: fn(i64, i64, i64) -> i64,
+) -> Vec<Coming> {
+    let mut all = Vec::new();
+    collect(pins, &mut all);
+    let next = |one: Reminder| {
+        let at = clock::minutes_of(&one.at)?;
+        if one.done && one.days.is_empty() {
+            return None;
+        }
+        let mut parts = one.date.split('-').map(|part| part.parse::<i64>().ok());
+        let first = days_of(parts.next()??, parts.next()??, parts.next()??);
+        let from = first.max(if minute < at { today } else { today + 1 });
+        let day = if one.days.is_empty() {
+            (first >= from).then_some(first)?
+        } else {
+            let rings = |day: &i64| one.days.contains(&((day + 4).rem_euclid(7) as u8));
+            (from..from + 7).find(rings)?
+        };
+        Some(Coming {
+            day,
+            at: one.at,
+            text: one.text,
+            days: one.days,
+        })
+    };
+    let mut all: Vec<Coming> = all.into_iter().filter_map(next).collect();
+    all.sort_by(|a, b| (a.day, &a.at).cmp(&(b.day, &b.at)));
+    all
+}
+
 /// "In 10 minutes" means this many.
 const LATER: i64 = 10;
 
@@ -231,6 +285,23 @@ fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_coming_is_told_by_the_day_it_rings() {
+        let pins: Vec<PinnedApp> = serde_json::from_value(serde_json::json!([
+            { "id": "w", "name": "", "path": "", "kind": "widget", "style": { "tasks": [
+                { "id": "a", "text": "Weekly", "remind": { "at": "09:00", "days": [4], "date": "2026-12-01" } },
+                { "id": "b", "text": "Once", "remind": { "at": "18:00", "date": "2026-12-24" } },
+                { "id": "c", "text": "Past", "remind": { "at": "08:00", "date": "2026-12-24" } },
+                { "id": "d", "text": "Done", "done": true, "remind": { "at": "19:00", "date": "2026-12-25" } } ] } }
+        ])).unwrap();
+        // Thursday 24 December 2026 at ten.
+        let count = |y, m, d| 20_811 + (y - 2026) * 365 + (m - 12) * 30 + d - 24;
+        let all = coming(&pins, 20_811, 600, count);
+        let said: Vec<_> = all.iter().map(|one| (one.day, one.text.as_str())).collect();
+        assert_eq!(said, [(20_811, "Once"), (20_818, "Weekly")]);
+        assert!(all[1].on(20_825, 4) && !all[1].on(20_824, 3));
+    }
 
     #[test]
     fn answering_it_marks_it_done_or_makes_it_ring_later() {

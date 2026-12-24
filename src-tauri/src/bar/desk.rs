@@ -5,6 +5,7 @@ use super::acts::pointer_at;
 use super::cards::Style;
 use super::comings::Move;
 use super::flyout::Flyout;
+use super::gauge::{Gauge, Sound, Trace, AUDIO};
 use super::hands::Held;
 use super::hunt::{FileHit, Hunt, Things};
 use super::menu::{self, Around};
@@ -70,6 +71,8 @@ pub(crate) enum Known {
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
     /// What the launcher looks through, and the files of a query.
+    /// What makes a sound now.
+    Sounds(Vec<Sound>),
     Things(Things),
     Found(String, Vec<FileHit>),
 }
@@ -92,6 +95,13 @@ pub(super) struct Desk {
     pub hunt: Option<Hunt>,
     pub hunt_panel: Option<Panel>,
     pub copied_at: Option<Instant>,
+    /// The panel of a widget.
+    pub gauge: Option<Gauge>,
+    pub gauge_panel: Option<Panel>,
+    pub gauge_anchor: Anchor,
+    pub gauge_shown: Instant,
+    pub listened: Option<Instant>,
+    pub trace: Trace,
     /// The member that is in the hand.
     pub carried: Option<String>,
     /// What the press that is going on closed: it does not open it again.
@@ -123,6 +133,12 @@ impl Default for Desk {
             hunt: None,
             hunt_panel: None,
             copied_at: None,
+            gauge: None,
+            gauge_panel: None,
+            gauge_anchor: Anchor::Bar(0.0),
+            gauge_shown: Instant::now(),
+            listened: None,
+            trace: super::gauges::trace(),
             carried: None,
             closed: None,
             notes: Notes::default(),
@@ -147,6 +163,7 @@ impl Desk {
             &self.ask,
             &self.card,
             &self.hunt_panel,
+            &self.gauge_panel,
         ]
         .into_iter()
         .flatten()
@@ -159,6 +176,7 @@ impl Desk {
             &mut self.ask,
             &mut self.card,
             &mut self.hunt_panel,
+            &mut self.gauge_panel,
         ]
         .into_iter()
         .flatten()
@@ -166,7 +184,11 @@ impl Desk {
     /// Something that is being used, and keeps the bar out.
     pub(super) fn open(&self) -> bool {
         let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
-        open(&self.menu) || open(&self.ask) || open(&self.fly) || open(&self.hunt_panel)
+        open(&self.menu)
+            || open(&self.ask)
+            || open(&self.fly)
+            || open(&self.hunt_panel)
+            || open(&self.gauge_panel)
     }
     /// Something is where the names of the tiles would be.
     pub(super) fn busy(&self) -> bool {
@@ -450,6 +472,7 @@ impl Stage {
         self.close_menu();
         self.close_flyout();
         self.close_hunt();
+        self.close_gauge();
     }
 
     pub(super) fn look_for_partners(&mut self) {
@@ -500,6 +523,7 @@ impl Stage {
                 }
             }
             Known::Things(things) => self.known_things(things),
+            Known::Sounds(sounds) => self.heard_sounds(sounds),
             Known::Found(query, files) => self.found_files(query, files),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
             Known::Files(asked, from, found) => {
@@ -779,6 +803,7 @@ impl Stage {
         self.flyout_hands();
         self.card_hands();
         self.hunt_hands();
+        self.gauge_hands();
         self.read_on();
         if self.desk.all().any(Panel::waits_to_be_painted) {
             self.wake();
@@ -901,6 +926,14 @@ impl Stage {
             }
             Act::Settings(Some(tab)) => {
                 spawn(crate::settings_window::open_settings_tab(app, tab));
+            }
+            Act::Ask(what @ ("audio" | "details"), more) => {
+                self.close_flyout();
+                let id = more["id"].as_str().unwrap_or(AUDIO).to_string();
+                let at = self.shown.iter().position(|shown| shown.tile.id == id);
+                if !self.open_gauge(&id, self.beside_tile(at), false) {
+                    self.ask(what, more);
+                }
             }
             Act::Ask(what, more) => {
                 self.close_flyout();

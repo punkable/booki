@@ -208,6 +208,18 @@ pub(crate) fn same(
     })
 }
 
+/// On the bar, right after another one.
+pub(crate) fn after(pins: &mut Vec<PinnedApp>, id: &str, other: &str) {
+    let row = group_of(pins, other).map_or(other.to_string(), |group| group.id.clone());
+    let next = pins.iter().position(|pin| pin.id == row);
+    let next = next
+        .and_then(|at| pins.get(at + 1))
+        .map(|pin| pin.id.clone());
+    if next.as_deref() != Some(id) {
+        place(pins, id, None, next.as_deref());
+    }
+}
+
 pub(crate) fn separator_after(pins: &mut Vec<PinnedApp>, id: &str) {
     let at = pins
         .iter()

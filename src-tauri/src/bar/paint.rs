@@ -593,6 +593,49 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// A line through points from 0 to 1, with what is under it filled.
+    pub(super) fn area(&self, points: &[f32], at: Box4, fill: Tint, line: Tint) -> Result<()> {
+        let [x, y, w, h] = at;
+        let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
+            return Ok(());
+        };
+        // One reading is a flat line.
+        let points = if points.len() > 1 {
+            points.to_vec()
+        } else {
+            vec![first, last]
+        };
+        let step = w / (points.len() - 1) as f32;
+        let spot = |(n, part): (usize, &f32)| {
+            Vector2::new(x + n as f32 * step, y + h - 1.0 - part * (h - 4.0))
+        };
+        let spots: Vec<Vector2> = points.iter().enumerate().map(spot).collect();
+        unsafe {
+            let factory = self.on.GetFactory()?;
+            for under in [true, false] {
+                let path = factory.CreatePathGeometry()?;
+                let sink = path.Open()?;
+                if under {
+                    sink.BeginFigure(Vector2::new(x, y + h), D2D1_FIGURE_BEGIN_FILLED);
+                    sink.AddLines(&spots);
+                    sink.AddLine(Vector2::new(x + w, y + h));
+                    sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                } else {
+                    sink.BeginFigure(spots[0], D2D1_FIGURE_BEGIN_HOLLOW);
+                    sink.AddLines(&spots[1..]);
+                    sink.EndFigure(D2D1_FIGURE_END_OPEN);
+                }
+                sink.Close()?;
+                if under {
+                    self.on.FillGeometry(&path, &self.brush(fill)?, None);
+                } else {
+                    self.on.DrawGeometry(&path, &self.brush(line)?, 1.5, None);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// A ring filled clockwise from the top up to `part` (0–1).
     pub(super) fn ring(
         &self,

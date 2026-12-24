@@ -344,7 +344,7 @@ impl Stage {
                 });
             }
             "dictate" => self.dictate(),
-            "audio" => self.ask("audio", json!({})),
+            "audio" => self.run(Act::Ask("audio", json!({})), Held::default()),
             "widgets" => self.ask("hub", json!({})),
             "settings" => {
                 spawn(crate::settings_window::open_settings(app));

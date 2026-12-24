@@ -31,6 +31,9 @@ mod finds;
 mod flyout;
 #[cfg(windows)]
 mod folders;
+mod gauge;
+#[cfg(windows)]
+mod gauges;
 #[cfg(windows)]
 mod hands;
 #[cfg(windows)]

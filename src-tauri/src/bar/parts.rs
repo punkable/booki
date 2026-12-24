@@ -519,6 +519,65 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             how.align = Align::Right;
             pen.words(kind, [x + w - end - 10.0, y, end, h], how, mood.ink(0.72))?;
         }
+        Look::Plate => {
+            let round = Corner::Round(8.0);
+            pen.plate(at, round, mood.ink(0.04))?;
+            pen.line(at, round, 1.0, mood.ink(0.07))?;
+        }
+        Look::Slide(part, muted) => {
+            let track = [x, y + h / 2.0 - 2.0, w, 4.0];
+            pen.plate(track, Corner::Round(2.0), mood.ink(0.2))?;
+            let long = w * part.clamp(0.0, 1.0);
+            let tint = if *muted {
+                mood.ink(0.45)
+            } else {
+                (mood.skin.mark, 1.0)
+            };
+            if long > 0.5 {
+                pen.plate([x, track[1], long, 4.0], Corner::Round(2.0), tint)?;
+            }
+            // As Windows' own: a ring with a point that grows under the hand.
+            let knob = (x + long).clamp(x + 8.0, x + w - 8.0);
+            let place = |side: f32| [knob - side / 2.0, y + h / 2.0 - side / 2.0, side, side];
+            let ground = if mood.skin.dark { [69; 3] } else { [255; 3] };
+            pen.plate(place(17.0), Corner::Round(8.5), (ground, 1.0))?;
+            pen.line(place(17.0), Corner::Round(8.5), 1.0, mood.ink(0.16))?;
+            let point = match (mood.pressed, mood.over) {
+                (true, _) => 7.0,
+                (_, true) => 11.0,
+                _ => 9.0,
+            };
+            pen.plate(place(point), Corner::Round(point / 2.0), tint)?;
+        }
+        Look::Trace(points, tone) => {
+            pen.area(points, at, (*tone, 0.18), (*tone, 1.0))?;
+        }
+        Look::Play(glyph) => {
+            let side = if mood.pressed { w * 0.94 } else { w };
+            let place = centered(at, side);
+            pen.plate(place, Corner::Round(side / 2.0), (mood.skin.accent, 1.0))?;
+            if mood.over {
+                let light = ([255; 3], 0.12);
+                pen.plate(place, Corner::Round(side / 2.0), light)?;
+            }
+            pen.glyph(glyph, centered(at, side * 0.42), (mood.skin.on_accent, 1.0))?;
+        }
+        Look::Day { today, rings } => {
+            let ink = if *today {
+                let place = centered(at, h);
+                pen.plate(place, Corner::Round(h / 2.0), (mood.skin.accent, 1.0))?;
+                (mood.skin.on_accent, 1.0)
+            } else {
+                mood.ink(1.0)
+            };
+            let weight = if *today { 600 } else { 400 };
+            pen.words(&cell.name, at, Type::new(12.0, weight).centered(), ink)?;
+            if *rings {
+                let dot = [x + w / 2.0 - 2.0, y + h - 7.0, 4.0, 4.0];
+                let ink = if *today { ink } else { (mood.skin.mark, 1.0) };
+                pen.plate(dot, Corner::Round(2.0), ink)?;
+            }
+        }
         Look::Place(glyph) => {
             let on = cell.on == Some(true);
             let round = Corner::Round(16.0);

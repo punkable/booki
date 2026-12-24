@@ -11,6 +11,8 @@ struct Dates {
     long_weekdays: Vec<String>,
     months: Vec<String>,
     long_months: Vec<String>,
+    /// By themselves: some languages decline them after a day.
+    month_names: Vec<String>,
     date: String,
     day_month: String,
     month_weekday: String,
@@ -47,17 +49,7 @@ pub(crate) struct Now {
 impl Now {
     /// Seconds from the time of the world to the PC's own.
     pub(crate) fn offset(&self) -> i64 {
-        let (y, m, d) = (
-            i64::from(self.year),
-            i64::from(self.month),
-            i64::from(self.day),
-        );
-        // The other way of `civil`.
-        let year = if m <= 2 { y - 1 } else { y };
-        let era = year.div_euclid(400);
-        let of_era = year - era * 400;
-        let of_year = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-        let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
+        let days = days_of(self.year.into(), self.month.into(), self.day.into());
         let time =
             i64::from(self.hour) * 3600 + i64::from(self.minute) * 60 + i64::from(self.second);
         // Whole quarters of an hour: the two were not read at the same moment.
@@ -79,8 +71,17 @@ pub(crate) fn words(language: &str) -> &'static Words {
     all.get(language).unwrap_or_else(|| &all["en"])
 }
 
+/// The other way: how many days after the first of 1970.
+pub(crate) fn days_of(y: i64, m: i64, d: i64) -> i64 {
+    let year = if m <= 2 { y - 1 } else { y };
+    let era = year.div_euclid(400);
+    let of_era = year - era * 400;
+    let of_year = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468
+}
+
 /// The day some days after the first of 1970, as year, month and day.
-fn civil(days: i64) -> (i64, u32, u32) {
+pub(crate) fn civil(days: i64) -> (i64, u32, u32) {
     let days = days + 719_468;
     let era = days.div_euclid(146_097);
     let of_era = days.rem_euclid(146_097);
@@ -233,6 +234,22 @@ impl Words {
         } else {
             format!("{text} {year}")
         }
+    }
+
+    /// 0 is Sunday.
+    pub(crate) fn weekday_name(&self, day: u8) -> &str {
+        &self.dates.weekdays[usize::from(day % 7)]
+    }
+    /// 1 to 12, as it begins a line.
+    pub(crate) fn month_name(&self, month: usize) -> String {
+        let name = &self.dates.month_names[(month + 11) % 12];
+        let mut letters = name.chars();
+        let first: String = letters
+            .next()
+            .into_iter()
+            .flat_map(char::to_uppercase)
+            .collect();
+        first + letters.as_str()
     }
 
     pub(crate) fn weekday(&self, now: &Now) -> String {

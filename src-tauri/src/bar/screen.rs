@@ -567,6 +567,7 @@ impl Stage {
         }
         if settings || again {
             self.renew_flyout();
+            self.renew_gauge();
             self.renew_menu();
         }
         true
@@ -627,7 +628,12 @@ impl Stage {
                 self.notch.sight.quiet = seen.quiet;
             }
             Topic::Trash => self.around.trash = value.as_u64().unwrap_or(0) as u32,
-            Topic::Stats => seen.load = read(value),
+            Topic::Stats => {
+                seen.load = read(value);
+                if let Some(load) = &seen.load {
+                    self.desk.trace.add(load);
+                }
+            }
             Topic::Devices => {
                 seen.devices = read(value);
                 let all = seen.devices.clone().unwrap_or_default();
@@ -1428,6 +1434,7 @@ impl Stage {
         if turns || (now.second, now.minute) != (self.said_at.second, self.said_at.minute) {
             self.refresh();
             self.renew_flyout();
+            self.renew_gauge();
         }
     }
 

@@ -50,6 +50,7 @@ function dates(lang) {
   return {
     weekdays: names("short"), longWeekdays: names("long"),
     months: months("short", { weekday: "short", day: "numeric" }), longMonths: months("long", { day: "numeric" }),
+    monthNames: Array.from({ length: 12 }, (_, n) => new Date(2026, n, 9).toLocaleDateString(locale, { month: "long" })),
     date: pattern({ weekday: "short", day: "numeric", month: "short" }),
     dayMonth: pattern({ day: "numeric", month: "long" }), monthWeekday: pattern({ month: "short", weekday: "short" }),
     dayShort: pattern({ day: "numeric", month: "short" }),

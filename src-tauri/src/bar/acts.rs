@@ -248,6 +248,7 @@ impl Stage {
         let next = self.comings.due(now);
         self.follow(next);
         self.due_notes(now);
+        self.due_gauge(now);
         self.see_hint(now);
     }
 
@@ -262,6 +263,7 @@ impl Stage {
             crate::page::next_tidy(),
             self.notch.next(),
             self.desk.next(),
+            self.gauge_due(),
             self.comings.next(),
         ]
         .into_iter()
@@ -460,7 +462,9 @@ impl Stage {
 
     fn down(&mut self) {
         // The bar takes the keyboard from nobody: a menu does not hear of it.
-        self.desk.closed = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
+        let flyout = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
+        let gauge = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone());
+        self.desk.closed = flyout.or(gauge);
         self.close_panels();
         let Some(from) = self.on_bar() else { return };
         self.hint.hide();
@@ -865,7 +869,16 @@ impl Stage {
                     self.open_flyout(&pin.id, anchor, keyboard);
                 }
             }
-            "widget" => self.ask("open", keys),
+            "widget" => {
+                if self.desk.closed.take().as_ref() == Some(&pin.id) {
+                    return;
+                }
+                let anchor = self.beside_tile(Some(at));
+                let keyboard = self.focus.is_some();
+                if !self.open_gauge(&pin.id, anchor, keyboard) {
+                    self.ask("open", keys);
+                }
+            }
             _ => self.open_app(pin, held),
         }
     }
@@ -1223,7 +1236,9 @@ impl Stage {
         // What opens a panel has its page ready by the time it is pressed.
         let opens = speaks.is_some_and(|at| {
             let pin = self.pin(&self.shown[at].tile.id);
-            pin.is_some_and(|pin| pin.kind == "widget")
+            pin.is_some_and(|pin| {
+                pin.kind == "widget" && !super::gauge::has(cards::widget_of(&pin))
+            })
         });
         self.prepare_at = opens.then(|| now + Duration::from_millis(140));
         if speaks.is_none() || now >= self.warm {
@@ -1330,13 +1345,16 @@ impl Stage {
         if panel {
             let next = self.comings.summon(Instant::now());
             self.follow(next);
-            if pin.kind == "widget" {
-                return self.ask("open", keys);
-            }
             let holder = super::pins::group_of(&self.cfg.pinned, id).map(|group| group.id.as_str());
             let on = holder.unwrap_or(id);
             let at = self.shown.iter().position(|shown| shown.tile.id == on);
             let anchor = self.beside_tile(at);
+            if pin.kind == "widget" {
+                if !self.open_gauge(id, anchor, false) {
+                    self.ask("open", keys);
+                }
+                return;
+            }
             return self.open_flyout(id, anchor, false);
         }
         match self.shown.iter().position(|shown| shown.tile.id == id) {

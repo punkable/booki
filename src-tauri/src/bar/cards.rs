@@ -35,6 +35,8 @@ pub(crate) struct Device {
     pub kind: String,
     pub charging: bool,
     pub settled: Option<bool>,
+    /// The left one, the right one and the case of some earbuds.
+    pub parts: Vec<Option<f32>>,
     /// Who read it: "airpods" for what is only heard nearby.
     pub source: String,
 }
@@ -532,6 +534,23 @@ fn line_of(text: &str) -> String {
     }
     let cut: String = line.chars().take(MOST - 3).collect();
     format!("{}...", cut.trim_end())
+}
+
+impl Load {
+    pub(crate) fn of(&self, metric: &str) -> f32 {
+        match metric {
+            "cpu" => self.cpu,
+            "ram" => self.mem,
+            "disk" => self.disk,
+            _ => 0.0,
+        }
+    }
+    pub(crate) fn down(&self) -> f32 {
+        self.net_down_kbps
+    }
+    pub(crate) fn up(&self) -> f32 {
+        self.net_up_kbps
+    }
 }
 
 /// Everything a card is made from.

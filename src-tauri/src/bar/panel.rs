@@ -48,6 +48,8 @@ const BLINK: Duration = Duration::from_millis(530);
 pub(super) enum Used {
     /// A cell was used, with the keys that were held.
     Act(usize, Act, Held),
+    /// It was slid with the arrows, by this much of it all.
+    Nudge(usize, Act, f32),
     /// Its menu was asked for.
     Menu(Option<Menu>),
     /// It was pressed where there is nothing.
@@ -525,9 +527,9 @@ impl Panel {
                         used.push(Used::Blank);
                     }
                     // Taken somewhere, it is asked for where it is let go.
-                    let seeks = |at: &usize| self.sheet.cells[*at].act == Some(Act::Seek);
-                    if let Some(at) = press.cell.filter(seeks) {
-                        used.push(Used::Act(at, Act::Seek, held));
+                    let slides = |at: &usize| self.slides(*at).is_some();
+                    if let Some(at) = press.cell.filter(slides) {
+                        used.extend(self.slides(at).map(|act| Used::Act(at, act, held)));
                     }
                     let same = press.cell.filter(|cell| self.over == Some(*cell));
                     if let Some(at) = same.filter(|_| !press.writing) {
@@ -555,7 +557,7 @@ impl Panel {
 
     fn use_cell(&self, at: usize, held: Held, used: &mut Vec<Used>) {
         if let Some(act) = self.sheet.cells.get(at).and_then(|cell| cell.act.clone()) {
-            if act != Act::Seek {
+            if !act.slides() {
                 used.push(Used::Act(at, act, held));
             }
         }
@@ -568,12 +570,17 @@ impl Panel {
         Some(((self.pointer()?[0] - x) / w).clamp(0.0, 1.0))
     }
 
+    /// What a cell that is dragged along does.
+    fn slides(&self, at: usize) -> Option<Act> {
+        self.sheet.cells.get(at)?.act.clone().filter(Act::slides)
+    }
+
     fn seek(&self, used: &mut Vec<Used>) {
         let at = self.press.as_ref().and_then(|press| press.cell);
-        let Some(at) = at.filter(|&at| self.sheet.cells[at].act == Some(Act::Seek)) else {
+        let Some((at, act)) = at.and_then(|at| Some((at, self.slides(at)?))) else {
             return;
         };
-        used.push(Used::Act(at, Act::Seek, Held::default()));
+        used.push(Used::Act(at, act, Held::default()));
     }
 
     fn drag(&mut self, paint: &Paint, used: &mut Vec<Used>) {
@@ -593,7 +600,7 @@ impl Panel {
         let far = f64::from(x - press.from[0]).hypot(f64::from(y - press.from[1]));
         let taken = press.cell.filter(|&at| {
             let cell = &self.sheet.cells[at];
-            !cell.id.is_empty() && cell.act != Some(Act::Seek)
+            !cell.id.is_empty() && !cell.act.as_ref().is_some_and(Act::slides)
         });
         if let Some(at) = taken.filter(|_| far > f64::from(8.0 * self.scale)) {
             self.press = None;
@@ -704,6 +711,12 @@ impl Panel {
             _ => None,
         };
         let here = self.focus;
+        let slides = here.and_then(|at| Some((at, self.slides(at)?)));
+        if let (Some((at, act)), Some(way @ (Way::Left | Way::Right))) = (slides, way) {
+            let by = if way == Way::Left { -0.05 } else { 0.05 };
+            used.push(Used::Nudge(at, act, by));
+            return;
+        }
         if way == Some(Way::Right) || way == Some(Way::Left) {
             // In a menu they go into another one, and back.
             let next = |cell: &super::sheet::Cell| match cell.look {

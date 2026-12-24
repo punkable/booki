@@ -79,11 +79,27 @@ pub(crate) enum Act {
     /// Of the song that is on.
     Song(&'static str),
     Seek,
+    /// The volume of an app, by its place, or of it all; and its silence.
+    Volume(Option<usize>),
+    Mute(Option<usize>),
+    /// Another month: back, on, or this one.
+    Month(i32),
+    /// The app that plays.
+    Player,
+    /// A device gets a card of its own beside this one: its name and kind.
+    OwnCard(String, String, String),
     CancelDownload(String),
     Untray(Option<String>),
     /// A result of the launcher.
     Result(usize),
     Close,
+}
+
+impl Act {
+    /// It is dragged along, not pressed.
+    pub(crate) fn slides(&self) -> bool {
+        matches!(self, Self::Seek | Self::Volume(_))
+    }
 }
 
 /// Which menu.
@@ -194,6 +210,19 @@ pub(crate) enum Look {
     },
     /// What a sum came to: what was asked, and what Return does.
     Answer(String, String),
+    /// How loud something is; `true` when it is muted.
+    Slide(f32, bool),
+    /// The last while of a reading, from 0 to 1.
+    Trace(Vec<f32>, Rgb),
+    /// What holds a few things together.
+    Plate,
+    /// The button that plays.
+    Play(&'static str),
+    /// A day of the month.
+    Day {
+        today: bool,
+        rings: bool,
+    },
     /// Somewhere to let files go.
     Place(&'static str),
     Cover(Option<Picture>),
@@ -290,13 +319,17 @@ impl Cell {
     pub(crate) fn role(&self) -> Role {
         match &self.look {
             Look::Field => Role::Edit,
+            Look::Slide(..) => Role::Slider,
             Look::Bar(..) if self.act.is_some() => Role::Slider,
             Look::Row { .. } => Role::MenuItem,
             Look::Tile { .. } | Look::Photo(..) | Look::Hit { .. } | Look::Widget(_) => Role::Item,
             _ if self.act.is_some() => Role::Button,
-            Look::Head | Look::Label | Look::Words { .. } | Look::Agent { .. } | Look::Side => {
-                Role::Text
-            }
+            Look::Head
+            | Look::Label
+            | Look::Words { .. }
+            | Look::Agent { .. }
+            | Look::Side
+            | Look::Day { .. } => Role::Text,
             _ => Role::None,
         }
     }

@@ -139,6 +139,18 @@ if ($Only -eq 'panels') {
       Say "after its undo by voice: $((Read-Pins | ForEach-Object id) -join ' ')"
     } catch { "aloud: $_" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   }
+  # The panels of the widgets, beside the page's own.
+  $widgets = @(foreach ($kind in 'clock', 'system', 'volume', 'media', 'battery', 'devices') { @{ id = "w$kind"; kind = 'widget'; widget = $kind; style = @{ metrics = @('cpu', 'ram', 'disk', 'net') } } })
+  $widgets[0].style.tasks = @(@{ id = 't'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } })
+  foreach ($who in 'page', 'rust') {
+    foreach ($tone in 'dark', 'light') {
+      Use-Booki "gauges-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $widgets; iconSize = 48 } {
+        # Six cards; the bar is measured in the picture, so go along it in steps.
+        Start-Sleep -Seconds 5; $x = $half - 260
+        foreach ($n in 0..5) { Move-Hand ($x + 104 * $n) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2600; Save-Picture "gauge-$n-$tone-$who" 720; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500 }
+      }
+    }
+  }
   # What each thing takes while it is open: drawn by Rust, or a page.
   Use-Booki 'weighs' @{ pinned = $more } {
     Start-Sleep -Seconds 170
