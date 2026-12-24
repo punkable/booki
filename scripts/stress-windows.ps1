@@ -84,13 +84,14 @@ function Assert-Inside([string]$What) {
 }
 function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust'; appNotices = $false }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $null = [Booki.Hand]::SetCursorPos(640, 300)
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   $until = (Get-Date).AddSeconds(25); while (-not @(Get-Tiles).Count -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 400 }
   Start-Sleep -Seconds 3
+  if ($pins.Count -and $Label -ne 'empty' -and -not (Read-Config).pinned) { Trouble "${Label}: Booki did not take these settings" }
   try { & $Then } catch { Trouble "${Label}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" }
   Do-Mouse 4; Send-Keys '{ESC}'; Assert-Well $Label
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
@@ -200,8 +201,8 @@ Use-Booki 'takes-off' @{} {
 }
 # The screen changes under it, and Windows' own shell starts again.
 Use-Booki 'screen' @{} {
-  $mode = [Booki.Hand+Mode]::new(); $mode.size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $null = [Booki.Hand]::EnumDisplaySettingsW($null, -1, [ref]$mode); $w = $mode.width; $h = $mode.height
-  foreach ($size in @(800, 600), @(1280, 1024), @($w, $h)) {
+  $mode = [Booki.Hand+Mode]::new(); $mode.size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $null = [Booki.Hand]::EnumDisplaySettingsW($null, -1, [ref]$mode); 
+  foreach ($size in @(800, 600), @(1280, 1024), @(1024, 768)) {
     $mode.width = $size[0]; $mode.height = $size[1]; $mode.fields = 0x180000; $done = [Booki.Hand]::ChangeDisplaySettingsW([ref]$mode, 0); Start-Sleep -Seconds 3
     $real = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bar = Get-Windows 'BookiHands' | Select-Object -First 1
     Say "screen $($size -join 'x') ($done): now $($real.Width)x$($real.Height), the bar at $($bar.Current.BoundingRectangle)"; Save-Picture "screen-$($size[0])"
