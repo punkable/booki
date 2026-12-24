@@ -152,6 +152,20 @@ pub(crate) fn start(app: &AppHandle) -> bool {
         })
         .is_ok()
         && told.recv_timeout(Duration::from_secs(5)).unwrap_or(false)
+        && slowly()
+}
+
+/// The pages' thread, busy for as long as `BOOKI_SLOW` says: what is drawn
+/// goes on all the same (scripts/prefs-windows.ps1).
+fn slowly() -> bool {
+    #[cfg(debug_assertions)]
+    if let Some(time) = std::env::var("BOOKI_SLOW")
+        .ok()
+        .and_then(|time| time.parse().ok())
+    {
+        std::thread::sleep(Duration::from_secs(time));
+    }
+    true
 }
 
 fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {

@@ -65,7 +65,11 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page) {
   Start-Sleep -Seconds 3
   # One that does not answer would stop everything here.
   $answer = [IntPtr]::Zero; $window = [IntPtr](Get-Settings).Current.NativeWindowHandle
-  if ([Booki.Win]::SendMessageTimeoutW($window, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$answer) -eq [IntPtr]::Zero) { Fail "$Label does not answer"; Stop-Settings $Label; exit 1 }
+  if ([Booki.Win]::SendMessageTimeoutW($window, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$answer) -eq [IntPtr]::Zero) {
+    $since = Get-Date; while (((Get-Date) - $since).TotalSeconds -lt 30 -and [Booki.Win]::SendMessageTimeoutW($window, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 2000, [ref]$answer) -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 300 }
+    Fail "$Label did not answer for 5 seconds, and for $([int]((Get-Date) - $since).TotalSeconds) more"
+    if (((Get-Date) - $since).TotalSeconds -ge 30) { Stop-Settings $Label; exit 1 }
+  }
 }
 # The whole window with its frame, over what is behind.
 function Save-Screen([string]$Label) {
@@ -155,6 +159,10 @@ Stop-Settings 'prefs-used'
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
+# The web part takes its time: what Rust draws does not wait for it.
+$env:BOOKI_SLOW = '25'; $began = Get-Date; Start-Settings 'prefs-slow' 'dark' 'home'
+foreach ($page in 'apps', 'system', 'dock') { Use-Named $titles[$page] }; Save-Screen 'slow'; Say "with the pages busy for 25 s, Settings was used after $([int]((Get-Date) - $began).TotalSeconds) s"
+Stop-Settings 'prefs-slow'; $env:BOOKI_SLOW = $null
 # As Windows 10 writes it, without the font of Windows 11.
 $env:BOOKI_OLD_FONT = '1'; Start-Settings 'prefs-ten' 'light' 'home'; Save-Screen 'ten-home'; foreach ($page in 'dock', 'widgets') { Use-Named $titles[$page]; Save-Screen "ten-$page" }
 Stop-Settings 'prefs-ten'; $env:BOOKI_OLD_FONT = $null

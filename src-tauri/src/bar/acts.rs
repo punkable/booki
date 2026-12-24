@@ -141,8 +141,10 @@ impl Stage {
             let _ = page.set_always_on_top(self.cfg.always_on_top);
             crate::CURSOR_RESYNC.store(true, Ordering::Release);
             let _ = page.show();
-            if let Ok(window) = page.hwnd() {
-                win::raise_topmost(window.0 as isize);
+            // Its handle is known: asking the page for it would be to wait.
+            match crate::page::window("dock") {
+                0 => {}
+                window => win::raise_topmost(window),
             }
         } else {
             let _ = page.hide();

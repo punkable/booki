@@ -49,6 +49,8 @@ pub mod capture;
 #[cfg(windows)]
 mod devices;
 #[cfg(windows)]
+pub(crate) mod displays;
+#[cfg(windows)]
 pub(crate) use devices::device_batteries;
 #[cfg(windows)]
 pub mod link_drop;

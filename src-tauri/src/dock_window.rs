@@ -137,31 +137,107 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
     });
 }
 
+/// A screen, in pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Display {
+    pub name: String,
+    pub at: [i32; 2],
+    pub size: [u32; 2],
+    pub scale: f64,
+    pub primary: bool,
+}
+impl Display {
+    pub(crate) fn position(&self) -> PhysicalPosition<i32> {
+        PhysicalPosition::new(self.at[0], self.at[1])
+    }
+    pub(crate) fn size(&self) -> PhysicalSize<u32> {
+        PhysicalSize::new(self.size[0], self.size[1])
+    }
+    pub(crate) fn scale_factor(&self) -> f64 {
+        self.scale
+    }
+}
+
+/// All of them. On Windows it waits for no other thread.
+pub(crate) fn displays(app: &AppHandle) -> Vec<Display> {
+    #[cfg(windows)]
+    {
+        let _ = app;
+        win::displays::displays()
+    }
+    #[cfg(not(windows))]
+    {
+        let name = |one: &tauri::Monitor| one.name().cloned().unwrap_or_default();
+        let first = app.primary_monitor().ok().flatten();
+        let first = first.map(|one| name(&one));
+        let all = app.available_monitors().unwrap_or_default().into_iter();
+        all.map(|one| Display {
+            at: [one.position().x, one.position().y],
+            size: [one.size().width, one.size().height],
+            scale: one.scale_factor(),
+            primary: first.as_ref() == Some(&name(&one)),
+            name: name(&one),
+        })
+        .collect()
+    }
+}
+
 /// Prefer the stable display name. Keep the preference while disconnected.
-pub(crate) fn pick_monitor(app: &AppHandle) -> Option<tauri::Monitor> {
+pub(crate) fn pick_monitor(app: &AppHandle) -> Option<Display> {
     let cfg = config::load();
-    let monitors = app.available_monitors().unwrap_or_default();
-    let named = |name: &str| {
-        let is = |monitor: &&tauri::Monitor| monitor.name().is_some_and(|own| own == name);
-        monitors.iter().find(is).cloned()
-    };
+    let followed = FOLLOWED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    choose(displays(app), &cfg, &followed)
+}
+fn choose(all: Vec<Display>, cfg: &config::Config, followed: &str) -> Option<Display> {
+    let named = |name: &str| all.iter().find(|one| one.name == name).cloned();
     let primary = || {
-        let primary = app.primary_monitor().ok().flatten();
-        primary.or_else(|| monitors.first().cloned())
+        let primary = all.iter().find(|one| one.primary);
+        primary.or(all.first()).cloned()
     };
     if cfg.monitor == FOLLOW_POINTER {
-        let followed = FOLLOWED.lock().unwrap().clone();
-        if let Some(monitor) = named(&followed) {
-            return Some(monitor);
+        if let Some(display) = named(followed) {
+            return Some(display);
         }
     }
     if !cfg.monitor_name.is_empty() {
         return named(&cfg.monitor_name).or_else(primary);
     }
-    let numbered = usize::try_from(cfg.monitor)
-        .ok()
-        .and_then(|at| monitors.get(at).cloned());
+    let numbered = usize::try_from(cfg.monitor).ok();
+    let numbered = numbered.and_then(|at| all.get(at).cloned());
     numbered.or_else(primary)
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+
+    #[test]
+    fn the_screen_that_was_chosen_or_the_first_one() {
+        let one = |name: &str, primary| Display {
+            name: name.into(),
+            at: [0, 0],
+            size: [100, 100],
+            scale: 1.0,
+            primary,
+        };
+        let all = || vec![one("a", false), one("b", true), one("c", false)];
+        let pick = |monitor: i32, name: &str, followed: &str| {
+            let cfg = config::Config {
+                monitor,
+                monitor_name: name.into(),
+                ..Default::default()
+            };
+            choose(all(), &cfg, followed).unwrap().name
+        };
+        assert_eq!(pick(-1, "", ""), "b");
+        assert_eq!(pick(2, "", ""), "c");
+        assert_eq!(pick(9, "", ""), "b", "it was unplugged");
+        assert_eq!(pick(0, "c", ""), "c");
+        assert_eq!(pick(0, "gone", ""), "b");
+        assert_eq!(pick(FOLLOW_POINTER, "", "a"), "a");
+        assert_eq!(pick(FOLLOW_POINTER, "", "gone"), "b");
+        assert!(choose(Vec::new(), &config::Config::default(), "").is_none());
+    }
 }
 
 /// The dock's window, to ask Windows about its screen: the bar's, or the
@@ -219,8 +295,22 @@ pub(crate) fn dock_xy(app: &AppHandle, edge: &str, ww: i32, wh: i32) -> Result<(
     })
 }
 
+/// How big it is. On Windows without waiting for the thread it belongs to.
+fn size_of_window(window: &WebviewWindow) -> Option<PhysicalSize<u32>> {
+    #[cfg(windows)]
+    if crate::page::window(window.label()) != 0 {
+        let rect = win::window_rect(crate::page::window(window.label()))?;
+        let side = |from: i32, to: i32| (to - from).max(0) as u32;
+        return Some(PhysicalSize::new(
+            side(rect.0, rect.2),
+            side(rect.1, rect.3),
+        ));
+    }
+    window.outer_size().ok()
+}
+
 pub(crate) fn position_dock(window: &WebviewWindow, edge: &str) -> Result<(), String> {
-    let wsize = window.outer_size().map_err(|e| e.to_string())?;
+    let wsize = size_of_window(window).ok_or("the window is not there")?;
     let (x, y) = dock_xy(
         window.app_handle(),
         edge,

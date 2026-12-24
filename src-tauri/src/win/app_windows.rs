@@ -274,7 +274,8 @@ pub(crate) fn move_window(hwnd: isize, x: i32, y: i32, w: i32, h: i32) {
 /// so the dock blinked behind the active app every few seconds.
 pub(crate) fn raise_topmost(hwnd: isize) {
     use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+        SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOOWNERZORDER, SWP_NOSIZE,
     };
     let handle = HWND(hwnd as *mut c_void);
     unsafe {
@@ -285,7 +286,8 @@ pub(crate) fn raise_topmost(hwnd: isize) {
             0,
             0,
             0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            // Of another thread: it is asked for and not waited for.
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS,
         );
     }
 }

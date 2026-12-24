@@ -124,7 +124,7 @@ jobs:
         run: ./scripts/bar-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
       - if: inputs.measure == 'prefs'
         shell: pwsh
-        timeout-minutes: 10
+        timeout-minutes: 18
         run: ./scripts/prefs-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe
       - if: inputs.measure == 'stress' || inputs.measure == 'wild'
         shell: pwsh

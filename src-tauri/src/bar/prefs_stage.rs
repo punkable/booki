@@ -392,12 +392,7 @@ impl Stage {
                 }
             }
             "dock" => {
-                // Only the main thread can ask for them; anyone else would wait
-                // for it, and it may be waiting for Booki to begin.
-                let app = self.app.clone();
-                let _ = self
-                    .app
-                    .run_on_main_thread(move || know(Fact::Screens(screens(&app))));
+                std::thread::spawn(|| know(Fact::Screens(screens())));
                 std::thread::spawn(|| know(Fact::Programs(programs())));
             }
             "notices" => {
@@ -1974,17 +1969,15 @@ impl Stage {
     }
 }
 
-fn screens(app: &tauri::AppHandle) -> Vec<Screen> {
-    let name = |one: &tauri::Monitor| one.name().cloned().unwrap_or_default();
-    let first = app.primary_monitor().ok().flatten().map(|one| name(&one));
-    let all = app.available_monitors().unwrap_or_default();
-    let all = all.iter().enumerate().map(|(at, one)| Screen {
+fn screens() -> Vec<Screen> {
+    let all = win::displays::displays().into_iter().enumerate();
+    all.map(|(at, one)| Screen {
         index: at as i32,
-        name: name(one),
-        size: [one.size().width, one.size().height],
-        primary: first.as_ref() == Some(&name(one)),
-    });
-    all.collect()
+        name: one.name,
+        size: one.size,
+        primary: one.primary,
+    })
+    .collect()
 }
 
 /// The programs that have a window, by the name of their file.
