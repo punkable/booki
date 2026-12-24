@@ -396,6 +396,11 @@ impl Panel {
             self.focus = None;
             self.keys = false;
             self.sheet = Sheet::default();
+            // Nothing is kept for what is not seen.
+            self.surface = None;
+            let _ = self
+                .page
+                .SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
             hands::done(self.window);
             super::aloud::forget(self.window);
         }
@@ -908,9 +913,13 @@ impl Panel {
                     pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part))?;
                 }
             }
-            let edge = if skin.dark { 0.16 } else { 0.12 };
+            let edge = match skin.dark {
+                _ if skin.strong() => 1.0,
+                true => 0.16,
+                false => 0.12,
+            };
             pen.line(whole, round, 1.0, (skin.ink, edge))?;
-            if !skin.dark {
+            if !skin.dark && !skin.strong() {
                 // The light falls on its edge.
                 let inside = [1.0, 1.0, w - 2.0, h - 2.0];
                 let round = Corner::Round((radius - 1.0).max(0.0));

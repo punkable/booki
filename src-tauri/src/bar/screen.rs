@@ -1,7 +1,5 @@
 //! The bar on Windows. It lives on a thread of its own, so nothing the engine
-//! or a page is busy with can hold it up. The page still takes the pointer and
-//! the keyboard, and what opens around the bar: it sits on top with a bar
-//! nobody sees, in the same places.
+//! or a page is busy with can hold it up.
 use super::acts::{self, Press};
 use super::cards::{Media, Readings, Told, Weather};
 use super::comings::Comings;
@@ -79,7 +77,7 @@ pub(crate) enum Tell {
     /// They were let go on it, or a link was.
     Dropped(Vec<String>, Option<String>),
     /// The program of this pin did not start.
-    Failed(String),
+    Failed(String, String),
     /// Say something beside the bar.
     Note(Box<Note>),
     Known(Known),
@@ -140,6 +138,7 @@ pub(crate) fn start(app: &AppHandle) -> bool {
                     // It was there: the page draws it from now on.
                     super::set_notch(0);
                     crate::page::tell(&app, "dock", "booki://config-changed", Value::Null);
+                    crate::page::prepare(&app, "notch");
                 }
             }
             WINDOW.store(0, Ordering::Release);
@@ -524,12 +523,11 @@ impl Stage {
                 Tell::Files(over) => self.files(over),
                 Tell::Dropped(_, Some(url)) => self.linked(url),
                 Tell::Dropped(paths, None) => self.dropped(paths),
-                Tell::Failed(id) => {
+                Tell::Failed(id, name) => {
                     self.starting = None;
                     let words = words(native_text::current());
                     let pin = super::pins::find(&self.cfg.pinned, &id);
-                    let name = pin.map(|pin| super::tiles::name_of(pin, words));
-                    let name = name.unwrap_or_default();
+                    let name = pin.map_or(name, |pin| super::tiles::name_of(pin, words));
                     self.say(Note::failed(words.with("launch.failed", "name", &name)));
                     again = true;
                 }

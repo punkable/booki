@@ -202,6 +202,7 @@ impl IDropTarget_Impl for Target_Impl {
         let valid = data
             .as_ref()
             .is_some_and(|data| !Target::files(data).is_empty() || Target::link(data).is_some());
+        let valid = valid && !(self.notch.is_some() && crate::bar::own_drag());
         self.valid.set(valid);
         unsafe {
             *effect = if valid {

@@ -3,9 +3,12 @@
 //! what each thing shows) is here and is tested anywhere; `screen.rs` puts it
 //! on Windows.
 //!
-//! It is a setting (`dockEngine`) while it learns everything the page's bar
-//! does. The page is still there: it takes the pointer and opens the panels,
-//! over a bar of its own that nobody sees.
+//! What opens beside it is here too: menus, notices, groups and folders, the
+//! notch's card and the launcher. Each is a sheet of cells (`sheet.rs`) that a
+//! window shows (`panel.rs`) and `parts.rs` paints. The dock's page is asked
+//! only for the panels of the widgets, to add things, to edit the bar and to
+//! take it to another edge. A setting (`dockEngine`) goes back to the pages,
+//! and so does Booki by itself when this Windows cannot draw it.
 #![cfg_attr(not(windows), allow(dead_code))]
 #[cfg(windows)]
 mod acts;
@@ -125,6 +128,12 @@ pub(crate) fn notch_window() -> isize {
         0 => crate::page::window("notch"),
         own => own,
     }
+}
+
+/// What is dragged was taken from Booki itself.
+#[cfg(windows)]
+pub(crate) fn own_drag() -> bool {
+    folders::OWN_DRAG.load(Ordering::Acquire)
 }
 
 /// Files are over the notch that Rust draws.

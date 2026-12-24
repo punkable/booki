@@ -71,6 +71,13 @@ pub(crate) struct Skin {
     pub tile_radius: f32,
 }
 
+impl Skin {
+    /// Windows' high contrast.
+    pub(crate) fn strong(&self) -> bool {
+        self.line == (self.ink, 1.0)
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
     Taskbar,

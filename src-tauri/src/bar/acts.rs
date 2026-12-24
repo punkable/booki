@@ -1,6 +1,6 @@
 //! What the bar does when it is used. Programs, music and volume are done
-//! here; what opens a panel or a menu is asked of the dock's page, which is
-//! only on the screen meanwhile.
+//! here; the panel of a widget is asked of the dock's page, which is only on
+//! the screen meanwhile.
 use super::cards::{self, Style};
 use super::comings::{Habit, Move};
 use super::draw::{self, ROOM};
@@ -990,6 +990,7 @@ impl Stage {
             Some(tile) if !tile.id.is_empty() => Menu::Pin(tile.id.clone()),
             _ => Menu::Dock,
         };
+        self.close_panels();
         let on = at.filter(|_| which != Menu::Dock);
         let anchor = self.beside_tile(on);
         self.open_menu(which, anchor, keys);
@@ -1210,7 +1211,7 @@ impl Stage {
             !matches!(self.shown[at].tile.face, Face::Line)
                 && !self.page.open
                 && !self.guest
-                && !self.desk.open()
+                && !self.desk.busy()
         });
         // The first waits for a hand that rests; after it, the next one comes
         // at once.
@@ -1237,7 +1238,7 @@ impl Stage {
         self.hint_at = None;
         if let Some(at) = self
             .over
-            .filter(|_| self.press.is_none() && !self.guest && !self.desk.open())
+            .filter(|_| self.press.is_none() && !self.guest && !self.desk.busy())
         {
             let (name, detail) = self.hint_of(at);
             self.show_hint(at, &name, &detail);
@@ -1371,7 +1372,7 @@ fn start(pin: PinnedApp, verb: Option<&'static str>) {
         let asked = crate::launch::launch_app(pin.path, args, verb.map(Into::into));
         if let Err(error) = block_on(asked) {
             log::warn!("launch: {error}");
-            tell(Tell::Failed(pin.id));
+            tell(Tell::Failed(pin.id, pin.name));
         }
     });
 }

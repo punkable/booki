@@ -28,7 +28,13 @@ pub(super) struct Mood<'a> {
 }
 
 impl Mood<'_> {
+    /// High contrast: nothing is told by a soft grey.
     fn ink(&self, alpha: f32) -> Tint {
+        let alpha = match alpha {
+            alpha if !self.skin.strong() || alpha == 0.0 => alpha,
+            alpha if alpha >= 0.5 => 1.0,
+            alpha => alpha.max(0.28),
+        };
         (self.skin.ink, alpha)
     }
     /// Red that is read on this ground.
@@ -53,6 +59,9 @@ fn light(pen: &Pen, at: Box4, radius: f32, mood: &Mood) -> Result<()> {
     if mood.over || mood.pressed {
         let part = if mood.pressed { 0.05 } else { 0.09 };
         pen.plate(at, Corner::Round(radius), mood.ink(part))?;
+        if mood.skin.strong() {
+            pen.line(at, Corner::Round(radius), 2.0, (mood.skin.mark, 1.0))?;
+        }
     }
     Ok(())
 }

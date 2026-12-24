@@ -168,6 +168,10 @@ impl Desk {
         let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
         open(&self.menu) || open(&self.ask) || open(&self.fly) || open(&self.hunt_panel)
     }
+    /// Something is where the names of the tiles would be.
+    pub(super) fn busy(&self) -> bool {
+        self.open() || self.note.as_ref().is_some_and(|note| note.shown)
+    }
     pub(super) fn touch(&mut self) {
         self.all_mut().for_each(Panel::touch);
     }

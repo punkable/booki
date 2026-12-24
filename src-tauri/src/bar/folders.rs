@@ -38,9 +38,19 @@ impl raw_window_handle::HasWindowHandle for From {
     }
 }
 
+/// What is being dragged left from here: the notch does not take it back.
+pub(super) static OWN_DRAG: AtomicBool = AtomicBool::new(false);
+
 /// Files go out in a real drag of Windows, so where they are let go decides
 /// what becomes of them. True when something took them.
 pub(super) fn drag_out(window: isize, paths: Vec<String>) -> bool {
+    OWN_DRAG.store(true, Ordering::Release);
+    let taken = drag_away(window, paths);
+    OWN_DRAG.store(false, Ordering::Release);
+    taken
+}
+
+fn drag_away(window: isize, paths: Vec<String>) -> bool {
     let icon = paths.first().and_then(|path| icon_cache::icon(path));
     let taken = Arc::new(AtomicBool::new(false));
     let told = taken.clone();
