@@ -61,6 +61,10 @@ function Get-Tiles {
   }
 }
 function Get-Tile([string]$Name) { Get-Tiles | Where-Object Name -Like "$Name*" | Select-Object -First 1 }
+function Click-Named([string]$Name) {
+  foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Children', $everything)) { if ($one.Current.Name -like $Name) { $at = $one.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; return } } }
+  Trouble "nothing is called $Name"
+}
 function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
 function Read-Ids { (Read-Config).pinned | ForEach-Object { $_.id; $_.children | ForEach-Object id } | Where-Object { $_ } | Sort-Object }
 function Read-Health {
@@ -182,10 +186,46 @@ foreach ($folder in $old, $other) { (Get-Item $folder).LastWriteTime = (Get-Date
 Use-Booki 'leftovers' @{} {
   $left = (Test-Path $old), (Test-Path $new), (Test-Path $other); Say "leftovers: the old one is there: $($left[0]), the new one: $($left[1]), another folder: $($left[2])"
   if ($left[0] -or -not $left[1] -or -not $left[2]) { Trouble 'leftovers: not what was expected' }
-  # Too far away to be taken off: it says that it stays.
-  $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y; Do-Mouse 2; Point-At $tile.X ($tile.Y - 300) 12; Start-Sleep -Milliseconds 500; Save-Picture 'drags-far'; Do-Mouse 4; Start-Sleep -Milliseconds 600
-  if (-not (Get-Tile 'Character')) { Trouble 'drags-far: it went' }
 }
+# In from the desktop, on top of another icon; and out, as far as one likes.
+$desktop = [Environment]::GetFolderPath('Desktop'); $null = New-Item -ItemType Directory -Force (Join-Path $desktop 'A folder of mine')
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'A program of mine.lnk')); $link.TargetPath = 'C:\Windows\System32\write.exe'; $link.Save()
+Set-Content (Join-Path $desktop 'A text of mine.txt') 'x'
+function Get-OnDesktop([string]$Name) {
+  foreach ($end in '', '.txt', '.lnk') {
+    $is = [System.Windows.Automation.PropertyCondition]::new($Auto::NameProperty, "$Name$end")
+    foreach ($window in @(Get-Windows 'Progman') + @(Get-Windows 'WorkerW')) {
+      $one = $window.FindFirst('Descendants', $is)
+      if ($one) { $at = $one.Current.BoundingRectangle; return [pscustomobject]@{ X = [int]($at.X + $at.Width / 2); Y = [int]($at.Y + 24) } }
+    }
+  }
+}
+Use-Booki 'hands' @{} {
+  (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 2
+  foreach ($name in 'A program of mine', 'A folder of mine', 'A text of mine') {
+    $label = $name -replace ' ', '-'; $from = Get-OnDesktop $name
+    if (-not $from) { Trouble "hands: $name is not on the desktop"; Save-Picture "hands-none-$label"; continue }
+    $tile = Get-Tile 'Character'; $count = @(Read-Ids).Count
+    Point-At $from.X $from.Y; Start-Sleep -Milliseconds 200; Do-Mouse 2; Start-Sleep -Milliseconds 200
+    Point-At ($from.X + 30) ($from.Y + 10) 8; Point-At $tile.X $tile.Y 25; Point-At ($tile.X + 2) $tile.Y; Start-Sleep -Milliseconds 700
+    Save-Picture "hands-in-$label"; Do-Mouse 4; Start-Sleep -Seconds 2
+    $now = @((Read-Config).pinned | ForEach-Object { if ($_.name) { $_.name } else { $_.kind } }); Say "hands, after ${name}: $($now -join ', ')"
+    $came = @(Read-Ids).Count - $count
+    if ($name -like '*text*') { if ($came) { Trouble 'hands: a text let go on an app was pinned' } } elseif ($came -ne 1) { Trouble "hands: $name was not pinned" }
+    Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force; Point-At 640 300; Start-Sleep -Milliseconds 400
+  }
+  $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y; Do-Mouse 2; Point-At ($tile.X + 260) ($tile.Y - 380) 20; Start-Sleep -Milliseconds 400; Save-Picture 'hands-out'
+  Do-Mouse 4; Start-Sleep -Milliseconds 900; Save-Picture 'hands-out-after'
+  if (Get-Tile 'Character') { Trouble 'hands: let go far away, it is still there' }
+  Click-Named 'Undo'; Start-Sleep -Milliseconds 900; if (-not (Get-Tile 'Character')) { Trouble 'hands: Undo did not bring it back' }
+  # Out of a group, and let go on the desktop.
+  $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 900
+  $one = Get-Windows 'BookiPanel' | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -like 'Registry*' } | Select-Object -First 1
+  if (-not $one) { Trouble 'hands: nothing in the group'; return }
+  $at = $one.Current.BoundingRectangle; Point-At ($at.X + $at.Width / 2) ($at.Y + $at.Height / 2); Do-Mouse 2; Point-At 800 200 20; Start-Sleep -Milliseconds 400; Save-Picture 'hands-group'
+  Do-Mouse 4; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Registry')) { Trouble 'hands: it did not come out of its group' }
+}
+Remove-Item (Join-Path $desktop 'A * of mine*') -Recurse -Force -ErrorAction SilentlyContinue
 Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
 
 # The same, over and over: nothing may pile up.
@@ -244,10 +284,6 @@ Use-Booki 'screen' @{} {
 # What each thing leaves in memory once it is closed.
 if ($Wild) {
   Use-Booki 'leaves' @{ pinned = $pins + $widgets } {
-    function Click-Named([string]$Name) {
-      foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Children', $everything)) { if ($one.Current.Name -like $Name) { $at = $one.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; return } } }
-      Trouble "leaves: nothing is called $Name"
-    }
     function Open-Menu([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 450 }
     function Open-Tile([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1200 }
     function Close-Folders { foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { try { $window.Quit() } catch { } } }

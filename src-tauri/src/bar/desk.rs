@@ -811,9 +811,16 @@ impl Stage {
         };
         let scale = self.panel_scale();
         let texts = [name.as_str(), ""];
-        let shown = self
-            .hint
-            .show(&self.paint, skin, scale, texts, *at, "bottom", self.area);
+        let shown = self.hint.show(
+            &self.paint,
+            skin,
+            scale,
+            texts,
+            None,
+            *at,
+            "bottom",
+            self.area,
+        );
         if let Err(error) = shown {
             log::debug!("bar: {error}");
         }

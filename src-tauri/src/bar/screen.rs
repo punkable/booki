@@ -73,7 +73,7 @@ pub(crate) enum Tell {
     /// A page is there: the dock's, or the notch's.
     PageCame(bool),
     /// Files are being dragged over it.
-    Files(bool),
+    Files(Option<Vec<String>>),
     /// They were let go on it, or a link was.
     Dropped(Vec<String>, Option<String>),
     /// The program of this pin did not start.
@@ -316,6 +316,8 @@ pub(super) struct Stage {
     pub(super) guest: bool,
     pub(super) guest_until: Option<Instant>,
     pub(super) dropping: bool,
+    /// What they are.
+    pub(super) load: super::pins::Load,
     /// The pin whose program was started, until it has a window.
     pub(super) starting: Option<(String, Instant)>,
     /// How far a bar that does not fit is scrolled, and where to.
@@ -431,6 +433,7 @@ impl Stage {
             guest: false,
             guest_until: None,
             dropping: false,
+            load: super::pins::Load::default(),
             starting: None,
             scroll: 0.0,
             scroll_wanted: 0.0,
@@ -1494,7 +1497,7 @@ pub(super) fn cover_of(media: Option<&Media>) -> Option<Picture> {
     (!id.is_empty()).then(|| Picture::Data(format!("art:{id}")))
 }
 
-fn pictures_of(tile: &Tile) -> Vec<Picture> {
+pub(super) fn pictures_of(tile: &Tile) -> Vec<Picture> {
     let mut all = match &tile.face {
         Face::Icon(picture, _) | Face::Guess(picture, _) | Face::Wide { picture, .. } => {
             vec![picture.clone()]

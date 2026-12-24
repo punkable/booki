@@ -93,7 +93,7 @@ impl Target {
         }
     }
 
-    fn over_bar(&self, over: bool) {
+    fn over_bar(&self, over: Option<Vec<String>>) {
         if self.bar {
             crate::bar::files_over(over);
         }
@@ -199,9 +199,12 @@ impl IDropTarget_Impl for Target_Impl {
         point: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
-        let valid = data
-            .as_ref()
-            .is_some_and(|data| !Target::files(data).is_empty() || Target::link(data).is_some());
+        let paths = data.as_ref().map(Target::files).unwrap_or_default();
+        let link = || {
+            data.as_ref()
+                .is_some_and(|data| Target::link(data).is_some())
+        };
+        let valid = !paths.is_empty() || link();
         let valid = valid && !(self.notch.is_some() && crate::bar::own_drag());
         self.valid.set(valid);
         unsafe {
@@ -216,7 +219,7 @@ impl IDropTarget_Impl for Target_Impl {
             return Ok(());
         }
         if self.bar {
-            self.over_bar(valid);
+            self.over_bar(valid.then_some(paths));
         } else if valid {
             self.tell(
                 "tauri://drag-enter",
@@ -254,7 +257,7 @@ impl IDropTarget_Impl for Target_Impl {
     }
     fn DragLeave(&self) -> windows::core::Result<()> {
         self.valid.set(false);
-        self.over_bar(false);
+        self.over_bar(None);
         if let Some(notch) = self.notch {
             crate::bar::files_over_notch(notch, false);
         } else if !self.bar {
@@ -270,7 +273,7 @@ impl IDropTarget_Impl for Target_Impl {
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         self.valid.set(false);
-        self.over_bar(false);
+        self.over_bar(None);
         if let Some(notch) = self.notch {
             crate::bar::files_over_notch(notch, false);
         }

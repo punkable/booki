@@ -447,7 +447,6 @@ export default {
   "dock.pageHint": "Cuándo se oculta, a qué cede el paso y dónde vive.",
   "dock.update": "● Actualización disponible",
   "drag.makeGroup": "Crear grupo",
-  "drag.stays": "Se queda donde estaba",
   "drop.addTo": "Añadir a {name}",
   "drop.collect": "Suelta para descargar",
   "drop.moveTo": "Mover a {name}",

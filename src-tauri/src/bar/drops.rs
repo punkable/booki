@@ -38,6 +38,12 @@ impl Stage {
             }
             let pin = pins::find(&self.cfg.pinned, &shown.tile.id);
             let kind = pin.map_or("", |pin| pin.kind.as_str());
+            let beside = pin.is_some_and(|pin| {
+                kind == "app" && !self.is_blip(pin) && pins::goes_beside(self.load, pin)
+            });
+            if beside {
+                break;
+            }
             let collects = pin.is_some_and(|pin| pin.widget.as_deref() == Some("collector"));
             // A group takes most of its tile, and all of it across.
             let (margin, side) = match kind {
@@ -102,9 +108,10 @@ impl Stage {
     }
 
     /// Files or a link came over the bar, or went.
-    pub(super) fn files(&mut self, over: bool) {
-        self.dropping = over;
-        if over {
+    pub(super) fn files(&mut self, over: Option<Vec<String>>) {
+        self.dropping = over.is_some();
+        if let Some(paths) = over {
+            self.load = pins::load_of(&paths, is_folder);
             self.close_panels();
             self.look_for_partners();
             let next = self.comings.summon(Instant::now());
@@ -120,9 +127,10 @@ impl Stage {
     }
 
     pub(super) fn dropped(&mut self, paths: Vec<String>) {
+        self.load = pins::load_of(&paths, is_folder);
         let spot = self.drop_spot();
         let pin = self.drop_pin(&spot);
-        self.files(false);
+        self.files(None);
         if paths.is_empty() {
             return;
         }
@@ -189,7 +197,7 @@ impl Stage {
     /// once when it was let go right on their card.
     pub(super) fn linked(&mut self, url: String) {
         let on = self.drop_pin(&self.drop_spot());
-        self.files(false);
+        self.files(None);
         let card = on.filter(|pin| pin.kind == "widget").map(|pin| pin.id);
         self.ask("link", json!({ "url": url, "id": card }));
     }
@@ -216,6 +224,14 @@ impl Stage {
             }
         });
     }
+}
+
+fn is_folder(path: &str) -> bool {
+    // One on another computer that is off would hold the bar.
+    if crate::win::on_network(path) {
+        return std::path::Path::new(path).extension().is_none();
+    }
+    std::path::Path::new(path).is_dir()
 }
 
 fn is_bin(path: &str) -> bool {

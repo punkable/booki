@@ -1,5 +1,5 @@
 //! The name of what the pointer is on, beside the bar.
-use super::paint::{Corner, Paint, Type};
+use super::paint::{Corner, Paint, Pixels, Type};
 use super::screen::make_window;
 use super::skin::Skin;
 use windows::core::{Interface, Result};
@@ -15,11 +15,14 @@ use windows_numerics::Vector2;
 
 const PAD: [f32; 2] = [10.0, 7.0];
 const MOST: f32 = 280.0;
+/// The picture before the name, and the air after it.
+const PICTURE: [f32; 2] = [24.0, 8.0];
 
 pub(super) struct Hint {
     window: HWND,
     _target: DesktopWindowTarget,
     visual: SpriteVisual,
+    /// The name, the line under it and the place.
     shown: Option<(String, String, [i32; 4])>,
 }
 
@@ -68,6 +71,7 @@ impl Hint {
         skin: &Skin,
         scale: f32,
         [name, detail]: [&str; 2],
+        picture: Option<&Pixels>,
         beside: [f32; 2],
         edge: &str,
         area: [f32; 4],
@@ -80,7 +84,12 @@ impl Hint {
             let more = paint.measure(detail, second, MOST);
             size = [size[0].max(more[0]), size[1] + more[1] + 1.0];
         }
-        let size = [size[0] + PAD[0] * 2.0, size[1] + PAD[1] * 2.0];
+        let mut left = PAD[0];
+        if picture.is_some() {
+            left += PICTURE[0] + PICTURE[1];
+            size[1] = size[1].max(PICTURE[0]);
+        }
+        let size = [size[0] + left + PAD[0], size[1] + PAD[1] * 2.0];
         let [w, h] = size.map(|side| (side * scale).ceil());
         let [x, y] = match edge {
             "top" => [beside[0] - w / 2.0, beside[1]],
@@ -98,8 +107,18 @@ impl Hint {
         ];
         let place = [at[0], at[1], w, h].map(|side| side as i32);
         let next = (name.to_string(), detail.to_string(), place);
-        if self.shown.as_ref() == Some(&next) {
-            return Ok(());
+        if let Some(shown) = &mut self.shown {
+            if *shown == next {
+                return Ok(());
+            }
+            // Only going along with the hand.
+            if (&shown.0, &shown.1, &shown.2[2..]) == (&next.0, &next.1, &place[2..]) {
+                let how = SWP_NOACTIVATE | SWP_NOSIZE;
+                let [x, y, ..] = place;
+                let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, 0, 0, how) };
+                shown.2 = place;
+                return Ok(());
+            }
         }
         let surface = paint.surface([w, h])?;
         paint.draw(&surface, scale, |pen| {
@@ -107,12 +126,19 @@ impl Hint {
             let ground = if skin.dark { [44; 3] } else { [249; 3] };
             pen.plate(whole, Corner::Round(6.0), (ground, 1.0))?;
             pen.line(whole, Corner::Round(6.0), 1.0, skin.line)?;
-            let wide = w / scale - PAD[0] * 2.0 + 1.0;
+            let wide = w / scale - left - PAD[0] + 1.0;
+            let mut down = PAD[1];
+            if let Some(picture) = picture {
+                let middle = h / scale / 2.0;
+                let side = PICTURE[0];
+                pen.icon(picture, [PAD[0], middle - side / 2.0, side, side], false)?;
+                down = middle - top / 2.0;
+            }
             let ink = skin.ink;
-            pen.words(name, [PAD[0], PAD[1], wide, top], first, (ink, 1.0))?;
+            pen.words(name, [left, down, wide, top], first, (ink, 1.0))?;
             if !detail.is_empty() {
                 let below = [
-                    PAD[0],
+                    left,
                     PAD[1] + top + 1.0,
                     wide,
                     h / scale - PAD[1] * 2.0 - top,

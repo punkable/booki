@@ -26,7 +26,7 @@ pub(super) struct Drag {
     pub groups: bool,
     /// Letting go takes it off.
     pub leaves: bool,
-    /// It is too far for letting go to do anything.
+    /// It is off the bar, but not yet enough to be taken off.
     pub away: bool,
 }
 
@@ -117,7 +117,7 @@ impl Stage {
         };
         let words = words(native_text::current());
         let far = self.pulled(at);
-        let leaves = far > 44.0 && far < 150.0;
+        let leaves = far > 44.0;
         let along = self.along(at)[0];
         let kind = |id: &str| {
             let pin = self.cfg.pinned.iter().find(|pin| pin.id == id);
@@ -153,11 +153,7 @@ impl Stage {
         });
         let mut next = (None, false);
         let mut hint: Option<(usize, String)> = None;
-        if leaves {
-            hint = Some((moved, words.get("m.remove").into()));
-        } else if far >= 150.0 {
-            hint = Some((moved, words.get("drag.stays").into()));
-        } else if far <= 30.0 {
+        if far <= 30.0 {
             match aim(along, &others, armed_at) {
                 Aim::With(other) => {
                     let into = index(other);
@@ -186,6 +182,11 @@ impl Stage {
             (drag.at, drag.leaves, drag.away) = (at, leaves, far > 30.0);
         }
         match hint {
+            _ if leaves => {
+                let of = super::screen::pictures_of(&self.shown[moved].tile);
+                let picture = of.first().and_then(|picture| self.pictures.get(picture));
+                self.show_name_at_pointer(words.get("m.remove"), picture.as_deref());
+            }
             Some((at, text)) => self.show_hint(at, &text, ""),
             None => self.hint.hide(),
         }

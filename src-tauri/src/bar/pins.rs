@@ -149,6 +149,68 @@ pub(crate) fn ungroup(pins: &mut Vec<PinnedApp>, id: &str) -> bool {
     true
 }
 
+/// What is being brought to the bar from elsewhere in Windows.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) enum Load {
+    /// Something an app may open.
+    #[default]
+    Files,
+    /// Programs, or their shortcuts.
+    Programs,
+    Folders,
+}
+
+pub(crate) fn load_of(paths: &[String], is_folder: impl Fn(&str) -> bool) -> Load {
+    const PROGRAMS: [&str; 6] = [".exe", ".lnk", ".url", ".appref-ms", ".bat", ".cmd"];
+    let program = |path: &String| {
+        let path = path.to_lowercase();
+        PROGRAMS.iter().any(|end| path.ends_with(end))
+    };
+    if paths.is_empty() {
+        Load::Files
+    } else if paths.iter().all(|path| is_folder(path)) {
+        Load::Folders
+    } else if paths.iter().all(|path| program(path) || is_folder(path)) {
+        Load::Programs
+    } else {
+        Load::Files
+    }
+}
+
+/// Whether what is let go right on this app is pinned beside it instead of
+/// being opened with it: nobody opens a program with another one, and few
+/// apps open a folder.
+pub(crate) fn goes_beside(load: Load, app: &PinnedApp) -> bool {
+    const EDITORS: [&str; 11] = [
+        "visual studio",
+        "code",
+        "vscodium",
+        "cursor",
+        "windsurf",
+        "zed",
+        "sublime",
+        "notepad++",
+        "intellij",
+        "webstorm",
+        "pycharm",
+    ];
+    let names = [
+        app.name.to_lowercase(),
+        name_of_file(&app.path).to_lowercase(),
+    ];
+    let edits = |name: &String| {
+        EDITORS.iter().any(|editor| {
+            name.strip_prefix(editor)
+                .is_some_and(|rest| !rest.starts_with(char::is_alphabetic))
+        })
+    };
+    match load {
+        Load::Files => false,
+        Load::Programs => true,
+        Load::Folders => !names.iter().any(edits),
+    }
+}
+
 /// "C:\\Apps\\Notes.exe" → "Notes".
 pub(crate) fn name_of_file(path: &str) -> String {
     let path = path.trim_end_matches(['\\', '/']);
@@ -339,6 +401,29 @@ mod tests {
             _ => pin.id.clone(),
         };
         pins.iter().map(one).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn programs_and_folders_are_pinned_beside_an_app_not_opened_with_it() {
+        let of = |paths: &[&str]| {
+            let paths: Vec<_> = paths.iter().map(|path| path.to_string()).collect();
+            load_of(&paths, |path| path.ends_with("folder"))
+        };
+        assert_eq!(of(&["C:/a.LNK", "C:/b.exe"]), Load::Programs);
+        assert_eq!(of(&["C:/a folder"]), Load::Folders);
+        assert_eq!(of(&["C:/a folder", "C:/b.exe"]), Load::Programs);
+        assert_eq!(of(&["C:/a.txt", "C:/b.exe"]), Load::Files);
+        assert_eq!(of(&[]), Load::Files);
+        let app = |name: &str| PinnedApp {
+            name: name.into(),
+            kind: "app".into(),
+            ..Default::default()
+        };
+        assert!(goes_beside(Load::Programs, &app("Visual Studio Code")));
+        assert!(!goes_beside(Load::Folders, &app("Visual Studio Code")));
+        assert!(goes_beside(Load::Folders, &app("Chrome")));
+        assert!(goes_beside(Load::Folders, &app("Codec Player")));
+        assert!(!goes_beside(Load::Files, &app("Chrome")));
     }
 
     #[test]

@@ -5,6 +5,7 @@ use super::cards::{self, Style};
 use super::drags::Drag;
 use super::draw::{self, ROOM};
 use super::hands::{self, Hand, Held};
+use super::paint::Pixels;
 use super::screen::{Shown, Stage, AROUND};
 use super::sheet::Menu;
 use super::tiles::{Face, Window};
@@ -686,6 +687,7 @@ impl Stage {
             skin,
             self.scale,
             [name, detail],
+            None,
             beside,
             &self.cfg.edge,
             self.area,
@@ -695,8 +697,8 @@ impl Stage {
         }
     }
 
-    /// The name of what is in the hand, by it.
-    pub(super) fn show_name_at_pointer(&mut self, name: &str) {
+    /// What is in the hand or happens to it, by the pointer.
+    pub(super) fn show_name_at_pointer(&mut self, name: &str, picture: Option<&Pixels>) {
         let (Some([x, y]), Some(skin)) = (pointer_at(), &self.skin) else {
             return;
         };
@@ -706,6 +708,7 @@ impl Stage {
             skin,
             self.scale,
             [name, ""],
+            picture,
             at,
             "bottom",
             self.area,

@@ -273,9 +273,10 @@ pub(crate) fn dropped(paths: Vec<String>, link: Option<String>) {
     tell(Tell::Dropped(paths, link));
 }
 
-/// Files are being dragged over the bar.
+/// These files are being dragged over the bar (none of them: a link), or no
+/// longer.
 #[cfg(windows)]
-pub(crate) fn files_over(over: bool) {
+pub(crate) fn files_over(over: Option<Vec<String>>) {
     tell(Tell::Files(over));
 }
 

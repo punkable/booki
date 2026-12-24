@@ -525,8 +525,15 @@ impl Stage {
             fly.mark = at.and_then(|at| mark(&fly.sheet, before(&fly.sheet, at, fly.scroll)));
             fly.touch();
         }
-        let name = name_of(&pin, words(native_text::current()));
-        self.show_name_at_pointer(&name);
+        let words = words(native_text::current());
+        let on_fly = self.desk.fly.as_ref().is_some_and(|fly| fly.over_it());
+        let name = if on_fly || bar.is_some() {
+            name_of(&pin, words)
+        } else {
+            words.get("group.takeOut").into()
+        };
+        let of = self.pictures.get(&super::tiles::picture(&pin));
+        self.show_name_at_pointer(&name, of.as_deref());
         self.wake();
     }
 
