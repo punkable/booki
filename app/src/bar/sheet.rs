@@ -572,7 +572,14 @@ impl Sheet {
                     true
                 };
                 let ahead = along * sign;
-                (ahead > 1.0 && level).then_some(ahead * 4.0 + aside.abs())
+                // The menu at the side is not below what is beside it, however
+                // close its next row is.
+                let apart = if !across && (self.cells[here].fixed || self.cells[at].fixed) {
+                    (ox - x - w).max(x - ox - ow).max(0.0)
+                } else {
+                    0.0
+                };
+                (ahead > 1.0 && level).then_some(ahead * 4.0 + aside.abs() + apart * 6.0)
             };
             stops
                 .iter()
@@ -685,6 +692,30 @@ mod tests {
         assert_eq!(go(9, Way::Next), Some(0));
         assert_eq!(sheet.go(None, Way::Down), Some(0));
         assert_eq!(sheet.go(None, Way::Up), Some(9));
+    }
+
+    #[test]
+    fn down_a_board_does_not_lead_to_the_menu_beside_it() {
+        let mut sheet = grid();
+        sheet.cells.clear();
+        for row in 0..6 {
+            let mut cell = Cell::new([0.0, row as f32 * 30.0, 180.0, 28.0], Look::Card, "menu");
+            cell.fixed = true;
+            sheet.cells.push(cell.does(Act::Close));
+        }
+        for at in 0..6 {
+            let place = [
+                200.0 + (at % 3) as f32 * 100.0,
+                15.0 + (at / 3) as f32 * 84.0,
+            ];
+            let cell = Cell::new([place[0], place[1], 96.0, 80.0], Look::Card, "tile");
+            sheet.cells.push(cell.does(Act::Close));
+        }
+        let go = |from, way| sheet.go(Some(from), way);
+        assert_eq!(go(6, Way::Down), Some(9), "the tile below");
+        assert_eq!(go(10, Way::Up), Some(7));
+        assert_eq!(go(0, Way::Down), Some(1), "and the menu goes on");
+        assert_eq!(go(2, Way::Right), Some(6));
     }
 
     #[test]

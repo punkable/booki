@@ -429,8 +429,7 @@ fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()>
     pen.clipped(at, |pen| {
         match &own {
             Some(picture) => pen.through(picture, at, at, round)?,
-            // There is none, or it is still being read: the pond of Booki.
-            None if how == Seen::Sharp => pen.pond(at, 6.0, mood.skin.dark)?,
+            // There is none, or it is still being read: sky and water.
             None => {
                 pen.plate(at, round, (sky(mood), 1.0))?;
                 let water = [x, y + h * 0.55, w, h * 0.45];

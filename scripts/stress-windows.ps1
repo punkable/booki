@@ -127,7 +127,8 @@ foreach ($edge in 'bottom', 'top', 'left', 'right') {
     foreach ($name in 'Tools', 'Things', 'Clock', 'System', 'Clipboard') {
       $tile = Get-Tile $name; if (-not $tile) { Trouble "${edge}: no tile called $name"; continue }
       Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1500; Assert-Inside "$edge, $name"
-      if (-not (Get-Windows 'BookiPanel')) { Trouble "${edge}: $name did not open" }
+      foreach ($try in 1..4) { $there = Get-Windows 'BookiPanel'; if ($there) { break }; Start-Sleep -Milliseconds 500 }
+      if (-not $there) { Trouble "${edge}: $name did not open" }
       Save-Picture "edge-$edge-$name"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 350
     }
     $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Assert-Inside "$edge, menu"; Save-Picture "edge-$edge-menu"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400
