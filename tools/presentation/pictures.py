@@ -3,14 +3,15 @@ Booki on a real Windows (the CI run with measure "readme"):
 
     python tools/presentation/pictures.py FOLDER
 
-Nothing is drawn here: they are cut, made smaller and put side by side.
+The pictures are cut, made smaller and put side by side; only the banner has
+something drawn around the dock: the logo, a line and its figures.
 Needs Pillow."""
 import hashlib
 import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 root = Path(__file__).resolve().parents[2]
 out = root / "docs" / "presentation"
@@ -43,6 +44,13 @@ def middle(image, wide, tall, up=0):
     return image.crop((left, low - tall, left + wide, low))
 
 
+def near(name, centre):
+    """Around what is open, with some of the dock under it."""
+    image = shot(name)
+    left = min(max(centre - 450, 0), image.width - 900)
+    return image.crop((left, image.height - 640, left + 900, image.height - 40))
+
+
 def grid(images, columns, gap=16, ground=(13, 17, 23)):
     wide, tall = images[0].size
     rows = -(-len(images) // columns)
@@ -62,11 +70,11 @@ def clip(name, width, frames):
 
 pictures = {
     "hero-en": lambda: middle(shot("hero-light"), 1500, 640),
-    "dark-en": lambda: grid([middle(shot("hero-dark"), 1500, 640), middle(shot("group-dark"), 1500, 640)], 2),
+    "dark-en": lambda: grid([middle(shot("hero-dark"), 1500, 640), middle(shot("group-dark"), 1500, 640)], 1),
     "settings-en": lambda: settings("home-light", "appearance-light"),
     "looks-en": lambda: settings("appearance-dark", "styles-dark"),
-    "groups-en": lambda: grid([middle(shot("group-light"), 1500, 640), middle(shot("gallery-light"), 1500, 640)], 2),
-    "widgets-en": lambda: grid([middle(shot(name), 1500, 640) for name in ("system-dark", "notes-dark", "devices-light", "focus-light")], 2),
+    "groups-en": lambda: grid([near("group-light", 560), near("gallery-light", 610)], 2),
+    "widgets-en": lambda: grid([near(*one) for one in (("system-dark", 1026), ("notes-dark", 1440), ("devices-light", 1350), ("focus-light", 1470))], 2),
     "island-en": lambda: grid([notch(n) for n in (8, 40, 70)], 3),
 }
 
@@ -86,8 +94,40 @@ def notch(n):
     return image.crop((image.width // 2 - 260, image.height - 210, image.width // 2 + 260, image.height))
 
 
+def banner(tone):
+    dark = tone == "dark"
+    ground, warm, cool = ((17, 17, 21), (120, 66, 36), (18, 74, 74)) if dark else ((246, 240, 232), (255, 205, 150), (176, 224, 212))
+    text = (205, 205, 210) if dark else (70, 72, 78)
+    small = Image.new("RGB", (160, 56), ground)
+    pen = ImageDraw.Draw(small)
+    pen.ellipse((-50, -45, 45, 22), fill=warm)
+    pen.ellipse((120, -50, 215, 20), fill=cool)
+    whole = small.filter(ImageFilter.GaussianBlur(20)).resize((1600, 560), Image.BICUBIC)
+    logo = Image.open(root / "docs" / "brand" / "png" / ("logowhite.png" if dark else "logo.png")).convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    logo = logo.resize((round(logo.width * 110 / logo.height), 110), Image.LANCZOS)
+    whole.paste(logo, ((1600 - logo.width) // 2, 48), logo)
+    pen = ImageDraw.Draw(whole)
+
+    def line(words, size, y, weight):
+        font = ImageFont.truetype(str(root / "tools" / "presentation" / "fonts" / "Inter.ttf"), size)
+        font.set_variation_by_axes([14, weight] if len(font.get_variation_axes()) == 2 else [weight])
+        pen.text((800, y), words, font=font, fill=text, anchor="mm")
+
+    line("A light dock for Windows, made in Rust", 32, 200, 450)
+    strip = middle(shot(f"hero-{tone}"), 1500, 190)
+    mask = Image.new("L", strip.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, strip.width - 1, strip.height - 1), 28, fill=255)
+    whole.paste(strip, (50, 250), mask)
+    weight = json.loads((root / "tools" / "presentation" / "weight.json").read_text("utf8"))
+    line(f"{weight['restMB']} MB at rest   \u00b7   {weight['installerMB']} MB to install   \u00b7   Free and open source", 22, 500, 550)
+    return whole
+
+
 for name, make in pictures.items():
     save(make(), name)
+for tone in ("dark", "light"):
+    save(banner(tone), f"banner-{tone}")
 clip("magnify", 1000, (0, 70))
 clip("folders", 1000, (0, 90))
 clip("notch", 760, (0, 90))

@@ -144,8 +144,11 @@ Use-Booki 'moves' @{ surfaceStyle = 'glass' } '' {
     if ($n -lt 12) { $null = [Booki.Desk]::SetCursorPos($tools[0] - 120 + 10 * $n, $row) } elseif ($n -eq 13 -or $n -eq 52) { Push-Button }
     elseif ($n -ge 40 -and $n -lt 51) { $null = [Booki.Desk]::SetCursorPos([int]($tools[0] + ($folder[0] - $tools[0]) * ($n - 40) / 10), $row) } }
 }
-Use-Booki 'notch' @{ autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true } } '' {
+$sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }); $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
+# Out of the way or not, the taskbar keeps its place, and the notch is above it.
+$row = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24
+Use-Booki 'notch' @{ autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $true; notchLive = @{ hoverPreview = $true } } '' {
   Save-Clip 'clip-notch' @(($half - 480), ($tall - 320), 960, 320) 90 { param($n)
-    if ($n -lt 20) { $null = [Booki.Desk]::SetCursorPos($half - 300 + 15 * $n, $tall - 20) } elseif ($n -gt 74) { $null = [Booki.Desk]::SetCursorPos($half + 20 * ($n - 74), $tall - 200 - 8 * ($n - 74)) } }
+    if ($n -lt 20) { $null = [Booki.Desk]::SetCursorPos($half - 300 + 15 * $n, $row) } elseif ($n -gt 74) { $null = [Booki.Desk]::SetCursorPos($half + 20 * ($n - 74), $row - 60 - 8 * ($n - 74)) } }
 }
 $env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null

@@ -1,8 +1,7 @@
 {
-  "about": "Measured on Windows Server 2025 with scripts/weigh-windows.ps1 (CI run of 2026-12-24): private working set of Booki and everything it starts, thirty seconds, six apps and two widgets on the dock.",
-  "installerMB": 4,
-  "restMB": 9.4,
-  "tuckedMB": 7.1,
-  "beforeMB": 77.5,
-  "idleCpu": 0.2
+  "about": "Measured on Windows Server 2025 with scripts/install-windows.ps1 (CI run of 2026-12-24): the released kind of build, installed, a minute and a half after it began, six pins on the dock. Memory is the private working set, what Task Manager shows.",
+  "installerMB": 2.7,
+  "programMB": 6.8,
+  "restMB": 6.5,
+  "idleCpu": 0.3
 }

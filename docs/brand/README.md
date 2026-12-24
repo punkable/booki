@@ -149,7 +149,7 @@ High contrast (`forced-colors: active` or `data-high-contrast`) replaces every t
 - Product UI uses Windows system type only. No web fonts in the app.
 - Settings body text is 14/20, scaled by `--os-text-scale` (Windows Accessibility > Text size). The dock and widgets keep the sizes the user picked.
 - Numbers that change (clock, timer, volume) use `font-variant-numeric: tabular-nums`.
-- Presentation material (README stills, film) uses Inter, bundled under the SIL OFL in `tools/presentation/fonts/`, because Linux capture hosts lack Segoe UI.
+- Presentation material (README stills, film) uses Inter, bundled under the SIL OFL in `tools/presentation/fonts/`, used only around the photographs of the banner.
 
 ## 6. Shape and spacing
 
@@ -258,9 +258,9 @@ Interaction preferences that are part of the identity:
 ## 11. Presentation material
 
 - White backgrounds, near-black `#1d1d1f` headlines, neutral `#6e6e73` supporting copy, warm tones from the capybara used sparingly.
-- Show the real interface in its light theme with sample data. Browser renders do not prove native Windows behaviour.
+- Show the real interface in its light theme with sample data. Pictures are taken of Booki on Windows, never of a drawing of it.
 - Soft shadows, gentle camera movement, fades to white. One clear idea per scene.
-- Finished media lives in `docs/presentation/`; production steps in `tools/presentation/README.md`. Reference renders of each finish can be generated with `npm run capture:reference` (into `test-results/reference/`, not committed).
+- Finished media lives in `docs/presentation/`; they are made with `tools/presentation/pictures.py`.
 
 ## 12. Before shipping UI
 
