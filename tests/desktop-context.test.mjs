@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { serveDist, launchBrowser, openPage, makeConfig } from "./harness.mjs";
 import { sessionRows } from "../src/dock/sessions-model.js";
-import { glassEffect, nativeBlurWanted, surfaceAlpha } from "../src/surface.js";
+import { SURFACE_STYLES, nativeBlurWanted, surfaceAlpha } from "../src/surface.js";
 
 const { srv, port } = await serveDist();
 const browser = await launchBrowser();
@@ -17,25 +17,29 @@ test("ambiguous agent alerts never pick an arbitrary desktop window", () => {
   assert.equal(sessionRows(windows.slice(0, 3), events, "claude")[0].state, "waiting");
 });
 
-test("reduced transparency overrides native and alpha-only finishes", () => {
-  for (const glassEffect of ["glass", "mica", "acrylic", "translucent"]) {
-    const cfg = { surfaceStyle: "glass", glassEffect };
-    assert.equal(nativeBlurWanted(cfg), glassEffect !== "translucent");
-    assert.equal(surfaceAlpha({ ...cfg, reduceTransparency: true }), 1);
-    assert.equal(nativeBlurWanted({ ...cfg, reduceTransparency: true }), false);
+test("reduced transparency makes every material opaque", () => {
+  for (const surfaceStyle of SURFACE_STYLES) {
+    assert.equal(surfaceAlpha({ surfaceStyle, reduceTransparency: true }), 1);
+    assert.equal(nativeBlurWanted({ surfaceStyle, reduceTransparency: true }), false);
   }
-  assert.equal(glassEffect({ surfaceStyle: "taskbar", glassEffect: "mica" }), "glass");
 });
 
-test("the kind of glass waits under More settings and applies at once", async () => {
+test("the material is one choice: resting on one tries it and a click keeps it", async () => {
   const { page, errors } = await openPage(browser, port, "settings.html", { cfg: makeConfig({ surfaceStyle: "glass" }) });
   page.setDefaultTimeout(5000);
   await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
-  const kind = page.getByRole("combobox", { name: "Glass material", exact: true });
-  assert.equal(await kind.isVisible(), false);
-  await page.getByRole("button", { name: /^More settings/ }).click();
-  await kind.selectOption("acrylic");
-  await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).glassEffect === "acrylic");
+  const cards = page.getByRole("radiogroup", { name: "Material", exact: true }).getByRole("radio");
+  assert.equal(await cards.count(), 6);
+  const bar = page.locator(".look-preview .live-preview-bar");
+  await page.locator("[data-material=none]").hover();
+  await page.waitForFunction(() => document.querySelector(".look-preview .live-preview-bar").dataset.surface === "none");
+  await page.mouse.move(5, 5);
+  await page.waitForFunction(() => document.querySelector(".look-preview .live-preview-bar").dataset.surface === "glass");
+  await page.locator("[data-material=mica]").click();
+  await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).surfaceStyle === "mica");
+  assert.equal(await bar.getAttribute("data-surface"), "mica");
+  assert.equal(await page.getByRole("slider", { name: "Density" }).count(), 0, "only what is seen through has a density");
+  assert.equal(await page.getByRole("combobox", { name: "Glass material" }).count(), 0, "no second place for the same");
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -134,9 +138,9 @@ test("critical power uses a dedicated reading and ignores charging or stale resu
   await page.close();
 });
 
-test("the dock forwards the selected DWM mode alongside its geometry", async () => {
+test("the dock asks for its blur alongside its geometry", async () => {
   const { page, errors } = await openPage(browser, port, "index.html", {
-    cfg: makeConfig({ surfaceStyle:"glass", glassEffect:"mica", theme:"dark", nativeMaterial:true }),
+    cfg: makeConfig({ surfaceStyle:"glass", theme:"dark", nativeMaterial:true }),
     initScript: `{
       window.materials = [];
       const old = window.__TAURI__.core.invoke;
@@ -147,7 +151,7 @@ test("the dock forwards the selected DWM mode alongside its geometry", async () 
     }`
   });
   await page.waitForFunction(() => window.materials.length > 0, undefined, { timeout:5000 });
-  assert.deepEqual(await page.evaluate(() => [window.materials.at(-1).effect, window.materials.at(-1).dark]), ["mica", true]);
+  assert.deepEqual(await page.evaluate(() => [window.materials.at(-1).effect, window.materials.at(-1).dark]), ["glass", true]);
   assert.deepEqual(errors, []);
   await page.close();
 });

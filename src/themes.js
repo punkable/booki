@@ -4,14 +4,13 @@
    dark, the material, the size and the apps stay as they are. */
 import { colorSource, surfaceColor } from "./look-model.js";
 import { BOOKI_TAN } from "./palette.js";
-import { resolveSurfaceStyle } from "./surface.js";
 import { fromOklch, toOklch } from "./util-color.js";
 
 export const own = (accent) => ({ colorSource: "custom", accent, surfaceColor: "accent", surfaceTint: "" });
 const from = (source, fill, more) => ({ colorSource: source, surfaceColor: fill, surfaceTint: "", ...more });
 const BOOKIS = [
   { id: "booki", patch: from("custom", "auto", { accent: BOOKI_TAN }) },
-  { id: "windows", patch: from("windows", "auto", { surfaceStyle: "taskbar" }) },
+  { id: "windows", patch: from("windows", "accent") },
   ...Object.entries({ sea: "#4f8ef7", plum: "#b86bd6", forest: "#4caf6e", coral: "#f2705f", honey: "#e3ab3a", rose: "#e8639b", mint: "#2bb6a3", lavender: "#8b8cf0", slate: "#8d96a3" }).map(([id, accent]) => ({ id, patch: own(accent) })),
 ];
 /** Eleven, and the place of your own makes twelve. `wallpaper`: what Rust says
@@ -31,12 +30,7 @@ export function activeTheme(cfg, themes) {
     && (now.colorSource !== "custom" || (patch.accent === now.accent && patch.surfaceColor === now.surfaceColor))) || null;
 }
 
-/** What to change to wear it. The taskbar style takes its colour from Windows:
- *  anything else needs another material to be seen. */
-export function wear(patch, cfg) {
-  return resolveSurfaceStyle(cfg) === "taskbar" && patch.colorSource !== "windows" ? { surfaceStyle: "glass", ...patch } : patch;
-}
-export const lookNow = (cfg) => Object.fromEntries(["surfaceStyle", "colorSource", "accent", "surfaceColor", "surfaceTint"].map((key) => [key, cfg[key]]));
+export const lookNow = (cfg) => Object.fromEntries(["colorSource", "accent", "surfaceColor", "surfaceTint"].map((key) => [key, cfg[key]]));
 
 /** A colour from a hue and how light it is (0–1), as vivid as it can be. */
 export const colourAt = (hue, light) => fromOklch(0.42 + 0.48 * light, 0.2 * (1 - 0.5 * light), hue);

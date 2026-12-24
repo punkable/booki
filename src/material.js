@@ -8,9 +8,9 @@
  */
 import { physicalMaterialShapes, containedShape } from "./material-geometry.js";
 import { invoke, isTauri } from "./api.js";
-import { glassEffect, applySurfaceVars, nativeBlurWanted, resolveGlassTint, surfaceAlpha } from "./surface.js";
+import { applySurfaceVars, nativeBlurWanted, resolveGlassTint, surfaceAlpha } from "./surface.js";
 
-let finish = "glass", darkMode = true;
+let darkMode = true;
 let lastSig = "";
 let generation = 0;
 let retryAfter = 0;
@@ -166,8 +166,8 @@ function pumpMaterial() {
 export function reportMaterial(shapes) {
   if (!isTauri) return;
   const list = enabled && document.visibilityState !== "hidden" ? shapes.filter(Boolean).map(containedShape).filter(Boolean) : [];
-  const sig = finish + darkMode + tint + JSON.stringify([devicePixelRatio, screenX, screenY, physicalMaterialShapes(list, devicePixelRatio)]);
-  if (desired?.sig !== sig) desired = { list, sig, revision: ++generation, effect: finish, dark: darkMode, color: tint };
+  const sig = darkMode + tint + JSON.stringify([devicePixelRatio, screenX, screenY, physicalMaterialShapes(list, devicePixelRatio)]);
+  if (desired?.sig !== sig) desired = { list, sig, revision: ++generation, effect: "glass", dark: darkMode, color: tint };
   else if (desired.revision !== generation) desired = { ...desired, revision: generation, color: tint };
   if (sig === appliedSig && !inFlight) settled(list.length);
   pumpMaterial();
@@ -201,7 +201,6 @@ export function followFrames(report, ms = 460) {
  * and theme changes. */
 export function applyMaterial(cfg) {
   applySurfaceVars(cfg);
-  finish = glassEffect(cfg);
   darkMode = isDark();
   setMaterialTint(materialTint(cfg, darkMode));
   setMaterialEnabled(nativeBlurWanted(cfg));

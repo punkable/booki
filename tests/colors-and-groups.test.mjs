@@ -27,33 +27,31 @@ test("the accent comes from its own source and never decides the dock's fill", (
   assert.equal(colorSource({ colorSource: "nonsense" }), "custom");
 });
 
-test("the taskbar style paints the dock with the taskbar's own colour and mode", () => {
-  const cfg = { colorSource: "custom", accent: "#dfaa75", theme: "system", surfaceStyle: "taskbar", surfaceColor: "#ff0000" };
-  const dark = resolveLook(cfg, { platform: PLATFORM() });
-  assert.equal(dark.theme, "dark", "the dock follows the Windows mode, like the taskbar");
-  assert.equal(dark.glassTint, "#202020", "a plain dark taskbar, whatever fill was picked");
-  assert.equal(resolveLook(cfg, { platform: PLATFORM({ systemLight: true }) }).glassTint, "#eeeeee");
-  const accented = resolveLook(cfg, { platform: PLATFORM({ accentOnTaskbar: true }) });
-  assert.match(accented.glassTint, /^#[0-9a-f]{6}$/);
-  assert.notEqual(accented.glassTint, "#0078d4", "an accent taskbar uses a deep shade");
-  // An explicit theme stays the user's: light means the light taskbar fill,
-  // never a dark bar under light-theme ink.
-  const light = resolveLook({ ...cfg, theme: "light" }, { platform: PLATFORM({ accentOnTaskbar: true }) });
-  assert.equal(light.theme, "light");
-  assert.equal(light.glassTint, "#eeeeee");
+test("Mica takes the tones of the desktop picture unless another colour is chosen", () => {
+  const cfg = { colorSource: "custom", accent: "#dfaa75", theme: "dark", surfaceStyle: "mica", surfaceColor: "auto" };
+  const blue = resolveLook(cfg, { platform: PLATFORM({ wallpaper: { accent: "#336699" } }) }).glassTint;
+  const red = resolveLook(cfg, { platform: PLATFORM({ wallpaper: { accent: "#993333" } }) }).glassTint;
+  assert.match(blue, /^#[0-9a-f]{6}$/);
+  assert.notEqual(blue, red);
+  assert.equal(resolveLook({ ...cfg, surfaceColor: "#123456" }, { platform: PLATFORM() }).glassTint, "#123456");
+  assert.equal(resolveLook({ ...cfg, surfaceStyle: "solid" }, { platform: PLATFORM({ wallpaper: { accent: "#336699" } }) }).glassTint, "", "solid is the theme's plain colour");
 });
 
-test("each style is visibly different over the same wallpaper", async () => {
-  const { surfaceAlpha } = await import("../src/surface.js");
-  const alphas = ["solid", "taskbar", "glass"].map((surfaceStyle) => surfaceAlpha({ surfaceStyle, materialStrength: 60 }));
-  for (let i = 1; i < alphas.length; i++) assert.ok(alphas[i - 1] - alphas[i] >= 0.12, `${alphas}`);
-  assert.equal(surfaceAlpha({ surfaceStyle: "solid", materialStrength: 0 }), 1);
+test("each material does something else with what is behind", async () => {
+  const { nativeBlurWanted, surfaceAlpha, underAlpha, SURFACE_STYLES } = await import("../src/surface.js");
+  const of = (check) => Object.fromEntries(SURFACE_STYLES.map((surfaceStyle) => [surfaceStyle, check({ surfaceStyle, materialStrength: 60 })]));
+  const alpha = of(surfaceAlpha);
+  assert.ok(alpha.none === 0 && alpha.clear > 0 && alpha.clear < 0.4 && alpha.acrylic > 0.6 && alpha.acrylic < 0.9 && alpha.glass < alpha.acrylic - 0.2, JSON.stringify(alpha));
+  assert.ok(alpha.mica === 1 && alpha.solid === 1);
+  assert.deepEqual(of(nativeBlurWanted), { glass: true, acrylic: true, mica: false, clear: false, solid: false, none: false });
+  const under = of(underAlpha);
+  assert.ok(under.clear > 0.6 && under.none > 0.6 && !under.acrylic && !under.solid, "what has words brings its own ground on a thin bar");
 });
 
-test("glass is never thinner than its text can be read on, and is thin where the picture lets it", async () => {
-  const { surfaceAlpha, surfaceForeground } = await import("../src/surface.js");
+test("acrylic is never thinner than its text can be read on, and is thin where the picture lets it", async () => {
+  const { surfaceAlpha, surfaceForeground, underAlpha } = await import("../src/surface.js");
   const { contrast, mixHex } = await import("../src/util-color.js");
-  const thin = { surfaceStyle: "glass", materialStrength: 0, autoHideMode: "smart", edge: "bottom" };
+  const thin = { surfaceStyle: "acrylic", materialStrength: 0, autoHideMode: "smart", edge: "bottom" };
   const at = (cfg, dark, light, extra = {}) => surfaceAlpha(resolveLook({ ...thin, ...cfg }, { platform: PLATFORM({ wallpaper: { accent: null, bottom: { dark, light } } }), ...extra }));
   // A white page can be behind a dock that stays over windows.
   for (const theme of ["dark", "light"]) for (const surfaceColor of ["auto", "#000000", "#221a2b", "#efe6da"]) {
@@ -66,6 +64,10 @@ test("glass is never thinner than its text can be read on, and is thin where the
   assert.ok(at({ theme: "dark" }, 5, 40) < at({ theme: "dark" }, 5, 250), "a dark picture needs less");
   assert.ok(at({ theme: "light" }, 200, 250) < at({ theme: "light" }, 0, 250), "and so does a light one under dark ink");
   // The notch floats over windows whatever the dock does.
+  // Glass is thinner: what has words brings the rest.
+  const glass = resolveLook({ ...thin, surfaceStyle: "glass", theme: "dark", autoHideMode: "off" }, { platform: PLATFORM() });
+  const both = 1 - (1 - surfaceAlpha(glass)) * (1 - underAlpha(glass));
+  assert.ok(contrast(surfaceForeground(glass), mixHex("#ffffff", glass.glassTint, both)) >= 4.45, `${both}`);
   assert.equal(at({ theme: "dark" }, 5, 40, { overWindows: true }), at({ theme: "dark", autoHideMode: "off" }, 5, 40));
 });
 
@@ -97,9 +99,10 @@ test("the fill can follow the wallpaper, the accent or a picked colour", () => {
 
 test("older finishes read as their closest style", async () => {
   const { resolveSurfaceStyle, resolveGlassTint } = await import("../src/surface.js");
-  assert.equal(resolveSurfaceStyle({ surfaceStyle: "mica" }), "solid");
-  assert.equal(resolveSurfaceStyle({ surfaceStyle: "acrylic" }), "glass");
-  assert.equal(resolveSurfaceStyle({ surfaceStyle: "clear" }), "glass");
+  for (const style of ["acrylic", "mica", "clear", "none"]) assert.equal(resolveSurfaceStyle({ surfaceStyle: style }), style);
+  assert.equal(resolveSurfaceStyle({ surfaceStyle: "taskbar" }), "acrylic");
+  assert.equal(resolveSurfaceStyle({ surfaceStyle: "glass", glassEffect: "translucent" }), "clear");
+  assert.equal(resolveSurfaceStyle({ surfaceStyle: "glass", glassEffect: "mica" }), "mica");
   assert.equal(resolveGlassTint({ glassTint: "#ABCDEF" }), "#abcdef");
   assert.equal(resolveGlassTint({ surfaceColor: "#123456" }), "#123456");
   assert.equal(resolveGlassTint({ surfaceColor: "auto" }), "");
@@ -169,21 +172,33 @@ test("themes come from the wallpaper and from Booki, are tried by resting on one
   await page.getByRole("button", { name: "Back to the previous one", exact: true }).click();
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#dfaa75");
   await theme("Windows").click();
-  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).surfaceStyle === "taskbar");
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).colorSource === "windows");
   await waitForAsyncCondition(page, () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() === "#0078d4");
-  // Your own, by eye or from the screen; the taskbar material would not show it.
+  // Your own, by eye or from the screen.
   await theme("Your own").click();
   await hue.press("ArrowRight");
   await waitForAsyncCondition(page, async () => { const cfg = await window.__TAURI__.core.invoke("get_config"); return cfg.surfaceStyle === "glass" && cfg.surfaceColor === "accent"; });
   await page.getByRole("button", { name: "Pick a colour from the screen", exact: true }).click();
   await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#30a46c");
   assert.equal(await page.locator(".color-code").inputValue(), "#30A46C");
+  // It is remembered, and it opens over any theme, one of the same colour too.
+  await theme("Sea").click();
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#4f8ef7");
+  assert.equal(await hue.count(), 0);
+  await theme("Your own").click();
+  await hue.waitFor();
+  await waitForAsyncCondition(page, async () => (await window.__TAURI__.core.invoke("get_config")).accent === "#30a46c");
+  await page.evaluate(() => localStorage.setItem("booki.own-colour", "#4f8ef7"));
+  await theme("Sea").click();
+  await theme("Your own").click();
+  await hue.waitFor();
+  assert.equal(await theme("Your own").getAttribute("aria-checked"), "true", "the same colour as a theme is still yours");
   assert.deepEqual(errors, []);
   await page.close();
 });
 
 test("a theme is known again after saving, and a colour has a name", async () => {
-  const { activeTheme, family, surprise, themesFor, wear } = await import("../src/themes.js");
+  const { activeTheme, family, surprise, themesFor } = await import("../src/themes.js");
   for (const wallpaper of [null, { accent: "#db87a8", colours: ["#80a4ea", "#db87a8", "#b493dc"] }]) {
     const themes = themesFor(wallpaper);
     assert.equal(themes.length, 11);
@@ -191,8 +206,6 @@ test("a theme is known again after saving, and a colour has a name", async () =>
     for (const theme of themes) assert.equal(activeTheme({ surfaceStyle: "glass", ...theme.patch }, themes)?.id, theme.id);
     assert.equal(activeTheme({ ...surprise(() => 0.4) }, themes), null);
   }
-  assert.equal(wear({ colorSource: "windows" }, { surfaceStyle: "taskbar" }).surfaceStyle, undefined);
-  assert.equal(wear({ accent: "#ffffff" }, { surfaceStyle: "solid" }).surfaceStyle, undefined);
   assert.deepEqual(["#e5484d", "#f5a524", "#30a46c", "#0078d4", "#8e4ec6", "#d6409f", "#8a8a8a"].map(family), ["red", "orange", "green", "blue", "purple", "pink", "grey"]);
 });
 

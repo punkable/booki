@@ -4,7 +4,7 @@ use super::hands::{self, Hand, Hands};
 use super::paint::{Corner, Paint, Pixels, Type};
 use super::pill::{Glance, Presence, Shape, Sight};
 use super::screen::make_window;
-use super::skin::{Skin, Tint};
+use super::skin::{Back, Skin, Tint};
 use super::words::words;
 use crate::{native_text, win};
 use std::rc::Rc;
@@ -552,7 +552,7 @@ impl Notch {
             }
             pen.plate(plate, Corner::Round(radius), fill)?;
             pen.line(plate, Corner::Round(radius), 1.0, skin.line)?;
-            if shape == Shape::Tab && edge == "bottom" && skin.blur {
+            if shape == Shape::Tab && edge == "bottom" && skin.back != Back::Nothing {
                 // Two small curves make it part of the taskbar.
                 pen.fillet([x + 1.0, y + h], 9.0, -1.0, fill)?;
                 pen.fillet([x + w - 1.0, y + h], 9.0, 1.0, fill)?;

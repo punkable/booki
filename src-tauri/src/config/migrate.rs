@@ -2,7 +2,7 @@
 use super::*;
 
 /// Latest config schema revision written by this build.
-pub const SETTINGS_REV: u32 = 12;
+pub const SETTINGS_REV: u32 = 13;
 
 /// Bring a config from any older build up to `SETTINGS_REV`. Pure, so the
 /// same steps run on load and on restored profiles and backups. Returns
@@ -58,6 +58,11 @@ pub fn migrate(cfg: &mut Config) -> bool {
     if cfg.settings_rev < 12 && cfg.magnify_style == "spring" {
         cfg.magnify_style = default_anim();
     }
+    // rev 13: the style is the material itself. "Like the taskbar" was the
+    // glass at its densest, and the material apart was a second style.
+    if cfg.settings_rev < 13 {
+        canonical_look(cfg);
+    }
     cfg.legacy = Legacy::default();
     cfg.settings_rev = SETTINGS_REV;
     true
@@ -109,23 +114,19 @@ pub(super) fn migrate_look_v11(cfg: &mut Config) {
 
 /// Only known styles and fills reach disk, whatever an older frontend sent.
 pub fn canonical_look(cfg: &mut Config) {
-    if !matches!(
-        cfg.glass_effect.as_str(),
-        "glass" | "mica" | "acrylic" | "translucent"
-    ) {
-        cfg.glass_effect.clear();
-    }
     let style = cfg.surface_style.trim().to_ascii_lowercase();
-    if style == "clear" {
-        cfg.surface_style = "glass".into();
-    } else if !matches!(style.as_str(), "taskbar" | "glass" | "solid") {
-        migrate_surface_v9(cfg);
-        if cfg.surface_style == "mica" {
-            cfg.surface_style = "solid".into();
+    match (style.as_str(), cfg.glass_effect.as_str()) {
+        ("glass", "translucent") => cfg.surface_style = "clear".into(),
+        ("glass", "mica") => cfg.surface_style = "mica".into(),
+        ("glass", "acrylic") => cfg.surface_style = "acrylic".into(),
+        ("taskbar", _) => {
+            cfg.surface_style = "acrylic".into();
+            cfg.material_strength = 100;
         }
-    } else {
-        cfg.surface_style = style;
+        ("glass" | "acrylic" | "clear" | "mica" | "solid" | "none", _) => cfg.surface_style = style,
+        _ => migrate_surface_v9(cfg),
     }
+    cfg.glass_effect.clear();
     let color = cfg.surface_color.trim().to_ascii_lowercase();
     let hex = color.len() == 7
         && color.starts_with('#')

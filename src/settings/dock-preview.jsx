@@ -10,7 +10,7 @@ import { isLibIcon, libGlyphSVG, resolveLibIcon } from "../icon-library.js";
 import { icon } from "../icons.js";
 import { actionGlyph } from "../partners.js";
 import { pinFallback } from "../pin-fallback.js";
-import { glassFillColor, surfaceAlpha, dockRadius, surfaceForeground, translucent, transparencyReduced } from "../surface.js";
+import { glassFillColor, surfaceAlpha, dockRadius, surfaceForeground, transparencyReduced, underAlpha } from "../surface.js";
 import { onLookChange, paintedLook } from "../system-look.js";
 
 /* The real widget markup/styles, with safe example data. Private notes and
@@ -135,12 +135,12 @@ function usePaintedLook(cfg) {
   return paintedLook(cfg);
 }
 /** `actual`: drawn at real size, scrolling sideways when it does not fit. */
-export function DockPreview({ cfg: saved, large = false, stage = false, actual = false, onSelect, onDragPin, onDropPin, onDragOver }) {
+export function DockPreview({ cfg: saved, large = false, stage = false, actual = false, behind = false, onSelect, onDragPin, onDropPin, onDragOver }) {
   const cfg = usePaintedLook(saved);
   const gap = cfg.spacing ?? 6;
   const vertical = cfg.edge === "left" || cfg.edge === "right";
   const size = large ? Math.max(32, Math.min(56, cfg.iconSize || 48)) : 32;
-  const surface = translucent(cfg) ? "glass" : "solid";
+  const surface = transparencyReduced(cfg) ? "solid" : cfg.surfaceStyle;
   const fill = glassFillColor(cfg);
   const items = cfg.pinned || [];
   const { frame, bar, fit } = useFitScale(vertical ? 300 : 140, actual && !vertical);
@@ -148,8 +148,10 @@ export function DockPreview({ cfg: saved, large = false, stage = false, actual =
   const slide = (way) => frame.current?.scrollBy({ left: way * frame.current.clientWidth * 0.7, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   // `stage` sets the dock on a small desktop scene, on its own edge.
   return <div className={"live-preview-scene" + (large ? " large" : "") + (stage ? ` stage at-${cfg.edge || "bottom"}` : "")}>
+    {/* Something with an edge, so that what each material does with it shows. */}
+    {behind && <span className="preview-page" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</span>}
     <div ref={frame} className={"live-preview-fit" + (actual && !vertical ? " actual" : "")} data-back={ends.back || undefined} data-ahead={ends.ahead || undefined} style={{ height: (!actual && fit.height) || undefined }}>
-    <div ref={bar} className={"live-preview-bar" + (vertical ? " vertical" : "")} data-surface={surface} data-ink={surfaceForeground(cfg) ? (surfaceForeground(cfg) === "#1b1b1b" ? "dark" : "light") : undefined} style={{ "--gap": `${gap}px`, "--ink": surfaceForeground(cfg) || undefined, color: surfaceForeground(cfg) || undefined, gap, borderRadius: dockRadius(cfg),
+    <div ref={bar} className={"live-preview-bar" + (vertical ? " vertical" : "")} data-surface={surface} data-ink={surfaceForeground(cfg) ? (surfaceForeground(cfg) === "#1b1b1b" ? "dark" : "light") : undefined} style={{ "--under": `color-mix(in srgb, ${fill} ${Math.round(underAlpha(cfg) * 100)}%, transparent)`, "--gap": `${gap}px`, "--ink": surfaceForeground(cfg) || undefined, color: surfaceForeground(cfg) || undefined, gap, borderRadius: dockRadius(cfg),
       transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined,
       background: `color-mix(in srgb, ${fill} ${Math.round((transparencyReduced(cfg) ? 1 : surfaceAlpha(cfg)) * 100)}%, transparent)` }}>
       {items.length ? items.map((item) => onSelect && item.kind !== "separator" ? <button key={item.id} className="preview-edit-pin" type="button" aria-label={`${t("apps.rename")}: ${item.name || widgetDisplayName(item.widget, t)}`} onClick={() => onSelect(item)} draggable={!!onDragPin} onDragStart={onDragPin ? (event) => onDragPin(event, item) : undefined} onDragOver={onDragOver} onDrop={onDropPin ? (event) => onDropPin(event, item) : undefined}><PreviewPin item={item} size={size} gap={gap} /></button> : <PreviewPin key={item.id} item={item} size={size} gap={gap} />) : <span className="muted">{t("overhaul.empty")}</span>}

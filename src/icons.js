@@ -112,6 +112,7 @@ const iconMap = {
   undo: fluent(16, `<path d="M3 2.5a.5.5 0 0 1 1 0v3.84l3.17-3.17a4 4 0 0 1 5.66 5.66L7.8 13.85a.5.5 0 0 1-.7-.7l5.02-5.03a3 3 0 1 0-4.24-4.24L4.76 7H8.5a.5.5 0 0 1 0 1H3.6a.6.6 0 0 1-.6-.6z"/>`),
   x: iconX,
   grid: iconGrid,
+  material: () => S(`<path d="M12 3.5 3.5 8l8.5 4.5L20.500 8zM3.500 12l8.500 4.500 8.500-4.500M3.500 16l8.500 4.500 8.500-4.500"/>`),
   list: iconList,
   search: iconSearch,
   refresh: iconRefresh,

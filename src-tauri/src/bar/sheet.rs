@@ -188,7 +188,11 @@ pub(crate) enum Look {
     Widget(Box<Card>),
     Field,
     /// A style of the dock, painted as it is.
-    Sample(Tint, bool),
+    Sample {
+        style: &'static str,
+        fill: Tint,
+        line: Tint,
+    },
     /// How far something is; `Act::Seek` takes it elsewhere.
     Bar(f32, Option<Rgb>),
     /// Its words at the far side, quietly.

@@ -22,17 +22,17 @@ test('one style selector preserves layout/theme and shows the selected style', a
   const cfg = makeConfig({ theme: 'light', iconSize: 60, spacing: 3, cornerRadius: 4, nativeMaterial: false, pinned: pins });
   const { page, errors } = await openPage(browser, port, 'settings.html', { cfg, viewport: { width: 520, height: 700 } });
   await page.getByRole('navigation').getByRole('button', { name: 'Appearance', exact: true }).click();
-  assert.equal(await page.getByRole('radiogroup', { name: 'Style', exact: true }).getByRole('radio').count(), 3);
+  assert.equal(await page.getByRole('radiogroup', { name: 'Material', exact: true }).getByRole('radio').count(), 6);
   assert.equal(await page.locator('h1').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
   await page.getByRole('radio', { name: /^Solid/ }).click();
-  await page.locator('[role=radio][aria-checked=true]', { hasText: /^Solid$/ }).waitFor();
+  await page.locator('[role=radio][aria-checked=true]', { hasText: /^Solid/ }).waitFor();
   await page.waitForTimeout(200);
   const saved = await page.evaluate(() => window.__TAURI__.core.invoke('get_config'));
   for (const key of ['theme', 'iconSize', 'spacing', 'cornerRadius', 'nativeMaterial', 'pinned']) assert.deepEqual(saved[key], cfg[key]);
-  assert.equal(await page.getByRole('radiogroup', { name: 'Style', exact: true }).locator('[aria-checked=true]').count(), 1);
+  assert.equal(await page.getByRole('radiogroup', { name: 'Material', exact: true }).locator('[aria-checked=true]').count(), 1);
   assert.equal(await page.locator('.live-preview-bar').evaluate((el) => getComputedStyle(el).borderRadius), '12px');
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
-  const slider = page.getByText('Opacity', { exact: true }).locator('..').locator('..').locator('input[type="range"]');
+  const slider = page.getByText('Density', { exact: true }).locator('..').locator('..').locator('input[type="range"]');
   if (await slider.count()) assert.equal(await slider.getAttribute('min'), '0');
   assert.deepEqual(errors, []);
   await page.close();
@@ -40,7 +40,7 @@ test('one style selector preserves layout/theme and shows the selected style', a
 
 test('every material uses the canonical opacity once and tracks radius changes', async () => {
   const { page, errors } = await openPage(browser, port, 'index.html', { cfg: makeConfig({ pinned: pins }) });
-  for (const surfaceStyle of ['taskbar', 'glass', 'solid']) {
+  for (const surfaceStyle of ['glass', 'acrylic', 'clear', 'mica', 'solid']) {
     for (const materialStrength of [0, 38, 65, 100]) {
       // As painted: the slider never goes below what its text needs.
       const wanted = surfaceAlpha(resolveLook(makeConfig({ surfaceStyle, materialStrength, surfaceColor: '#223344' })));

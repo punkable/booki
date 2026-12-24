@@ -65,7 +65,7 @@ test("the dock menu groups appearance options and the notch opens the same menu"
   await waitForAsyncCondition(page, () => !document.getElementById("ctx-menu").classList.contains("hidden"));
   assert.equal(await styles.count(), 0);
   await page.locator("#ctx-menu").getByRole("menuitem", { name: "Dock style", exact: true }).click();
-  assert.equal(await styles.count(), 3);
+  assert.equal(await styles.count(), 6);
   assert.equal(await page.locator('#ctx-menu [data-style="glass"]').getAttribute("aria-checked"), "true");
 
   await page.locator('#ctx-menu [data-style="solid"]').click();
@@ -75,18 +75,16 @@ test("the dock menu groups appearance options and the notch opens the same menu"
   await page.close();
 });
 
-test("the taskbar style paints the bar with the taskbar's colour, without a sheen", async () => {
-  const platform = `{ const old = window.__TAURI__.core.invoke; window.__TAURI__.core.invoke = (c, a) => c === "platform_capabilities"
-    ? Promise.resolve({ build: 22631, systemBackdrop: true, highContrast: false, animations: true, transparency: true, accent: "#0078d4", accentOnTaskbar: false, systemLight: false })
-    : old(c, a); }`;
-  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: pins, theme: "system", surfaceStyle: "taskbar" }), initScript: platform });
-  await waitForAsyncCondition(page, () => document.documentElement.style.getPropertyValue("--glass-tint") === "#202020");
-  const look = await page.locator(".dock").evaluate((el) => {
+test("no background leaves the icons alone, and gives the widgets their own", async () => {
+  const { page, errors } = await openPage(browser, port, "index.html", { cfg: makeConfig({ pinned: [...pins, { id: "wclock", kind: "widget", widget: "clock" }], surfaceStyle: "none" }) });
+  await page.locator("body.look-none").waitFor();
+  const seen = await page.locator(".dock").evaluate((el) => {
     el.style.transition = "none";
-    return { fill: getComputedStyle(el).backgroundColor, sheen: getComputedStyle(el, "::before").content };
+    const card = el.querySelector(".w-card"); card.style.transition = "none";
+    return { bar: getComputedStyle(el).backgroundColor, card: getComputedStyle(card).backgroundColor };
   });
-  assert.match(look.fill, /0\.12549 0\.12549 0\.12549 \/ 0\.82/, "the dark taskbar fill at the taskbar's opacity");
-  assert.ok(look.sheen === "none" || look.sheen === "normal", `no gloss layer: ${look.sheen}`);
+  assert.match(seen.bar, /\/ 0\)|rgba\(.*, 0\)|transparent/, seen.bar);
+  assert.ok(Number(seen.card.match(/\/ ([\d.]+)/)?.[1]) >= 0.6, seen.card);
   assert.deepEqual(errors, []);
   await page.close();
 });

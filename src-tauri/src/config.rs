@@ -659,13 +659,13 @@ mod tests {
             assert!(std::sync::Arc::ptr_eq(&first, &super::snapshot()));
             cfg.theme = "light".into();
             cfg.surface_style = "glass".into();
-            cfg.glass_effect = "mica".into();
+            cfg.surface_style = "mica".into();
             super::save(&cfg).unwrap();
             assert!(!std::sync::Arc::ptr_eq(&first, &super::snapshot()));
-            assert_eq!(super::snapshot().glass_effect, "mica");
-            assert!(first.glass_effect.is_empty());
+            assert_eq!(super::snapshot().surface_style, "mica");
+            assert_eq!(first.surface_style, "glass");
             super::invalidate_cache();
-            assert_eq!(super::snapshot().glass_effect, "mica");
+            assert_eq!(super::snapshot().surface_style, "mica");
             assert_eq!(
                 serde_json::to_value(super::load().pinned).unwrap(),
                 original
@@ -779,7 +779,8 @@ mod migration_tests {
         // "Like Windows" painted the dock like the taskbar.
         let mut cfg = rev10("windows", "glass", "#000000");
         migrate(&mut cfg);
-        assert_eq!(cfg.surface_style, "taskbar");
+        assert_eq!(cfg.surface_style, "acrylic");
+        assert_eq!(cfg.material_strength, 100, "as dense as it was");
         assert_eq!(
             cfg.color_source, "windows",
             "the accent keeps following Windows"
@@ -801,6 +802,27 @@ mod migration_tests {
     }
 
     #[test]
+    fn the_material_apart_becomes_the_style_at_rev_13() {
+        for (style, effect, want) in [
+            ("glass", "translucent", "clear"),
+            ("glass", "mica", "mica"),
+            ("glass", "acrylic", "acrylic"),
+            ("glass", "", "glass"),
+            ("solid", "mica", "solid"),
+        ] {
+            let mut cfg = Config {
+                settings_rev: 12,
+                surface_style: style.into(),
+                glass_effect: effect.into(),
+                ..Config::default()
+            };
+            assert!(migrate(&mut cfg));
+            assert_eq!(cfg.surface_style, want, "{style} {effect}");
+            assert!(cfg.glass_effect.is_empty());
+        }
+    }
+
+    #[test]
     fn unknown_styles_and_fills_never_reach_disk() {
         let mut cfg = Config {
             surface_style: "Mica".into(),
@@ -810,14 +832,14 @@ mod migration_tests {
         canonical_look(&mut cfg);
         assert_eq!(
             (cfg.surface_style.as_str(), cfg.surface_color.as_str()),
-            ("solid", "auto")
+            ("mica", "auto")
         );
         cfg.surface_style = "CLEAR".into();
         cfg.surface_color = "#AABBCC".into();
         canonical_look(&mut cfg);
         assert_eq!(
             (cfg.surface_style.as_str(), cfg.surface_color.as_str()),
-            ("glass", "#aabbcc")
+            ("clear", "#aabbcc")
         );
     }
 

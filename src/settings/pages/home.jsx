@@ -5,7 +5,7 @@ import { dock as dockApi } from "../../api.js";
 import { curLang, t } from "../../i18n.js";
 import { pinnedKeys, pathKey } from "../../dock/app-candidates.js";
 import { countContent, LAYOUT_SCENARIOS } from "../../dock/layout-model.js";
-import { activeFinish, glassEffect } from "../../surface.js";
+import { activeFinish } from "../../surface.js";
 import { resolveNotchMode } from "../../notch-mode.js";
 import { currentRelease } from "../../release-notes.js";
 import { DockIdeas } from "../dock-ideas.jsx";
@@ -166,7 +166,7 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
     <h2 className="ui-group-title home-subtitle">{t("home.atGlance")}</h2>
     <div className="quick-grid">
       <QuickTile glyph="eye" hue="#6b69d6" label={t("beh.hide")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
-      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("finish.title", "appearance")} />
+      <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={t(`finish.${activeFinish(cfg)}`)} onClick={toDock("finish.title", "appearance")} />
       <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme", "appearance")} />
       <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
       <QuickTile glyph="notch" hue="#8764b8" label={t("be.notchMode")} value={t(NOTCH_LABELS[resolveNotchMode(cfg)])} onClick={() => reveal("notch", "beh.hidden")} />

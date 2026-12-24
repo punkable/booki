@@ -72,6 +72,8 @@ mod sheet;
 mod skin;
 mod sums;
 mod tiles;
+#[cfg(windows)]
+mod vivid;
 mod wave;
 mod words;
 

@@ -11,9 +11,9 @@ use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
 use super::notch::Notch;
 use super::notes::Note;
-use super::paint::{Corner, Paint};
+use super::paint::Paint;
 use super::pictures::Pictures;
-use super::skin::{skin, Skin, World};
+use super::skin::{skin, Back, Skin, World};
 use super::tiles::{tiles, Around, Face, Mini, Picture, Tile};
 use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
@@ -253,6 +253,8 @@ pub(super) struct Shown {
 
 struct Ground {
     blur: Option<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
+    /// What it is painted with now.
+    back: Back,
     fill: SpriteVisual,
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
 }
@@ -379,6 +381,7 @@ impl Stage {
             root,
             ground: Ground {
                 blur: None,
+                back: Back::Nothing,
                 fill,
                 surface: None,
             },
@@ -1007,16 +1010,20 @@ impl Stage {
         let compositor = &self.paint.compositor;
         let [w, h] = [self.bar[2], self.bar[3]];
         let radius = (skin.radius * self.scale).min(w.min(h) / 2.0);
-        if skin.blur && self.ground.blur.is_none() {
+        let back = skin.back;
+        if back != Back::Nothing && self.ground.blur.is_none() {
             let blur = compositor.CreateSpriteVisual()?;
-            blur.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
             let shape = compositor.CreateRoundedRectangleGeometry()?;
             blur.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
             self.root.Children()?.InsertAtBottom(&blur)?;
             self.ground.blur = Some((blur, shape));
         }
         if let Some((blur, shape)) = &self.ground.blur {
-            blur.SetIsVisible(skin.blur)?;
+            if back != Back::Nothing && self.ground.back != back {
+                blur.SetBrush(&self.paint.behind(back)?)?;
+                self.ground.back = back;
+            }
+            blur.SetIsVisible(back != Back::Nothing)?;
             // Half a pixel in: the outline covers its edge.
             let edge = 0.5;
             blur.SetSize(Vector2::new(w, h))?;
@@ -1039,15 +1046,15 @@ impl Stage {
         let pad = (self.cfg.edge_gap as f32).clamp(4.0, 18.0);
         let box4 = [AROUND, AROUND, w / self.scale, h / self.scale];
         self.paint.draw(surface, self.scale, |pen| {
-            let corner = Corner::Round(radius / self.scale);
-            pen.shadow(
-                box4,
-                radius / self.scale,
-                [pad / 3.0, pad * 2.0 / 3.0],
-                ([0; 3], 0.16),
-            )?;
-            pen.plate(box4, corner, skin.fill)?;
-            pen.line(box4, corner, 1.0, skin.line)
+            if skin.fill.1 > 0.0 {
+                pen.shadow(
+                    box4,
+                    radius / self.scale,
+                    [pad / 3.0, pad * 2.0 / 3.0],
+                    ([0; 3], 0.16),
+                )?;
+            }
+            pen.material(box4, radius / self.scale, skin.fill, skin)
         })
     }
 

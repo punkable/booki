@@ -1,27 +1,25 @@
-/* One material for the dock, the notch and their flyouts.
-
-   Three styles, each visibly different:
-   - taskbar: the Windows 11 taskbar. Its colour comes from Windows
-     (look-model.js) and it stays nearly opaque, like the bar itself.
-   - glass:   a light frost. Windows blurs what is behind and the fill stays
-     thin, so the wallpaper shows through. `materialStrength` (0–100) only
-     moves it within that thin range.
-   - solid:   opaque, no effects.
-   A saved "clear" finish is glass: it was the same gray as glass, only thinner.
-
-   Older configs ("acrylic", "tinted", "mica", a notch-only `notchStyle`) are
-   read as their closest style; the backend migrates them on load (config
-   rev 11). */
+/* One material for the dock, the notch and their flyouts. The same rules as
+   the dock drawn by Rust (src-tauri/src/bar/skin.rs):
+   - glass: a thin, polished pane, with what is behind blurred and vivid;
+   - acrylic: Windows' own, blurred under a dense, matt fill with its grain;
+   - clear: hardly any fill, and what is behind stays sharp;
+   - mica:  opaque, in the tones of the desktop picture;
+   - solid: one plain colour;
+   - none:  no bar at all, the icons alone.
+   `materialStrength` (0–100) is how dense glass and clear are. */
 import { contrast, luminance, mixHex } from "./util-color.js";
 
-const SURFACE_STYLES = ["taskbar", "glass", "solid"];
+export const SURFACE_STYLES = ["glass", "acrylic", "mica", "clear", "solid", "none"];
 
-const LEGACY_SURFACES = { acrylic: "glass", tinted: "glass", liquid: "glass", island: "glass", clear: "glass", windows: "solid", mica: "solid" };
+const LEGACY_SURFACES = { windows: "solid", taskbar: "acrylic" };
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** Active style, accepting every value older builds wrote. */
 export function resolveSurfaceStyle(cfg) {
   const raw = String(cfg?.surfaceStyle || cfg?.notchStyle || "").toLowerCase();
+  // A material apart was a second style until 2.1.
+  if (raw === "glass" && cfg?.glassEffect === "translucent") return "clear";
+  if (raw === "glass" && ["mica", "acrylic"].includes(cfg?.glassEffect)) return cfg.glassEffect;
   if (SURFACE_STYLES.includes(raw)) return raw;
   return LEGACY_SURFACES[raw] || "glass";
 }
@@ -38,33 +36,38 @@ function effectiveSurface(cfg) {
   return transparencyReduced(cfg) ? "solid" : resolveSurfaceStyle(cfg);
 }
 
-export function glassEffect(cfg) {
-  return effectiveSurface(cfg) === "glass" && ["mica", "acrylic", "translucent"].includes(cfg?.glassEffect)
-    ? cfg.glassEffect : "glass";
-}
-
+/** What is behind can be seen, blurred or not. */
 export function translucent(cfg) {
-  return effectiveSurface(cfg) !== "solid";
+  return !["mica", "solid"].includes(effectiveSurface(cfg));
 }
 
-/** Only the translucent styles ask Windows for a native blur. */
+/** Too thin for words: what has them brings its own ground. */
+export function thin(cfg) {
+  return ["clear", "none"].includes(effectiveSurface(cfg));
+}
+
+/** Glass and acrylic ask Windows for a blur. */
 export function nativeBlurWanted(cfg) {
-  return cfg?.nativeMaterial !== false && translucent(cfg) && glassEffect(cfg) !== "translucent";
+  return cfg?.nativeMaterial !== false && ["glass", "acrylic"].includes(effectiveSurface(cfg));
 }
 
-/** Fill opacity over the blur. Glass follows the opacity slider, the
- * taskbar style matches the taskbar, clear lets the blur show; solid is
- * opaque. */
+/** How much of the fill covers what is behind. */
 export function surfaceAlpha(cfg) {
   const style = effectiveSurface(cfg);
-  if (style === "solid") return 1;
-  if (style === "taskbar") return 0.82;
-  // Glass is Windows 11 acrylic: a tint dense enough that text stays legible
-  // over any wallpaper (the system flyouts sit around 0.6-0.8), and at the
-  // default strength still thinner than the taskbar style.
   const strength = Math.max(0, Math.min(100, Number(cfg?.materialStrength ?? 60))) / 100;
-  const [base, range] = { mica: [0.30, 0.4], acrylic: [0.38, 0.38], translucent: [0.50, 0.4], glass: [0.42, 0.4] }[glassEffect(cfg)];
-  return Math.max(Math.round((base + strength * range) * 100) / 100, legibleAlpha(cfg));
+  if (style === "none") return 0;
+  if (style === "clear") return Math.round((0.06 + strength * 0.4) * 100) / 100;
+  if (style === "glass") return Math.round((0.14 + strength * 0.42) * 100) / 100;
+  if (style !== "acrylic") return 1;
+  return Math.max(Math.round((0.42 + strength * 0.4) * 100) / 100, legibleAlpha(cfg));
+}
+
+/** The ground under what has words on a thin bar. */
+export function underAlpha(cfg) {
+  if (thin(cfg)) return Math.max(0.62, legibleAlpha(cfg));
+  // With the fill over it, as much as its words need.
+  if (effectiveSurface(cfg) !== "glass") return 0;
+  return Math.round(Math.max(0, 1 - (1 - legibleAlpha(cfg)) / (1 - surfaceAlpha(cfg))) * 100) / 100;
 }
 
 /** The thinnest fill its text can be read on, whatever can be `behind` the
@@ -91,6 +94,7 @@ function legibleAlpha(cfg) {
 
 /** Menus and flyouts carry text, so they never get thinner than this. */
 function panelAlpha(cfg) {
+  if (thin(cfg)) return 0.96;
   return Math.round(Math.min(1, Math.max(0.84, surfaceAlpha(cfg) + 0.18)) * 100) / 100;
 }
 
@@ -98,7 +102,7 @@ function panelAlpha(cfg) {
  *  text behind it, so it is denser still. Close to opaque where nothing blurs. */
 function overAlpha(cfg) {
   if (!translucent(cfg)) return 1;
-  return glassEffect(cfg) === "translucent" ? 0.97 : Math.round(Math.max(0.92, panelAlpha(cfg)) * 100) / 100;
+  return thin(cfg) ? 0.97 : Math.round(Math.max(0.92, panelAlpha(cfg)) * 100) / 100;
 }
 
 /** Fill colour (`#rrggbb`), or "" for the theme surface. A painted look
@@ -127,12 +131,15 @@ export function surfaceForeground(cfg) {
  * and the variables every surface reads. */
 export function applySurfaceVars(cfg, roots = [document.documentElement, document.body]) {
   const style = effectiveSurface(cfg);
-  const alpha = surfaceAlpha(cfg);
+  // The notch has words right on it.
+  const notch = document.body.classList.contains("notch-body") && underAlpha(cfg) > 0;
+  const alpha = notch ? 0.94 : surfaceAlpha(cfg);
   const tint = resolveGlassTint(cfg);
   const ink = surfaceForeground(cfg);
   for (const el of [].concat(roots)) {
     if (!el?.style) continue;
     el.style.setProperty("--glass-alpha", String(alpha));
+    el.style.setProperty("--under-alpha", String(underAlpha(cfg)));
     el.style.setProperty("--panel-alpha", String(panelAlpha(cfg)));
     el.style.setProperty("--over-alpha", String(overAlpha(cfg)));
     if (tint) el.style.setProperty("--glass-tint", tint);
@@ -144,9 +151,8 @@ export function applySurfaceVars(cfg, roots = [document.documentElement, documen
     else el.style.removeProperty("--panel-color-scheme");
   }
   const body = document.body;
-  body.dataset.effect = glassEffect(cfg);
-  body.classList.toggle("surface-glass", style !== "solid");
-  body.classList.toggle("surface-solid", style === "solid");
+  body.classList.toggle("surface-glass", translucent(cfg));
+  body.classList.toggle("surface-solid", !translucent(cfg));
   for (const s of SURFACE_STYLES) body.classList.toggle(`look-${s}`, s === style);
   body.classList.toggle("reduce-transparency", transparencyReduced(cfg));
   // A custom fill can force the opposite ink of the theme; widget plates

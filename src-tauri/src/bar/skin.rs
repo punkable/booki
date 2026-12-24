@@ -27,8 +27,6 @@ pub(crate) struct Picture {
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct World {
     pub accent: Option<String>,
-    pub accent_on_taskbar: bool,
-    pub system_light: bool,
     pub apps_light: bool,
     pub transparency: bool,
     pub animations: bool,
@@ -40,8 +38,6 @@ impl Default for World {
     fn default() -> Self {
         Self {
             accent: None,
-            accent_on_taskbar: false,
-            system_light: false,
             apps_light: false,
             transparency: true,
             animations: true,
@@ -51,6 +47,31 @@ impl Default for World {
         }
     }
 }
+
+/// What Windows itself draws behind a surface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Back {
+    Nothing,
+    /// Whatever is there, blurred.
+    Blur,
+    /// The same, with more colour than it has.
+    Vivid,
+    /// Mica: only the desktop picture, very blurred, whatever is over it.
+    Wallpaper,
+}
+
+/// What the surface itself is like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Finish {
+    Plain,
+    /// Light runs along its edge, as on a real pane.
+    Polished,
+    /// The fine grain of Windows' acrylic.
+    Grain,
+}
+
+/// Windows 11 has Mica; before it, it is the colour of the picture alone.
+pub(crate) static MICA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Skin {
@@ -65,8 +86,12 @@ pub(crate) struct Skin {
     pub on_accent: Rgb,
     pub fill: Tint,
     pub line: Tint,
-    /// Whether Windows blurs what is behind.
-    pub blur: bool,
+    /// What Windows puts behind the fill.
+    pub back: Back,
+    /// How much of the fill goes under what has words, when the bar itself is
+    /// too thin for them to be read (0: nothing).
+    pub under: f32,
+    pub finish: Finish,
     pub radius: f32,
     pub tile_radius: f32,
 }
@@ -78,17 +103,31 @@ impl Skin {
     }
 }
 
+/// The styles, as they are offered.
+pub(crate) const STYLES: [&str; 6] = ["glass", "acrylic", "mica", "clear", "solid", "none"];
+
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
-    Taskbar,
+    /// A thin, polished pane: what is behind is blurred and vivid.
     Glass,
+    /// Windows' own: dense and matt, with its grain.
+    Acrylic,
+    /// What is behind is seen as it is.
+    Clear,
+    /// Opaque, with the tones of the desktop picture.
+    Mica,
     Solid,
+    /// No bar: the icons alone.
+    Bare,
 }
 
 fn style(cfg: &Config) -> Style {
     match cfg.surface_style.to_lowercase().as_str() {
-        "taskbar" => Style::Taskbar,
-        "solid" | "windows" | "mica" => Style::Solid,
+        "acrylic" => Style::Acrylic,
+        "clear" => Style::Clear,
+        "mica" => Style::Mica,
+        "solid" | "windows" => Style::Solid,
+        "none" => Style::Bare,
         _ => Style::Glass,
     }
 }
@@ -188,7 +227,9 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             on_accent: text_on(accent),
             fill: (fill, 1.0),
             line: (ink, 1.0),
-            blur: false,
+            back: Back::Nothing,
+            under: 0.0,
+            finish: Finish::Plain,
             radius: cfg.corner_radius as f32 + 8.0,
             tile_radius: cfg.corner_radius as f32,
         };
@@ -213,65 +254,59 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             parse(value).is_some() || ["auto", "accent", "wallpaper"].contains(&value.as_str())
         })
         .unwrap_or_else(|| "auto".into());
-    let picked = parse(&choice).filter(|_| style != Style::Taskbar);
-    let system_dark = if style == Style::Taskbar {
-        !world.system_light
-    } else {
-        !world.apps_light
-    };
+    let picked = parse(&choice);
     // A fill picked by hand needs an ink that is read on it.
     let dark = match picked {
         Some(fill) => luminance(fill) <= 0.179,
-        None => dark_now(&cfg.theme, system_dark, hour),
+        None => dark_now(&cfg.theme, !world.apps_light, hour),
     };
-    let fill = match style {
-        Style::Taskbar if !dark => [0xee; 3],
-        Style::Taskbar => match windows.filter(|_| world.accent_on_taskbar) {
-            Some(accent) => mix(accent, BLACK, 0.45),
-            None => [0x20; 3],
-        },
-        _ => match (picked, choice.as_str(), wall) {
-            (Some(fill), ..) => fill,
-            (_, "accent", _) => tinted(accent, dark),
-            (_, "wallpaper", Some(wall)) if dark => mix(wall, [0x20; 3], 0.72),
-            (_, "wallpaper", Some(wall)) => mix(wall, WHITE, 0.72),
-            _ if style == Style::Glass && dark => [0x2c; 3],
-            _ if style == Style::Glass => [0xfc; 3],
-            // The plain surfaces of the theme (tokens.css).
-            _ if dark => [0x2c; 3],
-            _ => [0xf3; 3],
-        },
+    let fill = match (picked, choice.as_str(), wall) {
+        (Some(fill), ..) => fill,
+        (_, "accent", _) => tinted(accent, dark),
+        (_, "wallpaper", Some(wall)) if dark => mix(wall, [0x20; 3], 0.72),
+        (_, "wallpaper", Some(wall)) => mix(wall, WHITE, 0.72),
+        (_, _, Some(wall)) if style == Style::Mica && dark => mix(wall, [0x20; 3], 0.84),
+        (_, _, Some(wall)) if style == Style::Mica => mix(wall, [0xf3; 3], 0.84),
+        // The plain surfaces of the theme (tokens.css).
+        _ if dark => [0x2c; 3],
+        _ if matches!(style, Style::Solid | Style::Mica) => [0xf3; 3],
+        _ => [0xfc; 3],
     };
     let ink = if luminance(fill) > 0.179 {
         DARK_INK
     } else {
         LIGHT_INK
     };
-    let effect = cfg.glass_effect.as_str();
+    let strength = cfg.material_strength.min(100) as f32 / 100.0;
+    let read = legible(fill, ink, behind(cfg, picture));
     let alpha = match style {
         _ if reduced => 1.0,
         Style::Solid => 1.0,
-        Style::Taskbar => 0.82,
-        Style::Glass => {
-            let strength = cfg.material_strength.min(100) as f32 / 100.0;
-            let (base, range) = match effect {
-                "mica" => (0.30, 0.4),
-                "acrylic" => (0.38, 0.38),
-                "translucent" => (0.50, 0.4),
-                _ => (0.42, 0.4),
-            };
-            (base + strength * range).max(legible(fill, ink, behind(cfg, picture)))
-        }
+        Style::Mica if MICA.load(std::sync::atomic::Ordering::Relaxed) => read.max(0.8),
+        Style::Mica => 1.0,
+        Style::Glass => 0.14 + strength * 0.42,
+        Style::Acrylic => (0.42 + strength * 0.4).max(read),
+        Style::Clear => 0.06 + strength * 0.4,
+        Style::Bare => 0.0,
+    };
+    let under = match style {
+        _ if reduced => 0.0,
+        Style::Clear | Style::Bare => read.max(0.62),
+        // With the fill over it, as much as its words need.
+        Style::Glass => (1.0 - (1.0 - read) / (1.0 - alpha)).max(0.0),
+        _ => 0.0,
     };
     let line = match style {
-        _ if reduced || style == Style::Solid => {
+        Style::Bare if !reduced => (ink, 0.0),
+        _ if reduced || matches!(style, Style::Solid | Style::Mica) => {
             if dark {
                 (WHITE, 0.059)
             } else {
                 (BLACK, 0.049)
             }
         }
-        Style::Taskbar => (ink, 0.09),
+        // The edge is most of what there is to see.
+        Style::Clear => (WHITE, if dark { 0.22 } else { 0.5 }),
         _ if dark => (WHITE, 0.066),
         _ => (WHITE, 0.385),
     };
@@ -283,9 +318,20 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         on_accent: text_on(accent),
         fill: (fill, alpha),
         line,
-        blur: alpha < 1.0
-            && cfg.native_material
-            && !(style == Style::Glass && effect == "translucent"),
+        back: match style {
+            _ if alpha >= 1.0 => Back::Nothing,
+            Style::Glass if cfg.native_material => Back::Vivid,
+            Style::Acrylic if cfg.native_material => Back::Blur,
+            Style::Mica => Back::Wallpaper,
+            _ => Back::Nothing,
+        },
+        under,
+        finish: match style {
+            _ if reduced => Finish::Plain,
+            Style::Glass => Finish::Polished,
+            Style::Acrylic => Finish::Grain,
+            _ => Finish::Plain,
+        },
         radius: cfg.corner_radius as f32 + 8.0,
         tile_radius: cfg.corner_radius as f32,
     }
@@ -305,7 +351,6 @@ mod tests {
             theme: "dark".into(),
             auto_hide_mode: "off".into(),
             native_material: true,
-            glass_effect: "glass".into(),
             ..Default::default()
         };
         change(&mut cfg);
@@ -325,8 +370,8 @@ mod tests {
             };
             let skin = skin(&Config::default(), &world, 12);
             assert_eq!(
-                (skin.fill.1, skin.line, skin.blur),
-                (1.0, (skin.ink, 1.0), false)
+                (skin.fill.1, skin.line, skin.back),
+                (1.0, (skin.ink, 1.0), Back::Nothing)
             );
             assert!(contrast(skin.fill.0, skin.ink) > 20.0);
             assert!(contrast(skin.fill.0, skin.accent) > 4.5);
@@ -344,7 +389,7 @@ mod tests {
                 "#101418",
                 "#c02020",
             ] {
-                for style in ["taskbar", "glass", "solid"] {
+                for style in STYLES {
                     let look = look(|c| {
                         c.theme = theme.into();
                         c.surface_color = colour.into();
@@ -352,14 +397,13 @@ mod tests {
                         c.material_strength = 0;
                     });
                     let (fill, alpha) = look.fill;
+                    // What has words has more of it under them.
+                    let alpha = 1.0 - (1.0 - alpha) * (1.0 - look.under);
                     // Over the worst thing that can be behind.
                     let worst =
                         [BLACK, WHITE].map(|back| contrast(look.ink, mix(back, fill, alpha)));
                     let least = worst[0].min(worst[1]);
-                    assert!(
-                        least >= if style == "taskbar" { 3.0 } else { 4.4 },
-                        "{theme} {colour} {style}: {least}"
-                    );
+                    assert!(least >= 4.4, "{theme} {colour} {style}: {least}");
                 }
             }
         }
@@ -407,20 +451,45 @@ mod tests {
         };
         let system = |c: &mut Config| c.theme = "system".into();
         assert!(!skin(&cfg(system), &windows, 23).dark);
-        // The taskbar's look follows the taskbar, not the apps.
-        let taskbar = cfg(|c| {
-            system(c);
-            c.surface_style = "taskbar".into();
-        });
-        assert!(skin(&taskbar, &windows, 12).dark);
+    }
+
+    #[test]
+    fn each_style_is_a_different_thing() {
+        let of = |style: &str| look(|c| c.surface_style = style.into());
+        let [glass, acrylic, mica, clear, solid, none] = STYLES.map(of);
+        assert_eq!((glass.back, glass.finish), (Back::Vivid, Finish::Polished));
+        assert_eq!((acrylic.back, acrylic.finish), (Back::Blur, Finish::Grain));
+        assert!(glass.fill.1 + 0.2 < acrylic.fill.1, "glass is thinner");
+        assert!(clear.back == Back::Nothing && clear.fill.1 < 0.5 && clear.under > 0.6);
+        assert!(solid.back == Back::Nothing && solid.fill.1 == 1.0);
+        assert!(none.fill.1 == 0.0 && none.line.1 == 0.0 && none.under > 0.6);
+        // Without Windows 11 it is the picture's colour, and nothing is seen through.
+        assert_eq!(mica.fill.1, 1.0);
+        let world = World {
+            wallpaper: Some(Picture {
+                accent: Some("#336699".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let tinted = skin(&cfg(|c| c.surface_style = "mica".into()), &world, 12);
+        assert_ne!(
+            tinted.fill.0, mica.fill.0,
+            "it takes the tones of the picture"
+        );
     }
 
     #[test]
     fn without_transparency_it_is_solid_and_nothing_is_blurred() {
-        let glass = look(|_| {});
-        assert!(glass.blur && glass.fill.1 < 1.0);
-        let plain = look(|c| c.reduce_transparency = true);
-        assert!(!plain.blur && plain.fill.1 == 1.0);
-        assert!(!look(|c| c.glass_effect = "translucent".into()).blur);
+        for style in STYLES {
+            let plain = look(|c| {
+                c.surface_style = style.into();
+                c.reduce_transparency = true;
+            });
+            assert_eq!(
+                (plain.back, plain.fill.1, plain.under),
+                (Back::Nothing, 1.0, 0.0)
+            );
+        }
     }
 }

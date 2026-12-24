@@ -256,6 +256,16 @@ Use-Booki 'hands' @{} {
   Do-Mouse 4; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Registry')) { Trouble 'hands: it did not come out of its group' }
 }
 Remove-Item (Join-Path $desktop 'A * of mine*') -Recurse -Force -ErrorAction SilentlyContinue
+# What it is made of, each over the same page.
+foreach ($look in 'glass', 'acrylic', 'mica', 'clear', 'solid', 'none') {
+  foreach ($theme in 'dark', 'light') {
+    Use-Booki "material-$look-$theme" @{ surfaceStyle = $look; theme = $theme } {
+      Start-Process powershell -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form -Property @{ Text = 'A page'; StartPosition = 'Manual'; Left = 420; Top = 380; Width = 420; Height = 360; BackColor = 'White' }; `$t = New-Object Windows.Forms.Label -Property @{ Dock = 'Fill'; Font = 'Segoe UI,13'; Text = ('Words behind the dock, to see what it does. ' * 40) }; `$f.Controls.Add(`$t); `$f.ShowDialog()"
+      Start-Sleep -Seconds 4; Save-Picture "material-$look-$theme"
+      Get-Process powershell -ErrorAction SilentlyContinue | Where-Object Id -ne $PID | Stop-Process -Force
+    }
+  }
+}
 Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
 
 # The same, over and over: nothing may pile up.

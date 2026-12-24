@@ -6,11 +6,14 @@ body.settings-body {
   overflow: hidden;
   background: color-mix(in srgb, var(--bg) 97%, var(--accent));
 }
-body.surface-glass :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-editor.note-workspace, .trash-pop, .undo-toast, .coach, .notch-toast) {
+body.look-acrylic :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-editor.note-workspace, .trash-pop, .undo-toast, .coach, .notch-toast) {
   background-image: var(--acrylic-noise) !important;
   background-size: 128px 128px;
 }
 @media (prefers-reduced-transparency: reduce) {
   body.surface-glass :is(.dock, .stack, #ctx-menu, .productivity-panel, .note-editor.note-workspace, .trash-pop, .undo-toast, .coach, .notch-toast) { background-image: none !important; }
 }
-body[data-effect="translucent"] :is(.dock, .stack, .notch-pill, .dock-tip, .productivity-panel) { backdrop-filter:none; }
+body:is(.look-clear, .look-none) :is(.dock, .stack, .notch-pill, .dock-tip, .productivity-panel) { backdrop-filter:none; }
+/* A bar that is hardly there does not carry words: they bring their ground. */
+body:is(.look-glass, .look-clear, .look-none) .dock .tile.widget .w-card { background-color: color-mix(in srgb, var(--glass-tint, var(--surface-tint)) calc(var(--under-alpha, 0.7) * 100%), transparent) !important; }
+body.look-none .dock { box-shadow: none; background-image: none !important; }

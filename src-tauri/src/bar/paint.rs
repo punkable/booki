@@ -1,6 +1,6 @@
 //! Pictures: Direct2D and DirectWrite draw each one once, and Windows'
 //! compositor moves, grows and blends them on the graphics card.
-use super::skin::Tint;
+use super::skin::{Back, Finish, Skin, Tint, MICA};
 use std::cell::RefCell;
 use std::mem::ManuallyDrop;
 use windows::core::{Interface, Result, HSTRING};
@@ -25,7 +25,9 @@ use windows::Win32::System::WinRT::Composition::{
     ICompositionDrawingSurfaceInterop, ICompositorInterop,
 };
 use windows::Win32::UI::Shell::SHCreateMemStream;
-use windows::UI::Composition::{CompositionDrawingSurface, CompositionGraphicsDevice, Compositor};
+use windows::UI::Composition::{
+    CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice, Compositor,
+};
 use windows_numerics::{Matrix3x2, Vector2};
 
 /// `[x, y, width, height]`, in units.
@@ -74,6 +76,9 @@ impl Paint {
         let compositor = Compositor::new()?;
         let interop: ICompositorInterop = compositor.cast()?;
         let card = device()?;
+        // Windows 10 does not know of Mica.
+        let mica = compositor.TryCreateBlurredWallpaperBackdropBrush().is_ok();
+        MICA.store(mica, std::sync::atomic::Ordering::Relaxed);
         unsafe {
             Ok(Self {
                 graphics: interop.CreateGraphicsDevice(&drawing_device(&card)?)?,
@@ -98,6 +103,24 @@ impl Paint {
     /// Whether the card is not there any more, though nothing was drawn since.
     pub(super) fn gone(&self) -> bool {
         unsafe { self.card.borrow().GetDeviceRemovedReason() }.is_err()
+    }
+
+    /// What Windows draws behind a surface.
+    pub(super) fn behind(&self, back: Back) -> Result<CompositionBrush> {
+        if back == Back::Wallpaper {
+            return self
+                .compositor
+                .TryCreateBlurredWallpaperBackdropBrush()?
+                .cast();
+        }
+        let blur = self.compositor.CreateHostBackdropBrush()?;
+        if back == Back::Vivid {
+            match super::vivid::vivid(&self.compositor, &blur) {
+                Ok(brush) => return brush.cast(),
+                Err(error) => log::warn!("bar: the glass is not vivid here: {error}"),
+            }
+        }
+        blur.cast()
     }
 
     /// A new picture of that many pixels.
@@ -372,6 +395,108 @@ impl Pen<'_> {
         unsafe {
             self.on
                 .FillGeometry(&self.shape(at, corner)?, &self.brush(fill)?, None);
+        }
+        Ok(())
+    }
+
+    /// A surface of the dock: its fill, and what its material is like.
+    pub(super) fn material(&self, at: Box4, radius: f32, fill: Tint, skin: &Skin) -> Result<()> {
+        let round = Corner::Round(radius);
+        self.plate(at, round, fill)?;
+        match skin.finish {
+            Finish::Plain => {}
+            Finish::Grain => self.grain(at, round)?,
+            Finish::Polished => {
+                let bright = if skin.dark { 1.0 } else { 1.8 };
+                let light = |alpha: f32| ([255; 3], (alpha * bright).min(1.0));
+                // Light falls on it from above and leaves by the far edge.
+                let sheen = [(0.0, light(0.1)), (0.5, light(0.0)), (1.0, light(0.045))];
+                self.poured(at, round, &sheen, None)?;
+                let edge = [
+                    (0.0, light(0.5)),
+                    (0.35, light(0.12)),
+                    (0.7, light(0.08)),
+                    (1.0, light(0.3)),
+                ];
+                self.poured(at, round, &edge, Some(1.0))?;
+            }
+        }
+        if skin.finish != Finish::Polished {
+            self.line(at, round, 1.0, skin.line)?;
+        }
+        Ok(())
+    }
+
+    /// Colours from the top to the bottom of a shape, or along its outline.
+    fn poured(
+        &self,
+        at: Box4,
+        corner: Corner,
+        colours: &[(f32, Tint)],
+        line: Option<f32>,
+    ) -> Result<()> {
+        let stops: Vec<_> = colours
+            .iter()
+            .map(|(position, tint)| D2D1_GRADIENT_STOP {
+                position: *position,
+                color: colour(*tint),
+            })
+            .collect();
+        let how = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: Vector2::new(at[0], at[1]),
+            endPoint: Vector2::new(at[0], at[1] + at[3]),
+        };
+        unsafe {
+            let on: &ID2D1RenderTarget = self.on;
+            let stops =
+                on.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+            let brush = self.on.CreateLinearGradientBrush(&how, None, &stops)?;
+            match line {
+                Some(width) => {
+                    let corner = match corner {
+                        Corner::Round(r) => Corner::Round((r - width / 2.0).max(0.0)),
+                        soft => soft,
+                    };
+                    let shape = self.shape(inset(at, width / 2.0), corner)?;
+                    self.on.DrawGeometry(&shape, &brush, width, None);
+                }
+                None => self.on.FillGeometry(&self.shape(at, corner)?, &brush, None),
+            }
+        }
+        Ok(())
+    }
+
+    /// Hardly visible points, lighter and darker, always the same ones.
+    fn grain(&self, at: Box4, corner: Corner) -> Result<()> {
+        const SIDE: u32 = 96;
+        static GRAIN: std::sync::OnceLock<Pixels> = std::sync::OnceLock::new();
+        let grain = GRAIN.get_or_init(|| {
+            let mut seed = 0x2f6e_2b1du32;
+            let data = (0..SIDE * SIDE).flat_map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let alpha = (seed % 11) as u8;
+                // Multiplied by its alpha already: white, or black.
+                let part = if seed & 0x1000 == 0 { alpha } else { 0 };
+                [part, part, part, alpha]
+            });
+            Pixels {
+                width: SIDE,
+                height: SIDE,
+                data: data.collect(),
+            }
+        });
+        let how = D2D1_BITMAP_BRUSH_PROPERTIES1 {
+            extendModeX: D2D1_EXTEND_MODE_WRAP,
+            extendModeY: D2D1_EXTEND_MODE_WRAP,
+            interpolationMode: D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+        };
+        unsafe {
+            let brush = self
+                .on
+                .CreateBitmapBrush(&self.bitmap(grain)?, Some(&how), None)?;
+            self.on.FillGeometry(&self.shape(at, corner)?, &brush, None);
         }
         Ok(())
     }

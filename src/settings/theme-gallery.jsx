@@ -4,13 +4,13 @@ import React from "react";
 import { t } from "../i18n.js";
 import { resolveGlassTint, surfaceAlpha, surfaceForeground } from "../surface.js";
 import { paintedLook } from "../system-look.js";
-import { family, wear } from "../themes.js";
+import { family } from "../themes.js";
 import { Icon } from "./ui.jsx";
 
 const NAMES = { booki: "Booki", windows: "Windows" };
 export const themeName = (theme) => (!theme ? t("themes.own") : NAMES[theme.id] || t(theme.id.startsWith("#") ? `hue.${family(theme.id)}` : `themes.${theme.id}`));
 
-export function ThemeGallery({ cfg, themes, active, onTry, onPick, onOwn }) {
+export function ThemeGallery({ cfg, themes, active, mine, onTry, onPick, onOwn }) {
   const chosen = active ? themes.indexOf(active) : themes.length;
   const walk = (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -25,13 +25,13 @@ export function ThemeGallery({ cfg, themes, active, onTry, onPick, onOwn }) {
   </button>;
   return <div className="theme-gallery" role="radiogroup" aria-label={t("themes.title")} onKeyDown={walk} onPointerLeave={() => onTry(null)}>
     {themes.map((theme, index) => {
-      const look = paintedLook({ ...cfg, ...wear(theme.patch, cfg), reduceTransparency: false });
+      const look = paintedLook({ ...cfg, ...theme.patch, surfaceStyle: "acrylic", reduceTransparency: false });
       return tile(theme, index, {
         className: `theme-tile${theme.desk ? " from-desk" : ""}`, "data-theme-id": theme.id,
         style: { "--fill": resolveGlassTint(look) || "var(--surface-tint)", "--alpha": `${Math.round(surfaceAlpha(look) * 100)}%`, "--tile-ink": surfaceForeground(look) || "var(--ink)", "--tile-accent": look.accent },
         onPointerEnter: () => onTry(theme), onFocus: (event) => { if (event.currentTarget.matches(":focus-visible")) onTry(theme); }, onBlur: () => onTry(null), onClick: () => onPick(theme),
       }, <span className="theme-tile-dock"><i /><i /><i /><b /></span>);
     })}
-    {tile(null, themes.length, { className: "theme-tile own", onPointerEnter: () => onTry(null), onClick: onOwn }, <Icon name="dropper" />)}
+    {tile(null, themes.length, { className: `theme-tile own${mine ? " mine" : ""}`, style: { "--mine": mine }, onPointerEnter: () => onTry(null), onClick: onOwn }, <Icon name="dropper" />)}
   </div>;
 }

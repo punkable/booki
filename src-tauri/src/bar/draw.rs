@@ -79,6 +79,20 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
         let corner = Corner::Round((look.skin.tile_radius + 2.0).min(size / 2.0));
         pen.line(around, corner, 2.0, (look.skin.mark, 1.0))?;
     }
+    // A bar that is hardly there does not carry words or glyphs: they bring
+    // their own ground.
+    if look.skin.under > 0.0 {
+        let ground = match &tile.face {
+            Face::Card(_) => Some(at),
+            Face::Wide { .. } if !look.vertical() => Some(at),
+            Face::Trash { .. } => Some(centered(at, size * 0.74)),
+            Face::Action { .. } | Face::Group { .. } => Some(centered(at, size * 0.82)),
+            _ => None,
+        };
+        if let Some(ground) = ground {
+            pen.plate(ground, round, (look.skin.fill.0, look.skin.under))?;
+        }
+    }
     match &tile.face {
         Face::Icon(picture, stand) => icon(pen, picture, stand, at, look)?,
         Face::Group {

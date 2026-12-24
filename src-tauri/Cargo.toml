@@ -118,6 +118,8 @@ features = [
     # The bar without a page: Direct2D and DirectWrite draw, Windows' compositor
     # moves it (bar/).
     "Graphics_DirectX",
+    "Graphics_Effects",
+    "Win32_System_WinRT_Graphics_Direct2D",
     "Win32_Graphics_Direct2D",
     "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_Direct3D",

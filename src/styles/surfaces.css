@@ -33,8 +33,9 @@ body.surface-glass {
   --panel-fill: color-mix(in srgb, var(--glass-tint, var(--surface-tint)) calc(var(--panel-alpha, 0.85) * 100%), transparent);
 }
 body.surface-glass.native-material { --surf-blur: 0px; --panel-blur: 0px; }
-/* The taskbar's own hairline: barely there, like the line above the taskbar. */
-body.look-taskbar { --surf-stroke: color-mix(in srgb, var(--ink) 9%, transparent); }
+body.look-glass { --surf-sat: 175%; --surf-stroke: color-mix(in srgb, #fff 30%, transparent); }
+body.look-clear { --surf-stroke: color-mix(in srgb, #fff 34%, transparent); }
+body.look-none { --surf-stroke: transparent; }
 /* Solid needs no rule: it is the body default. */
 
 /* What floats above the bar and its panels. Behind a panel there is only the
@@ -46,7 +47,7 @@ body.surface-glass {
   --over-fill: color-mix(in srgb, var(--glass-tint, var(--surface-tint)) calc(var(--over-alpha, 0.92) * 100%), transparent);
   --over-filter: blur(30px) saturate(125%);
 }
-body[data-effect="translucent"] { --over-filter: none; }
+body:is(.look-clear, .look-none) { --over-filter: none; }
 :is(.menu, .trash-pop, .undo-toast, .coach, .group-view-list, .update-pill, .edit-toolbar) {
   background: var(--over-fill);
   -webkit-backdrop-filter: var(--over-filter);
@@ -209,4 +210,4 @@ body.settings-body::before {
 
 .edge-move-hint { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 10px 16px; color: var(--ink); background: var(--layer-strong); border: 1px solid var(--stroke); border-radius: var(--r-card); pointer-events: none; font: 13px/20px var(--font); }
 
-body.surface-glass[data-effect="translucent"] { --surf-blur:0px; --panel-blur:0px; }
+body.surface-glass:is(.look-clear, .look-none) { --surf-blur:0px; --panel-blur:0px; }

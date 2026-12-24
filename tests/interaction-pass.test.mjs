@@ -42,7 +42,7 @@ test("Home tips can be turned off and the glass changes as its slider moves", as
   await page.getByRole("button", { name: "Turn off tips" }).click({ timeout: 5000 });
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).homeTips === false, undefined, { timeout: 4000 });
   await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByRole("slider", { name: "Glass opacity" }).press("ArrowRight");
+  await page.getByRole("slider", { name: "Density" }).press("ArrowRight");
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).materialStrength === 61, undefined, { timeout: 4000 });
   assert.deepEqual(errors, []);
   await page.close();

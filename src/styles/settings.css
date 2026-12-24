@@ -1206,7 +1206,9 @@ body.is-dragging-row, body.is-dragging-row * { cursor: grabbing !important; user
 .look-preview .live-preview-scene.stage { min-height: 204px; padding: 16px; border-radius: var(--r-card); box-shadow: var(--card-shadow); }
 .look-preview .live-preview-scene.stage:is(.at-left, .at-right) { min-height: 320px; }
 .look-preview .live-preview-caption { display: none; }
-.live-preview-scene.stage .live-preview-fit.actual { --back: 0px; --ahead: 0px; padding: 12px 24px; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 var(--back) calc(100% - var(--ahead)), transparent); }
+.live-preview-scene.stage .live-preview-fit.actual { --back: 0px; --ahead: 0px; padding: 12px 24px; scrollbar-width: none; }
+/* Only while it scrolls: under a mask the glass would have nothing to blur. */
+.live-preview-scene.stage .live-preview-fit.actual:is([data-back], [data-ahead]) { mask-image: linear-gradient(90deg, transparent, #000 var(--back) calc(100% - var(--ahead)), transparent); }
 .live-preview-fit[data-back] { --back: 44px !important; }
 .live-preview-fit[data-ahead] { --ahead: 44px !important; }
 .preview-slide { position: absolute; bottom: 34px; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: #fff; background: #000b; border: 1px solid #ffffff2b; border-radius: 50%; cursor: pointer; }
@@ -1215,7 +1217,15 @@ body.is-dragging-row, body.is-dragging-row * { cursor: grabbing !important; user
 .preview-slide.ahead { right: 10px; }
 .preview-slide svg { width: 16px; height: 16px; }
 .live-preview-scene.stage .live-preview-bar { transition: background var(--dur-3, .2s) var(--ease, ease), border-radius var(--dur-3, .2s) var(--ease, ease); }
-.live-preview-scene.stage .live-preview-bar[data-surface="glass"] { -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+.live-preview-scene.stage .live-preview-bar[data-surface="clear"] { border-color: rgba(255, 255, 255, 0.4); }
+.live-preview-scene.stage .live-preview-bar[data-surface="none"] { border-color: transparent; box-shadow: none; }
+.live-preview-scene.stage .live-preview-bar[data-surface="mica"] { background-image: linear-gradient(100deg, #8a8ff022, transparent 45%, #1fb5a726) !important; }
+.live-preview-bar:is([data-surface="glass"], [data-surface="clear"], [data-surface="none"]) .tile.widget .w-card { background-color: var(--under); }
+.preview-page { position: absolute; right: 9%; bottom: 0; width: 34%; height: 74%; padding: 16px 18px; background: #f7f7f7; border-radius: 10px 10px 0 0; box-shadow: 0 10px 34px #0005; }
+.preview-page i { display: block; height: 5px; margin-bottom: 10px; background: #555; border-radius: 3px; }
+.preview-page i:nth-child(3n) { width: 62%; }
+.live-preview-scene.stage .live-preview-bar[data-surface="glass"] { border-color: transparent; -webkit-backdrop-filter: blur(20px) saturate(1.9); backdrop-filter: blur(20px) saturate(1.9); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 #ffffff80, inset 0 -1px 0 #ffffff40, inset 0 0 0 1px #ffffff20; }
+.live-preview-scene.stage .live-preview-bar[data-surface="acrylic"] { background-image: var(--acrylic-noise) !important; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 
 .look-preview { position: relative; }
 .look-preview-bar { position: absolute; top: 12px; left: 14px; right: 14px; display: flex; align-items: center; gap: 8px; }
@@ -1223,6 +1233,36 @@ body.is-dragging-row, body.is-dragging-row * { cursor: grabbing !important; user
 .look-preview-bar .button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; color: #fff; font-size: calc(12px * var(--os-text-scale, 1)); background: #000a; border-color: #ffffff2b; border-radius: 999px; }
 .look-preview-bar .button:hover { background: #000d; }
 .look-preview-bar svg { width: 14px; height: 14px; }
+
+/* ── What the dock is made of ── the same desktop under each one. */
+.material-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 14px; padding: 16px; }
+@container page (max-width: 420px) { .material-picker { grid-template-columns: repeat(2, 1fr); } }
+.material-card { display: grid; align-content: start; min-width: 0; padding: 0; color: var(--ink); font: inherit; text-align: left; background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.material-card:focus-visible { outline: none; }
+.material-scene { position: relative; height: 112px; margin-bottom: 8px; overflow: hidden; border-radius: 12px; box-shadow: inset 0 0 0 1px #0000001a; transition: transform var(--dur-2, .16s) var(--ease-out, ease), box-shadow var(--dur-2, .16s) var(--ease-out, ease);
+  background: var(--desk, linear-gradient(150deg, #5b8def, #6a5acd 55%, #1fb5a7)) center / cover; }
+.material-card:hover .material-scene { transform: translateY(-2px); }
+.material-card[aria-checked="true"] .material-scene { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-mark); }
+.material-card:focus-visible .material-scene { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--focus-ring); }
+:root[data-high-contrast] .material-card[aria-checked="true"] .material-scene { outline: 3px solid Highlight; outline-offset: 2px; }
+.material-page { position: absolute; top: 12px; right: 12px; bottom: 0; width: 46%; padding: 8px 7px; background: #f7f7f7; border-radius: 5px 5px 0 0; box-shadow: 0 4px 12px #0004; }
+.material-page i { display: block; height: 3px; margin-bottom: 7px; background: #4a4a4a; border-radius: 2px; }
+.material-page i:nth-child(3n) { width: 60%; }
+.material-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 5px; height: 30px; padding: 0 7px; background: color-mix(in srgb, var(--fill) var(--alpha), transparent); border: 1px solid #ffffff1f; border-radius: 9px; box-shadow: 0 5px 14px -5px #0007; }
+.material-bar i { width: 16px; height: 16px; border-radius: 5px; background: #f2705f; box-shadow: 0 1px 2px #0003; }
+.material-bar i:nth-child(2) { background: #e3ab3a; }
+.material-bar i:nth-child(3) { background: #2bb6a3; }
+.material-bar i:nth-child(4) { background: #4f8ef7; }
+[data-material="glass"] .material-bar { border-color: transparent; -webkit-backdrop-filter: blur(9px) saturate(1.9); backdrop-filter: blur(9px) saturate(1.9); box-shadow: 0 5px 14px -5px #0007, inset 0 1px 0 #ffffffa0, inset 0 -1px 0 #ffffff50, inset 0 0 0 1px #ffffff26; }
+[data-material="acrylic"] .material-bar { background-image: var(--acrylic-noise); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+[data-material="clear"] .material-bar { border-color: #ffffff70; }
+/* Only the desktop, never the page over it. */
+[data-material="mica"] .material-bar { background: linear-gradient(100deg, color-mix(in srgb, var(--fill) 74%, #5b8def), var(--fill) 45%, color-mix(in srgb, var(--fill) 74%, #1fb5a7)); }
+[data-material="none"] .material-bar { border-color: transparent; box-shadow: none; }
+.material-name { display: flex; align-items: center; gap: 5px; padding-left: 3px; font-size: calc(12.5px * var(--os-text-scale, 1)); font-weight: 550; }
+.material-name svg { width: 13px; height: 13px; color: var(--accent-mark); }
+.material-hint { padding: 2px 3px 0; color: var(--ink-2); font-size: calc(11.5px * var(--os-text-scale, 1)); line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .material-scene { transition: none; } .material-card:hover .material-scene { transform: none; } }
 
 /* Twelve: whole rows at every width. */
 .theme-gallery { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px 14px; padding: 16px; }
@@ -1245,6 +1285,7 @@ body.is-dragging-row, body.is-dragging-row * { cursor: grabbing !important; user
 .theme-tile:hover .theme-tile-dock i { transform: scale(1.12) translateY(-1px); }
 .theme-tile:hover .theme-tile-dock i:nth-child(2) { transform: scale(1.32) translateY(-2px); }
 .theme-tile.own .theme-tile-art { place-items: center; padding: 0; color: #fff; background: conic-gradient(from 210deg, #f2705f, #e3ab3a, #4caf6e, #2bb6a3, #4f8ef7, #b86bd6, #f2705f); }
+.theme-tile.own.mine .theme-tile-art::after { content: ""; position: absolute; inset: auto 8px 8px auto; width: 16px; height: 16px; background: var(--mine, transparent); border: 2px solid #fff; border-radius: 50%; }
 .theme-tile.own .theme-tile-art svg { width: 22px; height: 22px; filter: drop-shadow(0 1px 3px #0008); }
 .theme-tile-name { display: flex; align-items: center; gap: 5px; min-width: 0; padding-left: 3px; font-size: calc(12.5px * var(--os-text-scale, 1)); font-weight: 550; }
 .theme-tile-name svg { flex: none; width: 13px; height: 13px; color: var(--accent-mark); }

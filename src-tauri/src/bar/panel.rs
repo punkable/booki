@@ -7,7 +7,7 @@ use super::hands::{self, Hand, Held};
 use super::paint::{Corner, Paint};
 use super::parts::{self, Mood, WRITTEN};
 use super::sheet::{Act, Look, Menu, Sheet, Way};
-use super::skin::Skin;
+use super::skin::{Back, Skin};
 use std::ffi::c_void;
 use std::time::{Duration, Instant};
 use windows::core::{w, Interface, Result, BOOL};
@@ -84,6 +84,8 @@ pub(super) struct Panel {
     _target: DesktopWindowTarget,
     root: ContainerVisual,
     blur: Option<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
+    /// What it is painted with now.
+    back: Back,
     page: SpriteVisual,
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
     pub sheet: Sheet,
@@ -231,6 +233,7 @@ impl Panel {
                 _target: target,
                 root,
                 blur: None,
+                back: Back::Nothing,
                 page,
                 surface: None,
                 sheet: Sheet::default(),
@@ -383,17 +386,21 @@ impl Panel {
     fn ground(&mut self, paint: &Paint, skin: &Skin) -> Result<()> {
         let compositor = &paint.compositor;
         let [_, _, w, h] = self.frame();
-        if skin.blur && self.blur.is_none() {
+        let back = skin.back;
+        if back != Back::Nothing && self.blur.is_none() {
             let blur = compositor.CreateSpriteVisual()?;
-            blur.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
             let shape = compositor.CreateRoundedRectangleGeometry()?;
             blur.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
             self.root.Children()?.InsertAtBottom(&blur)?;
             self.blur = Some((blur, shape));
         }
         if let Some((blur, shape)) = &self.blur {
+            if back != Back::Nothing && self.back != back {
+                blur.SetBrush(&paint.behind(back)?)?;
+                self.back = back;
+            }
             let round = (self.radius * self.scale).min(h / 2.0);
-            blur.SetIsVisible(skin.blur)?;
+            blur.SetIsVisible(back != Back::Nothing)?;
             blur.SetSize(Vector2::new(w, h))?;
             shape.SetSize(Vector2::new(w, h))?;
             shape.SetCornerRadius(Vector2::new(round, round))?;
@@ -914,7 +921,7 @@ impl Panel {
         // Denser than the bar: it is read over whatever is behind.
         let fill = (
             skin.fill.0,
-            skin.fill.1.max(match skin.blur {
+            skin.fill.1.max(match skin.back != Back::Nothing {
                 true if sheet.view[1] > 0.0 && sheet.size[0] > 400.0 => 0.86,
                 true => 0.93,
                 false => 0.98,

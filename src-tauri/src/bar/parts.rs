@@ -369,20 +369,47 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 Ok(())
             })?;
         }
-        Look::Sample(fill, dark) => {
+        Look::Sample { style, fill, line } => {
+            // A piece of desktop with a page on it, and the bar over both:
+            // what is seen of the page is what tells the styles apart.
             let box4 = [x, y, w, h - 20.0];
             let round = Corner::Round(6.0);
-            pen.plate(box4, round, ([0x6f, 0x86, 0xa8], 1.0))?;
-            let bar = [x + 7.0, y + box4[3] - 22.0, w - 14.0, 15.0];
-            pen.plate(bar, Corner::Round(4.0), *fill)?;
-            for dot in 0..3 {
-                let left = bar[0] + 6.0 + dot as f32 * 11.0;
-                let ink = if *dark { [255; 3] } else { [0; 3] };
-                pen.plate(
-                    [left, bar[1] + 4.0, 7.0, 7.0],
-                    Corner::Round(3.5),
-                    (ink, 0.5),
-                )?;
+            let sky: crate::colour::Rgb = [0x4f, 0x78, 0xb8];
+            pen.plate(box4, round, (sky, 1.0))?;
+            let page = [x + w * 0.42, y + 5.0, w * 0.5, box4[3] - 5.0];
+            pen.plate(page, Corner::Round(3.0), ([0xf4; 3], 1.0))?;
+            let mut down = page[1] + 6.0;
+            while down < y + box4[3] - 3.0 {
+                let text = [page[0] + 5.0, down, page[2] - 10.0, 2.0];
+                pen.plate(text, Corner::Round(1.0), ([0x55; 3], 0.8))?;
+                down += 5.0;
+            }
+            let bar = [x + 7.0, y + box4[3] - 22.0, w - 14.0, 16.0];
+            let corner = Corner::Round(4.0);
+            if ["glass", "acrylic"].contains(style) {
+                // Both, blurred into one another.
+                pen.plate(bar, corner, (sky, 1.0))?;
+                for step in 0..6 {
+                    let from = bar[2] * (0.28 + step as f32 * 0.05);
+                    let part = [bar[0] + from, bar[1], bar[2] - from, bar[3]];
+                    pen.plate(part, corner, ([0xe4; 3], 0.24))?;
+                }
+            }
+            if fill.1 > 0.0 {
+                pen.plate(bar, corner, *fill)?;
+                let rim = if *style == "glass" {
+                    ([255; 3], 0.55)
+                } else {
+                    *line
+                };
+                pen.line(bar, corner, 1.0, rim)?;
+            }
+            let icons: [crate::colour::Rgb; 3] =
+                [[0xf2, 0x70, 0x5f], [0xe3, 0xab, 0x3a], [0x2b, 0xb6, 0xa3]];
+            for (at, colour) in icons.into_iter().enumerate() {
+                let left = bar[0] + 5.0 + at as f32 * 12.0;
+                let icon = [left, bar[1] + 3.5, 9.0, 9.0];
+                pen.plate(icon, Corner::Round(2.5), (colour, 1.0))?;
             }
             let chosen = cell.on == Some(true);
             let edge = if chosen {
