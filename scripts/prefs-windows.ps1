@@ -86,7 +86,6 @@ function Turn-Wheel([int]$Notches) {
 function Stop-Settings([string]$Label) {
   if ($running.HasExited) { Fail "$Label closed by itself: exit code $($running.ExitCode)" }
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
-  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Get-ChildItem $data -Recurse -File -Filter *.log | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out "$Label-$($_.Name)") }
   Start-Sleep -Seconds 1
 }
@@ -151,7 +150,6 @@ foreach ($size in @(@(720, 600), @(300, 200), @(1500, 900))) {
   $null = [Booki.Win]::SetWindowPos($found, [IntPtr]::Zero, 40, 20, $size[0], $size[1], 0x14); Start-Sleep -Milliseconds 500
   $box = (Get-Settings).Current.BoundingRectangle; Say "asked for $($size -join 'x'): $([int]$box.Width)x$([int]$box.Height)"; Save-Window "used-$($size[0])"
 }
-$own = Get-Process -Id $running.Id; Say "Booki with its Settings open: $([int]($own.PrivateMemorySize64 / 1MB)) MB, $(@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count) pages of the web"
 $null = [Booki.Win]::PostMessageW($found, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
 Say "after closing it: $(if (Get-Settings) { 'it is still there' } else { 'gone' }), Booki $(if ($running.HasExited) { 'closed' } else { 'goes on' })"
 Stop-Settings 'prefs-used'
@@ -159,9 +157,9 @@ Stop-Settings 'prefs-used'
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
-# The web part takes its time: what Rust draws does not wait for it.
+# The rest of the program busy: what is drawn does not wait for it.
 $env:BOOKI_SLOW = '25'; $began = Get-Date; Start-Settings 'prefs-slow' 'dark' 'home'
-foreach ($page in 'apps', 'system', 'dock') { Use-Named $titles[$page] }; Save-Screen 'slow'; Say "with the pages busy for 25 s, Settings was used after $([int]((Get-Date) - $began).TotalSeconds) s"
+foreach ($page in 'apps', 'system', 'dock') { Use-Named $titles[$page] }; Save-Screen 'slow'; Say "with the program busy for 25 s, Settings was used after $([int]((Get-Date) - $began).TotalSeconds) s"
 Stop-Settings 'prefs-slow'; $env:BOOKI_SLOW = $null
 # As Windows 10 writes it, without the font of Windows 11.
 $env:BOOKI_OLD_FONT = '1'; Start-Settings 'prefs-ten' 'light' 'home'; Save-Screen 'ten-home'; foreach ($page in 'dock', 'widgets') { Use-Named $titles[$page]; Save-Screen "ten-$page" }
@@ -184,15 +182,16 @@ $answer = [IntPtr]::Zero; $window = Get-Settings
 $well = $window -and [Booki.Win]::SendMessageTimeoutW([IntPtr]$window.Current.NativeWindowHandle, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$answer) -ne [IntPtr]::Zero
 Say "wild: $($did.Count) presses; it answers: $([bool]$well); the last: $(($did | Select-Object -Last 6) -join ' > ')"; if (-not $well) { Fail 'after pressing anything it does not answer' }
 Save-Screen 'wild'; Stop-Settings 'prefs-wild'
-# What it weighs open, once the page Booki begins with has gone. Settings are seen in a picture first.
+# What it weighs open. Settings are seen in a picture first.
 function Read-Weight([int]$Of) {
   $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
   while ($more) { $next = @($all | Where-Object { $_.ParentProcessId -in $mine -and $_.ProcessId -notin $mine } | ForEach-Object ProcessId); $mine += $next; $more = $next.Count -gt 0 }
   $sum = 0; foreach ($id in $mine) { $sum += (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$id").WorkingSetPrivate }
-  '{0:n1} MB in {1} processes' -f ($sum / 1MB), $mine.Count
+  $web = @($all | Where-Object { $_.ProcessId -in $mine -and $_.Name -match 'webview|edge' }).Count
+  '{0:n1} MB in {1} processes, {2} of the web' -f ($sum / 1MB), $mine.Count, $web
 }
 Start-Settings 'prefs-weight' 'dark' 'system'
-foreach ($n in 1..20) { Start-Sleep -Seconds 10; if (-not @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count) { break } }
+Start-Sleep -Seconds 20
 Save-Screen 'weight'; Say "with Settings open: $(Read-Weight $running.Id)"
 Use-Named $titles['appearance']; Start-Sleep -Seconds 3; Save-Screen 'weight-appearance'; Say "with Settings at Appearance: $(Read-Weight $running.Id)"
 $null = [Booki.Win]::PostMessageW([IntPtr](Get-Settings).Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Seconds 4; Say "with Settings closed: $(Read-Weight $running.Id)"

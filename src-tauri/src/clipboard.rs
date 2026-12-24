@@ -6,7 +6,7 @@ use crate::clipboard_images::{self, ClipImage, Copied};
 use std::collections::HashSet;
 
 /// One clipboard-history entry (newest first). `text` is capped to keep the
-/// list light; ids are monotonic so the frontend can key list items stably.
+/// list light; ids are monotonic so a list can tell its items apart.
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub(crate) struct ClipEntry {
     pub(crate) id: u64,

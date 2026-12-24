@@ -196,7 +196,7 @@ fn shell_execute(_path: &str, _args: &[String], _verb: Option<&str>) -> Result<(
 
 #[cfg(not(windows))]
 fn shell_open(path: &str, args: &[String]) -> Result<(), String> {
-    // Best-effort cross-platform opener (used during local frontend dev).
+    // Best-effort cross-platform opener (used while developing elsewhere).
     let opener = if cfg!(target_os = "macos") {
         "open"
     } else {

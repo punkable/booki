@@ -95,7 +95,7 @@ function Assert-Inside([string]$What) {
 }
 function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12 }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $null = [Booki.Hand]::SetCursorPos(640, 300)
@@ -106,7 +106,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   try { & $Then } catch { Trouble "${Label}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" }
   Do-Mouse 4; Send-Keys '{ESC}'; Assert-Well $Label
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
-  Get-Process msedgewebview2, notepad, charmap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process notepad, charmap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 1
 }
 

@@ -4,10 +4,10 @@ on:
 permissions:
   contents: read
 jobs:
-  frontend:
-    name: Frontend contracts and functional checks
+  texts:
+    name: Texts, drawings and scripts
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -15,14 +15,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npm run check:all
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: smoke-failures
-          path: tests/__screenshots__/
-          if-no-files-found: ignore
   rust:
     name: Shared Rust lint and format
     runs-on: ubuntu-latest

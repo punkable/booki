@@ -22,7 +22,7 @@ pub(crate) fn wide(s: &str) -> Vec<u16> {
 
 /// The user's important shell folders (Desktop, Documents, Downloads, Pictures,
 /// Videos, Music) resolved through the shell — correct even when redirected
-/// (OneDrive, custom locations). Returned as (key, absolute path); the frontend
+/// (OneDrive, custom locations). Returned as (key, absolute path); the caller
 /// localizes the display name from the key.
 pub(crate) fn known_folders() -> Vec<(String, String)> {
     use windows::Win32::System::Com::CoTaskMemFree;
@@ -56,7 +56,7 @@ pub(crate) fn known_folders() -> Vec<(String, String)> {
 /// Install/refresh (or remove) the Explorer right-click "Booki" cascading menu
 /// for files (*) and folders (Directory). Per-user (HKCU\Software\Classes), so
 /// no admin is needed. `groups` = (id, label) → one "add to group" entry each;
-/// labels arrive already localized from the frontend. The whole key is deleted
+/// labels arrive already localized. The whole key is deleted
 /// and rewritten so removed groups can't leave stale entries behind.
 pub(crate) fn sync_context_menu(
     enabled: bool,

@@ -20,14 +20,6 @@ pub(crate) struct Idea {
     pub weeks: u32,
 }
 
-/// What Booki weighs now: the dock, its web views, and of the processor.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub(crate) struct Weight {
-    pub dock: u64,
-    pub pages: u64,
-    pub cpu: f32,
-}
-
 #[derive(serde::Deserialize)]
 struct Release {
     version: String,
@@ -332,7 +324,7 @@ fn tip(to: &mut Build, [_, widgets, groups]: [usize; 3]) {
 }
 
 fn weight(to: &mut Build) {
-    let Some(now) = to.state.facts.weight else {
+    let Some(now) = to.state.facts.weight.clone() else {
         return;
     };
     to.section("zap", to.t("home.usageTitle"));
@@ -342,16 +334,13 @@ fn weight(to: &mut Build) {
         format!("{:.1}", now.cpu)
     };
     let (_, point) = to.words.marks();
-    let mut all = vec![
-        (format!("{} MB", now.dock), to.t("home.usageDock")),
+    let all = [
+        (format!("{} MB", now.memory), to.t("home.usageDock")),
         (
             format!("{} %", cpu.replace('.', &point.to_string())),
             to.t("home.usageCpu"),
         ),
     ];
-    if now.pages > 0 {
-        all.insert(1, (format!("{} MB", now.pages), to.t("home.usagePages")));
-    }
     let [x, y, wide, _] = to.row(74.0);
     let part = wide / all.len() as f32;
     for (nth, (value, label)) in all.into_iter().enumerate() {

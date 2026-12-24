@@ -94,7 +94,7 @@ pub(crate) struct Facts {
     pub shelf: Option<Shelf>,
     pub missing: HashSet<String>,
     pub ideas: Vec<home::Idea>,
-    pub weight: Option<home::Weight>,
+    pub weight: Option<crate::metrics::AppUsage>,
     pub profiles: Option<Vec<profiles::Profile>>,
     /// Profiles that were deleted: what brings them back, and their name.
     pub deleted: Vec<(String, String)>,

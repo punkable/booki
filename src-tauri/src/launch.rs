@@ -133,7 +133,7 @@ pub(crate) async fn frequent_apps(limit: Option<usize>) -> Vec<usage::UsedApp> {
 }
 
 /// Install/refresh (or remove) the Explorer "Booki" right-click menu. The
-/// frontend sends the already-localized labels (`label_group` is a template
+/// caller gives the already-localized labels (`label_group` is a template
 /// with `{name}`); the group list comes from the current config, so removed
 /// groups drop off the menu on the next sync.
 pub(crate) async fn sync_context_menu(

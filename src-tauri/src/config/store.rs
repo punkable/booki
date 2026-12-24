@@ -234,13 +234,13 @@ pub(super) fn save_locked(config: &Config) -> Result<(), String> {
 
     let dir = config_dir();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // Preserve named group containers. Only an explicit frontend Ungroup or
+    // Preserve named group containers. Only an explicit Ungroup or
     // Remove operation changes their identity.
     //
     // Preserve one-way progress flags: Settings often holds a stale snapshot and
     // used to rewrite onboarded/seenVersion back to false/"" on every slider save.
     let mut to_write = config.clone();
-    // Only canonical values reach disk, whatever an older frontend sent.
+    // Only canonical values reach disk, whatever an older version wrote.
     if !matches!(to_write.notch_mode.trim(), "floating" | "smart") {
         to_write.notch_mode = "attached".into();
     }

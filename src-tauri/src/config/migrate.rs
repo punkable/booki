@@ -112,7 +112,7 @@ pub(super) fn migrate_look_v11(cfg: &mut Config) {
     canonical_look(cfg);
 }
 
-/// Only known styles and fills reach disk, whatever an older frontend sent.
+/// Only known styles and fills reach disk, whatever an older version wrote.
 pub fn canonical_look(cfg: &mut Config) {
     let style = cfg.surface_style.trim().to_ascii_lowercase();
     match (style.as_str(), cfg.glass_effect.as_str()) {

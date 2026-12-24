@@ -1,7 +1,7 @@
 //! Platform integration layer.
 //!
 //! The real implementation lives in the modules below and is compiled only on
-//! Windows. On other platforms (e.g. local frontend development on Linux/macOS)
+//! Windows. On other platforms (e.g. to run the tests on Linux)
 //! the [`stub`] module provides no-op fallbacks so the rest of the crate builds.
 
 use serde::Serialize;

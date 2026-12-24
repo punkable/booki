@@ -26,8 +26,6 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["r
 # Ensure only one Booki runs: a second launch reveals the existing dock instead
 # of opening a duplicate (dock + notch + tray).
 tauri-plugin-single-instance = "2"
-# Native drag-out: drag a file from the folder flyout into Explorer/other apps.
-tauri-plugin-drag = "2"
 serde = { version = "1", features = ["derive"] }
 # preserve_order: Claude Code's settings.json keeps its key order when Booki edits it.
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -50,15 +48,13 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # Windows-only native integration (Win32 bindings + icon encoding).
 [target.'cfg(windows)'.dependencies]
-# What the plugin above drags with: from the bar, which has no page.
+# Drags a file out of a folder into Explorer or another app.
 drag = "2"
 raw-window-handle = "0.6"
 png = "0.18"
 # Logitech HID++ battery over Bolt/Unifying receivers (win/logitech.rs).
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 windows-dpapi = "0.2"
-# The memory a hidden page keeps (win/webview.rs); the version Tauri uses.
-webview2-com = "0.39"
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
@@ -98,6 +94,7 @@ features = [
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
+    "Win32_System_Recovery",
     "Win32_System_Registry",
     "Win32_System_ProcessStatus",
     "Win32_System_Threading",

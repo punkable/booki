@@ -43,7 +43,7 @@ pub struct Plugin {
 pub fn catalog() -> &'static [Plugin] {
     static CATALOG: std::sync::OnceLock<Vec<Plugin>> = std::sync::OnceLock::new();
     CATALOG.get_or_init(|| {
-        serde_json::from_str(include_str!("../../src/plugin-catalog.json"))
+        serde_json::from_str(include_str!("../../data/plugin-catalog.json"))
             .expect("bundled plugin catalog must be valid")
     })
 }

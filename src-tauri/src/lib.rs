@@ -114,8 +114,7 @@ use std::sync::Mutex;
 use tray::*;
 
 /// True while hide_all has blacked out dock + notch for a fullscreen app.
-/// Reveal / tray / save_config must not resurface Booki until the frontend
-/// clears this after fullscreen ends.
+/// Nothing brings Booki back until the full screen ends.
 static FULLSCREEN_BLACKOUT: AtomicBool = AtomicBool::new(false);
 
 /// Grows whenever the displays, or the one the dock is on, may have changed.
@@ -232,7 +231,6 @@ pub fn run() {
             let _ = handle_pin_argv(app, &argv);
             reveal_running_dock();
         }))
-        .plugin(tauri_plugin_drag::init())
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
@@ -284,7 +282,7 @@ pub fn run() {
             clipboard::start(app.handle());
             // Cold start from the Explorer context menu ("Add to Booki" while
             // Booki wasn't running): apply the pin args of THIS process before
-            // the dock loads, so the item is already on the bar at first paint.
+            // the dock is drawn, so the item is already on it.
             {
                 let argv: Vec<String> = std::env::args().collect();
                 let _ = handle_pin_argv(app.handle(), &argv);
@@ -326,14 +324,17 @@ pub fn run() {
             on_screen::start(app.handle());
 
             #[cfg(windows)]
-            watch::start(app.handle());
+            {
+                watch::start(app.handle());
+                win::platform::come_back();
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while running Booki dock")
         .run(|_app, event| {
-            // With Rust drawing the dock there may be no page, and Booki is
-            // still there. Quitting on purpose brings a code.
+            // Its windows are not Tauri's, so it sees none and would leave.
+            // Quitting on purpose brings a code.
             if let tauri::RunEvent::ExitRequested {
                 code: None, api, ..
             } = &event

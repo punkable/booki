@@ -1,5 +1,5 @@
-# The bar drawn by Rust on a real Windows: a picture of each way it can be, and
-# the page's own beside it to compare. Runs Booki Dev, whose data is its own.
+# The bar and what opens beside it on a real Windows, in pictures. Runs Booki
+# Dev, whose data is its own.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '')
 $ErrorActionPreference = 'Stop'
@@ -64,19 +64,18 @@ $pins = @(
 function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data
   Get-ChildItem $data -File | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12 }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   if ($script:tray) { ConvertTo-Json @($script:tray) | Set-Content (Join-Path $data 'file-tray.json') -Encoding utf8NoBOM }
   Move-Hand 300 60
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
-  Start-Sleep -Seconds 12
+  Start-Sleep -Seconds 6
   if ($running.HasExited) { "$Label closed by itself: exit code $($running.ExitCode)" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   Save-Picture $Label
   if ($Then) { & $Then }
   Move-Hand 300 60
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
-  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Get-ChildItem $data -Recurse -File -Filter *.log | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out "$Label-$($_.Name)") }
   Start-Sleep -Seconds 2
 }
@@ -94,9 +93,10 @@ function Read-Weight([int]$Of) {
   $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
   while ($more) { $next = @($all | Where-Object { $_.ParentProcessId -in $mine -and $_.ProcessId -notin $mine } | ForEach-Object ProcessId); $mine += $next; $more = $next.Count -gt 0 }
   $sum = 0; foreach ($id in $mine) { $sum += (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$id").WorkingSetPrivate }
-  '{0:n1} MB in {1} processes' -f ($sum / 1MB), $mine.Count
+  $web = @($all | Where-Object { $_.ProcessId -in $mine -and $_.Name -match 'webview|edge' }).Count
+  '{0:n1} MB in {1} processes, {2} of the web' -f ($sum / 1MB), $mine.Count, $web
 }
-# What opens beside the bar, drawn by Rust too.
+# What opens beside the bar.
 if ($Only -eq 'panels') {
   $paint = $first + 108; $end = $first - 32
   $first3 = $first + 162; $half = [int]($area.Width / 2)
@@ -139,7 +139,7 @@ if ($Only -eq 'panels') {
       Say "after its undo by voice: $((Read-Pins | ForEach-Object id) -join ' ')"
     } catch { "aloud: $_" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   }
-  # The panels of the widgets, beside the page's own.
+  # The panels of the widgets.
   $widgets = @(foreach ($kind in 'clock', 'system', 'volume', 'media', 'clipboard', 'devices') { @{ id = "w$kind"; kind = 'widget'; widget = $kind; style = @{ metrics = @('cpu', 'ram', 'disk', 'net') } } })
   $widgets[0].style.tasks = @(@{ id = 't'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } })
   # This machine has no sound, no battery and nothing playing: a test build is told some.
@@ -150,14 +150,14 @@ if ($Only -eq 'panels') {
     sounds = @(@{ name = 'Notepad'; path = 'C:\Windows\notepad.exe'; percent = 80 }, @{ name = 'Paint'; path = 'C:\Windows\explorer.exe'; percent = 35; muted = $true }, @{ name = 'System sounds'; path = ''; percent = 100 })
   } | ConvertTo-Json -Depth 5 -Compress
   $where = [ordered]@{ clock = -350; system = -160; volume = 0; media = 80; clipboard = 240; devices = 377 }
-  foreach ($who in 'page', 'rust') {
+  foreach ($who in 'rust') {
     foreach ($tone in 'dark', 'light') {
-      Use-Booki "gauges-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $widgets; iconSize = 48 } {
+      Use-Booki "gauges-$tone-$who" @{ theme = $tone; pinned = $widgets; iconSize = 48 } {
         foreach ($text in 'A short text', 'https://example.com/a/rather/long/address?with=things', "Several lines`nof a longer text that was copied from a document and does not fit in one line, nor in two of them, so it is cut short at the end of the third one") { Set-Clipboard $text; Start-Sleep -Milliseconds 1500 }
         $copy = [System.Drawing.Bitmap]::new((Convert-Path (Join-Path $Out "gauges-$tone-$who.png"))); [System.Windows.Forms.Clipboard]::SetImage($copy); $copy.Dispose(); Start-Sleep -Seconds 2
         foreach ($name in $where.Keys) {
           Move-Hand ($half + $where[$name]) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2600; Save-Picture "gauge-$name-$tone-$who" 720
-          if ($name -eq 'clipboard' -and $who -eq 'rust') {
+          if ($name -eq 'clipboard') {
             Send-Keys '{DOWN}'; [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 700; Save-Picture "gauge-clip-menu-$tone" 720; Send-Keys '{ESC}'
             Send-Keys 'example'; Start-Sleep -Milliseconds 500; Save-Picture "gauge-clip-search-$tone" 720
           }
@@ -179,7 +179,7 @@ if ($Only -eq 'panels') {
   $sample.lights = @(@('Calm', ''), @('Games', ''))
   $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
   $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
-  # Where each one is, as a screen reader finds it: the page puts them the same.
+  # Where each one is, as a screen reader finds it.
   $places = @{}
   $titles = [ordered]@{ focus = 'Focus'; weather = 'Weather'; wifi = 'Wi'; bluetooth = 'Bluetooth'; updates = 'Updates'; winsettings = 'Settings'; lighting = 'Lighting'; notes = 'Notes'; ai = 'AI'; collector = 'Collector' }
   function Find-Widgets {
@@ -200,20 +200,20 @@ if ($Only -eq 'panels') {
     }
     Say "widgets are at: $(($places.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' ')"
   }
-  foreach ($who in 'rust', 'page') {
+  foreach ($who in 'rust') {
     foreach ($tone in 'dark', 'light') {
-      Use-Booki "more-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $more; iconSize = 48 } {
+      Use-Booki "more-$tone-$who" @{ theme = $tone; pinned = $more; iconSize = 48 } {
         if (-not $places.Count) { Find-Widgets }
         foreach ($one in $more) {
           $at = $places[$one.widget]
           if (-not $at) { Say "no place for $($one.widget)"; continue }
           Move-Hand $at $row; Push-Button 2 4; Start-Sleep -Milliseconds 3200; Save-Picture "more-$($one.widget)-$tone-$who" 900
           if ($one.widget -eq 'weather') { Start-Sleep -Seconds 5; Save-Picture "more-weather2-$tone-$who" 900 }
-          if ($one.widget -eq 'collector' -and $who -eq 'rust') {
+          if ($one.widget -eq 'collector') {
             Send-Keys 'not a link', '^{ENTER}'; Start-Sleep -Milliseconds 400; Save-Picture "more-collector-wrong-$tone" 900
             Send-Keys '^a', 'http://127.0.0.1:9/a.zip', '^{ENTER}'; Start-Sleep -Seconds 3; Save-Picture "more-collector-failed-$tone" 900
           }
-          if ($one.widget -eq 'notes' -and $who -eq 'rust') {
+          if ($one.widget -eq 'notes') {
             Send-Keys '^{END}', '{ENTER}', 'third line', '+{HOME}'; Start-Sleep -Milliseconds 400; Save-Picture "more-notes-written-$tone" 900
             Send-Keys '{UP}', '^z', '^z'; Send-Keys '^{END}', '{ENTER}', 'kept'; Start-Sleep -Milliseconds 300; Save-Picture "more-notes-undone-$tone" 900
           }
@@ -227,20 +227,19 @@ if ($Only -eq 'panels') {
     }
   }
   $env:BOOKI_SAMPLE = $null
-  # A driver that brings Booki down each time: after three, the page draws it.
+  # A graphics card that brings Booki down each time: it draws without it.
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
   @{ pinned = $pins; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_BREAK = '1'
   $ends = foreach ($n in 1..4) {
-    $one = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "breaks-$n.log"); $null = $one.WaitForExit(12000)
-    if ($one.HasExited) { 'closed' } else { 'stays'; Save-Picture 'breaks-page'; Stop-Process -Id $one.Id -Force }
-    Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $one = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "breaks-$n.log"); $null = $one.WaitForExit(9000)
+    if ($one.HasExited) { 'closed' } else { 'stays'; Save-Picture 'breaks-stays'; Stop-Process -Id $one.Id -Force }
   }
   $env:BOOKI_BREAK = $null
-  Say "a bar that breaks: $($ends -join ', '); then the dock is drawn by: $((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).dockEngine)"
-  # What each thing takes while it is open: drawn by Rust, or a page.
+  Say "a graphics card that breaks: $($ends -join ', ') (closed, closed, closed, stays is right)"
+  # What each thing takes while it is open.
   Use-Booki 'weighs' @{ pinned = $more } {
-    Start-Sleep -Seconds 170
+    Start-Sleep -Seconds 30
     Say "weight, nothing open: $(Read-Weight $running.Id)"
     Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Seconds 2; Say "weight, a group open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
     Move-Hand ($first + 189) $row; Push-Button 2 4; Start-Sleep -Seconds 3; Say "weight, a folder open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
@@ -249,10 +248,9 @@ if ($Only -eq 'panels') {
     $since = Get-Date; Move-Hand ($first + 353) $row; Push-Button 2 4; Start-Sleep -Seconds 5; Save-Picture 'weighs-widget' 720; Say "weight, a widget's panel open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
     Open-Menu ($first - 59); Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Seconds 8; Save-Picture 'weighs-settings' 1080; Say "weight, Settings open: $(Read-Weight $running.Id)"
   }
-  # The page's own, to compare, and Rust's.
-  foreach ($who in 'page', 'rust') {
+  foreach ($who in 'rust') {
     foreach ($tone in 'dark', 'light') {
-      Use-Booki "open-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $more } {
+      Use-Booki "open-$tone-$who" @{ theme = $tone; pinned = $more } {
         $bar = $first - 32; Open-Menu $paint "menu-app-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
         Open-Menu $bar "menu-dock-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
         Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1600; Move-Hand ($first3 - 60) ($row - 150); Start-Sleep -Milliseconds 300; Save-Picture "group-$tone-$who" 720
@@ -284,8 +282,8 @@ if ($Only -eq 'panels') {
   $soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1500000
   $timer = @(@{ id = 'focus'; kind = 'widget'; widget = 'focus'; style = @{ endsAt = $soon; minutes = 25 } })
   $script:tray = @(1..4 | ForEach-Object { Join-Path $photos "Holiday $_.jpg" }) + (Join-Path $photos 'Trips')
-  foreach ($who in 'page', 'rust') {
-    Use-Booki "card-$who" @{ dockEngine = $who; autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true }; pinned = $pins + $timer } {
+  foreach ($who in 'rust') {
+    Use-Booki "card-$who" @{ autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true }; pinned = $pins + $timer } {
       Move-Hand $half ($area.Bottom - 14); foreach ($n in 1..5) { Start-Sleep -Milliseconds 350; Save-Picture "card-$who-$n" 200 }
       Move-Hand 300 60; Start-Sleep -Seconds 1; Save-Picture "card-$who-gone" 200
     }
@@ -310,8 +308,7 @@ if ($Only -eq 'panels') {
   }
   return
 }
-Use-Booki 'page' @{ dockEngine = 'page' } { Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'page-over' }
-foreach ($who in 'page', 'rust') { Use-Booki "glass-$who" @{ surfaceStyle = 'glass'; dockEngine = $who } $null; Use-Booki "glass-light-$who" @{ surfaceStyle = 'glass'; theme = 'light'; dockEngine = $who } $null }
+foreach ($who in 'rust') { Use-Booki "glass-$who" @{ surfaceStyle = 'glass' } $null; Use-Booki "glass-light-$who" @{ surfaceStyle = 'glass'; theme = 'light' } $null }
 Use-Booki 'dark' @{} {
   Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'dark-over'
   Move-Hand ($first + 162) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'dark-group' 560
@@ -321,10 +318,10 @@ Use-Booki 'dark' @{} {
 }
 $grows = @{ magnification = $true; zoom = 1.5; magnifyStyle = 'smooth' }
 $light = @{ theme = 'light'; surfaceColor = 'accent'; colorSource = 'custom'; accent = '#2f8f83' }
-foreach ($who in 'page', 'rust') {
-  Use-Booki "light-$who" ($light + @{ dockEngine = $who }) $null
-  Use-Booki "grows-$who" ($grows + @{ dockEngine = $who }) { Move-Hand ($first + 60) $row; Start-Sleep -Milliseconds 900; Save-Picture "grows-over-$who" }
-  Use-Booki "left-$who" @{ edge = 'left'; dockEngine = $who } { Move-Hand 45 210; Start-Sleep -Milliseconds 900; Save-Picture "left-$who" $screen.Bounds.Height }
+foreach ($who in 'rust') {
+  Use-Booki "light-$who" ($light + @{ }) $null
+  Use-Booki "grows-$who" ($grows + @{ }) { Move-Hand ($first + 60) $row; Start-Sleep -Milliseconds 900; Save-Picture "grows-over-$who" }
+  Use-Booki "left-$who" @{ edge = 'left' } { Move-Hand 45 210; Start-Sleep -Milliseconds 900; Save-Picture "left-$who" $screen.Bounds.Height }
 }
 # What it does, not only how it looks.
 function Move-Slowly([int]$X, [int]$Y, [int]$ToX, [int]$ToY) {
@@ -371,24 +368,24 @@ Use-Booki 'edge' @{} {
   Start-Sleep -Milliseconds 400; Save-Picture 'edge-moving' $screen.Bounds.Height; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 3
   Say "after taking it to the left: $((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).edge)"; Save-Picture 'edge-moved' $screen.Bounds.Height
 }
-# Held down, the bar can be edited; Escape ends it.
-Use-Booki 'edit' @{} {
+# Held down, as a finger does: the menu of what is under it.
+Use-Booki 'held' @{} {
   Move-Hand ($first + 54) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1100; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
-  Start-Sleep -Milliseconds 900; Save-Picture 'edit-on'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Save-Picture 'edit-off'
+  Start-Sleep -Milliseconds 900; Save-Picture 'held-menu' 560; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500
 }
-# The notch at rest, in each of its shapes, with a timer going, and its page's to compare.
+# The notch at rest, in each of its shapes, with a timer going.
 $soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1500000
 $timer = @(@{ id = 'focus'; kind = 'widget'; widget = 'focus'; style = @{ endsAt = $soon; minutes = 25 } })
-foreach ($who in 'page', 'rust') {
+foreach ($who in 'rust') {
   foreach ($shape in 'attached', 'floating', 'smart') {
-    Use-Booki "notch-$shape-$who" @{ autoHideMode = 'edge'; notchMode = $shape; dockEngine = $who } $null
+    Use-Booki "notch-$shape-$who" @{ autoHideMode = 'edge'; notchMode = $shape } $null
   }
-  Use-Booki "notch-timer-$who" @{ autoHideMode = 'edge'; notchMode = 'floating'; dockEngine = $who; pinned = $pins + $timer } $null
+  Use-Booki "notch-timer-$who" @{ autoHideMode = 'edge'; notchMode = 'floating'; pinned = $pins + $timer } $null
 }
 # What it takes once nobody uses it, and how long the first panel is.
 Use-Booki 'rests' @{} {
   Say "just started: $(Read-Weight $running.Id)"
-  Start-Sleep -Seconds 185
+  Start-Sleep -Seconds 40
   Say "nobody uses it: $(Read-Weight $running.Id)"
   Move-Hand ($first + 162) $row; $since = Get-Date; Push-Button 2 4
   foreach ($look in 1..8) { Start-Sleep -Milliseconds 350; Save-Picture "rests-opening-$look" 420 }

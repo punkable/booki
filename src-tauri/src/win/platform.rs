@@ -169,7 +169,7 @@ pub fn system_backdrop(hwnd: isize, enabled: bool, dark: bool, acrylic: bool) ->
         .is_ok()
     };
     // A system backdrop only shows through the client area where the frame
-    // is extended into it; without this a cleared WebView reads as black.
+    // is extended into it; without this what is clear reads as black.
     let inset = if allowed && applied { -1 } else { 0 };
     let margins = windows::Win32::UI::Controls::MARGINS {
         cxLeftWidth: inset,
@@ -192,4 +192,15 @@ pub fn escape_is_down() -> bool {
 pub fn win_is_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_RWIN};
     is_down(VK_LWIN) || is_down(VK_RWIN)
+}
+/// If Booki comes down or stops answering, Windows opens it again: at once, and
+/// only when it had been open for a minute, so it can never go round in circles.
+pub(crate) fn come_back() {
+    use windows::Win32::System::Recovery::{
+        RegisterApplicationRestart, RESTART_NO_PATCH, RESTART_NO_REBOOT,
+    };
+    let flags = RESTART_NO_PATCH | RESTART_NO_REBOOT;
+    if let Err(error) = unsafe { RegisterApplicationRestart(None, flags) } {
+        log::warn!("Windows will not open Booki again by itself: {error}");
+    }
 }

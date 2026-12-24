@@ -98,7 +98,7 @@ pub(crate) enum Fact {
     Bridge(widgets::Bridge),
     Shelf(prefs::Shelf),
     Ideas(Vec<home::Idea>),
-    Weight(home::Weight),
+    Weight(crate::metrics::AppUsage),
     Profiles(Vec<profiles::Profile>),
     Deleted(Vec<(String, String)>),
     Tools(Vec<tools::Tool>),
@@ -2150,15 +2150,9 @@ fn ask_weight(after: Duration) {
     }
     std::thread::spawn(move || {
         std::thread::sleep(after);
-        let now = tauri::async_runtime::block_on(crate::metrics::app_usage());
+        let now = crate::metrics::app_usage();
         ASKED.store(false, Ordering::Relaxed);
-        if let Ok(now) = now {
-            know(Fact::Weight(home::Weight {
-                dock: now.dock_mb,
-                pages: now.window_mb,
-                cpu: now.cpu,
-            }));
-        }
+        know(Fact::Weight(now));
     });
 }
 

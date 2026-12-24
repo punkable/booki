@@ -3,14 +3,8 @@
   "productName": "Booki",
   "version": "2.0.0",
   "identifier": "com.booki.dock",
-  "build": {
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
-  },
+  "build": {},
   "app": {
-    "withGlobalTauri": true,
     "windows": []
   },
   "bundle": {
@@ -37,8 +31,7 @@
     "windows": {
       "allowDowngrades": false,
       "webviewInstallMode": {
-        "type": "downloadBootstrapper",
-        "silent": true
+        "type": "skip"
       },
       "nsis": {
         "installMode": "currentUser",

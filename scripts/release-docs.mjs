@@ -1,36 +1,19 @@
 /* Keep the public release entry points synchronized; no publishing or network. */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { currentRelease, previousReleases } from "../src/release-notes.js";
-import { setLang } from "../src/i18n.js";
+import { currentRelease, previousReleases } from "../data/release-notes.js";
+import { setLang } from "../data/i18n.js";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 export const hash = (path) => createHash("sha256").update(readFileSync(join(root, path))).digest("hex");
-export function sourceFingerprint() {
-  const files = [];
-  const walk = (dir) => {
-    for (const name of readdirSync(join(root, dir)).sort()) {
-      const path = `${dir}/${name}`;
-      if (statSync(join(root, path)).isDirectory()) walk(path);
-      else files.push(path);
-    }
-  };
-  walk("src"); walk("assets");
-  files.push("package.json", "package-lock.json", "vite.config.js", "scripts/capture-release.mjs", "tools/presentation/stills.mjs", "tools/presentation/fixtures.mjs", "tools/presentation/fonts/Inter.ttf");
-  const text = new Set([".js", ".jsx", ".ts", ".tsx", ".css", ".html", ".json", ".svg", ".mjs", ".txt"]);
-  const digest = (path) => text.has(extname(path))
-    ? createHash("sha256").update(readFileSync(join(root, path), "utf8").replaceAll("\r\n", "\n")).digest("hex")
-    : hash(path);
-  return createHash("sha256").update(files.map((path) => `${path}:${digest(path)}`).join("\n")).digest("hex");
-}
 const regions = (language, { preview = false } = {}) => {
   const es = language === "es";
   setLang(language);
   const release = currentRelease();
-  if (release.version !== version) throw new Error("The in-app changelog version differs from package.json; update src/release-notes.js first.");
+  if (release.version !== version) throw new Error("The in-app changelog version differs from package.json; update data/release-notes.js first.");
   const base = `https://github.com/punkable/booki/releases/download/v${version}/Booki_${version}`;
   const history = previousReleases().slice(0, 3).map((entry) => `| [${entry.version}](docs/releases/v${entry.version}.md) | ${entry.headline} |`).join("\n");
   return {
@@ -78,11 +61,11 @@ export function checkReleaseDocs() {
     }
   }
   const manifest = JSON.parse(readFileSync(join(root, "docs/presentation/release-captures.json"), "utf8"));
-  validateCaptures(manifest, { version, source: sourceFingerprint(), hash });
+  validateCaptures(manifest, { version, hash });
   console.log(`Release documentation, download buttons and ${Object.keys(manifest.files).length} screenshots match ${version}.`);
 }
 export function validateCaptures(manifest, expected) {
-  if (manifest.version !== expected.version || manifest.source !== expected.source || manifest.edition !== "official") throw new Error("Screenshots do not match this version/source/edition; run npm run release:prepare");
+  if (manifest.version !== expected.version || manifest.edition !== "official") throw new Error("Screenshots do not match this version; run npm run release:prepare");
   for (const language of ["en"]) for (const name of ["hero", "island", "groups", "widgets", "settings", "dark"]) {
     const path = `docs/presentation/${name}-${language}.jpg`;
     if (!manifest.files?.[path] || manifest.files[path] !== expected.hash(path)) throw new Error(`Unverified screenshot: ${path}`);

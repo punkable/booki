@@ -44,8 +44,7 @@ pub(crate) fn frame(app: &AppHandle, edge: &str) -> Option<([i32; 4], f64)> {
     let attached = !notch_floating(&cfg);
 
     // Window sized just large enough for the painted pill + a small hover/glow
-    // pad. Transparent padding must stay click-through via NOTCH_HIT_RECTS —
-    // never rely on CSS pointer-events alone (WebView2 still eats OS hits).
+    // pad. What is around the pill lets clicks through.
     let (lw, lh): (f64, f64) = if vertical {
         if attached {
             (28.0, 140.0)

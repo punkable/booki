@@ -3,13 +3,13 @@
    and the texts of the five languages. `npm run bar:assets` writes the copies
    again after changing any of them; `--check` only says whether they are the
    same. */
-import { KINDS, NATURAL } from "../src/dock/units.js";
+import { KINDS, NATURAL } from "../data/units.js";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ICON_LIBRARY, libGlyphSVG } from "../src/icon-library.js";
-import { icon } from "../src/icons.js";
-import { MEDIA_SVG } from "../src/dock/widget-view.js";
-import { SEARCH_ALIASES, SEARCH_INDEX, SEARCH_PARENT } from "../src/settings/search.js";
+import { ICON_LIBRARY, libGlyphSVG } from "../data/icon-library.js";
+import { icon } from "../data/icons.js";
+import { MEDIA_SVG } from "../data/media.js";
+import { SEARCH_ALIASES, SEARCH_INDEX, SEARCH_PARENT } from "../data/search.js";
 
 const LANGUAGES = ["en", "es", "pt", "fr", "de"];
 const LOCALES = { en: "en-US", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE" };
@@ -71,7 +71,7 @@ const sources = new URL("../src-tauri/src/bar/", import.meta.url);
 const rust = readdirSync(sources, { recursive: true }).map((name) => name.replaceAll("\\", "/")).filter((name) => name.endsWith(".rs"));
 const literals = new Set(rust
   .flatMap((name) => [...readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.-]*)"/gi)].map((match) => match[1])));
-const { default: english } = await import("../src/locales/en.js");
+const { default: english } = await import("../data/locales/en.js");
 const warn = console.warn;
 console.warn = () => {}; // most literals are no glyph, and that is fine
 const nothing = icon("no-such-glyph");
@@ -102,7 +102,7 @@ glyphs["brand:logo"] = logo.replace(/<\?xml[^>]*>\s*/, "").replace(/<defs>[\s\S]
 for (const [name, text] of Object.entries(MEDIA_SVG)) glyphs[`media:${name}`] = glyph(text);
 const words = {};
 for (const lang of LANGUAGES) {
-  const { default: all } = await import(`../src/locales/${lang}.js`);
+  const { default: all } = await import(`../data/locales/${lang}.js`);
   const missing = TEXTS.filter((key) => !(key in all));
   if (missing.length) throw new Error(`${lang} has no ${missing.join(", ")}`);
   words[lang] = { text: Object.fromEntries(TEXTS.map((key) => [key, all[key]])), dates: dates(lang) };
@@ -113,8 +113,8 @@ const folder = new URL("../src-tauri/src/bar/", import.meta.url);
 const units = { natural: NATURAL, units: Object.entries(KINDS).flatMap(([kind, rows]) => rows.map(([symbol, factor, short, names]) =>
   ({ kind, symbol, factor: factor ?? 0, names: `${short} ${names}`.split(" ").filter(Boolean) }))) };
 // What the last versions brought, as the pages tell it.
-const { setLang, ensureLang } = await import("../src/i18n.js");
-const { currentRelease, previousReleases, formatReleaseDate } = await import("../src/release-notes.js");
+const { setLang, ensureLang } = await import("../data/i18n.js");
+const { currentRelease, previousReleases, formatReleaseDate } = await import("../data/release-notes.js");
 const news = {};
 for (const lang of LANGUAGES) {
   await ensureLang(lang); setLang(lang);

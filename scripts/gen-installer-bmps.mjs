@@ -2,7 +2,7 @@
 /* Rebuild NSIS and WiX artwork with Booki's 2D vector mark.
    Run node scripts/gen-installer-bmps.mjs after installing Playwright Chromium. */
 import { readFileSync, writeFileSync } from "node:fs";
-import { launchBrowser } from "../tests/harness.mjs";
+import { chromium } from "playwright";
 
 const vector = name => "data:image/svg+xml;base64," + readFileSync(new URL(`../assets/brand/svg/${name}.svg`, import.meta.url)).toString("base64");
 
@@ -24,7 +24,7 @@ function bitmap(w, h, rgba) {
   return file;
 }
 
-const browser = await launchBrowser();
+const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   for (const [name, w, h] of [["sidebar", 164, 314], ["header", 150, 57], ["wix-dialog", 493, 312], ["wix-banner", 493, 58]]) {

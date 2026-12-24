@@ -1,14 +1,13 @@
 //! The few strings Rust draws itself (the tray menu and the Settings window
-//! title), in the five languages the app ships. Everything else is localized
-//! by the frontend.
+//! title), in the five languages the app ships. Everything else is in
+//! `bar/words.json`.
 
 use std::sync::Mutex;
 
 pub(crate) const LANGUAGES: [&str; 5] = ["es", "en", "pt", "fr", "de"];
 
 /// The language the native strings are in now. Starts from the config and is
-/// corrected by the dock once it has resolved "system" the same way the pages
-/// do (`tray::follow_language`).
+/// followed when it changes (`tray::follow_language`).
 static CURRENT: Mutex<&'static str> = Mutex::new("en");
 
 pub(crate) struct NativeText {

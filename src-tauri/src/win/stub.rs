@@ -1,5 +1,5 @@
-//! Non-Windows fallbacks. These let the crate compile and the frontend run in a
-//! browser during development; native dock behavior is Windows-only.
+//! Non-Windows fallbacks. These let the crate compile and its tests run
+//! elsewhere; the dock itself is Windows only.
 //!
 //! Every function here exists to mirror the Windows modules one-for-one,
 //! so `win::foo` resolves on both platforms. Most are therefore never called in

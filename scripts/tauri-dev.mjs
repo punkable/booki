@@ -9,7 +9,7 @@ const child = spawn(
   {
     stdio: "inherit",
     shell: false,
-    env: { ...process.env, BOOKI_EDITION: "dev", VITE_BOOKI_EDITION: "dev" },
+    env: { ...process.env, BOOKI_EDITION: "dev" },
   },
 );
 child.on("error", (error) => { console.error(error.message); process.exitCode = 1; });

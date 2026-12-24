@@ -15,74 +15,34 @@ const DISKS_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub(crate) static OWN_PROCS: Mutex<Option<sysinfo::System>> = Mutex::new(None);
 
-/// What Booki itself costs right now: the app process plus every process it
-/// started (the WebView2 browser, renderer and GPU processes), so the figure
-/// matches what Task Manager shows grouped under Booki.
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+/// What Booki itself takes right now: one process, as Task Manager counts it.
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct AppUsage {
-    /// The dock: Booki's own process, in megabytes.
-    pub(crate) dock_mb: u64,
-    /// The web views that are open, Settings itself among them.
-    pub(crate) window_mb: u64,
+    /// In megabytes.
+    pub(crate) memory: u64,
     /// Share of the whole machine's CPU (0–100), averaged since the last call.
     pub(crate) cpu: f32,
-    processes: usize,
-}
-pub(crate) async fn app_usage() -> Result<AppUsage, String> {
-    tauri::async_runtime::spawn_blocking(collect_app_usage)
-        .await
-        .map_err(|error| error.to_string())
 }
 
-pub(crate) fn collect_app_usage() -> AppUsage {
+pub(crate) fn app_usage() -> AppUsage {
     use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate};
-    let mut guard = OWN_PROCS.lock().unwrap();
+    let mut guard = OWN_PROCS.lock().unwrap_or_else(|e| e.into_inner());
     let sys = guard.get_or_insert_with(sysinfo::System::new);
+    let own = Pid::from_u32(std::process::id());
     sys.refresh_processes_specifics(
-        ProcessesToUpdate::All,
+        ProcessesToUpdate::Some(&[own]),
         true,
         ProcessRefreshKind::nothing().with_cpu().with_memory(),
     );
-    let own = Pid::from_u32(std::process::id());
-    let procs = sys.processes();
-    let mut family = std::collections::HashSet::from([own]);
-    // Parents can be listed after their children, so repeat until stable.
-    loop {
-        let before = family.len();
-        for (pid, proc_) in procs {
-            if proc_
-                .parent()
-                .is_some_and(|parent| family.contains(&parent))
-            {
-                family.insert(*pid);
-            }
-        }
-        if family.len() == before {
-            break;
-        }
-    }
-    let (mut dock, mut window, mut cpu, mut count) = (0u64, 0u64, 0f32, 0usize);
-    for pid in &family {
-        if let Some(proc_) = procs.get(pid) {
-            // What only it uses, as Task Manager counts: what programs share
-            // would be counted once for each of them.
-            let memory = win::private_memory(pid.as_u32()).unwrap_or_else(|| proc_.memory());
-            if *pid == own {
-                dock = memory;
-            } else {
-                window += memory;
-            }
-            cpu += proc_.cpu_usage();
-            count += 1;
-        }
-    }
+    let (memory, cpu) = sys.process(own).map_or((0, 0.0), |own| {
+        // What only it uses: what programs share is not its own.
+        let memory = win::private_memory(own.pid().as_u32()).unwrap_or_else(|| own.memory());
+        (memory, own.cpu_usage())
+    });
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f32;
     AppUsage {
-        dock_mb: dock / 1024 / 1024,
-        window_mb: window / 1024 / 1024,
+        memory: memory / 1024 / 1024,
         cpu: (cpu / cores).clamp(0.0, 100.0),
-        processes: count,
     }
 }
 

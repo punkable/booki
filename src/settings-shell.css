@@ -1,6 +1,0 @@
-/* Settings window styles: shared tokens, the widget tiles its previews use,
-   and the Settings stylesheet. None of the dock's own CSS is loaded here. */
-@layer tokens, widgets, settings;
-@import "./styles/tokens.css" layer(tokens);
-@import "./styles/widgets.css" layer(widgets);
-@import "./styles/settings.css" layer(settings);

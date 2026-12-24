@@ -7,7 +7,7 @@
     "node": ">=24.18.0 <25",
     "npm": ">=11 <12"
   },
-  "description": "Booki — a smart dock for Windows",
+  "description": "Booki \u2014 a smart dock for Windows",
   "license": "MIT",
   "homepage": "https://github.com/punkable/booki#readme",
   "repository": {
@@ -15,25 +15,18 @@
     "url": "https://github.com/punkable/booki.git"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "check:text": "node scripts/check-text-encoding.mjs",
     "bar:assets": "node scripts/bar-assets.mjs",
     "check:bar": "node scripts/bar-assets.mjs --check",
-    "check:icons": "node scripts/check-icons.mjs",
     "check:publication": "node scripts/check-publication.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:node": "node scripts/check-node.mjs",
     "check:versions": "node scripts/check-versions.mjs",
-    "typecheck": "tsc --project tsconfig.json",
-    "capture:reference": "node scripts/capture-reference.mjs",
-    "release:prepare": "npm run build && node scripts/release-docs.mjs --sync && node scripts/capture-release.mjs && npm run release:check",
+    "release:prepare": "node scripts/release-docs.mjs --sync && npm run release:check",
     "release:check": "node scripts/release-docs.mjs",
-    "test:validation": "node --test scripts/validation.test.mjs",
-    "check:all": "npm run check:node && npm run check:versions && npm run lint && npm run typecheck && npm run check:text && npm run check:icons && npm run check:bar && npm run check:i18n && npm run check:publication && npm run test:validation && npm run build && npm test",
-    "preview": "vite preview",
+    "check:all": "npm run check:node && npm run check:versions && npm run lint && npm run check:text && npm run check:bar && npm run check:i18n && npm run check:publication && npm test",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
@@ -43,21 +36,8 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2.12.1",
-    "@vitejs/plugin-react": "^6.1.2",
     "eslint": "^9.39.5",
-    "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.7.0",
-    "playwright": "^1.62.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.5"
-  },
-  "dependencies": {
-    "@crabnebula/tauri-plugin-drag": "^2.1.0",
-    "@tauri-apps/api": "~2.12.2",
-    "@tauri-apps/plugin-dialog": "~2.8.1",
-    "@tauri-apps/plugin-updater": "^2.14.0",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "playwright": "^1.62.0"
   }
 }

@@ -68,7 +68,6 @@ pub(crate) enum Tell {
     Call(Call),
     /// Something may have come over it.
     Raise,
-    /// A page is there: the dock's, or the notch's.
     /// Files are being dragged over it.
     Files(Option<Vec<String>>),
     /// They were let go on it, or a link was.
@@ -108,7 +107,7 @@ pub(crate) fn tell(what: Tell) {
     let _ = unsafe { PostMessageW(Some(window), WM_APP, WPARAM(0), LPARAM(0)) };
 }
 
-/// Whether the bar is Rust's now.
+/// Whether the bar is there.
 pub(crate) fn here() -> bool {
     WINDOW.load(Ordering::Acquire) != 0
 }
@@ -159,9 +158,9 @@ fn live(app: AppHandle, soft: bool) -> Result<()> {
             apartmentType: DQTAT_COM_NONE,
         })?
     };
-    // To see that Booki opens again after this (scripts/bar-windows.ps1).
+    // As a card that brings Booki down (scripts/bar-windows.ps1).
     #[cfg(debug_assertions)]
-    if std::env::var_os("BOOKI_BREAK").is_some() {
+    if !soft && std::env::var_os("BOOKI_BREAK").is_some() {
         std::process::abort();
     }
     let mut stage = Stage::new(app.clone(), queue, soft)?;

@@ -57,7 +57,7 @@ pub fn read_image_data_uri(path: &str) -> Option<String> {
         Some("bmp") => "image/bmp",
         Some("svg") => "image/svg+xml",
         Some("ico") => "image/x-icon",
-        // Only images: this must not become a general file reader for the webview.
+        // Only images: this is no general file reader.
         _ => return None,
     };
     // A tile icon never needs more; a huge file would stall the dock while it loads.
