@@ -104,6 +104,22 @@ pub(crate) fn only_one() -> bool {
     }
 }
 
+/// Of another Booki: the one that is open ends as if its person had asked.
+pub(crate) fn ask_to_end() {
+    unsafe {
+        let Ok(other) = FindWindowW(&class(), PCWSTR::null()) else {
+            return;
+        };
+        let _ = PostMessageW(Some(other), END, WPARAM(0), LPARAM(0));
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(100));
+            if !IsWindow(Some(other)).as_bool() {
+                return;
+            }
+        }
+    }
+}
+
 fn tell(other: HWND) {
     let all: Vec<String> = std::env::args().collect();
     let mut bytes = all.join("\0").into_bytes();

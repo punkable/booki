@@ -51,8 +51,16 @@ pub(crate) fn no_browser() {
         return;
     };
     let folder = folder.join(crate::host::ID).join("EBWebView");
-    if folder.is_dir() && std::fs::remove_dir_all(&folder).is_ok() {
-        log::info!("What the browser of earlier versions kept was thrown away");
+    // Right after an update that browser may still be going.
+    for wait in [0, 5, 20, 120] {
+        std::thread::sleep(Duration::from_secs(wait));
+        if !folder.is_dir() {
+            return;
+        }
+        if std::fs::remove_dir_all(&folder).is_ok() {
+            log::info!("What the browser of earlier versions kept was thrown away");
+            return;
+        }
     }
 }
 

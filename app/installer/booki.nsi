@@ -133,12 +133,22 @@ LangString earlier ${LANG_GERMAN} "Es gibt ein ${NAME} für alle Benutzer dieses
         MessageBox MB_OKCANCEL|MB_ICONINFORMATION "$(isOpen)" IDOK +2
         Abort
       ${EndIf}
-      ${If} $1 = 14
-        ; Only this person's, and only the one of this folder.
-        nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-Process booki-dock -ErrorAction SilentlyContinue | Where-Object Path -eq \"$INSTDIR\${FILE}\" | Stop-Process -Force"'
+      ${If} $1 = 13
+        ; It is asked first: it puts back what it had changed.
+        nsExec::Exec '"$INSTDIR\${FILE}" --leave'
         Pop $3
       ${EndIf}
-      ${If} $1 > 40
+      ${If} $1 = 24
+        ; One that does not answer. Only this person's, and only the one of
+        ; this folder. The other PowerShell does not see where programs are.
+        StrCpy $4 "$SYSDIR"
+        ${If} ${FileExists} "$WINDIR\sysnative\WindowsPowerShell\v1.0\powershell.exe"
+          StrCpy $4 "$WINDIR\sysnative"
+        ${EndIf}
+        nsExec::Exec '"$4\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-Process booki-dock -ErrorAction SilentlyContinue | Where-Object Path -eq \"$INSTDIR\${FILE}\" | Stop-Process -Force"'
+        Pop $3
+      ${EndIf}
+      ${If} $1 > 60
         ${IfNot} ${Silent}
           MessageBox MB_OK|MB_ICONSTOP "$(notClosed)"
         ${EndIf}

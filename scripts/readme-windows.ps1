@@ -21,6 +21,9 @@ Add-Type -Namespace Booki -Name Desk -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string name);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr of, IntPtr after, string kind, string name);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+[StructLayout(LayoutKind.Sequential)] public struct Box { public int Left, Top, Right, Bottom; }
+[DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int what, out Box box, int size);
 '@
 function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
 $null = [Booki.Desk]::SetProcessDPIAware()
@@ -53,6 +56,18 @@ function Save-Clip([string]$Label, [int[]]$Box, [int]$Frames, [scriptblock]$Do) 
   }
   Say "$Label`: $Frames pictures in $($watch.ElapsedMilliseconds) ms"
   foreach ($n in 0..($Frames - 1)) { $all[$n].Save((Join-Path $Out ('{0}/{1:d3}.png' -f $Label, $n)), [System.Drawing.Imaging.ImageFormat]::Png); $all[$n].Dispose() }
+}
+# Where the window of Settings is, without its shadow.
+$script:windows = @{}
+function Save-Place([string]$Label) {
+  $one = [IntPtr]::Zero
+  do {
+    $one = [Booki.Desk]::FindWindowExW([IntPtr]::Zero, $one, 'BookiPanel', [NullString]::Value)
+    if ($one -ne [IntPtr]::Zero -and [Booki.Desk]::IsWindowVisible($one)) {
+      $box = [Booki.Desk+Box]::new(); $null = [Booki.Desk]::DwmGetWindowAttribute($one, 9, [ref]$box, 16)
+      if ($box.Right - $box.Left -gt 600) { $script:windows[$Label] = @($box.Left, $box.Top, ($box.Right - $box.Left), ($box.Bottom - $box.Top)); $script:windows | ConvertTo-Json | Set-Content (Join-Path $Out 'windows.json'); return $box }
+    }
+  } while ($one -ne [IntPtr]::Zero)
 }
 function Push-Button([uint32]$Down = 2, [uint32]$Up = 4) { [Booki.Desk]::mouse_event($Down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Desk]::mouse_event($Up, 0, 0, 0, [IntPtr]::Zero) }
 function Move-Hand([int]$X, [int]$Y) { foreach ($step in 0..6) { $null = [Booki.Desk]::SetCursorPos($X - 30 + 5 * $step, $Y); Start-Sleep -Milliseconds 20 } }
@@ -109,7 +124,12 @@ foreach ($look in @(@{ name = 'light'; ground = $light }, @{ name = 'dark'; grou
     foreach ($one in @(@('Tools*', 'group'), @('Weather*', 'weather'), @('System*', 'system'), @('Devices*', 'devices'), @('Note*', 'notes'), @('Focus*', 'focus'))) { Open-Tile $one[0] 2600; Save-Picture "$($one[1])-$tone"; Send-Keys '{ESC}', '{ESC}' }
     Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; Send-Keys '^a', 'note'; Start-Sleep -Milliseconds 900; Save-Picture "launcher2-$tone"; Send-Keys '{ESC}'
   }
-  Use-Booki "home-$tone" @{ theme = $tone } 'home' $null; Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' $null; Use-Booki "widgets-$tone" @{ theme = $tone } 'widgets' $null
+  Use-Booki "home-$tone" @{ theme = $tone } 'home' { $null = Save-Place "home-$tone" }
+  Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' {
+    $box = Save-Place "appearance-$tone"; $null = [Booki.Desk]::SetCursorPos([int](($box.Left + $box.Right) / 2 + 60), $box.Bottom - 120); Start-Sleep -Milliseconds 200
+    foreach ($n in 1..12) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+    $null = [Booki.Desk]::SetCursorPos(4, 4); Start-Sleep -Milliseconds 900; Save-Picture "styles-$tone"; $null = Save-Place "styles-$tone"
+  }
 }
 # What moves.
 $half = [int]($wide / 2)

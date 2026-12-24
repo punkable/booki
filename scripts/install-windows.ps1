@@ -42,7 +42,7 @@ Start-Sleep -Seconds 10; Save-Picture 'new'
 Check 'it is the only one' ((Get-Booki).Count -eq 1); Check 'no browser' (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Parent.Id -in (Get-Booki).Id }))
 $now = Read-Config; Check 'the settings are the same' ($now.iconSize -eq 44 -and $now.pinned.Count -eq 6) "icons $($now.iconSize), $($now.pinned.Count) pins"
 Check 'its shortcuts are there' ((Test-Path $menu) -and (Test-Path $desktop)); Check 'Windows lists it once' ((Get-ItemProperty $listed).DisplayName -eq 'Booki') "as $((Get-ItemProperty $listed).DisplayVersion), in $((Get-ItemProperty $listed).InstallLocation)"
-Check 'what the browser kept is gone' (Wait-For { -not (Test-Path (Join-Path $webWas 'EBWebView')) } 20)
+Check 'what the browser kept is gone' (Wait-For { -not (Test-Path (Join-Path $webWas 'EBWebView')) } 40)
 Check 'it has an icon, a version and a manifest' ((Get-Item $program).VersionInfo.ProductName -eq 'Booki') "$((Get-Item $program).VersionInfo.FileVersion), $([int]((Get-Item $program).Length / 1KB)) KB; the installer $([int]((Get-Item $Setup).Length / 1KB)) KB, before $([int]((Get-Item $old).Length / 1KB)) KB"
 
 # Opened again, with something to pin, as Explorer's menu does.
@@ -59,7 +59,7 @@ Check 'it goes on after Explorer' ((Get-Booki).Count -eq 1); Save-Picture 'explo
 
 # What it weighs, as it is published: in sight, with Settings, and after them.
 function Read-Weight { $of = (Get-Booki)[0].Id; $one = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$of"; '{0:n1} MB, {1} threads' -f ($one.WorkingSetPrivate / 1MB), $one.ThreadCount }
-Get-Booki | Stop-Process -Force; Start-Sleep 1; Start-Process $program; Start-Sleep -Seconds 25; Say "in sight: $(Read-Weight)"; $cpu = (Get-Booki)[0].TotalProcessorTime; Start-Sleep -Seconds 20
+Get-Booki | Stop-Process -Force; Start-Sleep 1; Start-Process $program; Start-Sleep -Seconds 25; Say "in sight, just begun: $(Read-Weight)"; Start-Sleep -Seconds 45; Say "in sight, a while later: $(Read-Weight)"; $cpu = (Get-Booki)[0].TotalProcessorTime; Start-Sleep -Seconds 20
 Say "of the processor, at rest: $([Math]::Round(((Get-Booki)[0].TotalProcessorTime - $cpu).TotalMilliseconds / 20, 2)) ms each second"
 # Settings are opened by pressing its icon again, from the menu of the icon: here, by what a test can reach.
 $log = Join-Path $env:LOCALAPPDATA 'com.booki.dock/logs/Booki.log'; Check 'it writes its log' (Test-Path $log); if (Test-Path $log) { Copy-Item $log (Join-Path $Out 'install.log') }

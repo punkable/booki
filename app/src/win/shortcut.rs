@@ -12,6 +12,8 @@ use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 
 const ARG: &str = "--shortcut";
+/// The Booki that is open ends, so its program can be changed.
+const LEAVE: &str = "--leave";
 
 fn places() -> [Option<PathBuf>; 2] {
     let name = format!("{}.lnk", crate::host::NAME);
@@ -36,6 +38,10 @@ fn put(place: &Path, program: &Path) -> Result<()> {
 
 /// True when that was all this Booki was opened for.
 pub(crate) fn run_cli() -> bool {
+    if std::env::args().nth(1).as_deref() == Some(LEAVE) {
+        crate::host::place::ask_to_end();
+        return true;
+    }
     let mut args = std::env::args().skip_while(|arg| arg != ARG);
     if args.next().is_none() {
         return false;

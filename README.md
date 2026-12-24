@@ -70,7 +70,7 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 <p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A light dock, made in Rust: what Rust follows all day, the dock it draws, and what it weighs" /></p>
 
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
-- **Rust draws everything.** The dock, the notch, menus, notices, groups, folders, the launcher, the panels of the widgets and Settings are painted by Booki itself with Direct2D and Windows' own compositor. There is no web page and no browser inside.
+- **Rust draws everything.** The dock, the notch, menus, notices, groups, folders, the launcher, the panels of the widgets and Settings are painted by Booki itself with Direct2D and Windows' own compositor. There is no web page, no browser and no framework inside.
 - **One process, one dock.** Nothing waits in reserve. If the graphics driver restarts, Booki draws again; if the card itself is the problem, it draws without it; and if Booki ever falls, Windows opens it again.
 - **Small to install.** One installer, for you only, with nothing else to add.
 

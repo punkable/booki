@@ -1022,7 +1022,7 @@ export default {
   "theme.dark": "Sombre",
   "theme.light": "Clair",
   "theme.system": "Système",
-  "themes.back": "Revenir au précédent",
+  "themes.back": "Remettre comme avant",
   "themes.coral": "Corail",
   "themes.forest": "Forêt",
   "themes.hint": "Survolez pour essayer et cliquez pour garder.",

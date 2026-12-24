@@ -202,8 +202,9 @@ Use-Booki 'hands' @{} {
   # Take a thing to a point of a tile: 0 is its middle, -0.5 its near end.
   function Bring([string]$Label, $From, [string]$To, [double]$Part = 0) {
     $tile = Get-Tile $To; $x = [int]($tile.X + $Part * $tile.At.Width)
-    Point-At $From.X $From.Y; Start-Sleep -Milliseconds 200; Do-Mouse 2; Start-Sleep -Milliseconds 200
-    Point-At ($From.X + 30) ($From.Y + 10) 8; Point-At $x $tile.Y 25; Point-At ($x + 1) $tile.Y; Start-Sleep -Milliseconds 700
+    Point-At $From.X $From.Y; Start-Sleep -Milliseconds 200; Do-Mouse 2; Start-Sleep -Milliseconds 400
+    # The list of apps takes its time to see that something is being dragged.
+    foreach ($n in 1..10) { Point-At ($From.X + 3 * $n) ($From.Y + $n); Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 500; Point-At $x $tile.Y 25; Point-At ($x + 1) $tile.Y; Start-Sleep -Milliseconds 700
     Save-Picture "hands-$Label"; Do-Mouse 4; Start-Sleep -Seconds 2; Save-Picture "hands-$Label-after"
     $all = (Read-Config).pinned; $row = $all | ForEach-Object { $name = if ($_.name) { $_.name } else { $_.kind }; if ($_.children) { "$name($(($_.children | ForEach-Object name) -join '+'))" } else { $name } }
     Say "hands, ${Label}: $($row -join ', ')"; "$($row -join ', ')"
