@@ -204,6 +204,15 @@ impl Desk {
     pub(super) fn busy(&self) -> bool {
         self.open() || self.note.as_ref().is_some_and(|note| note.shown)
     }
+    /// The bar was just put over everything: what is open goes over it again,
+    /// and a menu over all.
+    pub(super) fn raise(&self) {
+        let shown = self.all().filter(|panel| panel.shown);
+        shown.for_each(Panel::raise);
+        if let Some(menu) = self.menu.as_ref().filter(|menu| menu.shown) {
+            menu.raise();
+        }
+    }
     pub(super) fn touch(&mut self) {
         self.all_mut().for_each(Panel::touch);
     }

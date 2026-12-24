@@ -1118,6 +1118,7 @@ impl Stage {
             _ => [x, y - grown, w, h + grown],
         };
         self.hands.place(place, self.cfg.always_on_top);
+        self.desk.raise();
     }
 
     /// Where the tiles begin, once scrolled.
