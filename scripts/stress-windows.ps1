@@ -18,6 +18,7 @@ Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
   [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string name; public short spec, driver, size, extra; public int fields, x, y, turn, fixedOut;
   public short color, duplex, yres, tt, collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string form;
   public short log; public int bits, width, height, flags, hertz, a, b, c, d, e, f, g, h; }
+[DllImport("kernel32.dll")] public static extern IntPtr CreateRemoteThread(IntPtr process, IntPtr safety, IntPtr stack, IntPtr start, IntPtr value, uint flags, IntPtr id);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettingsW(string device, int which, ref Mode mode);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
 '@
@@ -116,6 +117,13 @@ $pins = @(
   @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' }, @{ id = 'clips'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'media'; kind = 'widget'; widget = 'media' })
 
 if (-not $Wild) {
+# Brought down after a minute, Windows opens it again. This machine may not report crashes, so it only says what happened.
+Use-Booki 'comes-back' @{} {
+  Start-Sleep -Seconds 62; $was = $running.Id; $null = [Booki.Hand]::CreateRemoteThread($running.Handle, 0, 0, 1, 0, 0, 0)
+  $until = (Get-Date).AddSeconds(40); do { Start-Sleep -Seconds 2; $again = Get-Process ([IO.Path]::GetFileNameWithoutExtension($Program)) -ErrorAction SilentlyContinue | Where-Object Id -ne $was | Select-Object -First 1 } while (-not $again -and (Get-Date) -lt $until)
+  Say "comes back: closed by the crash: $($running.HasExited), open again: $([bool]$again)"
+  if ($again) { Start-Sleep -Seconds 6; Save-Picture 'comes-back'; $script:running = $again } else { $script:running = Start-Process -FilePath $Program -PassThru; Start-Sleep -Seconds 8 }
+}
 # Every edge, with each thing that opens there.
 foreach ($edge in 'bottom', 'top', 'left', 'right') {
   Use-Booki "edge-$edge" @{ edge = $edge } {

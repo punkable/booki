@@ -287,7 +287,8 @@ pub(crate) fn name_of(pin: &PinnedApp, words: &Words) -> String {
             let bare = [".exe", ".lnk", ".bat", ".cmd"]
                 .iter()
                 .find(|end| lower.ends_with(*end))
-                .map_or(file, |end| &file[..file.len() - end.len()]);
+                .and_then(|end| file.get(..file.len().checked_sub(end.len())?))
+                .unwrap_or(file);
             if bare.is_empty() {
                 words.get("m.pin").into()
             } else {

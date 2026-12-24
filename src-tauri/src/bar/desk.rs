@@ -306,8 +306,12 @@ impl Stage {
                     let at = beside([x, y, w, h], along, size, &self.cfg.edge, self.area, gap);
                     // With no room beyond it, over its far end.
                     [
-                        at[0].clamp(self.area[0], self.area[0] + self.area[2] - size[0]),
-                        at[1].clamp(self.area[1], self.area[1] + self.area[3] - size[1]),
+                        at[0]
+                            .min(self.area[0] + self.area[2] - size[0])
+                            .max(self.area[0]),
+                        at[1]
+                            .min(self.area[1] + self.area[3] - size[1])
+                            .max(self.area[1]),
                     ]
                 }
                 None => self.spot(size.map(|side| side / scale), self.middle_of_bar()),

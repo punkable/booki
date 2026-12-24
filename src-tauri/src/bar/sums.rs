@@ -325,7 +325,8 @@ fn between<'a>(text: &'a str, words: &[&str]) -> Vec<(&'a str, &'a str)> {
         all.extend(
             lower
                 .match_indices(&word)
-                .map(|(at, _)| (at, &text[..at], &text[at + word.len()..])),
+                // A few letters are longer in lower case, others shorter.
+                .filter_map(|(at, _)| Some((at, text.get(..at)?, text.get(at + word.len()..)?))),
         );
     }
     all.sort_by_key(|(at, ..)| *at);
@@ -383,7 +384,10 @@ pub(crate) fn answer(query: &str, words: &Words) -> Option<Answer> {
             .iter()
             .find_map(|word| {
                 let lower = rest.to_lowercase();
-                lower.starts_with(word).then(|| &rest[word.len()..])
+                lower
+                    .starts_with(word)
+                    .then(|| rest.get(word.len()..))
+                    .flatten()
             });
         if let Some(of) = of {
             let (part, whole) = (calculate(part, reads)?, calculate(of, reads)?);
@@ -442,6 +446,20 @@ mod tests {
     }
 
     // The same cases as tests/calc.test.mjs.
+    #[test]
+    fn letters_that_change_length_in_lower_case_break_nothing() {
+        for text in [
+            "\u{130}\u{1e9e} in km",
+            "\u{130} to \u{1e9e}",
+            "10% \u{212a}de 5",
+            "\u{1e9e}\u{130}a in \u{130}\u{1e9e}",
+        ] {
+            for words in [&["in", "to"][..], &["a"][..]] {
+                let _ = between(text, words);
+            }
+        }
+    }
+
     #[test]
     fn sums_follow_the_usual_order() {
         let tau = 2.0 * std::f64::consts::PI;
