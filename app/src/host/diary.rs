@@ -41,6 +41,7 @@ fn stamp(secs: u64) -> String {
 impl Log for Diary {
     fn enabled(&self, about: &Metadata) -> bool {
         about.level() <= LevelFilter::Info
+            || cfg!(debug_assertions) && about.target().starts_with("booki")
     }
     fn log(&self, record: &Record) {
         if !self.enabled(record.metadata()) {
@@ -68,7 +69,11 @@ pub(crate) fn begin() {
         file: Mutex::new(open()),
     };
     if log::set_boxed_logger(Box::new(diary)).is_ok() {
-        log::set_max_level(LevelFilter::Info);
+        log::set_max_level(if cfg!(debug_assertions) {
+            LevelFilter::Debug
+        } else {
+            LevelFilter::Info
+        });
     }
 }
 

@@ -120,8 +120,12 @@ pub(crate) unsafe fn shell_things(data: &windows::Win32::System::Com::IDataObjec
     use windows::Win32::UI::Shell::{
         IShellItemArray, SHCreateShellItemArrayFromDataObject, SIGDN_DESKTOPABSOLUTEPARSING,
     };
-    let Ok(items) = SHCreateShellItemArrayFromDataObject::<_, IShellItemArray>(data) else {
-        return Vec::new();
+    let items = match SHCreateShellItemArrayFromDataObject::<_, IShellItemArray>(data) {
+        Ok(items) => items,
+        Err(error) => {
+            log::debug!("What is dragged is nothing of Windows: {error}");
+            return Vec::new();
+        }
     };
     let count = items.GetCount().unwrap_or(0).min(64);
     (0..count)
@@ -133,7 +137,12 @@ pub(crate) unsafe fn shell_things(data: &windows::Win32::System::Com::IDataObjec
                 .ok()?;
             let path = name.to_string().ok();
             CoTaskMemFree(Some(name.0.cast()));
-            crate::programs::pinnable(&path?)
+            let path = path?;
+            let pin = crate::programs::pinnable(&path);
+            if pin.is_none() {
+                log::debug!("It cannot be pinned: {path}");
+            }
+            pin
         })
         .collect()
 }
