@@ -1,4 +1,9 @@
 export default {
+  "release212.headline": "Um Assistente que faz coisas",
+  "release212.deeds": "Organize, agrupe ou conserte seu dock com um clique: no seu PC, na hora e sem conta. Sempre dá para desfazer, e ele pergunta antes de tirar algo. Organizar e consertar também estão no menu do dock, em Organizar.",
+  "release212.talk": "Conectado ao seu plano OpenCode Go, ele não só fala: muda o dock e sua aparência, adiciona widgets, deixa lembretes e notas, inicia um temporizador, abre apps e responde dúvidas. Você vê as mudanças antes de aplicá-las.",
+  "release212.key": "Sua chave é criptografada duas vezes, sai da área de transferência ao conectar e nunca é enviada se você a escrever por engano na conversa.",
+  "release212.store": "Os apps da Microsoft Store não são mais marcados como não encontrados.",
   "release211.headline": "Seus apps em um quadro, não em uma lista",
   "release211.board": "Apps e pastas agora é um quadro de ícones, como o seu dock: arraste para ordenar, solte um sobre outro para agrupar e clique em um grupo para ver o que ele tem.",
   "release211.plus": "Tudo o que se pode adicionar está no “+” do final: um arquivo, uma pasta, um grupo, um separador, Configurações ou a lixeira.",

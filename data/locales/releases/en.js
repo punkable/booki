@@ -1,4 +1,9 @@
 export default {
+  "release212.headline": "An Assistant that does things",
+  "release212.deeds": "Tidy, group or fix your dock with one click: on your PC, at once and with no account. There is always Undo, and it asks before anything leaves your dock. Tidy and fix are in the dock's menu too, in Organize.",
+  "release212.talk": "Connected to your OpenCode Go plan, it no longer only talks: it changes the dock and how it looks, adds widgets, leaves reminders and notes, starts a timer, opens apps and answers questions. You see its changes before you apply them.",
+  "release212.key": "Your key is encrypted twice, leaves the clipboard once connected, and is never sent if you write it in the conversation by mistake.",
+  "release212.store": "Apps from the Microsoft Store are no longer marked as not found.",
   "release211.headline": "Your apps on a board, not in a list",
   "release211.board": "Apps & folders is now a board of icons, like your dock: drag to arrange, drop one on another to group them, and click a group to see what is in it.",
   "release211.plus": "Everything that can be added is under the “+” at the end: a file, a folder, a group, a separator, Settings or the bin.",

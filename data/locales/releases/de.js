@@ -1,4 +1,9 @@
 export default {
+  "release212.headline": "Ein Assistent, der anpackt",
+  "release212.deeds": "Dock mit einem Klick aufräumen, gruppieren oder reparieren: auf deinem PC, sofort und ohne Konto. Es lässt sich immer rückgängig machen, und bevor etwas verschwindet, wird gefragt. Aufräumen und Reparieren stehen auch im Dock-Menü unter Organisieren.",
+  "release212.talk": "Mit deinem OpenCode-Go-Tarif verbunden redet er nicht nur: Er ändert das Dock und sein Aussehen, fügt Widgets hinzu, legt Erinnerungen und Notizen an, startet einen Timer, öffnet Apps und beantwortet Fragen. Du siehst die Änderungen, bevor du sie anwendest.",
+  "release212.key": "Dein Schlüssel wird doppelt verschlüsselt, verschwindet nach dem Verbinden aus der Zwischenablage und wird nie gesendet, wenn du ihn versehentlich ins Gespräch schreibst.",
+  "release212.store": "Apps aus dem Microsoft Store werden nicht mehr als nicht gefunden markiert.",
   "release211.headline": "Deine Apps auf einer Tafel statt in einer Liste",
   "release211.board": "Apps & Ordner ist jetzt eine Tafel mit Symbolen, wie dein Dock: Ziehen ordnet, eins auf dem anderen ablegen gruppiert, und ein Klick auf eine Gruppe zeigt ihren Inhalt.",
   "release211.plus": "Alles, was hinzugefügt werden kann, steht unter dem „+“ am Ende: Datei, Ordner, Gruppe, Trennlinie, Einstellungen oder Papierkorb.",

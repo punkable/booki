@@ -1,6 +1,29 @@
 {
  "en": [
   {
+   "version": "2.1.2",
+   "date": "Dec 24, 2026",
+   "headline": "An Assistant that does things",
+   "sections": [
+    [
+     "sparkles",
+     "Assistant",
+     [
+      "Tidy, group or fix your dock with one click: on your PC, at once and with no account. There is always Undo, and it asks before anything leaves your dock. Tidy and fix are in the dock's menu too, in Organize.",
+      "Connected to your OpenCode Go plan, it no longer only talks: it changes the dock and how it looks, adds widgets, leaves reminders and notes, starts a timer, opens apps and answers questions. You see its changes before you apply them."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "Your key is encrypted twice, leaves the clipboard once connected, and is never sent if you write it in the conversation by mistake.",
+      "Apps from the Microsoft Store are no longer marked as not found."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.1.1",
    "date": "Dec 24, 2026",
    "headline": "Your apps on a board, not in a list",
@@ -149,50 +172,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.5.0",
-   "date": "Dec 23, 2026",
-   "headline": "Blip and Hex, menus you can read and batteries you can trust",
-   "sections": [
-    [
-     "plugins",
-     "Plugins",
-     [
-      "Send files with Blip: drop them on its icon, choose “Send with Blip” in a folder on the dock, or do it from the notch.",
-      "A microphone on the dock to dictate with Hex. It lights up while it listens.",
-      "Temperatures and fans turn on with one button, with nothing to set up, and read like the rest of the System widget.",
-      "The Plugins page says first what each one gives you and what to do next."
-     ]
-    ],
-    [
-     "grid",
-     "Dock and groups",
-     [
-      "Menus are no longer see-through over groups and panels.",
-      "An app inside a group can be removed from the dock directly, with the same menu it has outside.",
-      "Notices and the Undo button fit on one line beside the dock and do not cover what you have open.",
-      "A click on the dock no longer reloads icons and readings: each one keeps what it was showing."
-     ]
-    ],
-    [
-     "headphones",
-     "Device batteries",
-     [
-      "Each device has a single source for its reading. A sleeping mouse or keyboard keeps its last value, and an odd jump is checked before it is shown."
-     ]
-    ],
-    [
-     "palette",
-     "Appearance",
-     [
-      "Booki looks at the Windows colour and the wallpaper behind the dock so text and icons stay readable in light and dark."
-     ]
-    ]
-   ]
   }
  ],
  "es": [
+  {
+   "version": "2.1.2",
+   "date": "24 dic 2026",
+   "headline": "Un Asistente que hace cosas",
+   "sections": [
+    [
+     "sparkles",
+     "Asistente",
+     [
+      "Ordena, agrupa o arregla tu dock con un clic: en tu PC, al momento y sin cuenta. Siempre puedes deshacerlo, y pregunta antes de quitar algo. Ordenar y arreglar están también en el menú del dock, en Organizar.",
+      "Conectado a tu plan OpenCode Go ya no solo habla: cambia el dock y su aspecto, añade widgets, deja recordatorios y notas, empieza un temporizador, abre apps y responde dudas. Ves sus cambios antes de aplicarlos."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilidad",
+     [
+      "Tu clave se cifra dos veces, se borra del portapapeles al conectar y nunca se envía si la escribes por error en la conversación.",
+      "Las apps de Microsoft Store ya no se marcan como no encontradas."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.1",
    "date": "24 dic 2026",
@@ -342,50 +347,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.5.0",
-   "date": "23 dic 2026",
-   "headline": "Con Blip y Hex, menús que se leen y baterías de fiar",
-   "sections": [
-    [
-     "plugins",
-     "Complementos",
-     [
-      "Envía archivos con Blip: suéltalos sobre su icono, elige «Enviar con Blip» en una carpeta del dock, o hazlo desde el notch.",
-      "Un micrófono en el dock para dictar con Hex. Se ilumina mientras te escucha.",
-      "Las temperaturas y los ventiladores se encienden con un botón, sin configurar nada, y se leen como el resto del widget Sistema.",
-      "La página de Complementos dice primero qué ganas con cada uno y qué hacer después."
-     ]
-    ],
-    [
-     "grid",
-     "Dock y grupos",
-     [
-      "Los menús ya no se transparentan sobre los grupos y los paneles.",
-      "Una app que está en un grupo se quita del dock directamente, con el mismo menú que fuera de él.",
-      "Los avisos y el botón Deshacer caben en una línea, junto al dock, y no tapan lo que tienes abierto.",
-      "Un clic en el dock ya no recarga los iconos ni las lecturas: cada uno conserva lo que mostraba."
-     ]
-    ],
-    [
-     "headphones",
-     "Batería de los dispositivos",
-     [
-      "Cada aparato tiene una sola fuente de lectura. Un ratón o un teclado dormido conserva su último valor, y un salto raro se comprueba antes de mostrarlo."
-     ]
-    ],
-    [
-     "palette",
-     "Apariencia",
-     [
-      "Booki mira el color de Windows y el fondo que hay detrás del dock para que el texto y los iconos se lean en claro y en oscuro."
-     ]
-    ]
-   ]
   }
  ],
  "pt": [
+  {
+   "version": "2.1.2",
+   "date": "24 de dez. de 2026",
+   "headline": "Um Assistente que faz coisas",
+   "sections": [
+    [
+     "sparkles",
+     "Assistente",
+     [
+      "Organize, agrupe ou conserte seu dock com um clique: no seu PC, na hora e sem conta. Sempre dá para desfazer, e ele pergunta antes de tirar algo. Organizar e consertar também estão no menu do dock, em Organizar.",
+      "Conectado ao seu plano OpenCode Go, ele não só fala: muda o dock e sua aparência, adiciona widgets, deixa lembretes e notas, inicia um temporizador, abre apps e responde dúvidas. Você vê as mudanças antes de aplicá-las."
+     ]
+    ],
+    [
+     "check",
+     "Confiabilidade",
+     [
+      "Sua chave é criptografada duas vezes, sai da área de transferência ao conectar e nunca é enviada se você a escrever por engano na conversa.",
+      "Os apps da Microsoft Store não são mais marcados como não encontrados."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.1",
    "date": "24 de dez. de 2026",
@@ -535,50 +522,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.5.0",
-   "date": "23 de dez. de 2026",
-   "headline": "Com Blip e Hex, menus legíveis e baterias confiáveis",
-   "sections": [
-    [
-     "plugins",
-     "Complementos",
-     [
-      "Envie arquivos com o Blip: solte-os no ícone, escolha “Enviar com Blip” em uma pasta do dock, ou faça isso pelo notch.",
-      "Um microfone no dock para ditar com o Hex. Ele se ilumina enquanto ouve você.",
-      "Temperaturas e ventoinhas são ligadas com um botão, sem configurar nada, e aparecem como o resto do widget Sistema.",
-      "A página de Complementos diz primeiro o que você ganha com cada um e o que fazer depois."
-     ]
-    ],
-    [
-     "grid",
-     "Dock e grupos",
-     [
-      "Os menus não ficam mais transparentes sobre grupos e painéis.",
-      "Um app dentro de um grupo pode ser removido do dock diretamente, com o mesmo menu que tem fora dele.",
-      "Os avisos e o botão Desfazer cabem em uma linha, ao lado do dock, e não cobrem o que está aberto.",
-      "Um clique no dock não recarrega mais os ícones nem as leituras: cada um mantém o que mostrava."
-     ]
-    ],
-    [
-     "headphones",
-     "Bateria dos dispositivos",
-     [
-      "Cada aparelho tem uma única fonte de leitura. Um mouse ou teclado em repouso mantém o último valor, e um salto estranho é conferido antes de aparecer."
-     ]
-    ],
-    [
-     "palette",
-     "Aparência",
-     [
-      "O Booki observa a cor do Windows e o papel de parede atrás do dock para que textos e ícones fiquem legíveis no claro e no escuro."
-     ]
-    ]
-   ]
   }
  ],
  "fr": [
+  {
+   "version": "2.1.2",
+   "date": "24 déc. 2026",
+   "headline": "Un Assistant qui agit",
+   "sections": [
+    [
+     "sparkles",
+     "Assistant",
+     [
+      "Rangez, groupez ou réparez votre dock d’un clic : sur votre PC, aussitôt et sans compte. On peut toujours annuler, et il demande avant de retirer quoi que ce soit. Ranger et réparer sont aussi dans le menu du dock, sous Organiser.",
+      "Connecté à votre offre OpenCode Go, il ne se contente plus de parler : il change le dock et son apparence, ajoute des widgets, laisse des rappels et des notes, lance un minuteur, ouvre des apps et répond aux questions. Vous voyez ses changements avant de les appliquer."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilité",
+     [
+      "Votre clé est chiffrée deux fois, quitte le presse-papiers une fois connectée et n’est jamais envoyée si vous l’écrivez par erreur dans la conversation.",
+      "Les apps du Microsoft Store ne sont plus marquées comme introuvables."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.1",
    "date": "24 déc. 2026",
@@ -728,50 +697,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.5.0",
-   "date": "23 déc. 2026",
-   "headline": "Avec Blip et Hex, des menus lisibles et des batteries fiables",
-   "sections": [
-    [
-     "plugins",
-     "Modules",
-     [
-      "Envoyez des fichiers avec Blip : déposez-les sur son icône, choisissez « Envoyer avec Blip » dans un dossier du dock, ou faites-le depuis le notch.",
-      "Un micro dans le dock pour dicter avec Hex. Il s'allume pendant qu'il vous écoute.",
-      "Les températures et les ventilateurs s'activent d'un bouton, sans rien configurer, et se lisent comme le reste du widget Système.",
-      "La page Modules dit d'abord ce que chacun vous apporte et quoi faire ensuite."
-     ]
-    ],
-    [
-     "grid",
-     "Dock et groupes",
-     [
-      "Les menus ne sont plus transparents au-dessus des groupes et des panneaux.",
-      "Une appli dans un groupe se retire directement du dock, avec le même menu qu'à l'extérieur.",
-      "Les avis et le bouton Annuler tiennent sur une ligne à côté du dock et ne couvrent pas ce qui est ouvert.",
-      "Un clic sur le dock ne recharge plus les icônes ni les mesures : chacun garde ce qu'il affichait."
-     ]
-    ],
-    [
-     "headphones",
-     "Batterie des appareils",
-     [
-      "Chaque appareil a une seule source de mesure. Une souris ou un clavier en veille garde sa dernière valeur, et un saut étrange est vérifié avant d'être affiché."
-     ]
-    ],
-    [
-     "palette",
-     "Apparence",
-     [
-      "Booki regarde la couleur de Windows et le fond d'écran derrière le dock pour que textes et icônes restent lisibles en clair comme en sombre."
-     ]
-    ]
-   ]
   }
  ],
  "de": [
+  {
+   "version": "2.1.2",
+   "date": "24. Dez. 2026",
+   "headline": "Ein Assistent, der anpackt",
+   "sections": [
+    [
+     "sparkles",
+     "Assistent",
+     [
+      "Dock mit einem Klick aufräumen, gruppieren oder reparieren: auf deinem PC, sofort und ohne Konto. Es lässt sich immer rückgängig machen, und bevor etwas verschwindet, wird gefragt. Aufräumen und Reparieren stehen auch im Dock-Menü unter Organisieren.",
+      "Mit deinem OpenCode-Go-Tarif verbunden redet er nicht nur: Er ändert das Dock und sein Aussehen, fügt Widgets hinzu, legt Erinnerungen und Notizen an, startet einen Timer, öffnet Apps und beantwortet Fragen. Du siehst die Änderungen, bevor du sie anwendest."
+     ]
+    ],
+    [
+     "check",
+     "Zuverlässigkeit",
+     [
+      "Dein Schlüssel wird doppelt verschlüsselt, verschwindet nach dem Verbinden aus der Zwischenablage und wird nie gesendet, wenn du ihn versehentlich ins Gespräch schreibst.",
+      "Apps aus dem Microsoft Store werden nicht mehr als nicht gefunden markiert."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.1",
    "date": "24. Dez. 2026",
@@ -918,47 +869,6 @@
      [
       "Blip funktioniert auch aus dem Microsoft Store, und eine App, die du behalten willst, verschwindet nicht wieder.",
       "Was sich vor Aufnahmen verbirgt, lässt sein Glas nicht mehr zurück, ein volles Dock schrumpft, bis alles passt, und Bildschirmleser lesen und bedienen das Dock, seine Menüs und Panels."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "1.5.0",
-   "date": "23. Dez. 2026",
-   "headline": "Mit Blip und Hex, lesbaren Menüs und verlässlichen Akkus",
-   "sections": [
-    [
-     "plugins",
-     "Erweiterungen",
-     [
-      "Sende Dateien mit Blip: Zieh sie auf das Symbol, wähle „Mit Blip senden“ in einem Ordner im Dock, oder mach es von der Notch aus.",
-      "Ein Mikrofon im Dock, um mit Hex zu diktieren. Es leuchtet, während es zuhört.",
-      "Temperaturen und Lüfter schaltest du mit einem Klick ein, ohne etwas einzurichten, und liest sie wie den Rest des System-Widgets.",
-      "Die Seite Erweiterungen sagt zuerst, was dir jedes bringt und was als Nächstes zu tun ist."
-     ]
-    ],
-    [
-     "grid",
-     "Dock und Gruppen",
-     [
-      "Menüs sind über Gruppen und Bereichen nicht mehr durchsichtig.",
-      "Eine App in einer Gruppe lässt sich direkt aus dem Dock entfernen, mit demselben Menü wie außerhalb.",
-      "Hinweise und die Schaltfläche Rückgängig passen in eine Zeile neben dem Dock und verdecken nichts Geöffnetes.",
-      "Ein Klick auf das Dock lädt Symbole und Messwerte nicht mehr neu: Alles behält, was es gezeigt hat."
-     ]
-    ],
-    [
-     "headphones",
-     "Akkus der Geräte",
-     [
-      "Jedes Gerät hat nur eine Quelle für seinen Wert. Eine schlafende Maus oder Tastatur behält den letzten, und ein seltsamer Sprung wird geprüft, bevor er erscheint."
-     ]
-    ],
-    [
-     "palette",
-     "Aussehen",
-     [
-      "Booki achtet auf die Windows-Farbe und das Hintergrundbild hinter dem Dock, damit Texte und Symbole hell wie dunkel lesbar bleiben."
      ]
     ]
    ]

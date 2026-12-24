@@ -10,7 +10,7 @@ use windows::Win32::Security::Credentials::{
     CRED_TYPE_GENERIC,
 };
 
-/// What is written this way begins so; before 2.2 it was the secret itself.
+/// What is written this way begins so; before 2.1.2 it was the secret itself.
 const MARK: &[u8] = b"booki1:";
 
 fn lock(name: &str, secret: &str) -> Option<Vec<u8>> {

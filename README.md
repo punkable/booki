@@ -13,9 +13,9 @@ Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.1.1/Booki_2.1.1_x64-setup.exe"><b>Download for Windows v2.1.1 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.1.1/Booki_2.1.1_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.1.1.md">What's new v2.1.1</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.1.2/Booki_2.1.2_x64-setup.exe"><b>Download for Windows v2.1.2 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.1.2/Booki_2.1.2_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.1.2.md">What's new v2.1.2</a>
 </p>
 <!-- booki:download:end -->
 
@@ -92,16 +92,16 @@ Measured on a Windows Server 2025 with six pins on the dock, a minute and a half
 <p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
-## What's new in 2.1.1
+## What's new in 2.1.2
 
-Your apps on a board, not in a list
+An Assistant that does things
 
-- Apps & folders is now a board of icons, like your dock: drag to arrange, drop one on another to group them, and click a group to see what is in it.
-- Everything that can be added is under the “+” at the end: a file, a folder, a group, a separator, Settings or the bin.
-- The weather card no longer says “unavailable” when its panel knows the weather, and tries again after a minute when the network fails.
-- With large text the welcome is no longer cut, and where the dock is reads well over any wallpaper.
+- Tidy, group or fix your dock with one click: on your PC, at once and with no account. There is always Undo, and it asks before anything leaves your dock. Tidy and fix are in the dock's menu too, in Organize.
+- Connected to your OpenCode Go plan, it no longer only talks: it changes the dock and how it looks, adds widgets, leaves reminders and notes, starts a timer, opens apps and answers questions. You see its changes before you apply them.
+- Your key is encrypted twice, leaves the clipboard once connected, and is never sent if you write it in the conversation by mistake.
+- Apps from the Microsoft Store are no longer marked as not found.
 
-[Full release notes](docs/releases/v2.1.1.md)
+[Full release notes](docs/releases/v2.1.2.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -173,7 +173,7 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.1.1 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.1.2 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 ## Everyday controls
@@ -228,9 +228,9 @@ Collector supports video, audio, files and galleries: paste one link per line to
 
 | Version | What changed |
 |---|---|
+| [2.1.1](docs/releases/v2.1.1.md) | Your apps on a board, not in a list |
 | [2.1.0](docs/releases/v2.1.0.md) | A new face, and nothing but Rust underneath |
 | [2.0.0](docs/releases/v2.0.0.md) | The dock, redrawn in Rust: lighter, quieter, and it learns how you work |
-| [1.5.0](docs/releases/v1.5.0.md) | Blip and Hex, menus you can read and batteries you can trust |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

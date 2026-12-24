@@ -1,4 +1,9 @@
 export default {
+  "release212.headline": "Un Assistant qui agit",
+  "release212.deeds": "Rangez, groupez ou réparez votre dock d’un clic : sur votre PC, aussitôt et sans compte. On peut toujours annuler, et il demande avant de retirer quoi que ce soit. Ranger et réparer sont aussi dans le menu du dock, sous Organiser.",
+  "release212.talk": "Connecté à votre offre OpenCode Go, il ne se contente plus de parler : il change le dock et son apparence, ajoute des widgets, laisse des rappels et des notes, lance un minuteur, ouvre des apps et répond aux questions. Vous voyez ses changements avant de les appliquer.",
+  "release212.key": "Votre clé est chiffrée deux fois, quitte le presse-papiers une fois connectée et n’est jamais envoyée si vous l’écrivez par erreur dans la conversation.",
+  "release212.store": "Les apps du Microsoft Store ne sont plus marquées comme introuvables.",
   "release211.headline": "Vos apps sur un tableau, pas dans une liste",
   "release211.board": "Apps et dossiers est désormais un tableau d’icônes, comme votre dock : faites glisser pour ranger, déposez l’une sur l’autre pour les grouper et cliquez sur un groupe pour voir son contenu.",
   "release211.plus": "Tout ce qui peut s’ajouter est sous le « + » à la fin : un fichier, un dossier, un groupe, un séparateur, les Réglages ou la corbeille.",
