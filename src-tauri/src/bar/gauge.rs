@@ -505,7 +505,7 @@ fn song(cells: &mut Vec<Cell>, y: f32, on: &On) -> f32 {
         cells.push(Cell::new([PAD, y, 44.0, 18.0], quiet, at));
         let mut bar = Cell::new(
             [PAD + 46.0, y, INNER - 92.0, 18.0],
-            Look::Bar(part, None),
+            Look::Bar(part, Some(on.accent)),
             words.get("media.seek"),
         );
         if media.can_seek {
@@ -573,7 +573,7 @@ fn devices(cells: &mut Vec<Cell>, mut y: f32, pin: &PinnedApp, on: &On, id: &str
         let look = said(12.5, false, true, true);
         let says = words.get("w.devicesNone");
         cells.push(Cell::new([PAD, y, INNER, 52.0], look, says));
-        return y + 56.0;
+        y += 56.0;
     }
     for device in shown {
         // Earbuds say each one apart.
@@ -612,6 +612,17 @@ fn devices(cells: &mut Vec<Cell>, mut y: f32, pin: &PinnedApp, on: &On, id: &str
                 .then(|| ("plus", words.get("dev.ownCard"), adds)),
         };
         y = card(cells, y, row);
+    }
+    // One with a USB receiver is read by a complement, which has its page.
+    if own.is_empty() && !all.iter().any(|device| device.kind == "headset") {
+        let look = Look::Button {
+            glyph: "headphones",
+            kind: Kind::Quiet,
+        };
+        let says = words.get("dev.missingHeadset");
+        let page = Act::Settings(Some("plugins".into()));
+        cells.push(Cell::new([PAD, y, INNER, 34.0], look, says).does(page));
+        y += 40.0;
     }
     y
 }

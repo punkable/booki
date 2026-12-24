@@ -158,7 +158,7 @@ if ($Only -eq 'panels') {
         foreach ($name in $where.Keys) {
           Move-Hand ($half + $where[$name]) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2600; Save-Picture "gauge-$name-$tone-$who" 720
           if ($name -eq 'clipboard' -and $who -eq 'rust') {
-            [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 700; Save-Picture "gauge-clip-menu-$tone" 720; Send-Keys '{ESC}'
+            Send-Keys '{DOWN}'; [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 700; Save-Picture "gauge-clip-menu-$tone" 720; Send-Keys '{ESC}'
             Send-Keys 'example'; Start-Sleep -Milliseconds 500; Save-Picture "gauge-clip-search-$tone" 720
           }
           Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
@@ -206,7 +206,7 @@ if ($Only -eq 'panels') {
     Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 600; Save-Picture 'group-menu' 720; Send-Keys '{ESC}', '{ESC}'
     # The name of a button that is only a glyph.
-    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Move-Hand 300 394; Start-Sleep -Milliseconds 900; Save-Picture 'group-name' 720; Send-Keys '{ESC}', '{ESC}'
+    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Move-Hand 300 246; Start-Sleep -Milliseconds 900; Save-Picture 'group-name' 720; Send-Keys '{ESC}', '{ESC}'
     Move-Hand $folder $row; Push-Button 2 4; Start-Sleep -Milliseconds 1500; [System.Windows.Forms.SendKeys]::SendWait('system'); Start-Sleep -Milliseconds 900; Save-Picture 'folder-search' 720; Send-Keys '{ESC}', '{ESC}'
   }
   # The notch's card: a glance first, all of it for who stays.

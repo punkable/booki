@@ -45,15 +45,24 @@ const IN: f32 = 12.0;
 const LINE: usize = 40;
 const MOST: usize = 240;
 
-/// The words of one as they are shown: no blank lines, and not the whole book.
+/// The words of one as they are shown: one after another, whatever the lines
+/// they were in, and not the whole book.
 fn shown(text: &str) -> String {
-    let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
-    let all = lines.take(4).collect::<Vec<_>>().join("\n");
+    let mut all = String::new();
+    // A word can be endless (a picture written as text), and so can the text.
+    for word in text.split_whitespace() {
+        if !all.is_empty() {
+            all.push(' ');
+        }
+        all.extend(word.chars().take(MOST));
+        if all.chars().count() >= MOST {
+            break;
+        }
+    }
     all.chars().take(MOST).collect()
 }
 fn lines_of(text: &str) -> usize {
-    let long = |line: &str| line.chars().count().div_ceil(LINE).max(1);
-    text.lines().map(long).sum::<usize>().clamp(1, 3)
+    text.chars().count().div_ceil(LINE).clamp(1, 3)
 }
 
 impl Clips {
@@ -155,11 +164,6 @@ impl Clips {
             None => {
                 let text = shown(&one.text);
                 let lines = if compact { 1 } else { lines_of(&text) };
-                let text = if lines == 1 {
-                    text.replace('\n', " ")
-                } else {
-                    text
-                };
                 let look = Look::Words {
                     size: 12.5,
                     bold: false,
@@ -272,7 +276,7 @@ mod tests {
 
     #[test]
     fn long_texts_are_cut_short() {
-        assert_eq!(shown("a\n\n  b "), "a\nb");
+        assert_eq!(shown("a\n\n  b "), "a b");
         assert_eq!(lines_of("short"), 1);
         assert_eq!(lines_of(&"x".repeat(900)), 3);
         assert_eq!(shown(&"x".repeat(900)).len(), MOST);
