@@ -47,12 +47,6 @@ fn send(wake: Wake) {
     }
 }
 
-/// Which of them are on the screen now.
-#[tauri::command]
-pub(crate) fn follow_readings(kinds: Vec<Shown>) {
-    follow(0, kinds);
-}
-
 /// The page (0) and the bar that Rust draws (1) each show their own.
 pub(crate) fn follow(who: usize, kinds: Vec<Shown>) {
     static WANTED: Mutex<[Vec<Shown>; 2]> = Mutex::new([Vec::new(), Vec::new()]);

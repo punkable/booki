@@ -94,6 +94,9 @@ pub(crate) enum Heard {
     Updated(String, Result<(), String>),
     /// The windows of the AI tools, and the ones that call.
     Minds(Vec<(String, isize)>, Vec<isize>),
+    /// The sensors, and whether their program is here.
+    Warmth(Option<Vec<crate::sensors::Sensor>>, bool),
+    Warmed(Result<Vec<crate::sensors::Sensor>, String>),
     /// One was saved, or why not.
     Fetched(u32, Result<String, String>),
     /// The program that saves is on this PC.
@@ -328,7 +331,7 @@ impl Stage {
             panel.hide();
         }
         self.follow_readings();
-        self.see_guest();
+        self.see_busy();
     }
 
     /// What was copied, when that is what is open.
@@ -452,7 +455,8 @@ impl Stage {
         let kind = self.gauge_kind();
         let timer = (kind == "focus").then(|| self.desk.gauge_shown + Duration::from_secs(1));
         let all = listens.into_iter().chain(song).chain(clip);
-        let all = all.chain(self.desk.note_at);
+        let warmth = self.desk.warmth_at.filter(|_| kind == "system");
+        let all = all.chain(self.desk.note_at).chain(warmth);
         all.chain(timer).min()
     }
 
@@ -468,6 +472,9 @@ impl Stage {
             self.desk.listened = None;
             self.desk.clip_at = None;
             return;
+        }
+        if self.desk.warmth_at.take_if(|at| now >= *at).is_some() && self.gauge_kind() == "system" {
+            read_warmth();
         }
         if self.desk.note_at.is_some_and(|at| now >= at) {
             self.keep_note();
@@ -631,6 +638,12 @@ impl Stage {
             Act::Chore(chore) => return self.use_chore(chore),
             Act::Scribble(what) => return self.use_note(what),
             Act::Mind(what) => return self.use_mind(what),
+            Act::Warm => {
+                if let Some(gauge) = &mut self.desk.gauge {
+                    (gauge.warmth.waits, gauge.warmth.error) = (true, None);
+                }
+                spawn(async { hears(Heard::Warmed(crate::sensors::sensors_start().await)) });
+            }
             Act::Fetch(what) => return self.use_fetch(what),
             Act::Menu(menu) => return self.run(Act::Menu(menu), held),
             Act::OwnCard(beside, name, kind) => {
@@ -698,6 +711,7 @@ impl Stage {
                 });
             }
             "weather" => self.ask_forecast(),
+            "system" => read_warmth(),
             "ai" => drop(std::thread::spawn(look_at_minds)),
             "collector" => drop(std::thread::spawn(|| {
                 let there = crate::plugins::find("yt-dlp");
@@ -742,6 +756,9 @@ impl Stage {
         let Some(gauge) = &mut self.desk.gauge else {
             return;
         };
+        if matches!(what, Heard::Warmth(..) | Heard::Warmed(_)) {
+            self.desk.warmth_at = Some(Instant::now() + Duration::from_secs(4));
+        }
         match what {
             Heard::Networks(all) => gauge.links.networks = Some(all),
             Heard::Audio(all) => gauge.links.audio = Some(all),
@@ -770,6 +787,18 @@ impl Stage {
                 let same = gauge.scribbles.id == id;
                 if same && !text.is_empty() && text != gauge.written {
                     gauge.scribbles.lost = Some(text);
+                }
+            }
+            Heard::Warmth(read, there) => {
+                let waits = gauge.warmth.waits;
+                (gauge.warmth.read, gauge.warmth.there) = (Some(read), there);
+                gauge.warmth.waits = waits && gauge.warmth.read == Some(None);
+            }
+            Heard::Warmed(done) => {
+                gauge.warmth.waits = false;
+                match done {
+                    Ok(all) => gauge.warmth.read = Some(Some(all)),
+                    Err(why) => gauge.warmth.error = Some(plainly(&why)),
                 }
             }
             Heard::Saves(there) => gauge.form.lacks = !there,
@@ -1321,6 +1350,16 @@ fn update(id: String) {
     spawn(async move {
         let done = crate::plugin_tools::app_update(Some(id.clone())).await;
         hears(Heard::Updated(id, done));
+    });
+}
+
+/// Asked again every few seconds while its panel is open.
+fn read_warmth() {
+    spawn(async {
+        let read = crate::sensors::sensors().await;
+        let there = crate::plugins::find("librehardwaremonitor");
+        let there = there.is_some_and(|one| crate::plugins::status(one).installed);
+        hears(Heard::Warmth(read, there));
     });
 }
 

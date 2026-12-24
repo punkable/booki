@@ -87,24 +87,12 @@ pub(crate) fn note(
     };
     with(Some(app), |list| add(list, entry, clock::now_ms()));
 }
-
-#[tauri::command]
 pub(crate) async fn activity_list() -> Vec<Entry> {
     util::blocking(|| with(None, |list| list.clone()))
         .await
         .unwrap_or_default()
 }
-
-#[tauri::command]
-pub(crate) async fn activity_add(app: AppHandle, entry: Entry) -> Result<(), String> {
-    if entry.kind.len() > 32 || entry.names.len() > 64 || entry.pins.len() > 64 {
-        return Err("too much for one entry".into());
-    }
-    util::blocking(move || with(Some(&app), |list| add(list, entry, clock::now_ms()))).await
-}
-
 /// It was undone: it stays in the list, without the button.
-#[tauri::command]
 pub(crate) async fn activity_undone(app: AppHandle, id: i64) -> Result<(), String> {
     util::blocking(move || {
         with(Some(&app), |list| {
@@ -116,8 +104,6 @@ pub(crate) async fn activity_undone(app: AppHandle, id: i64) -> Result<(), Strin
     })
     .await
 }
-
-#[tauri::command]
 pub(crate) async fn activity_clear(app: AppHandle) -> Result<(), String> {
     util::blocking(move || with(Some(&app), Vec::clear)).await
 }

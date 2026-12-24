@@ -37,7 +37,6 @@ fn reading(recent: Duration) -> Vec<ProviderUsage> {
 }
 
 /// The plans, for a card just drawn or a panel. `fresh` reads them again.
-#[tauri::command]
 pub(crate) async fn ai_usage(fresh: Option<bool>) -> Vec<ProviderUsage> {
     let recent = if fresh.unwrap_or(false) {
         Duration::ZERO
@@ -189,9 +188,7 @@ pub(crate) fn start(app: &AppHandle) {
                         says.replace("{agent}", &name.to_string()),
                         Vec::new(),
                     );
-                    if !crate::bar::say(note.of("ai")) {
-                        crate::page::tell(&app, "dock", "booki://ai-plan-back", name.into());
-                    }
+                    crate::bar::say(note.of("ai"));
                 }
             }
             let pause = due.saturating_duration_since(Instant::now());

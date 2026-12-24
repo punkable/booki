@@ -206,34 +206,6 @@ pub(crate) fn small_windows_over(
     found
 }
 
-/// Move a window of ours a little, visibly rather than in a jump.
-pub(crate) fn slide_window(hwnd: isize, dx: i32, dy: i32) {
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-    };
-    const STEPS: i32 = 10;
-    let Some(from) = window_rect(hwnd) else {
-        return;
-    };
-    for step in 1..=STEPS {
-        // Quick to leave, soft to arrive.
-        let left = f64::from(STEPS - step) / f64::from(STEPS);
-        let done = 1.0 - left * left * left;
-        unsafe {
-            let _ = SetWindowPos(
-                HWND(hwnd as *mut _),
-                None,
-                from.0 + (f64::from(dx) * done).round() as i32,
-                from.1 + (f64::from(dy) * done).round() as i32,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-            );
-        }
-        std::thread::sleep(std::time::Duration::from_millis(14));
-    }
-}
-
 /// Only identify the foreground capture UI; never read captured content.
 pub(crate) fn foreground_is_capture() -> bool {
     let hwnd = unsafe { GetForegroundWindow() };

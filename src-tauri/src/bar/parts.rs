@@ -6,6 +6,7 @@ use super::prefs::look::Sample;
 use super::sheet::{Box4, Cell, Kind, Look, Scene};
 use super::skin::{Skin, Tint};
 use super::tiles::{Picture, Stand};
+use std::cell::RefCell;
 use windows::core::Result;
 
 const DANGER: [u8; 3] = [0xe5, 0x48, 0x4d];
@@ -51,6 +52,10 @@ impl Mood<'_> {
 
 /// The type of a field, for who has to know where its letters are.
 pub(super) const WRITTEN: Type = Type::new(13.0, 400);
+thread_local! {
+    /// The picture of the desktop, while Settings show it.
+    pub(super) static DESK: RefCell<Option<Picture>> = const { RefCell::new(None) };
+}
 /// The type of a note, and the air around it.
 pub(super) const NOTED: Type = Type::new(14.0, 400);
 pub(super) const PAPER: f32 = 12.0;
@@ -248,16 +253,28 @@ fn little_dock(pen: &Pen, at: Box4, part: f32, mood: &Mood) -> Result<()> {
 fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()> {
     let [x, y, w, h] = at;
     let round = Corner::Round(6.0);
+    let own = DESK.with_borrow(Clone::clone);
+    let own = own.and_then(|picture| (mood.find)(&picture));
     pen.clipped(at, |pen| {
         let deep = crate::colour::mix(mood.skin.accent, [29, 35, 48], 0.62);
         pen.plate(at, round, (deep, 1.0))?;
-        // The light of a wallpaper: two soft hills.
+        if let Some(picture) = &own {
+            // As it is on the screen: it fills it, and what is over is cut.
+            let [pw, ph] = [picture.width.max(1) as f32, picture.height.max(1) as f32];
+            let part = (w / pw).max(h / ph);
+            let [wide, tall] = [pw * part, ph * part];
+            let place = [x + (w - wide) / 2.0, y + (h - tall) / 2.0, wide, tall];
+            pen.icon(picture, place, false)?;
+        }
+        // Or the light of one: two soft hills.
         let hill = |x: f32, y: f32, side: f32, part: f32| {
             let place = [x - side / 2.0, y - side / 2.0, side, side];
             pen.plate(place, Corner::Round(side / 2.0), (mood.skin.accent, part))
         };
-        hill(x + w * 0.24, y + h * 1.25, w * 0.75, 0.32)?;
-        hill(x + w * 0.82, y + h * 1.35, w * 0.8, 0.22)?;
+        if own.is_none() {
+            hill(x + w * 0.24, y + h * 1.25, w * 0.75, 0.32)?;
+            hill(x + w * 0.82, y + h * 1.35, w * 0.8, 0.22)?;
+        }
         let Some(scene) = scene else { return Ok(()) };
         let window = match scene {
             Scene::Dock => Some(h * 0.62),

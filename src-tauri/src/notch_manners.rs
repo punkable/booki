@@ -124,7 +124,6 @@ pub(crate) fn learnt(place: &str, screen: crate::watch::screen::Screen, welcome:
 
 /// How to behave in this situation. With `wanted`, after noting how the last
 /// time went.
-#[tauri::command]
 pub(crate) fn notch_manner(situation_name: String, wanted: Option<bool>) -> Manner {
     let day = crate::habits::today();
     if !learns() {
@@ -142,8 +141,6 @@ pub(crate) fn notch_manner(situation_name: String, wanted: Option<bool>) -> Mann
         habits.get(&name).cloned().unwrap_or_default().manner(day)
     })
 }
-
-#[tauri::command]
 pub(crate) fn notch_forget() {
     with(|habits| habits.clear());
     let _ = std::fs::remove_file(file());

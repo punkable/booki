@@ -350,19 +350,11 @@ pub(crate) fn start(app: &AppHandle) {
     });
 }
 
-pub(crate) fn forget() {
-    memory(|memory| *memory = Memory::default());
-    let _ = std::fs::remove_file(file());
-    front(None);
-}
-
-#[tauri::command]
 pub(crate) fn suggestion() -> Option<Suggestion> {
     NOW.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Sent away: it is not offered again.
-#[tauri::command]
 pub(crate) async fn suggestion_dismiss(program: String) -> Result<(), String> {
     util::blocking(move || {
         memory(|memory| memory.never.insert(program));
@@ -373,7 +365,6 @@ pub(crate) async fn suggestion_dismiss(program: String) -> Result<(), String> {
 }
 
 /// Offer again what was sent away.
-#[tauri::command]
 pub(crate) async fn suggestions_restore() -> Result<(), String> {
     util::blocking(|| {
         memory(|memory| memory.never.clear());
@@ -396,7 +387,6 @@ pub(crate) struct Learned {
 }
 
 /// What it knows, told plainly, for Settings.
-#[tauri::command]
 pub(crate) async fn learned() -> Learned {
     util::blocking(|| {
         let apps = catalog();
@@ -435,6 +425,12 @@ pub(crate) async fn learned() -> Learned {
     })
     .await
     .unwrap_or_default()
+}
+
+pub(crate) fn forget() {
+    memory(|memory| *memory = Memory::default());
+    let _ = std::fs::remove_file(file());
+    front(None);
 }
 
 #[cfg(test)]

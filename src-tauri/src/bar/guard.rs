@@ -1,7 +1,7 @@
 //! What if drawing the bar brings Booki down (a broken graphics driver)? It
 //! would come down again each time it is opened. So every start is written
-//! down until the bar has lasted a while, and after a few that did not last
-//! the page draws the dock, as if the person had chosen it in Settings.
+//! down until the bar has lasted a while, and after a few that did not last it
+//! is drawn with the processor, which no driver can break.
 use crate::config;
 use std::path::PathBuf;
 
@@ -20,25 +20,23 @@ fn next(kept: Option<&str>) -> Option<u32> {
     (before < TRIES).then_some(before + 1)
 }
 
-/// Whether to try it once more.
+/// Write this start down. True when the last ones did not last.
 #[cfg(windows)]
-pub(super) fn tries() -> bool {
+pub(super) fn fragile() -> bool {
     let kept = std::fs::read_to_string(file()).ok();
-    let Some(now) = next(kept.as_deref()) else {
-        log::error!("The bar did not last {TRIES} times in a row: the page draws it from now on");
-        let _ = config::update(|cfg| {
-            cfg.dock_engine = "page".into();
-            Ok(())
+    let now = next(kept.as_deref());
+    if now.is_none() {
+        log::error!("The bar did not last {TRIES} times in a row: it is drawn without the card");
+    }
+    let count = now.unwrap_or(TRIES);
+    let _ = crate::snapshot::write_bytes(&file(), count.to_string().as_bytes());
+    if now.is_some() {
+        std::thread::spawn(|| {
+            std::thread::sleep(LASTS);
+            lasted();
         });
-        lasted();
-        return false;
-    };
-    let _ = crate::snapshot::write_bytes(&file(), now.to_string().as_bytes());
-    std::thread::spawn(|| {
-        std::thread::sleep(LASTS);
-        lasted();
-    });
-    true
+    }
+    now.is_none()
 }
 
 /// It is well, or Booki was closed on purpose.

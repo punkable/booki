@@ -98,7 +98,6 @@ fn art_id(data: &str) -> String {
 }
 
 /// The cover named in a change event, if it is still the current one.
-#[tauri::command]
 pub(crate) fn media_art(id: String) -> Option<String> {
     last_media()
         .flatten()
@@ -128,7 +127,6 @@ fn bounded<T: Send + Default + 'static>(
 }
 
 /// What the system media session is playing.
-#[tauri::command]
 pub(crate) async fn media_info() -> Option<MediaInfo> {
     if let Some(known) = last_media() {
         return known;
@@ -148,30 +146,22 @@ async fn control(action: impl FnOnce() -> bool + Send + 'static) -> bool {
     crate::readings::refresh(crate::readings::Reading::Media);
     done
 }
-
-#[tauri::command]
 pub(crate) async fn media_toggle() -> bool {
     control(win::media_toggle).await
 }
-
-#[tauri::command]
 pub(crate) async fn media_next() -> bool {
     control(win::media_next).await
 }
-
-#[tauri::command]
 pub(crate) async fn media_prev() -> bool {
     control(win::media_prev).await
 }
 
 /// Move the song to `position_ms`, when its player allows it.
-#[tauri::command]
 pub(crate) async fn media_seek(position_ms: u64) -> bool {
     control(move || win::media_seek(position_ms)).await
 }
 
 /// Master volume as (percent, muted); None when unavailable.
-#[tauri::command]
 pub(crate) async fn volume_info() -> Option<(u32, bool)> {
     tauri::async_runtime::spawn_blocking(|| win::volume_get().ok())
         .await
@@ -195,8 +185,6 @@ fn apply_volume_request() -> Result<(), String> {
     let _ = muted;
     win::volume_set(percent)
 }
-
-#[tauri::command]
 pub(crate) async fn volume_set(pct: u32) -> Result<(), String> {
     *VOLUME_WANTED.lock().unwrap_or_else(|e| e.into_inner()) = (pct, None);
     util::blocking(|| {
@@ -207,8 +195,6 @@ pub(crate) async fn volume_set(pct: u32) -> Result<(), String> {
     })
     .await?
 }
-
-#[tauri::command]
 pub(crate) async fn app_volumes() -> Result<Vec<win::AppVolume>, String> {
     #[cfg(windows)]
     {
@@ -219,8 +205,6 @@ pub(crate) async fn app_volumes() -> Result<Vec<win::AppVolume>, String> {
         Err("Core Audio requires Windows".into())
     }
 }
-
-#[tauri::command]
 pub(crate) async fn app_volume_set(id: String, percent: u32, muted: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -232,8 +216,6 @@ pub(crate) async fn app_volume_set(id: String, percent: u32, muted: bool) -> Res
         Err("Core Audio requires Windows".into())
     }
 }
-
-#[tauri::command]
 pub(crate) async fn volume_set_state(percent: u32, muted: bool) -> Result<(), String> {
     #[cfg(windows)]
     {

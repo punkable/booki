@@ -115,8 +115,6 @@ fn look() -> Open {
     let pins = owners(&app_pins(&config::snapshot().pinned), &windows);
     Open { windows, pins }
 }
-
-#[tauri::command]
 pub(crate) async fn open_apps() -> Open {
     crate::util::blocking(look).await.unwrap_or_default()
 }
@@ -128,8 +126,8 @@ pub(crate) fn refresh() {
 }
 
 /// Whether the dock is out, asked straight to Windows.
-pub(crate) fn dock_shown(app: &AppHandle) -> bool {
-    crate::dock_window::is_out(app)
+pub(crate) fn dock_shown() -> bool {
+    crate::dock_window::is_out()
 }
 
 pub(crate) fn start(app: &AppHandle) {
@@ -157,7 +155,7 @@ pub(crate) fn start(app: &AppHandle) {
                 return;
             }
             // A tucked dock shows no dots; it asks for the list as it comes out.
-            if dock_shown(&app) {
+            if dock_shown() {
                 let open = look();
                 if last.as_ref() != Some(&open) {
                     let _ = app.emit("booki://windows-changed", open.clone());

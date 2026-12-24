@@ -220,8 +220,6 @@ fn updates(recent: Duration) -> Found {
     *last = Some((Instant::now(), found.clone()));
     found
 }
-
-#[tauri::command]
 pub async fn app_updates(fresh: Option<bool>) -> Result<Vec<AppUpdate>, String> {
     let recent = if fresh.unwrap_or(false) {
         Duration::ZERO
@@ -279,9 +277,7 @@ pub(crate) fn watch_updates(app: &tauri::AppHandle) {
                             says.replace("{n}", &count.to_string()),
                             Vec::new(),
                         );
-                        if !crate::bar::say(note.of("updates")) {
-                            crate::page::tell(&app, "dock", "booki://updates-found", count.into());
-                        }
+                        crate::bar::say(note.of("updates"));
                     }
                     before = Some(count);
                 }
@@ -307,7 +303,6 @@ pub(crate) fn watch_updates(app: &tauri::AppHandle) {
 }
 
 /// Update one app by its winget id, or every app when `id` is None.
-#[tauri::command]
 pub async fn app_update(id: Option<String>) -> Result<(), String> {
     if let Some(id) = &id {
         if id.is_empty()

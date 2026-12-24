@@ -75,8 +75,6 @@ pub(crate) fn found(url: &str, kind: &str) -> Option<FoundFile> {
 /// One search at a time; a newer one makes the waiting ones pointless.
 static NEWEST: AtomicU64 = AtomicU64::new(0);
 static TURN: Mutex<()> = Mutex::new(());
-
-#[tauri::command]
 pub(crate) async fn search_files(query: String) -> Vec<FoundFile> {
     let mine = NEWEST.fetch_add(1, Ordering::SeqCst) + 1;
     util::blocking(move || {

@@ -15,8 +15,6 @@ impl Drop for DownloadGuard {
         }
     }
 }
-
-#[tauri::command]
 pub fn plugin_cancel_download(id: String) -> bool {
     let active = ACTIVE_DOWNLOAD.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, flag)) = active.as_ref().filter(|(job, _)| job == &id) {
@@ -53,7 +51,6 @@ pub(super) fn progress_line(line: &str) -> Option<(f64, String)> {
 /// Download a page's video (or only its audio) with yt-dlp into the chosen
 /// folder, or Downloads. Progress arrives as `plugin-download` events; the
 /// result is the saved file's path.
-#[tauri::command]
 pub async fn plugin_download(
     app: tauri::AppHandle,
     url: String,

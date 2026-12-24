@@ -37,11 +37,13 @@ pub(super) struct Paint {
     pub compositor: Compositor,
     graphics: CompositionGraphicsDevice,
     text: IDWriteFactory,
+    soft: bool,
     /// The graphics card it draws with.
     card: RefCell<ID3D11Device>,
 }
 
-fn device() -> Result<ID3D11Device> {
+/// `soft`: with the processor, for a card that brought Booki down.
+fn device(soft: bool) -> Result<ID3D11Device> {
     let make = |kind| {
         let mut device = None;
         unsafe {
@@ -59,6 +61,9 @@ fn device() -> Result<ID3D11Device> {
         }
         device.ok_or_else(windows::core::Error::empty)
     };
+    if soft {
+        return make(D3D_DRIVER_TYPE_WARP);
+    }
     // Without a graphics card Windows draws with the processor.
     make(D3D_DRIVER_TYPE_HARDWARE).or_else(|_| make(D3D_DRIVER_TYPE_WARP))
 }
@@ -72,16 +77,17 @@ fn drawing_device(card: &ID3D11Device) -> Result<ID2D1Device> {
 }
 
 impl Paint {
-    pub(super) fn new() -> Result<Self> {
+    pub(super) fn new(soft: bool) -> Result<Self> {
         let compositor = Compositor::new()?;
         let interop: ICompositorInterop = compositor.cast()?;
-        let card = device()?;
+        let card = device(soft)?;
         // Windows 10 does not know of Mica.
         let mica = compositor.TryCreateBlurredWallpaperBackdropBrush().is_ok();
         MICA.store(mica, std::sync::atomic::Ordering::Relaxed);
         unsafe {
             Ok(Self {
                 graphics: interop.CreateGraphicsDevice(&drawing_device(&card)?)?,
+                soft,
                 card: RefCell::new(card),
                 text: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?,
                 compositor,
@@ -94,7 +100,7 @@ impl Paint {
     pub(super) fn renew(&self) -> Result<()> {
         let graphics: windows::Win32::System::WinRT::Composition::ICompositionGraphicsDeviceInterop =
             self.graphics.cast()?;
-        let card = device()?;
+        let card = device(self.soft)?;
         unsafe { graphics.SetRenderingDevice(&drawing_device(&card)?)? };
         self.card.replace(card);
         Ok(())

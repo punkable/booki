@@ -58,7 +58,6 @@ fn read_recent(cap: usize) -> Vec<RecentFile> {
 /// the REAL file paths (Recent .lnk targets), newest first. Resolving shortcuts
 /// and associations does COM and disk work, so it runs on the blocking pool;
 /// shortcut_target initializes COM on that thread itself.
-#[tauri::command]
 pub(crate) async fn recent_files_for(app_path: String, limit: Option<usize>) -> Vec<RecentFile> {
     util::blocking(move || recent_for_app(&app_path, limit.unwrap_or(6).min(20)))
         .await
@@ -123,7 +122,6 @@ fn recent_for_app(app_path: &str, cap: usize) -> Vec<RecentFile> {
 /// `shell:AppsFolder\…` entry): up to 10 documents the app or the shell
 /// recorded for it, newest first. Empty off-Windows or on any failure. COM
 /// work runs on the blocking pool; each helper initialises COM itself.
-#[tauri::command]
 pub(crate) async fn app_recent_items(path: String) -> Vec<RecentFile> {
     util::blocking(move || jump_list_items(&path, 10))
         .await

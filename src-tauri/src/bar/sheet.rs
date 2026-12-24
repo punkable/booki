@@ -76,7 +76,6 @@ pub(crate) enum Act {
     Finish(&'static str),
     Undo,
     /// An action of a notice that a page gave, by its place.
-    Told(String, usize),
     /// Of the folder and the group that is open.
     View(&'static str),
     Order(&'static str),
@@ -111,6 +110,8 @@ pub(crate) enum Act {
     Chore(Chore),
     Scribble(Scribble),
     Mind(Mind),
+    /// Turn the sensors on.
+    Warm,
     Fetch(Fetch),
     /// Of Settings.
     Pref(Pref),

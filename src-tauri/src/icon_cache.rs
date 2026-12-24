@@ -2,7 +2,7 @@
 //! file and draws it, for every app on the bar, in the busiest moment there is:
 //! sign-in. A kept icon is there at once, and is drawn again behind the scenes
 //! now and then in case the app changed it.
-use crate::{snapshot, util, win};
+use crate::{snapshot, win};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -81,15 +81,6 @@ pub(crate) fn tidy() {
             let _ = std::fs::remove_file(entry.path());
         }
     }
-}
-
-/// The app's icon as a data URI (Windows only).
-#[tauri::command]
-pub(crate) async fn app_icon(path: String) -> Option<String> {
-    util::blocking(move || Some(util::png_data_uri(&icon(&path)?)))
-        .await
-        .ok()
-        .flatten()
 }
 
 #[cfg(test)]

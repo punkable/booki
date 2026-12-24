@@ -13,14 +13,6 @@ pub(crate) const APP_USER_MODEL_ID: &str = env!("BOOKI_ID");
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_BODY_CHARS: usize = 1000;
 
-/// Show a Windows toast with a title and an optional body. Do not disturb and
-/// the per-app notification switch are applied by Windows. Errors when toasts
-/// are unavailable (turned off, not registered, or not on Windows).
-#[tauri::command]
-pub(crate) async fn notify(title: String, body: Option<String>) -> Result<(), String> {
-    util::blocking(move || show(&title, body.as_deref().unwrap_or(""))).await?
-}
-
 /// Blocks while Windows takes the toast; not for the UI thread.
 pub(crate) fn show(title: &str, body: &str) -> Result<(), String> {
     win::show_toast(APP_USER_MODEL_ID, &toast_xml(title, body)?, true)

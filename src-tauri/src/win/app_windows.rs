@@ -257,17 +257,6 @@ pub(crate) fn toggle_window(hwnd: isize) -> bool {
     false
 }
 
-/// Atomically resize + move a window in one SetWindowPos call (no intermediate
-/// resized-but-not-yet-moved frame — that intermediate paint was the dock's
-/// "blink" whenever a flyout or menu grew/shrank the window).
-pub(crate) fn move_window(hwnd: isize, x: i32, y: i32, w: i32, h: i32) {
-    use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
-    let handle = HWND(hwnd as *mut c_void);
-    unsafe {
-        let _ = SetWindowPos(handle, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-}
-
 /// Put a topmost window back on top of the topmost band without ever leaving
 /// it. Toggling always-on-top off and on (the only way to make the window
 /// layer re-apply it) dropped the window into the normal band for a moment,

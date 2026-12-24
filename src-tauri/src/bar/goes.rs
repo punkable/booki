@@ -1,15 +1,14 @@
 //! The bar and the notch come out and go, and what is due at each moment.
-use super::acts::{ANSWERS, UPDATES};
 use super::comings::{Habit, Move};
 use super::notes::Note;
 use super::screen::Stage;
 use super::words::words;
 use crate::config::PinnedApp;
-use crate::{dock_window, native_text, FULLSCREEN_BLACKOUT};
-use serde_json::{json, Value};
+use crate::{native_text, FULLSCREEN_BLACKOUT};
+use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 /// Going into the edge takes this long.
 const LEAVES: Duration = Duration::from_millis(183);
@@ -49,10 +48,6 @@ impl Stage {
     pub(super) fn hide_notch(&mut self) {
         self.close_card();
         self.notch.stand(&self.app, false, &self.cfg.edge);
-        if let Some(page) = self.app.get_webview_window("notch") {
-            let _ = page.hide();
-        }
-        crate::resting::changed();
     }
 
     pub(super) fn show_notch(&mut self) {
@@ -85,7 +80,9 @@ impl Stage {
                 }
                 Wish::Card => self.open_card(true),
                 Wish::Files(over) => self.files_on_notch(over),
-                Wish::Edge(edge) => dock_window::set_dock_edge(self.app.clone(), edge.into()),
+                Wish::Edge(edge) => {
+                    self.set_edge(edge, None);
+                }
             }
         }
         if self.notch.waits_to_be_painted() {
@@ -127,7 +124,6 @@ impl Stage {
         self.leaves_at = Some(Instant::now() + LEAVES);
         self.over = None;
         self.near = false;
-        self.guest_until = None;
         self.say_out();
     }
 
@@ -139,7 +135,7 @@ impl Stage {
         self.near = false;
         self.hint.hide();
         self.settle_window();
-        self.see_guest();
+        self.see_busy();
     }
 
     /// What was due by now. False when nothing was.
@@ -149,22 +145,6 @@ impl Stage {
             self.leave_now();
             self.show_notch();
             self.move_note();
-        }
-        if self.guest_until.is_some_and(|until| now >= until) {
-            // One that is still being made has its time counted from then.
-            self.guest_until = (!crate::page::ready("dock") && self.guest).then(|| now + ANSWERS);
-            self.see_guest();
-        }
-        if crate::page::next_tidy().is_some_and(|at| now >= at) {
-            crate::page::tidy(&self.app);
-        }
-        if now >= self.updates_at {
-            self.updates_at = now + UPDATES;
-            let look = json!({ "do": "updates" });
-            crate::page::tell(&self.app, "dock", "booki://bar-act", look);
-        }
-        if self.prepare_at.take_if(|at| now >= *at).is_some() {
-            crate::page::prepare(&self.app, "dock");
         }
         if let Some((id, _)) = self.starting.take_if(|(_, at)| now >= *at) {
             self.repaint(&id);
@@ -180,12 +160,8 @@ impl Stage {
     pub(super) fn next_due(&self) -> Option<Instant> {
         [
             self.leaves_at,
-            self.guest_until,
             self.starting.as_ref().map(|(_, at)| *at),
             self.hint_at,
-            self.prepare_at,
-            Some(self.updates_at),
-            crate::page::next_tidy(),
             self.notch.next(),
             self.desk.next(),
             self.gauge_due(),

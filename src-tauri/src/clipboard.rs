@@ -424,8 +424,6 @@ pub(crate) fn clip_sample() -> bool {
 pub(crate) fn clipboard_feature_active(cfg: &config::Config) -> bool {
     cfg.clipboard_persist || config::has_widget(&cfg.pinned, "clipboard", &|_| true)
 }
-
-#[tauri::command]
 pub(crate) fn clipboard_storage_failed() -> bool {
     CLIP_STORAGE_FAILED.load(Ordering::Relaxed)
 }
@@ -435,7 +433,6 @@ pub(crate) fn clipboard_storage_failed() -> bool {
 // pool instead of the UI thread.
 
 /// Clipboard history for the widget flyout (newest first).
-#[tauri::command]
 pub(crate) async fn clipboard_history(limit: Option<usize>) -> Vec<ClipEntry> {
     util::blocking(move || {
         clip_enforce_current_policy();
@@ -458,7 +455,6 @@ pub(crate) struct ClipSummary {
 
 /// Count + the newest entry's text in ONE round trip — the bar widget shows a
 /// live preview of what you last copied, not just a bare number.
-#[tauri::command]
 pub(crate) async fn clipboard_summary() -> ClipSummary {
     util::blocking(|| {
         clip_enforce_current_policy();
@@ -471,7 +467,6 @@ pub(crate) async fn clipboard_summary() -> ClipSummary {
 /// Put a history entry (or freshly-edited text) back on the OS clipboard, and
 /// record/bump it in history immediately — instant UI feedback instead of
 /// waiting for the background watcher's next tick.
-#[tauri::command]
 pub(crate) async fn clipboard_copy(text: String) -> bool {
     util::blocking(move || {
         let ok = win::set_clipboard_text(&text);
@@ -484,17 +479,7 @@ pub(crate) async fn clipboard_copy(text: String) -> bool {
     .unwrap_or(false)
 }
 
-/// A picture of the history, small enough for the list.
-#[tauri::command]
-pub(crate) async fn clipboard_image(id: String) -> Option<String> {
-    util::blocking(move || clipboard_images::thumbnail(&id))
-        .await
-        .ok()
-        .flatten()
-}
-
 /// Put a picture of the history back on the clipboard.
-#[tauri::command]
 pub(crate) async fn clipboard_copy_image(id: String) -> bool {
     util::blocking(move || {
         let Some(png) = clipboard_images::bytes(&id) else {
@@ -519,13 +504,9 @@ async fn clip_edit(edit: impl FnOnce(&mut Vec<ClipEntry>, &Config) + Send + 'sta
     })
     .await;
 }
-
-#[tauri::command]
 pub(crate) async fn clipboard_delete(id: u64) {
     clip_edit(move |hist, _| hist.retain(|e| e.id != id)).await;
 }
-
-#[tauri::command]
 pub(crate) async fn clipboard_favorite(id: u64, favorite: bool) {
     clip_edit(move |hist, cfg| {
         if let Some(entry) = hist.iter_mut().find(|entry| entry.id == id) {
@@ -535,8 +516,6 @@ pub(crate) async fn clipboard_favorite(id: u64, favorite: bool) {
     })
     .await;
 }
-
-#[tauri::command]
 pub(crate) async fn clipboard_private(id: u64, private: bool) {
     clip_edit(move |hist, _| {
         if let Some(entry) = hist.iter_mut().find(|entry| entry.id == id) {
@@ -545,8 +524,6 @@ pub(crate) async fn clipboard_private(id: u64, private: bool) {
     })
     .await;
 }
-
-#[tauri::command]
 pub(crate) async fn clipboard_clear() {
     clip_edit(|hist, _| hist.clear()).await;
 }

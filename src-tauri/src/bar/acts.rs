@@ -13,12 +13,10 @@ use super::tiles::{Face, Window};
 use super::words::words;
 use super::{tell, Tell};
 use crate::config::PinnedApp;
-use crate::{dock_window, native_text, win};
-use serde_json::{json, Value};
-use std::sync::atomic::Ordering;
+use crate::{native_text, win};
+use serde_json::json;
 use std::time::{Duration, Instant};
 use tauri::async_runtime::{block_on, spawn};
-use tauri::{Emitter, Manager};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_APPS, VK_DOWN, VK_END, VK_ESCAPE, VK_F10, VK_HOME, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SPACE,
@@ -26,10 +24,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
-/// The page has this long to open what it was asked for.
-pub(super) const ANSWERS: Duration = Duration::from_millis(1800);
-/// A newer Booki is looked for this often; the first page does it at once.
-pub(super) const UPDATES: Duration = Duration::from_secs(4 * 3600);
 const STARTS: Duration = Duration::from_secs(4);
 
 /// The main button went down on something.
@@ -76,80 +70,10 @@ impl Stage {
         }
     }
 
-    // ───────────────────────────── The page ─────────────────────────────
-
-    /// Have the page open something beside the bar.
-    pub(super) fn ask(&mut self, what: &str, mut more: Value) {
-        if what == "add" {
-            return self.open_prefs(Some("apps:add"));
-        }
-        self.hint.hide();
-        self.guest_until = Some(Instant::now() + ANSWERS);
-        self.comings.busy(true, Instant::now());
-        self.see_guest();
-        if let Some(page) = self.app.get_webview_window("dock") {
-            if let Some([x, y]) = self.on_page() {
-                more["x"] = json!(x);
-                more["y"] = json!(y);
-            }
-            if what != "failed" && what != "drag" {
-                let _ = page.set_focus();
-            }
-        }
-        more["do"] = json!(what);
-        more["scroll"] = json!(self.scroll);
-        crate::page::tell(&self.app, "dock", "booki://bar-act", more);
-    }
-
-    pub(super) fn tell_edge(&self, what: &str, cancel: bool) {
-        // Where the hand is now is all that counts: nothing waits for a page
-        // that is still coming, but the end does.
-        if what == "edgeAt" && !crate::page::ready("dock") {
-            return;
-        }
-        let [x, y] = self.on_page().unwrap_or_default();
-        let told = json!({ "do": what, "x": x, "y": y, "cancel": cancel, "scroll": self.scroll });
-        crate::page::tell(&self.app, "dock", "booki://bar-act", told);
-    }
-
-    /// The pointer as the page counts.
-    fn on_page(&self) -> Option<[f32; 2]> {
-        let page = crate::page::window("dock");
-        if page == 0 {
-            return None;
-        }
-        let window = windows::Win32::Foundation::HWND(page as *mut _);
-        Some(hands::from(window, pointer_at()?).map(|side| side as f32 / self.scale))
-    }
-
-    /// The page is on the screen only while it has something to show.
-    pub(super) fn see_guest(&mut self) {
-        let busy = self.page.open || self.page.yields;
-        let here = busy || self.guest_until.is_some();
-        let busy = here || self.press.is_some() || self.dropping || self.desk.open();
+    /// While something of it is used it does not go away.
+    pub(super) fn see_busy(&mut self) {
+        let busy = self.press.is_some() || self.dropping || self.desk.open();
         self.comings.busy(busy, Instant::now());
-        let shown = (here || self.page.notice) && self.out;
-        if std::mem::replace(&mut self.guest, shown) == shown {
-            return;
-        }
-        crate::page::used("dock", shown || self.page.works);
-        let Some(page) = self.app.get_webview_window("dock") else {
-            return;
-        };
-        if shown {
-            let _ = dock_window::position_dock(&page, &self.cfg.edge);
-            let _ = page.set_always_on_top(self.cfg.always_on_top);
-            crate::CURSOR_RESYNC.store(true, Ordering::Release);
-            let _ = page.show();
-            // Its handle is known: asking the page for it would be to wait.
-            match crate::page::window("dock") {
-                0 => {}
-                window => win::raise_topmost(window),
-            }
-        } else {
-            let _ = page.hide();
-        }
-        crate::resting::changed();
     }
 
     // ───────────────────────────── The hand ─────────────────────────────
@@ -196,12 +120,12 @@ impl Stage {
                 Hand::Lost => {
                     if self.press.as_ref().is_some_and(|press| press.edge) {
                         self.press = None;
-                        self.tell_edge("edgeEnd", true);
+                        self.put_bar(true);
                     }
                     if self.press.take().is_some_and(|press| press.drag.is_some()) {
                         self.put_back();
                     }
-                    self.see_guest();
+                    self.see_busy();
                 }
                 Hand::Key(key, held) => self.key(key, held),
                 Hand::Keys(true) => {
@@ -266,12 +190,6 @@ impl Stage {
             .over
             .and_then(|at| self.shown.get(at))
             .map(|shown| shown.tile.id.clone());
-        if self.page.open {
-            // Pressing outside a panel closes it.
-            let _ = self
-                .app
-                .emit("booki://bar-act", json!({ "do": "close", "id": id }));
-        }
         self.press = Some(Press {
             id,
             from,
@@ -280,7 +198,7 @@ impl Stage {
             edge: false,
             beside: self.touched().is_none(),
         });
-        self.see_guest();
+        self.see_busy();
         self.wake();
         if let Some(at) = self.over {
             self.paint_tile(at);
@@ -316,7 +234,7 @@ impl Stage {
                 }
             }
         }
-        self.see_guest();
+        self.see_busy();
         if let Some(at) = self.over {
             self.paint_tile(at);
         }
@@ -358,7 +276,7 @@ impl Stage {
         };
         self.hint.hide();
         if let Face::Welcome = tile.face {
-            return self.ask("add", json!({}));
+            return self.open_prefs(Some("apps:add"));
         }
         if let Face::Guess(..) = tile.face {
             if let Some(guess) = self.around.guess.clone() {
@@ -378,7 +296,6 @@ impl Stage {
         let Some(pin) = self.pin(&tile.id) else {
             return;
         };
-        let keys = json!({ "id": pin.id, "shift": held.shift, "ctrl": held.ctrl });
         match pin.kind.as_str() {
             "separator" => {}
             "trash" => {
@@ -409,9 +326,7 @@ impl Stage {
                 }
                 let anchor = self.beside_tile(Some(at));
                 let keyboard = self.focus.is_some();
-                if !self.open_gauge(&pin.id, anchor, keyboard) {
-                    self.ask("open", keys);
-                }
+                self.open_gauge(&pin.id, anchor, keyboard);
             }
             _ => self.open_app(pin, held),
         }
@@ -756,12 +671,9 @@ impl Stage {
             return;
         }
         let now = Instant::now();
-        let speaks = self.over.filter(|&at| {
-            !matches!(self.shown[at].tile.face, Face::Line)
-                && !self.page.open
-                && !self.guest
-                && !self.desk.busy()
-        });
+        let speaks = self
+            .over
+            .filter(|&at| !matches!(self.shown[at].tile.face, Face::Line) && !self.desk.busy());
         // The first waits for a hand that rests; after it, the next one comes
         // at once.
         if self.hint.shows() {
@@ -769,14 +681,6 @@ impl Stage {
         }
         self.hint_at =
             speaks.map(|_| now + Duration::from_millis(if now < self.warm { 40 } else { 400 }));
-        // What opens a panel has its page ready by the time it is pressed.
-        let opens = speaks.is_some_and(|at| {
-            let pin = self.pin(&self.shown[at].tile.id);
-            pin.is_some_and(|pin| {
-                pin.kind == "widget" && !super::gauge::has(cards::widget_of(&pin))
-            })
-        });
-        self.prepare_at = opens.then(|| now + Duration::from_millis(140));
         if speaks.is_none() || now >= self.warm {
             self.hint.hide();
         }
@@ -789,7 +693,7 @@ impl Stage {
         self.hint_at = None;
         if let Some(at) = self
             .over
-            .filter(|_| self.press.is_none() && !self.guest && !self.desk.busy())
+            .filter(|_| self.press.is_none() && !self.desk.busy())
         {
             let (name, detail) = self.hint_of(at);
             self.show_hint(at, &name, &detail);
@@ -826,23 +730,11 @@ impl Stage {
                     self.hands.listen();
                 }
             }
-            Call::Tuck => {
-                if self.comings.out() {
-                    let next = self.comings.toggle(now);
-                    self.follow(next);
-                }
-            }
-            Call::Done => {
-                self.comings.done(now);
-            }
-            Call::Open(what, more) => {
+            Call::Launcher => {
                 let next = self.comings.summon(now);
                 self.follow(next);
                 if self.comings.out() {
-                    match what {
-                        "launcher" => self.open_hunt(),
-                        _ => self.ask(what, more),
-                    }
+                    self.open_hunt();
                 }
             }
             Call::NotchPreview => {
@@ -868,7 +760,6 @@ impl Stage {
     /// Opened by its shortcut, wherever it is.
     pub(super) fn open_pin(&mut self, id: &str) {
         let held = Held::default();
-        let keys = json!({ "id": id });
         let whole = self.cfg.pinned.iter().find_map(|pin| {
             if pin.id == id {
                 return Some((pin.clone(), true));
@@ -886,16 +777,15 @@ impl Stage {
             let at = self.shown.iter().position(|shown| shown.tile.id == on);
             let anchor = self.beside_tile(at);
             if pin.kind == "widget" {
-                if !self.open_gauge(id, anchor, false) {
-                    self.ask("open", keys);
-                }
+                self.open_gauge(id, anchor, false);
                 return;
             }
             return self.open_flyout(id, anchor, false);
         }
         match self.shown.iter().position(|shown| shown.tile.id == id) {
             Some(at) if on_bar => self.act(at, held),
-            _ if pin.kind == "action" => self.ask("open", keys),
+            _ if pin.action.as_deref() == Some("dictate") => self.dictate(),
+            _ if pin.kind == "action" => self.open_prefs(None),
             _ => self.open_app(pin, held),
         }
     }

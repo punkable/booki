@@ -57,8 +57,6 @@ pub mod link_drop;
 #[cfg(windows)]
 mod logitech;
 #[cfg(windows)]
-pub mod material;
-#[cfg(windows)]
 pub mod platform;
 #[cfg(windows)]
 mod shell_notify;
@@ -97,14 +95,11 @@ pub mod system_events;
 #[cfg(windows)]
 mod taskbar;
 #[cfg(windows)]
-mod webview;
-#[cfg(windows)]
 mod wifi;
 #[cfg(windows)]
 pub(crate) use {
     app_windows::*, apps::*, audio::*, bt_audio::*, clipboard::*, foreground::*, icons::*,
-    index::*, media::*, notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, webview::*,
-    wifi::*,
+    index::*, media::*, notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, wifi::*,
 };
 
 #[cfg(not(windows))]

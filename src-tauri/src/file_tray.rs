@@ -79,13 +79,9 @@ fn change(app: Option<&AppHandle>, edit: impl FnOnce(Vec<String>) -> Vec<String>
     }
     files
 }
-
-#[tauri::command]
 pub(crate) async fn tray_files() -> Result<Vec<TrayFile>, String> {
     util::blocking(|| change(None, |files| files)).await
 }
-
-#[tauri::command]
 pub(crate) async fn tray_add(app: AppHandle, paths: Vec<String>) -> Result<Vec<TrayFile>, String> {
     util::blocking(move || {
         let absolute = paths
@@ -98,7 +94,6 @@ pub(crate) async fn tray_add(app: AppHandle, paths: Vec<String>) -> Result<Vec<T
 }
 
 /// Take these out; the files themselves are not touched.
-#[tauri::command]
 pub(crate) async fn tray_remove(
     app: AppHandle,
     paths: Vec<String>,

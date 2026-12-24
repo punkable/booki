@@ -17,8 +17,6 @@ pub(crate) use go::windows;
 pub(crate) struct Status {
     pub(crate) has_key: bool,
 }
-
-#[tauri::command]
 pub(crate) async fn assistant_status() -> Status {
     util::blocking(|| Status {
         has_key: go::key().is_some(),
@@ -33,7 +31,6 @@ pub(crate) fn forget() {
 }
 
 /// Keep the key once OpenCode has recognised it. An empty one is forgotten.
-#[tauri::command]
 pub(crate) async fn assistant_key(key: String) -> Result<Vec<UsageWindow>, String> {
     util::blocking(move || {
         let key = key.trim();
@@ -52,13 +49,9 @@ pub(crate) async fn assistant_key(key: String) -> Result<Vec<UsageWindow>, Strin
     })
     .await?
 }
-
-#[tauri::command]
 pub(crate) async fn assistant_quota() -> Result<Vec<UsageWindow>, String> {
     util::blocking(|| go::quota(&go::key().ok_or("key")?)).await?
 }
-
-#[tauri::command]
 pub(crate) async fn assistant_models() -> Result<Vec<go::Model>, String> {
     util::blocking(go::models).await?
 }
@@ -120,7 +113,6 @@ fn about(board: &plan::Board, settings: &Value) -> Value {
 }
 
 /// The same, to be read by the person before asking anything.
-#[tauri::command]
 pub(crate) async fn assistant_sends() -> Result<Value, String> {
     let shelf = app_shelf::app_shelf(None).await?;
     let unused = habits::dock_ideas().await.unused;
@@ -145,8 +137,6 @@ pub(crate) struct Answer {
     #[serde(rename = "needApps")]
     pub(crate) need_apps: Option<usize>,
 }
-
-#[tauri::command]
 pub(crate) async fn assistant_ask(question: Question) -> Result<Answer, String> {
     if question.text.trim().is_empty() || question.text.chars().count() > 2_000 {
         return Err("text".into());

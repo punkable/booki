@@ -4,7 +4,6 @@
 /// real icon. Uses Google's favicon service (one well-known host) and caches the
 /// bytes into the pin's icon, so it only hits the network when you add the site.
 /// The request blocks for up to 6 s, so it runs on the blocking pool.
-#[tauri::command]
 pub(crate) async fn fetch_favicon(url: String) -> Option<String> {
     let host = favicon_host(&url)?;
     crate::util::blocking(move || download(&host))

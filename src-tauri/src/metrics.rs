@@ -29,8 +29,6 @@ pub(crate) struct AppUsage {
     pub(crate) cpu: f32,
     processes: usize,
 }
-
-#[tauri::command]
 pub(crate) async fn app_usage() -> Result<AppUsage, String> {
     tauri::async_runtime::spawn_blocking(collect_app_usage)
         .await
@@ -110,15 +108,6 @@ static LAST: Mutex<Option<(SystemStats, std::time::Instant)>> = Mutex::new(None)
 /// CPU and network are measured between two samples; two in the same instant
 /// would show a load that never was.
 const APART: std::time::Duration = std::time::Duration::from_secs(1);
-
-/// The load now, for a card or panel that just opened. While one is on the
-/// screen, `on_screen` keeps sending it.
-#[tauri::command]
-pub(crate) async fn system_stats() -> Result<SystemStats, String> {
-    tauri::async_runtime::spawn_blocking(system_stats_now)
-        .await
-        .map_err(|error| error.to_string())
-}
 
 /// A new sample, or the last one if it was taken just now.
 pub(crate) fn system_stats_now() -> SystemStats {
@@ -204,7 +193,6 @@ fn collect_system_stats() -> SystemStats {
 }
 
 /// Fullscreen alerts should not wake CPU, network and disk collectors.
-#[tauri::command]
 pub(crate) fn battery_status() -> (i32, bool) {
     // Battery (Windows only). -1 = no battery (e.g. a desktop).
     #[cfg(windows)]

@@ -6,7 +6,7 @@ use crate::config::{self, Config, PinnedApp};
 use crate::util;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -154,23 +154,18 @@ pub(crate) fn start(app: &AppHandle) {
 }
 
 /// One of the registered combinations was pressed.
-pub(crate) fn pressed(app: &AppHandle, shortcut: &Shortcut) {
+pub(crate) fn pressed(shortcut: &Shortcut) {
     match bound(|b| b.actions.get(&shortcut.id()).cloned()) {
-        Some(Action::Toggle) => crate::toggle_dock(app),
-        Some(Action::Launcher) => crate::show_launcher(app),
-        Some(Action::Position(n)) => {
-            if !crate::bar::call(crate::bar::Call::Nth(n)) {
-                let _ = app.emit("booki://launch-index", n);
-            }
-        }
-        Some(Action::Pin(id)) => crate::activate_pin(app, &id),
+        Some(Action::Toggle) => crate::toggle_dock(),
+        Some(Action::Launcher) => crate::show_launcher(),
+        Some(Action::Position(n)) => crate::bar::call(crate::bar::Call::Nth(n)),
+        Some(Action::Pin(id)) => crate::activate_pin(&id),
         None => {}
     }
 }
 
 /// Try the shortcuts being chosen in Settings; the error names those another
 /// program already uses.
-#[tauri::command]
 pub(crate) async fn apply_hotkeys(
     app: AppHandle,
     toggle: String,
@@ -191,14 +186,12 @@ pub(crate) async fn apply_hotkeys(
 }
 
 /// The shortcuts that were asked for and do nothing.
-#[tauri::command]
 pub(crate) fn hotkeys_refused() -> Vec<String> {
     bound(|b| b.refused.clone())
 }
 
 /// Whether `accelerator` can be given to `pin`: "ok", "invalid", "booki" (one
 /// of Booki's own shortcuts) or "taken" (another program's).
-#[tauri::command]
 pub(crate) async fn hotkey_check(
     app: AppHandle,
     accelerator: String,

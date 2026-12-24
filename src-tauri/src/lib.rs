@@ -3,6 +3,9 @@
 //! Owns the frameless always-on-top dock window, the system-tray icon, config
 //! persistence, app launching and (on Windows) native window management.
 
+// What Booki is made of is Windows'; elsewhere it is only built to be tested.
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
+
 mod activity;
 mod agent_activity;
 mod agent_bridge;
@@ -58,7 +61,6 @@ mod note_journal;
 mod notifications;
 mod on_screen;
 mod opencode;
-mod page;
 mod partners;
 mod pin_care;
 mod pins_merge;
@@ -73,7 +75,6 @@ mod readings;
 mod recent_files;
 mod recovery;
 mod reminders;
-mod resting;
 mod running;
 mod sensors;
 mod settings_file;
@@ -83,7 +84,6 @@ mod shortcuts;
 mod signals;
 mod snapshot;
 mod startup;
-mod surface_geometry;
 mod tray;
 mod update_backup;
 mod updates;
@@ -98,109 +98,39 @@ mod zst;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Emitter, PhysicalPosition, PhysicalSize};
 
 use app_catalog::*;
 use clipboard::*;
 use config::Config;
 use directory::DirItem;
 use dock_window::*;
-use favicon::*;
-use files::*;
 use launch::*;
-use look::*;
-use media::*;
-use metrics::*;
-use notch_window::*;
-use note_commands::*;
-use notifications::notify;
-use profiles::*;
-use recent_files::*;
 use settings_file::*;
 use settings_window::*;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tray::*;
-use updates::*;
-use windows_commands::*;
 
 /// True while hide_all has blacked out dock + notch for a fullscreen app.
 /// Reveal / tray / save_config must not resurface Booki until the frontend
 /// clears this after fullscreen ends.
 static FULLSCREEN_BLACKOUT: AtomicBool = AtomicBool::new(false);
 
-/// Interactive regions of the dock "stage" window, reported by the frontend
-/// (window-relative CSS px). The stage is a fixed-size transparent window that
-/// never resizes for flyouts/menus; a cursor watcher flips it click-through
-/// whenever the cursor isn't over one of these rects. `bool` = the whole
-/// window is interactive (edge-move overlay, internal drags).
-#[allow(clippy::type_complexity)]
-/// Clickable regions a window reported, plus whether the whole window is live.
-type HitRegions = Mutex<(Vec<(f64, f64, f64, f64)>, bool)>;
-static HIT_RECTS: HitRegions = Mutex::new((Vec::new(), true));
-
-/// Same contract as HIT_RECTS, but for the notch window. The notch OS window is
-/// intentionally larger than the painted pill (hover/glow room); without this,
-/// transparent padding would block clicks on apps behind it.
-#[allow(clippy::type_complexity)]
-static NOTCH_HIT_RECTS: HitRegions = Mutex::new((Vec::new(), false));
-/// Set when something made a window interactive behind the cursor watcher's
-/// back (a reveal). The watcher caches what it last applied, so without this
-/// it never made the window click-through again: the dock's tall transparent
-/// window then swallowed clicks over half the screen until the pointer
-/// crossed the bar.
-pub(crate) static CURSOR_RESYNC: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
 /// Grows whenever the displays, or the one the dock is on, may have changed.
 pub(crate) static DISPLAYS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 static DOCK_HOME_RECT: Mutex<(i32, i32, i32, i32)> = Mutex::new((0, 0, 0, 0));
 
-fn apply_capture_policy(app: &AppHandle, visible: bool) {
+fn apply_capture_policy(visible: bool) {
     #[cfg(windows)]
-    {
-        for label in ["dock", "notch"] {
-            if let Some(window) = app.get_webview_window(label) {
-                if let Ok(hwnd) = window.hwnd() {
-                    win::set_capture_visible(hwnd.0 as isize, visible);
-                }
-            }
-        }
-        win::material::follow_capture();
-        bar::set_capture(visible);
-    }
+    bar::set_capture(visible);
     #[cfg(not(windows))]
-    {
-        let _ = (app, visible);
-    }
+    let _ = visible;
 }
 
 // ─────────────────────────────── Commands ───────────────────────────────
-
-/// Copy plain text to the clipboard (e.g. a file's path from the flyout).
-#[tauri::command]
-async fn copy_text(text: String) -> bool {
-    util::blocking(move || win::set_clipboard_text(&text))
-        .await
-        .unwrap_or(false)
-}
-
-fn apply_always_on_top(app: &AppHandle) {
-    let cfg = config::load();
-    if let Some(dock) = app.get_webview_window("dock") {
-        let _ = dock.set_always_on_top(cfg.always_on_top);
-    }
-    // The notch remains reachable while the dock is hidden. This does not
-    // raise or focus the larger dock window.
-    if let Some(notch) = app.get_webview_window("notch") {
-        let _ = notch.set_always_on_top(true);
-    }
-}
 
 /// Set when Windows started Booki at sign-in (the Run entry passes
 /// `--autostart`), so the first minute can stay out of the way of
@@ -209,27 +139,17 @@ static LAUNCHED_AT_LOGIN: AtomicBool = AtomicBool::new(false);
 
 /// Did Windows start this Booki at sign-in? The dock defers its own
 /// non-urgent work (update check, catalog scans) when it did.
-#[tauri::command]
 fn launched_at_login() -> bool {
     LAUNCHED_AT_LOGIN.load(Ordering::Relaxed)
 }
 
 /// Claude Code / Codex sessions that are working, waiting or just done,
 /// for a notch window that just loaded (changes arrive as events).
-#[tauri::command]
 fn agent_activity() -> Vec<agent_activity::Activity> {
     agent_activity::current()
 }
 
-/// Installed state of an optional plugin (Settings > Plugins).
-#[tauri::command]
-async fn plugin_status(id: String) -> Result<plugins::Status, String> {
-    let plugin = plugins::find(&id).ok_or("unknown plugin")?;
-    util::blocking(move || plugins::status(plugin)).await
-}
-
 /// Download, verify and install a plugin the person chose in Settings.
-#[tauri::command]
 async fn plugin_install(id: String) -> Result<String, String> {
     let plugin = plugins::find(&id).ok_or("unknown plugin")?;
     // Nothing third-party is fetched before the person accepts the terms.
@@ -240,40 +160,11 @@ async fn plugin_install(id: String) -> Result<String, String> {
         .await
         .map_err(|e| e.to_string())?
 }
-
-#[tauri::command]
 async fn plugin_uninstall(id: String) -> Result<(), String> {
     let plugin = plugins::find(&id).ok_or("unknown plugin")?;
     util::blocking(move || plugins::uninstall(plugin)).await?
 }
-
-#[tauri::command]
-fn app_version(app: AppHandle) -> String {
-    app.package_info().version.to_string()
-}
-
-/// Hide both windows (full blackout, e.g. while a fullscreen app is running).
-#[tauri::command]
-fn hide_all(app: AppHandle) {
-    FULLSCREEN_BLACKOUT.store(true, Ordering::Relaxed);
-    if let Some(notch) = app.get_webview_window("notch") {
-        let _ = notch.hide();
-    }
-    if let Some(dock) = app.get_webview_window("dock") {
-        let _ = dock.hide();
-    }
-    resting::changed();
-}
-
-/// Clear the fullscreen blackout latch so reveal/hide can run again. The
-/// frontend decides whether to call reveal_dock or hide_dock afterwards.
-#[tauri::command]
-fn clear_fullscreen_blackout() {
-    FULLSCREEN_BLACKOUT.store(false, Ordering::Relaxed);
-}
-
 /// Windows "Do not disturb": `None` when it cannot be read.
-#[tauri::command]
 async fn dnd_state() -> Option<bool> {
     let on = tauri::async_runtime::spawn_blocking(dnd::state)
         .await
@@ -285,65 +176,13 @@ async fn dnd_state() -> Option<bool> {
     }
     on
 }
-
-#[tauri::command]
-async fn weather_search(city: String) -> Result<Vec<serde_json::Value>, String> {
-    tauri::async_runtime::spawn_blocking(move || weather::search(&city))
-        .await
-        .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn weather_current(latitude: f64, longitude: f64) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || weather::current(latitude, longitude))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn weather_forecast(latitude: f64, longitude: f64) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || weather::forecast(latitude, longitude))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-/// Lets the frontend write to the app log file (for diagnosing issues).
-#[tauri::command]
-fn frontend_log(level: String, message: String) {
-    match level.as_str() {
-        "error" => log::error!(target: "frontend", "{message}"),
-        "warn" => log::warn!(target: "frontend", "{message}"),
-        _ => log::info!(target: "frontend", "{message}"),
-    }
-}
-
 // ─────────────────────────────── Helpers ────────────────────────────────
 
-static REPOSITION_QUEUED: AtomicBool = AtomicBool::new(false);
-
-/// Re-place the dock and notch for the current displays, on the main thread.
-/// Requests that arrive while one is queued fold into it (a scale change
-/// reaches both windows, and moving them can report another one).
-fn reposition_surfaces(app: &AppHandle) {
+/// The displays, or their scale, may be others now.
+#[cfg(windows)]
+fn reposition_surfaces() {
     DISPLAYS.fetch_add(1, Ordering::Relaxed);
-    if REPOSITION_QUEUED.swap(true, Ordering::AcqRel) {
-        return;
-    }
-    let handle = app.clone();
-    let queued = app.run_on_main_thread(move || {
-        REPOSITION_QUEUED.store(false, Ordering::Release);
-        let cfg = config::load();
-        if let Some(dock) = handle.get_webview_window("dock") {
-            let _ = position_dock(&dock, &cfg.edge);
-        }
-        if let Some(notch) = handle.get_webview_window("notch") {
-            let _ = position_notch(&notch, &cfg.edge);
-        }
-        #[cfg(windows)]
-        bar::place_again();
-    });
-    if queued.is_err() {
-        REPOSITION_QUEUED.store(false, Ordering::Release);
-    }
+    bar::place_again();
 }
 
 // ──────────────────────────────── Entry ─────────────────────────────────
@@ -354,19 +193,14 @@ pub fn agent_cli() -> bool {
 }
 
 /// Booki's Claude Code status line and each agent's hooks (opt-in).
-#[tauri::command]
 async fn agent_bridge_status() -> Result<agent_bridge::BridgeStatus, String> {
     util::blocking(agent_bridge::status).await
 }
-
-#[tauri::command]
 async fn agent_statusline_set(on: bool) -> Result<agent_bridge::BridgeStatus, String> {
     tauri::async_runtime::spawn_blocking(move || agent_bridge::set_statusline(on))
         .await
         .map_err(|e| e.to_string())?
 }
-
-#[tauri::command]
 async fn agent_hooks_set(agent: String, on: bool) -> Result<agent_bridge::BridgeStatus, String> {
     tauri::async_runtime::spawn_blocking(move || agent_bridge::set_hooks(&agent, on))
         .await
@@ -396,7 +230,7 @@ pub fn run() {
             // with --pin args: apply them here, then surface the dock so the
             // user SEES the item land on the bar.
             let _ = handle_pin_argv(app, &argv);
-            reveal_running_dock(app);
+            reveal_running_dock();
         }))
         .plugin(tauri_plugin_drag::init())
         .plugin(
@@ -410,9 +244,9 @@ pub fn run() {
         )
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, shortcut, event| {
+                .with_handler(|_, shortcut, event| {
                     if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        hotkeys::pressed(app, shortcut);
+                        hotkeys::pressed(shortcut);
                     }
                 })
                 .build(),
@@ -436,219 +270,6 @@ pub fn run() {
             updater.build()
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![
-            capture_session_active,
-            launched_at_login,
-            device_battery::device_batteries,
-            ai_watch::ai_usage,
-            agent_activity,
-            foreground_place,
-            connectivity::wifi_status,
-            connectivity::wifi_networks,
-            connectivity::bluetooth_state,
-            connectivity::bluetooth_set,
-            plugin_tools::plugin_open,
-            plugin_tools::plugin_download,
-            plugin_tools::plugin_cancel_download,
-            plugin_tools::app_updates,
-            plugin_tools::app_update,
-            plugin_tools::rgb_profiles,
-            plugin_tools::rgb_apply,
-            app_shelf::app_shelf,
-            activity::activity_list,
-            activity::activity_add,
-            activity::activity_undone,
-            activity::activity_clear,
-            foresight::suggestion,
-            foresight::suggestion_dismiss,
-            foresight::suggestions_restore,
-            foresight::learned,
-            assistant::assistant_status,
-            assistant::assistant_key,
-            assistant::assistant_quota,
-            assistant::assistant_models,
-            assistant::assistant_sends,
-            assistant::assistant_ask,
-            connectivity::audio_devices,
-            connectivity::audio_connect,
-            partners::partner_status,
-            partners::blip_send,
-            partners::dictate,
-            sensors::sensors,
-            sensors::sensors_start,
-            plugin_status,
-            plugin_install,
-            plugin_uninstall,
-            quiet_update_supported,
-            acquire_update_lock,
-            release_update_lock,
-            prepare_update,
-            read_note_draft,
-            write_note_draft,
-            clear_note_draft,
-            get_config,
-            save_config,
-            launch_app,
-            relocate_shortcut,
-            icon_cache::app_icon,
-            app_identities,
-            plugins::plugins_outdated,
-            list_windows,
-            running::open_apps,
-            agent_windows,
-            focus_window,
-            toggle_window,
-            set_dock_frame,
-            set_hit_rects,
-            set_notch_hit_rects,
-            file_thumbnail,
-            copy_text,
-            open_with,
-            dock_cover_workarea,
-            sync_context_menu,
-            known_folders,
-            hide_dock,
-            reveal_dock,
-            agent_bridge_status,
-            agent_statusline_set,
-            agent_hooks_set,
-            dock_window::notch_handoff,
-            bar::bar_engine,
-            bar::bar_notice,
-            bar::bar_page,
-            bar::bar_ask,
-            page::page_ready,
-            notch_reveal,
-            notch_reveal_for_menu,
-            notch_screen,
-            watch::screen::scene_snapshot,
-            notch_toast,
-            notch_toast_dismiss,
-            notch_notice,
-            notch_preview,
-            hide_all,
-            clear_fullscreen_blackout,
-            profile_list,
-            profile_save,
-            profile_apply,
-            profile_delete,
-            profile_preview,
-            profile_duplicate,
-            profile_rename,
-            profile_deleted,
-            profile_restore,
-            volume_info,
-            app_volumes,
-            app_volume_set,
-            volume_set,
-            volume_set_state,
-            set_dock_edge,
-            open_changelog,
-            take_pending_changelog,
-            open_settings_tab,
-            take_pending_tab,
-            export_config,
-            keeper::backup_file,
-            export_diagnostics,
-            dnd_state,
-            weather_search,
-            weather_current,
-            weather_forecast,
-            import_config,
-            preview_config_import,
-            paths_exist,
-            image_data_uri,
-            app_version,
-            reset_config,
-            open_settings,
-            open_location,
-            close_window,
-            frequent_apps,
-            clear_app_usage,
-            habits::dock_ideas,
-            notch_manners::notch_manner,
-            notch_manners::notch_forget,
-            hotkeys::apply_hotkeys,
-            hotkeys::hotkeys_refused,
-            hotkeys::hotkey_check,
-            move_paths,
-            list_monitors,
-            dock_monitor_at_cursor,
-            set_material,
-            config_recovery_status,
-            platform_capabilities,
-            desktop_picture,
-            settings_backdrop,
-            acknowledge_config_recovery,
-            start_fresh_config,
-            system_stats,
-            battery_status,
-            app_usage,
-            fetch_favicon,
-            set_autostart,
-            get_autostart,
-            trash_paths,
-            trash_count,
-            empty_trash,
-            recent_files_for,
-            app_recent_items,
-            notify,
-            clipboard_history,
-            clipboard_storage_failed,
-            clipboard_summary,
-            clipboard_copy,
-            clipboard_copy_image,
-            clipboard_image,
-            clipboard_delete,
-            clipboard_favorite,
-            clipboard_private,
-            clipboard_clear,
-            open_data_dir,
-            media_info,
-            capture_use::capture_use,
-            file_search::search_files,
-            quick_actions::quick_action,
-            on_screen::follow_readings,
-            reminders::reminders_ready,
-            file_tray::tray_files,
-            file_tray::tray_add,
-            file_tray::tray_remove,
-            notch_room,
-            app_notices::app_notices_access,
-            app_notices::app_notice_sources,
-            app_notices::app_notice_done,
-            app_notices::app_unread,
-            media_art,
-            media_seek,
-            media_toggle,
-            media_next,
-            media_prev,
-            list_dir,
-            folder_summary,
-            is_dir,
-            list_installed_apps,
-            sync_native_language,
-            display_on,
-            attention_windows,
-            dismiss_attention,
-            quit,
-            frontend_log,
-        ])
-        .on_window_event(|window, event| {
-            // An update started from Settings must not stay locked after the
-            // Settings window that held the lock is gone.
-            if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "settings" {
-                UPDATE_LOCK.store(false, Ordering::SeqCst);
-            }
-            // A monitor's scale can change (Settings > Display > Scale) with
-            // no display change, so the "display" signal never fires; the
-            // dock and notch would keep their old physical size and position.
-            if let tauri::WindowEvent::ScaleFactorChanged { .. } = event {
-                if matches!(window.label(), "dock" | "notch") {
-                    reposition_surfaces(window.app_handle());
-                }
-            }
-        })
         .setup(|app| {
             log::info!("Booki backend started");
             dock_window::start_monitor_follow(app.handle().clone());
@@ -674,8 +295,7 @@ pub fn run() {
                 icon_cache::tidy();
                 leftovers::tidy(&name);
             });
-            // System tray, in the configured language. The dock corrects it
-            // through sync_native_language once it has resolved "system".
+            // System tray, in the configured language.
             native_text::set_current(native_text::resolve(&config::load().language));
             build_tray(app.handle());
             keeper::start();
@@ -684,7 +304,6 @@ pub fn run() {
             focus::start();
             reminders::start(app.handle());
             app_notices::start(app.handle());
-            resting::start(app.handle());
             foresight::start(app.handle());
             pin_care::start(app.handle());
             ai_watch::start(app.handle());
@@ -693,11 +312,21 @@ pub fn run() {
             capture_use::start(app.handle());
             auto_profile::start(app.handle());
             running::start(app.handle());
-            bar::follow_settings(app.handle());
+            bar::begin(app.handle());
+            // The program busy for a while: what is drawn goes on all the same
+            // (scripts/prefs-windows.ps1).
+            #[cfg(debug_assertions)]
+            if let Some(time) = std::env::var("BOOKI_SLOW")
+                .ok()
+                .and_then(|one| one.parse().ok())
+            {
+                std::thread::sleep(std::time::Duration::from_secs(time));
+            }
             habits::start();
             on_screen::start(app.handle());
 
-            startup::place_windows(app.handle());
+            #[cfg(windows)]
+            watch::start(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

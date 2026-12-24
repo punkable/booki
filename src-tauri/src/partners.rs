@@ -110,8 +110,6 @@ fn find_hex() -> Partner {
         path: Some(app.unwrap_or(cli).to_string_lossy().into_owned()),
     }
 }
-
-#[tauri::command]
 pub(crate) async fn partner_status(id: String) -> Partner {
     util::blocking(move || match id.as_str() {
         "blip" => find_blip(),
@@ -182,7 +180,6 @@ fn run(
 
 /// Hand files to Blip, as its right-click entry does. `choice` answers a
 /// previous `Choose`.
-#[tauri::command]
 pub(crate) async fn blip_send(paths: Vec<String>, choice: Option<String>) -> Result<Sent, String> {
     util::blocking(move || {
         if paths.is_empty() || paths.len() > 200 {
@@ -259,7 +256,6 @@ fn heard(code: i32, text: &str) -> Heard {
 }
 
 /// Start dictating with Hex, or finish and let it write the text down.
-#[tauri::command]
 pub(crate) async fn dictate() -> Result<(), String> {
     util::blocking(|| {
         let cli = hex_cli().ok_or("Hex is not installed")?;

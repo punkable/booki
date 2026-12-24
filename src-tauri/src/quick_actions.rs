@@ -1,8 +1,6 @@
 //! What the launcher can do to the PC itself.
 use crate::readings::{refresh, Reading};
 use crate::{dnd, util, win};
-
-#[tauri::command]
 pub(crate) async fn quick_action(action: String) -> Result<(), String> {
     util::blocking(move || match action.as_str() {
         "lock" => win::lock_screen(),

@@ -2,19 +2,10 @@
 //! putting them into effect.
 use super::*;
 
-// Async: answered from a worker, so Settings still opens while the UI
-// thread is busy with something else.
-#[tauri::command]
-pub(crate) async fn get_config() -> Result<Config, String> {
-    // Never a default stand-in: Settings would save it over the real file.
-    util::blocking(config::load).await
-}
-
 // Async so the fsync'd write never stalls the dock's UI thread (Settings
 // saves on every slider step).
-#[tauri::command]
 pub(crate) async fn save_config(
-    app: AppHandle,
+    _app: AppHandle,
     config: Option<Config>,
     patch: Option<serde_json::Value>,
     base: Option<serde_json::Value>,
@@ -47,45 +38,11 @@ pub(crate) async fn save_config(
     if clip(&before) != clip(&config) {
         clip_apply_config(&config);
     }
-    if before.always_on_top != config.always_on_top {
-        apply_always_on_top(&app);
-    }
     if before.capture_visible != config.capture_visible {
-        apply_capture_policy(&app, config.capture_visible);
-    }
-    let place = |c: &Config| {
-        (
-            c.edge.clone(),
-            c.monitor,
-            c.monitor_name.clone(),
-            c.edge_gap,
-            c.taskbar_follow,
-            c.notch_position.clone(),
-            c.notch_mode.clone(),
-            c.legacy.notch_edge.clone(),
-            c.legacy.notch_style.clone(),
-        )
-    };
-    if place(&before) != place(&config) {
-        // Keep notch window geometry + visibility in sync with settings.
-        if let Some(notch) = app.get_webview_window("notch") {
-            let _ = position_notch(&notch, &config.edge);
-            let dock_visible = crate::dock_window::is_out(&app);
-            if dock_visible {
-                // Dock is out → the notch is off duty.
-                let _ = notch.hide();
-            }
-        }
+        apply_capture_policy(config.capture_visible);
     }
     Ok(config)
 }
-
-#[tauri::command]
-pub(crate) fn config_recovery_status() -> recovery::RecoveryReport {
-    config::recovery_status()
-}
-
-#[tauri::command]
 pub(crate) fn acknowledge_config_recovery() -> Result<(), String> {
     if config::recovery_status().blocked {
         return Err("BOOKI_RECOVERY_REQUIRED".into());
@@ -93,8 +50,6 @@ pub(crate) fn acknowledge_config_recovery() -> Result<(), String> {
     config::acknowledge_recovery();
     Ok(())
 }
-
-#[tauri::command]
 pub(crate) fn start_fresh_config(app: AppHandle) -> Result<Config, String> {
     if !config::recovery_status().blocked {
         return Err("BOOKI_RECOVERY_NOT_REQUIRED".into());
@@ -103,8 +58,7 @@ pub(crate) fn start_fresh_config(app: AppHandle) -> Result<Config, String> {
 }
 
 /// Reset appearance/behavior to defaults, keeping the user's pinned items.
-#[tauri::command]
-pub(crate) fn reset_config(app: AppHandle) -> Result<Config, String> {
+pub(crate) fn reset_config(_app: AppHandle) -> Result<Config, String> {
     let c = config::update(|current| {
         *current = Config {
             pinned: std::mem::take(&mut current.pinned),
@@ -120,13 +74,11 @@ pub(crate) fn reset_config(app: AppHandle) -> Result<Config, String> {
     })?;
     // The assistant's key is not in the settings, and goes with them.
     assistant::forget();
-    apply_always_on_top(&app);
-    apply_capture_policy(&app, c.capture_visible);
+    apply_capture_policy(c.capture_visible);
     Ok(c)
 }
 
 /// Export the current config to a JSON file the user picked.
-#[tauri::command]
 pub(crate) async fn export_config(path: String) -> Result<(), String> {
     util::blocking(move || {
         let cfg = config::load();
@@ -139,14 +91,11 @@ pub(crate) async fn export_config(path: String) -> Result<(), String> {
 pub(crate) fn read_import(path: &str) -> Result<Config, String> {
     config_document::read(std::path::Path::new(path))
 }
-
-#[tauri::command]
 pub(crate) async fn preview_config_import(path: String) -> Result<Config, String> {
     util::blocking(move || read_import(&path)).await?
 }
 
 /// Apply only the snapshot the user reviewed; files may change while a dialog is open.
-#[tauri::command]
 pub(crate) async fn import_config(
     app: AppHandle,
     path: String,
@@ -218,26 +167,13 @@ pub(crate) fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Conf
         return Err(error);
     }
     clip_apply_config(&cfg);
-    apply_always_on_top(app);
-    apply_capture_policy(app, cfg.capture_visible);
-    if let Some(dock) = app.get_webview_window("dock") {
-        let _ = position_dock(&dock, &cfg.edge);
-    }
-    if let Some(notch) = app.get_webview_window("notch") {
-        let _ = position_notch(&notch, &cfg.edge);
-    }
+    apply_capture_policy(cfg.capture_visible);
     let _ = app.emit("booki://config-changed", ());
     // Same as import: always hand Settings a load()-migrated snapshot, so the
     // cache save() just populated has to be dropped first (see import_config).
     config::invalidate_cache();
     Ok(config::load())
 }
-
-#[tauri::command]
-pub(crate) async fn set_autostart(enabled: bool) -> Result<(), String> {
-    util::blocking(move || apply_autostart(enabled)).await?
-}
-
 pub(crate) fn apply_autostart(enabled: bool) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let result = win::set_autostart(enabled, &exe.to_string_lossy());
@@ -246,15 +182,12 @@ pub(crate) fn apply_autostart(enabled: bool) -> Result<(), String> {
     }
     result
 }
-
-#[tauri::command]
 pub(crate) fn get_autostart() -> bool {
     win::get_autostart()
 }
 
 /// Open Booki's data folder (config, backups, logs, crash.log) in the file
 /// manager — a one-click way to grab diagnostics when something goes wrong.
-#[tauri::command]
 pub(crate) async fn open_data_dir() -> Result<(), String> {
     util::blocking(|| {
         let dir = config::config_dir();
@@ -265,7 +198,6 @@ pub(crate) async fn open_data_dir() -> Result<(), String> {
 }
 
 /// Export an allowlist, never the user's config, paths, logs or widget contents.
-#[tauri::command]
 pub(crate) async fn export_diagnostics(app: AppHandle, path: String) -> Result<(), String> {
     let cfg = config::load();
     let displays: Vec<_> = app

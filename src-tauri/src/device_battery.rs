@@ -252,7 +252,6 @@ pub(crate) fn look_soon(app: &AppHandle) {
 
 /// Battery of the connected devices, lowest first. What is known comes back at
 /// once; `fresh` (the refresh button) asks the devices again.
-#[tauri::command]
 pub(crate) async fn device_batteries(app: AppHandle, fresh: Option<bool>) -> Vec<DeviceBattery> {
     let known = with_book(|book| book.read.then(|| book.list()));
     if let (Some(known), false) = (&known, fresh.unwrap_or(false)) {

@@ -93,12 +93,6 @@ pub(crate) static SCENE: Mutex<Scene> = Mutex::new(Scene {
     fullscreen: false,
     away: false,
 });
-
-#[tauri::command]
-pub(crate) fn scene_snapshot() -> Scene {
-    *SCENE.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

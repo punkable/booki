@@ -36,6 +36,9 @@ pub(crate) struct World {
     pub high_contrast: bool,
     pub text_scale: f32,
     pub wallpaper: Option<Picture>,
+    /// The picture of the desktop, for the previews of Settings: its file and
+    /// when it was written.
+    pub desktop: Option<String>,
 }
 impl Default for World {
     fn default() -> Self {
@@ -47,6 +50,7 @@ impl Default for World {
             high_contrast: false,
             text_scale: 100.0,
             wallpaper: None,
+            desktop: None,
         }
     }
 }

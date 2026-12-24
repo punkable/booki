@@ -6,8 +6,6 @@ pub(crate) mod screen;
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
-mod cursor;
-#[cfg(windows)]
 mod foreground;
 #[cfg(windows)]
 mod taskbar;
@@ -26,7 +24,6 @@ pub(crate) fn start(app: &tauri::AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || foreground::run(handle));
     std::thread::spawn(clipboard::run);
-    cursor::start(app);
     let handle = app.clone();
     std::thread::spawn(move || taskbar::run(handle));
 }

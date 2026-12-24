@@ -10,6 +10,7 @@ use super::prefs_tools::{ask_profiles, ask_tools};
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Look};
 use super::skin::{skin, Skin};
+use super::tiles::Picture;
 use super::words::words;
 use crate::config::PinnedApp;
 use crate::{native_text, win};
@@ -104,6 +105,8 @@ pub(crate) enum Fact {
     /// One of them ended what it was doing, well or not.
     ToolDone(String, Option<String>),
     Recovery(Option<(String, bool)>),
+    /// A page, its icon and the group it goes to.
+    Site(String, Option<String>, Option<String>),
     Review(profiles::Review),
     Talk(Said),
     Missing(Vec<String>),
@@ -161,7 +164,6 @@ impl Stage {
     }
 
     fn show_prefs_at(&mut self, page: Option<&str>) {
-        let tab = page.map(str::to_string);
         let page = page.and_then(prefs::page_of);
         if let Some(open) = &mut self.desk.prefs {
             open.panel.bring();
@@ -177,8 +179,7 @@ impl Stage {
             Ok(panel) => panel,
             Err(error) => {
                 log::warn!("Settings could not be drawn: {error}");
-                // Then the page shows them.
-                return crate::settings_window::open_page(self.app.clone(), tab);
+                return super::desk::fail("overhaul.failed");
             }
         };
         win::set_capture_visible(panel.window().0 as isize, self.cfg.capture_visible);
@@ -229,6 +230,10 @@ impl Stage {
             open.panel.listen(false);
             open.panel.hide();
             open.panel.destroy();
+        }
+        if let Some(desk) = super::parts::DESK.take() {
+            // Three megabytes that only these previews need.
+            self.pictures.forget(&desk);
         }
         self.close_menu();
     }
@@ -317,6 +322,12 @@ impl Stage {
         };
         let (sheet, place) = open.state.sheet(size, (&now, words, eyes), &measure);
         open.panel.calm = !self.world.animations;
+        let desk = self.world.desktop.as_ref();
+        let desk = desk.map(|file| Picture::Data(format!("desk:{file}")));
+        if let Some(desk) = &desk {
+            self.pictures.want(desk);
+        }
+        super::parts::DESK.set(desk);
         // What is already seen is not painted again.
         let was = &open.panel.sheet;
         let same = reveal == Some(false)
@@ -515,6 +526,18 @@ impl Stage {
                 ask_tools();
             }
             Fact::Recovery(what) => facts.recovery = what,
+            Fact::Site(address, icon, group) => {
+                let host = address.split("://").nth(1).unwrap_or(&address);
+                let host = host.split(['/', '?', '#', ':']).next().unwrap_or(host);
+                let name = host.trim_start_matches("www.").to_string();
+                self.change(|pins| {
+                    let id = super::pins::add(pins, group.as_deref(), &name, &address, "app");
+                    if let Some(pin) = super::pins::find_mut(pins, &id) {
+                        pin.icon = icon;
+                    }
+                });
+                return;
+            }
             Fact::Review(review) => {
                 open.state.review = Some(review);
                 open.panel.scroll_to(0.0);
@@ -688,6 +711,12 @@ impl Stage {
                         "city" => self.find_city(),
                         "ask" => self.do_pref("ask", String::new()),
                         "key" => self.do_pref("key-give", String::new()),
+                        "apps" if first.is_none() => {
+                            let written = open.map(|open| open.state.written.clone());
+                            if let Some(site) = written.and_then(|text| apps::site(&text)) {
+                                self.do_pref("site-add", site);
+                            }
+                        }
                         "profile.new" => self.do_pref("profile-new", String::new()),
                         "profile.name" | "profile.copy" => self.name_profile(),
                         "pin.name" => {
@@ -1349,10 +1378,9 @@ impl Stage {
 
     /// So its new place is seen.
     fn show_notch_place(&self) {
-        let app = self.app.clone();
-        std::thread::spawn(move || {
+        std::thread::spawn(|| {
             std::thread::sleep(Duration::from_millis(250)); // once it is kept
-            crate::notch_window::notch_preview(app);
+            super::call(super::Call::NotchPreview);
         });
     }
 
@@ -1500,6 +1528,17 @@ impl Stage {
             "ask" | "ask-stop" | "ask-wide" | "ask-narrow" | "ask-yes" | "ask-no" | "ask-undo"
             | "key-give" | "key-gone" | "far" | "far-yes" | "sends-copy" => {
                 return self.do_talk(what, &about);
+            }
+            "site-add" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.written.clear();
+                }
+                let group = self.open_group();
+                spawn(async move {
+                    // Its icon is a nicety: without one it is added all the same.
+                    let icon = crate::favicon::fetch_favicon(about.clone()).await;
+                    know(Fact::Site(about, icon, group));
+                });
             }
             "app-add" | "app-gone" => {
                 let (list, id) = about.split_once(' ').unwrap_or_default();
@@ -1853,6 +1892,8 @@ impl Stage {
             "forget" => {
                 if self.arm("forget", ARMED) {
                     super::forget_picks();
+                    crate::habits::forget();
+                    crate::foresight::forget();
                     crate::notch_manners::notch_forget();
                     std::thread::spawn(|| {
                         know(match crate::usage::clear_local() {

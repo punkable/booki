@@ -179,8 +179,6 @@ fn publish_counts(app: &AppHandle, now: BTreeMap<String, usize>) {
         *last = now;
     }
 }
-
-#[tauri::command]
 pub(crate) fn app_unread() -> BTreeMap<String, usize> {
     COUNTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
@@ -203,13 +201,9 @@ pub(crate) fn start(app: &AppHandle) {
                         remember_sources(&list);
                         let news = feed.news(&list, rules);
                         for news in news.into_iter().filter(|_| rules.enabled) {
-                            if crate::bar::here() {
-                                // They never wait: Windows keeps them already.
-                                if crate::dnd::state() != Some(true) {
-                                    crate::bar::say(news.told());
-                                }
-                            } else if let Ok(news) = serde_json::to_value(news) {
-                                crate::page::tell(&app, "dock", "booki://app-notice", news);
+                            // They never wait: Windows keeps them already.
+                            if crate::dnd::state() != Some(true) {
+                                crate::bar::say(news.told());
                             }
                         }
                         let counts = if rules.badges {
@@ -243,14 +237,12 @@ pub(crate) fn start(app: &AppHandle) {
 
 /// Whether Windows lets Booki read notifications: "allowed", "denied" or
 /// "unavailable". `ask` requests it; only the switch in Settings does.
-#[tauri::command]
 pub(crate) async fn app_notices_access(ask: bool) -> Result<&'static str, String> {
     util::blocking(move || win::notice_access(ask)).await
 }
 
 /// The apps to choose from: those with notifications now or since Booki
 /// started. Empty while the feature is off.
-#[tauri::command]
 pub(crate) async fn app_notice_sources() -> Result<Vec<NoticeSource>, String> {
     util::blocking(|| {
         let rules = &config::snapshot().app_notices;
@@ -271,7 +263,6 @@ pub(crate) async fn app_notice_sources() -> Result<Vec<NoticeSource>, String> {
 }
 
 /// Opened from Booki: it leaves Windows' notification centre, as if opened there.
-#[tauri::command]
 pub(crate) async fn app_notice_done(id: u32) -> Result<(), String> {
     util::blocking(move || win::notice_remove(id)).await
 }

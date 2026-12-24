@@ -91,6 +91,10 @@ impl Pictures {
         self.known.retain(|picture, _| !thumb(picture));
     }
 
+    pub(super) fn forget(&mut self, picture: &Picture) {
+        self.known.remove(picture);
+    }
+
     /// What could not be read is worth another try.
     pub(super) fn retry(&mut self) {
         self.known.retain(|_, pixels| pixels.is_some());
@@ -118,6 +122,10 @@ fn read(picture: &Picture) -> Option<Pixels> {
             .or_else(|| icon_cache::icon(path)),
         Picture::Data(address) => match address.split_once(':') {
             Some(("art", id)) => media::media_art(id.into()).and_then(|art| decode(&art)),
+            // "file|when": another one if the same file is another picture.
+            Some(("desk", file)) => file
+                .rsplit_once('|')
+                .and_then(|(file, _)| crate::wallpaper::copy(file)),
             Some(("copied", id)) => clipboard_images::thumbnail(id).and_then(|art| decode(&art)),
             _ => decode(address),
         },

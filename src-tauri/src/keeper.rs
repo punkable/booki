@@ -45,7 +45,6 @@ fn keep() {
 }
 
 /// The backup file in the chosen folder, when there is one to restore.
-#[tauri::command]
 pub(crate) async fn backup_file(folder: String) -> Option<String> {
     crate::util::blocking(move || {
         let path: PathBuf = Path::new(&folder).join(BACKUP_FILE);

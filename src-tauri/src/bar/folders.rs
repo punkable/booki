@@ -155,7 +155,7 @@ impl Stage {
         }
         self.pictures.forget_thumbs();
         self.follow_readings();
-        self.see_guest();
+        self.see_busy();
     }
 
     // ───────────────────────────── The files ─────────────────────────────

@@ -61,12 +61,8 @@ pub(super) fn run(handle: AppHandle) {
             && !capturing
             && !win::is_fullscreen_on(dock_hwnd)
         {
-            if crate::bar::here() {
-                crate::bar::raise();
-                keep_on_top(&[notch_hwnd]);
-            } else {
-                keep_on_top(&[if cfg.always_on_top { dock_hwnd } else { 0 }, notch_hwnd]);
-            }
+            crate::bar::raise();
+            keep_on_top(&[notch_hwnd]);
         }
         let before = scene;
         // The desktop clicked on another monitor is not this one's: whatever is
@@ -168,7 +164,7 @@ pub(super) fn run(handle: AppHandle) {
             }
             if edge_streak >= 2 && edge_cooldown == 0 {
                 edge_cooldown = 6; // ≈1.8 s between triggers
-                let _ = handle.emit("booki://hot-edge", ());
+                crate::bar::call(crate::bar::Call::Beckon { pushed: true });
             }
         }
     }

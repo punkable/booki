@@ -22,7 +22,6 @@ use crate::config::{self, PinnedApp};
 use crate::directory::{DirItem, Summary};
 use crate::partners::Sent;
 use crate::{native_text, util, win, FULLSCREEN_BLACKOUT};
-use serde_json::json;
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -118,6 +117,8 @@ pub(super) struct Desk {
     pub clip_at: Option<Instant>,
     /// What the Collector saves, its panel open or not.
     pub fetches: super::fetches::Fetches,
+    /// When the sensors are read again.
+    pub warmth_at: Option<Instant>,
     /// Where the bar would go, while it is held.
     pub ghost: Option<Panel>,
     /// When what is written in a note is kept.
@@ -168,6 +169,7 @@ impl Default for Desk {
             name_at: None,
             clip_at: None,
             fetches: super::fetches::Fetches::default(),
+            warmth_at: None,
             ghost: None,
             note_at: None,
             trace: super::gauges::trace(),
@@ -410,7 +412,7 @@ impl Stage {
             self.hint.hide();
         }
         self.wake();
-        self.see_guest();
+        self.see_busy();
     }
 
     // ───────────────────────────── The menus ─────────────────────────────
@@ -519,7 +521,7 @@ impl Stage {
                 }
             }
         }
-        self.see_guest();
+        self.see_busy();
     }
 
     /// Everything that was open and is not a notice.
@@ -655,7 +657,7 @@ impl Stage {
             {
                 panel.hide();
             }
-            self.see_guest();
+            self.see_busy();
             return;
         };
         let most = (self.area[2] / self.panel_scale() - 40.0).clamp(240.0, 560.0);
@@ -968,6 +970,7 @@ impl Stage {
         for panel in self.desk.all().chain(prefs) {
             used.extend(panel.pictures());
         }
+        used.extend(super::parts::DESK.with_borrow(Clone::clone));
     }
 
     pub(super) fn any_pin(&self, id: &str) -> Option<PinnedApp> {
@@ -1069,22 +1072,18 @@ impl Stage {
             Act::Settings(Some(tab)) => {
                 spawn(crate::settings_window::open_settings_tab(app, tab));
             }
-            Act::Ask(what @ ("audio" | "details"), more) => {
+            Act::Ask("audio" | "details", more) => {
                 self.close_flyout();
                 let id = more["id"].as_str().unwrap_or(AUDIO).to_string();
                 let at = self.shown.iter().position(|shown| shown.tile.id == id);
-                if !self.open_gauge(&id, self.beside_tile(at), false) {
-                    self.ask(what, more);
-                }
+                self.open_gauge(&id, self.beside_tile(at), false);
             }
             Act::Ask("hub", _) => {
                 let anchor = self.beside_tile(None);
                 self.open_flyout(HUB, anchor, false);
             }
-            Act::Ask(what, more) => {
-                self.close_flyout();
-                self.ask(what, more);
-            }
+            Act::Ask("add", _) => self.open_prefs(Some("apps:add")),
+            Act::Ask(..) => {}
             Act::Search => self.open_hunt(),
             Act::Remove(id) => self.remove(&id, None),
             Act::TakeOut(id) => {
@@ -1181,10 +1180,6 @@ impl Stage {
             }
             Act::Undo => {
                 self.undo();
-            }
-            Act::Told(id, index) => {
-                let what = json!({ "id": id, "index": index });
-                crate::page::tell(&app, "dock", "booki://notice-action", what);
             }
             Act::Task(widget, task, done) => {
                 self.change(|pins| crate::reminders::answer(pins, &widget, &task, done));

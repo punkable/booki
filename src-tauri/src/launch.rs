@@ -3,7 +3,6 @@ use super::*;
 
 /// Moving into Booki is explicit and limited to the user's desktop.
 /// Copy first, commit the new pin path, then remove the old shortcut.
-#[tauri::command]
 pub(crate) async fn relocate_shortcut(
     app: AppHandle,
     id: String,
@@ -81,7 +80,6 @@ fn relocate_now(app: &AppHandle, id: String, to_desktop: bool) -> Result<String,
 
 /// Off the UI thread: a pin on an offline network share or a permission prompt
 /// can take many seconds, and the dock, the tray and the hotkeys share it.
-#[tauri::command]
 pub(crate) async fn launch_app(
     path: String,
     args: Option<Vec<String>>,
@@ -110,8 +108,6 @@ pub(crate) async fn launch_app(
     })
     .await?
 }
-
-#[tauri::command]
 pub(crate) async fn app_identities(
     paths: Vec<String>,
 ) -> std::collections::HashMap<String, String> {
@@ -128,19 +124,7 @@ pub(crate) async fn app_identities(
     .await
     .unwrap_or_default()
 }
-
-#[tauri::command]
-pub(crate) async fn clear_app_usage() -> Result<(), String> {
-    crate::bar::forget_picks();
-    habits::forget();
-    crate::foresight::forget();
-    tauri::async_runtime::spawn_blocking(usage::clear_local)
-        .await
-        .map_err(|e| e.to_string())?
-}
-
 /// The apps this user runs most, from Windows' local usage record.
-#[tauri::command]
 pub(crate) async fn frequent_apps(limit: Option<usize>) -> Vec<usage::UsedApp> {
     let limit = limit.unwrap_or(12).min(50);
     tauri::async_runtime::spawn_blocking(move || usage::suggestions(limit))
@@ -148,17 +132,10 @@ pub(crate) async fn frequent_apps(limit: Option<usize>) -> Vec<usage::UsedApp> {
         .unwrap_or_default()
 }
 
-/// The user's important shell folders for the Settings search ((key, path)).
-#[tauri::command]
-pub(crate) async fn known_folders() -> Vec<(String, String)> {
-    util::blocking(win::known_folders).await.unwrap_or_default()
-}
-
 /// Install/refresh (or remove) the Explorer "Booki" right-click menu. The
 /// frontend sends the already-localized labels (`label_group` is a template
 /// with `{name}`); the group list comes from the current config, so removed
 /// groups drop off the menu on the next sync.
-#[tauri::command]
 pub(crate) async fn sync_context_menu(
     enabled: bool,
     label_pin: String,

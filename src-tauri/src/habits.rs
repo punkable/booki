@@ -148,11 +148,6 @@ fn load() -> Habits {
         .unwrap_or_default()
 }
 
-pub(crate) fn forget() {
-    FORGET.store(true, Ordering::Relaxed);
-    let _ = std::fs::remove_file(file());
-}
-
 pub(crate) fn today() -> u32 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -219,8 +214,6 @@ fn worth_adding(app: &usage::UsedApp, now: u64) -> bool {
     let recent = app.last_used > 0 && now.saturating_sub(app.last_used) < 14 * 86_400;
     recent && (app.runs >= 8 || app.focus_ms >= 2 * 3_600_000)
 }
-
-#[tauri::command]
 pub(crate) async fn dock_ideas() -> Ideas {
     util::blocking(|| {
         let cfg = config::snapshot();
@@ -277,6 +270,11 @@ pub(crate) async fn dock_ideas() -> Ideas {
     })
     .await
     .unwrap_or_default()
+}
+
+pub(crate) fn forget() {
+    FORGET.store(true, Ordering::Relaxed);
+    let _ = std::fs::remove_file(file());
 }
 
 #[cfg(test)]

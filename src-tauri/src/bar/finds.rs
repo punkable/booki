@@ -109,7 +109,7 @@ impl Stage {
             panel.hide();
         }
         self.pictures.forget_thumbs();
-        self.see_guest();
+        self.see_busy();
     }
 
     /// Everything that can be done by name. A name says what it will do now.

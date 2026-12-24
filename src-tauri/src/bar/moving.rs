@@ -127,11 +127,15 @@ impl Stage {
         if goes.edge == self.cfg.edge && !other {
             return;
         }
+        self.set_edge(goes.edge, other.then_some((goes.index, goes.name)));
+    }
+
+    /// Another edge, and maybe another screen, from now on.
+    pub(super) fn set_edge(&mut self, edge: &str, screen: Option<(i32, String)>) {
         let saved = config::update(|cfg| {
-            cfg.edge = goes.edge.into();
-            if other {
-                cfg.monitor = goes.index;
-                cfg.monitor_name.clone_from(&goes.name);
+            cfg.edge = edge.into();
+            if let Some((index, name)) = screen {
+                (cfg.monitor, cfg.monitor_name) = (index, name);
             }
             Ok(())
         });

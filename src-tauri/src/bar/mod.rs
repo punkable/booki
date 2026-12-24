@@ -5,10 +5,9 @@
 //!
 //! What opens beside it is here too: menus, notices, groups and folders, the
 //! notch's card and the launcher. Each is a sheet of cells (`sheet.rs`) that a
-//! window shows (`panel.rs`) and `parts.rs` paints. The dock's page is asked
-//! only for the panels of the widgets, to add things, to edit the bar and to
-//! take it to another edge. A setting (`dockEngine`) goes back to the pages,
-//! and so does Booki by itself when this Windows cannot draw it.
+//! window shows (`panel.rs`) and `parts.rs` paints. Settings are one of them
+//! (`prefs/`). Nothing else draws Booki: if Windows cannot go on with it, it
+//! begins again (`screen.rs`, `guard.rs`).
 #![cfg_attr(not(windows), allow(dead_code))]
 #[cfg(windows)]
 mod acts;
@@ -101,33 +100,15 @@ mod sums;
 mod tiles;
 #[cfg(windows)]
 mod vivid;
+mod warmth;
 mod wave;
 mod words;
 
 use crate::config::PinnedApp;
 pub(crate) use notes::{Button, Note};
-use serde::Deserialize;
 pub(crate) use sheet::{Act, Kind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::AppHandle;
-
-/// What the page says of the bar while it still works for it.
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default, rename_all = "camelCase")]
-pub(crate) struct FromPage {
-    /// It draws the bar itself for a moment: the bar goes to another edge, or
-    /// is being edited.
-    pub yields: bool,
-    /// A panel or a menu of it is on the screen.
-    pub open: bool,
-    /// So is a notice, which keeps nobody.
-    pub notice: bool,
-    /// It has work of its own that must end: a download.
-    pub works: bool,
-    /// The gap files would go in.
-    #[serde(skip)]
-    pub drop_gap: Option<usize>,
-}
 
 /// What the rest of Booki asks of the bar.
 #[derive(Debug)]
@@ -141,11 +122,7 @@ pub(crate) enum Call {
         pushed: bool,
     },
     Toggle,
-    Tuck,
-    /// What it was wanted for is done.
-    Done,
-    /// Have the page open something.
-    Open(&'static str, serde_json::Value),
+    Launcher,
     /// The pin of a shortcut, and the one at a place of the bar.
     Pin(String),
     Nth(usize),
@@ -160,13 +137,9 @@ static NOTCH: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::n
 fn set_notch(window: isize) {
     NOTCH.store(window, Ordering::Release);
 }
-/// The notch there is now, whoever draws it.
 #[cfg(windows)]
 pub(crate) fn notch_window() -> isize {
-    match NOTCH.load(Ordering::Acquire) {
-        0 => crate::page::window("notch"),
-        own => own,
-    }
+    NOTCH.load(Ordering::Acquire)
 }
 
 /// What is dragged was taken from Booki itself.
@@ -204,29 +177,20 @@ pub(crate) fn out() -> bool {
     OUT.load(Ordering::Acquire)
 }
 
-/// Ask it of the bar. False when the page draws it: the page does it then.
-pub(crate) fn call(call: Call) -> bool {
+/// Ask it of the bar. While it is not there yet, it hears it when it is.
+pub(crate) fn call(call: Call) {
     #[cfg(windows)]
-    if here() {
-        tell(Tell::Call(call));
-        return true;
-    }
+    tell(Tell::Call(call));
+    #[cfg(not(windows))]
     let _ = call;
-    false
 }
 
-/// Bring the bar up, or take it away, as the settings say. True while it is
-/// Rust's: the page then draws none.
-pub(crate) fn follow_settings(app: &AppHandle) -> bool {
+/// Bring the bar up.
+pub(crate) fn begin(app: &AppHandle) {
     #[cfg(windows)]
-    {
-        if crate::config::snapshot().dock_engine != "page" {
-            return screen::start(app);
-        }
-        tell(Tell::Quit);
-    }
+    screen::start(app);
+    #[cfg(not(windows))]
     let _ = app;
-    false
 }
 
 /// What the launcher learnt is forgotten.
@@ -238,14 +202,12 @@ pub(crate) fn forget_picks() {
 #[cfg(windows)]
 pub(crate) use prefs::Update;
 
-/// Settings, drawn by Rust. False when the bar is not.
-#[cfg(windows)]
-pub(crate) fn open_prefs(page: Option<String>) -> bool {
-    let here = screen::here();
-    if here {
-        screen::tell(screen::Tell::Prefs(page));
-    }
-    here
+/// Settings, at one of their places.
+pub(crate) fn open_prefs(page: Option<String>) {
+    #[cfg(windows)]
+    tell(Tell::Prefs(page));
+    #[cfg(not(windows))]
+    let _ = page;
 }
 
 /// "Add to Booki" of Explorer's menu.
@@ -254,65 +216,12 @@ pub(crate) fn pin_from_menu(app: &tauri::AppHandle, path: String, group: Option<
     drops::pin_paths(app, vec![path], drops::Goes::Added(group));
 }
 
-/// Something the person should know. False when the page has to say it.
-pub(crate) fn say(note: Note) -> bool {
+/// Something the person should know.
+pub(crate) fn say(note: Note) {
     #[cfg(windows)]
-    if here() {
-        tell(Tell::Note(Box::new(note)));
-        return true;
-    }
+    tell(Tell::Note(Box::new(note)));
+    #[cfg(not(windows))]
     let _ = note;
-    false
-}
-
-/// What a page wants said beside the bar. Its buttons come back to it by
-/// their place, never with a path or anything to run.
-#[derive(Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-#[derive(Default)]
-pub(crate) struct Told {
-    title: String,
-    detail: String,
-    glyph: String,
-    kind: String,
-    critical: bool,
-    error: bool,
-    id: String,
-    actions: Vec<String>,
-}
-
-/// False when Rust does not draw the bar: the page shows it then.
-#[tauri::command]
-pub(crate) fn bar_notice(told: Told) -> bool {
-    let short = |text: String, most: usize| text.chars().take(most).collect::<String>();
-    let glyph = match told.glyph.as_str() {
-        _ if told.error => "alert",
-        "download" => "download",
-        "plugins" => "plugins",
-        "refresh" => "refresh",
-        "send" => "send",
-        _ => "bell",
-    };
-    let id = short(told.id, 128);
-    let buttons = told
-        .actions
-        .into_iter()
-        .take(3)
-        .enumerate()
-        .filter(|_| !id.is_empty())
-        .map(|(at, label)| Button::new("", short(label, 80), Act::Told(id.clone(), at)))
-        .collect();
-    let mut note = Note::news(glyph, short(told.title, 200), buttons)
-        .says(short(told.detail, 400))
-        .of(match told.kind.as_str() {
-            "downloads" => "downloads",
-            "devices" => "devices",
-            "updates" => "updates",
-            "ai" => "ai",
-            _ => "",
-        });
-    (note.error, note.urgent) = (told.error, told.critical || told.error);
-    say(note)
 }
 
 /// Files, or a link, were let go on the bar.
@@ -328,16 +237,9 @@ pub(crate) fn files_over(over: Option<Vec<String>>) {
     tell(Tell::Files(over));
 }
 
-/// A page can hear now.
-pub(crate) fn page_came(label: &str) {
-    #[cfg(windows)]
-    tell(Tell::PageCame(label == "dock"));
-    let _ = label;
-}
-
 /// Its place may be another one now.
-#[cfg(windows)]
 pub(crate) fn place_again() {
+    #[cfg(windows)]
     tell(Tell::Settings);
 }
 
@@ -356,37 +258,6 @@ fn rearrange(pinned: &mut [PinnedApp], order: &[String]) {
             }
         }
     }
-}
-
-/// The dock's page asks who draws the bar.
-#[tauri::command]
-pub(crate) async fn bar_engine(app: AppHandle) -> serde_json::Value {
-    /// The first page of all does what is done once: tips, news, updates.
-    static FIRST: AtomicBool = AtomicBool::new(true);
-    let native = crate::util::blocking(move || follow_settings(&app))
-        .await
-        .unwrap_or(false);
-    let first = FIRST.swap(false, Ordering::AcqRel) || !native;
-    serde_json::json!({ "native": native, "out": !native || out(), "first": first })
-}
-
-/// What the page says of the bar.
-#[tauri::command]
-pub(crate) fn bar_page(state: FromPage) {
-    #[cfg(windows)]
-    tell(Tell::Page(state));
-    #[cfg(not(windows))]
-    let _ = state;
-}
-
-/// The page asks the bar to come out, to go, or says that it is done with it.
-#[tauri::command]
-pub(crate) fn bar_ask(what: String) {
-    call(match what.as_str() {
-        "out" => Call::Summon { keyboard: false },
-        "tuck" => Call::Tuck,
-        _ => Call::Done,
-    });
 }
 
 #[cfg(test)]

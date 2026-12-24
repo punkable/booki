@@ -22,8 +22,6 @@ fn executable(id: &str) -> Result<PathBuf, String> {
     plugins::executable(plugins::find(id).ok_or("unknown plugin")?)
         .ok_or("install the plugin first".into())
 }
-
-#[tauri::command]
 pub async fn plugin_open(id: String, profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
         let path = executable(&id)?;
@@ -54,7 +52,6 @@ pub async fn plugin_open(id: String, profile: Option<String>) -> Result<(), Stri
 // ───────────────────── Lighting (OpenRGB) ─────────────────────
 
 /// The profiles saved in OpenRGB (its .orp files), by name.
-#[tauri::command]
 pub async fn rgb_profiles() -> Result<Vec<String>, String> {
     util::blocking(|| {
         executable("openrgb")?;
@@ -93,7 +90,6 @@ fn rgb_dirs() -> Vec<PathBuf> {
 }
 
 /// Apply a saved OpenRGB profile by name, or turn every light off.
-#[tauri::command]
 pub async fn rgb_apply(app: tauri::AppHandle, profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
         let name = profile.clone().unwrap_or_default();

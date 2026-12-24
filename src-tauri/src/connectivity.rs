@@ -50,8 +50,6 @@ pub(crate) fn address_in(id: &str) -> Option<String> {
         .find(|part| part.len() == 12 && part.chars().all(|c| c.is_ascii_hexdigit()))
         .map(str::to_string)
 }
-
-#[tauri::command]
 pub(crate) async fn audio_devices() -> Vec<AudioDevice> {
     crate::util::blocking(crate::win::audio_devices)
         .await
@@ -59,7 +57,6 @@ pub(crate) async fn audio_devices() -> Vec<AudioDevice> {
 }
 
 /// Whether the device ended up as asked.
-#[tauri::command]
 pub(crate) async fn audio_connect(address: String, connect: bool) -> bool {
     crate::util::blocking(move || crate::win::audio_connect(&address, connect))
         .await
@@ -111,15 +108,11 @@ fn netsh(args: &[&str]) -> Option<String> {
     // netsh writes in the console code page; a lossy read keeps ASCII labels.
     crate::plugin_tools::capture(std::path::Path::new("netsh"), args, 10).ok()
 }
-
-#[tauri::command]
 pub(crate) async fn wifi_status() -> WifiStatus {
     crate::util::blocking(crate::win::wifi_status)
         .await
         .unwrap_or_default()
 }
-
-#[tauri::command]
 pub(crate) async fn wifi_networks() -> Vec<WifiNetwork> {
     #[cfg(windows)]
     {
@@ -138,7 +131,6 @@ pub(crate) async fn wifi_networks() -> Vec<WifiNetwork> {
 }
 
 /// Bluetooth radio: Some(on) when the PC has one, None otherwise.
-#[tauri::command]
 pub(crate) async fn bluetooth_state() -> Option<bool> {
     #[cfg(windows)]
     {
@@ -154,7 +146,6 @@ pub(crate) async fn bluetooth_state() -> Option<bool> {
 }
 
 /// Turn the Bluetooth radio on or off; returns the state Windows reports after.
-#[tauri::command]
 pub(crate) async fn bluetooth_set(on: bool) -> Option<bool> {
     #[cfg(windows)]
     {

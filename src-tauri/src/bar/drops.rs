@@ -83,7 +83,7 @@ impl Stage {
             Spot::Gap(at) => (None, Some(at)),
         };
         self.light(into);
-        self.page.drop_gap = gap;
+        self.drop_gap = gap;
         let words = words(native_text::current());
         let pin = self.drop_pin(&spot);
         let with = |key: &str| {
@@ -119,12 +119,12 @@ impl Stage {
             self.follow(next);
             self.wake();
         } else {
-            self.page.drop_gap = None;
+            self.drop_gap = None;
             self.light(None);
             self.hint.hide();
             self.comings.done(Instant::now());
         }
-        self.see_guest();
+        self.see_busy();
     }
 
     pub(super) fn dropped(&mut self, paths: Vec<String>) {

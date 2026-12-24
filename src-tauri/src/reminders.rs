@@ -4,37 +4,26 @@ use crate::bar::{self, Act, Button, Kind};
 use crate::clock::{self, Moment};
 use crate::config::{self, PinnedApp};
 use crate::{native_text, notifications};
-use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
-use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 use tauri::AppHandle;
 
 /// Sleep and clock changes make one long wait end at the wrong time.
 const LOOK: Duration = Duration::from_secs(15);
-/// How long a reminder that is already late waits for the dock's page.
-const PAGE: Duration = Duration::from_secs(30);
+/// How long a reminder that is already late waits for the bar.
+const BAR: Duration = Duration::from_secs(30);
 
-/// The dock's page is listening. Before that nobody would show the reminder,
-/// and it would count as said: one that passed while the PC was off was lost.
-static LISTENING: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
-
-#[tauri::command]
-pub(crate) fn reminders_ready() {
-    *LISTENING.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
-    LISTENING.1.notify_all();
-}
-
-fn wait_for_page() -> bool {
-    let listening = LISTENING.0.lock().unwrap_or_else(|e| e.into_inner());
-    let (listening, _) = LISTENING
-        .1
-        .wait_timeout_while(listening, PAGE, |listening| !*listening)
-        .unwrap_or_else(|e| e.into_inner());
-    *listening
+/// The bar is there to say it. Before that nobody would show the reminder, and
+/// it would count as said: one that passed while the PC was off was lost.
+fn wait_for_bar() -> bool {
+    let since = std::time::Instant::now();
+    while !crate::bar::here() && since.elapsed() < BAR {
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    crate::bar::here()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -52,14 +41,6 @@ struct Reminder {
     snooze: i64,
     done: bool,
     done_on: String,
-}
-
-#[derive(Serialize, Clone)]
-struct Ring<'a> {
-    widget: &'a str,
-    task: &'a str,
-    text: &'a str,
-    at: &'a str,
 }
 
 fn text_of(value: &Value, key: &str) -> String {
@@ -145,7 +126,7 @@ pub(crate) fn start(app: &AppHandle) {
                 }
                 told.insert(reminder.task.clone(), occurrence);
                 rang = true;
-                let seen = wait_for_page();
+                let seen = wait_for_bar();
                 ring(&app, reminder, seen);
             }
             if rang {
@@ -264,18 +245,8 @@ pub(crate) fn answer(pins: &mut [PinnedApp], widget: &str, task: &str, done: boo
 
 /// The notch shows it with its buttons; Windows keeps a copy in its
 /// notification centre, and pops it up when the notch is not there to.
-fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
-    let ring = Ring {
-        widget: &reminder.widget,
-        task: &reminder.task,
-        text: &reminder.text,
-        at: &reminder.at,
-    };
-    if !crate::bar::say(told(reminder)) {
-        if let Ok(ring) = serde_json::to_value(ring) {
-            crate::page::tell(app, "dock", "booki://reminder", ring);
-        }
-    }
+fn ring(_app: &AppHandle, reminder: &Reminder, seen: bool) {
+    crate::bar::say(told(reminder));
     let covered = !seen || crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
     if let Err(error) = notifications::keep(&reminder.text, &reminder.at, covered) {
         log::warn!("Reminder not shown by Windows: {error}");

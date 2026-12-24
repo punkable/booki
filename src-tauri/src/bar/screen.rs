@@ -17,18 +17,17 @@ use super::skin::{skin, Back, Skin, World};
 use super::tiles::{pictures_of, tiles, Around, Face, Picture, Tile};
 use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
-use super::{cards, paint::Pixels, Call, FromPage};
+use super::{cards, paint::Pixels, Call};
 use crate::config::{self, Config};
 use crate::{dock_window, native_text, win};
 use serde_json::Value;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use windows::core::{w, Interface, Result, BOOL};
 use windows::System::DispatcherQueueController;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
@@ -66,12 +65,10 @@ pub(crate) enum Tell {
     Found(Picture, Option<Pixels>),
     /// The weather of a place, or that it could not be asked.
     Weather(String, std::result::Result<Weather, ()>),
-    Page(FromPage),
     Call(Call),
     /// Something may have come over it.
     Raise,
     /// A page is there: the dock's, or the notch's.
-    PageCame(bool),
     /// Files are being dragged over it.
     Files(Option<Vec<String>>),
     /// They were let go on it, or a link was.
@@ -95,8 +92,6 @@ pub(crate) enum Tell {
 static TELLS: Mutex<VecDeque<Tell>> = Mutex::new(VecDeque::new());
 /// The bar's window; 0 while there is none.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
-/// It failed once: it is not tried again until Booki starts again.
-static BROKEN: AtomicBool = AtomicBool::new(false);
 static HINT: AtomicIsize = AtomicIsize::new(0);
 static PILL: AtomicIsize = AtomicIsize::new(0);
 
@@ -118,57 +113,42 @@ pub(crate) fn here() -> bool {
     WINDOW.load(Ordering::Acquire) != 0
 }
 
-/// Bring the bar up. False when this Windows cannot draw it: the page does.
-pub(crate) fn start(app: &AppHandle) -> bool {
-    if here() {
-        return true;
-    }
-    if BROKEN.load(Ordering::Acquire) {
-        return false;
-    }
-    if !super::guard::tries() {
-        return false;
-    }
-    let (ready, told) = channel();
+/// The bar has a thread of its own, and there is nothing else that draws the
+/// dock. So it does not give up: if it cannot go on it begins again, a little
+/// later each time, and from the second on without the graphics card, which is
+/// what fails. The program does not wait for it.
+pub(crate) fn start(app: &AppHandle) {
     let handle = app.clone();
-    std::thread::Builder::new()
+    let begun = std::thread::Builder::new()
         .name("booki-bar".into())
         .spawn(move || {
-            let answer = ready.clone();
-            let app = handle.clone();
-            if let Err(error) = live(handle, ready) {
-                log::error!("The bar could not be drawn: {error}");
-                BROKEN.store(true, Ordering::Release);
-                let was = WINDOW.swap(0, Ordering::AcqRel);
-                let _ = answer.send(false);
-                if was != 0 {
-                    // It was there: the page draws it from now on.
-                    super::set_notch(0);
-                    crate::page::tell(&app, "dock", "booki://config-changed", Value::Null);
-                    crate::page::prepare(&app, "notch");
+            let mut soft = super::guard::fragile();
+            let mut wait = Duration::from_millis(300);
+            loop {
+                let since = Instant::now();
+                let ended = live(handle.clone(), soft);
+                WINDOW.store(0, Ordering::Release);
+                super::set_notch(0);
+                match ended {
+                    Ok(()) => return,
+                    Err(error) => log::error!("The bar begins again: {error}"),
                 }
+                // One that lasted begins anew; one that did not, more slowly.
+                if since.elapsed() > Duration::from_secs(60) {
+                    wait = Duration::from_millis(300);
+                } else {
+                    soft = true;
+                }
+                std::thread::sleep(wait);
+                wait = (wait * 2).min(Duration::from_secs(20));
             }
-            WINDOW.store(0, Ordering::Release);
-        })
-        .is_ok()
-        && told.recv_timeout(Duration::from_secs(5)).unwrap_or(false)
-        && slowly()
-}
-
-/// The pages' thread, busy for as long as `BOOKI_SLOW` says: what is drawn
-/// goes on all the same (scripts/prefs-windows.ps1).
-fn slowly() -> bool {
-    #[cfg(debug_assertions)]
-    if let Some(time) = std::env::var("BOOKI_SLOW")
-        .ok()
-        .and_then(|time| time.parse().ok())
-    {
-        std::thread::sleep(Duration::from_secs(time));
+        });
+    if let Err(error) = begun {
+        log::error!("The bar has no thread: {error}");
     }
-    true
 }
 
-fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
+fn live(app: AppHandle, soft: bool) -> Result<()> {
     let queue = unsafe {
         // OLE too: files are dropped on it.
         OleInitialize(None)?;
@@ -184,7 +164,7 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     if std::env::var_os("BOOKI_BREAK").is_some() {
         std::process::abort();
     }
-    let mut stage = Stage::new(app.clone(), queue)?;
+    let mut stage = Stage::new(app.clone(), queue, soft)?;
     WINDOW.store(stage.window.0 as isize, Ordering::Release);
     PILL.store(stage.notch.window().0 as isize, Ordering::Release);
     HINT.store(stage.hint.window().0 as isize, Ordering::Release);
@@ -192,15 +172,6 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
     hears::listen(&app);
     stage.refresh();
     stage.follow_settings();
-    // A page that drew them until now steps back.
-    for label in ["dock", "notch"] {
-        if crate::page::ready(label) {
-            if let Some(page) = app.get_webview_window(label) {
-                let _ = page.hide();
-            }
-        }
-    }
-    let _ = ready.send(true);
     // Settings at one of its pages, to be looked at (scripts/bar-windows.ps1).
     #[cfg(debug_assertions)]
     if let Ok(page) = std::env::var("BOOKI_PREFS") {
@@ -315,7 +286,8 @@ pub(super) struct Stage {
     pub(super) cfg: Config,
     pub(super) world: World,
     pub(super) around: Around,
-    pub(super) page: FromPage,
+    /// The gap files would go in.
+    pub(super) drop_gap: Option<usize>,
     pub(super) skin: Option<Skin>,
     pub(super) layout: Layout,
     pub(super) scale: f32,
@@ -347,8 +319,6 @@ pub(super) struct Stage {
     pub(super) desk: Desk,
     pub(super) hint_at: Option<Instant>,
     /// When to have the page ready, as it may be needed.
-    pub(super) prepare_at: Option<Instant>,
-    pub(super) updates_at: Instant,
     /// Names come at once until then.
     pub(super) warm: Instant,
     pub(super) comings: Comings,
@@ -362,8 +332,6 @@ pub(super) struct Stage {
     /// The tile that something would go into.
     pub(super) target: Option<usize>,
     /// The page is on the screen, and until when it is waited for.
-    pub(super) guest: bool,
-    pub(super) guest_until: Option<Instant>,
     pub(super) dropping: bool,
     /// What they are.
     pub(super) load: super::pins::Load,
@@ -390,8 +358,8 @@ pub(super) const AROUND: f32 = 34.0;
 const REACH: f32 = 170.0;
 
 impl Stage {
-    fn new(app: AppHandle, queue: DispatcherQueueController) -> Result<Self> {
-        let paint = Paint::new()?;
+    fn new(app: AppHandle, queue: DispatcherQueueController, soft: bool) -> Result<Self> {
+        let paint = Paint::new(soft)?;
         let window = make_window()?;
         let compositor = &paint.compositor;
         let interop: ICompositorDesktopInterop = compositor.cast()?;
@@ -436,7 +404,7 @@ impl Stage {
             cfg: Config::default(),
             world: World::default(),
             around: Around::default(),
-            page: FromPage::default(),
+            drop_gap: None,
             skin: None,
             layout: layout(
                 &[],
@@ -471,8 +439,6 @@ impl Stage {
             notch,
             desk: Desk::default(),
             hint_at: None,
-            prepare_at: None,
-            updates_at: Instant::now() + acts::UPDATES,
             warm: Instant::now(),
             comings: Comings::default(),
             begun: false,
@@ -481,8 +447,6 @@ impl Stage {
             focus: None,
             keyed: 0,
             target: None,
-            guest: false,
-            guest_until: None,
             dropping: false,
             load: super::pins::Load::default(),
             starting: None,
@@ -542,46 +506,9 @@ impl Stage {
                     self.around.readings.weather.insert(place, now);
                     again = true;
                 }
-                Tell::Page(page) => {
-                    let gap = self.page.drop_gap;
-                    let was = std::mem::replace(&mut self.page, page);
-                    self.page.drop_gap = gap;
-                    if was.yields != self.page.yields {
-                        let seen = if self.page.yields { 0.0 } else { 1.0 };
-                        let _ = self.root.SetOpacity(seen);
-                        self.reach();
-                    }
-                    if was.open && !self.page.open {
-                        self.guest_until = None;
-                    }
-                    if self.page.open {
-                        self.hint.hide();
-                    }
-                    self.see_guest();
-                    let used = self.guest || self.page.works;
-                    crate::page::used("dock", used);
-                    self.wake();
-                }
                 Tell::Call(call) => self.called(call),
-                Tell::PageCame(dock) => {
-                    if dock {
-                        // It is put on the screen again: this is another one.
-                        self.guest = false;
-                        self.page = FromPage::default();
-                        if self.guest_until.is_some() {
-                            self.guest_until = Some(Instant::now() + acts::ANSWERS);
-                        }
-                        self.see_guest();
-                        if !self.guest {
-                            // It was made on the screen, as WebView2 needs.
-                            if let Some(page) = self.app.get_webview_window("dock") {
-                                let _ = page.hide();
-                            }
-                        }
-                    }
-                }
                 Tell::Raise => {
-                    if self.out && self.cfg.always_on_top && !self.guest {
+                    if self.out && self.cfg.always_on_top {
                         self.settle_window();
                     }
                 }
@@ -616,14 +543,13 @@ impl Stage {
                 Tell::Quit => return false,
             }
         }
-        if settings && config::snapshot().dock_engine == "page" {
-            // From now on the pages draw both, and they may not be there.
-            let nothing = Value::Null;
-            crate::page::tell(&self.app, "dock", "booki://config-changed", nothing);
-            crate::page::prepare(&self.app, "notch");
-            return false;
-        }
         if settings {
+            // The menu of the tray belongs to the program's own thread.
+            let app = self.app.clone();
+            let _ = self
+                .app
+                .run_on_main_thread(move || crate::tray::follow_language(&app));
+            super::alone::explorer_menu();
             let was = (self.cfg.edge.clone(), self.cfg.notch_position.clone());
             self.refresh();
             self.follow_settings();
@@ -1164,11 +1090,6 @@ impl Stage {
             .lock()
             .unwrap_or_else(|e| e.into_inner()) =
             (strip[0], strip[1], strip[0] + strip[2], strip[1] + strip[3]);
-        if self.guest {
-            if let Some(page) = self.app.get_webview_window("dock") {
-                let _ = dock_window::position_dock(&page, &self.cfg.edge);
-            }
-        }
     }
 
     /// What can be touched: the bar, and over it the icons that grow while the
@@ -1178,7 +1099,7 @@ impl Stage {
         if self.press.as_ref().is_some_and(|press| press.edge) {
             return;
         }
-        if !self.out || self.leaves_at.is_some() || self.page.yields {
+        if !self.out || self.leaves_at.is_some() {
             self.hands.hide();
             return;
         }
@@ -1276,7 +1197,7 @@ impl Stage {
             self.show_drop();
         }
         let dragging = self.dragged().is_some();
-        let still = self.page.yields || !self.out || self.dropping;
+        let still = !self.out || self.dropping;
         let pointer = self.pointer().filter(|_| !still);
         let along = pointer.map(|[x, y]| if self.vertical() { y } else { x });
         self.scroll_at_ends(along, dt);
@@ -1294,8 +1215,7 @@ impl Stage {
         let grows = self.cfg.magnification
             && self.cfg.magnify_style != "off"
             && self.layout.beyond() <= 0.0
-            && !dragging
-            && !self.guest;
+            && !dragging;
         let how = Manner {
             size: self.layout.size,
             zoom: self.cfg.zoom,
@@ -1328,7 +1248,7 @@ impl Stage {
 
     /// Bring every tile closer to its place, or to the side of a gap.
     fn settle_tiles(&mut self, dt: f32) -> bool {
-        let gap = self.page.drop_gap.filter(|_| self.dropping);
+        let gap = self.drop_gap.filter(|_| self.dropping);
         let aside = self.layout.size * 0.32;
         let calm = !self.world.animations;
         let close = if calm { 1.0 } else { 1.0 - (-dt / 0.055).exp() };

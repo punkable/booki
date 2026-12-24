@@ -15,8 +15,6 @@ pub(crate) fn profiles_dir() -> std::path::PathBuf {
 pub(crate) fn profile_file(name: &str) -> Result<std::path::PathBuf, String> {
     profile_store::path(&profiles_dir(), name)
 }
-
-#[tauri::command]
 pub(crate) async fn profile_list() -> Vec<String> {
     util::blocking(names).await.unwrap_or_default()
 }
@@ -74,7 +72,6 @@ fn follow_rename(old: &str, new: &str) -> Result<(), String> {
 
 /// Snapshot the CURRENT config under the given name (overwrites), and mark it
 /// as the active profile.
-#[tauri::command]
 pub(crate) async fn profile_save(
     app: AppHandle,
     name: String,
@@ -112,7 +109,6 @@ fn profile_save_now(app: &AppHandle, name: String, overwrite: Option<bool>) -> R
 
 /// Make the named profile the active config; repositions windows and tells
 /// every surface to re-read. Returns the applied config.
-#[tauri::command]
 pub(crate) async fn profile_apply(
     app: AppHandle,
     name: String,
@@ -157,8 +153,6 @@ pub(crate) fn switch_to(
     cfg.clipboard_sensitive_guard = live.clipboard_sensitive_guard;
     apply_config_snapshot(app, cfg)
 }
-
-#[tauri::command]
 pub(crate) async fn profile_preview(name: String) -> Result<profile_store::Preview, String> {
     util::blocking(move || profile_preview_now(name)).await?
 }
@@ -167,8 +161,6 @@ fn profile_preview_now(name: String) -> Result<profile_store::Preview, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::preview(&profiles_dir(), &name)
 }
-
-#[tauri::command]
 pub(crate) async fn profile_duplicate(name: String, new_name: String) -> Result<(), String> {
     util::blocking(move || profile_duplicate_now(name, new_name)).await?
 }
@@ -177,8 +169,6 @@ fn profile_duplicate_now(name: String, new_name: String) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::copy(&profiles_dir(), &name, &new_name)
 }
-
-#[tauri::command]
 pub(crate) async fn profile_rename(
     app: AppHandle,
     name: String,
@@ -212,15 +202,11 @@ fn profile_rename_now(app: &AppHandle, name: String, new_name: String) -> Result
     let _ = app.emit("booki://config-changed", ());
     Ok(())
 }
-
-#[tauri::command]
 pub(crate) async fn profile_deleted() -> Vec<profile_store::Deleted> {
     util::blocking(|| profile_store::deleted(&profiles_dir()))
         .await
         .unwrap_or_default()
 }
-
-#[tauri::command]
 pub(crate) async fn profile_restore(token: String) -> Result<String, String> {
     util::blocking(move || profile_restore_now(token)).await?
 }
@@ -229,8 +215,6 @@ fn profile_restore_now(token: String) -> Result<String, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::restore(&profiles_dir(), &token)
 }
-
-#[tauri::command]
 pub(crate) async fn profile_delete(name: String) -> Result<String, String> {
     util::blocking(move || profile_delete_now(name)).await?
 }

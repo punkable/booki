@@ -11,55 +11,7 @@
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [
-      {
-        "label": "dock",
-        "title": "Booki",
-        "url": "index.html",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --renderer-process-limit=1 --disable-component-update --disable-background-networking",
-        "width": 760,
-        "height": 240,
-        "transparent": true,
-        "decorations": false,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "resizable": false,
-        "maximizable": false,
-        "minimizable": false,
-        "shadow": false,
-        "focus": false,
-        "visible": true,
-        "x": -20000,
-        "y": -20000,
-        "center": false,
-        "dragDropEnabled": true
-      },
-      {
-        "label": "notch",
-        "title": "Booki",
-        "url": "notch.html",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --renderer-process-limit=1 --disable-component-update --disable-background-networking",
-        "width": 184,
-        "height": 26,
-        "transparent": true,
-        "decorations": false,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "resizable": false,
-        "maximizable": false,
-        "minimizable": false,
-        "shadow": false,
-        "focus": false,
-        "visible": true,
-        "x": -20000,
-        "y": -20000,
-        "center": false,
-        "dragDropEnabled": true
-      }
-    ],
-    "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: asset: http://asset.localhost https://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'"
-    }
+    "windows": []
   },
   "bundle": {
     "active": true,

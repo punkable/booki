@@ -221,7 +221,7 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
                     wanted.push(Reading::Volume);
                     // Windows does not say either when something is thrown away.
                     let bin = |pin: &PinnedApp| pin.kind == "trash";
-                    if config::snapshot().pinned.iter().any(bin) && running::dock_shown(app) {
+                    if config::snapshot().pinned.iter().any(bin) && running::dock_shown() {
                         wanted.push(Reading::Trash);
                     }
                 }

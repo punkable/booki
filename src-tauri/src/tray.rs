@@ -1,7 +1,5 @@
 //! Booki's icon beside the clock and its menu.
 use super::*;
-
-#[tauri::command]
 pub(crate) fn quit(app: AppHandle) {
     log::info!("Booki was closed from its Settings");
     app.exit(0);
@@ -17,25 +15,25 @@ pub(crate) fn build_tray(app: &AppHandle) {
             .tooltip(env!("BOOKI_RUN"))
             .menu(&menu)
             .on_menu_event(|app, event| match event.id.as_ref() {
-                "toggle" => toggle_dock(app),
-                "settings" => open_settings_window(app),
+                "toggle" => toggle_dock(),
+                "settings" => open_settings_window(),
                 "quit" => {
                     log::info!("Booki was closed from the notification area");
                     app.exit(0);
                 }
                 _ => {}
             })
-            .on_tray_icon_event(|tray, event| match event {
+            .on_tray_icon_event(|_tray, event| match event {
                 // Left click toggles the dock; double click opens settings.
                 TrayIconEvent::Click {
                     button: MouseButton::Left,
                     button_state: MouseButtonState::Up,
                     ..
-                } => toggle_dock(tray.app_handle()),
+                } => toggle_dock(),
                 TrayIconEvent::DoubleClick {
                     button: MouseButton::Left,
                     ..
-                } => open_settings_window(tray.app_handle()),
+                } => open_settings_window(),
                 _ => {}
             });
         if let Some(icon) = app.default_window_icon() {
@@ -70,24 +68,16 @@ pub(crate) fn tray_menu(app: &AppHandle, language: &str) -> tauri::Result<Menu<t
     Menu::with_items(app, &[&toggle, &settings, &quit_item])
 }
 
-/// The dock reports the language it resolved (so "system" matches the pages);
-/// rebuild the tray menu and retitle Settings when it changed.
-#[tauri::command]
-pub(crate) fn sync_native_language(app: AppHandle, language: String) {
-    let language = native_text::supported(&language)
-        .unwrap_or_else(|| native_text::resolve(&config::load().language));
+/// The language of the settings, from now on: the tray too.
+pub(crate) fn follow_language(app: &AppHandle) {
+    let language = native_text::resolve(&config::snapshot().language);
     if !native_text::set_current(language) {
         return;
     }
     if let Some(tray) = app.tray_by_id("booki-tray") {
-        match tray_menu(&app, language) {
-            Ok(menu) => {
-                let _ = tray.set_menu(Some(menu));
-            }
+        match tray_menu(app, language) {
+            Ok(menu) => drop(tray.set_menu(Some(menu))),
             Err(error) => log::warn!("Tray menu not rebuilt: {error}"),
         }
-    }
-    if let Some(settings) = app.get_webview_window("settings") {
-        let _ = settings.set_title(native_text::text(language).settings_title);
     }
 }

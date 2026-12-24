@@ -220,7 +220,6 @@ pub fn status(plugin: &Plugin) -> Status {
 }
 
 /// Booki's own copies that this version of Booki pins newer: "yt-dlp 2026.12".
-#[tauri::command]
 pub(crate) async fn plugins_outdated() -> Vec<String> {
     crate::util::blocking(|| {
         catalog()

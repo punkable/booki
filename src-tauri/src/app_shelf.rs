@@ -207,8 +207,6 @@ fn paths(pins: &[config::PinnedApp], out: &mut Vec<String>) {
         paths(&pin.children, out);
     }
 }
-
-#[tauri::command]
 pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
     if refresh.unwrap_or(false) {
         *KEYS.lock().unwrap_or_else(|e| e.into_inner()) = None;

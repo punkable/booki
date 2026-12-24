@@ -89,9 +89,6 @@ fn begin(app: &AppHandle) {
     for event in ["booki://config-changed", "booki://dock-monitor-changed"] {
         app.listen_any(event, |_| tell(Tell::Settings));
     }
-    app.listen_any("booki://hot-edge", |_| {
-        super::call(super::Call::Beckon { pushed: true });
-    });
     for (event, on) in [
         ("booki://display-off", false),
         ("booki://display-on", true),

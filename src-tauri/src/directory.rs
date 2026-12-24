@@ -211,7 +211,6 @@ mod tests {
 
 #[cfg(test)]
 mod directory_tests {
-    use crate::files::list_dir;
     use std::fs;
     #[test]
     fn paging_sorts_before_slicing_and_reaches_entries_after_eighty() {
@@ -221,15 +220,12 @@ mod directory_tests {
             fs::write(root.join(format!("File {i:03}.txt")), b"").unwrap();
         }
         fs::write(root.join(".hidden"), b"").unwrap();
-        let path = root.to_string_lossy().to_string();
-        let first =
-            tauri::async_runtime::block_on(list_dir(path.clone(), Some(0), Some(25), None, None))
-                .unwrap();
+        let page = |from| super::read(&root, from, 25, "", "").unwrap();
+        let first = page(0);
         assert_eq!(first.len(), 25);
         assert_eq!(first[0].name, "Z folder");
         assert_eq!(first[1].name, "File 000.txt");
-        let last =
-            tauri::async_runtime::block_on(list_dir(path, Some(96), Some(25), None, None)).unwrap();
+        let last = page(96);
         assert_eq!(last.len(), 5);
         assert_eq!(last[0].name, "File 095.txt");
         assert_eq!(last[4].name, "File 099.txt");

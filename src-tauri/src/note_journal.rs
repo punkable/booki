@@ -64,7 +64,9 @@ pub fn read(
     let _guard = LOCK.lock().map_err(|e| e.to_string())?;
     read_locked(root, id, decrypt, encrypted)
 }
-pub fn write(
+/// As the pages of earlier versions wrote them.
+#[cfg(test)]
+fn write(
     root: &Path,
     id: &str,
     text: &str,

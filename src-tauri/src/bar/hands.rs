@@ -5,8 +5,7 @@ use crate::win::link_drop;
 use std::cell::RefCell;
 use tauri::AppHandle;
 use windows::core::{w, Result};
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
-use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::RegisterDragDrop;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -199,11 +198,4 @@ impl Hands {
     pub(super) fn listen(&self) {
         let _ = unsafe { SetForegroundWindow(self.window) };
     }
-}
-
-/// A point of the screen, seen from a window.
-pub(super) fn from(window: HWND, [x, y]: [i32; 2]) -> [i32; 2] {
-    let mut at = POINT { x, y };
-    let _ = unsafe { ScreenToClient(window, &mut at) };
-    [at.x, at.y]
 }

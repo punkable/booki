@@ -19,7 +19,7 @@ fn announced(app: &AppHandle, kind: &str) {
         }
     }
     if matches!(kind, "display" | "resume") {
-        reposition_surfaces(app);
+        reposition_surfaces();
         config::announce_change();
         look::settings_moved(app);
     }

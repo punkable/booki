@@ -16,8 +16,6 @@ pub(crate) static CATALOG_GENERATION: AtomicU64 = AtomicU64::new(0);
 pub(crate) type CatalogSnapshot = (u64, std::time::Instant, Vec<AppGroup>);
 
 pub(crate) static CATALOG_CACHE: Mutex<Option<CatalogSnapshot>> = Mutex::new(None);
-
-#[tauri::command]
 pub(crate) async fn list_installed_apps(refresh: Option<bool>) -> Vec<AppGroup> {
     if refresh.unwrap_or(false) {
         CATALOG_GENERATION.fetch_add(1, Ordering::Relaxed);

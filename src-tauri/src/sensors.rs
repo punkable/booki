@@ -16,13 +16,13 @@ const PATIENCE: Duration = Duration::from_secs(45);
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub(crate) struct Sensor {
     /// The part it belongs to: "AMD Ryzen 7 5800X".
-    name: String,
+    pub name: String,
     /// "cpu", "gpu", "disk", "board" or "other", for its icon.
-    part: &'static str,
+    pub part: &'static str,
     /// The hottest or the representative one, in °C.
-    celsius: Option<f64>,
+    pub celsius: Option<f64>,
     /// Fans that turn, in RPM.
-    fans: Vec<f64>,
+    pub fans: Vec<f64>,
 }
 
 /// "54,0 °C" or "1.250 RPM": LibreHardwareMonitor writes in Windows' language.
@@ -201,13 +201,11 @@ fn prepare(program: &Path) -> std::io::Result<()> {
 }
 
 /// None while nothing answers: not started, or without its local server.
-#[tauri::command]
 pub(crate) async fn sensors() -> Option<Vec<Sensor>> {
     util::blocking(ask).await.ok().flatten()
 }
 
 /// Set LibreHardwareMonitor up, start it and wait for its first readings.
-#[tauri::command]
 pub(crate) async fn sensors_start() -> Result<Vec<Sensor>, String> {
     util::blocking(|| {
         if let Some(sensors) = ask() {

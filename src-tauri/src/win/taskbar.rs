@@ -8,26 +8,13 @@ use windows::Win32::Graphics::Gdi::{
     MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowW, GetClassNameW, GetWindowRect, IsWindowVisible,
+    EnumWindows, FindWindowW, GetClassNameW, GetWindowRect,
 };
 
 /// Minimum visible tray thickness (px) before we treat an auto-hide taskbar as
 /// "shown". Windows keeps a ~1–2 px peek when the bar is hidden; anything larger
 /// means the user has revealed it and the dock/notch must rise with it.
 pub(crate) const TASKBAR_VISIBLE_MIN_PX: i32 = 8;
-
-/// Work area (screen minus the taskbar) of the monitor containing a point,
-/// as (left, top, width, height). Used to keep the dock off the taskbar.
-///
-/// When the taskbar is set to auto-hide, Windows leaves `rcWork` equal to the
-/// full monitor even while the bar is temporarily revealed. We also inset by
-/// any *visible* `Shell_TrayWnd` / `Shell_SecondaryTrayWnd` overlapping this
-/// monitor so the dock and notch sit just above (or beside) the revealed bar
-/// and slide back to the edge when it hides again. Windhawk mods that change
-/// taskbar height are covered because we read the live tray HWND rect.
-pub(crate) fn work_area(x: i32, y: i32) -> Option<(i32, i32, i32, i32)> {
-    work_area_ex(x, y, true)
-}
 
 /// Like [`work_area`], but `follow_visible_tray` can disable the live tray
 /// inset (useful when the user prefers a fixed screen-edge anchor).
@@ -211,48 +198,6 @@ pub(crate) fn cursor_from((left, top, right, bottom): (i32, i32, i32, i32)) -> O
             .max(top - p.y)
             .max(p.y - bottom),
     )
-}
-
-/// Is the OS cursor inside any of the given window-relative CSS-px rects?
-/// `all` short-circuits to "the whole window is interactive" (used during
-/// internal drags and the edge-move overlay). Returns None while the window
-/// is hidden so the watcher can idle.
-pub(crate) fn cursor_in_rects(
-    hwnd: isize,
-    rects: &[(f64, f64, f64, f64)],
-    all: bool,
-) -> Option<bool> {
-    use windows::Win32::UI::HiDpi::GetDpiForWindow;
-    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
-    let handle = HWND(hwnd as *mut c_void);
-    unsafe {
-        if !IsWindowVisible(handle).as_bool() {
-            return None;
-        }
-        let mut p = POINT::default();
-        if GetCursorPos(&mut p).is_err() {
-            return None;
-        }
-        let mut wr = RECT::default();
-        if GetWindowRect(handle, &mut wr).is_err() {
-            return None;
-        }
-        if p.x < wr.left || p.x >= wr.right || p.y < wr.top || p.y >= wr.bottom {
-            return Some(false);
-        }
-        if all {
-            return Some(true);
-        }
-        let dpi = GetDpiForWindow(handle);
-        let dpr = if dpi == 0 { 1.0 } else { dpi as f64 / 96.0 };
-        let cx = (p.x - wr.left) as f64 / dpr;
-        let cy = (p.y - wr.top) as f64 / dpr;
-        Some(
-            rects
-                .iter()
-                .any(|&(x, y, w, h)| cx >= x && cx < x + w && cy >= y && cy < y + h),
-        )
-    }
 }
 
 /// True when the cursor is pressed against the given screen edge, within the

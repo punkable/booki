@@ -1,38 +1,17 @@
-//! WebView2's file-drop interceptor discards browser links. Accept both OLE
-//! formats in the dock, retaining Explorer targeting and physical coordinates.
-//! The notch gets the same target: the dock is tucked away most of the time,
-//! so a link dragged onto the notch reveals the dock and lands there.
+//! What is dragged from other programs to the bar and to the notch: files,
+//! apps of the Start menu and links of a browser.
 use std::cell::Cell;
-use tauri::{Emitter, Manager};
-use windows::core::{implement, w, Ref, BOOL};
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, POINTL};
-use windows::Win32::Graphics::Gdi::ScreenToClient;
+use windows::core::{implement, w, Ref};
+use windows::Win32::Foundation::POINTL;
 use windows::Win32::System::Com::{IDataObject, DVASPECT_CONTENT, FORMATETC, TYMED_HGLOBAL};
 use windows::Win32::System::DataExchange::RegisterClipboardFormatW;
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::{
-    IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop, CF_HDROP,
-    CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE,
+    IDropTarget, IDropTarget_Impl, ReleaseStgMedium, CF_HDROP, CF_UNICODETEXT, DROPEFFECT,
+    DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
-use windows::Win32::UI::WindowsAndMessaging::EnumChildWindows;
-
-#[derive(Clone, serde::Serialize)]
-struct Position {
-    x: i32,
-    y: i32,
-}
-#[derive(Clone, serde::Serialize)]
-struct LinkPayload {
-    url: String,
-    position: Position,
-}
-#[derive(Clone, serde::Serialize)]
-struct Payload {
-    position: Position,
-    paths: Vec<String>,
-}
 
 /// The same target for the bar that Rust draws, which has no page under it.
 /// `notch` is the window of the notch, when it is that one.
@@ -46,36 +25,6 @@ pub(crate) fn target(app: &tauri::AppHandle, notch: Option<isize>) -> IDropTarge
     .into()
 }
 
-/// Call on the WebView's apartment thread after its child windows exist.
-/// `host` is the window whose WebView children get the target; events go out
-/// with positions in the dock's client area.
-pub fn install(host: isize, app: tauri::AppHandle) {
-    unsafe extern "system" fn visit(child: HWND, data: LPARAM) -> BOOL {
-        let app = &*(data.0 as *const tauri::AppHandle);
-        let target: IDropTarget = Target {
-            app: app.clone(),
-            valid: Cell::new(false),
-            bar: false,
-            notch: None,
-        }
-        .into();
-        // Match wry's interception: the original target must be revoked first.
-        if RevokeDragDrop(child).is_ok() {
-            if let Err(error) = RegisterDragDrop(child, &target) {
-                log::warn!("link drop registration: {error}");
-            }
-        }
-        true.into()
-    }
-    unsafe {
-        let _ = EnumChildWindows(
-            Some(HWND(host as _)),
-            Some(visit),
-            LPARAM(&app as *const _ as isize),
-        );
-    }
-}
-
 #[implement(IDropTarget)]
 struct Target {
     app: tauri::AppHandle,
@@ -86,33 +35,12 @@ struct Target {
     notch: Option<isize>,
 }
 impl Target {
-    /// The dock's page hears it, even if it has to be made first.
-    fn tell(&self, event: &str, what: impl serde::Serialize) {
-        if let Ok(what) = serde_json::to_value(what) {
-            crate::page::tell(&self.app, "dock", event, what);
-        }
-    }
-
     fn over_bar(&self, over: Option<Vec<String>>) {
         if self.bar {
             crate::bar::files_over(over);
         }
     }
 
-    fn position(&self, point: &POINTL) -> Position {
-        let mut point = POINT {
-            x: point.x,
-            y: point.y,
-        };
-        let dock = self.app.get_webview_window("dock");
-        if let Some(root) = dock.and_then(|dock| dock.hwnd().ok()) {
-            let _ = unsafe { ScreenToClient(HWND(root.0), &mut point) };
-        }
-        Position {
-            x: point.x,
-            y: point.y,
-        }
-    }
     /// What to answer, of what the other side offers: the Start menu lets its
     /// apps be linked and nothing else.
     fn taken(offered: DROPEFFECT) -> DROPEFFECT {
@@ -214,7 +142,7 @@ impl IDropTarget_Impl for Target_Impl {
         &self,
         data: Ref<'_, IDataObject>,
         _: MODIFIERKEYS_FLAGS,
-        point: &POINTL,
+        _point: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         let paths = data.as_ref().map(Target::things).unwrap_or_default();
@@ -238,21 +166,13 @@ impl IDropTarget_Impl for Target_Impl {
         }
         if self.bar {
             self.over_bar(valid.then_some(paths));
-        } else if valid {
-            self.tell(
-                "tauri://drag-enter",
-                Payload {
-                    position: self.position(point),
-                    paths: Vec::new(),
-                },
-            );
         }
         Ok(())
     }
     fn DragOver(
         &self,
         _: MODIFIERKEYS_FLAGS,
-        point: &POINTL,
+        _point: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         unsafe {
@@ -262,15 +182,6 @@ impl IDropTarget_Impl for Target_Impl {
                 DROPEFFECT_NONE
             };
         }
-        if self.valid.get() && self.notch.is_none() && !self.bar {
-            let _ = self.app.emit(
-                "tauri://drag-over",
-                Payload {
-                    position: self.position(point),
-                    paths: Vec::new(),
-                },
-            );
-        }
         Ok(())
     }
     fn DragLeave(&self) -> windows::core::Result<()> {
@@ -278,8 +189,6 @@ impl IDropTarget_Impl for Target_Impl {
         self.over_bar(None);
         if let Some(notch) = self.notch {
             crate::bar::files_over_notch(notch, false);
-        } else if !self.bar {
-            let _ = self.app.emit("tauri://drag-leave", ());
         }
         Ok(())
     }
@@ -287,7 +196,7 @@ impl IDropTarget_Impl for Target_Impl {
         &self,
         data: Ref<'_, IDataObject>,
         _: MODIFIERKEYS_FLAGS,
-        point: &POINTL,
+        _point: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         self.valid.set(false);
@@ -316,33 +225,10 @@ impl IDropTarget_Impl for Target_Impl {
                 unsafe {
                     *effect = taken;
                 }
-            } else if self.bar {
+            } else {
+                // A link let go on the notch is for the bar too.
                 let link = Target::link(data).filter(|_| paths.is_empty());
                 crate::bar::dropped(paths, link);
-                unsafe {
-                    *effect = taken;
-                }
-            } else if !paths.is_empty() {
-                self.tell(
-                    "tauri://drag-drop",
-                    Payload {
-                        position: self.position(point),
-                        paths,
-                    },
-                );
-                unsafe {
-                    *effect = taken;
-                }
-            } else if let Some(url) = Target::link(data) {
-                let _ = self.app.emit("tauri://drag-leave", ());
-                // Where it landed: on the Collector card it starts at once.
-                self.tell(
-                    "booki://link-drop",
-                    LinkPayload {
-                        url,
-                        position: self.position(point),
-                    },
-                );
                 unsafe {
                     *effect = taken;
                 }

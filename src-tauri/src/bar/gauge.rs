@@ -65,6 +65,7 @@ pub(crate) struct Gauge {
     pub scribbles: Scribbles,
     pub minds: Minds,
     pub form: Form,
+    pub warmth: super::warmth::Warmth,
     /// What is written in its field.
     pub written: String,
 }
@@ -322,7 +323,10 @@ impl Gauge {
                     end
                 }
             }
-            "system" => system(&mut cells, top, pin, on),
+            "system" => {
+                let end = system(&mut cells, top, pin, on);
+                self.warmth.cells(&mut cells, end, words)
+            }
             "wifi" => self.links.wifi(&mut cells, top, on.seen, words),
             "bluetooth" => self.links.bluetooth(&mut cells, top, on.seen, words),
             "winsettings" => pages(&mut cells, top, words),

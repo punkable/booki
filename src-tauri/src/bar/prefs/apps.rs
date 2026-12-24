@@ -29,6 +29,27 @@ pub(crate) struct Offer {
     pub tool: bool,
 }
 
+/// The address of a page, if that is what was written: "example.com" too.
+pub(crate) fn site(written: &str) -> Option<String> {
+    let text = written.trim();
+    let whole = if text.contains("://") {
+        text.to_string()
+    } else {
+        format!("https://{text}")
+    };
+    let link = super::super::fetches::link(&whole)?;
+    let host = link
+        .split("://")
+        .nth(1)?
+        .split(['/', '?', '#', ':'])
+        .next()?;
+    let (name, end) = host.rsplit_once('.')?;
+    let known = end.len() >= 2 && end.chars().all(|letter| letter.is_alphabetic());
+    // A program is no page.
+    let file = ["exe", "lnk", "msi", "bat"].contains(&end.to_lowercase().as_str());
+    (!name.is_empty() && known && !file).then_some(link)
+}
+
 fn act(what: &'static str, about: &str) -> Act {
     Act::Pref(Pref::Do(what, about.into()))
 }
@@ -274,6 +295,14 @@ fn chosen(to: &mut Build, all: &[PinnedApp]) {
 /// The apps of this PC that are not there yet: those that are used most, or
 /// all that a search finds.
 fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
+    if let Some(site) = site(&to.state.written).filter(|_| !query.is_empty()) {
+        to.open();
+        let label = (to.t("apps.web"), site.as_str());
+        let add = act("site-add", &site);
+        to.button(label, to.t("apps.webAdd"), Kind::Primary, add);
+        to.end("");
+        return;
+    }
     let Some(shelf) = to.state.facts.shelf.clone() else {
         return;
     };
@@ -705,6 +734,28 @@ mod tests {
         let place =
             |(at, id): (usize, &&str)| (id.to_string(), [0.0, at as f32 * 50.0, 300.0, 50.0]);
         ids.iter().enumerate().map(place).collect()
+    }
+
+    #[test]
+    fn an_address_is_told_from_the_name_of_an_app() {
+        for (text, is) in [
+            ("example.com", "https://example.com"),
+            ("HTTP://a.b.es/C", "http://a.b.es/C"),
+        ] {
+            assert_eq!(super::site(text).as_deref(), Some(is));
+        }
+        for text in [
+            "",
+            "notepad",
+            "notepad.exe",
+            "paint 3.0",
+            "3.14",
+            "file://a.b/c",
+            "me@x.",
+            ".com",
+        ] {
+            assert_eq!(super::site(text), None, "{text}");
+        }
     }
 
     #[test]

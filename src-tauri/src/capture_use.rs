@@ -74,8 +74,6 @@ pub(crate) fn start(app: &tauri::AppHandle) {
         }
     });
 }
-
-#[tauri::command]
 pub(crate) fn capture_use() -> CaptureUse {
     #[cfg(windows)]
     {

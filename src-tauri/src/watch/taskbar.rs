@@ -12,11 +12,10 @@
 //! never sits under it), but dropping back to the screen edge waits
 //! `taskbar_settle_ms` and holds while the cursor is over the dock
 //! or notch — otherwise the bar vanishes before you can use it.
-use crate::dock_window::{pick_monitor, position_dock};
-use crate::notch_window::position_notch;
+use crate::dock_window::pick_monitor;
 use crate::{config, win, DISPLAYS, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 pub(super) fn run(handle: AppHandle) {
     let mut last_seen: Option<(i32, i32, i32, i32)> = None;
@@ -94,13 +93,7 @@ pub(super) fn run(handle: AppHandle) {
             continue;
         };
 
-        let apply = |edge: &str| {
-            if let Some(dock) = handle.get_webview_window("dock") {
-                let _ = position_dock(&dock, edge);
-            }
-            if let Some(notch) = handle.get_webview_window("notch") {
-                let _ = position_notch(&notch, edge);
-            }
+        let apply = |_edge: &str| {
             crate::bar::place_again();
         };
 
