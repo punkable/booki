@@ -436,18 +436,24 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
     }
     to.y += (count as f32 / many).ceil() * 54.0 + 6.0;
     let mut x = to.x;
+    let all_key = if whole { "library.done" } else { "add.all" };
     let all = (
         if whole { "chevron-up" } else { "grid" },
-        if whole { "library.done" } else { "add.all" },
+        all_key,
         Act::Pref(Pref::Fold("shelf")),
     );
     let into = to.state.pin.clone().unwrap_or_default();
+    // On the board, a file or a folder are in the menu of its last place.
+    let board = to.state.pin.is_none();
     for (glyph, key, does) in [
         all,
         ("app", "add.browse", act("browse", &into)),
         ("folder", "apps.addFolder", act("browse-folder", &into)),
         ("refresh", "apps.refresh", act("shelf-again", "")),
     ] {
+        if board && key != all_key && key != "apps.refresh" {
+            continue;
+        }
         let says = to.t(key);
         let long = (to.measure)(says, 13.0, 600) + 48.0;
         if x + long > to.x + to.wide {

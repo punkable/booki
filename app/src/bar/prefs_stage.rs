@@ -1772,6 +1772,7 @@ impl Stage {
                 });
             }
             "browse" | "browse-folder" => {
+                self.close_menu();
                 let folder = what == "browse-folder";
                 let into = self.open_group();
                 self.browse(folder, move |app, path| {

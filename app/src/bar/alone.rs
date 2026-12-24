@@ -60,6 +60,10 @@ fn part(version: &str) -> String {
 fn belongs(path: &str) -> bool {
     let file = path.rsplit(['\\', '/']).next().unwrap_or("").to_lowercase();
     let not = ["unins", "setup", "install", "update", "booki"];
+    // Windows opens it by itself when something fails.
+    if path.to_lowercase().contains("feedbackhub") {
+        return false;
+    }
     let program = file.ends_with(".exe") || file.ends_with(".lnk");
     !path.is_empty() && !(program && not.iter().any(|name| file.contains(name)))
 }

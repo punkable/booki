@@ -360,6 +360,13 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                     let mut all = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
                     all.any(|pin| pin.kind == kind)
                 };
+                all.push(row("app", text("add.browse"), act("browse", "")));
+                all.push(row(
+                    "folder",
+                    text("apps.addFolder"),
+                    act("browse-folder", ""),
+                ));
+                all.push(Item::Line);
                 all.push(row(
                     "folder-plus",
                     text("library.newGroup"),
