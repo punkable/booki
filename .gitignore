@@ -24,7 +24,6 @@ test-results/
 # Rust / Tauri
 src-tauri/target/
 src-tauri/gen/
-tools/native-dock/target/
 
 # Presentation: generated capture fixtures and temporary render bundles
 tools/presentation/public/

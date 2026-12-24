@@ -2077,3 +2077,5 @@ body.native-bar:not(.bar-yields) .dock .tile > *, body.native-bar:not(.bar-yield
 /* What Rust's bar opens takes the keyboard without a click on this page: the
    panel itself needs no ring, what is inside it does. */
 body.native-bar :is(.productivity-panel, .stack, .menu):focus-visible { outline: none; }
+/* It is measured where Rust has it: no entrance, no slide of its own. */
+body.native-bar:not(.bar-yields) .dock { animation: none !important; transition: none !important; transform: none !important; translate: none !important; scale: none !important; }

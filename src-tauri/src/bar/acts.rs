@@ -42,6 +42,8 @@ pub(super) struct Press {
     from: [f32; 2],
     since: Instant,
     pub drag: Option<Drag>,
+    /// The bar itself is on its way to another edge.
+    pub edge: bool,
 }
 
 /// A tile that is being moved.
@@ -321,11 +323,9 @@ impl Stage {
         self.comings.busy(true, Instant::now());
         self.see_guest();
         if let Some(page) = self.app.get_webview_window("dock") {
-            if let (Ok(window), Some(at)) = (page.hwnd(), pointer_at()) {
-                let window = windows::Win32::Foundation::HWND(window.0);
-                let [x, y] = hands::from(window, at);
-                more["x"] = json!(x as f32 / self.scale);
-                more["y"] = json!(y as f32 / self.scale);
+            if let Some([x, y]) = self.on_page() {
+                more["x"] = json!(x);
+                more["y"] = json!(y);
             }
             if what != "failed" && what != "drag" {
                 let _ = page.set_focus();
@@ -334,6 +334,27 @@ impl Stage {
         more["do"] = json!(what);
         more["scroll"] = json!(self.scroll);
         crate::page::tell(&self.app, "dock", "booki://bar-act", more);
+    }
+
+    fn tell_edge(&self, what: &str, cancel: bool) {
+        // Where the hand is now is all that counts: nothing waits for a page
+        // that is still coming, but the end does.
+        if what == "edgeAt" && !crate::page::ready("dock") {
+            return;
+        }
+        let [x, y] = self.on_page().unwrap_or_default();
+        let told = json!({ "do": what, "x": x, "y": y, "cancel": cancel, "scroll": self.scroll });
+        crate::page::tell(&self.app, "dock", "booki://bar-act", told);
+    }
+
+    /// The pointer as the page counts.
+    fn on_page(&self) -> Option<[f32; 2]> {
+        let page = crate::page::window("dock");
+        if page == 0 {
+            return None;
+        }
+        let window = windows::Win32::Foundation::HWND(page as *mut _);
+        Some(hands::from(window, pointer_at()?).map(|side| side as f32 / self.scale))
     }
 
     /// The page is on the screen only while it has something to show.
@@ -397,6 +418,10 @@ impl Stage {
                 Hand::Menu => self.menu(self.over),
                 Hand::Wheel(turned, held) => self.wheel(turned, held),
                 Hand::Lost => {
+                    if self.press.as_ref().is_some_and(|press| press.edge) {
+                        self.press = None;
+                        self.tell_edge("edgeEnd", true);
+                    }
                     if self.press.take().is_some_and(|press| press.drag.is_some()) {
                         self.put_back();
                     }
@@ -447,6 +472,7 @@ impl Stage {
             from,
             since: Instant::now(),
             drag: None,
+            edge: false,
         });
         self.see_guest();
         self.wake();
@@ -466,6 +492,11 @@ impl Stage {
         let Some(press) = self.press.take() else {
             return;
         };
+        if press.edge {
+            self.tell_edge("edgeEnd", false);
+            self.reach();
+            return;
+        }
         match press.drag {
             Some(drag) => self.drop_tile(press.id.unwrap_or_default(), drag),
             None => {
@@ -496,11 +527,17 @@ impl Stage {
             self.drag(at);
             return;
         }
+        if press.edge {
+            self.tell_edge("edgeAt", false);
+            return;
+        }
         let Some(id) = press.id.clone() else {
-            // The bar itself: it goes to another edge.
+            // The bar itself: it goes to another edge. The page shows where,
+            // and hears of the hand from here, which has the button.
             if moved > 20.0 {
-                self.press = None;
-                self.hands.let_go();
+                if let Some(press) = &mut self.press {
+                    press.edge = true;
+                }
                 self.ask("edge", json!({}));
             }
             return;

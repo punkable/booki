@@ -125,7 +125,7 @@ Use-Booki 'opens' @{} {
 }
 Use-Booki 'tucks' @{ autoHideMode = 'edge' } {
   Save-Picture 'tucks-tucked'; $half = [int]($area.Width / 2)
-  Move-Hand $half ($area.Bottom - 5); Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'tucks-called'
+  Move-Hand $half ($area.Bottom - 21); Push-Button 2 4; Start-Sleep -Milliseconds 1200; Save-Picture 'tucks-called'
   Move-Hand $half $row; Start-Sleep -Milliseconds 1500; Save-Picture 'tucks-stays'; Move-Hand 300 60; Start-Sleep -Milliseconds 1800; Save-Picture 'tucks-again'
 }
 $many = 1..26 | ForEach-Object { & $app "many$_" "Item $_" 'explorer.exe' }
@@ -142,6 +142,11 @@ Use-Booki 'edge' @{} {
   $end = $first - 32; Move-Hand $end $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly $end $row 200 300; Start-Sleep -Milliseconds 700; Move-Slowly 200 300 30 330
   Start-Sleep -Milliseconds 400; Save-Picture 'edge-moving' $screen.Bounds.Height; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 3
   Say "after taking it to the left: $((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).edge)"; Save-Picture 'edge-moved' $screen.Bounds.Height
+}
+# Held down, the bar can be edited; Escape ends it.
+Use-Booki 'edit' @{} {
+  Move-Hand ($first + 54) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1100; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+  Start-Sleep -Milliseconds 900; Save-Picture 'edit-on'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Save-Picture 'edit-off'
 }
 # The notch at rest, in each of its shapes, with a timer going, and its page's to compare.
 $soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1500000

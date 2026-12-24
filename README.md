@@ -258,7 +258,7 @@ Questions or bugs: **[punkable@protonmail.com](mailto:punkable@protonmail.com)**
 
 ## Development
 
-Booki's engine is Rust, on Tauri 2 and Win32 (`src-tauri/`). The dock (plain JavaScript) and Settings (React) are drawn by WebView2, and are on their way to Rust too: [tools/native-dock](tools/native-dock) draws the bar with Direct2D and Windows' compositor, with no browser. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
+Booki's engine is Rust, on Tauri 2 and Win32 (`src-tauri/`). It also draws the dock and the notch, with Direct2D and Windows' compositor (`src-tauri/src/bar/`). Panels, menus and Settings are pages (plain JavaScript and React) shown by WebView2, and exist only while they are open. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
 
 ```bash
 npm ci

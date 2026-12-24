@@ -1036,6 +1036,10 @@ impl Stage {
     /// What can be touched: the bar, and over it the icons that grow while the
     /// pointer is on them.
     pub(super) fn reach(&self) {
+        // Hidden, it would lose the button that is down.
+        if self.press.as_ref().is_some_and(|press| press.edge) {
+            return;
+        }
         if !self.out || self.leaves_at.is_some() || self.page.yields {
             self.hands.hide();
             return;

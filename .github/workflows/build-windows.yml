@@ -157,15 +157,21 @@ jobs:
             @{ id = 'clock'; kind = 'widget'; widget = 'clock' },
             @{ id = 'system'; kind = 'widget'; widget = 'system' })
           # As shipped, captures leave Booki out: the first picture must not
-          # show any of it. The others are to be looked at.
-          foreach ($look in @{ name = 'page-private'; mode = 'off'; seen = $false; settle = 25 }, @{ name = 'page-out'; mode = 'off'; seen = $true; settle = 60 }, @{ name = 'page-tucked'; mode = 'edge'; seen = $true; settle = 60 }) {
+          # show any of it. The others are to be looked at. Rust's lets its
+          # pages go after a while, so it is given that while.
+          $looks = @{ name = 'private'; mode = 'off'; seen = $false; engine = 'rust'; settle = 25 },
+            @{ name = 'page-out'; mode = 'off'; seen = $true; engine = 'page'; settle = 60 },
+            @{ name = 'page-tucked'; mode = 'edge'; seen = $true; engine = 'page'; settle = 60 },
+            @{ name = 'rust-out'; mode = 'off'; seen = $true; engine = 'rust'; settle = 190 },
+            @{ name = 'rust-tucked'; mode = 'edge'; seen = $true; engine = 'rust'; settle = 190 }
+          foreach ($look in $looks) {
             Get-ChildItem $data -File | Remove-Item -Force
-            @{ pinned = $pins; theme = 'dark'; autoHideMode = $look.mode; captureVisible = $look.seen; onboarded = $true; seenVersion = (Get-Content package.json | ConvertFrom-Json).version; language = 'en' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
-            ./tools/native-dock/measure.ps1 -Program $program.FullName -Name $look.name -Settle $look.settle
+            @{ pinned = $pins; theme = 'dark'; autoHideMode = $look.mode; captureVisible = $look.seen; dockEngine = $look.engine; onboarded = $true; settingsRev = 12; seenVersion = (Get-Content package.json | ConvertFrom-Json).version; language = 'en' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+            ./scripts/weigh-windows.ps1 -Program $program.FullName -Name $look.name -Settle $look.settle -Seconds 30
             Start-Sleep -Seconds 3
           }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: measure-page
+          name: measure
           path: measure/

@@ -22,14 +22,14 @@ export function previousReleases() { return [release150(), release140(), release
 
 export function currentRelease() {
   return { version: "1.5.1", date: "2026-12-23", headline: t("release151.headline"), sections: [
-    { icon: "performance", title: t("release151.engineTitle"), notes: [t("release151.engine"), t("release151.open"), t("release151.rest")] },
+    { icon: "performance", title: t("release151.engineTitle"), notes: [t("release151.dock"), t("release151.engine"), t("release151.open"), t("release151.rest")] },
     { icon: "palette", title: t("tab.appearance"), notes: [t("release151.look")] },
     { icon: "bell", title: t("notices.title"), notes: [t("release151.quiet")] },
     { icon: "sparkles", title: t("learn.title"), notes: [t("release151.learning")] },
     { icon: "headphones", title: t("release150.batteryTitle"), notes: [t("release151.pods")] },
-    { icon: "settings", title: t("release140.settingsTitle"), notes: [t("release151.settings"), t("release151.updates")] },
+    { icon: "settings", title: t("release140.settingsTitle"), notes: [t("release151.settings"), t("release151.pages"), t("release151.updates")] },
     { icon: "agent-working", title: t("assist.title"), notes: [t("release151.assistant"), t("release151.usage")] },
-    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release151.fixes")] },
+    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release151.fixes"), t("release151.fixes2")] },
   ] };
 }
 function release150() {

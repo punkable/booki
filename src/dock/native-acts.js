@@ -7,7 +7,7 @@ import { WIDGET_VARIANTS } from "../widgets-meta.js";
 import { openAddPanel } from "./add-flyout.js";
 import { persist } from "./config-sync.js";
 import { dockEl } from "./dom.js";
-import { enterEdgeMove } from "./edge-move.js";
+import { endEdgeMove, enterEdgeMove, updateEdgePreview } from "./edge-move.js";
 import { enterEdit } from "./edit-reorder.js";
 import { closeStack } from "./flyout.js";
 import { fitDock, frameSettled, reframe } from "./frame.js";
@@ -40,6 +40,7 @@ async function save(pinned) {
   reframe();
 }
 
+let edgeMoving = null;
 const acts = {
   open({ id, shift, ctrl }) {
     const parent = S.cfg.pinned.find((pin) => pin.id === id || (pin.children || []).some((child) => child.id === id));
@@ -65,7 +66,17 @@ const acts = {
   edit: () => enterEdit(),
   edge({ x, y }) {
     S.edgeMove = { x: 0, y: 0, active: true, ready: false, lastX: x, lastY: y, target: S.cfg.edge };
-    enterEdgeMove();
+    edgeMoving = enterEdgeMove();
+  },
+  edgeAt({ x, y }) {
+    if (!S.edgeMove) return;
+    S.edgeMove.lastX = x; S.edgeMove.lastY = y;
+    updateEdgePreview(x, y);
+  },
+  async edgeEnd({ x, y, cancel }) {
+    await edgeMoving;
+    acts.edgeAt({ x, y });
+    if (S.edgeMove) await endEdgeMove(!cancel);
   },
   async remove({ id }) {
     const item = S.cfg.pinned.find((pin) => pin.id === id);
