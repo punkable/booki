@@ -69,11 +69,11 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 <p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A Rust engine, light by design: what Rust follows all day, the dock it draws, and what it weighs" /></p>
 
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
-- **Rust draws the dock, the notch and most of what they open**: menus, notices, groups and folders, the notch's card and the launcher, with Direct2D and Windows' own compositor. There is no web page behind them.
-- **What is still a page comes and goes.** The panels of the widgets and Settings are loaded when you open one and leave when you are done, so at rest Booki is a single process.
+- **Rust draws the dock, the notch and most of what they open**: menus, notices, groups and folders, the notch's card, the launcher and the panels of music, volume, battery, devices, system and clock, with Direct2D and Windows' own compositor. There is no web page behind them.
+- **What is still a page comes and goes.** The other panels (notes, clipboard, weather, focus, AI usage, updates, Collector) and Settings are loaded when you open one and leave when you are done, so at rest Booki is a single process.
 - **Small to install.** One installer of about 4 MB, for you only, with nothing else to add.
 
-Measured on a real Windows with six apps and two widgets: **9.2 MB** with the dock in sight and **6.5 MB** tucked away, in one process. The same dock drawn by a web page took 76.7 MB in seven. Menus, groups and folders open in that same process. While a widget's panel is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
+Measured on a real Windows with six apps and two widgets: **9.2 MB** with the dock in sight and **6.5 MB** tucked away, in one process. The same dock drawn by a web page took 76.7 MB in seven. Menus, groups and folders open in that same process. While one of the other panels is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
 
 ## See it move
 
@@ -264,7 +264,7 @@ Questions or bugs: **[punkable@protonmail.com](mailto:punkable@protonmail.com)**
 
 ## Development
 
-Booki's engine is Rust, on Tauri 2 and Win32 (`src-tauri/`). It also draws the dock, the notch, their menus, notices, groups, folders and the launcher, with Direct2D and Windows' compositor (`src-tauri/src/bar/`). The panels of the widgets and Settings are pages (plain JavaScript and React) shown by WebView2, and exist only while they are open. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
+Booki's engine is Rust, on Tauri 2 and Win32 (`src-tauri/`). It also draws the dock, the notch, their menus, notices, groups, folders and the launcher, with Direct2D and Windows' compositor (`src-tauri/src/bar/`). The larger widget panels and Settings are pages (plain JavaScript and React) shown by WebView2, and exist only while they are open. Linux/macOS can preview the frontend with sample data; native behavior requires Windows and WebView2.
 
 ```bash
 npm ci

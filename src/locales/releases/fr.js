@@ -77,7 +77,7 @@ export default {
   "release151.engine": "Rust suit tout seul les fenêtres, les applis épinglées, l’usage des IA, les mises à jour et le moment où le dock s’efface. L’interface ne dessine que ce qui change.",
   "release151.engineTitle": "Le moteur, en Rust",
   "release151.fixes": "Blip fonctionne aussi s’il vient du Microsoft Store, et une appli que vous décidez de garder ne disparaît plus.",
-  "release151.dock": "Le dock, le notch et presque tout ce qu’ils ouvrent sont désormais dessinés par Rust, avec le compositeur de Windows : les menus, les avis, les groupes et dossiers, la carte du notch et la recherche. Au repos, Booki n’est qu’un seul processus, et les ouvrir n’y change plus rien. S’il s’affiche mal sur votre PC, Réglages → Système revient à l’ancien.",
+  "release151.dock": "Le dock, le notch et presque tout ce qu’ils ouvrent sont désormais dessinés par Rust, avec le compositeur de Windows : les menus, les avis, les groupes et dossiers, la carte du notch, la recherche et les panneaux de musique, volume, batterie, appareils, système et horloge. Au repos, Booki n’est qu’un seul processus, et les ouvrir n’y change plus rien. S’il s’affiche mal sur votre PC, Réglages → Système revient à l’ancien.",
   "release151.pages": "Les profils et les sauvegardes ont leur propre page, et Accueil, Dock et Notch montrent en images ce que change chaque choix.",
   "release151.fixes2": "Ce qui se cache des captures ne laisse plus son verre visible, un dock très rempli rétrécit jusqu’à ce que tout tienne, et les lecteurs d’écran lisent et actionnent le dock, ses menus et ses panneaux.",
   "release151.headline": "Un moteur en Rust qui reconnaît mieux vos applis, interrompt moins et pèse moins",

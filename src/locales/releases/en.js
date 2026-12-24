@@ -77,7 +77,7 @@ export default {
   "release151.engine": "Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.",
   "release151.engineTitle": "The engine, in Rust",
   "release151.fixes": "Blip also works if you installed it from the Microsoft Store, and an app you decide to keep no longer disappears again.",
-  "release151.dock": "Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card and the launcher. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.",
+  "release151.dock": "Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card, the launcher and the panels of music, volume, battery, devices, system and clock. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.",
   "release151.pages": "Profiles and backups have a page of their own, and Home, Dock and Notch show with pictures what each choice changes.",
   "release151.fixes2": "What hides from screen captures no longer leaves its glass behind, a crowded dock shrinks until everything fits, and screen readers read and press the dock, its menus and its panels.",
   "release151.headline": "A Rust engine that knows your apps better, interrupts less and weighs less",
