@@ -287,7 +287,7 @@ impl Stage {
     fn show_gauge(&mut self, keys: bool) {
         let links = self.gauge_kind() == "collector";
         if let Some(gauge) = &mut self.desk.gauge {
-            if links || !gauge.scribbles.id.is_empty() {
+            if links || gauge.clips.editing.is_some() || !gauge.scribbles.id.is_empty() {
                 let wide = gauge::INNER - PAPER * 2.0;
                 let page = self.paint.page(&gauge.written, NOTED, wide);
                 let tall = page.map_or(0.0, |page| page.tall);
@@ -375,9 +375,20 @@ impl Stage {
             Clip::Private(id, on) => drop(spawn(clips::clipboard_private(id, on))),
             Clip::Forget(id) => drop(spawn(clips::clipboard_delete(id))),
             Clip::Edit(id) => {
-                let pin = gauge.id.clone();
-                self.close_gauge();
-                return self.ask("clip", json!({ "id": pin, "clip": id }));
+                let Some(entry) = gauge.clips.get(id) else {
+                    return;
+                };
+                gauge.written = entry.text.clone();
+                gauge.clips.editing = Some(id);
+                self.close_menu();
+                return self.write_in_gauge();
+            }
+            Clip::Written(keep) => {
+                gauge.clips.editing = None;
+                let text = std::mem::take(&mut gauge.written);
+                if keep && !text.trim().is_empty() {
+                    spawn(clips::clipboard_copy(text));
+                }
             }
             Clip::Clear if clearing => drop(spawn(clips::clipboard_clear())),
             Clip::Clear => {
@@ -507,7 +518,7 @@ impl Stage {
                     self.use_gauge(part, act, Held::default());
                 }
                 Used::Wrote(text) => {
-                    let clips = self.gauge_kind() == "clipboard";
+                    let clips = self.gauge_kind() == "clipboard" && !self.edits_clip();
                     if let Some(gauge) = &mut self.desk.gauge {
                         if clips {
                             gauge.clips.query = text;
@@ -531,6 +542,7 @@ impl Stage {
                     let new = gauge.is_some_and(|one| one.chores.writing == Writing::New);
                     self.use_chore(if new { Chore::Add } else { Chore::Keep });
                 }
+                Used::Entered(_) if self.edits_clip() => self.use_clip(Clip::Written(true)),
                 Used::Entered(_) => {
                     let words = words(native_text::current());
                     let gauge = self.desk.gauge.as_ref();
@@ -547,6 +559,7 @@ impl Stage {
                     };
                     self.open_menu(menu, anchor, keys);
                 }
+                Used::Close if self.edits_clip() => self.use_clip(Clip::Written(false)),
                 Used::Close => self.close_gauge(),
                 // Its own menu is not somewhere else.
                 Used::Away if !self.desk.menu.as_ref().is_some_and(|menu| menu.shown) => {
@@ -555,6 +568,11 @@ impl Stage {
                 _ => {}
             }
         }
+    }
+
+    fn edits_clip(&self) -> bool {
+        let gauge = self.desk.gauge.as_ref();
+        gauge.is_some_and(|gauge| gauge.clips.editing.is_some())
     }
 
     fn use_gauge(&mut self, part: Option<f32>, act: Act, held: Held) {

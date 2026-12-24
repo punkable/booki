@@ -71,16 +71,16 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
 - **Rust draws the dock, the notch, Settings and almost everything they open**: menus, notices, groups and folders, the notch's card, the launcher and the panels of the widgets, with Direct2D and Windows' own compositor. There is no web page behind them.
-- **What is still a page comes and goes.** Arranging the dock by hand and adding things from its menu are loaded when you use them and leave when you are done, so at rest Booki is a single process.
+- **What is still a page comes and goes.** The dock's edit mode, moving it to another edge and the panel of all the widgets are loaded when you use them and leave when you are done, so at rest Booki is a single process.
 - **Small to install.** One installer of about 4 MB, for you only, with nothing else to add.
 
 **Is all of it Rust?** No, and here is what is and what is not. About two thirds of Booki's own code is Rust.
 
 | Rust | Still a web page |
 |---|---|
-| The engine that follows your PC and what Booki learns | Adding things from the dock's own menu |
-| The dock, the notch and Settings | The dock's edit mode and moving it to another edge |
-| Menus, notices, groups, folders and the launcher | Editing an entry of the clipboard |
+| The engine that follows your PC and what Booki learns | Moving the dock to another edge, and its edit mode |
+| The dock, the notch and Settings | The panel that shows all the widgets together |
+| Menus, notices, groups, folders and the launcher | The first welcome |
 | The panels of the widgets | The earlier dock and Settings, kept as a spare for a PC where the new ones do not draw well |
 
 Measured on a real Windows with six apps and two widgets: **9.4 MB** with the dock in sight and **7.1 MB** tucked away, in one process. The same dock drawn by a web page took 77.5 MB in seven. Menus, groups and folders open in that same process. While one of those pages is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).

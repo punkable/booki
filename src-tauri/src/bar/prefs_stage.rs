@@ -148,6 +148,9 @@ impl Stage {
         if tab == Some(NEWS) {
             self.do_pref("whats-new", String::new());
         }
+        if tab == Some("apps:add") {
+            self.do_pref("add-apps", String::new());
+        }
         let pin = tab.and_then(|tab| tab.strip_prefix("widget:"));
         let pin = pin.map(crate::util::percent_decoded);
         if let Some(id) = pin.filter(|id| self.any_pin(id).is_some()) {

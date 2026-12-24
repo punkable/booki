@@ -262,6 +262,7 @@ pub(crate) fn page_of(name: &str) -> Option<&'static str> {
         "general" | "shortcuts" => "system",
         "faq" => "about",
         "clipboard" => "widgets",
+        "apps:add" => "apps",
         name if name.starts_with("widget:") || name == "widgets:add" => "widgets",
         name => name,
     };

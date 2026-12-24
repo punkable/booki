@@ -12,7 +12,9 @@ pub(crate) enum Clip {
     /// It stays when the others go; it is never written to the disk.
     Keep(u64, bool),
     Private(u64, bool),
+    /// Write in it: what is written is copied, or left.
     Edit(u64),
+    Written(bool),
     Forget(u64),
     /// All of them: asked for twice.
     Clear,
@@ -38,6 +40,8 @@ pub(crate) struct Clips {
     pub clearing: bool,
     /// One line each.
     pub compact: bool,
+    /// The one that is written in.
+    pub editing: Option<u64>,
 }
 
 const IN: f32 = 12.0;
@@ -90,6 +94,34 @@ impl Clips {
 
     pub(crate) fn get(&self, id: u64) -> Option<&ClipEntry> {
         self.all.iter().flatten().find(|one| one.id == id)
+    }
+
+    /// One of them, to be written in: `tall` is how much its text takes.
+    pub(crate) fn editor(
+        cells: &mut Vec<Cell>,
+        [x, y, wide]: [f32; 3],
+        tall: f32,
+        words: &Words,
+    ) -> f32 {
+        let tall = (tall + 24.0).max(150.0);
+        cells.push(Cell::new(
+            [x, y, wide, tall],
+            Look::Paper,
+            words.get("clip.edit"),
+        ));
+        let half = (wide - 8.0) / 2.0;
+        for (nth, (glyph, key, kind, keep)) in [
+            ("copy", "clip.save", Kind::Primary, true),
+            ("", "clip.cancel", Kind::Plain, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let place = [x + nth as f32 * (half + 8.0), y + tall + 10.0, half, 34.0];
+            let cell = Cell::new(place, Look::Button { glyph, kind }, words.get(key));
+            cells.push(cell.does(Act::Clip(Clip::Written(keep))));
+        }
+        y + tall + 52.0
     }
 
     /// Its cells, from `y` down. Says where they end.

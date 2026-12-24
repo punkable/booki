@@ -296,7 +296,7 @@ impl Gauge {
         cells.push(Cell::new([0.0, 52.0, WIDE, 1.0], Look::Line, "").stays());
         let mut top = 62.0;
         let (mut field, mut hint) = (None, String::new());
-        if widget == "clipboard" {
+        if widget == "clipboard" && self.clips.editing.is_none() {
             hint = words.get("clip.search").into();
             let at = [PAD, top, INNER, 32.0];
             cells.push(Cell::new(at, Look::Field, &*hint).stays());
@@ -306,6 +306,9 @@ impl Gauge {
         let end = match widget {
             "media" => song(&mut cells, top, on),
             "volume" => self.volume(&mut cells, top, on),
+            "clipboard" if self.clips.editing.is_some() => {
+                Clips::editor(&mut cells, [PAD, top, INNER], self.form.tall, words)
+            }
             "clipboard" => {
                 let place = [PAD, top, INNER];
                 self.clips.cells(&mut cells, place, (words, on.now.ms))

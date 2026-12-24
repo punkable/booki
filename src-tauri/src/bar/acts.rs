@@ -80,6 +80,9 @@ impl Stage {
 
     /// Have the page open something beside the bar.
     pub(super) fn ask(&mut self, what: &str, mut more: Value) {
+        if what == "add" {
+            return self.open_prefs(Some("apps:add"));
+        }
         self.hint.hide();
         self.guest_until = Some(Instant::now() + ANSWERS);
         self.comings.busy(true, Instant::now());
