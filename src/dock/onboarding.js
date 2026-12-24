@@ -68,7 +68,7 @@ export async function maybeOnboard() {
   pop.querySelector(".coach-text").textContent = t("guide.first");
   const skip = pop.querySelector(".coach-skip");
   const add = pop.querySelector(".coach-btn");
-  skip.textContent = t("guide.skip");
+  skip.textContent = t("cl.ok");
   add.textContent = t("overhaul.addWidget");
   const finish = async (gallery) => {
     if (add.disabled) return;
