@@ -12,8 +12,8 @@ use crate::colour::parse;
 use crate::config::PinnedApp;
 use serde_json::{json, Value};
 
-/// A thing of the dock on the board, and between two of them.
-const TILE: [f32; 2] = [96.0, 96.0];
+/// A thing of the dock on the board, with a name of one line, and between two.
+const TILE: [f32; 2] = [96.0, 80.0];
 const GAP: f32 = 6.0;
 
 /// An app that can go on the dock.
@@ -187,14 +187,19 @@ fn board(to: &mut Build, pins: &[&PinnedApp], all: Option<&[PinnedApp]>) {
     to.open();
     to.row_plain(10.0);
     for line in places.chunks(many as usize) {
-        let [x, y, ..] = to.row_plain(TILE[1] + GAP);
+        let high = high(to, line.iter().copied().flatten(), wide);
+        let [x, y, ..] = to.row_plain(high + GAP);
         for (at, pin) in line.iter().enumerate() {
-            let place = [x + 10.0 + at as f32 * (wide + GAP), y, wide, TILE[1]];
+            let place = [x + 10.0 + at as f32 * (wide + GAP), y, wide, high];
             match pin {
                 Some(pin) => tile(to, pin, place, all),
                 None => {
-                    let look = Look::Icon("plus");
-                    let add = Cell::new(place, look, to.t("library.alsoAdd"));
+                    let side = [
+                        x + 10.0 + at as f32 * (wide + GAP) + (wide - 52.0) / 2.0,
+                        y + 4.0,
+                    ];
+                    let place = [side[0], side[1], 52.0, 74.0];
+                    let add = Cell::new(place, Look::New, to.t("library.alsoAdd"));
                     to.push(add.does(Act::Menu(Menu::Library("also"))));
                 }
             }
@@ -212,6 +217,15 @@ fn board(to: &mut Build, pins: &[&PinnedApp], all: Option<&[PinnedApp]>) {
     to.end("");
 }
 
+/// How high a line is: as its longest name asks for.
+fn high<'a>(to: &Build, line: impl Iterator<Item = &'a PinnedApp>, wide: f32) -> f32 {
+    let missing = |pin: &PinnedApp| to.state.facts.missing.contains(&pin.id);
+    let two =
+        |pin: &PinnedApp| missing(pin) || to.tall(&name_of(pin, to.words), 12.0, wide - 8.0) > 20.0;
+    let mut line = line.filter(|pin| pin.kind != "separator");
+    TILE[1] + if line.any(two) { 16.0 } else { 0.0 }
+}
+
 /// What a group holds, under it: things are dragged in and out of here.
 fn tray(to: &mut Build, group: &PinnedApp) {
     let (inner, was) = (to.wide - 20.0, (to.x, to.wide));
@@ -219,7 +233,8 @@ fn tray(to: &mut Build, group: &PinnedApp) {
     let many = (room / (TILE[0] + GAP)).floor().max(1.0);
     let wide = room / many - GAP;
     let lines = (group.children.len() as f32 / many).ceil().max(1.0);
-    let tall = 52.0 + lines * (TILE[1] + GAP) + 4.0;
+    let high = high(to, group.children.iter(), wide);
+    let tall = 52.0 + lines * (high + GAP) + 4.0;
     let [x, y, ..] = to.row_plain(tall + GAP);
     let x = x + 10.0;
     to.push(Cell::new([x, y, inner, tall], Look::Held, ""));
@@ -235,7 +250,7 @@ fn tray(to: &mut Build, group: &PinnedApp) {
     };
     to.push(Cell::new(place, look, says).does(act("pin-open", &group.id)));
     if group.children.is_empty() {
-        let place = [x + 14.0, y + 52.0, inner - 28.0, TILE[1]];
+        let place = [x + 14.0, y + 52.0, inner - 28.0, high];
         let says = to.t("library.groupEmpty");
         to.push(Cell::new(place, words(12.5, false, true), says));
     }
@@ -243,9 +258,9 @@ fn tray(to: &mut Build, group: &PinnedApp) {
         let (column, line) = (at as f32 % many, (at as f32 / many).floor());
         let place = [
             x + 10.0 + column * (wide + GAP),
-            y + 48.0 + line * (TILE[1] + GAP),
+            y + 48.0 + line * (high + GAP),
             wide,
-            TILE[1],
+            high,
         ];
         tile(to, child, place, None);
     }

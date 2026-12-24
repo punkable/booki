@@ -57,6 +57,10 @@ function Find-Panel { $one = [IntPtr]::Zero; do { $one = [Booki.Win]::FindWindow
 Stop-Process -Name explorer -Force; Start-Sleep -Seconds 8; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 5 }
 Check 'it goes on after Explorer' ((Get-Booki).Count -eq 1); Save-Picture 'explorer'
 
+# From the double click to the dock in sight.
+$times = foreach ($n in 1..3) { Get-Booki | Stop-Process -Force; Start-Sleep 2; $watch = [Diagnostics.Stopwatch]::StartNew(); Start-Process $program
+  while ($watch.ElapsedMilliseconds -lt 15000) { $bar = [Booki.Win]::FindWindowW('BookiHands', [NullString]::Value); if ($bar -ne [IntPtr]::Zero -and [Booki.Win]::IsWindowVisible($bar)) { break }; Start-Sleep -Milliseconds 5 }; $watch.ElapsedMilliseconds }
+Say "the dock is there after: $($times -join ', ') ms"
 # What it weighs, as it is published: in sight, with Settings, and after them.
 function Read-Weight { $of = (Get-Booki)[0].Id; $one = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$of"; '{0:n1} MB, {1} threads' -f ($one.WorkingSetPrivate / 1MB), $one.ThreadCount }
 Get-Booki | Stop-Process -Force; Start-Sleep 1; Start-Process $program; Start-Sleep -Seconds 25; Say "in sight, just begun: $(Read-Weight)"; Start-Sleep -Seconds 45; Say "in sight, a while later: $(Read-Weight)"; $cpu = (Get-Booki)[0].TotalProcessorTime; Start-Sleep -Seconds 20

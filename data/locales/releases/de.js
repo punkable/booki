@@ -1,4 +1,9 @@
 export default {
+  "release211.headline": "Deine Apps auf einer Tafel statt in einer Liste",
+  "release211.board": "Apps & Ordner ist jetzt eine Tafel mit Symbolen, wie dein Dock: Ziehen ordnet, eins auf dem anderen ablegen gruppiert, und ein Klick auf eine Gruppe zeigt ihren Inhalt.",
+  "release211.plus": "Alles, was hinzugefügt werden kann, steht unter dem „+“ am Ende: Datei, Ordner, Gruppe, Trennlinie, Einstellungen oder Papierkorb.",
+  "release211.weather": "Die Wetterkarte sagt nicht mehr „nicht verfügbar“, wenn ihr Fenster das Wetter kennt, und versucht es nach einer Minute erneut, wenn das Netz ausfällt.",
+  "release211.large": "Mit großem Text wird die Begrüßung nicht mehr abgeschnitten, und die Position des Docks ist auf jedem Hintergrund gut lesbar.",
   "release210.headline": "Ein neues Gesicht, und darunter nur noch Rust",
   "release210.faceTitle": "Ein neues Gesicht",
   "release210.face": "Das Capybara ist neu gezeichnet: auf seiner grünen Kachel als Symbol, hinter dem Dock im Logo und schlafend, wo nichts ist.",

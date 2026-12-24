@@ -184,7 +184,9 @@ fn dock(to: &mut Build) {
 /// One picture of the screen: the dock goes where it is clicked.
 fn place(to: &mut Build) {
     let tall = (to.wide * 0.36).clamp(150.0, 230.0);
-    let [x, y, wide, _] = to.row(tall + 28.0);
+    let hint = to.t("be.positionHint");
+    let under = to.tall(hint, 12.0, to.wide - 28.0) + 2.0;
+    let [x, y, wide, _] = to.row(tall + 34.0 + under);
     let all = [x + 14.0, y + 14.0, wide - 28.0, tall];
     let label = to.t("be.position");
     to.places.push((label.into(), y));
@@ -237,29 +239,12 @@ fn place(to: &mut Build) {
             to.push(cell.chosen(on).does(act));
         }
     }
-    let look = Look::Words {
-        size: 13.0,
-        bold: true,
-        quiet: false,
-        middle: true,
-    };
-    to.push(Cell::new(
-        [x + 40.0, y + h / 2.0 - 20.0, w - 80.0, 20.0],
-        look,
-        now,
-    ));
-    let look = Look::Words {
-        size: 12.0,
-        bold: false,
-        quiet: true,
-        middle: true,
-    };
-    let hint = to.t("be.positionHint");
-    to.push(Cell::new(
-        [x + 40.0, y + h / 2.0 + 1.0, w - 80.0, 18.0],
-        look,
-        hint,
-    ));
+    // On its own ground: over a bright picture nothing else is read.
+    let long = ((to.measure)(&now, 12.0, 600) + 28.0).min(w - 80.0);
+    let place = [x + (w - long) / 2.0, y + h / 2.0 - 13.0, long, 26.0];
+    to.push(Cell::new(place, Look::Caption, now));
+    let place = [x, y + h + 8.0, w, under];
+    to.push(Cell::new(place, words(12.0, false, true), hint));
 }
 
 /// Chosen apps, each with a way out, and a search to add more.

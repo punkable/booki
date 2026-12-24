@@ -502,8 +502,17 @@ impl Stage {
                     }
                 }
                 Tell::Weather(place, now) => {
-                    self.around.readings.weather.insert(place, now);
-                    again = true;
+                    if now.is_err() {
+                        // The network comes back sooner than the next reading.
+                        let soon = Instant::now() + Duration::from_secs(60);
+                        self.asked.insert(place.clone(), soon);
+                    }
+                    let known = &mut self.around.readings.weather;
+                    // One reading that fails does not take away the last one.
+                    if now.is_ok() || !matches!(known.get(&place), Some(Ok(_))) {
+                        known.insert(place, now);
+                        again = true;
+                    }
                 }
                 Tell::Call(call) => self.called(call),
                 Tell::Raise => {

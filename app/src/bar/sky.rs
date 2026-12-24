@@ -49,6 +49,17 @@ impl Forecast {
             ..Default::default()
         }
     }
+    #[cfg_attr(not(windows), allow(dead_code))]
+    /// And back: what the card says of a whole forecast.
+    pub(crate) fn card(&self) -> Option<Weather> {
+        let today = self.today.as_ref();
+        Some(Weather {
+            temperature_2m: Some(self.now.temperature? as f32),
+            temperature_max: today.and_then(|day| day.max).map(|max| max as f32),
+            temperature_min: today.and_then(|day| day.min).map(|min| min as f32),
+            weather_code: self.now.code.map(|code| code as i32),
+        })
+    }
 }
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
@@ -346,6 +357,17 @@ mod tests {
     }
     fn has(cells: &[Cell], text: &str) -> bool {
         cells.iter().any(|cell| cell.name == text)
+    }
+
+    #[test]
+    fn the_card_and_its_panel_say_the_same() {
+        let forecast: Forecast = serde_json::from_value(json!({
+            "now": { "temperature": 21.5, "code": 3 }, "today": { "max": 25.0, "min": -0.5 },
+        }))
+        .unwrap();
+        let card = forecast.card().unwrap();
+        assert_eq!(Forecast::early(&card), forecast);
+        assert_eq!(Forecast::default().card(), None, "nothing is known");
     }
 
     #[test]

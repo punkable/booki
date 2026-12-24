@@ -1,4 +1,9 @@
 export default {
+  "release211.headline": "Tus apps en un tablero, no en una lista",
+  "release211.board": "Apps y carpetas es ahora un tablero de iconos, como tu dock: arrastra para ordenar, suelta uno sobre otro para agruparlos y haz clic en un grupo para ver lo que tiene.",
+  "release211.plus": "Todo lo que se puede añadir está en el «+» del final: un archivo, una carpeta, un grupo, un separador, Ajustes o la papelera.",
+  "release211.weather": "La tarjeta del clima ya no dice «no disponible» cuando su panel sí sabe el tiempo, y si falla la red lo intenta de nuevo al minuto.",
+  "release211.large": "Con texto grande la bienvenida ya no se corta, y la posición del dock se lee bien sobre cualquier fondo.",
   "release210.headline": "Cara nueva, y solo Rust por debajo",
   "release210.faceTitle": "Cara nueva",
   "release210.face": "La capibara está dibujada de nuevo: sobre su ficha verde en el icono, asomada tras el dock en el logo y dormida donde no hay nada.",

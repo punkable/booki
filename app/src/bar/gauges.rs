@@ -746,7 +746,12 @@ impl Stage {
         gauge.sky.early = card.map(super::sky::Forecast::early);
         std::thread::spawn(move || {
             let answer = crate::weather::forecast(latitude, longitude);
-            let known = answer.ok().and_then(|all| serde_json::from_value(all).ok());
+            let known: Option<Forecast> =
+                answer.ok().and_then(|all| serde_json::from_value(all).ok());
+            // The card on the dock says the same as its panel.
+            if let Some(card) = known.as_ref().and_then(Forecast::card) {
+                tell(Tell::Weather(place.clone(), Ok(card)));
+            }
             hears(Heard::Forecast(place, known.ok_or(())));
         });
     }

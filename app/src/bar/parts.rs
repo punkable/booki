@@ -299,7 +299,18 @@ fn rank(pen: &Pen, sample: &Sample, mood: &Mood) -> Result<()> {
 
 /// What a desktop without a picture is told by.
 fn dusk(mood: &Mood) -> crate::colour::Rgb {
-    crate::colour::mix(mood.skin.accent, [29, 35, 48], 0.62)
+    if mood.skin.dark {
+        [0x1f, 0x3f, 0x52]
+    } else {
+        [0x86, 0xb2, 0xa7]
+    }
+}
+fn sky(mood: &Mood) -> crate::colour::Rgb {
+    if mood.skin.dark {
+        [0x1f, 0x2a, 0x44]
+    } else {
+        [0xf3, 0xe4, 0xcb]
+    }
 }
 
 /// Several lines, as many as there is room for.
@@ -418,16 +429,13 @@ fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()>
     pen.clipped(at, |pen| {
         match &own {
             Some(picture) => pen.through(picture, at, at, round)?,
-            None => pen.plate(at, round, (dusk(mood), 1.0))?,
-        }
-        // Or the light of one: two soft hills.
-        let hill = |x: f32, y: f32, side: f32, part: f32| {
-            let place = [x - side / 2.0, y - side / 2.0, side, side];
-            pen.plate(place, Corner::Round(side / 2.0), (mood.skin.accent, part))
-        };
-        if own.is_none() {
-            hill(x + w * 0.24, y + h * 1.25, w * 0.75, 0.32)?;
-            hill(x + w * 0.82, y + h * 1.35, w * 0.8, 0.22)?;
+            // There is none, or it is still being read: the pond of Booki.
+            None if how == Seen::Sharp => pen.pond(at, 6.0, mood.skin.dark)?,
+            None => {
+                pen.plate(at, round, (sky(mood), 1.0))?;
+                let water = [x, y + h * 0.55, w, h * 0.45];
+                pen.plate(water, round, (dusk(mood), 1.0))?;
+            }
         }
         let Some(scene) = scene else { return Ok(()) };
         let window = match scene {

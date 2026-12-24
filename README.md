@@ -13,9 +13,9 @@ Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.1.0/Booki_2.1.0_x64-setup.exe"><b>Download for Windows v2.1.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.1.0/Booki_2.1.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.1.0.md">What's new v2.1.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.1.1/Booki_2.1.1_x64-setup.exe"><b>Download for Windows v2.1.1 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.1.1/Booki_2.1.1_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.1.1.md">What's new v2.1.1</a>
 </p>
 <!-- booki:download:end -->
 
@@ -92,25 +92,16 @@ Measured on a Windows Server 2025 with six pins on the dock, a minute and a half
 <p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
-## What's new in 2.1.0
+## What's new in 2.1.1
 
-A new face, and nothing but Rust underneath
+Your apps on a board, not in a list
 
-- The capybara is drawn again: on her green tile as the icon, over the dock in the logo, and asleep where there is nothing.
-- She has a pond of her own, by day in the light theme and by night in the dark one. You will see it in the installer and in About.
-- No web page and no framework is left in Booki: it draws the dock, the notch, Settings and every panel by itself.
-- One dock and nothing waiting in reserve. If the graphics card fails it draws without it, and if Booki falls, Windows opens it again.
-- The installer is 2.7 MB, before 4.2, and at rest it takes under 10 MB of memory.
-- Styles change colour, material, shape and movement at once, over your own wallpaper. There are six, and you can keep yours.
-- The preview stays in sight while you go down, and resting on an option tries it.
-- The first tip says how the dock is used, and Home begins with the first steps.
-- An icon dragged off the dock is taken off wherever you let it go, and what you bring from the desktop stays where you drop it.
-- A right click beside an icon opens the dock's menu.
-- Notes have several lines, selection and undo, and are saved while you write.
-- Settings follow Windows' text size, touch and the screen reader.
-- The buttons of a reminder have their words again, notices are not cut, and an icon on a network folder that is off no longer holds up the others.
+- Apps & folders is now a board of icons, like your dock: drag to arrange, drop one on another to group them, and click a group to see what is in it.
+- Everything that can be added is under the “+” at the end: a file, a folder, a group, a separator, Settings or the bin.
+- The weather card no longer says “unavailable” when its panel knows the weather, and tries again after a minute when the network fails.
+- With large text the welcome is no longer cut, and where the dock is reads well over any wallpaper.
 
-[Full release notes](docs/releases/v2.1.0.md)
+[Full release notes](docs/releases/v2.1.1.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -182,7 +173,7 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.1.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.1.1 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 ## Everyday controls
@@ -237,9 +228,9 @@ Collector supports video, audio, files and galleries: paste one link per line to
 
 | Version | What changed |
 |---|---|
+| [2.1.0](docs/releases/v2.1.0.md) | A new face, and nothing but Rust underneath |
 | [2.0.0](docs/releases/v2.0.0.md) | The dock, redrawn in Rust: lighter, quieter, and it learns how you work |
 | [1.5.0](docs/releases/v1.5.0.md) | Blip and Hex, menus you can read and batteries you can trust |
-| [1.4.0](docs/releases/v1.4.0.md) | Better looking, quieter and attentive to how you use it |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

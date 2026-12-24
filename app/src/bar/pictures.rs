@@ -64,6 +64,8 @@ impl Pictures {
                 Picture::Of(path) | Picture::File(path) | Picture::Thumb(path, _) => {
                     win::on_network(path)
                 }
+                // A large picture to open: the icons do not wait behind it.
+                Picture::Data(address) => address.starts_with("desk:"),
                 _ => false,
             };
             let ask = if afar { &self.ask_afar } else { &self.ask };

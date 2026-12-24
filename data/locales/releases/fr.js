@@ -1,4 +1,9 @@
 export default {
+  "release211.headline": "Vos apps sur un tableau, pas dans une liste",
+  "release211.board": "Apps et dossiers est désormais un tableau d’icônes, comme votre dock : faites glisser pour ranger, déposez l’une sur l’autre pour les grouper et cliquez sur un groupe pour voir son contenu.",
+  "release211.plus": "Tout ce qui peut s’ajouter est sous le « + » à la fin : un fichier, un dossier, un groupe, un séparateur, les Réglages ou la corbeille.",
+  "release211.weather": "La carte météo ne dit plus « indisponible » quand son panneau connaît la météo, et réessaie au bout d’une minute si le réseau échoue.",
+  "release211.large": "Avec un grand texte, l’accueil n’est plus coupé, et la position du dock se lit bien sur tout fond d’écran.",
   "release210.headline": "Un nouveau visage, et rien que du Rust dessous",
   "release210.faceTitle": "Un nouveau visage",
   "release210.face": "Le capybara est redessiné : sur sa tuile verte pour l'icône, derrière le dock pour le logo, et endormi là où il n'y a rien.",

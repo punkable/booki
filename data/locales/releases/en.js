@@ -1,4 +1,9 @@
 export default {
+  "release211.headline": "Your apps on a board, not in a list",
+  "release211.board": "Apps & folders is now a board of icons, like your dock: drag to arrange, drop one on another to group them, and click a group to see what is in it.",
+  "release211.plus": "Everything that can be added is under the “+” at the end: a file, a folder, a group, a separator, Settings or the bin.",
+  "release211.weather": "The weather card no longer says “unavailable” when its panel knows the weather, and tries again after a minute when the network fails.",
+  "release211.large": "With large text the welcome is no longer cut, and where the dock is reads well over any wallpaper.",
   "release210.headline": "A new face, and nothing but Rust underneath",
   "release210.faceTitle": "A new face",
   "release210.face": "The capybara is drawn again: on her green tile as the icon, over the dock in the logo, and asleep where there is nothing.",

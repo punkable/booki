@@ -40,7 +40,9 @@ function Save-Window([string]$Label) {
   $on.CopyFromScreen([int]$box.X, [int]$box.Y, 0, 0, $image.Size)
   $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png); $on.Dispose(); $image.Dispose()
 }
-function Find-Named([string]$Name) {
+# Windows' reader sometimes finds nothing for a moment: asked again before it is a fault.
+function Find-Named([string]$Name) { foreach ($try in 1..4) { $one = Find-Once $Name; if ($one) { return $one }; Start-Sleep -Milliseconds 500 } }
+function Find-Once([string]$Name) {
   $window = Get-Settings; if (-not $window) { return }
   # By its name, or by what is told of it: several buttons say "Turn on".
   foreach ($by in [System.Windows.Automation.AutomationElement]::NameProperty, [System.Windows.Automation.AutomationElement]::HelpTextProperty) {
@@ -61,6 +63,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Al
   $pins = @((& $app 'explorer' 'Explorer' 'explorer.exe'), (& $app 'notepad' 'Notepad' 'System32/notepad.exe'), (& $app 'paint' 'Paint' 'System32/mspaint.exe'),
     @{ id = 'tools'; kind = 'group'; name = 'Tools'; children = @((& $app 'regedit' 'Registry Editor' 'regedit.exe'), (& $app 'taskmgr' 'Task Manager' 'System32/Taskmgr.exe')) },
     @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
+  $pins += @($script:more | Where-Object { $_ })
   @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = $Page
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
@@ -179,6 +182,15 @@ Use-Named 'Tools'; Save-Window 'board-open'
 Move-Tile 'Registry Editor' 'Explorer' 0.05 'out'; Expect-Board 'Registry Editor, Explorer, *Tools(Task Manager)*'
 Move-Tile 'Explorer' 'Task Manager' 0.95 'in'; Expect-Board '*Tools(Task Manager+Explorer)*'
 Save-Window 'board-end'; Stop-Settings 'prefs-board'
+# As many as somebody may have, with long names and one that is not there; and by keyboard alone.
+$programs = 'Visual Studio Code Insiders', 'Calculator', 'Snipping Tool', 'Remote Desktop Connection', 'Character Map', 'Steps Recorder', 'WordPad', 'Windows PowerShell ISE', 'Event Viewer', 'Disk Cleanup', 'Resource Monitor', 'Component Services', 'Magnifier', 'Narrator', 'On-Screen Keyboard', 'iSCSI Initiator', 'System Information', 'Print Management', 'Services', 'Terminal'
+$files = 'cmd', 'calc', 'SnippingTool', 'mstsc', 'charmap', 'psr', 'write', 'powershell_ise', 'eventvwr', 'cleanmgr', 'resmon', 'dcomcnfg', 'Magnify', 'Narrator', 'osk', 'iscsicpl', 'msinfo32', 'nowhere', 'taskmgr', 'cmd'
+$script:more = @(0..19 | ForEach-Object { @{ id = "m$_"; kind = 'app'; name = $programs[$_]; path = "C:/Windows/System32/$($files[$_]).exe" } }) + @(@{ id = 'line'; kind = 'separator' })
+Start-Settings 'prefs-many' 'dark' 'apps'; Save-Window 'many'; Use-Named 'Tools'; Save-Window 'many-open'; Use-Named 'Tools'
+$window = Get-Settings; $one = Find-Named 'Explorer'; $one.SetFocus(); Start-Sleep -Milliseconds 300
+Send-Keys '{RIGHT}{DOWN}'; Save-Window 'many-keys'; $on = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name; Say "board, by keyboard: right and down of Explorer is '$on'"
+Send-Keys '%{UP}'; Start-Sleep -Milliseconds 700; Say "board, and Alt+Up: $((Read-Board).Split(', ')[0..9] -join ', ')"
+Turn-Wheel 6; Save-Window 'many-end'; $script:more = @(); Stop-Settings 'prefs-many'
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
 # The rest of the program busy: what is drawn does not wait for it.

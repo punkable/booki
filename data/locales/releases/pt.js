@@ -1,4 +1,9 @@
 export default {
+  "release211.headline": "Seus apps em um quadro, não em uma lista",
+  "release211.board": "Apps e pastas agora é um quadro de ícones, como o seu dock: arraste para ordenar, solte um sobre outro para agrupar e clique em um grupo para ver o que ele tem.",
+  "release211.plus": "Tudo o que se pode adicionar está no “+” do final: um arquivo, uma pasta, um grupo, um separador, Configurações ou a lixeira.",
+  "release211.weather": "O cartão do clima não diz mais “indisponível” quando o seu painel sabe o tempo, e tenta de novo após um minuto se a rede falhar.",
+  "release211.large": "Com texto grande, as boas-vindas não são mais cortadas, e a posição do dock se lê bem sobre qualquer papel de parede.",
   "release210.headline": "Cara nova, e só Rust por baixo",
   "release210.faceTitle": "Cara nova",
   "release210.face": "A capivara foi redesenhada: sobre a ficha verde no ícone, atrás do dock no logo e dormindo onde não há nada.",

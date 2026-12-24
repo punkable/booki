@@ -1,6 +1,29 @@
 {
  "en": [
   {
+   "version": "2.1.1",
+   "date": "Dec 24, 2026",
+   "headline": "Your apps on a board, not in a list",
+   "sections": [
+    [
+     "settings",
+     "Settings and dock",
+     [
+      "Apps & folders is now a board of icons, like your dock: drag to arrange, drop one on another to group them, and click a group to see what is in it.",
+      "Everything that can be added is under the “+” at the end: a file, a folder, a group, a separator, Settings or the bin."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "The weather card no longer says “unavailable” when its panel knows the weather, and tries again after a minute when the network fails.",
+      "With large text the welcome is no longer cut, and where the dock is reads well over any wallpaper."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.1.0",
    "date": "Dec 24, 2026",
    "headline": "A new face, and nothing but Rust underneath",
@@ -167,49 +190,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.4.0",
-   "date": "Dec 23, 2026",
-   "headline": "Better looking, quieter and attentive to how you use it",
-   "sections": [
-    [
-     "folder",
-     "Apps & folders",
-     [
-      "Folders and groups open with a new design. Downloads are sorted by date, photos open as a gallery, and typing searches.",
-      "Pinned apps have their real name, follow their updates and leave the dock when you uninstall them, with an undo.",
-      "On Home, Booki suggests apps you use a lot, ones you no longer open and ones you always open together. The launcher learns what you pick."
-     ]
-    ],
-    [
-     "notch",
-     "Notch",
-     [
-      "The notch waits until you stop on it, opens small and learns: where you close it right away, it stops insisting. With music it takes the colour of the cover.",
-      "AI agents only appear inside the notch, when you open it, and no longer say “working” or “paused” when they are not. Hermes shows up too.",
-      "The notch and the dock make room for small windows of other programs, such as dictation tools, and go back afterwards."
-     ]
-    ],
-    [
-     "settings",
-     "Settings and dock",
-     [
-      "Notch and Appearance have a page of their own, and notifications list only the apps you choose.",
-      "The icon you point at grows in place without covering its neighbour, and several windows are dots under the icon."
-     ]
-    ],
-    [
-     "zap",
-     "Reliability",
-     [
-      "Booki knows what is on each screen: watching something on one and working on the other no longer brings out the dock or the notch. It also takes up less."
-     ]
-    ]
-   ]
   }
  ],
  "es": [
+  {
+   "version": "2.1.1",
+   "date": "24 dic 2026",
+   "headline": "Tus apps en un tablero, no en una lista",
+   "sections": [
+    [
+     "settings",
+     "Ajustes y dock",
+     [
+      "Apps y carpetas es ahora un tablero de iconos, como tu dock: arrastra para ordenar, suelta uno sobre otro para agruparlos y haz clic en un grupo para ver lo que tiene.",
+      "Todo lo que se puede añadir está en el «+» del final: un archivo, una carpeta, un grupo, un separador, Ajustes o la papelera."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilidad",
+     [
+      "La tarjeta del clima ya no dice «no disponible» cuando su panel sí sabe el tiempo, y si falla la red lo intenta de nuevo al minuto.",
+      "Con texto grande la bienvenida ya no se corta, y la posición del dock se lee bien sobre cualquier fondo."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.0",
    "date": "24 dic 2026",
@@ -377,49 +383,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.4.0",
-   "date": "23 dic 2026",
-   "headline": "Más bonito, más discreto y atento a cómo lo usas",
-   "sections": [
-    [
-     "folder",
-     "Apps y carpetas",
-     [
-      "Las carpetas y los grupos se abren con un diseño nuevo. Descargas sale por fechas, las fotos en galería, y si escribes, buscas.",
-      "Las apps ancladas tienen su nombre de verdad, siguen a sus actualizaciones y salen del dock al desinstalarlas, con opción de deshacer.",
-      "En Inicio, Booki te propone apps que usas mucho, las que ya no abres y las que siempre abres juntas. El buscador aprende lo que eliges."
-     ]
-    ],
-    [
-     "notch",
-     "Notch",
-     [
-      "El notch espera a que te detengas en él, se abre pequeño y aprende: donde lo cierras enseguida, deja de insistir. Con música, toma el color de la portada.",
-      "Los agentes de IA solo aparecen dentro del notch, cuando lo abres, y ya no dicen «trabajando» o «en pausa» sin estarlo. También se ve Hermes.",
-      "El notch y el dock hacen sitio a las ventanitas de otros programas, como los de dictado, y vuelven a su lugar después."
-     ]
-    ],
-    [
-     "settings",
-     "Ajustes y dock",
-     [
-      "Notch y Apariencia tienen su propia página, y las notificaciones muestran solo las apps que eliges.",
-      "El icono que señalas crece en su sitio, sin montarse en el de al lado, y varias ventanas son puntos bajo el icono."
-     ]
-    ],
-    [
-     "zap",
-     "Fiabilidad",
-     [
-      "Booki sabe qué hay en cada pantalla: ver una serie en una y trabajar en otra ya no hace salir el dock ni el notch. También ocupa menos."
-     ]
-    ]
-   ]
   }
  ],
  "pt": [
+  {
+   "version": "2.1.1",
+   "date": "24 de dez. de 2026",
+   "headline": "Seus apps em um quadro, não em uma lista",
+   "sections": [
+    [
+     "settings",
+     "Ajustes e dock",
+     [
+      "Apps e pastas agora é um quadro de ícones, como o seu dock: arraste para ordenar, solte um sobre outro para agrupar e clique em um grupo para ver o que ele tem.",
+      "Tudo o que se pode adicionar está no “+” do final: um arquivo, uma pasta, um grupo, um separador, Configurações ou a lixeira."
+     ]
+    ],
+    [
+     "check",
+     "Confiabilidade",
+     [
+      "O cartão do clima não diz mais “indisponível” quando o seu painel sabe o tempo, e tenta de novo após um minuto se a rede falhar.",
+      "Com texto grande, as boas-vindas não são mais cortadas, e a posição do dock se lê bem sobre qualquer papel de parede."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.0",
    "date": "24 de dez. de 2026",
@@ -587,49 +576,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.4.0",
-   "date": "23 de dez. de 2026",
-   "headline": "Mais bonito, mais discreto e atento ao seu uso",
-   "sections": [
-    [
-     "folder",
-     "Apps e pastas",
-     [
-      "Pastas e grupos abrem com um novo design. Downloads vem por data, fotos em galeria, e basta digitar para buscar.",
-      "Os apps fixados têm seu nome real, acompanham suas atualizações e saem do dock ao serem desinstalados, com opção de desfazer.",
-      "No Início, o Booki sugere apps que você usa muito, os que não abre mais e os que sempre abre juntos. O buscador aprende o que você escolhe."
-     ]
-    ],
-    [
-     "notch",
-     "Notch",
-     [
-      "O notch espera você parar sobre ele, abre pequeno e aprende: onde você o fecha logo, ele para de insistir. Com música, ganha a cor da capa.",
-      "Os agentes de IA só aparecem dentro do notch, quando você o abre, e não dizem mais “trabalhando” ou “em pausa” sem estar. O Hermes também aparece.",
-      "O notch e o dock dão espaço às janelinhas de outros programas, como os de ditado, e depois voltam ao lugar."
-     ]
-    ],
-    [
-     "settings",
-     "Ajustes e dock",
-     [
-      "Notch e Aparência têm página própria, e as notificações mostram só os apps que você escolhe.",
-      "O ícone apontado cresce no lugar, sem cobrir o vizinho, e várias janelas são pontos sob o ícone."
-     ]
-    ],
-    [
-     "zap",
-     "Confiabilidade",
-     [
-      "O Booki sabe o que há em cada tela: ver uma série em uma e trabalhar em outra não faz mais o dock nem o notch aparecerem. Também ocupa menos."
-     ]
-    ]
-   ]
   }
  ],
  "fr": [
+  {
+   "version": "2.1.1",
+   "date": "24 déc. 2026",
+   "headline": "Vos apps sur un tableau, pas dans une liste",
+   "sections": [
+    [
+     "settings",
+     "Paramètres et dock",
+     [
+      "Apps et dossiers est désormais un tableau d’icônes, comme votre dock : faites glisser pour ranger, déposez l’une sur l’autre pour les grouper et cliquez sur un groupe pour voir son contenu.",
+      "Tout ce qui peut s’ajouter est sous le « + » à la fin : un fichier, un dossier, un groupe, un séparateur, les Réglages ou la corbeille."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilité",
+     [
+      "La carte météo ne dit plus « indisponible » quand son panneau connaît la météo, et réessaie au bout d’une minute si le réseau échoue.",
+      "Avec un grand texte, l’accueil n’est plus coupé, et la position du dock se lit bien sur tout fond d’écran."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.0",
    "date": "24 déc. 2026",
@@ -797,49 +769,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "1.4.0",
-   "date": "23 déc. 2026",
-   "headline": "Plus beau, plus discret et attentif à votre usage",
-   "sections": [
-    [
-     "folder",
-     "Apps et dossiers",
-     [
-      "Dossiers et groupes s’ouvrent avec un nouveau design. Téléchargements est trié par date, les photos en galerie, et taper suffit pour chercher.",
-      "Les apps épinglées portent leur vrai nom, suivent leurs mises à jour et quittent le dock une fois désinstallées, avec possibilité d’annuler.",
-      "Sur l’accueil, Booki propose les apps que vous utilisez beaucoup, celles que vous n’ouvrez plus et celles que vous ouvrez ensemble. Le lanceur retient vos choix."
-     ]
-    ],
-    [
-     "notch",
-     "Notch",
-     [
-      "Le notch attend que vous vous y arrêtiez, s’ouvre en petit et apprend : là où vous le fermez aussitôt, il n’insiste plus. En musique, il prend la couleur de la pochette.",
-      "Les agents IA n’apparaissent que dans le notch, quand vous l’ouvrez, et n’annoncent plus « au travail » ou « en pause » à tort. Hermes est là aussi.",
-      "Le notch et le dock font de la place aux petites fenêtres d’autres programmes, comme la dictée, puis reviennent."
-     ]
-    ],
-    [
-     "settings",
-     "Paramètres et dock",
-     [
-      "Notch et Apparence ont leur propre page, et les notifications ne listent que les apps choisies.",
-      "L’icône pointée grandit sur place sans couvrir sa voisine, et plusieurs fenêtres sont des points sous l’icône."
-     ]
-    ],
-    [
-     "zap",
-     "Fiabilité",
-     [
-      "Booki sait ce qu’il y a sur chaque écran : regarder une série sur l’un et travailler sur l’autre ne fait plus sortir le dock ni le notch. Il est aussi plus léger."
-     ]
-    ]
-   ]
   }
  ],
  "de": [
+  {
+   "version": "2.1.1",
+   "date": "24. Dez. 2026",
+   "headline": "Deine Apps auf einer Tafel statt in einer Liste",
+   "sections": [
+    [
+     "settings",
+     "Einstellungen und Dock",
+     [
+      "Apps & Ordner ist jetzt eine Tafel mit Symbolen, wie dein Dock: Ziehen ordnet, eins auf dem anderen ablegen gruppiert, und ein Klick auf eine Gruppe zeigt ihren Inhalt.",
+      "Alles, was hinzugefügt werden kann, steht unter dem „+“ am Ende: Datei, Ordner, Gruppe, Trennlinie, Einstellungen oder Papierkorb."
+     ]
+    ],
+    [
+     "check",
+     "Zuverlässigkeit",
+     [
+      "Die Wetterkarte sagt nicht mehr „nicht verfügbar“, wenn ihr Fenster das Wetter kennt, und versucht es nach einer Minute erneut, wenn das Netz ausfällt.",
+      "Mit großem Text wird die Begrüßung nicht mehr abgeschnitten, und die Position des Docks ist auf jedem Hintergrund gut lesbar."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.1.0",
    "date": "24. Dez. 2026",
@@ -1004,46 +959,6 @@
      "Aussehen",
      [
       "Booki achtet auf die Windows-Farbe und das Hintergrundbild hinter dem Dock, damit Texte und Symbole hell wie dunkel lesbar bleiben."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "1.4.0",
-   "date": "23. Dez. 2026",
-   "headline": "Schöner, zurückhaltender und aufmerksam für deine Nutzung",
-   "sections": [
-    [
-     "folder",
-     "Apps und Ordner",
-     [
-      "Ordner und Gruppen öffnen sich in neuem Design. Downloads sind nach Datum sortiert, Fotos als Galerie, und Tippen sucht.",
-      "Angeheftete Apps tragen ihren echten Namen, folgen ihren Updates und verlassen das Dock nach der Deinstallation, mit Rückgängig.",
-      "Auf der Startseite schlägt Booki Apps vor, die du oft nutzt, nicht mehr öffnest oder immer zusammen öffnest. Der Starter merkt sich deine Wahl."
-     ]
-    ],
-    [
-     "notch",
-     "Notch",
-     [
-      "Die Notch wartet, bis du auf ihr anhältst, öffnet sich klein und lernt: Wo du sie sofort schließt, drängt sie sich nicht mehr auf. Bei Musik nimmt sie die Farbe des Covers an.",
-      "KI-Agenten erscheinen nur in der Notch, wenn du sie öffnest, und melden nicht mehr fälschlich „arbeitet“ oder „pausiert“. Hermes ist auch dabei.",
-      "Notch und Dock machen kleinen Fenstern anderer Programme Platz, etwa Diktierhilfen, und kehren danach zurück."
-     ]
-    ],
-    [
-     "settings",
-     "Einstellungen und Dock",
-     [
-      "Notch und Darstellung haben eigene Seiten, und Benachrichtigungen zeigen nur die gewählten Apps.",
-      "Das Symbol unter dem Zeiger wächst an seinem Platz, ohne das nächste zu verdecken, und mehrere Fenster sind Punkte darunter."
-     ]
-    ],
-    [
-     "zap",
-     "Zuverlässigkeit",
-     [
-      "Booki weiß, was auf jedem Bildschirm ist: Auf einem eine Serie zu sehen und auf dem anderen zu arbeiten, holt weder Dock noch Notch hervor. Es ist auch schlanker."
      ]
     ]
    ]

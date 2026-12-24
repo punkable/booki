@@ -167,9 +167,19 @@ impl<'a> Build<'a> {
     /// room for a button, and it says where.
     pub(crate) fn pond(&mut self, title: &str, says: &str, tall: f32) -> [f32; 2] {
         let [x, y, wide] = [self.x, self.y, self.wide];
+        // She takes this much of the right, and the words what is left.
+        let mut tall = tall;
+        let mut room = wide - tall * 1.36 - 34.0;
+        let bold = |text: &str| (self.measure)(text, 20.0, 600);
+        let first = lines(title, room, &bold) as f32 * 27.0;
+        let needs = 22.0 + first + self.tall(says, 12.5, room);
+        if needs > tall - 10.0 {
+            // In little room she is as large as she was, and the pond deeper.
+            tall = needs + 10.0;
+            room = (wide - tall * 1.36 - 34.0).max(room * 0.8);
+        }
+        let first = lines(title, room, &bold) as f32 * 27.0;
         self.push(Cell::new([x, y, wide, tall], Look::Pond, ""));
-        let room = wide * 0.52 - 24.0;
-        let first = self.tall(title, 20.0, room).max(26.0);
         let place = [x + 24.0, y + 18.0, room, first];
         self.push(Cell::new(place, words(20.0, true, false), title));
         let second = self.tall(says, 12.5, room);
