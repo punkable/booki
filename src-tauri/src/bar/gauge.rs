@@ -6,6 +6,7 @@ use super::clips::{Clip, Clips};
 use super::field::Field;
 use super::fresh::{Fresh, New};
 use super::links::{pages, Links};
+use super::scribbles::{Scribble, Scribbles};
 use super::sheet::{Act, Cell, Kind, Look, Sheet};
 use super::sky::{Air, Sky};
 use super::tiles::{stand, Picture};
@@ -59,6 +60,7 @@ pub(crate) struct Gauge {
     pub sky: Sky,
     pub fresh: Fresh,
     pub chores: Chores,
+    pub scribbles: Scribbles,
     /// What is written in its field.
     pub written: String,
 }
@@ -105,6 +107,7 @@ pub(crate) fn has(widget: &str) -> bool {
             | "weather"
             | "updates"
             | "focus"
+            | "notes"
     )
 }
 
@@ -123,6 +126,8 @@ pub(crate) struct On<'a> {
     pub week_start: u8,
     pub accent: Rgb,
     pub tallest: f32,
+    /// How far a word goes in a button.
+    pub measure: &'a dyn Fn(&str) -> f32,
     /// Updates that were sent away, and the programs on the dock.
     pub ignored: &'a [String],
     pub on_dock: std::collections::HashSet<&'a str>,
@@ -255,6 +260,7 @@ impl Gauge {
                     Act::Sky(Air::Change),
                 ));
             }
+            "notes" => tools.push(("plus", words.get("notes.new"), Act::Scribble(Scribble::New))),
             "updates" if self.fresh.queue.is_empty() => {
                 tools.push(("refresh", words.get("apps.refresh"), Act::New(New::Look)));
             }
@@ -309,6 +315,11 @@ impl Gauge {
             "updates" => self
                 .fresh
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
+            "notes" => {
+                let seen = (&Style::of(pin), self.written.as_str());
+                self.scribbles
+                    .cells(&mut cells, top, seen, on.measure, words)
+            }
             "focus" => {
                 let seen = (&Style::of(pin), self.written.as_str());
                 let when = (&on.now, on.week_start);
@@ -317,10 +328,14 @@ impl Gauge {
             _ => self.clock(&mut cells, top, widget == "clock", pin, on),
         };
         // One that is written in has its field among the rest.
-        if let Some(cell) = cells.iter().find(|cell| cell.look == Look::Field) {
+        if let Some(cell) = cells.iter().find(|cell| cell.writes()) {
             if field.is_none() {
                 hint = cell.name.clone();
-                field = Some(Field::new(&self.written, 200));
+                field = Some(if cell.look == Look::Paper {
+                    Field::new(&self.written, 20_000).lined()
+                } else {
+                    Field::new(&self.written, 200)
+                });
             }
         }
         let long = end - top;
@@ -784,6 +799,7 @@ mod tests {
             ..NOW
         };
         let on = On {
+            measure: &|text| text.chars().count() as f32 * 7.0,
             words: words("en"),
             now,
             seen,

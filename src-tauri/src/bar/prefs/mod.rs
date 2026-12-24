@@ -442,7 +442,7 @@ impl Prefs {
             wanted = parent(label, words);
         }
         let mut cells = page.cells;
-        let field = cells.iter().find(|cell| cell.look == Look::Field);
+        let field = cells.iter().find(|cell| cell.writes());
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
         self.side(&mut cells, h, words);
         let sheet = Sheet {

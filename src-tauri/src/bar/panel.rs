@@ -5,7 +5,7 @@ use super::draw::Find;
 use super::field::{Edit, Field};
 use super::hands::{self, Hand, Held};
 use super::paint::{Corner, Paint};
-use super::parts::{self, Mood, WRITTEN};
+use super::parts::{self, Mood, NOTED, PAPER, WRITTEN};
 use super::sheet::{Act, Look, Menu, Sheet, Way};
 use super::skin::{Back, Skin};
 use std::ffi::c_void;
@@ -129,6 +129,10 @@ pub(super) struct Panel {
     dirty: bool,
     written_at: Instant,
     shift: f32,
+    /// The caret goes to another line: the key, and whether it chooses.
+    line_way: Option<(u16, bool)>,
+    /// How the text was when the caret was last brought into sight.
+    followed: Option<Instant>,
 }
 
 /// A letter Windows gives, which may come in two halves (an emoji).
@@ -315,6 +319,8 @@ impl Panel {
                 dirty: false,
                 written_at: Instant::now(),
                 shift: 0.0,
+                line_way: None,
+                followed: None,
             })
         }
     }
@@ -453,7 +459,7 @@ impl Panel {
         self.sheet = sheet;
         // The caret stays where it was.
         if let (Some(old), Some(new)) = (field, &mut self.sheet.field) {
-            if old.text() == new.text() {
+            if old.real() == new.real() {
                 *new = old;
             }
         }
@@ -476,7 +482,7 @@ impl Panel {
             self.focus = self.sheet.go(None, Way::First);
         }
         if self.focus.is_none() || writing {
-            let field = |cell: &super::sheet::Cell| cell.look == Look::Field;
+            let field = |cell: &super::sheet::Cell| cell.writes();
             self.focus = self.sheet.cells.iter().position(field);
         }
         self.ground(paint, skin)?;
@@ -649,12 +655,12 @@ impl Panel {
 
     fn writing(&self) -> bool {
         let at = self.focus.and_then(|at| self.sheet.cells.get(at));
-        self.sheet.field.is_some() && at.is_some_and(|cell| cell.look == Look::Field)
+        self.sheet.field.is_some() && at.is_some_and(|cell| cell.writes())
     }
 
     /// Put the caret in the field, all of it chosen or not.
     pub(super) fn write_in(&mut self, all: bool) {
-        let field = |cell: &super::sheet::Cell| cell.look == Look::Field;
+        let field = |cell: &super::sheet::Cell| cell.writes();
         self.focus = self.sheet.cells.iter().position(field);
         if let Some(field) = self.sheet.field.as_mut().filter(|_| all) {
             field.edit(Edit::All);
@@ -701,7 +707,7 @@ impl Panel {
                     self.look_under();
                     self.keys = false;
                     let cell = self.over;
-                    let writing = cell.is_some_and(|at| self.sheet.cells[at].look == Look::Field);
+                    let writing = cell.is_some_and(|at| self.sheet.cells[at].writes());
                     if writing {
                         self.focus = cell;
                         let at = self.letter_at(paint);
@@ -819,15 +825,17 @@ impl Panel {
 
     /// Which letter of the field the pointer is at.
     fn letter_at(&self, paint: &Paint) -> usize {
-        let place = self
-            .sheet
-            .cells
-            .iter()
-            .find(|cell| cell.look == Look::Field);
-        let (Some(field), Some(cell), Some([x, _])) = (&self.sheet.field, place, self.pointer())
+        let place = self.sheet.cells.iter().find(|cell| cell.writes());
+        let (Some(field), Some(cell), Some([x, y])) = (&self.sheet.field, place, self.pointer())
         else {
             return 0;
         };
+        if field.has_lines() {
+            let [left, top, w, _] = self.sheet.seen(cell, self.scroll);
+            let page = paint.page(&field.text(), NOTED, w - PAPER * 2.0);
+            let at = [x - left - PAPER, y - top - PAPER];
+            return page.map_or(0, |page| page.at(at));
+        }
         let x = x - cell.at[0] - 10.0 + self.shift;
         let mut before = 0.0;
         for at in 1..=field.len() {
@@ -889,6 +897,9 @@ impl Panel {
                 _ if is(VK_A) && held.ctrl && !held.alt => Some(Edit::All),
                 _ => None,
             };
+            if self.lines_key(key, held, used) {
+                return;
+            }
             if let (Some(edit), Some(field)) = (edit, &mut self.sheet.field) {
                 let changed = field.edit(edit);
                 self.wrote(changed, used);
@@ -965,6 +976,84 @@ impl Panel {
         }
     }
 
+    /// The keys a text of several lines has for itself, and the way back.
+    fn lines_key(&mut self, key: u16, held: Held, used: &mut Vec<Used>) -> bool {
+        const Y: u16 = 0x59;
+        const Z: u16 = 0x5a;
+        let Some(field) = &mut self.sheet.field else {
+            return false;
+        };
+        if held.ctrl && !held.alt && (key == Z || key == Y) {
+            let changed = field.step(key == Z && !held.shift);
+            self.wrote(changed, used);
+            return true;
+        }
+        if !field.has_lines() {
+            return false;
+        }
+        if key == VK_RETURN.0 {
+            let changed = field.write("\n");
+            self.wrote(changed, used);
+            return true;
+        }
+        // To the line over or under, or to an end of this one.
+        let way = [VK_UP.0, VK_DOWN.0, VK_HOME.0, VK_END.0];
+        if !way.contains(&key) || (held.ctrl && (key == VK_HOME.0 || key == VK_END.0)) {
+            return false;
+        }
+        self.line_way = Some((key, held.shift));
+        self.written_at = Instant::now();
+        self.dirty = true;
+        true
+    }
+
+    /// Where the caret goes needs to know how the text was set.
+    fn go_line(&mut self, paint: &Paint) {
+        let Some((key, select)) = self.line_way.take() else {
+            return;
+        };
+        let cell = self.sheet.cells.iter().find(|cell| cell.writes());
+        let (Some(cell), Some(field)) = (cell, &mut self.sheet.field) else {
+            return;
+        };
+        let wide = cell.at[2] - PAPER * 2.0;
+        let Ok(page) = paint.page(&field.text(), NOTED, wide) else {
+            return;
+        };
+        let [x, y, tall] = page.caret(field.caret());
+        let middle = y + tall / 2.0;
+        let to = match key {
+            _ if key == VK_UP.0 && y < tall / 2.0 => 0,
+            _ if key == VK_UP.0 => page.at([x, middle - tall]),
+            _ if key == VK_DOWN.0 && y + tall * 1.5 > page.tall => field.len(),
+            _ if key == VK_DOWN.0 => page.at([x, middle + tall]),
+            _ if key == VK_HOME.0 => page.at([0.0, middle]),
+            _ => page.at([wide, middle]),
+        };
+        field.go(to, select);
+    }
+
+    /// The line that is written in is always in sight.
+    fn follow_caret(&mut self, paint: &Paint) {
+        let cell = self.sheet.cells.iter().find(|cell| cell.writes());
+        let (Some(cell), Some(field)) = (cell, &self.sheet.field) else {
+            return;
+        };
+        let [top, tall] = self.sheet.view;
+        if !field.has_lines() || cell.fixed || tall <= 0.0 {
+            return;
+        }
+        let wide = cell.at[2] - PAPER * 2.0;
+        let Ok(page) = paint.page(&field.text(), NOTED, wide) else {
+            return;
+        };
+        let [_, y, high] = page.caret(field.caret());
+        let from = cell.at[1] + PAPER + y - top;
+        let to = from + high + PAPER;
+        let wanted = self.wanted.min(from - PAPER).max(to - tall);
+        self.wanted = wanted.clamp(0.0, self.sheet.beyond());
+    }
+
     fn clip(&mut self, cut: bool, paste: bool, used: &mut Vec<Used>) {
         let Some(field) = &mut self.sheet.field else {
             return;
@@ -999,6 +1088,11 @@ impl Panel {
     pub(super) fn step(&mut self, paint: &Paint, skin: &Skin, find: Find, dt: f32) -> bool {
         if !self.shown {
             return true;
+        }
+        self.go_line(paint);
+        if self.writing() && self.followed != Some(self.written_at) {
+            self.followed = Some(self.written_at);
+            self.follow_caret(paint);
         }
         let mut rests = true;
         if self.scroll != self.wanted {
@@ -1045,7 +1139,7 @@ impl Panel {
             on: cell.on.filter(|_| cell.act.is_some()),
             acts: cell.act.is_some(),
             text: match (&cell.look, &sheet.field) {
-                (Look::Field, Some(field)) => Some(field.text()),
+                (Look::Field | Look::Paper, Some(field)) => Some(field.text()),
                 _ => None,
             },
         });
@@ -1078,13 +1172,10 @@ impl Panel {
         let caret = (self.written_at.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2);
         if let (Some(field), Some(cell)) = (
             &self.sheet.field,
-            self.sheet
-                .cells
-                .iter()
-                .find(|cell| cell.look == Look::Field),
+            self.sheet.cells.iter().find(|cell| cell.writes()),
         ) {
             // The caret is always in sight.
-            let (at, room) = (paint.wide(&field.before(), WRITTEN), cell.at[2] - 22.0);
+            let (at, room) = (paint.wide(&field.up_to_caret(), WRITTEN), cell.at[2] - 22.0);
             self.shift = self.shift.min(at).max(at - room).max(0.0);
         }
         let [w, h] = self.sheet.size;
@@ -1108,7 +1199,7 @@ impl Panel {
             }
             let here = self.focus == Some(at);
             let pressed = self.press.as_ref().and_then(|press| press.cell) == Some(at);
-            let writes = cell.look == Look::Field;
+            let writes = cell.writes();
             let mood = Mood {
                 skin,
                 find,
@@ -1196,16 +1287,20 @@ impl Panel {
 
     /// Where the letters that are being put together go (Chinese, Japanese…).
     fn place_letters(&self, paint: &Paint) {
-        let place = self
-            .sheet
-            .cells
-            .iter()
-            .find(|cell| cell.look == Look::Field);
+        let place = self.sheet.cells.iter().find(|cell| cell.writes());
         let (true, Some(field), Some(cell)) = (self.writing(), &self.sheet.field, place) else {
             return;
         };
-        let x = cell.at[0] + 10.0 - self.shift + paint.wide(&field.before(), WRITTEN);
-        let at = [x, cell.at[1] + 8.0].map(|side| (side * self.scale) as i32);
+        let [left, top, wide, _] = self.sheet.seen(cell, self.scroll);
+        let at = if field.has_lines() {
+            let page = paint.page(&field.text(), NOTED, wide - PAPER * 2.0);
+            let [x, y, _] = page.map_or([0.0; 3], |page| page.caret(field.caret()));
+            [left + PAPER + x, top + PAPER + y]
+        } else {
+            let before = paint.wide(&field.up_to_caret(), WRITTEN);
+            [left + 10.0 - self.shift + before, top + 8.0]
+        };
+        let at = at.map(|side| (side * self.scale) as i32);
         unsafe {
             let input = ImmGetContext(self.window);
             if input.is_invalid() {

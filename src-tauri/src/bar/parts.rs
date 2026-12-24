@@ -51,6 +51,9 @@ impl Mood<'_> {
 
 /// The type of a field, for who has to know where its letters are.
 pub(super) const WRITTEN: Type = Type::new(13.0, 400);
+/// The type of a note, and the air around it.
+pub(super) const NOTED: Type = Type::new(14.0, 400);
+pub(super) const PAPER: f32 = 12.0;
 
 fn face(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, mood: &Mood) -> Result<()> {
     draw::plain_icon(pen, picture, stand, at, mood.skin, mood.find)
@@ -597,7 +600,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 let place = [from, y, 4000.0, h];
                 pen.words(&field.text(), place, WRITTEN, mood.ink(1.0))?;
                 if mood.focus && mood.caret {
-                    let caret = from + wide(&field.before());
+                    let caret = from + wide(&field.up_to_caret());
                     let place = [caret, y + 7.0, 1.2, h - 14.0];
                     pen.plate(place, Corner::Round(0.0), mood.ink(1.0))?;
                 }
@@ -951,6 +954,33 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             };
             pen.plate(at, Corner::Round(12.0), fill)?;
         }
+        Look::Paper => {
+            let round = Corner::Round(RADIUS);
+            pen.plate(at, round, mood.ink(if mood.focus { 0.035 } else { 0.05 }))?;
+            pen.line(at, round, 1.0, mood.ink(0.08))?;
+            let Some(field) = mood.field else {
+                return Ok(());
+            };
+            let from = [x + PAPER, y + PAPER];
+            let page = pen.page(&field.text(), NOTED, w - PAPER * 2.0)?;
+            if field.is_empty() {
+                let hint = pen.page(mood.hint, NOTED, w - PAPER * 2.0)?;
+                pen.put_page(&hint, from, mood.ink(0.55))?;
+            }
+            let chosen = field.selection();
+            if !chosen.is_empty() {
+                for [left, top, wide, tall] in page.boxes(chosen) {
+                    let place = [from[0] + left, from[1] + top, wide, tall];
+                    pen.plate(place, Corner::Round(2.0), (mood.skin.accent, 0.45))?;
+                }
+            }
+            pen.put_page(&page, from, mood.ink(1.0))?;
+            if mood.focus && mood.caret {
+                let [left, top, tall] = page.caret(field.caret());
+                let place = [from[0] + left, from[1] + top, 1.2, tall];
+                pen.plate(place, Corner::Round(0.0), mood.ink(1.0))?;
+            }
+        }
         Look::Bad => pen.words(&cell.name, at, Type::new(12.0, 600), mood.danger())?,
         Look::Strip(part, stops, now) => {
             let track = [x + 8.0, y + h / 2.0 - 7.0, w - 16.0, 14.0];
@@ -1247,7 +1277,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
     }
-    if !matches!(cell.look, Look::Field) {
+    if !cell.writes() {
         ring(pen, at, mood)?;
     }
     Ok(())

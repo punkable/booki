@@ -10,6 +10,7 @@ use super::links::Link;
 use super::prefs::build::Choice;
 use super::prefs::look::Sample;
 use super::prefs::Pref;
+use super::scribbles::Scribble;
 use super::skin::Tint;
 use super::sky::Air;
 use super::tiles::{Picture, Stand};
@@ -106,6 +107,7 @@ pub(crate) enum Act {
     Sky(Air),
     New(New),
     Chore(Chore),
+    Scribble(Scribble),
     /// Of Settings.
     Pref(Pref),
     /// A result of the launcher.
@@ -320,6 +322,8 @@ pub(crate) enum Look {
     /// when it was the person.
     Quick(&'static str),
     Bubble(bool),
+    /// Where a note is written, in as many lines as it takes.
+    Paper,
     /// Words about something that is wrong.
     Bad,
     /// Colours to slide along, and the one that is chosen.
@@ -425,7 +429,7 @@ impl Cell {
 
     /// Whether the pointer and the keyboard stop at it.
     pub(crate) fn stops(&self) -> bool {
-        self.act.is_some() || self.look == Look::Field
+        self.act.is_some() || self.writes()
     }
     /// It is only a glyph or a colour: its name has to be told.
     pub(crate) fn nameless(&self) -> bool {
@@ -440,9 +444,13 @@ impl Cell {
         );
         drawn && self.act.is_some()
     }
+    /// It is where something is written.
+    pub(crate) fn writes(&self) -> bool {
+        matches!(self.look, Look::Field | Look::Paper)
+    }
     pub(crate) fn role(&self) -> Role {
         match &self.look {
-            Look::Field => Role::Edit,
+            Look::Field | Look::Paper => Role::Edit,
             Look::Slide(..) | Look::Strip(..) => Role::Slider,
             Look::Bar(..) if self.act.is_some() => Role::Slider,
             Look::Row { .. } => Role::MenuItem,

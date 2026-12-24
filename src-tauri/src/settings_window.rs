@@ -72,6 +72,9 @@ pub(crate) async fn open_settings(app: AppHandle) {
 /// set a flag the settings page picks up on mount and open settings normally.
 #[tauri::command]
 pub(crate) async fn open_changelog(app: AppHandle) {
+    if by_rust(Some("news".into())) {
+        return;
+    }
     if let Some(w) = app.get_webview_window("settings") {
         let _ = app.emit("booki://show-changelog", ());
         bring_settings_forward(&w);
@@ -105,21 +108,35 @@ pub(crate) fn take_pending_tab() -> Option<String> {
     PENDING_TAB.lock().unwrap().take()
 }
 
-/// Settings drawn by Rust, once it has every page (`BOOKI_PREFS`, in a build
-/// to be tried).
-#[cfg(windows)]
+/// Settings are drawn by Rust, as the dock is. Where Rust does not draw (it was
+/// chosen so, or did not last on this PC) the page is still here.
 fn by_rust(page: Option<String>) -> bool {
-    cfg!(debug_assertions) && std::env::var_os("BOOKI_PREFS").is_some() && bar::open_prefs(page)
+    #[cfg(windows)]
+    {
+        bar::open_prefs(page)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = page;
+        false
+    }
 }
-#[cfg(not(windows))]
-fn by_rust(_page: Option<String>) -> bool {
-    false
+
+/// The page, because Rust could not draw them. From any thread.
+#[cfg(windows)]
+pub(crate) fn open_page(app: AppHandle, tab: Option<String>) {
+    *PENDING_TAB.lock().unwrap_or_else(|e| e.into_inner()) = tab;
+    tauri::async_runtime::spawn(async move { open_settings_url(&app, "settings.html") });
 }
 
 pub(crate) fn open_settings_window(app: &AppHandle) {
-    if by_rust(PENDING_TAB.lock().unwrap_or_else(|e| e.into_inner()).take()) {
+    let mut tab = PENDING_TAB.lock().unwrap_or_else(|e| e.into_inner());
+    // It is forgotten only by who opens there.
+    if by_rust(tab.clone()) {
+        tab.take();
         return;
     }
+    drop(tab);
     open_settings_url(app, "settings.html");
 }
 

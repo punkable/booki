@@ -319,6 +319,10 @@ pub(crate) fn widget_of(pin: &PinnedApp) -> &str {
 
 pub(crate) struct Style<'a>(Option<&'a Value>);
 impl<'a> Style<'a> {
+    /// All of it, as it is kept.
+    pub(crate) fn whole(&self) -> Value {
+        self.0.cloned().unwrap_or(Value::Null)
+    }
     pub(crate) fn of(pin: &'a PinnedApp) -> Self {
         Self(pin.style.as_ref())
     }

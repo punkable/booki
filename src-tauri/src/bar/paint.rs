@@ -171,6 +171,10 @@ impl Paint {
         wide(&self.text, text, how)
     }
 
+    pub(super) fn page(&self, text: &str, how: Type, width: f32) -> Result<Page> {
+        Page::new(&self.text, text, how, width)
+    }
+
     /// How wide a line of text is, and how tall it is in that width.
     pub(super) fn measure(&self, text: &str, how: Type, width: f32) -> [f32; 2] {
         let measured = || -> Result<[f32; 2]> {
@@ -287,6 +291,91 @@ fn type_set(
         };
         layout.SetTypography(&even, all)?;
         Ok(layout)
+    }
+}
+
+/// A text in several lines, as it was set: where each letter is.
+pub(super) struct Page {
+    layout: IDWriteTextLayout,
+    /// Where each letter begins in what Windows counts, and where it all ends.
+    units: Vec<u32>,
+    pub tall: f32,
+}
+
+impl Page {
+    fn new(factory: &IDWriteFactory, text: &str, how: Type, width: f32) -> Result<Self> {
+        let how = Type { lines: 2, ..how };
+        let layout = type_set(factory, text, how, [width, 100_000.0])?;
+        let mut units = vec![0];
+        for letter in text.chars() {
+            units.push(units[units.len() - 1] + letter.len_utf16() as u32);
+        }
+        let mut size = DWRITE_TEXT_METRICS::default();
+        unsafe {
+            layout.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR)?;
+            layout.GetMetrics(&mut size)?;
+        }
+        Ok(Self {
+            layout,
+            units,
+            tall: size.height.max(how.size * 1.4),
+        })
+    }
+
+    /// Where the caret goes before a letter: its place and how tall it is.
+    pub(super) fn caret(&self, at: usize) -> [f32; 3] {
+        let at = self.units[at.min(self.units.len() - 1)];
+        let (mut x, mut y) = (0.0, 0.0);
+        let mut hit = DWRITE_HIT_TEST_METRICS::default();
+        let found = unsafe {
+            self.layout
+                .HitTestTextPosition(at, false, &mut x, &mut y, &mut hit)
+        };
+        match found {
+            Ok(()) => [x, y, hit.height],
+            Err(_) => [0.0, 0.0, 18.0],
+        }
+    }
+
+    /// Which letter is nearest to a point.
+    pub(super) fn at(&self, [x, y]: [f32; 2]) -> usize {
+        let (mut after, mut inside) = (windows::core::BOOL(0), windows::core::BOOL(0));
+        let mut hit = DWRITE_HIT_TEST_METRICS::default();
+        let found = unsafe {
+            self.layout
+                .HitTestPoint(x, y, &mut after, &mut inside, &mut hit)
+        };
+        if found.is_err() {
+            return 0;
+        }
+        let unit = hit.textPosition + if after.as_bool() { hit.length } else { 0 };
+        self.units
+            .partition_point(|one| *one < unit)
+            .min(self.units.len() - 1)
+    }
+
+    /// The boxes of what is chosen.
+    pub(super) fn boxes(&self, some: std::ops::Range<usize>) -> Vec<Box4> {
+        let of = |at: usize| self.units[at.min(self.units.len() - 1)];
+        let (from, to) = (of(some.start), of(some.end));
+        let mut all = vec![DWRITE_HIT_TEST_METRICS::default(); 64];
+        let mut many = 0;
+        for _ in 0..2 {
+            let found = unsafe {
+                self.layout
+                    .HitTestTextRange(from, to - from, 0.0, 0.0, Some(&mut all), &mut many)
+            };
+            if found.is_ok() {
+                break;
+            }
+            all.resize(many.max(64) as usize, Default::default());
+        }
+        all.truncate(many as usize);
+        let place = |one: &DWRITE_HIT_TEST_METRICS| {
+            // An empty line that is chosen shows a little.
+            [one.left, one.top, one.width.max(5.0), one.height]
+        };
+        all.iter().map(place).collect()
     }
 }
 
@@ -744,6 +833,21 @@ impl Pen<'_> {
             )?;
             effect.GetOutput()
         }
+    }
+
+    pub(super) fn page(&self, text: &str, how: Type, width: f32) -> Result<Page> {
+        Page::new(self.text, text, how, width)
+    }
+    pub(super) fn put_page(&self, page: &Page, [x, y]: [f32; 2], tint: Tint) -> Result<()> {
+        unsafe {
+            self.on.DrawTextLayout(
+                Vector2::new(x, y),
+                &page.layout,
+                &self.brush(tint)?,
+                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+            );
+        }
+        Ok(())
     }
 
     pub(super) fn words(&self, text: &str, at: Box4, how: Type, tint: Tint) -> Result<()> {

@@ -18,7 +18,6 @@ mod aloud;
 mod begin;
 mod card;
 mod cards;
-#[cfg_attr(not(windows), allow(dead_code))]
 mod chores;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod clips;
@@ -84,6 +83,8 @@ mod prefs_tools;
 mod reorder;
 #[cfg(windows)]
 mod screen;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod scribbles;
 mod sheet;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]

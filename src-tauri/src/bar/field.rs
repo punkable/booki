@@ -22,6 +22,13 @@ pub(crate) struct Field {
     /// Nobody is to see it: each letter is a point, for the eye and for who
     /// hears it.
     secret: bool,
+    /// It has lines of its own.
+    lines: bool,
+    /// How it was before, the last at the end, and what was taken back.
+    before: Vec<(Vec<char>, usize)>,
+    after: Vec<(Vec<char>, usize)>,
+    /// What was done last: letters in a row are one step back.
+    typing: bool,
 }
 
 impl std::fmt::Debug for Field {
@@ -39,7 +46,18 @@ impl Field {
             text,
             most,
             secret: false,
+            lines: false,
+            before: Vec::new(),
+            after: Vec::new(),
+            typing: false,
         }
+    }
+    pub(crate) fn lined(mut self) -> Self {
+        self.lines = true;
+        self
+    }
+    pub(crate) fn has_lines(&self) -> bool {
+        self.lines
     }
     pub(crate) fn hidden(mut self) -> Self {
         self.secret = true;
@@ -64,7 +82,7 @@ impl Field {
         self.text.is_empty()
     }
     /// What is before the caret, before the selection and in it.
-    pub(crate) fn before(&self) -> String {
+    pub(crate) fn up_to_caret(&self) -> String {
         self.seen(&self.text[..self.at])
     }
     pub(crate) fn selection(&self) -> Range<usize> {
@@ -80,6 +98,38 @@ impl Field {
         self.text.len()
     }
 
+    pub(crate) fn caret(&self) -> usize {
+        self.at
+    }
+
+    /// Remember how it is, to come back.
+    fn mark(&mut self, typing: bool) {
+        if !(typing && self.typing) {
+            self.before.push((self.text.clone(), self.at));
+            if self.before.len() > 200 {
+                self.before.remove(0);
+            }
+        }
+        self.typing = typing;
+        self.after.clear();
+    }
+
+    /// One step back, or on again. True when the text is another one.
+    pub(crate) fn step(&mut self, back: bool) -> bool {
+        let (from, to) = if back {
+            (&mut self.before, &mut self.after)
+        } else {
+            (&mut self.after, &mut self.before)
+        };
+        let Some((text, at)) = from.pop() else {
+            return false;
+        };
+        to.push((std::mem::replace(&mut self.text, text), self.at));
+        self.typing = false;
+        self.go(at, false);
+        true
+    }
+
     /// Put the caret somewhere, taking the selection along or not.
     pub(crate) fn go(&mut self, at: usize, select: bool) {
         self.at = at.min(self.text.len());
@@ -88,19 +138,27 @@ impl Field {
         }
     }
 
-    /// Write over the selection. One line: what breaks it becomes a space.
+    /// Write over the selection. In one line, what breaks it is a space.
     pub(crate) fn write(&mut self, more: &str) -> bool {
         let gone = self.selection();
         let room = self.most.saturating_sub(self.text.len() - gone.len());
         let more: Vec<char> = more
             .chars()
-            .map(|c| if c.is_whitespace() { ' ' } else { c })
-            .filter(|c| !c.is_control())
+            .filter(|c| *c != '\r')
+            .map(|c| match c {
+                '\n' if self.lines => c,
+                '\t' if self.lines => ' ',
+                c if c.is_whitespace() && !self.lines => ' ',
+                c => c,
+            })
+            .filter(|c| *c == '\n' || !c.is_control())
             .take(room)
             .collect();
         if more.is_empty() && gone.is_empty() {
             return false;
         }
+        let one = more.len() == 1 && gone.is_empty() && more[0].is_alphanumeric();
+        self.mark(one);
         let at = gone.start + more.len();
         self.text.splice(gone, more);
         self.go(at, false);
@@ -168,6 +226,9 @@ impl Field {
                 let gone = self.selection();
                 let changed = !gone.is_empty();
                 let at = gone.start;
+                if changed {
+                    self.mark(false);
+                }
                 self.text.drain(gone);
                 self.go(at, false);
                 return changed;
@@ -189,7 +250,7 @@ mod tests {
         assert!(field.write("año\nnuevo"));
         assert_eq!(field.text(), "año nuev");
         assert!(!field.write("x"), "there is no room");
-        assert_eq!(field.before(), "año nuev");
+        assert_eq!(field.up_to_caret(), "año nuev");
     }
 
     #[test]
@@ -197,19 +258,19 @@ mod tests {
         let mut field = Field::new("uno dos, tres", 80);
         let word = |select| Edit::Left { word: true, select };
         field.edit(word(false));
-        assert_eq!(field.before(), "uno dos, ");
+        assert_eq!(field.up_to_caret(), "uno dos, ");
         field.edit(word(true));
         assert_eq!(field.selected(), "dos, ");
         field.edit(Edit::Left {
             word: false,
             select: false,
         });
-        assert_eq!(field.before(), "uno ", "to the start of the selection");
+        assert_eq!(field.up_to_caret(), "uno ", "to the start of the selection");
         field.edit(Edit::Right {
             word: true,
             select: false,
         });
-        assert_eq!(field.before(), "uno dos, ");
+        assert_eq!(field.up_to_caret(), "uno dos, ");
         field.edit(Edit::Home { select: false });
         assert!(!field.edit(Edit::Back { word: false }));
         assert!(field.edit(Edit::Delete { word: true }));
@@ -217,5 +278,38 @@ mod tests {
         field.edit(Edit::End { select: false });
         assert!(field.edit(Edit::Back { word: true }));
         assert_eq!(field.text(), "dos, ");
+    }
+
+    #[test]
+    fn a_note_keeps_its_lines_and_goes_back_step_by_step() {
+        let mut field = Field::new("a", 80).lined();
+        for letter in ["b", "c"] {
+            field.write(letter);
+        }
+        field.write("\n");
+        field.write("one\r\ntwo");
+        assert_eq!(field.real(), "abc\none\ntwo");
+        assert!(field.step(true));
+        assert_eq!(field.real(), "abc\n");
+        assert!(field.step(true));
+        assert!(field.step(true));
+        assert_eq!(field.real(), "a", "letters in a row are one step");
+        assert!(!field.step(true));
+        assert!(field.step(false));
+        assert_eq!(field.real(), "abc");
+        field.write("x");
+        assert!(!field.step(false), "another way was taken");
+    }
+
+    #[test]
+    fn a_secret_is_only_points_for_who_looks() {
+        let mut field = Field::new("abc", 80).hidden();
+        field.edit(Edit::All);
+        assert_eq!(
+            (field.text(), field.selected()),
+            ("•••".into(), "•••".into())
+        );
+        assert_eq!(field.real(), "abc");
+        assert!(!format!("{field:?}").contains('a') || !format!("{field:?}").contains("abc"));
     }
 }

@@ -124,7 +124,26 @@ pub(super) fn know(fact: Fact) {
 }
 
 impl Stage {
-    pub(super) fn open_prefs(&mut self, page: Option<&str>) {
+    /// Open Settings at a page, at what one pin of the dock has, or at what
+    /// the last version brought.
+    pub(super) fn open_prefs(&mut self, tab: Option<&str>) {
+        self.show_prefs_at(if tab == Some(NEWS) {
+            Some("about")
+        } else {
+            tab
+        });
+        if tab == Some(NEWS) {
+            self.do_pref("whats-new", String::new());
+        }
+        let pin = tab.and_then(|tab| tab.strip_prefix("widget:"));
+        let pin = pin.map(crate::util::percent_decoded);
+        if let Some(id) = pin.filter(|id| self.any_pin(id).is_some()) {
+            self.see_pin(Some(id), None);
+        }
+    }
+
+    fn show_prefs_at(&mut self, page: Option<&str>) {
+        let tab = page.map(str::to_string);
         let page = page.and_then(prefs::page_of);
         if let Some(open) = &mut self.desk.prefs {
             open.panel.bring();
@@ -138,7 +157,8 @@ impl Stage {
             Ok(panel) => panel,
             Err(error) => {
                 log::warn!("Settings could not be drawn: {error}");
-                return;
+                // Then the page shows them.
+                return crate::settings_window::open_page(self.app.clone(), tab);
             }
         };
         win::set_capture_visible(panel.window().0 as isize, self.cfg.capture_visible);
@@ -2012,6 +2032,9 @@ fn ask_shelf(again: bool) {
         }
     });
 }
+
+/// The place in Settings of what the last version brought.
+pub(crate) const NEWS: &str = "news";
 
 fn ask_recovery() {
     std::thread::spawn(|| {

@@ -116,6 +116,8 @@ pub(super) struct Desk {
     pub named: Option<(String, [f32; 2])>,
     pub name_at: Option<Instant>,
     pub clip_at: Option<Instant>,
+    /// When what is written in a note is kept.
+    pub note_at: Option<Instant>,
     pub trace: Trace,
     /// The member that is in the hand.
     pub carried: Option<String>,
@@ -158,6 +160,7 @@ impl Default for Desk {
             named: None,
             name_at: None,
             clip_at: None,
+            note_at: None,
             trace: super::gauges::trace(),
             carried: None,
             closed: None,

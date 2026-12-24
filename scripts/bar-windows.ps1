@@ -167,8 +167,9 @@ if ($Only -eq 'panels') {
     }
   }
   # What the PC is connected to, the weather, updates and focus.
-  $more = @(foreach ($kind in 'focus', 'weather', 'wifi', 'bluetooth', 'updates', 'winsettings', 'lighting') { @{ id = "m$kind"; kind = 'widget'; widget = $kind; style = @{} } })
+  $more = @(foreach ($kind in 'focus', 'weather', 'wifi', 'bluetooth', 'updates', 'winsettings', 'lighting', 'notes') { @{ id = "m$kind"; kind = 'widget'; widget = $kind; style = @{} } })
   $more[0].style = @{ minutes = 25; remaining = 840; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } }, @{ id = 'b'; text = 'Buy bread'; done = $true }, @{ id = 'c'; text = 'A task with a rather long text that does not fit in its line' }) }
+  $more[7].style = @{ note = "Shopping`nBread, milk and coffee"; notes = @(@{ id = 'main'; text = "Shopping`nBread, milk and coffee"; at = 2 }, @{ id = 'b'; text = 'Ideas for the trip'; at = 1 }); activeNote = 'main' }
   $more[1].style = @{ city = 'Madrid'; latitude = 40.4165; longitude = -3.70256 }
   $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable
   $sample.networks = @(@('Home', '88'), @('Cafe with a very long name to be cut', '52'), @('Guests', '31'))
@@ -178,7 +179,7 @@ if ($Only -eq 'panels') {
   $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
   # Where each one is, as a screen reader finds it: the page puts them the same.
   $places = @{}
-  $titles = [ordered]@{ focus = 'Focus'; weather = 'Weather'; wifi = 'Wi'; bluetooth = 'Bluetooth'; updates = 'Updates'; winsettings = 'Settings'; lighting = 'Lighting' }
+  $titles = [ordered]@{ focus = 'Focus'; weather = 'Weather'; wifi = 'Wi'; bluetooth = 'Bluetooth'; updates = 'Updates'; winsettings = 'Settings'; lighting = 'Lighting'; notes = 'Notes' }
   function Find-Widgets {
     $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands')
     foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $is)) {
@@ -197,7 +198,16 @@ if ($Only -eq 'panels') {
           $at = $places[$one.widget]
           if (-not $at) { Say "no place for $($one.widget)"; continue }
           Move-Hand $at $row; Push-Button 2 4; Start-Sleep -Milliseconds 3200; Save-Picture "more-$($one.widget)-$tone-$who" 900
+          if ($one.widget -eq 'weather') { Start-Sleep -Seconds 5; Save-Picture "more-weather2-$tone-$who" 900 }
+          if ($one.widget -eq 'notes' -and $who -eq 'rust') {
+            Send-Keys '^{END}', '{ENTER}', 'third line', '+{HOME}'; Start-Sleep -Milliseconds 400; Save-Picture "more-notes-written-$tone" 900
+            Send-Keys '{UP}', '^z', '^z'; Send-Keys '^{END}', '{ENTER}', 'kept'; Start-Sleep -Milliseconds 300; Save-Picture "more-notes-undone-$tone" 900
+          }
           Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+          if ($one.widget -eq 'notes') {
+            $kept = ((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).pinned | Where-Object widget -eq 'notes').style.note
+            Say "note after writing ($who): $($kept -replace "`n", ' / ')"
+          }
         }
       }
     }

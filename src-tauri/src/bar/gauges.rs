@@ -9,9 +9,12 @@ use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
 use super::hands::Held;
 use super::hears::Topic;
 use super::links::Link;
+use super::paint::Type;
 use super::panel::{Panel, Used};
+use super::parts::{NOTED, PAPER};
 use super::pins;
 use super::screen::{cover_of, tell, Stage, Tell};
+use super::scribbles::{self, Scribble};
 use super::sheet::{Act, Look, Sheet};
 use super::sky::{Air, City, Forecast};
 use super::tiles::{name_of, player};
@@ -25,6 +28,8 @@ use tauri::async_runtime::{block_on, spawn};
 use windows::core::PCWSTR;
 use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK};
 
+/// What is written in a note is kept this long after it begins to change.
+const KEEP: Duration = Duration::from_millis(700);
 /// Apps begin and end to sound while the panel is open.
 const LISTEN: Duration = Duration::from_secs(2);
 
@@ -84,6 +89,8 @@ pub(crate) enum Heard {
     Cities(Result<Vec<City>, ()>),
     Updates(Result<Vec<crate::plugin_tools::AppUpdate>, String>),
     Updated(String, Result<(), String>),
+    /// What a page left unsaved of a note.
+    Draft(String, String),
 }
 
 fn hears(what: Heard) {
@@ -180,6 +187,7 @@ impl Stage {
             id: pin.id,
             ..Default::default()
         });
+        self.open_notes();
         self.desk.gauge_anchor = anchor;
         self.follow_readings();
         #[cfg(debug_assertions)]
@@ -215,8 +223,11 @@ impl Stage {
         let today = days_of(now.year.into(), now.month.into(), now.day.into());
         let minute = u32::from(now.hour) * 60 + u32::from(now.minute);
         let coming = crate::reminders::coming(&self.cfg.pinned, today, minute, days_of);
+        let paint = &self.paint;
+        let measure = |text: &str| paint.wide(text, Type::new(13.0, 400)).ceil();
         let on = On {
             words,
+            measure: &measure,
             now,
             seen,
             cover: cover_of(media),
@@ -243,6 +254,13 @@ impl Stage {
     }
 
     fn show_gauge(&mut self, keys: bool) {
+        if let Some(gauge) = &mut self.desk.gauge {
+            if !gauge.scribbles.id.is_empty() {
+                let wide = gauge::INNER - PAPER * 2.0;
+                let page = self.paint.page(&gauge.written, NOTED, wide);
+                gauge.scribbles.tall = page.map_or(0.0, |page| page.tall);
+            }
+        }
         let Some(sheet) = self.gauge_sheet() else {
             return self.close_gauge();
         };
@@ -269,6 +287,7 @@ impl Stage {
     }
 
     pub(super) fn close_gauge(&mut self) {
+        self.keep_note();
         if self.desk.gauge.take().is_none() {
             return;
         }
@@ -389,6 +408,7 @@ impl Stage {
         let kind = self.gauge_kind();
         let timer = (kind == "focus").then(|| self.desk.gauge_shown + Duration::from_secs(1));
         let all = listens.into_iter().chain(song).chain(clip);
+        let all = all.chain(self.desk.note_at);
         all.chain(timer).min()
     }
 
@@ -404,6 +424,9 @@ impl Stage {
             self.desk.listened = None;
             self.desk.clip_at = None;
             return;
+        }
+        if self.desk.note_at.is_some_and(|at| now >= at) {
+            self.keep_note();
         }
         let lasts = self.clip_lasts();
         if self.desk.clip_at.is_some_and(|at| now >= at + lasts) {
@@ -457,6 +480,12 @@ impl Stage {
                             gauge.clips.query = text;
                         } else {
                             gauge.written = text;
+                            let note = &mut gauge.scribbles;
+                            note.sure = false;
+                            if !note.id.is_empty() && !note.unsaved {
+                                note.unsaved = true;
+                                self.desk.note_at = Some(Instant::now() + KEEP);
+                            }
                         }
                     }
                     self.show_gauge(false);
@@ -547,6 +576,7 @@ impl Stage {
             Act::Sky(air) => return self.use_sky(air),
             Act::New(new) => return self.use_fresh(new),
             Act::Chore(chore) => return self.use_chore(chore),
+            Act::Scribble(what) => return self.use_note(what),
             Act::Menu(menu) => return self.run(Act::Menu(menu), held),
             Act::OwnCard(beside, name, kind) => {
                 self.change(|all| {
@@ -663,6 +693,12 @@ impl Stage {
                 gauge.sky.cities = Some(all);
             }
             Heard::Updates(all) => gauge.fresh.list = Some(all),
+            Heard::Draft(id, text) => {
+                let same = gauge.scribbles.id == id;
+                if same && !text.is_empty() && text != gauge.written {
+                    gauge.scribbles.lost = Some(text);
+                }
+            }
             Heard::Updated(..) => {}
         }
         self.refresh();
@@ -948,6 +984,98 @@ impl Stage {
             gauge.written.clear();
         }
         self.show_gauge(false);
+    }
+
+    /// Take the note that is written in, as it is kept.
+    fn open_notes(&mut self) {
+        if self.gauge_kind() != "notes" {
+            return;
+        }
+        let pin = self.desk.gauge.as_ref();
+        let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
+        let Some(pin) = pin else {
+            return;
+        };
+        let now = scribbles::active(&Style::of(&pin).whole());
+        let key = scribbles::draft_key(&pin.id, &now.id);
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.written = now.text.clone();
+            gauge.scribbles = scribbles::Scribbles {
+                id: now.id.clone(),
+                ..Default::default()
+            };
+        }
+        // A page may have left one that it could not keep.
+        spawn(async move {
+            let found = crate::note_commands::read_note_draft(key.clone()).await;
+            if let Ok(Some(text)) = found {
+                hears(Heard::Draft(now.id, text));
+            }
+        });
+    }
+
+    /// What is written, where it is kept. False: it could not be.
+    fn keep_note(&mut self) -> bool {
+        self.desk.note_at = None;
+        let Some(gauge) = self.desk.gauge.as_ref() else {
+            return true;
+        };
+        if !gauge.scribbles.unsaved {
+            return true;
+        }
+        let (id, text) = (gauge.scribbles.id.clone(), gauge.written.clone());
+        let now = crate::clock::now_ms();
+        self.style_gauge(|style| scribbles::write(style, &id, &text, now));
+        let pin = self.desk.gauge.as_ref();
+        let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
+        let kept = pin.is_some_and(|pin| {
+            let all = scribbles::notes(&Style::of(&pin).whole());
+            all.iter().any(|note| note.id == id && note.text == text)
+        });
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.scribbles.unsaved = !kept;
+            gauge.scribbles.failed = !kept;
+        }
+        kept
+    }
+
+    fn use_note(&mut self, what: Scribble) {
+        if !self.keep_note() {
+            // It would be lost: it stays where it can be copied.
+            return self.show_gauge(false);
+        }
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let note = &mut gauge.scribbles;
+        match &what {
+            Scribble::Gone if !note.sure && !gauge.written.trim().is_empty() => {
+                note.sure = true;
+                return self.show_gauge(false);
+            }
+            Scribble::Recover(back) => {
+                let Some(lost) = note.lost.take() else {
+                    return;
+                };
+                let key = scribbles::draft_key(&gauge.id, &note.id);
+                if *back {
+                    gauge.written = lost.clone();
+                    note.unsaved = true;
+                    if !self.keep_note() {
+                        return self.show_gauge(false);
+                    }
+                }
+                // Only once it is kept, or was not wanted.
+                spawn(crate::note_commands::clear_note_draft(key, lost));
+                return self.write_in_gauge();
+            }
+            _ => {}
+        }
+        let now = crate::clock::now_ms();
+        let id = format!("n{now:x}");
+        self.style_gauge(|style| scribbles::apply(&what, style, now, id));
+        self.open_notes();
+        self.write_in_gauge();
     }
 
     fn task(&self, id: &str) -> serde_json::Value {

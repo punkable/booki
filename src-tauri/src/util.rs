@@ -75,6 +75,39 @@ pub fn png_data_uri(png: &[u8]) -> String {
     format!("data:image/png;base64,{text}")
 }
 
+/// What a page wrote with `encodeURIComponent`.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut all = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let pair = bytes.get(at + 1..at + 3).filter(|_| bytes[at] == b'%');
+        let pair = pair.and_then(|pair| std::str::from_utf8(pair).ok());
+        match pair.and_then(|pair| u8::from_str_radix(pair, 16).ok()) {
+            Some(byte) => {
+                all.push(byte);
+                at += 3;
+            }
+            None => {
+                all.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&all).into_owned()
+}
+
+#[cfg(test)]
+mod percent_tests {
+    #[test]
+    fn a_name_a_page_wrote_is_read() {
+        let read = super::percent_decoded;
+        assert_eq!(read("widget%3Aa%C3%B1o"), "widget:año");
+        assert_eq!(read("a%zz 100%"), "a%zz 100%");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{check_shell_path, read_image_data_uri};
