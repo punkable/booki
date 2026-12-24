@@ -577,7 +577,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             label: String::new(),
         },
         tint,
-        hint: on.words.get(&format!("w.{widget}")).to_string(),
+        hint: on.words.widget(widget).to_string(),
         dim: false,
         alarm: false,
         gone: false,

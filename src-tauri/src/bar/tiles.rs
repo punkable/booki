@@ -254,7 +254,7 @@ pub(crate) fn name_of(pin: &PinnedApp, words: &Words) -> String {
     match pin.kind.as_str() {
         "separator" => words.get("m.separator").into(),
         "trash" => words.get("trash.name").into(),
-        "widget" => words.get(&format!("w.{}", cards::widget_of(pin))).into(),
+        "widget" => words.widget(cards::widget_of(pin)).into(),
         "group" if unnamed(&pin.name) => {
             let names: Vec<String> = pin
                 .children

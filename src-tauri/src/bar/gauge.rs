@@ -184,7 +184,7 @@ impl Gauge {
     pub(crate) fn sheet(&self, pin: &PinnedApp, on: &On) -> Sheet {
         let words = on.words;
         let widget = widget_of(pin);
-        let title = words.get(&format!("w.{widget}"));
+        let title = words.widget(widget);
         let mut cells = Vec::new();
         let chip = [PAD, 12.0, 28.0, 28.0];
         let glyph = super::cards::glyph_of(widget);

@@ -131,6 +131,14 @@ impl Words {
         self.text.get(key).map_or("", String::as_str)
     }
 
+    /// The name of a kind of widget. One that a newer Booki left in a profile
+    /// has none here, and is told by its own.
+    pub(crate) fn widget<'a>(&'a self, kind: &'a str) -> &'a str {
+        self.text
+            .get(&format!("w.{kind}"))
+            .map_or(kind, String::as_str)
+    }
+
     /// A text with something in it: `{name}` is where it goes.
     pub(crate) fn with(&self, key: &str, name: &str, value: &str) -> String {
         self.get(key).replace(&format!("{{{name}}}"), value)
@@ -349,5 +357,11 @@ pub(super) mod tests {
         assert_eq!(words("xx").get("w.media"), words("en").get("w.media"));
         assert!(glyph("trash").is_some_and(|svg| svg.contains("currentColor")));
         assert!(glyph("nothing").is_none());
+    }
+
+    #[test]
+    fn a_widget_nobody_knows_is_told_by_its_kind() {
+        assert_eq!(words("en").widget("clock"), words("en").get("w.clock"));
+        assert_eq!(words("es").widget("of-tomorrow"), "of-tomorrow");
     }
 }

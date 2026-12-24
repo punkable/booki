@@ -77,7 +77,7 @@ function Assert-Well([string]$After) {
 }
 function Assert-Inside([string]$What) {
   $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  foreach ($window in (Get-Windows 'BookiPanel') + (Get-Windows 'BookiHands')) {
+  foreach ($window in @(Get-Windows 'BookiPanel') + @(Get-Windows 'BookiHands')) {
     $at = $window.Current.BoundingRectangle
     if ($at.Left -lt -1 -or $at.Top -lt -1 -or $at.Right -gt $all.Width + 1 -or $at.Bottom -gt $all.Height + 1) { Trouble "${What}: out of the screen, $at" }
   }

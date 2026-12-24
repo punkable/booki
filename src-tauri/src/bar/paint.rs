@@ -583,15 +583,33 @@ impl Pen<'_> {
                 let mut lines = DWRITE_TEXT_METRICS::default();
                 layout.GetMetrics(&mut lines)?;
                 if lines.lineCount > how.lines {
-                    // Room for the lines there may be, and the rest is trimmed.
+                    // As much as fits in its lines, and that there is more.
+                    // (Left to itself DirectWrite gives up a whole line.)
                     let one = lines.height / lines.lineCount as f32;
-                    layout.SetMaxHeight(one * how.lines as f32 + 1.0)?;
-                    let shift = (h - one * how.lines as f32) / 2.0;
+                    let tall = h.max(one * (how.lines + 1) as f32);
+                    let all: Vec<char> = text.chars().collect();
+                    let cut = |many: usize| -> Result<(IDWriteTextLayout, bool)> {
+                        let kept: String = all[..many].iter().collect();
+                        let kept = format!("{}…", kept.trim_end());
+                        let layout = type_set(self.text, &kept, how, [w, tall])?;
+                        let mut lines = DWRITE_TEXT_METRICS::default();
+                        layout.GetMetrics(&mut lines)?;
+                        Ok((layout, lines.lineCount <= how.lines))
+                    };
+                    let (mut fits, mut over) = (0, all.len());
+                    while over - fits > 1 {
+                        let middle = usize::midpoint(fits, over);
+                        if cut(middle)?.1 {
+                            fits = middle;
+                        } else {
+                            over = middle;
+                        }
+                    }
                     self.on.DrawTextLayout(
-                        Vector2::new(x, y + shift.max(0.0)),
-                        &layout,
+                        Vector2::new(x, y - (tall - h) / 2.0),
+                        &cut(fits)?.0,
                         &self.brush(tint)?,
-                        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | D2D1_DRAW_TEXT_OPTIONS_CLIP,
+                        D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                     );
                     return Ok(());
                 }

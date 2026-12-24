@@ -70,7 +70,7 @@ onSoftReveal(softOpen);
 // Hot edge: the cursor was pushed against the dock's screen edge — an explicit
 // "come out" gesture, treated exactly like clicking the notch.
 onHotEdge(() => {
-  if (S.fullscreen || !S.hiddenState || S.cfg.notchTrigger !== "hover") return;
+  if (S.fullscreen || !S.hiddenState || S.cfg?.notchTrigger !== "hover") return;
   pinOpen();
 });
 
