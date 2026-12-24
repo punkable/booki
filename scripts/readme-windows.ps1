@@ -22,6 +22,7 @@ Add-Type -Namespace Booki -Name Desk -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr of, IntPtr after, string kind, string name);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint what, IntPtr first, IntPtr second);
 [StructLayout(LayoutKind.Sequential)] public struct Box { public int Left, Top, Right, Bottom; }
 [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int what, out Box box, int size);
 '@
@@ -33,7 +34,12 @@ while ([Booki.Desk]::EnumDisplaySettingsW([NullString]::Value, $nth++, [ref]$mod
 if ($best) { Say "screen $($best.Width)x$($best.Height): $([Booki.Desk]::ChangeDisplaySettingsW([ref]$best, 0))"; Start-Sleep -Seconds 2 }
 $wide = [Booki.Desk]::GetSystemMetrics(0); $tall = [Booki.Desk]::GetSystemMetrics(1); Say "it is ${wide}x$tall"
 # A notice of the machine itself is not part of this, and it can come late.
-function Close-Notices { Get-Process | Where-Object { $_.MainWindowTitle -in 'System Properties', 'Performance Options' } | Stop-Process -Force -ErrorAction SilentlyContinue }
+function Close-Notices {
+  foreach ($title in 'System Properties', 'Performance Options') {
+    $one = [Booki.Desk]::FindWindowExW([IntPtr]::Zero, [IntPtr]::Zero, [NullString]::Value, $title)
+    if ($one -ne [IntPtr]::Zero) { $null = [Booki.Desk]::PostMessageW($one, 0x111, [IntPtr]1, [IntPtr]::Zero); $null = [Booki.Desk]::ShowWindow($one, 0); Start-Sleep -Milliseconds 400 }
+  }
+}
 Close-Notices
 # A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
 $wall = Get-ChildItem 'C:/Windows/Web' -Recurse -Filter *.jpg | Sort-Object Length -Descending; Say "wallpapers: $(($wall | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring(15) }) -join ', ')"
@@ -126,10 +132,10 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 # The pond of Booki, by day and by night, and the water alone.
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
-function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
+function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
 foreach ($one in @(@('light', 'day'), @('dark', 'night'))) {
   $tone, $ground = $one; Use-Ground $ground
-  Use-Booki "hero-$tone" @{ theme = $tone } '' { Save-Panel 'Tools*' "group-$tone"; Save-Panel 'Holidays*' "gallery-$tone" 4200 }
+  Use-Booki "hero-$tone" @{ theme = $tone } '' { Save-Panel 'Tools*' "group-$tone"; Save-Panel 'Holidays*' "gallery-$tone" 8000 }
   Use-Booki "home-$tone" @{ theme = $tone } 'home' { $null = Save-Place "home-$tone" }
   Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' {
     $box = Save-Place "appearance-$tone"; $null = [Booki.Desk]::SetCursorPos([int](($box.Left + $box.Right) / 2 + 60), $box.Bottom - 120); Start-Sleep -Milliseconds 200

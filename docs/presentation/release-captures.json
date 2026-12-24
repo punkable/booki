@@ -3,12 +3,14 @@
   "edition": "official",
   "kind": "Booki on a real Windows, with made-up notes, tasks and readings",
   "files": {
-    "docs/presentation/hero-en.jpg": "6246f1b6a92aa4f38a1d8c2fa5b6a9f05fa5b4251957897c6e8b7a3e3f3afea6",
-    "docs/presentation/dark-en.jpg": "35e72f8707bcf415ed7189c2f384ce7dc5ceae0d09730ecd2d1615fba664a5f9",
-    "docs/presentation/settings-en.jpg": "797ed645debd10f0e514a5b3408553dbbf2583432e236f9647096d4fda57fbc5",
-    "docs/presentation/looks-en.jpg": "fdbca873c696649e3864bf55511f68aeb2f53a9d825392369adeaa67c79e3409",
-    "docs/presentation/groups-en.jpg": "1d88014dc2517cb3321c647dbda1adf616ef55f4de589407fcca6991f3fca0fe",
-    "docs/presentation/widgets-en.jpg": "4c74ba5154b24b6f7b52565443df459b9006acdecc2b6219e0fd90800753f649",
-    "docs/presentation/island-en.jpg": "32dcc23e2757d99eeea408734da3aa8820c0ed405f118a35e651a1cec9e442e8"
+    "docs/presentation/banner-light.jpg": "403a4b79a306cd844ff4e66e19beca437b098b940482732104ab9f58c5444b66",
+    "docs/presentation/banner-dark.jpg": "522117a243c340b2663ac0e8f7cd13e6fa503ca8fbebd15fd159de1b4e636772",
+    "docs/presentation/hero-en.jpg": "ba387a36b176277be757d5373d882e9b03fa328783945a5b9c6b923c494d0cd4",
+    "docs/presentation/dark-en.jpg": "b2cdf802fd65dd2d3c949c201add61e8dbbc10b069d69a23d0f2b2710a4ca893",
+    "docs/presentation/settings-en.jpg": "215c44239a8a1a10d69fd69104c01a6ff802570ef5a439ff9eb81a6d70ad0871",
+    "docs/presentation/looks-en.jpg": "705be5dbf37fc25bef46e02b7ec2cd226abd26ac1d856106a36fc5f34dd6b4a1",
+    "docs/presentation/groups-en.jpg": "bf88055e5d7940f72570415ca661bd279647b74c57c8ac1222a248ec816d1cd9",
+    "docs/presentation/widgets-en.jpg": "2102e66cbce9a81a66283fcd32b02022cc1954c82f61843337d7acf3196f2640",
+    "docs/presentation/island-en.jpg": "d823cd972017cc482a922667618d84fdbeb4240fb0ea4aadb0a7a880dc2becd4"
   }
 }

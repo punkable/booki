@@ -2,6 +2,7 @@
      node scripts/brand.mjs [sheet.png]
    the icons of the program and of the bar's tray, the pictures of the
    installer, assets/brand and docs/brand/png; and a sheet to look at. */
+/* global document, Image */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
