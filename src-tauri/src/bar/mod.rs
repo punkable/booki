@@ -19,6 +19,8 @@ mod begin;
 mod card;
 mod cards;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod chores;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod clips;
 mod comings;
 #[cfg(windows)]
@@ -35,6 +37,8 @@ mod finds;
 mod flyout;
 #[cfg(windows)]
 mod folders;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod fresh;
 mod gauge;
 #[cfg(windows)]
 mod gauges;
@@ -49,6 +53,8 @@ mod hears;
 mod hint;
 mod hunt;
 mod layout;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod links;
 mod menu;
 #[cfg(windows)]
 mod notch;
@@ -70,6 +76,8 @@ mod reorder;
 mod screen;
 mod sheet;
 mod skin;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod sky;
 mod sums;
 mod tiles;
 #[cfg(windows)]

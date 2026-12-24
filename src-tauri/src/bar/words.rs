@@ -261,6 +261,27 @@ impl Words {
         form.replace("{n}", &many.to_string())
     }
 
+    /// "18", or "6 PM" where they say it so.
+    pub(crate) fn hour(&self, hour: u8) -> String {
+        match &self.dates.halves {
+            Some(halves) => format!(
+                "{} {}",
+                (hour + 11) % 12 + 1,
+                halves[usize::from(hour >= 12)]
+            ),
+            None => format!("{hour}:00"),
+        }
+    }
+
+    /// "24 dic", of a day counted from the first of 1970.
+    pub(crate) fn day_of(&self, day: i64) -> String {
+        let (_, month, day) = civil(day);
+        self.dates
+            .day_short
+            .replace("{day}", &day.to_string())
+            .replace("{month}", &self.dates.months[month as usize - 1])
+    }
+
     /// 0 is Sunday.
     pub(crate) fn weekday_name(&self, day: u8) -> &str {
         &self.dates.weekdays[usize::from(day % 7)]

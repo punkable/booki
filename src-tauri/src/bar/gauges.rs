@@ -1,15 +1,19 @@
 //! The panel of a widget on the screen: opened beside its card, kept up to
 //! date while it is open, and used.
-use super::cards::widget_of;
+use super::cards::{widget_of, Style};
+use super::chores::{self, Chore, Writing};
 use super::clips::Clip;
 use super::desk::{Anchor, Known};
+use super::fresh::{self, New};
 use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
 use super::hands::Held;
 use super::hears::Topic;
+use super::links::Link;
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{cover_of, tell, Stage, Tell};
 use super::sheet::{Act, Look, Sheet};
+use super::sky::{Air, City, Forecast};
 use super::tiles::{name_of, player};
 use super::words::{days_of, words};
 use crate::clipboard::ClipEntry;
@@ -68,6 +72,102 @@ fn sample() {
     }
 }
 
+/// What was asked for the panel that is open, once it is answered.
+pub(crate) enum Heard {
+    Networks(Vec<crate::connectivity::WifiNetwork>),
+    Audio(Vec<crate::connectivity::AudioDevice>),
+    /// Whether it did what it was asked.
+    Tried(String, bool),
+    Radio(Option<bool>),
+    Lights(Result<Vec<String>, String>),
+    Forecast(String, Result<Forecast, ()>),
+    Cities(Result<Vec<City>, ()>),
+    Updates(Result<Vec<crate::plugin_tools::AppUpdate>, String>),
+    Updated(String, Result<(), String>),
+}
+
+fn hears(what: Heard) {
+    tell(Tell::Known(Known::Heard(what)));
+}
+
+/// What a program of others said, as Booki says it.
+fn plainly(error: &str) -> String {
+    let error = error.trim_start_matches("Error: ");
+    let low = error.to_lowercase();
+    let known = [
+        ("operation is in progress", "perr.busy"),
+        ("install the plugin first", "perr.notInstalled"),
+        ("could not reach", "perr.network"),
+        ("download failed", "perr.network"),
+        ("took too long", "perr.timeout"),
+        ("app installer", "perr.appInstaller"),
+        (".orp profile", "perr.profile"),
+    ];
+    let words = words(native_text::current());
+    match known.iter().find(|(says, _)| low.contains(says)) {
+        Some((_, key)) => words.get(key).into(),
+        None => format!("{} {error}", words.get("plugins.failed")),
+    }
+}
+
+/// The same for what is asked when a panel opens.
+#[cfg(debug_assertions)]
+fn sample_of(kind: &str) -> bool {
+    let given = std::env::var("BOOKI_SAMPLE").unwrap_or_default();
+    let Ok(all) = serde_json::from_str::<serde_json::Value>(&given) else {
+        return false;
+    };
+    let pairs = |key: &str| {
+        let all = all[key].as_array().cloned().unwrap_or_default();
+        all.into_iter().map(|one| {
+            let text = |at: usize| one[at].as_str().unwrap_or("").to_string();
+            (text(0), text(1), one[2] == true)
+        })
+    };
+    match kind {
+        "wifi" => {
+            let all = pairs("networks").map(|(ssid, signal, _)| crate::connectivity::WifiNetwork {
+                ssid,
+                signal: signal.parse().unwrap_or(0),
+            });
+            hears(Heard::Networks(all.collect()));
+        }
+        "bluetooth" | "devices" => {
+            let all =
+                pairs("audio").map(
+                    |(name, address, connected)| crate::connectivity::AudioDevice {
+                        name,
+                        address,
+                        connected,
+                    },
+                );
+            hears(Heard::Audio(all.collect()));
+        }
+        "lighting" => {
+            hears(Heard::Lights(Ok(pairs("lights")
+                .map(|(name, ..)| name)
+                .collect())));
+        }
+        "updates" => {
+            let all = pairs("updates").map(|(name, versions, component)| {
+                let (current, available) = versions.split_once(' ').unwrap_or(("", ""));
+                crate::plugin_tools::AppUpdate {
+                    id: name.clone(),
+                    name,
+                    current: current.into(),
+                    available: available.into(),
+                    component,
+                    path: None,
+                }
+            });
+            hears(Heard::Updates(Ok(all.collect())));
+        }
+        "weather" => return false,
+        _ => {}
+    }
+    true
+}
+
 impl Stage {
     /// Its panel, when it is one of these. False: the page has it.
     pub(super) fn open_gauge(&mut self, id: &str, anchor: Anchor, keys: bool) -> bool {
@@ -86,6 +186,7 @@ impl Stage {
         sample();
         self.listen_to_apps();
         self.read_clips();
+        self.look_up();
         self.show_gauge(keys);
         true
     }
@@ -128,6 +229,15 @@ impl Stage {
             week_start: week_start(),
             accent: self.skin.as_ref()?.mark,
             tallest: self.tallest(),
+            ignored: &self.cfg.ignored_updates,
+            on_dock: self
+                .cfg
+                .pinned
+                .iter()
+                .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+                .map(|pin| pin.path.as_str())
+                .filter(|path| !path.is_empty())
+                .collect(),
         };
         Some(open.sheet(&pin, &on))
     }
@@ -275,7 +385,11 @@ impl Stage {
             shown + Duration::from_secs(1)
         });
         let clip = self.desk.clip_at.map(|at| at + self.clip_lasts());
-        listens.into_iter().chain(song).chain(clip).min()
+        // A timer that runs is told each second.
+        let kind = self.gauge_kind();
+        let timer = (kind == "focus").then(|| self.desk.gauge_shown + Duration::from_secs(1));
+        let all = listens.into_iter().chain(song).chain(clip);
+        all.chain(timer).min()
     }
 
     /// How long a copy is told, and how long the second press is waited for.
@@ -337,10 +451,21 @@ impl Stage {
                     self.use_gauge(part, act, Held::default());
                 }
                 Used::Wrote(text) => {
+                    let clips = self.gauge_kind() == "clipboard";
                     if let Some(gauge) = &mut self.desk.gauge {
-                        gauge.clips.query = text;
+                        if clips {
+                            gauge.clips.query = text;
+                        } else {
+                            gauge.written = text;
+                        }
                     }
                     self.show_gauge(false);
+                }
+                Used::Entered(_) if self.gauge_kind() == "weather" => self.use_sky(Air::Find),
+                Used::Entered(_) if self.gauge_kind() == "focus" => {
+                    let gauge = self.desk.gauge.as_ref();
+                    let new = gauge.is_some_and(|one| one.chores.writing == Writing::New);
+                    self.use_chore(if new { Chore::Add } else { Chore::Keep });
                 }
                 Used::Entered(_) => {
                     let words = words(native_text::current());
@@ -418,6 +543,10 @@ impl Stage {
             }
             Act::Song(what) => self.press_button("", what),
             Act::Clip(clip) => return self.use_clip(clip),
+            Act::Link(link) => return self.use_link(link),
+            Act::Sky(air) => return self.use_sky(air),
+            Act::New(new) => return self.use_fresh(new),
+            Act::Chore(chore) => return self.use_chore(chore),
             Act::Menu(menu) => return self.run(Act::Menu(menu), held),
             Act::OwnCard(beside, name, kind) => {
                 self.change(|all| {
@@ -454,9 +583,401 @@ impl Stage {
         self.show_gauge(false);
     }
 
+    /// The widget whose panel is open.
+    fn gauge_kind(&self) -> String {
+        let pin = self.desk.gauge.as_ref();
+        let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
+        pin.map_or(String::new(), |pin| widget_of(&pin).into())
+    }
+
+    /// Ask Windows, or who knows, for what the panel shows.
+    fn look_up(&mut self) {
+        let kind = self.gauge_kind();
+        #[cfg(debug_assertions)]
+        if sample_of(&kind) {
+            return;
+        }
+        match kind.as_str() {
+            "wifi" => {
+                spawn(async { hears(Heard::Networks(crate::connectivity::wifi_networks().await)) });
+            }
+            "bluetooth" | "devices" => {
+                spawn(async { hears(Heard::Audio(crate::connectivity::audio_devices().await)) });
+            }
+            "lighting" => {
+                spawn(async { hears(Heard::Lights(crate::plugin_tools::rgb_profiles().await)) });
+            }
+            "updates" => {
+                spawn(async {
+                    hears(Heard::Updates(crate::plugin_tools::app_updates(None).await))
+                });
+            }
+            "weather" => self.ask_forecast(),
+            _ => {}
+        }
+    }
+
+    fn ask_forecast(&mut self) {
+        let pin = self.desk.gauge.as_ref();
+        let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
+        let place = pin.as_ref().and_then(super::cards::weather_place);
+        let (Some((place, latitude, longitude)), Some(gauge)) = (place, &mut self.desk.gauge)
+        else {
+            return;
+        };
+        if gauge.sky.place == place && matches!(gauge.sky.forecast, Some(Ok(_))) {
+            return;
+        }
+        gauge.sky.place.clone_from(&place);
+        gauge.sky.forecast = None;
+        std::thread::spawn(move || {
+            let answer = crate::weather::forecast(latitude, longitude);
+            let known = answer.ok().and_then(|all| serde_json::from_value(all).ok());
+            hears(Heard::Forecast(place, known.ok_or(())));
+        });
+    }
+
+    pub(super) fn heard(&mut self, what: Heard) {
+        // Every update is told, whether its panel is still open or not.
+        if let Heard::Updated(id, result) = what {
+            return self.updated(id, result);
+        }
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        match what {
+            Heard::Networks(all) => gauge.links.networks = Some(all),
+            Heard::Audio(all) => gauge.links.audio = Some(all),
+            Heard::Tried(which, well) => {
+                gauge.links.busy = None;
+                gauge.links.failed = (!well).then_some(which);
+            }
+            Heard::Radio(on) => self.around.readings.bluetooth = Some(on),
+            Heard::Lights(all) => gauge.links.lights = Some(all),
+            Heard::Forecast(place, answer) if gauge.sky.place == place => {
+                gauge.sky.forecast = Some(answer);
+            }
+            Heard::Forecast(..) => return,
+            Heard::Cities(all) => {
+                gauge.sky.looking = false;
+                gauge.sky.cities = Some(all);
+            }
+            Heard::Updates(all) => gauge.fresh.list = Some(all),
+            Heard::Updated(..) => {}
+        }
+        self.refresh();
+        self.show_gauge(false);
+    }
+
+    fn use_link(&mut self, link: Link) {
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        match link {
+            Link::Radio(on) => {
+                self.around.readings.bluetooth = Some(Some(on));
+                spawn(async move {
+                    let now = crate::connectivity::bluetooth_set(on).await;
+                    hears(Heard::Radio(now));
+                    hears(Heard::Audio(crate::connectivity::audio_devices().await));
+                });
+            }
+            Link::Audio(address, on) => {
+                gauge.links.busy = Some(address.clone());
+                gauge.links.failed = None;
+                spawn(async move {
+                    let well = crate::connectivity::audio_connect(address.clone(), on).await;
+                    hears(Heard::Audio(crate::connectivity::audio_devices().await));
+                    hears(Heard::Tried(address, well));
+                });
+            }
+            Link::Light(name) => {
+                gauge.links.busy = Some(name.clone().unwrap_or_default());
+                let app = self.app.clone();
+                spawn(async move {
+                    let done = crate::plugin_tools::rgb_apply(app, name.clone()).await;
+                    if let Err(error) = &done {
+                        crate::bar::say(super::notes::Note::failed(&*plainly(error)));
+                    }
+                    hears(Heard::Tried(name.unwrap_or_default(), done.is_ok()));
+                });
+            }
+            Link::Lamps => {
+                self.close_gauge();
+                spawn(crate::plugin_tools::plugin_open("openrgb".into(), None));
+                return;
+            }
+        }
+        self.show_gauge(false);
+    }
+
+    /// Change what the widget of the open panel keeps.
+    fn style_gauge(&mut self, edit: impl FnOnce(&mut serde_json::Value) -> bool) -> bool {
+        let Some(id) = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone()) else {
+            return false;
+        };
+        let mut done = false;
+        self.change(|all| {
+            if let Some(pin) = pins::find_mut(all, &id) {
+                done = edit(pin.style.get_or_insert_with(|| json!({})));
+            }
+        });
+        done
+    }
+
+    fn use_sky(&mut self, air: Air) {
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        match air {
+            Air::Change => {
+                gauge.sky.changing = !gauge.sky.changing;
+                gauge.sky.cities = None;
+                gauge.written.clear();
+            }
+            Air::Find => {
+                let city = gauge.written.trim().to_string();
+                if city.is_empty() || gauge.sky.looking {
+                    return;
+                }
+                gauge.sky.looking = true;
+                std::thread::spawn(move || {
+                    let found = crate::weather::search(&city).map_err(|_| ());
+                    let found = found.map(|all| {
+                        let all = all.into_iter();
+                        all.filter_map(|one| serde_json::from_value(one).ok())
+                            .collect()
+                    });
+                    hears(Heard::Cities(found));
+                });
+            }
+            Air::City(at) => {
+                let found = gauge.sky.cities.take().and_then(Result::ok);
+                let Some(city) =
+                    found.and_then(|mut all| (at < all.len()).then(|| all.swap_remove(at)))
+                else {
+                    return;
+                };
+                gauge.sky.changing = false;
+                gauge.written.clear();
+                self.style_gauge(|style| {
+                    style["city"] = city.name.into();
+                    style["latitude"] = city.latitude.into();
+                    style["longitude"] = city.longitude.into();
+                    true
+                });
+                self.ask_forecast();
+            }
+            Air::Units(unit) => {
+                self.style_gauge(|style| {
+                    style["units"] = unit.into();
+                    true
+                });
+            }
+            Air::Again => {
+                gauge.sky.forecast = None;
+                gauge.sky.place.clear();
+                self.ask_forecast();
+            }
+        }
+        self.show_gauge(false);
+    }
+
+    fn use_fresh(&mut self, new: New) {
+        let ignored = self.cfg.ignored_updates.clone();
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let one = &mut gauge.fresh;
+        match new {
+            New::Parts => one.parts = !one.parts,
+            New::Look => {
+                one.list = None;
+                one.failed.clear();
+                spawn(async {
+                    hears(Heard::Updates(
+                        crate::plugin_tools::app_updates(Some(true)).await,
+                    ));
+                });
+            }
+            New::Skip(key) => {
+                let saved = crate::config::update(|cfg| {
+                    cfg.ignored_updates.retain(|other| *other != key);
+                    cfg.ignored_updates.push(key.clone());
+                    let old = cfg.ignored_updates.len().saturating_sub(200);
+                    cfg.ignored_updates.drain(..old);
+                    Ok(())
+                });
+                if saved.is_err() {
+                    super::desk::fail("status.saveError");
+                }
+                let _ = tauri::Emitter::emit(&self.app, "booki://config-changed", ());
+                self.refresh();
+            }
+            New::One(id) => {
+                one.failed.remove(&id);
+                self.queue_updates(vec![id]);
+            }
+            New::All => {
+                one.all = true;
+                one.failed.clear();
+                let on_dock = std::collections::HashSet::new();
+                let shown = one.shown(&ignored, &on_dock);
+                let ids = shown.iter().map(|update| update.id.clone()).collect();
+                self.queue_updates(ids);
+            }
+        }
+        self.show_gauge(false);
+    }
+
+    /// winget does one thing at a time: the others wait for their turn.
+    fn queue_updates(&mut self, ids: Vec<String>) {
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let idle = gauge.fresh.queue.is_empty();
+        for id in ids {
+            if !gauge.fresh.queue.contains(&id) {
+                gauge.fresh.queue.push_back(id);
+            }
+        }
+        if idle {
+            if let Some(id) = gauge.fresh.queue.front().cloned() {
+                update(id);
+            }
+        }
+    }
+
+    fn updated(&mut self, id: String, result: Result<(), String>) {
+        let Some(gauge) = &mut self.desk.gauge else {
+            // Closed meanwhile: what was being updated ends, the rest waits
+            // to be asked for again.
+            spawn(crate::plugin_tools::app_updates(Some(true)));
+            return;
+        };
+        let one = &mut gauge.fresh;
+        one.queue.retain(|other| *other != id);
+        let mut skip = None;
+        match result {
+            Ok(()) => drop(one.done.insert(id)),
+            // One that winget cannot apply leaves the list for good.
+            Err(error) if error.contains("not-applicable") => {
+                let list = one.list.iter().flatten().flatten();
+                skip = list
+                    .into_iter()
+                    .find(|update| update.id == id)
+                    .map(fresh::key);
+            }
+            Err(error) => drop(one.failed.insert(id, plainly(&error))),
+        }
+        if let Some(next) = one.queue.front().cloned() {
+            update(next);
+        } else {
+            if std::mem::take(&mut one.all) {
+                let words = words(native_text::current());
+                let bad = one.failed.len();
+                let note = if bad == 0 {
+                    super::notes::Note::done("check", words.get("up.done"))
+                } else {
+                    let many = bad.to_string();
+                    super::notes::Note::failed(&*words.with("up.someFailed", "n", &many))
+                };
+                self.say(note);
+            }
+            spawn(crate::plugin_tools::app_updates(Some(true)));
+        }
+        match skip {
+            Some(key) => self.use_fresh(New::Skip(key)),
+            None => self.show_gauge(false),
+        }
+    }
+
+    fn use_chore(&mut self, chore: Chore) {
+        let now = self.said_at;
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let (written, writing) = (gauge.written.clone(), gauge.chores.writing.clone());
+        match &chore {
+            Chore::Name(id) => {
+                let text = self.task(id)["text"].as_str().unwrap_or("").to_string();
+                if let Some(gauge) = &mut self.desk.gauge {
+                    gauge.chores.writing = Writing::Name(id.clone());
+                    gauge.written = text;
+                }
+                return self.write_in_gauge();
+            }
+            Chore::Bell(id) => {
+                if matches!(&writing, Writing::Bell(of, _) if of == id) {
+                    gauge.chores.writing = Writing::New;
+                    gauge.written.clear();
+                    return self.show_gauge(false);
+                }
+                let id = id.clone();
+                let bell = self.task(&id)["remind"].clone();
+                let days = bell["days"].as_array().into_iter().flatten();
+                let days = days.filter_map(|day| Some(day.as_u64()? as u8)).collect();
+                let next = format!("{:02}:00", (now.hour + 1) % 24);
+                let at = bell["at"].as_str().map_or(next, str::to_string);
+                if let Some(gauge) = &mut self.desk.gauge {
+                    gauge.chores.writing = Writing::Bell(id, days);
+                    gauge.written = at;
+                }
+                return self.write_in_gauge();
+            }
+            Chore::Day(day) => {
+                if let Writing::Bell(_, days) = &mut gauge.chores.writing {
+                    match days.iter().position(|other| other == day) {
+                        Some(at) => drop(days.remove(at)),
+                        None => days.push(*day),
+                    }
+                }
+                return self.show_gauge(false);
+            }
+            _ => {}
+        }
+        let id = format!("t{:x}", crate::clock::now_ms());
+        let done =
+            self.style_gauge(|style| chores::apply(&chore, style, &written, &writing, (&now, id)));
+        let ends = matches!(
+            chore,
+            Chore::Add | Chore::Keep | Chore::NoBell | Chore::Gone(_)
+        );
+        if let Some(gauge) = self.desk.gauge.as_mut().filter(|_| done && ends) {
+            gauge.chores.writing = Writing::New;
+            gauge.written.clear();
+        }
+        self.show_gauge(false);
+    }
+
+    fn task(&self, id: &str) -> serde_json::Value {
+        let pin = self.desk.gauge.as_ref();
+        let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
+        let found = pin.as_ref().and_then(|pin| {
+            let tasks = Style::of(pin).list("tasks");
+            tasks.iter().find(|one| one["id"] == id).cloned()
+        });
+        found.unwrap_or_default()
+    }
+
+    fn write_in_gauge(&mut self) {
+        self.show_gauge(true);
+        if let Some(panel) = &mut self.desk.gauge_panel {
+            panel.write_in(true);
+        }
+        self.wake();
+    }
+
     fn sound(&mut self, which: usize) -> Option<&mut Sound> {
         self.desk.gauge.as_mut()?.sounds.as_mut()?.get_mut(which)
     }
+}
+
+fn update(id: String) {
+    spawn(async move {
+        let done = crate::plugin_tools::app_update(Some(id.clone())).await;
+        hears(Heard::Updated(id, done));
+    });
 }
 
 /// So the desk can begin with one.

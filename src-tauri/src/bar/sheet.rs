@@ -2,9 +2,13 @@
 //! each one does and what a screen reader says of it. How they are painted is
 //! in `parts.rs`; the window that shows them, in `panel.rs`.
 use super::cards::Card;
+use super::chores::Chore;
 use super::clips::{Clip, Which};
 use super::field::Field;
+use super::fresh::New;
+use super::links::Link;
 use super::skin::Tint;
+use super::sky::Air;
 use super::tiles::{Picture, Stand};
 use crate::colour::Rgb;
 use serde_json::Value;
@@ -93,6 +97,12 @@ pub(crate) enum Act {
     Untray(Option<String>),
     /// What was copied.
     Clip(Clip),
+    /// Of the panels: what this PC is connected to, the weather, updates and
+    /// the time to focus.
+    Link(Link),
+    Sky(Air),
+    New(New),
+    Chore(Chore),
     /// A result of the launcher.
     Result(usize),
     Close,
@@ -235,6 +245,16 @@ pub(crate) enum Look {
     /// Somewhere to let files go.
     Place(&'static str),
     Cover(Option<Picture>),
+    /// On or off, by `on`.
+    Switch,
+    /// Done or not, by `on`.
+    Tick,
+    /// What is left of a while, around its time; `true` while it runs.
+    Dial(f32, bool),
+    /// A glyph over its name, to go somewhere.
+    Door(&'static str),
+    /// A name over a line about it.
+    Two,
 }
 
 /// What a screen reader calls it.
@@ -329,7 +349,12 @@ impl Cell {
     pub(crate) fn nameless(&self) -> bool {
         let drawn = matches!(
             self.look,
-            Look::Icon(_) | Look::Round(..) | Look::Play(_) | Look::Swatch(_) | Look::Small(..)
+            Look::Icon(_)
+                | Look::Tick
+                | Look::Round(..)
+                | Look::Play(_)
+                | Look::Swatch(_)
+                | Look::Small(..)
         );
         drawn && self.act.is_some()
     }
@@ -346,6 +371,7 @@ impl Cell {
             | Look::Words { .. }
             | Look::Agent { .. }
             | Look::Side
+            | Look::Dial(..)
             | Look::Day { .. } => Role::Text,
             _ => Role::None,
         }

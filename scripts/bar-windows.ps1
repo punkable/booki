@@ -166,6 +166,42 @@ if ($Only -eq 'panels') {
       }
     }
   }
+  # What the PC is connected to, the weather, updates and focus.
+  $more = @(foreach ($kind in 'focus', 'weather', 'wifi', 'bluetooth', 'updates', 'winsettings', 'lighting') { @{ id = "m$kind"; kind = 'widget'; widget = $kind; style = @{} } })
+  $more[0].style = @{ minutes = 25; remaining = 840; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } }, @{ id = 'b'; text = 'Buy bread'; done = $true }, @{ id = 'c'; text = 'A task with a rather long text that does not fit in its line' }) }
+  $more[1].style = @{ city = 'Madrid'; latitude = 40.4165; longitude = -3.70256 }
+  $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable
+  $sample.networks = @(@('Home', '88'), @('Cafe with a very long name to be cut', '52'), @('Guests', '31'))
+  $sample.audio = @(@('Wireless Headphones', 'a', $true), @('Speaker', 'b', $false))
+  $sample.lights = @(@('Calm', ''), @('Games', ''))
+  $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
+  $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
+  # Where each one is, as a screen reader finds it: the page puts them the same.
+  $places = @{}
+  $titles = [ordered]@{ focus = 'Focus'; weather = 'Weather'; wifi = 'Wi'; bluetooth = 'Bluetooth'; updates = 'Updates'; winsettings = 'Settings'; lighting = 'Lighting' }
+  function Find-Widgets {
+    $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands')
+    foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $is)) {
+      foreach ($one in $window.FindAll('Children', $everything)) {
+        $box = $one.Current.BoundingRectangle
+        foreach ($kind in $titles.Keys) { if ($one.Current.Name -like "$($titles[$kind])*") { $places[$kind] = [int]($box.X + $box.Width / 2) } }
+      }
+    }
+    Say "widgets are at: $(($places.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' ')"
+  }
+  foreach ($who in 'rust', 'page') {
+    foreach ($tone in 'dark', 'light') {
+      Use-Booki "more-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $more; iconSize = 48 } {
+        if (-not $places.Count) { Find-Widgets }
+        foreach ($one in $more) {
+          $at = $places[$one.widget]
+          if (-not $at) { Say "no place for $($one.widget)"; continue }
+          Move-Hand $at $row; Push-Button 2 4; Start-Sleep -Milliseconds 3200; Save-Picture "more-$($one.widget)-$tone-$who" 900
+          Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+        }
+      }
+    }
+  }
   $env:BOOKI_SAMPLE = $null
   # A driver that brings Booki down each time: after three, the page draws it.
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force

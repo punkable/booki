@@ -591,6 +591,68 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Trace(points, tone) => {
             pen.area(points, at, (*tone, 0.18), (*tone, 1.0))?;
         }
+        Look::Switch => {
+            let on = cell.on == Some(true);
+            let round = Corner::Round(h / 2.0);
+            if on {
+                pen.plate(at, round, (mood.skin.accent, 1.0))?;
+            } else {
+                pen.plate(at, round, mood.ink(0.06))?;
+                pen.line(at, round, 1.0, mood.ink(0.55))?;
+            }
+            let side = if mood.over { h - 6.0 } else { h - 8.0 };
+            let from = if on { x + w - h / 2.0 } else { x + h / 2.0 };
+            let knob = [from - side / 2.0, y + (h - side) / 2.0, side, side];
+            let ink = if on {
+                (mood.skin.on_accent, 1.0)
+            } else {
+                mood.ink(0.72)
+            };
+            pen.plate(knob, Corner::Round(side / 2.0), ink)?;
+        }
+        Look::Tick => {
+            let round = Corner::Round(5.0);
+            if cell.on == Some(true) {
+                pen.plate(at, round, (mood.skin.accent, 1.0))?;
+                pen.glyph("check", centered(at, w * 0.7), (mood.skin.on_accent, 1.0))?;
+            } else {
+                pen.plate(at, round, mood.ink(if mood.over { 0.1 } else { 0.04 }))?;
+                pen.line(at, round, 1.0, mood.ink(0.5))?;
+            }
+        }
+        Look::Dial(part, runs) => {
+            let middle = [x + w / 2.0, y + h / 2.0];
+            let full = (mood.skin.mark, if *runs { 1.0 } else { 0.6 });
+            pen.ring(middle, w / 2.0 - 5.0, 7.0, *part, [full, mood.ink(0.1)])?;
+            pen.words(
+                &cell.name,
+                at,
+                Type::new(27.0, 600).centered(),
+                mood.ink(1.0),
+            )?;
+        }
+        Look::Door(glyph) => {
+            pen.plate(at, Corner::Round(8.0), mood.ink(0.05))?;
+            light(pen, at, 8.0, mood)?;
+            let mark = [x + (w - 20.0) / 2.0, y + 13.0, 20.0, 20.0];
+            pen.glyph(glyph, mark, (mood.skin.mark, 1.0))?;
+            let mut how = Type::new(11.5, 400).centered();
+            how.lines = 2;
+            let words = [x + 4.0, y + 38.0, w - 8.0, h - 42.0];
+            pen.words(&cell.name, words, how, mood.ink(0.95))?;
+        }
+        Look::Two => {
+            light(pen, at, 7.0, mood)?;
+            let room = w - 50.0;
+            let name = [x + 12.0, y + 5.0, room, 18.0];
+            pen.words(&cell.name, name, Type::new(13.0, 600), mood.ink(1.0))?;
+            let sub = [x + 12.0, y + 23.0, room, 16.0];
+            pen.words(&cell.detail, sub, Type::new(11.5, 400), mood.ink(0.7))?;
+            if cell.on == Some(true) {
+                let mark = [x + w - 28.0, y + (h - 14.0) / 2.0, 14.0, 14.0];
+                pen.glyph("check", mark, (mood.skin.mark, 1.0))?;
+            }
+        }
         Look::Play(glyph) => {
             let side = if mood.pressed { w * 0.94 } else { w };
             let place = centered(at, side);

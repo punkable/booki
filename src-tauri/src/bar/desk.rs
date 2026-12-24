@@ -72,6 +72,8 @@ pub(crate) enum Known {
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
     /// What the launcher looks through, and the files of a query.
+    /// What the panel of a widget asked for.
+    Heard(super::gauges::Heard),
     /// What makes a sound now.
     Sounds(Vec<Sound>),
     /// What was copied.
@@ -554,6 +556,7 @@ impl Stage {
             Known::Things(things) => self.known_things(things),
             Known::Sounds(sounds) => self.heard_sounds(sounds),
             Known::Clips(clips) => self.known_clips(clips),
+            Known::Heard(what) => self.heard(what),
             Known::Found(query, files) => self.found_files(query, files),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
             Known::Files(asked, from, found) => {

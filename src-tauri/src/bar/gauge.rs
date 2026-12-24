@@ -1,9 +1,13 @@
 //! The panels of the widgets that are looked at most: the song, the volume of
 //! each app, batteries, how loaded the PC is, and the clock with its month.
 use super::cards::{widget_of, Device, Load, Media, Readings, Style};
+use super::chores::Chores;
 use super::clips::{Clip, Clips};
 use super::field::Field;
+use super::fresh::{Fresh, New};
+use super::links::{pages, Links};
 use super::sheet::{Act, Cell, Kind, Look, Sheet};
+use super::sky::{Air, Sky};
 use super::tiles::{stand, Picture};
 use super::words::{civil, days_of, Now, Words};
 use crate::colour::Rgb;
@@ -11,11 +15,26 @@ use crate::config::PinnedApp;
 use crate::reminders::Coming;
 
 const WIDE: f32 = 320.0;
-const PAD: f32 = 14.0;
-const INNER: f32 = WIDE - PAD * 2.0;
+pub(crate) const PAD: f32 = 14.0;
+pub(crate) const INNER: f32 = WIDE - PAD * 2.0;
 /// Points of the trace of a reading: a couple of minutes.
 const KEPT: usize = 48;
 pub(crate) const AUDIO: &str = "__audio";
+
+pub(crate) fn button(at: super::sheet::Box4, glyph: &'static str, kind: Kind, says: &str) -> Cell {
+    Cell::new(at, Look::Button { glyph, kind }, says)
+}
+/// The name of a part of a panel.
+pub(crate) fn label(cells: &mut Vec<Cell>, y: f32, says: &str) -> f32 {
+    cells.push(Cell::new([PAD, y, INNER, 24.0], Look::Label, says));
+    y + 28.0
+}
+/// A line in place of what there is not.
+pub(crate) fn nothing(cells: &mut Vec<Cell>, y: f32, says: &str) -> f32 {
+    let look = said(12.5, false, true, true);
+    cells.push(Cell::new([PAD, y, INNER, 40.0], look, says));
+    y + 46.0
+}
 
 /// What makes a sound now.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -36,6 +55,12 @@ pub(crate) struct Gauge {
     /// None until they are read.
     pub sounds: Option<Vec<Sound>>,
     pub clips: Clips,
+    pub links: Links,
+    pub sky: Sky,
+    pub fresh: Fresh,
+    pub chores: Chores,
+    /// What is written in its field.
+    pub written: String,
 }
 
 /// The last couple of minutes of what the PC was doing.
@@ -65,7 +90,21 @@ impl Trace {
 pub(crate) fn has(widget: &str) -> bool {
     matches!(
         widget,
-        "media" | "volume" | "clipboard" | "battery" | "devices" | "system" | "clock" | "calendar"
+        "media"
+            | "volume"
+            | "clipboard"
+            | "battery"
+            | "devices"
+            | "system"
+            | "clock"
+            | "calendar"
+            | "wifi"
+            | "bluetooth"
+            | "winsettings"
+            | "lighting"
+            | "weather"
+            | "updates"
+            | "focus"
     )
 }
 
@@ -84,9 +123,12 @@ pub(crate) struct On<'a> {
     pub week_start: u8,
     pub accent: Rgb,
     pub tallest: f32,
+    /// Updates that were sent away, and the programs on the dock.
+    pub ignored: &'a [String],
+    pub on_dock: std::collections::HashSet<&'a str>,
 }
 
-const fn said(size: f32, bold: bool, quiet: bool, middle: bool) -> Look {
+pub(crate) const fn said(size: f32, bold: bool, quiet: bool, middle: bool) -> Look {
     Look::Words {
         size,
         bold,
@@ -206,6 +248,16 @@ impl Gauge {
                 };
                 tools.push(("trash", words.get(says), Act::Clip(Clip::Clear)));
             }
+            "weather" if Style::of(pin).has_place() => {
+                tools.push((
+                    "search",
+                    words.get("widgetFlow.changeCity"),
+                    Act::Sky(Air::Change),
+                ));
+            }
+            "updates" if self.fresh.queue.is_empty() => {
+                tools.push(("refresh", words.get("apps.refresh"), Act::New(New::Look)));
+            }
             "devices" => {
                 let page = Act::Launch("ms-settings:bluetooth".into(), Vec::new());
                 tools.push(("bluetooth", words.get("dev.bluetoothSettings"), page));
@@ -240,10 +292,37 @@ impl Gauge {
                 self.clips.cells(&mut cells, place, (words, on.now.ms))
             }
             "battery" => battery(&mut cells, top, on),
-            "devices" => devices(&mut cells, top, pin, on, &self.id),
+            "devices" => {
+                let end = devices(&mut cells, top, pin, on, &self.id);
+                if Style::of(pin).text("device").is_empty() {
+                    self.links.headphones(&mut cells, end, words)
+                } else {
+                    end
+                }
+            }
             "system" => system(&mut cells, top, pin, on),
+            "wifi" => self.links.wifi(&mut cells, top, on.seen, words),
+            "bluetooth" => self.links.bluetooth(&mut cells, top, on.seen, words),
+            "winsettings" => pages(&mut cells, top, words),
+            "lighting" => self.links.lights(&mut cells, top, words),
+            "weather" => self.sky.cells(&mut cells, top, &Style::of(pin), words),
+            "updates" => self
+                .fresh
+                .cells(&mut cells, top, on.ignored, &on.on_dock, words),
+            "focus" => {
+                let seen = (&Style::of(pin), self.written.as_str());
+                let when = (&on.now, on.week_start);
+                self.chores.cells(&mut cells, top, seen, when, words)
+            }
             _ => self.clock(&mut cells, top, widget == "clock", pin, on),
         };
+        // One that is written in has its field among the rest.
+        if let Some(cell) = cells.iter().find(|cell| cell.look == Look::Field) {
+            if field.is_none() {
+                hint = cell.name.clone();
+                field = Some(Field::new(&self.written, 200));
+            }
+        }
         let long = end - top;
         let tall = (end + 6.0).min(on.tallest);
         Sheet {
@@ -716,6 +795,8 @@ mod tests {
             week_start: 1,
             accent: [0, 120, 212],
             tallest: 640.0,
+            ignored: &[],
+            on_dock: Default::default(),
         };
         gauge.sheet(pin, &on)
     }

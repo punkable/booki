@@ -108,10 +108,10 @@ pub(crate) struct Copied {
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Wifi {
-    adapter: bool,
-    connected: bool,
-    ssid: String,
-    signal: f32,
+    pub adapter: bool,
+    pub connected: bool,
+    pub ssid: String,
+    pub signal: f32,
 }
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
@@ -322,13 +322,23 @@ impl<'a> Style<'a> {
     pub(crate) fn of(pin: &'a PinnedApp) -> Self {
         Self(pin.style.as_ref())
     }
+    pub(crate) fn from(style: &'a Value) -> Self {
+        Self(Some(style))
+    }
+    /// It has a city.
+    pub(crate) fn has_place(&self) -> bool {
+        self.number("latitude").is_some() && self.number("longitude").is_some()
+    }
+    pub(crate) fn is_place(&self, latitude: f64, longitude: f64) -> bool {
+        self.number("latitude") == Some(latitude) && self.number("longitude") == Some(longitude)
+    }
     fn get(&self, key: &str) -> Option<&'a Value> {
         self.0?.get(key).filter(|value| !value.is_null())
     }
     pub(crate) fn text(&self, key: &str) -> &'a str {
         self.get(key).and_then(Value::as_str).unwrap_or("")
     }
-    fn number(&self, key: &str) -> Option<f64> {
+    pub(crate) fn number(&self, key: &str) -> Option<f64> {
         let value = self.get(key)?;
         value
             .as_f64()
@@ -341,7 +351,7 @@ impl<'a> Style<'a> {
     fn not_off(&self, key: &str) -> bool {
         self.get(key).and_then(Value::as_bool).unwrap_or(true)
     }
-    fn list(&self, key: &str) -> &'a [Value] {
+    pub(crate) fn list(&self, key: &str) -> &'a [Value] {
         self.get(key)
             .and_then(Value::as_array)
             .map_or(&[], Vec::as_slice)
@@ -905,7 +915,7 @@ fn weather(card: &mut Card, style: &Style, on: &Sight) {
 }
 
 /// Seconds a timer has left.
-fn left(style: &Style, now: i64) -> i64 {
+pub(crate) fn left(style: &Style, now: i64) -> i64 {
     let whole = style
         .number("minutes")
         .filter(|m| *m != 0.0)
@@ -918,7 +928,7 @@ fn left(style: &Style, now: i64) -> i64 {
 }
 
 /// One that repeats is only done for the day it was ticked off.
-fn done(task: &Value, today: &str) -> bool {
+pub(crate) fn done(task: &Value, today: &str) -> bool {
     let repeats = task["remind"]["days"]
         .as_array()
         .is_some_and(|days| !days.is_empty());
