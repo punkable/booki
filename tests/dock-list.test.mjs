@@ -89,7 +89,6 @@ test("dragging puts the dock in order, files into a group and takes out of it, a
   await until(page, ["b", ["g", "c", "a"]]);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await until(page, ["b", "a", ["g", "c"]]);
-  await page.getByRole("button", { name: "Unfold g" }).click();
   await dragTo(page, row("Gamma"), row("Beta"), { part: 0.1 });
   await until(page, ["c", "b", "a", "g"]);
   assert.equal(await page.locator(".ui-breadcrumb").count(), 0, "ending a drag is not a click");

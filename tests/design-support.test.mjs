@@ -20,7 +20,7 @@ test('Profiles report a load failure and retry without changing the dock', async
   const failure = page.locator('.profile-error[role="alert"]');
   await failure.waitFor();
   await failure.getByRole('button', { name: 'Refresh list', exact: true }).click();
-  await page.locator('.profile-choice').filter({ hasText: 'Work' }).waitFor();
+  await page.getByRole('article', { name: 'Work', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.profileAttempts), 2);
   assert.equal(await page.evaluate(async () => (await window.__TAURI__.core.invoke('get_config')).pinned[0].id), 'editor');
   assert.deepEqual(errors, []);
@@ -32,9 +32,9 @@ test('Library keeps pin labels visible in short windows and Escape returns to th
     viewport: { width: 768, height: 540 }, cfg: makeConfig({ theme: 'light', pinned: [app] }),
   });
   await page.getByRole('navigation').getByRole('button', { name: 'Apps & folders', exact: true }).click();
-  // The dock's own items live in one labelled Add menu, readable without hovering.
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  for (const name of ['Group', 'Add Settings icon', 'Separator', 'Recycle Bin']) {
+  // The dock's own items live in one menu, readable without hovering.
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  for (const name of ['New group', 'Add Settings icon', 'Separator', 'Recycle Bin']) {
     const item = page.getByRole('menuitem', { name, exact: true });
     assert.ok((await item.innerText()).trim().length > 0);
   }

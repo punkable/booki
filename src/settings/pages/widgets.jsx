@@ -42,32 +42,29 @@ function WidgetFields({ item, cfg, set, onChange }) {
   </div>;
 }
 
-/** What it looks like, what it does, and a + that puts it on the dock. */
+/** What it looks like, its name and a + that puts it on the dock. */
 function CatalogCard({ widget, count, style, onOpen, onAdd }) {
   const meta = WIDGET_META[widget];
   return <li className="card catalog-card" data-widget={widget} style={{ "--widget-accent": meta.accent }}>
     <button type="button" className="catalog-open" aria-label={`${name(widget)}${count ? `, ${t("widget.pinned")}` : ""}`} onClick={onOpen}>
-      <span className="catalog-preview" aria-hidden="true"><WidgetPreview widget={widget} style={style} size={widget === "system" ? 32 : 44} /></span>
+      <span className="catalog-preview" aria-hidden="true"><WidgetPreview widget={widget} style={style} size={widget === "system" ? 32 : 40} />
+        {count > 0 && <span className="catalog-badge" title={t("gallery.onDock")}><Icon name="check" />{count > 1 && count}</span>}</span>
       <span className="catalog-title">{name(widget)}</span>
       <span className="catalog-desc">{t(meta.desc)}</span>
     </button>
-    <footer>
-      {count > 0 && <span className="catalog-badge"><Icon name="check" />{count > 1 ? t("gallery.count").replace("{n}", () => String(count)) : t("gallery.onDock")}</span>}
-      <button type="button" className={count ? "icon-button button-subtle" : "button"} title={count ? t("gallery.another") : undefined} aria-label={t(count ? "gallery.anotherNamed" : "widgetFlow.addNamed").replace("{name}", () => name(widget))} onClick={onAdd}><Icon name="plus" />{!count && t("widget.add")}</button>
-    </footer>
+    <button type="button" className="icon-button catalog-add" title={t(count ? "gallery.another" : "widget.add")} aria-label={t(count ? "gallery.anotherNamed" : "widgetFlow.addNamed").replace("{name}", () => name(widget))} onClick={onAdd}><Icon name="plus" /></button>
   </li>;
 }
 
-/** The widgets on the dock, in its order; a click opens their settings. */
+/** The widgets on the dock, in its order, as they look; a click opens them. */
 function OnDock({ pins, onPick, onOrder }) {
   return <section className="widgets-on-dock" aria-labelledby="widgets-on-dock-title">
-    <header><h2 id="widgets-on-dock-title">{t("gallery.onDock")}<span className="count">{pins.length}</span></h2>
-      {pins.length > 1 && <button type="button" className="link" onClick={onOrder}>{t("gallery.order")}</button>}</header>
-    <ul>{pins.map((pin) => <li key={pin.id}><button type="button" data-pin-id={pin.id} style={{ "--widget-accent": pin.style?.color || WIDGET_META[pin.widget]?.accent }}
+    <header className="section-head"><h2 id="widgets-on-dock-title">{t("gallery.onDock")}<span className="count">{pins.length}</span></h2>
+      {pins.length > 1 && <button type="button" className="button" onClick={onOrder}><Icon name="sort" />{t("gallery.order")}</button>}</header>
+    <ul>{pins.map((pin) => <li key={pin.id}><button type="button" className="card" data-pin-id={pin.id} style={{ "--widget-accent": pin.style?.color || WIDGET_META[pin.widget]?.accent }}
       aria-label={t("widgetFlow.configureNamed").replace("{name}", () => pin.style?.device || name(pin.widget))} onClick={() => onPick(pin.id)}>
-      <span className="catalog-icon" dangerouslySetInnerHTML={glyph(pin.widget)} />
-      <span>{pin.style?.device || name(pin.widget)}{pin.group && <small>{pin.group}</small>}</span>
-      <Icon name="settings" />
+      <span className="catalog-preview" aria-hidden="true"><WidgetPreview widget={pin.widget} style={pin.style} size={pin.widget === "system" ? 32 : 40} /></span>
+      <span className="on-dock-name"><span>{pin.style?.device || name(pin.widget)}{pin.group && <small>{pin.group}</small>}</span></span>
     </button></li>)}</ul>
   </section>;
 }
@@ -138,7 +135,7 @@ export function WidgetsPage({ cfg, set, navigate, focusedPin, startAdding = fals
     <PageHeader glyph="widgets" title={t("tab.widgets")}>{t("apps.widgetsHint")}</PageHeader>
     {pins.length > 0 && <OnDock pins={pins} onPick={(id) => { setDraft(null); selectId(id); }} onOrder={() => navigate("apps")} />}
     <section ref={library} className="widget-library" aria-labelledby="widget-library-title">
-      <header><h2 id="widget-library-title">{t("gallery.explore")}</h2>
+      <header className="section-head"><h2 id="widget-library-title">{t("gallery.explore")}</h2>
         <label className="search-field"><Icon name="search" /><input type="search" aria-label={t("design.widgetsSearch")} placeholder={t("design.widgetsSearch")} value={query} onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }} /></label></header>
       {shelves.map(([label, widgets]) => <section key={label}><h3>{t(label)}</h3>

@@ -8,6 +8,7 @@ import { AddAppsDialog, AppCard } from "../add-apps.jsx";
 import { useAppShelf } from "../app-shelf.js";
 import { PinHotkey } from "../controls.jsx";
 import { DockList } from "../dock-list.jsx";
+import { DockPreview } from "../dock-preview.jsx";
 import { listRows } from "../dock-list-model.js";
 import { IconPickerModal } from "../icon-picker.jsx";
 import { Menu } from "../menu.jsx";
@@ -35,7 +36,8 @@ function useMissing(pinned) {
 
 export function AppsPage({ cfg, set, focusedPin }) {
   const [openId, setOpenId] = useState(focusedPin || null); // the pin whose page is shown
-  const [unfolded, setUnfolded] = useState(() => new Set());
+  // What a group holds is seen from the start.
+  const [unfolded, setUnfolded] = useState(() => new Set(cfg.pinned.filter((item) => item.kind === "group").map((item) => item.id)));
   const [chosen, setChosen] = useState([]);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(null); // the group being added to, "" for the dock
@@ -46,7 +48,7 @@ export function AppsPage({ cfg, set, focusedPin }) {
   const latest = useRef(cfg); latest.current = cfg;
   const missing = useMissing(cfg.pinned);
   const searching = !!query.trim();
-  const { shelf } = useAppShelf(searching);
+  const { shelf } = useAppShelf(true);
 
   const pins = () => latest.current.pinned;
   const commit = (next) => {
@@ -152,10 +154,16 @@ export function AppsPage({ cfg, set, focusedPin }) {
   const rows = searching ? all.filter(({ item }) => item.kind !== "separator" && matchScore(pinLabel(item), query) > 0) : all;
   const found = searching ? shelve(shelf, cfg.pinned, query) : null;
   const more = found ? [...found.frequent, ...found.running, ...found.installed, ...found.utilities].filter((app) => !app.pinned).slice(0, 8) : [];
+  const total = cfg.pinned.filter((item) => item.kind !== "separator").length;
+  // Used often and nowhere on the dock: a click pins them.
+  const missed = !searching && adding == null && shelf && cfg.usageRecommendationsEnabled !== false ? shelve(shelf, cfg.pinned, "", { ignored: cfg.ignoredAppSuggestions }).frequent.filter((app) => !app.pinned).slice(0, 4) : [];
   const has = (kind, action) => cfg.pinned.some((item) => [item, ...(item.children || [])].some((pin) => pin.kind === kind && (!action || pin.action === action)));
   return <>
-    <PageHeader glyph="folder" title={t("overhaul.appsFolders")}>{t("library.pageHint")}</PageHeader>
-    {bar || <div className="command-bar" role="toolbar" aria-label={t("overhaul.appsFolders")}>
+    <PageHeader glyph="folder" title={t("overhaul.appsFolders")} meta={<button type="button" className="button button-accent" onClick={() => setAdding("")}><Icon name="plus" />{t("library.addApps")}</button>}>{t("library.pageHint")}</PageHeader>
+    {problem}
+    {!searching && cfg.pinned.length > 0 && <div className="look-preview apps-preview"><DockPreview cfg={cfg} stage large actual onSelect={open} /></div>}
+    {bar || <header className="section-head" role="toolbar" aria-label={t("overhaul.appsFolders")}>
+      <h2>{t("gallery.onDock")}<span className="count">{total}</span></h2>
       <label className="search-field"><Icon name="search" /><input type="search" aria-label={t("library.search")} placeholder={t("apps.search")} value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }} /></label>
       {undoButton}
@@ -164,20 +172,19 @@ export function AppsPage({ cfg, set, focusedPin }) {
         { icon: "clock", label: t("library.sortUsed"), disabled: cfg.usageRecommendationsEnabled === false, run: () => sort("used") },
         { icon: "grid", label: t("library.sortKind"), run: () => sort("kind") },
       ]} />
-      <Menu label={t("library.new")} icon="folder-plus" items={[
-        { icon: "folder-plus", label: t("apps.newFolderShort"), run: () => makeGroup([]) },
+      <Menu label={t("library.alsoAdd")} icon="plus" items={[
+        { icon: "folder-plus", label: t("library.newGroup"), run: () => makeGroup([]) },
         { icon: "minus", label: t("m.separator"), run: () => commit([...pins(), newPin("separator")]) },
         { icon: "settings", label: t("next.addSettings"), disabled: has("action", "settings"), run: () => commit([...pins(), settingsPin()]) },
         { icon: "trash", label: t("apps.addTrash"), disabled: has("trash"), run: () => commit([...pins(), newPin("trash", t("trash.name"))]) },
       ]} />
-      <button type="button" className="button button-accent" onClick={() => setAdding("")}><Icon name="plus" />{t("library.addApps")}</button>
-    </div>}
-    {problem}
+    </header>}
     {cfg.pinned.length === 0 && !searching ? <div className="empty dock-list-empty"><p>{t("overhaul.empty")}</p></div>
       : rows.length > 0 && <DockList {...listProps} rows={rows} still={searching} label={t("apps.inDock")} openIds={unfolded}
         setOpen={searching ? undefined : (id, on) => setUnfolded((ids) => { const next = new Set(ids); if (on) next.add(id); else next.delete(id); return next; })} />}
     {!searching && cfg.pinned.length > 1 && <p className="dock-list-hint">{t("library.orderHint")}</p>}
-    {more.length > 0 && <section className="dock-list-more"><h2>{t("library.title")}</h2><ul className="app-cards">{more.map((app) => <AppCard key={app.key} app={app} onAdd={(pin) => commit([...pins(), pin])} />)}</ul></section>}
+    {missed.length > 0 && <section className="dock-list-more"><header className="section-head"><h2>{t("library.missed")}</h2></header><ul className="app-cards">{missed.map((app) => <AppCard key={app.key} app={app} onAdd={(pin) => commit([...pins(), pin])} />)}</ul></section>}
+    {more.length > 0 && <section className="dock-list-more"><header className="section-head"><h2>{t("library.title")}</h2></header><ul className="app-cards">{more.map((app) => <AppCard key={app.key} app={app} onAdd={(pin) => commit([...pins(), pin])} />)}</ul></section>}
     {searching && !rows.length && !more.length && <p className="empty" role="status">{t("add.none")}</p>}
     {dialogs}
   </>;

@@ -1,32 +1,65 @@
 /* Profile and backup UI; snapshot operations share the root save barrier. */
 import React, { useEffect, useRef, useState } from "react";
 import { dock as dockApi, pickSavePath, pickJsonFile, pickFolder } from "../api.js";
-import { Inspector } from "./inspector.jsx";
+import { Menu } from "./menu.jsx";
 import { DockPreview } from "./dock-preview.jsx";
 import { SnapshotReview } from "./snapshot-review.jsx";
 import { t } from "../i18n.js";
-import { icon } from "../icons.js";
 import { countContent } from "../dock/layout-model.js";
 import { AutoProfiles } from "./auto-profiles.jsx";
-import { Button, CollapsibleSection, Icon, InfoBar, PageHeader } from "./ui.jsx";
+import { Button, CollapsibleSection, Icon, InfoBar, PageHeader, Row, SettingsSection } from "./ui.jsx";
 
-// Saved profiles include general preferences; preview before replacing the live configuration.
+const IDEAS = ["work", "play", "night"];
+
+/** A name to write, in place. */
+function NameForm({ start = "", label, submit, ideas, busy, onDone, onCancel }) {
+  const [name, setName] = useState(start);
+  const send = (value) => { if (value.trim() && !busy) onDone(value.trim()); };
+  return <form className="profile-name-form" onSubmit={(event) => { event.preventDefault(); send(name); }} onKeyDown={(event) => { if (event.key === "Escape" && onCancel) { event.stopPropagation(); onCancel(); } }}>
+    <input className="text-field" autoFocus={!!onCancel} aria-label={label} placeholder={t("prof.name")} value={name} maxLength={40} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
+    <button type="submit" className="button button-accent" disabled={busy || !name.trim()}>{submit}</button>
+    {onCancel && <button type="button" className="button button-subtle" onClick={onCancel}>{t("trash.cancel")}</button>}
+    {ideas?.length > 0 && <div className="chips">{ideas.map((idea) => <button key={idea} type="button" className="chip" disabled={busy} onClick={() => send(idea)}>{idea}</button>)}</div>}
+  </form>;
+}
+
+/** One dock, as it looks, with what can be done with it. */
+function ProfileCard({ name, cfg, state, note, children, actions }) {
+  const counts = cfg ? countContent(cfg.pinned) : null;
+  return <article className="card profile-card" data-active={state === "active" || undefined} aria-label={name}>
+    <div className="profile-scene" aria-hidden="true">{cfg && <DockPreview cfg={cfg} />}</div>
+    <div className="profile-card-body">
+      <div className="profile-card-text">
+        <h3>{name}{state === "active" && <span className="plugin-badge"><Icon name="check" />{t("prof.inUse")}</span>}</h3>
+        <p>{note || (counts && `${counts.apps} ${t("overhaul.apps")} · ${counts.widgets} ${t("tab.widgets")} · ${t(`edge.${cfg.edge || "bottom"}`)}`)}</p>
+      </div>
+      <div className="profile-card-actions">{actions}</div>
+    </div>
+    {children}
+  </article>;
+}
+
+// Saved profiles include general preferences. The one in use keeps every
+// change, so going to another one loses nothing; a dock that is in no profile
+// is compared first.
 function ProfilesCard({ cfg, onApply, beforeSnapshot }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [profiles, setProfiles] = useState([]), [deleted, setDeleted] = useState([]);
-  const [name, setName] = useState(""), [targetName, setTargetName] = useState(""), [selected, setSelected] = useState("");
-  const [profileRevision, setProfileRevision] = useState(0);
-  const [preview, setPreview] = useState(null), [review, setReview] = useState(null);
-  const [loading, setLoading] = useState(false), [overwrite, setOverwrite] = useState("");
-  const [manageOpen, setManageOpen] = useState(false);
-  const previewKey = useRef(null);
-  const alive = useRef(false), refreshId = useRef(0), actionBusy = useRef(false), origin = useRef(null);
+  const [profiles, setProfiles] = useState(null), [deleted, setDeleted] = useState([]);
+  const [previews, setPreviews] = useState({});
+  const [review, setReview] = useState(null);
+  const [editing, setEditing] = useState(null); // { name, how: "rename" | "copy" }
+  const alive = useRef(false), refreshId = useRef(0), actionBusy = useRef(false);
   const refresh = async () => {
     const id = ++refreshId.current;
+    const live = () => alive.current && id === refreshId.current;
     const [list, archive] = await Promise.all([dockApi.profileList(), dockApi.profileDeleted()]);
-    if (alive.current && id === refreshId.current) { setProfiles(list || []); setDeleted(archive || []); setProfileRevision(value => value + 1); }
+    if (live()) { setProfiles(list || []); setDeleted(archive || []); }
     // Automatic profiles lists the same names in its menus.
     window.dispatchEvent(new Event("booki:profiles-changed"));
+    await Promise.all((list || []).map(async (name) => {
+      const preview = await dockApi.profilePreview(name).catch(() => null);
+      if (live()) setPreviews((all) => ({ ...all, [name]: preview }));
+    }));
   };
   const action = async (fn) => {
     if (actionBusy.current) return; actionBusy.current = true; setBusy(true); setError("");
@@ -44,63 +77,58 @@ function ProfilesCard({ cfg, onApply, beforeSnapshot }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { alive.current = false; refreshId.current++; };
   }, []);
-  useEffect(() => {
-    let cancelled = false;
-    if (previewKey.current !== selected) setPreview(null);
-    previewKey.current = selected;
-    if (!selected) { setLoading(false); return; }
-    setLoading(true);
-    dockApi.profilePreview(selected).then(value => { if (!cancelled) setPreview(value); })
-      .catch(() => { if (!cancelled) { setError(t("overhaul.failed")); setPreview(null); } })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [selected, profileRevision]);
-  const active = cfg?.lastProfile || "";
-  const counts = preview ? countContent(preview.config.pinned) : null;
+  const names = profiles || [];
+  const active = names.includes(cfg?.lastProfile) ? cfg.lastProfile : "";
+  const create = (name) => action(async () => {
+    await beforeSnapshot();
+    // The new one is the one in use from now on: the dock there was before
+    // is kept too, as a profile of its own.
+    if (!active) {
+      const main = t("prof.main");
+      if (main.toLowerCase() !== name.toLowerCase() && !names.some((other) => other.toLowerCase() === main.toLowerCase())) await dockApi.profileSave(main, false);
+    }
+    await dockApi.profileSave(name, false);
+    await refresh();
+  });
+  const use = (name) => {
+    const preview = previews[name];
+    if (!preview) return;
+    if (active && !preview.recovered) action(async () => { await onApply(name, preview.config); await refresh(); });
+    else setReview({ ...preview, name });
+  };
+  const rename = (name, target) => action(async () => {
+    if (editing.how === "copy") await dockApi.profileDuplicate(name, target); else await dockApi.profileRename(name, target);
+    setEditing(null); await refresh();
+  });
+  const menu = (name) => [
+    { icon: "pencil", label: t("integral.renameProfile"), run: () => setEditing({ name, how: "rename" }) },
+    { icon: "copy", label: t("integral.duplicateProfile"), run: () => setEditing({ name, how: "copy" }) },
+    null,
+    { icon: "trash", label: t("apps.remove"), danger: true, run: () => action(async () => { await dockApi.profileDelete(name); await refresh(); }) },
+  ];
+  const ideas = IDEAS.map((idea) => t(`prof.idea.${idea}`)).filter((idea) => !names.some((name) => name.toLowerCase() === idea.toLowerCase()));
   return <section className="profiles-section" aria-label={t("prof.title")}>
-    {review && <SnapshotReview current={cfg} snapshot={review.config} onClose={() => setReview(null)} onConfirm={() => onApply(review.name, review.config)} />}
-    <div className="profiles-toolbar"><h2>{t("prof.title")} <span>{profiles.length}</span></h2>
-      <div className="prof-new"><input className="text-field" aria-label={t("prof.name")} placeholder={t("prof.name")} value={name} maxLength={40} onChange={e => { setName(e.target.value); setOverwrite(""); }} />
-        <button className="button button-accent" disabled={busy || !name.trim()} onClick={() => {
-          if (profiles.some(n => n.toLowerCase() === name.trim().toLowerCase()) && overwrite !== name.trim()) { setOverwrite(name.trim()); return; }
-          action(async () => { await beforeSnapshot(); await dockApi.profileSave(name.trim(), overwrite === name.trim()); setName(""); setOverwrite(""); await refresh(); });
-        }}>{t(overwrite === name.trim() && name.trim() ? "integral.overwriteProfile" : "prof.save")}</button>
-      </div>
-    </div>
+    {review && <SnapshotReview current={cfg} snapshot={review.config} onClose={() => setReview(null)} onConfirm={async () => { await onApply(review.name, review.config); await refresh(); }} />}
     {error && <InfoBar severity="error" className="profile-error" action={<button className="button" disabled={busy} onClick={() => action(refresh)}>{t("apps.refresh")}</button>}>{error}</InfoBar>}
-    <div className="profile-list" aria-label={t("prof.title")}>
-      {!!profiles.length && !!active && !selected && <p className="profile-auto-note">{t("prof.autoSave")}</p>}
-      {!profiles.length && <p className="profile-empty">{t("design.profileEmpty")}</p>}
-      {/* A chosen profile opens in place of the list, rather than unfolding
-         under its row and pushing the others down. */}
-      {selected && profiles.includes(selected) ? <Inspector className="profile-inspector" selectionKey={selected} origin={origin} onBack={() => setSelected("")}>
-          <h3 className="profile-inspector-title">{selected}</h3>
-          {loading && <p role="status">{t("overhaul.loading")}</p>}
-          {preview && <><div className="profile-preview-line"><DockPreview cfg={preview.config} />
-            <div className="profile-summary"><span>{counts.apps} {t("overhaul.apps")} · {counts.widgets} {t("tab.widgets")} · {counts.groups} {t("overhaul.groups")}</span><span>{t(`edge.${preview.config.edge || "bottom"}`)} · {t(`theme.${preview.config.theme || "system"}`)}</span><small>{t("design.profileScope")}</small></div>
-            <div className="workspace-actions">{selected === active ? <span className="profile-in-use">{t("prof.inUse")}</span>
-              : <button className="button button-accent" disabled={busy || loading} onClick={() => setReview({ ...preview, name:selected })}>{t("prof.apply")}</button>}
-              <button className="button" disabled={busy} onClick={() => action(async () => { await dockApi.profileDelete(selected); setSelected(""); await refresh(); })}>{t("apps.remove")}</button></div>
-          </div>{preview.recovered && <p role="status">{t("integral.profileRecovered")}</p>}
-            <details className="profile-manage" open={manageOpen} onToggle={event => setManageOpen(event.currentTarget.open)}><summary>{t("design.manageProfile")}</summary>
-              <div className="profile-manage-controls"><input className="text-field" aria-label={t("integral.renameProfile")} placeholder={t("prof.name")} value={targetName} maxLength={40} onChange={e => setTargetName(e.target.value)} />
-                <button className="button" disabled={busy || !targetName.trim()} onClick={() => action(async () => { await dockApi.profileDuplicate(selected, targetName.trim()); setTargetName(""); await refresh(); })}>{t("integral.duplicateProfile")}</button>
-                <button className="button" disabled={busy || !targetName.trim() || targetName.trim() === selected} onClick={() => action(async () => { const target = targetName.trim(); await dockApi.profileRename(selected, target); setTargetName(""); setSelected(target); await refresh(); })}>{t("integral.renameProfile")}</button>
-              </div>
-            </details>
-          </>}
-        </Inspector>
-      : profiles.map(n => <div className="profile-record" key={n}>
-        <button className="profile-choice" aria-pressed={n === selected} disabled={busy} onClick={event => { origin.current = event.currentTarget; setError(""); setSelected(n); setManageOpen(false); setTargetName(""); }}>
-          <span dangerouslySetInnerHTML={{ __html: icon("copy") }} /><span className="prof-name">{n}</span>{n === active && <span className="profile-active-mark" dangerouslySetInnerHTML={{ __html: icon("check") }} />}<span className="profile-open-mark" dangerouslySetInnerHTML={{ __html: icon("chevron-right") }} />
-        </button>
-      </div>)}
+    <div className="profile-cards">
+      {profiles && !active && <ProfileCard name={t("prof.now")} cfg={cfg} note={t("prof.unsaved")} />}
+      {names.map((name) => { const preview = previews[name], on = name === active; return <ProfileCard key={name} name={name} cfg={on ? cfg : preview?.config} state={on ? "active" : ""} note={preview?.recovered ? t("integral.profileRecovered") : on ? t("prof.autoSave") : ""}
+        actions={<>
+          {!on && <button type="button" className="button button-accent" disabled={busy || !preview} aria-label={`${t("prof.use")}: ${name}`} onClick={() => use(name)}>{t("prof.use")}</button>}
+          <Menu label={`${t("library.more")}: ${name}`} icon="more" iconOnly items={menu(name)} />
+        </>}>
+        {editing?.name === name && <NameForm key={editing.how} start={editing.how === "rename" ? name : ""} label={t(editing.how === "rename" ? "integral.renameProfile" : "integral.duplicateProfile")} submit={t(editing.how === "rename" ? "integral.renameProfile" : "integral.duplicateProfile")} busy={busy} onDone={(target) => rename(name, target)} onCancel={() => setEditing(null)} />}
+      </ProfileCard>; })}
+      {profiles && <article className="card profile-card profile-new" aria-label={t("prof.new")}>
+        <h3><Icon name="plus" />{t("prof.new")}</h3>
+        <p>{t("prof.newHint")}</p>
+        <NameForm key={names.length} label={t("prof.name")} submit={t("prof.save")} ideas={ideas} busy={busy} onDone={create} />
+      </article>}
     </div>
     {deleted.length > 0 && <CollapsibleSection title={t("integral.deletedProfiles")} icon="copy" count={deleted.length}>
       {deleted.map(entry => <div className="prof-row" key={entry.token}><span className="prof-name">{entry.name}</span><button className="button" disabled={busy} onClick={() => action(async () => { await dockApi.profileRestore(entry.token); await refresh(); })}>{t("integral.restoreProfile")}</button></div>)}
     </CollapsibleSection>}
   </section>;
-
 }
 
 /** A dock for each moment: the profiles, when they change by themselves and
@@ -122,9 +150,19 @@ export function ProfilesPage({ cfg, set, store }) {
       <PageHeader glyph="copy" title={t("tab.profiles")}>{t("prof.pageHint")}</PageHeader>
       <ProfilesCard cfg={cfg} onApply={onApply} beforeSnapshot={beforeSnapshot} />
       <AutoProfiles cfg={cfg} set={set} />
-      <h2 className="ui-group-title"><Icon name="cloud" className="section-icon" />{t("prof.copies")}</h2>
-      <section className="profile-backup" data-setting-label={t("ap.backup")}><div><h2>{t("ap.backup")}</h2><p role="status">{backupMsg || t("design.backupHint")}</p></div><div className="workspace-actions">
-
+      <SettingsSection icon="cloud" title={t("prof.copies")}>
+      <AutoBackup folder={cfg.backupFolder || ""} set={set} flash={flash} onRestore={async () => {
+        try {
+          const p = await dockApi.backupFile(cfg.backupFolder);
+          if (!p) { flash(t("backup.none")); return; }
+          const snapshot = await dockApi.previewImport(p);
+          if (!snapshot || !Array.isArray(snapshot.pinned)) throw new Error("Invalid backup");
+          setReview({ path: p, snapshot });
+        } catch (_) {
+          flash(t("ap.backupError"));
+        }
+      }} />
+      <Row label={t("ap.backup")} hint={<span role="status">{backupMsg || t("design.backupHint")}</span>}>
           <Button
             onClick={async () => {
               try {
@@ -140,8 +178,6 @@ export function ProfilesPage({ cfg, set, store }) {
           >
             {t("ap.export")}
           </Button>
-
-
           <Button
             onClick={async () => {
               try {
@@ -158,18 +194,8 @@ export function ProfilesPage({ cfg, set, store }) {
             {t("ap.import")}
           </Button>
 
-      </div></section>
-      <AutoBackup folder={cfg.backupFolder || ""} set={set} flash={flash} onRestore={async () => {
-        try {
-          const p = await dockApi.backupFile(cfg.backupFolder);
-          if (!p) { flash(t("backup.none")); return; }
-          const snapshot = await dockApi.previewImport(p);
-          if (!snapshot || !Array.isArray(snapshot.pinned)) throw new Error("Invalid backup");
-          setReview({ path: p, snapshot });
-        } catch (_) {
-          flash(t("ap.backupError"));
-        }
-      }} />
+      </Row>
+      </SettingsSection>
     </>
   );
 }
@@ -179,10 +205,10 @@ export function ProfilesPage({ cfg, set, store }) {
 // settings after every change; Restore reviews that copy before applying it.
 function AutoBackup({ folder, set, flash, onRestore }) {
   return (
-    <section className="profile-backup" data-setting-label={t("backup.auto")}><div><h2>{t("backup.auto")}</h2><p>{folder ? t("backup.on").replace("{folder}", () => folder) : t("backup.hint")}</p></div><div className="workspace-actions">
+    <Row label={t("backup.auto")} hint={folder ? t("backup.on").replace("{folder}", () => folder) : t("backup.hint")}>
       <Button onClick={async () => { const p = await pickFolder(); if (p) { set({ backupFolder: p }); flash(t("backup.saved")); } }}>{folder ? t("backup.change") : t("backup.choose")}</Button>
       {folder && <Button onClick={onRestore}>{t("backup.restore")}</Button>}
       {folder && <Button onClick={() => set({ backupFolder: "" })}>{t("backup.off")}</Button>}
-    </div></section>
+    </Row>
   );
 }

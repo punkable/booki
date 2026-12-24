@@ -99,25 +99,27 @@ test('profiles select before applying, reject stale previews and recover deleted
       return original(command,args);
     }`});
   await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
-  await page.getByRole('button',{name:'Work',exact:true}).click();
-  await page.getByText('This profile was recovered from its backup. Review it before applying.',{exact:true}).waitFor();
+  const card = page.getByRole('article',{name:'Work',exact:true});
+  await card.getByText('This profile was recovered from its backup. Review it before applying.',{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.__profileCalls),[]);
-  await page.locator('.profile-inspector').getByRole('button',{name:'Apply',exact:true}).click();
+  await card.getByRole('button',{name:'Use: Work',exact:true}).click();
   const review = page.getByRole('dialog',{name:'Review configuration',exact:true}); await review.waitFor();
   await review.getByRole('button',{name:'Apply',exact:true}).click();
   await review.getByRole('alert').waitFor();
   assert.equal(await review.isVisible(),true);
   assert.equal(await page.evaluate(()=>window.__profileCalls[0].expected.autostart),true);
   await review.getByRole('button',{name:'Cancel',exact:true}).click();
-  await page.locator('.profile-inspector').getByRole('button',{name:'Remove',exact:true}).click();
+  await card.getByRole('button',{name:/^More/}).click();
+  await page.getByRole('menuitem',{name:'Remove',exact:true}).click();
+  await card.waitFor({state:'detached'});
   await page.getByRole('button',{name:/^Deleted profiles/}).click();
   await page.getByRole('button',{name:'Restore',exact:true}).click();
-  await page.getByRole('button',{name:'Work',exact:true}).waitFor();
+  await card.waitFor();
   assert.deepEqual(await page.evaluate(()=>window.__deleted),[]);
   assert.deepEqual(errors,[]); await page.close();
 });
 
-test('a late profile preview never replaces the latest selection', async () => {
+test('each profile shows its own dock, whichever is read first', async () => {
   const cfg = makeConfig();
   const {page,errors} = await openPage(browser,port,'settings.html',{initScript:`
     const original=window.__TAURI__.core.invoke;
@@ -128,16 +130,40 @@ test('a late profile preview never replaces the latest selection', async () => {
       return original(c,a);
     };`});
   await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
-  await page.getByRole('button',{name:'First',exact:true}).click();
   await page.waitForFunction(()=>typeof window.__finishFirst==='function');
-  // A chosen profile takes the list's place; going back shows the list again.
-  await page.locator('.profile-inspector .inspector-back').click();
-  await page.getByRole('button',{name:'Second',exact:true}).click();
-  await page.locator('.profile-inspector').getByRole('button',{name:'Apply',exact:true}).waitFor();
+  const [first,second]=['First','Second'].map(name=>page.getByRole('article',{name,exact:true}));
+  // One that is slow to be read cannot be used yet; the others can.
+  assert.equal(await first.getByRole('button',{name:'Use: First',exact:true}).isDisabled(),true);
+  await second.locator('.live-preview-bar').waitFor();
+  assert.equal(await second.getByRole('button',{name:'Use: Second',exact:true}).isEnabled(),true);
   await page.evaluate(()=>window.__finishFirst());
-  assert.equal(await page.locator('.profile-inspector h3').textContent(),'Second');
-  assert.equal(await page.getByText('This profile was recovered from its backup. Review it before applying.',{exact:true}).count(),0);
+  await first.getByText('This profile was recovered from its backup. Review it before applying.',{exact:true}).waitFor();
+  assert.equal(await second.getByText('This profile was recovered from its backup. Review it before applying.',{exact:true}).count(),0);
   assert.deepEqual(errors,[]);await page.close();
+});
+
+test('the first profile keeps the dock there was, and going to another one takes a click', async () => {
+  const cfg=makeConfig({ lastProfile:'' });
+  const {page,errors}=await openPage(browser,port,'settings.html',{cfg,initScript:`
+    const original=window.__TAURI__.core.invoke;window.__profiles={};window.__used=[];
+    window.__TAURI__.core.invoke=async(command,args)=>{
+      if(command==='profile_list')return Object.keys(window.__profiles);
+      if(command==='profile_deleted')return [];
+      if(command==='profile_preview')return {config:structuredClone(window.__profiles[args.name]),recovered:false};
+      if(command==='profile_save'){window.__profiles[args.name]=await original('get_config');await original('save_config',{patch:{lastProfile:args.name}});for(const cb of window.__listeners['booki://config-changed']||[])cb({payload:{}});return null;}
+      if(command==='profile_apply'){window.__used.push(args.name);return structuredClone(window.__profiles[args.name]);}
+      return original(command,args);
+    };`});
+  await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
+  await page.getByRole('article',{name:'Your dock now',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Games',exact:true}).click();
+  await page.locator('.profile-card[data-active]').filter({hasText:'Games'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>Object.keys(window.__profiles)),['Main','Games'],'the dock there was is a profile too');
+  assert.equal(await page.getByRole('article',{name:'Your dock now',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Use: Main',exact:true}).click();
+  await page.waitForFunction(()=>window.__used.length===1);
+  assert.equal(await page.getByRole('dialog').count(),0,'the one in use is saved: nothing to review');
+  assert.deepEqual(errors, []); await page.close();
 });
 
 test('a partial profile operation refreshes recoverable documents and retains its error', async () => {
@@ -151,15 +177,15 @@ test('a partial profile operation refreshes recoverable documents and retains it
       return original(command,args);
     };`});
   await page.getByRole('navigation').getByRole('button',{name:'Profiles',exact:true}).click();
-  await page.getByRole('button',{name:'Work',exact:true}).click();
-  const panel=page.locator('.profile-inspector');
-  await panel.locator('.profile-manage summary').click();
-  await panel.getByRole('textbox',{name:'Rename profile',exact:true}).fill('Recovered');
-  await panel.getByRole('button',{name:'Rename profile',exact:true}).click();
+  const card=page.getByRole('article',{name:'Work',exact:true});
+  await card.getByRole('button',{name:/^More/}).click();
+  await page.getByRole('menuitem',{name:'Rename profile',exact:true}).click();
+  const field=card.getByRole('textbox',{name:'Rename profile',exact:true});
+  assert.equal(await field.inputValue(),'Work');
+  await field.fill('Recovered');
+  await card.getByRole('button',{name:'Rename profile',exact:true}).click();
   await page.getByRole('alert').waitFor();
-  assert.equal(await panel.getByRole('textbox',{name:'Rename profile',exact:true}).inputValue(),'Recovered');
-  assert.equal(await panel.locator('h3').textContent(),'Work');
-  await panel.locator('.inspector-back').click();
-  await page.getByRole('button',{name:'Recovered',exact:true}).waitFor();
+  assert.equal(await field.inputValue(),'Recovered');
+  await page.getByRole('article',{name:'Recovered',exact:true}).waitFor();
   assert.deepEqual(errors,[]);await page.close();
 });

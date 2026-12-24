@@ -29,7 +29,7 @@ function useDrag({ list, rows, root, chosen, onMove, setOpen }) {
   const stop = useRef(null);
   useEffect(() => () => stop.current?.(), []);
   const start = (event, item) => {
-    if (event.button !== 0 || event.target.closest("input, .dock-row-menu, .dock-row-fold")) return;
+    if (event.button !== 0 || event.target.closest("input, .dock-row-menu, .dock-row-fold, .dock-row-off")) return;
     const from = { x: event.clientX, y: event.clientY };
     const { chosen: picked } = now.current;
     const ids = picked.includes(item.id) ? picked : [item.id];
@@ -132,9 +132,10 @@ export function DockList({ rows, root = null, label, chosen, setChosen, openIds,
             <span className="dock-row-face"><PinFace item={item} /></span>
             <span className="dock-row-name">{name}</span>
             {missing?.has(item.id) && <span className="dock-row-missing"><Icon name="alert" />{t("library.missing")}</span>}
-            <span className="dock-row-kind">{kindLabel(item)}</span>
+            {item.kind === "group" && <span className="dock-row-kind">{kindLabel(item)}</span>}
           </button>
           {item.kind === "group" && setOpen && <button type="button" className="icon-button button-subtle dock-row-fold" aria-expanded={open} aria-label={t(open ? "library.fold" : "library.unfold").replace("{name}", () => name)} onClick={() => setOpen(item.id, !open)}><Icon name="chevron-down" /></button>}
+          <button type="button" className="icon-button button-subtle dock-row-off" tabIndex={-1} aria-label={`${t("apps.remove")}: ${name}`} title={t("apps.remove")} onClick={() => onRemove(item)}><Icon name="x" /></button>
           <button type="button" className="icon-button button-subtle dock-row-menu" aria-haspopup="menu" aria-label={`${t("library.more")}: ${name}`} title={t("library.more")} onClick={(event) => setMenu({ item, groupId, at: event.currentTarget.getBoundingClientRect() })}><Icon name="more" /></button>
           {index === rows.length - 1 && line(rows.length)}
         </li>;

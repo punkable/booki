@@ -1,9 +1,9 @@
-/* Other people's programs that add something to Booki. Each is a line that
-   says what you gain, whether it is on, and the one thing to do next; who
+/* Other people's programs that add something to Booki. Each is a line with
+   its name, what you gain, whether it is on, and the one thing to do next; who
    makes it, its licence and the rest open below. */
 import { CollectorSettings } from "../collector-settings.jsx";
 import { pluginError } from "../../plugin-errors.js";
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import PLUGINS from "../../plugin-catalog.json";
 import { widgetDisplayName, WIDGET_META } from "../../widgets-meta.js";
 import { dock as dockApi, pickRgbProfile } from "../../api.js";
@@ -21,7 +21,7 @@ const TOOLS = [
 ];
 const ACCENTS = { blip: "#2f7df6", hex: "#8b5cf6" };
 
-/** One line: a face, what you gain, its state and the next step. */
+/** One line: a face, its name, what you gain, its state and the next step. */
 function PluginRow({ name, glyph, accent, gain, desc, on, action, error, children }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -30,20 +30,20 @@ function PluginRow({ name, glyph, accent, gain, desc, on, action, error, childre
       <button type="button" className="plugin-open" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="plugin-icon" style={{ "--widget-accent": accent }}><Icon name={glyph} /></span>
         <span className="plugin-text">
-          <span className="plugin-gain">{gain}{on && <span className="plugin-badge"><Icon name="check" />{on}</span>}</span>
-          <span className="plugin-desc">{desc}</span>
+          <span className="plugin-gain">{name}{on && <span className="plugin-badge"><Icon name="check" />{on}</span>}</span>
+          <span className="plugin-desc">{gain}</span>
         </span>
       </button>
       {action}
       <button type="button" className="button button-subtle plugin-chevron" tabIndex={-1} aria-hidden="true" onClick={() => setOpen(!open)}><Icon name="chevron-down" /></button>
     </div>
     {error && <p className="plugin-action-error" role="alert">{error}</p>}
-    {open && <div className="plugin-more" id={id} role="region" aria-label={`${name}: ${t("plugins.details")}`}>{children}</div>}
+    {open && <div className="plugin-more" id={id} role="region" aria-label={`${name}: ${t("plugins.details")}`}><p className="plugin-how">{desc}</p>{children}</div>}
   </article>;
 }
 
 /** An app of the person's own: found or not, never downloaded by Booki. */
-function PartnerRow({ id, name, glyph, site, cfg, set, open }) {
+function PartnerRow({ id, name, glyph, site, cfg, set, open, onState }) {
   const [state, setState] = useState({ installed: false, path: null });
   useEffect(() => {
     let live = true;
@@ -53,6 +53,7 @@ function PartnerRow({ id, name, glyph, site, cfg, set, open }) {
     window.addEventListener("focus", look);
     return () => { live = false; window.removeEventListener("focus", look); };
   }, [id]);
+  useEffect(() => onState(id, state.installed), [id, state.installed, onState]);
   const pins = cfg?.pinned || [];
   const flat = pins.flatMap((pin) => [pin, ...(pin.children || [])]);
   const here = id === "hex" ? flat.some(isDictate) : flat.some((pin) => pin.path && pin.path === state.path);
@@ -66,11 +67,12 @@ function PartnerRow({ id, name, glyph, site, cfg, set, open }) {
 }
 
 /** An open-source tool Booki can download into its own folder. */
-function ToolRow({ id, glyph, name, repo, source, external, license, open, cfg, set, companions, beforeInstall }) {
+function ToolRow({ id, glyph, name, repo, source, external, license, open, cfg, set, companions, beforeInstall, onState }) {
   const [state, setState] = useState({ installed: false, version: null, source: null, outdated: false, latest: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [asking, setAsking] = useState(false);
+  useEffect(() => onState(id, state.installed), [id, state.installed, onState]);
   const termsOk = (cfg?.pluginTerms || 0) >= 1;
   const refresh = () => dockApi.pluginStatus(id)
     .then((status) => setState({ installed: !!status?.installed, version: status?.version || null, source: status?.source || null, outdated: !!status?.outdated, latest: status?.latest || null }))
@@ -139,14 +141,25 @@ function TermsDialog({ name, open, onClose, onAccept }) {
   </div>, document.body);
 }
 
+/** What is on comes first, whoever makes it; then what can be added. */
 export function PluginsPage({ cfg, set, beforeInstall }) {
   const open = (url) => dockApi.launch(url);
-  const shared = { cfg, set, open };
+  const [on, setOn] = useState({});
+  const say = useRef((id, installed) => setOn((all) => (all[id] === installed ? all : { ...all, [id]: installed }))).current;
+  const shared = { cfg, set, open, onState: say };
+  const rows = [
+    ...PARTNERS.map((app) => [app.id, <PartnerRow key={app.id} {...app} {...shared} />]),
+    ...TOOLS.map(([id, glyph]) => [id, <ToolRow key={id} {...PLUGINS.find((plugin) => plugin.id === id)} glyph={glyph} beforeInstall={beforeInstall} {...shared} />]),
+  ];
+  const active = rows.filter(([id]) => on[id]), rest = rows.filter(([id]) => !on[id]);
+  const head = (key, title, count) => <header key={key} className="section-head"><h2>{title}{count > 0 && <span className="count">{count}</span>}</h2></header>;
+  // One list, so that a row that changes place is still the same row.
+  const list = [
+    ...(active.length ? [head("on", t("plugins.yours"), active.length)] : []), ...active.map(([, row]) => row),
+    ...(rest.length ? [head("more", t("plugins.more"))] : []), ...rest.map(([, row]) => row),
+  ];
   return <>
     <PageHeader glyph="plugins" title={t("plugins.title")}>{t("plugins.hint")}</PageHeader>
-    <h2 className="plugin-group">{t("plugins.withApps")}</h2>
-    <div className="plugin-list">{PARTNERS.map((app) => <PartnerRow key={app.id} {...app} {...shared} />)}</div>
-    <h2 className="plugin-group">{t("plugins.tools")}</h2>
-    <div className="plugin-list">{TOOLS.map(([id, glyph]) => <ToolRow key={id} {...PLUGINS.find((plugin) => plugin.id === id)} glyph={glyph} beforeInstall={beforeInstall} {...shared} />)}</div>
+    <div className="plugin-list">{list}</div>
   </>;
 }

@@ -125,6 +125,8 @@ if (-not $Wild) {
 Use-Booki 'comes-back' @{} {
   Start-Sleep -Seconds 62; $was = $running.Id; $null = [Booki.Hand]::CreateRemoteThread($running.Handle, 0, 0, 1, 0, 0, 0)
   $until = (Get-Date).AddSeconds(40); do { Start-Sleep -Seconds 2; $again = Get-Process ([IO.Path]::GetFileNameWithoutExtension($Program)) -ErrorAction SilentlyContinue | Where-Object Id -ne $was | Select-Object -First 1 } while (-not $again -and (Get-Date) -lt $until)
+  $off = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting' -ErrorAction SilentlyContinue
+  Say "comes back: reports of errors are $(if ($off.Disabled -eq 1) { 'off' } else { 'on' }) here, the service is $((Get-Service WerSvc -ErrorAction SilentlyContinue).StartType)"
   Say "comes back: closed by the crash: $($running.HasExited), open again: $([bool]$again)"
   if ($again) { Start-Sleep -Seconds 6; Save-Picture 'comes-back'; $script:running = $again } else { $script:running = Start-Process -FilePath $Program -PassThru; Start-Sleep -Seconds 8 }
 }
@@ -188,20 +190,25 @@ Use-Booki 'leftovers' @{} {
   if ($left[0] -or -not $left[1] -or -not $left[2]) { Trouble 'leftovers: not what was expected' }
 }
 # In from the desktop, on top of another icon; and out, as far as one likes.
-$desktop = [Environment]::GetFolderPath('Desktop'); $null = New-Item -ItemType Directory -Force (Join-Path $desktop 'A folder of mine')
+$desktop = Join-Path $env:TEMP 'Booki hands'; $null = New-Item -ItemType Directory -Force (Join-Path $desktop 'A folder of mine')
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'A program of mine.lnk')); $link.TargetPath = 'C:\Windows\System32\write.exe'; $link.Save()
 Set-Content (Join-Path $desktop 'A text of mine.txt') 'x'
-function Get-OnDesktop([string]$Name) {
-  foreach ($end in '', '.txt', '.lnk') {
-    $is = [System.Windows.Automation.PropertyCondition]::new($Auto::NameProperty, "$Name$end")
-    foreach ($window in @(Get-Windows 'Progman') + @(Get-Windows 'WorkerW')) {
-      $one = $window.FindFirst('Descendants', $is)
-      if ($one) { $at = $one.Current.BoundingRectangle; return [pscustomobject]@{ X = [int]($at.X + $at.Width / 2); Y = [int]($at.Y + 24) } }
-    }
-  }
+$shell = New-Object -ComObject Shell.Application
+# A window of Explorer over the dock, and a thing in it by its name.
+function Open-Explorer([string]$Where) {
+  Start-Process explorer $Where; Start-Sleep -Seconds 4
+  foreach ($one in @($shell.Windows())) { $one.Left = 120; $one.Top = 40; $one.Width = 780; $one.Height = 480 }
+  Start-Sleep -Seconds 1
+}
+function Close-Explorer { foreach ($one in @($shell.Windows())) { $one.Quit() }; Start-Sleep -Milliseconds 500 }
+function Get-InExplorer([string[]]$Names) {
+  foreach ($window in Get-Windows 'CabinetWClass') { foreach ($name in $Names) { foreach ($end in '', '.txt', '.lnk') {
+    $one = $window.FindFirst('Descendants', [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.PropertyCondition]::new($Auto::NameProperty, "$name$end"), [System.Windows.Automation.PropertyCondition]::new($Auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+    if ($one -and -not $one.Current.IsOffscreen) { $at = $one.Current.BoundingRectangle; return [pscustomobject]@{ Name = $name; X = [int]($at.X + 18); Y = [int]($at.Y + $at.Height / 2) } }
+  } } }
 }
 Use-Booki 'hands' @{} {
-  (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 2
+  Open-Explorer $desktop
   # Take a thing to a point of a tile: 0 is its middle, -0.5 its near end.
   function Bring([string]$Label, $From, [string]$To, [double]$Part = 0) {
     $tile = Get-Tile $To; $x = [int]($tile.X + $Part * $tile.At.Width)
@@ -212,8 +219,8 @@ Use-Booki 'hands' @{} {
     Say "hands, ${Label}: $($row -join ', ')"; "$($row -join ', ')"
   }
   function Expect([string]$What, [string]$Row, [string]$Like) { if ($Row -notlike $Like) { Trouble "hands: $What" } }
-  $program = Get-OnDesktop 'A program of mine'; $folder = Get-OnDesktop 'A folder of mine'; $text = Get-OnDesktop 'A text of mine'
-  if (-not $program -or -not $folder -or -not $text) { Trouble 'hands: not on the desktop'; Save-Picture 'hands-none'; return }
+  $program = Get-InExplorer 'A program of mine'; $folder = Get-InExplorer 'A folder of mine'; $text = Get-InExplorer 'A text of mine'
+  if (-not $program -or -not $folder -or -not $text) { Trouble 'hands: not in Explorer'; Save-Picture 'hands-none'; return }
   Expect 'a program on an app did not make a group' (Bring 'program-on-app' $program 'Character')[-1] '*(Character Map+A program of mine)*'
   Click-Named 'Undo'; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Character')) { Trouble 'hands: the group was not undone' }
   Expect 'a folder between two was not put there' (Bring 'folder-between' $folder 'Gone' -0.47)[-1] '*Character Map, A folder of mine, Gone*'
@@ -221,11 +228,9 @@ Use-Booki 'hands' @{} {
   Expect 'a text on an app was pinned' (Bring 'text-on-app' $text 'Character')[-1] '*Explorer, Character Map, A folder*'
   Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
   # From the list of apps of Windows, and from the Start menu.
-  Start-Process explorer 'shell:AppsFolder'; Start-Sleep -Seconds 4
-  $app = $null
-  foreach ($window in Get-Windows 'CabinetWClass') { foreach ($name in 'Paint', 'Calculator', 'Notepad', 'Terminal', 'Settings', 'Character Map') { if (-not $app) { $one = $window.FindFirst('Descendants', [System.Windows.Automation.PropertyCondition]::new($Auto::NameProperty, $name)); if ($one -and -not $one.Current.IsOffscreen) { $at = $one.Current.BoundingRectangle; $app = [pscustomobject]@{ X = [int]($at.X + 20); Y = [int]($at.Y + $at.Height / 2); Name = $name } } } } }
+  Close-Explorer; Open-Explorer 'shell:AppsFolder'; $app = Get-InExplorer 'Paint', 'Calculator', 'Notepad', 'Terminal', 'Settings', 'Character Map', 'File Explorer', 'Google Chrome', 'Firefox', 'Microsoft Edge'
   if ($app) { Expect "$($app.Name), of the list of apps, was not pinned" (Bring 'from-apps' $app 'Gone' -0.47)[-1] "*$($app.Name), Gone*" } else { Trouble 'hands: no app in the list of apps'; Save-Picture 'hands-no-apps' }
-  (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
+  Close-Explorer
   Send-Keys '^{ESC}'; Start-Sleep -Seconds 2; Save-Picture 'hands-start'
   $app = $Auto::RootElement.FindAll('Children', $everything) | Where-Object { $_.Current.Name -eq 'Start' } | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -like '*Edge*' -or $_.Current.Name -like '*Settings*' -or $_.Current.Name -like '*Explorer*' } | Where-Object { $_.Current.BoundingRectangle.Width -gt 20 } | Select-Object -First 1
   if ($app) { $at = $app.Current.BoundingRectangle; $null = Bring 'from-start' ([pscustomobject]@{ X = [int]($at.X + $at.Width / 2); Y = [int]($at.Y + $at.Height / 3) }) 'Gone' -0.47 } else { Say 'hands: nothing was found in the Start menu' }
@@ -255,7 +260,7 @@ Use-Booki 'hands' @{} {
   $at = $one.Current.BoundingRectangle; Point-At ($at.X + $at.Width / 2) ($at.Y + $at.Height / 2); Do-Mouse 2; Point-At 800 200 20; Start-Sleep -Milliseconds 400; Save-Picture 'hands-group'
   Do-Mouse 4; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Registry')) { Trouble 'hands: it did not come out of its group' }
 }
-Remove-Item (Join-Path $desktop 'A * of mine*') -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item $desktop -Recurse -Force -ErrorAction SilentlyContinue
 # What it is made of, each over the same page.
 foreach ($look in 'glass', 'acrylic', 'mica', 'clear', 'solid', 'none') {
   foreach ($theme in 'dark', 'light') {
