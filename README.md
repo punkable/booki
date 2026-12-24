@@ -7,8 +7,9 @@
 
 <h1 align="center">Booki</h1>
 
-<p align="center"><strong>Your apps, folders and live widgets in one bar, on any edge of any screen.</strong><br/>
-Free, open source, no account. A Rust engine that stays light. For Windows 10 and 11.</p>
+<p align="center"><strong>A light dock for Windows, made in Rust.</strong><br/>
+Your apps, folders and live widgets in one bar, on any edge of any screen, for about 10 MB of memory.<br/>
+Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
@@ -22,13 +23,13 @@ Free, open source, no account. A Rust engine that stays light. For Windows 10 an
 <p align="center">
   <a href="https://github.com/punkable/booki/releases/latest"><img src="https://img.shields.io/github/v/release/punkable/booki?label=latest&style=flat-square&color=dfaa75" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=flat-square" alt="Windows 10 and 11" />
-  <a href="#a-rust-engine-light-by-design"><img src="https://img.shields.io/badge/engine-Rust-b7410e?style=flat-square&logo=rust&logoColor=white" alt="Rust engine" /></a>
+  <a href="#a-light-dock-made-in-rust"><img src="https://img.shields.io/badge/dock%20and%20engine-Rust-b7410e?style=flat-square&logo=rust&logoColor=white" alt="Dock and engine in Rust" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license" /></a>
 </p>
 
 <p align="center">
   <a href="#what-booki-includes">Features</a> ·
-  <a href="#a-rust-engine-light-by-design">Rust engine</a> ·
+  <a href="#a-light-dock-made-in-rust">Made in Rust</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="#everyday-controls">Controls</a> ·
   <a href="#privacy-and-your-data">Privacy</a> ·
@@ -64,7 +65,7 @@ Booki speaks English, Spanish, Portuguese, French and German.
 
 None of it leaves your computer. Suggestions and the notch each have a switch in Settings, and their history can be cleared there.
 
-## A Rust engine, light by design
+## A light dock, made in Rust
 
 <p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A Rust engine, light by design: what Rust follows all day, the dock it draws, and what it weighs" /></p>
 
@@ -72,6 +73,15 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 - **Rust draws the dock, the notch and most of what they open**: menus, notices, groups and folders, the notch's card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock, with Direct2D and Windows' own compositor. There is no web page behind them.
 - **What is still a page comes and goes.** The other panels (notes, weather, focus, AI usage, updates, Collector) and Settings are loaded when you open one and leave when you are done, so at rest Booki is a single process.
 - **Small to install.** One installer of about 4 MB, for you only, with nothing else to add.
+
+**Is all of it Rust?** No, and here is what is and what is not. About two thirds of Booki's own code is Rust.
+
+| Rust | Still a web page |
+|---|---|
+| The engine that follows your PC and what Booki learns | Settings |
+| The dock and the notch | The panels of notes, weather, focus, AI usage, app updates and the Collector |
+| Menus, notices, groups, folders and the launcher | Adding things to the dock and arranging it by hand |
+| The panels of music, volume, clipboard, battery, devices, system and clock | The earlier dock, kept as a spare for a PC where the new one does not draw well |
 
 Measured on a real Windows with six apps and two widgets: **9.4 MB** with the dock in sight and **7.1 MB** tucked away, in one process. The same dock drawn by a web page took 77.5 MB in seven. Menus, groups and folders open in that same process. While one of the other panels is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
 

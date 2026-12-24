@@ -189,7 +189,7 @@ Use-Booki 'drags' @{} {
 }
 Use-Booki 'takes-off' @{} {
   foreach ($n in 1..6) {
-    $was = (Read-Ids) -join ' '; $tile = @(Get-Tiles) | Get-Random; Point-At $tile.X $tile.Y 2; Do-Mouse 2; Point-At $tile.X ($tile.Y - 200) 12; Start-Sleep -Milliseconds 250; Do-Mouse 4; Start-Sleep -Milliseconds 900
+    $was = (Read-Ids) -join ' '; $tile = @(Get-Tiles) | Get-Random; Point-At $tile.X $tile.Y 2; Do-Mouse 2; Point-At $tile.X ($tile.Y - 115) 12; Start-Sleep -Milliseconds 250; Do-Mouse 4; Start-Sleep -Milliseconds 900
     $less = (Read-Ids) -join ' '; if ($less -eq $was) { Trouble "takes-off: $($tile.Name) stayed"; Save-Picture "takes-off-$n"; continue }
     $panel = @(Get-Windows 'BookiPanel')[0]; $undo = if ($panel) { $panel.FindAll('Children', $everything) | Where-Object { $_.Current.Name -eq 'Undo' } | Select-Object -First 1 }
     if (-not $undo) { Trouble "takes-off: no undo for $($tile.Name)"; continue }

@@ -421,6 +421,15 @@ impl Stage {
                     }
                 }
                 Hand::Middle(held) => self.middle(held),
+                // The other button in the middle of a drag: leave it as it was.
+                Hand::Menu if self.press.is_some() => {
+                    if self.press.as_ref().is_some_and(|press| press.edge) {
+                        self.tell_edge("edgeEnd", true);
+                    }
+                    self.press = None;
+                    self.hands.let_go();
+                    self.put_back();
+                }
                 Hand::Menu => self.menu(self.over, false),
                 Hand::Wheel(turned, held) => self.wheel(turned, held),
                 Hand::Lost => {
