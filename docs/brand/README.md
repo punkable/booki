@@ -1,6 +1,6 @@
 # Booki visual identity and design system
 
-This is the reference for how Booki looks, moves and speaks, as shipped in **2.0.0**. The graphic line is settled: new work extends it, it does not redesign it. When this page and the code disagree, the code in `src/styles/` wins and this page should be corrected.
+This is the reference for how Booki looks, moves and speaks, as it will ship in **2.1**. New work extends it, it does not redesign it. When this page and the code disagree, the code in `app/src/bar/` wins and this page should be corrected.
 
 ## 1. Character
 
@@ -12,17 +12,23 @@ Booki is a calm, warm Windows dock. It should feel like part of Windows 11, with
 - **Warm.** Tan accent, warm neutrals in Settings, rounded shapes, a capybara mascot.
 - **One object.** The dock, the notch and their flyouts share one material and one motion language. They read as the same thing in different shapes.
 
-## 2. Logo and mascot
+## 2. The capybara and her pond
 
-| File | Use |
+She is drawn once, in `data/marks.js`, and `node scripts/brand.mjs` makes everything that carries her: icons, tray, installer, logo and PNGs. `npm run bar:assets` hands her to the program. Never edit a copy.
+
+| Shape | Where |
 |---|---|
-| `assets/brand/svg/logo.svg` | Wordmark with capybara, on light backgrounds |
-| `assets/brand/svg/logowhite.svg` | Same, on dark backgrounds |
-| `assets/brand/svg/isotype.svg` / `isotypewhite.svg` | Capybara alone: app icon, README header, small spaces |
-| `assets/brand/svg/logoonlytextblack.svg` / `logoonlytextwhite.svg` | Wordmark without the capybara |
-| `docs/brand/png/` | PNG exports of the same artwork |
+| **Tile** (`marks/tile.svg`) | The icon of the program, the installer and the shortcuts. Up to 40 px it carries the small shape |
+| **Dock** (`marks/dock.svg`) | The logo, beside the word: she looks over the bar |
+| **Side** (`isotype.svg`, `marks/side.svg`) | The mascot, in the pond and in pictures |
+| **Front** (`marks/front.svg`) | When Booki speaks: Settings, notices of its own, tips |
+| **Small** (`marks/small.svg`) | By the clock and wherever there are 24 px or fewer |
+| **Asleep** (`marks/asleep.svg`) | Where there is nothing: an empty folder or group, nothing copied, nothing found. Never for an error |
 
-Keep the original proportions and colours. Do not redraw, recolour, outline or add effects to the logo. Leave clear space around it at least the height of the capybara's ear.
+- `logo.svg` on light, `logowhite.svg` on dark; `logoonlytextblack.svg` and `logoonlytextwhite.svg` are the word alone.
+- Four colours: tan `#dfaa75`, brown `#b9875f`, ink `#302f35` and pond green `#2f5548` for the tile. Booki Dev has a blue tile.
+- Do not redraw, outline, tilt or shade her, and do not turn her round. Leave clear space of one ear.
+- **The pond** is her place: flat bands of water, a sun or a moon, reeds and oranges, by day in the light theme and by night in the dark one. It is on the welcome, in About, in the installer and under every picture of the README. Flat colour only: no gradients, glows or glass drawn by hand.
 
 ## 3. Colour
 
@@ -30,17 +36,17 @@ Keep the original proportions and colours. Do not redraw, recolour, outline or a
 
 | Token | Value | Notes |
 |---|---|---|
-| `--booki-tan` | `#dfaa75` | Booki's own colour, default accent (`config.rs` `default_accent`) |
-| `--accent` | user choice, defaults to tan | Applied by `applyAccent()` in `src/util-color.js` |
-| `--accent-mark` | derived | The accent for thin things (dots, lines, small icons): the nearest shade with 3:1 on the theme's surface |
-| `--accent-contrast` | derived | Ink on top of the accent, whichever of white or `#241a10` reads better |
+| Booki tan | `#dfaa75` | Booki's own colour, default accent (`config.rs` `default_accent`) |
+| Accent | user choice, defaults to tan | `app/src/bar/skin.rs` |
+| Mark | derived | The accent for thin things (dots, lines, small icons): the nearest shade with 3:1 on the theme's surface |
+| On the accent | derived | Ink on top of the accent, whichever of white or `#241a10` reads better |
 | `--danger` | `#c42b1c` | Destructive actions, low battery |
 
 The accent marks the one thing that matters on a surface: the selected option, the running timer ring, the playing level meter, the primary button. Never use it for large fills or body text.
 
 ### Where the colours come from
 
-Rules live in `src/look-model.js` (pure, unit-tested) and are applied by `paintedLook()` in `src/system-look.js`. Dock, notch and Settings all read colours from there. Three choices, each with one job:
+Rules live in `app/src/bar/skin.rs` (pure, unit-tested). Dock, notch and Settings all read colours from there. Three choices, each with one job:
 
 | Choice | Config | Values | What it colours |
 |---|---|---|---|
@@ -49,19 +55,19 @@ Rules live in `src/look-model.js` (pure, unit-tested) and are applied by `painte
 | Accent | `colorSource` | `custom`, `windows`, `wallpaper` | Indicators, selection, focus. Never the fill |
 
 - `taskbar` takes the Windows 11 taskbar's fill: `#202020` dark, `#eeeeee` light, or a deep accent shade (accent mixed 45% toward black) when Windows shows the accent on the taskbar (dark mode only). With the theme on System it follows the Windows mode, not the app mode.
-- Fill `accent` is that neutral with a touch of the accent, dark or light with the theme: the same hue, very little of it (`tinted()` in `src/look-model.js`). Never the accent itself.
+- Fill `accent` is that neutral with a touch of the accent, dark or light with the theme: the same hue, very little of it (`skin.rs`). Never the accent itself.
 - Fill `auto` is the style's neutral: `#2c2c2c` / `#fcfcfc` for Glass, the theme surface for Solid. `wallpaper` mixes the wallpaper colour 72% toward `#202020` (dark) or toward white (light).
 - What Windows reports and what the desktop picture looks like (its accent, and how dark and light it is along each edge) is read once in Rust (`look.rs`, `wallpaper.rs`) and announced to every window only when it changes.
-- Light and dark are written side by side in `src/styles/tokens.css` with `light-dark()`; a contrast theme has one set of rules, under `[data-high-contrast]`.
+- Light, dark and the contrast themes of Windows are all told in `skin.rs`.
 - Config rev 11 migrated the old single source: "Like Windows" became the Taskbar style, "Wallpaper" became the wallpaper fill, a picked glass colour became the fill, and Mica became Solid with the wallpaper fill.
 
 ### Themes
 
-Settings › Appearance starts with twelve (`src/themes.js`). The first come from the desktop picture: Rust finds the colours it is made of (`colour.rs`, in Oklab, so all of them come out equally light) and they change with it. Then Booki's own, and one to make by eye. A theme is a colour and how much of it the bar takes; it never changes light or dark, the size or the apps.
+Settings › Appearance starts with twelve (`app/src/bar/prefs/look.rs`). The first come from the desktop picture: Rust finds the colours it is made of (`colour.rs`, in Oklab, so all of them come out equally light) and they change with it. Then Booki's own, and one to make by eye. A theme is a colour and how much of it the bar takes; it never changes light or dark, the size or the apps.
 
 ### Suggested colours for groups
 
-`src/palette.js` `ACCENT_PALETTE`. Booki tan leads, followed by Pantone Colors of the Year that sit well beside it (close sRGB matches, not print references):
+Booki tan leads, followed by Pantone Colors of the Year that sit well beside it (close sRGB matches, not print references):
 
 Booki `#dfaa75` · Mocha Mousse `#a47864` · Peach Fuzz `#ffbe98` · Living Coral `#ff6f61` · Tangerine Tango `#dd4124` · Viva Magenta `#bb2649` · Radiant Orchid `#b163a3` · Very Peri `#6667ab` · Classic Blue `#0f4c81` · Emerald `#009473` · Greenery `#88b04b` · Illuminating `#f5df4d`.
 
@@ -73,7 +79,7 @@ Any `#rrggbb` saved as a fill by an older version is kept. When it is dark or li
 
 ### Group colours
 
-`src/group-style.js` `GROUP_PALETTE`. Eleven families, each soft / base / deep. Only these are offered so every group stays in Booki's look:
+Eleven families, each soft / base / deep. Only these are offered so every group stays in Booki's look:
 
 | Family | Soft | Base | Deep |
 |---|---|---|---|
@@ -93,7 +99,7 @@ A group's glyph sits on its colour with `contrastOn()` ink. Without colour or gl
 
 ### Neutrals
 
-Dock, notch and menus (`src/styles/tokens.css`), Fluent-based:
+Dock, notch and menus (`skin.rs`), Fluent-based:
 
 | Token | Light | Dark |
 |---|---|---|
@@ -105,7 +111,7 @@ Dock, notch and menus (`src/styles/tokens.css`), Fluent-based:
 | `--stroke` | `rgba(0,0,0,.0578)` | `rgba(255,255,255,.0698)` |
 | `--hover` | `rgba(0,0,0,.0373)` | `rgba(255,255,255,.0605)` |
 
-Settings uses its own warm neutrals (`src/styles/settings.css`), tinted toward brown (`rgba(40, 28, 16, …)` strokes):
+Settings uses its own warm neutrals (`app/src/bar/prefs/`), tinted toward brown (`rgba(40, 28, 16, …)` strokes):
 
 | Token | Light | Dark |
 |---|---|---|
@@ -132,7 +138,7 @@ Settings offers **System**, **Light**, **Dark** and **Auto** (`config.theme`, de
 - `auto`: light from 07:00 to 19:00, dark otherwise, re-checked every five minutes.
 - With `colorSource: "windows"` and theme `system`, the dock and notch follow the **Windows mode** (taskbar, Start) rather than the app mode, because they sit where the taskbar does.
 - Settings is an app window: its `system` theme follows the Windows **app** mode.
-- A fill that forces its own ink (`surfaceForeground()`, for example a black fill or the taskbar colour) sets the dock and notch windows to the matching theme (`src/theme.js`), so the bar, menus, flyouts and widget plates all agree with the fill.
+- A fill that forces its own ink (`surfaceForeground()`, for example a black fill or the taskbar colour) sets the dock and notch windows to the matching theme, so the bar, menus, flyouts and widget plates all agree with the fill.
 - An explicit Light theme always paints a light dock. With `colorSource: "windows"`, the accent-taskbar fill applies only when the theme resolves dark.
 
 Every surface (dock, notch, menus, widgets, Settings) must follow the same resolved theme. Mixed light and dark pieces on one screen are a bug, not a style. Marketing uses the light theme; the product keeps both.
@@ -170,7 +176,7 @@ Nested shapes are concentric: a flyout or menu that sits on the bar uses a radiu
 
 ## 7. Materials (styles)
 
-One style for the dock, the notch and their flyouts (`config.surfaceStyle`, `src/surface.js`, `src/material.js`). Each must look different at a glance; the fill opacity over the blur is the main difference:
+One style for the dock, the notch and their flyouts (`config.surfaceStyle`, `skin.rs`, `app/src/win/material.rs`). Each must look different at a glance; the fill opacity over the blur is the main difference:
 
 | Style | What it is | Fill opacity |
 |---|---|---|
@@ -188,7 +194,7 @@ Older names (`acrylic`, `tinted`, `liquid`, `island`, `windows`, `mica`) are rea
 
 ## 8. Motion
 
-Tokens in `tokens.css`:
+The same everywhere:
 
 | Token | Value | Use |
 |---|---|---|
@@ -214,7 +220,7 @@ A single bar on any screen edge (`bottom` default), 8px × 10px padding, items w
 
 ### Notch
 
-The small window that stands for the dock while it is tucked away. Click to bring the dock back; drag it to another edge to move both. Three shapes (`notchMode`, `src/notch-mode.js`):
+The small window that stands for the dock while it is tucked away. Click to bring the dock back; drag it to another edge to move both. Three shapes (`notchMode`, `app/src/bar/pill.rs`):
 
 | Shape | At rest | Live activity | Card (hover) |
 |---|---|---|---|
@@ -236,7 +242,7 @@ The fill and blur of what floats on top (`--over-fill`, `--over-filter`), 12px r
 
 ### Notices
 
-One line beside the bar for everything (`src/dock/notice-bar.js`): an icon, what happened, a quieter detail and its buttons. What can be undone is done at once and offered back, never asked first; only what nothing brings back is a question. With a group open the notice goes beside it.
+One line beside the bar for everything (`app/src/bar/notes.rs`): an icon, what happened, a quieter detail and its buttons. What can be undone is done at once and offered back, never asked first; only what nothing brings back is a question. With a group open the notice goes beside it.
 
 ### Settings
 
@@ -251,7 +257,7 @@ Interaction preferences that are part of the identity:
 ## 10. Voice and copy
 
 - Short, plain sentences. Say what happens, not how clever it is.
-- Product and repository communication in English; interface strings in five languages: English, Spanish, Portuguese, French and German (`src/locales`, one file each). Every user-facing string goes through `t()` and `npm run check:i18n`.
+- Product and repository communication in English; interface strings in five languages: English, Spanish, Portuguese, French and German (`data/locales`, one file each). Every user-facing string comes from there and `npm run check:i18n`.
 - No invented claims, metrics or testimonials. Screenshots say when they show sample data or an unreleased build.
 - The tagline: **"Your desktop, calmer."**
 

@@ -1,5 +1,5 @@
-//! What the bar is painted with: the same rules as the pages (look-model.js,
-//! surface.js and util-color.js), so both look alike while they live together.
+//! What everything is painted with: colours, inks and lines, from what was
+//! chosen and from what Windows says.
 use crate::colour::{contrast, luminance, mix, parse, seen, shown, Lch, Rgb};
 use crate::config::Config;
 use serde::Deserialize;
