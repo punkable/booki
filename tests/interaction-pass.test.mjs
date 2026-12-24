@@ -38,12 +38,23 @@ test("releasing away from both dock and unpin zone retains the pin", async () =>
 });
 
 test("Home tips can be turned off and the glass changes as its slider moves", async () => {
-  const { page, errors } = await openPage(browser, port, "settings.html", { viewport, cfg: makeConfig({ surfaceStyle: "glass", materialStrength: 60 }) });
+  const { page, errors } = await openPage(browser, port, "settings.html", { viewport, cfg: makeConfig({ surfaceStyle: "glass", materialStrength: 60, pinned: [1, 2, 3].map((n) => ({ ...app, id: `a${n}`, path: `C:/${n}.exe` })) }) });
   await page.getByRole("button", { name: "Turn off tips" }).click({ timeout: 5000 });
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).homeTips === false, undefined, { timeout: 4000 });
   await page.getByRole("navigation").getByRole("button", { name: "Appearance", exact: true }).click();
   await page.getByRole("slider", { name: "Glass opacity" }).press("ArrowRight");
   await page.waitForFunction(async () => (await window.__TAURI__.core.invoke("get_config")).materialStrength === 61, undefined, { timeout: 4000 });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("a new dock starts by filling it, before its settings and without tips", async () => {
+  const { page, errors } = await openPage(browser, port, "settings.html", { viewport, cfg: makeConfig({ pinned: [] }) });
+  await page.locator(".setup-card").waitFor();
+  const order = await page.evaluate(() => { const top = (sel) => document.querySelector(sel).getBoundingClientRect().top; return top(".setup-card") < top(".quick-grid"); });
+  assert.ok(order);
+  assert.equal(await page.getByRole("button", { name: "Turn off tips" }).count(), 0);
+  assert.equal(await page.locator(".home-stats").count(), 0, "three zeros say nothing");
   assert.deepEqual(errors, []);
   await page.close();
 });
