@@ -109,6 +109,8 @@ if ($Only -eq 'panels') {
   Set-Content (Join-Path $photos 'Notes of the trip.txt') 'x'
   $more = $pins + @{ id = 'photos'; kind = 'folder'; name = 'Photos'; path = $photos }
   ($more | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
+  # What the server of the weather says to this PC: a shared one may be told to wait.
+  foreach ($n in 1..2) { Say "the weather, asked by Windows: $(curl.exe -s -o NUL -m 12 -w '%{http_code} in %{time_total} s' 'https://api.open-meteo.com/v1/forecast?latitude=40.4165&longitude=-3.70256&hourly=temperature_2m&forecast_hours=8')" }
   # The first start of all is slow on a new PC, and is not what is looked at.
   Use-Booki 'warms' @{} { Start-Sleep -Seconds 10 }
   # What a screen reader hears of the bar and of what opens beside it.

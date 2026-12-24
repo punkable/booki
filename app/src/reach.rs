@@ -4,6 +4,7 @@
 //! answers is the one that is used (RFC 8305, "Happy Eyeballs").
 use std::net::{SocketAddr, TcpStream};
 use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use ureq::config::Config;
 use ureq::http::Uri;
@@ -35,17 +36,38 @@ impl Resolver for Nearest {
         if known.len() < 2 {
             return Ok(all);
         }
+        // The one that answered lately goes first, and nobody else is bothered.
+        let host = uri.host().unwrap_or_default().to_string();
+        if let Some(first) = lately(&host).filter(|at| known.contains(at)) {
+            return Ok(self.sorted(first, known));
+        }
         let connect = move |at: SocketAddr| TcpStream::connect_timeout(&at, most).is_ok();
         let Some(first) = race(&known, most, connect) else {
             return Ok(all);
         };
+        let mut all = LATELY.lock().unwrap_or_else(|e| e.into_inner());
+        all.retain(|(name, ..)| *name != host);
+        all.push((host, first, Instant::now()));
+        Ok(self.sorted(first, known))
+    }
+}
+impl Nearest {
+    fn sorted(&self, first: SocketAddr, known: Vec<SocketAddr>) -> ResolvedSocketAddrs {
         let mut sorted = self.empty();
         sorted.push(first);
         for at in known.into_iter().filter(|at| *at != first) {
             sorted.push(at);
         }
-        Ok(sorted)
+        sorted
     }
+}
+
+/// Who answered for each server, and when.
+static LATELY: Mutex<Vec<(String, SocketAddr, Instant)>> = Mutex::new(Vec::new());
+fn lately(host: &str) -> Option<SocketAddr> {
+    let all = LATELY.lock().unwrap_or_else(|e| e.into_inner());
+    let one = all.iter().find(|(name, ..)| name == host)?;
+    (one.2.elapsed() < Duration::from_secs(300)).then_some(one.1)
 }
 
 /// One of each family in turn, as they were told.

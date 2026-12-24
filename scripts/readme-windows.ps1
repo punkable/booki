@@ -32,6 +32,9 @@ $mode = [Booki.Desk+Mode]::new(); $mode.Size = [System.Runtime.InteropServices.M
 while ([Booki.Desk]::EnumDisplaySettingsW([NullString]::Value, $nth++, [ref]$mode)) { if ($mode.Width -le 1920 -and $mode.Height -le 1080 -and (-not $best -or $mode.Width * $mode.Height -gt $best.Width * $best.Height)) { $best = $mode } }
 if ($best) { Say "screen $($best.Width)x$($best.Height): $([Booki.Desk]::ChangeDisplaySettingsW([ref]$best, 0))"; Start-Sleep -Seconds 2 }
 $wide = [Booki.Desk]::GetSystemMetrics(0); $tall = [Booki.Desk]::GetSystemMetrics(1); Say "it is ${wide}x$tall"
+# A notice of the machine itself is not part of this, and it can come late.
+function Close-Notices { Get-Process | Where-Object { $_.MainWindowTitle -in 'System Properties', 'Performance Options' } | Stop-Process -Force -ErrorAction SilentlyContinue }
+Close-Notices
 # A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
 $wall = Get-ChildItem 'C:/Windows/Web' -Recurse -Filter *.jpg | Sort-Object Length -Descending; Say "wallpapers: $(($wall | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring(15) }) -join ', ')"
 function Set-Ground([string]$File) { $null = [Booki.Desk]::SystemParametersInfoW(20, 0, $File, 3); Start-Sleep -Seconds 1 }
@@ -112,7 +115,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = if ($Page) { $Page } else { $null }; $null = [Booki.Desk]::SetCursorPos(4, 4)
   $running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log"); Start-Sleep -Seconds 12
-  Save-Picture $Label; if ($Then) { try { & $Then } catch { Say "$Label`: $_" } }
+  Close-Notices; Save-Picture $Label; if ($Then) { try { & $Then } catch { Say "$Label`: $_" } }
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1
 }
 $dark = ($wall | Where-Object { $_.FullName -match 'img19|img20|dark' } | Select-Object -First 1).FullName; $light = ($wall | Where-Object { $_.FullName -match 'img0' } | Select-Object -First 1).FullName
@@ -127,7 +130,7 @@ foreach ($look in @(@{ name = 'light'; ground = $light }, @{ name = 'dark'; grou
   Use-Booki "home-$tone" @{ theme = $tone } 'home' { $null = Save-Place "home-$tone" }
   Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' {
     $box = Save-Place "appearance-$tone"; $null = [Booki.Desk]::SetCursorPos([int](($box.Left + $box.Right) / 2 + 60), $box.Bottom - 120); Start-Sleep -Milliseconds 200
-    foreach ($n in 1..12) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 40 }
+    foreach ($n in 1..5) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 40 }
     $null = [Booki.Desk]::SetCursorPos(4, 4); Start-Sleep -Milliseconds 900; Save-Picture "styles-$tone"; $null = Save-Place "styles-$tone"
   }
 }

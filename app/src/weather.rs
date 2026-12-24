@@ -1,7 +1,7 @@
 //! Opt-in city weather. Only fixed Open-Meteo endpoints are contacted.
 use serde_json::Value;
 use std::io::Read;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 fn request(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
     let began = Instant::now();
@@ -16,13 +16,26 @@ fn request(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
     let bytes = answer.map_err(|_| "weather request failed")?;
     serde_json::from_slice(&bytes).map_err(|_| "invalid weather response".to_string())
 }
+/// One for all: what is asked after the card's own weather goes by the way
+/// that is already open.
+fn agent() -> ureq::Agent {
+    static ONE: OnceLock<ureq::Agent> = OnceLock::new();
+    let make = || {
+        let how = ureq::Agent::config_builder();
+        let how = how.timeout_global(Some(Duration::from_secs(6)));
+        crate::reach::agent(how.max_idle_age(Duration::from_secs(20)).build())
+    };
+    ONE.get_or_init(make).clone()
+}
 fn ask(url: &str, query: &[(&str, String)]) -> Result<Vec<u8>, ureq::Error> {
-    let agent = crate::reach::agent(
-        ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(10)))
-            .build(),
-    );
-    let mut req = agent.get(url);
+    match ask_once(url, query) {
+        // It answers at once or it was lost on the way: asked again.
+        Err(ureq::Error::Timeout(_)) => ask_once(url, query),
+        answer => answer,
+    }
+}
+fn ask_once(url: &str, query: &[(&str, String)]) -> Result<Vec<u8>, ureq::Error> {
+    let mut req = agent().get(url);
     for (key, value) in query {
         req = req.query(key, value);
     }
