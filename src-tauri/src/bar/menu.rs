@@ -3,6 +3,7 @@
 use super::cards::Style;
 use super::clips::Clip;
 use super::pins::{find, group_of};
+use super::prefs::Pref;
 use super::sheet::{Act, Cell, Kind, Look, Menu, Sheet};
 use super::skin::{skin, World, STYLES};
 use super::tiles::{app_card, name_of, Open, Window};
@@ -345,6 +346,13 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                     let show = Act::Style(id.clone(), "hideWhenUnavailable", json!(false));
                     all.push(row("eye", name_of(pin, words), show));
                 }
+            }
+        }
+        Menu::Choices(choice) => {
+            for (value, says) in &choice.all {
+                let glyph = if *value == choice.now { "check" } else { "" };
+                let act = Act::Pref(Pref::Set(choice.path, value.clone()));
+                all.push(row(glyph, says, act));
             }
         }
         Menu::DockStyle => {

@@ -74,6 +74,8 @@ pub(crate) enum Known {
     /// What the launcher looks through, and the files of a query.
     /// What the panel of a widget asked for.
     Heard(super::gauges::Heard),
+    /// What Settings asked for.
+    Fact(super::prefs_stage::Fact),
     /// What makes a sound now.
     Sounds(Vec<Sound>),
     /// What was copied.
@@ -105,6 +107,8 @@ pub(super) struct Desk {
     pub gauge_panel: Option<Panel>,
     pub gauge_anchor: Anchor,
     pub gauge_shown: Instant,
+    /// Settings, while its window is there.
+    pub prefs: Option<Box<super::prefs_stage::Open>>,
     pub listened: Option<Instant>,
     /// The name of what is under the hand in a panel, and when it is told.
     pub named: Option<(String, [f32; 2])>,
@@ -146,6 +150,7 @@ impl Default for Desk {
             gauge_panel: None,
             gauge_anchor: Anchor::Bar(0.0),
             gauge_shown: Instant::now(),
+            prefs: None,
             listened: None,
             named: None,
             name_at: None,
@@ -196,7 +201,8 @@ impl Desk {
     /// Something that is being used, and keeps the bar out.
     pub(super) fn open(&self) -> bool {
         let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
-        open(&self.menu)
+        let of_prefs = matches!(self.which, Some(Menu::Choices(_)));
+        (open(&self.menu) && !of_prefs)
             || open(&self.ask)
             || open(&self.fly)
             || open(&self.hunt_panel)
@@ -228,6 +234,7 @@ impl Desk {
             .chain(caret)
             .chain(copied)
             .chain(self.name_at)
+            .chain(self.prefs.as_ref().and_then(|prefs| prefs.next()))
             .min()
     }
 }
@@ -481,6 +488,7 @@ impl Stage {
     }
 
     pub(super) fn close_menu(&mut self) {
+        let by_prefs = matches!(self.desk.which, Some(Menu::Choices(_)));
         self.desk.which = None;
         self.desk.recents = None;
         self.desk.profiles = None;
@@ -491,6 +499,10 @@ impl Stage {
                 fly.take_keyboard();
             } else if let Some(panel) = self.desk.gauge_panel.as_ref().filter(|one| one.shown) {
                 panel.take_keyboard();
+            } else if let Some(prefs) = &self.desk.prefs {
+                if by_prefs {
+                    prefs.panel.take_keyboard();
+                }
             }
         }
         self.see_guest();
@@ -557,6 +569,7 @@ impl Stage {
             Known::Sounds(sounds) => self.heard_sounds(sounds),
             Known::Clips(clips) => self.known_clips(clips),
             Known::Heard(what) => self.heard(what),
+            Known::Fact(fact) => self.fact(fact),
             Known::Found(query, files) => self.found_files(query, files),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
             Known::Files(asked, from, found) => {
@@ -789,7 +802,8 @@ impl Stage {
 
     /// The hand is over another thing without a name of its own, or over none.
     fn over_named(&mut self) {
-        let named = self.desk.all().find_map(Panel::nameless);
+        let prefs = self.desk.prefs.iter().map(|prefs| &prefs.panel);
+        let named = self.desk.all().chain(prefs).find_map(Panel::nameless);
         if named == self.desk.named {
             return;
         }
@@ -894,7 +908,10 @@ impl Stage {
         self.gauge_hands();
         self.over_named();
         self.read_on();
-        if self.desk.all().any(Panel::waits_to_be_painted) {
+        let prefs = self.desk.prefs.as_ref();
+        if self.desk.all().any(Panel::waits_to_be_painted)
+            || prefs.is_some_and(|prefs| prefs.panel.waits_to_be_painted())
+        {
             self.wake();
         }
     }
@@ -911,8 +928,10 @@ impl Stage {
         else {
             return true;
         };
+        let prefs = desk.prefs.iter().map(|prefs| &prefs.panel);
         for picture in desk
             .all()
+            .chain(prefs)
             .filter(|panel| panel.shown)
             .flat_map(Panel::pictures)
         {
@@ -923,12 +942,16 @@ impl Stage {
         for panel in desk.all_mut() {
             rests &= panel.step(paint, skin, &find, dt);
         }
+        if let Some(prefs) = &mut desk.prefs {
+            rests &= prefs.panel.step(paint, &prefs.skin, &find, dt);
+        }
         rests
     }
 
     /// The pictures they show now.
     pub(super) fn desk_pictures(&self, used: &mut HashSet<Picture>) {
-        for panel in self.desk.all() {
+        let prefs = self.desk.prefs.iter().map(|prefs| &prefs.panel);
+        for panel in self.desk.all().chain(prefs) {
             used.extend(panel.pictures());
         }
     }
@@ -1011,6 +1034,7 @@ impl Stage {
                 });
             }
             Act::Dictate => self.dictate(),
+            Act::Pref(pref) => self.use_pref(pref, None),
             Act::Settings(None) => {
                 spawn(crate::settings_window::open_settings(app));
             }

@@ -1,0 +1,498 @@
+//! Settings, drawn by Rust: which page is open, what is looked for and the
+//! frame around the pages. What each page has is in `pages.rs`; the window
+//! and what its controls do, in `prefs_stage.rs`.
+pub(crate) mod build;
+mod keys;
+mod pages;
+
+use super::field::Field;
+use super::sheet::{Act, Cell, Kind, Look, Sheet};
+use super::words::Words;
+use crate::colour::{parse, Rgb};
+use build::{words as text, Build, Measure};
+#[cfg_attr(not(windows), allow(unused_imports))]
+pub(crate) use keys::accelerator;
+use keys::spoken;
+#[cfg_attr(not(windows), allow(unused_imports))]
+pub(crate) use pages::coin;
+use serde_json::Value;
+use std::collections::HashSet;
+use std::sync::OnceLock;
+
+/// What a control of Settings does.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Pref {
+    Go(&'static str),
+    /// Keep this value, at its place inside the settings.
+    Set(&'static str, Value),
+    /// Dragged along: from, to and by how much.
+    Slide(&'static str, [f32; 3]),
+    /// Fold a part away, or open it.
+    Fold(&'static str),
+    /// Write in this field.
+    Write(&'static str),
+    /// Listen for a shortcut, or keep none.
+    Keys(&'static str),
+    NoKeys(&'static str),
+    /// Something else, by its name, and about what.
+    Do(&'static str, String),
+    /// A setting that was looked for.
+    Found(String, &'static str),
+}
+
+/// A screen of this PC.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Screen {
+    pub index: i32,
+    pub name: String,
+    pub size: [u32; 2],
+    pub primary: bool,
+}
+/// A program that has a window, for the lists of apps.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Program {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+}
+
+/// What Windows says, once it does.
+#[derive(Default)]
+pub(crate) struct Facts {
+    pub autostart: Option<bool>,
+    pub screens: Vec<Screen>,
+    pub programs: Vec<Program>,
+    /// Shortcuts another program has.
+    pub taken: Vec<String>,
+    pub version: String,
+    pub update: Update,
+}
+
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) enum Update {
+    #[default]
+    Unknown,
+    /// This copy is not updated by itself.
+    Dev,
+    Looking,
+    None,
+    Failed,
+    /// Its version; whether Booki can put it by itself.
+    There(String, bool),
+    Coming(Option<f32>),
+    Ready(String),
+}
+
+pub(crate) struct Prefs {
+    pub page: &'static str,
+    /// The parts that are not folded away.
+    pub open: HashSet<&'static str>,
+    /// The field that is written in: "search", or one of the page.
+    pub writing: &'static str,
+    pub written: String,
+    /// The shortcut that is being listened for.
+    pub listens: Option<&'static str>,
+    /// What was pressed once and has to be pressed again.
+    pub armed: Option<&'static str>,
+    pub facts: Facts,
+    /// What was just done, or did not go well.
+    pub told: Option<(u8, String)>,
+    /// The setting that was looked for, until it was brought into sight.
+    pub sought: Option<String>,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            page: "home",
+            open: HashSet::new(),
+            writing: "search",
+            written: String::new(),
+            listens: None,
+            armed: None,
+            facts: Facts::default(),
+            told: None,
+            sought: None,
+        }
+    }
+}
+
+/// A page: what it is called by, its name, its glyph and its colour.
+pub(crate) type Page = (&'static str, &'static str, &'static str, &'static str);
+const GROUPS: [(&str, &[Page]); 4] = [
+    ("", &[("home", "overhaul.home", "home", "#c8763a")]),
+    (
+        "nav.yours",
+        &[
+            ("apps", "overhaul.appsFolders", "folder", "#2f74d0"),
+            ("widgets", "tab.widgets", "widgets", "#7b5cc9"),
+            ("dock", "tab.dock", "dock", "#0c8387"),
+            ("notch", "notch.section", "notch", "#5b61c4"),
+            ("appearance", "tab.appearance", "palette", "#c2487f"),
+            ("profiles", "tab.profiles", "copy", "#2c7a9c"),
+        ],
+    ),
+    (
+        "nav.helps",
+        &[
+            ("assistant", "assist.title", "sparkles", "#8a55c8"),
+            ("notices", "notices.title", "bell", "#cf6a1c"),
+            ("learning", "learn.title", "lightbulb", "#a97a08"),
+            ("plugins", "plugins.title", "plugins", "#3a8a4d"),
+        ],
+    ),
+    (
+        "nav.booki",
+        &[
+            ("system", "overhaul.system", "settings", "#66707d"),
+            ("about", "ab.title", "info", "#a8683a"),
+        ],
+    ),
+];
+
+fn all_pages() -> impl Iterator<Item = &'static Page> {
+    GROUPS.iter().flat_map(|(_, pages)| pages.iter())
+}
+/// The page a name stands for now; older builds had others.
+pub(crate) fn page_of(name: &str) -> Option<&'static str> {
+    let name = match name {
+        "autohide" => "dock",
+        "general" | "shortcuts" => "system",
+        "faq" => "about",
+        "clipboard" => "widgets",
+        name if name.starts_with("widget:") || name == "widgets:add" => "widgets",
+        name => name,
+    };
+    all_pages().find(|(id, ..)| *id == name).map(|(id, ..)| *id)
+}
+pub(crate) fn hue(page: &str) -> Rgb {
+    let found = all_pages().find(|(id, ..)| *id == page);
+    found
+        .and_then(|(.., hue)| parse(hue))
+        .unwrap_or([102, 112, 125])
+}
+
+/// What can be looked for: its text, its page and more words for it.
+#[derive(serde::Deserialize)]
+struct Sought {
+    index: Vec<(String, String, String)>,
+    parents: std::collections::HashMap<String, String>,
+}
+fn sought() -> &'static Sought {
+    static ALL: OnceLock<Sought> = OnceLock::new();
+    ALL.get_or_init(|| {
+        serde_json::from_str(include_str!("../search.json")).expect("the search is well written")
+    })
+}
+
+/// Letters without their accents, all small.
+fn plain(text: &str) -> String {
+    let bare = |c: char| match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ñ' => 'n',
+        'ç' => 'c',
+        c => c,
+    };
+    text.trim()
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(bare)
+        .collect()
+}
+
+/// How well the letters of a word are in a text, in their order.
+fn loosely(text: &str, term: &str) -> i32 {
+    let mut rest = text.char_indices();
+    let mut gaps = 0;
+    for letter in term.chars() {
+        let mut gone = 0;
+        loop {
+            match rest.next() {
+                Some((_, c)) if c == letter => break,
+                Some(_) => gone += 1,
+                None => return 0,
+            }
+        }
+        gaps += gone;
+    }
+    (22 - gaps).max(1)
+}
+
+/// The settings a query is about, the likeliest first: name and page.
+pub(crate) fn find(query: &str, words: &Words) -> Vec<(String, &'static str)> {
+    let query = plain(query);
+    let terms: Vec<&str> = query.split_whitespace().collect();
+    if terms.is_empty() {
+        return Vec::new();
+    }
+    let mut found: Vec<(i32, &str, &'static str)> = Vec::new();
+    for (key, page, more) in &sought().index {
+        let Some((id, title, ..)) = all_pages().find(|(id, ..)| id == page) else {
+            continue;
+        };
+        let label = words.get(key);
+        let bare = plain(label);
+        let whole = format!("{bare} {} {}", plain(words.get(title)), plain(more));
+        let mut score = match () {
+            () if bare == query => 200,
+            () if bare.starts_with(&query) => 140,
+            () => 0,
+        };
+        let every = terms.iter().all(|term| {
+            let one = match whole.find(term) {
+                Some(at) => 70 - (at as i32).min(45),
+                // A slip is forgiven in the name only.
+                None if term.len() > 2 => loosely(&bare, term),
+                None => 0,
+            };
+            score += one;
+            one > 0
+        });
+        if every {
+            found.push((score, label, id));
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+    found.truncate(8);
+    let found = found.into_iter();
+    found
+        .map(|(_, label, page)| (label.to_string(), page))
+        .collect()
+}
+
+/// Settings that only show under another one: where to go instead.
+fn parent(label: &str, words: &Words) -> Option<String> {
+    let found = sought().parents.iter();
+    let mut found = found.filter(|(key, _)| words.get(key) == label);
+    found
+        .next()
+        .map(|(_, parent)| words.get(parent).to_string())
+}
+
+pub(crate) const SIDE: f32 = 236.0;
+/// The least it can be, in units.
+pub(crate) const LEAST: [f32; 2] = [720.0, 560.0];
+
+impl Prefs {
+    /// All of it, in a window of this size, and how far down what was looked
+    /// for is.
+    pub(crate) fn sheet(
+        &self,
+        size: [f32; 2],
+        (now, words): (&Value, &Words),
+        measure: Measure,
+    ) -> (Sheet, Option<f32>) {
+        let [w, h] = size;
+        let room = w - SIDE;
+        let wide = (room - 56.0).min(760.0);
+        let x = SIDE + ((room - wide) / 2.0).clamp(20.0, 60.0);
+        let mut page = Build::new([x, 26.0, wide], (words, now, self), measure);
+        if let Some((tone, says)) = &self.told {
+            let says = says.clone();
+            page.notice(*tone, &says, None);
+        }
+        pages::page(&mut page);
+        page.end("");
+        let long = page.y + 20.0;
+        let place = |label: &str| {
+            let found = page.places.iter().find(|(name, _)| name == label);
+            found.map(|(_, y)| *y)
+        };
+        let mut wanted = self.sought.clone();
+        let mut there = None;
+        for _ in 0..3 {
+            let Some(label) = &wanted else { break };
+            there = place(label);
+            if there.is_some() {
+                break;
+            }
+            wanted = parent(label, words);
+        }
+        let mut cells = page.cells;
+        self.side(&mut cells, h, words);
+        let sheet = Sheet {
+            title: words.get("m.settings").into(),
+            size,
+            cells,
+            view: [0.0, h],
+            long,
+            field: Some(Field::new(&self.written, 200)),
+            hint: match self.writing {
+                "search" => words.get("search.placeholder").into(),
+                _ => String::new(),
+            },
+            tint: None,
+        };
+        (sheet, there)
+    }
+
+    /// The pages, and the place to look for a setting.
+    fn side(&self, cells: &mut Vec<Cell>, h: f32, words: &Words) {
+        let x = 14.0;
+        let wide = SIDE - 24.0;
+        let mut all = Vec::new();
+        all.push(Cell::new([x + 4.0, 16.0, 26.0, 26.0], Look::Logo, "Booki"));
+        let name = [x + 38.0, 14.0, 90.0, 30.0];
+        all.push(Cell::new(name, text(17.0, true, false), "Booki"));
+        let version = [x + 90.0, 15.0, wide - 90.0, 30.0];
+        let says = format!("v{}", self.facts.version);
+        all.push(Cell::new(version, text(11.5, false, true), says));
+        let field = [x, 54.0, wide, 34.0];
+        let hint = words.get("search.placeholder");
+        all.push(if self.writing == "search" {
+            Cell::new(field, Look::Field, hint)
+        } else {
+            let act = Act::Pref(Pref::Write("search"));
+            Cell::new(field, Look::Shut(String::new()), hint).does(act)
+        });
+        let mut y = 98.0;
+        let query = if self.writing == "search" {
+            self.written.as_str()
+        } else {
+            ""
+        };
+        if query.trim().is_empty() {
+            // On a low window they are closer to each other.
+            let low = h < 690.0;
+            let (tall, step, head) = if low {
+                (30.0, 31.0, 0.0)
+            } else {
+                (34.0, 36.0, 24.0)
+            };
+            for (group, pages) in GROUPS {
+                if !group.is_empty() {
+                    if head > 0.0 {
+                        let place = [x + 10.0, y + 4.0, wide, 20.0];
+                        all.push(Cell::new(place, Look::Label, words.get(group)));
+                    }
+                    y += head + 6.0;
+                }
+                for (id, name, glyph, hue) in pages {
+                    let hue = parse(hue).unwrap_or_default();
+                    let look = Look::Nav(glyph, hue);
+                    let cell = Cell::new([x, y, wide, tall], look, words.get(name));
+                    let cell = cell.chosen(*id == self.page);
+                    all.push(cell.does(Act::Pref(Pref::Go(id))));
+                    y += step;
+                }
+            }
+        } else {
+            let found = find(query, words);
+            if found.is_empty() {
+                let place = [x + 8.0, y, wide - 16.0, 40.0];
+                all.push(Cell::new(
+                    place,
+                    text(12.5, false, true),
+                    words.get("search.none"),
+                ));
+            }
+            for (label, page) in found {
+                let page_name = all_pages().find(|(id, ..)| *id == page);
+                let says = page_name.map_or("", |(_, name, ..)| words.get(name));
+                let act = Act::Pref(Pref::Found(label.clone(), page));
+                let cell = Cell::new([x, y, wide, 44.0], Look::Two, label).says(says);
+                all.push(cell.does(act));
+                y += 46.0;
+            }
+        }
+        let quit = Look::Row {
+            glyph: "exit",
+            kind: Kind::Plain,
+            next: false,
+        };
+        let place = [x, h - 44.0, wide, 34.0];
+        let act = Act::Pref(Pref::Do("quit", String::new()));
+        all.push(Cell::new(place, quit, words.get("act.quit")).does(act));
+        cells.extend(all.into_iter().map(Cell::stays));
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::super::words::words;
+    use super::*;
+    use crate::config::Config;
+
+    pub(crate) fn drawn(prefs: &Prefs, now: &Value, width: f32, lang: &str) -> Sheet {
+        let measure = |text: &str, size: f32, _| text.chars().count() as f32 * size * 0.52;
+        prefs.sheet([width, 760.0], (now, words(lang)), &measure).0
+    }
+    fn usual() -> Value {
+        serde_json::to_value(Config::default()).unwrap()
+    }
+
+    #[test]
+    fn nothing_leaves_its_place_on_any_page_in_any_language() {
+        let now = usual();
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            for (page, ..) in all_pages() {
+                for width in [LEAST[0], 960.0, 1600.0] {
+                    let mut prefs = Prefs {
+                        page,
+                        ..Default::default()
+                    };
+                    prefs
+                        .open
+                        .extend(["dock.more", "notch.more", "faq", "donate"]);
+                    let sheet = drawn(&prefs, &now, width, lang);
+                    for cell in &sheet.cells {
+                        let [x, y, w, h] = cell.at;
+                        let name = &cell.name;
+                        let all = format!("{lang} {page} {width} {name} {:?}", cell.at);
+                        assert!(x >= 0.0 && y >= 0.0 && w >= 0.0 && h >= 0.0, "{all}");
+                        assert!(x + w <= width + 0.5, "{all}");
+                        assert!(cell.fixed || x >= SIDE, "{all}");
+                        assert!(cell.fixed || y + h <= sheet.long + 0.5, "{all}");
+                        assert!(cell.act.is_none() || !name.is_empty(), "nameless: {all}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_setting_is_found_by_its_name_its_other_names_and_a_slip() {
+        let en = words("en");
+        let first = |query: &str| find(query, en).first().cloned();
+        assert_eq!(first("language").unwrap().1, "system");
+        assert_eq!(first("fullscreen").unwrap().1, "dock");
+        assert_eq!(first("mica").unwrap().1, "appearance");
+        assert!(first("zzzzzz").is_none());
+        assert!(find("  ", en).is_empty());
+        assert_eq!(plain("  Órbita Ñandú "), "orbita nandu");
+        assert!(loosely("language", "langage") > 0, "a letter was missed");
+    }
+
+    #[test]
+    fn older_names_of_pages_still_lead_somewhere() {
+        assert_eq!(page_of("shortcuts"), Some("system"));
+        assert_eq!(page_of("widget:abc"), Some("widgets"));
+        assert_eq!(page_of("about"), Some("about"));
+        assert_eq!(page_of("nowhere"), None);
+    }
+
+    #[test]
+    fn what_was_looked_for_says_where_it_is_or_where_its_parent_is() {
+        let measure = |text: &str, size: f32, _| text.chars().count() as f32 * size * 0.52;
+        let en = words("en");
+        let place = |now: &Value, sought: &str| {
+            let prefs = Prefs {
+                page: "dock",
+                sought: Some(en.get(sought).into()),
+                ..Default::default()
+            };
+            prefs.sheet([960.0, 760.0], (now, en), &measure).1
+        };
+        let mut now = usual();
+        assert!(place(&now, "be.edgeGap").is_some());
+        now["autoHideMode"] = "off".into();
+        assert!(
+            place(&now, "be.hideDelay").is_some(),
+            "the part it is under"
+        );
+    }
+}

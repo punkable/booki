@@ -71,6 +71,10 @@ mod peek;
 mod pictures;
 mod pill;
 mod pins;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod prefs;
+#[cfg(windows)]
+mod prefs_stage;
 mod reorder;
 #[cfg(windows)]
 mod screen;
@@ -214,6 +218,19 @@ pub(crate) fn follow_settings(app: &AppHandle) -> bool {
 pub(crate) fn forget_picks() {
     #[cfg(windows)]
     finds::forget();
+}
+
+#[cfg(windows)]
+pub(crate) use prefs::Update;
+
+/// Settings, drawn by Rust. False when the bar is not.
+#[cfg(windows)]
+pub(crate) fn open_prefs(page: Option<String>) -> bool {
+    let here = screen::here();
+    if here {
+        screen::tell(screen::Tell::Prefs(page));
+    }
+    here
 }
 
 /// "Add to Booki" of Explorer's menu.

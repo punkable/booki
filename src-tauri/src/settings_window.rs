@@ -105,7 +105,21 @@ pub(crate) fn take_pending_tab() -> Option<String> {
     PENDING_TAB.lock().unwrap().take()
 }
 
+/// Settings drawn by Rust, once it has every page (`BOOKI_PREFS`, in a build
+/// to be tried).
+#[cfg(windows)]
+fn by_rust(page: Option<String>) -> bool {
+    cfg!(debug_assertions) && std::env::var_os("BOOKI_PREFS").is_some() && bar::open_prefs(page)
+}
+#[cfg(not(windows))]
+fn by_rust(_page: Option<String>) -> bool {
+    false
+}
+
 pub(crate) fn open_settings_window(app: &AppHandle) {
+    if by_rust(PENDING_TAB.lock().unwrap_or_else(|e| e.into_inner()).take()) {
+        return;
+    }
     open_settings_url(app, "settings.html");
 }
 

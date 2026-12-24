@@ -1,0 +1,719 @@
+//! The window of Settings, and what its controls do: keep a value, ask
+//! Windows for something, or go to another page.
+use super::desk::{text, Anchor, Known};
+use super::panel::{Panel, Used};
+use super::prefs::{self, build, Pref, Prefs, Program, Screen, Update};
+use super::screen::{tell, Stage, Tell};
+use super::sheet::{Act, Look, Menu};
+use super::skin::{skin, Skin};
+use super::words::words;
+use crate::{native_text, win};
+use serde_json::{json, Map, Value};
+use std::time::{Duration, Instant};
+use tauri::async_runtime::spawn;
+use tauri::Emitter;
+
+/// While something is dragged along it is kept this often.
+const KEEPS: Duration = Duration::from_millis(120);
+/// What was pressed once waits this long for the second time.
+const ARMED: Duration = Duration::from_secs(4);
+const USUAL: [f32; 2] = [980.0, 760.0];
+
+pub(super) struct Open {
+    pub panel: Panel,
+    pub skin: Skin,
+    state: Prefs,
+    /// Windows draws its Mica behind.
+    mica: Option<(bool, bool)>,
+    /// What was changed and is not on the disk yet.
+    waits: Map<String, Value>,
+    keep_at: Option<Instant>,
+    disarm_at: Option<Instant>,
+}
+
+impl Open {
+    pub(super) fn next(&self) -> Option<Instant> {
+        let caret = self.panel.next();
+        let all = [caret, self.keep_at, self.disarm_at];
+        all.into_iter().flatten().min()
+    }
+}
+
+/// What was asked for, once it is known.
+pub(crate) enum Fact {
+    Autostart(bool),
+    Screens(Vec<Screen>),
+    Programs(Vec<Program>),
+    Taken(Vec<String>),
+    Update(Update),
+    /// These were kept, or could not be.
+    Kept(Map<String, Value>, bool),
+    Told(u8, &'static str),
+    Look,
+}
+
+fn know(fact: Fact) {
+    tell(Tell::Known(Known::Fact(fact)));
+}
+
+impl Stage {
+    pub(super) fn open_prefs(&mut self, page: Option<&str>) {
+        let page = page.and_then(prefs::page_of);
+        if let Some(open) = &mut self.desk.prefs {
+            open.panel.bring();
+            if let Some(page) = page {
+                self.go_to(page);
+            }
+            return;
+        }
+        let title = native_text::text(native_text::current()).settings_title;
+        let panel = match Panel::framed(&self.paint, title, USUAL) {
+            Ok(panel) => panel,
+            Err(error) => {
+                log::warn!("Settings could not be drawn: {error}");
+                return;
+            }
+        };
+        win::set_capture_visible(panel.window().0 as isize, self.cfg.capture_visible);
+        let mut state = Prefs {
+            page: page.unwrap_or("home"),
+            ..Default::default()
+        };
+        state.facts.version = env!("CARGO_PKG_VERSION").into();
+        state.facts.taken = crate::hotkeys::hotkeys_refused();
+        self.desk.prefs = Some(Box::new(Open {
+            panel,
+            skin: self.prefs_skin(),
+            state,
+            mica: None,
+            waits: Map::new(),
+            keep_at: None,
+            disarm_at: None,
+        }));
+        self.show_prefs(None);
+        self.ask_facts();
+        if let Some(open) = &self.desk.prefs {
+            open.panel.bring();
+        }
+    }
+
+    pub(super) fn shut_prefs(&mut self) {
+        self.keep_prefs();
+        if let Some(mut open) = self.desk.prefs.take() {
+            open.panel.listen(false);
+            open.panel.hide();
+            open.panel.destroy();
+        }
+        self.close_menu();
+    }
+
+    /// It is read more than looked at: plain, in the theme that was chosen.
+    fn prefs_skin(&self) -> Skin {
+        let mut cfg = self.cfg.clone();
+        cfg.surface_style = "solid".into();
+        cfg.surface_color = "auto".into();
+        cfg.material_strength = 100;
+        let mut plain = skin(&cfg, &self.world, self.said_at.hour.into());
+        if !plain.strong() {
+            plain.fill.0 = if plain.dark { [32; 3] } else { [243; 3] };
+        }
+        plain.fill.1 = 1.0;
+        plain
+    }
+
+    fn prefs_now(&self) -> Value {
+        let mut now = serde_json::to_value(&self.cfg).unwrap_or_default();
+        if let (Some(open), Some(all)) = (&self.desk.prefs, now.as_object_mut()) {
+            for (key, value) in &open.waits {
+                all.insert(key.clone(), value.clone());
+            }
+        }
+        now
+    }
+
+    /// Draw it as it is now; `reveal` brings what was looked for into sight.
+    pub(super) fn show_prefs(&mut self, reveal: Option<bool>) {
+        let now = self.prefs_now();
+        let look = self.prefs_skin();
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let Some(size) = open.panel.inside() else {
+            return;
+        };
+        open.skin = look;
+        let wanted = (true, open.skin.dark);
+        if open.mica.map(|(_, dark)| dark) != Some(wanted.1) {
+            let window = open.panel.window().0 as isize;
+            let glass = !open.skin.strong();
+            let there = win::platform::settings_backdrop(window, glass, open.skin.dark);
+            open.mica = Some((there, open.skin.dark));
+        }
+        if open.mica.is_some_and(|(there, _)| there) {
+            open.skin.fill.1 = 0.0;
+        }
+        let paint = &self.paint;
+        let measure = |text: &str, size: f32, weight: i32| {
+            paint.wide(text, super::paint::Type::new(size, weight))
+        };
+        let words = words(native_text::current());
+        let (sheet, place) = open.state.sheet(size, (&now, words), &measure);
+        open.panel.calm = !self.world.animations;
+        if let Err(error) = open
+            .panel
+            .show(paint, &open.skin, sheet, [0.0; 2], 1.0, false)
+        {
+            log::warn!("Settings could not be shown: {error}");
+        }
+        if let Some(y) = place.filter(|_| reveal == Some(true)) {
+            open.panel.scroll_to(y - 60.0);
+            open.state.sought = None;
+        }
+        self.wake();
+    }
+
+    /// Something it shows may be different.
+    pub(super) fn renew_prefs(&mut self) {
+        let shown = self.desk.prefs.as_ref();
+        if shown.is_some_and(|open| !open.panel.pressed()) {
+            self.show_prefs(None);
+        }
+    }
+
+    fn go_to(&mut self, page: &'static str) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if open.state.page != page {
+            open.state.told = None;
+        }
+        open.state.page = page;
+        open.state.writing = "search";
+        open.state.written.clear();
+        open.state.listens = None;
+        open.panel.listen(false);
+        open.panel.scroll_to(0.0);
+        open.panel.scroll = 0.0;
+        self.show_prefs(Some(true));
+        self.ask_facts();
+    }
+
+    /// What the page that is open needs to know.
+    fn ask_facts(&mut self) {
+        let Some(open) = &self.desk.prefs else { return };
+        match open.state.page {
+            "system" => {
+                std::thread::spawn(|| {
+                    know(Fact::Autostart(crate::settings_file::get_autostart()));
+                });
+                if open.state.facts.update == Update::Unknown {
+                    self.look_for_update();
+                }
+            }
+            "dock" => {
+                let app = self.app.clone();
+                std::thread::spawn(move || {
+                    know(Fact::Screens(screens(&app)));
+                    know(Fact::Programs(programs()));
+                });
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn fact(&mut self, fact: Fact) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let facts = &mut open.state.facts;
+        match fact {
+            Fact::Autostart(on) => facts.autostart = Some(on),
+            Fact::Screens(all) => facts.screens = all,
+            Fact::Programs(all) => facts.programs = all,
+            Fact::Taken(all) => facts.taken = all,
+            Fact::Update(state) => facts.update = state,
+            Fact::Told(tone, key) => open.state.told = Some((tone, text(key).into())),
+            Fact::Kept(kept, well) => {
+                // What was changed again meanwhile still waits.
+                open.waits.retain(|key, value| kept.get(key) != Some(value));
+                if !well {
+                    open.state.told = Some((3, text("status.saveError").into()));
+                }
+                self.refresh();
+            }
+            Fact::Look => {}
+        }
+        self.renew_prefs();
+    }
+
+    pub(super) fn prefs_hands(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let now = Instant::now();
+        if open.disarm_at.is_some_and(|at| at <= now) {
+            open.disarm_at = None;
+            open.state.armed = None;
+            self.show_prefs(None);
+        }
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if open.keep_at.is_some_and(|at| at <= now) {
+            self.keep_prefs();
+        }
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        for used in open.panel.hear(&self.paint) {
+            match used {
+                Used::Act(at, Act::Menu(menu @ Menu::Choices(_)), _) => {
+                    let place = self.desk.prefs.as_ref();
+                    let place = place.and_then(|open| open.panel.place_of(at));
+                    let Some([x, y, w, h]) = place else { continue };
+                    let keys = self
+                        .desk
+                        .prefs
+                        .as_ref()
+                        .is_some_and(|open| open.panel.by_keyboard());
+                    self.open_menu(menu, Anchor::Point([x + w / 2.0, y + h]), keys);
+                }
+                Used::Act(at, Act::Pref(pref), _) => {
+                    let open = self.desk.prefs.as_ref();
+                    let part = open.and_then(|open| open.panel.part(at));
+                    self.use_pref(pref, part);
+                }
+                Used::Act(_, act, held) => self.run(act, held),
+                Used::Nudge(at, Act::Pref(Pref::Slide(path, range)), by) => {
+                    let cell = self.desk.prefs.as_ref();
+                    let cell = cell.and_then(|open| open.panel.sheet.cells.get(at));
+                    if let Some(Look::Slide(part, _)) = cell.map(|cell| &cell.look) {
+                        // One of its own steps each time.
+                        let step = range[2] / (range[1] - range[0]);
+                        let part = part + step.copysign(by);
+                        self.use_pref(Pref::Slide(path, range), Some(part));
+                    }
+                }
+                Used::Wrote(written) => {
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.state.written = written;
+                    }
+                    self.show_prefs(None);
+                }
+                Used::Entered(_) => {
+                    // The first of what is found, as if it was pressed.
+                    let first = self.desk.prefs.as_ref().and_then(|open| {
+                        let cells = open.panel.sheet.cells.iter();
+                        let search = open.state.writing == "search";
+                        let mut found = cells.filter_map(|cell| match &cell.act {
+                            Some(Act::Pref(pref @ Pref::Found(..))) if search => Some(pref),
+                            Some(Act::Pref(pref @ Pref::Do("app-add", _))) if !search => Some(pref),
+                            _ => None,
+                        });
+                        found.next().cloned()
+                    });
+                    if let Some(pref) = first {
+                        self.use_pref(pref, None);
+                    }
+                }
+                Used::Key(key, held) => self.key_in_prefs(key, held),
+                Used::Sized => self.show_prefs(None),
+                Used::Close => {
+                    let Some(open) = &mut self.desk.prefs else {
+                        continue;
+                    };
+                    let busy = !open.state.written.is_empty() || open.state.writing != "search";
+                    let by_keys = win::platform::escape_is_down();
+                    if busy && by_keys {
+                        open.state.written.clear();
+                        open.state.writing = "search";
+                        self.show_prefs(None);
+                    } else {
+                        self.shut_prefs();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn key_in_prefs(&mut self, key: u16, held: super::hands::Held) {
+        const ESCAPE: u16 = 0x1b;
+        const F: u16 = 0x46;
+        const K: u16 = 0x4b;
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let Some(path) = open.state.listens else {
+            if held.ctrl && (key == F || key == K) {
+                open.state.writing = "search";
+                open.state.written.clear();
+                self.show_prefs(None);
+                if let Some(open) = &mut self.desk.prefs {
+                    open.panel.write_in(true);
+                }
+            }
+            return;
+        };
+        let held = [
+            held.ctrl,
+            held.alt,
+            held.shift,
+            win::platform::win_is_down(),
+        ];
+        let kept = prefs::accelerator(key, held);
+        if kept.is_none() && key != ESCAPE {
+            return;
+        }
+        open.state.listens = None;
+        open.panel.listen(false);
+        match kept {
+            Some(kept) => self.set_keys(path, &kept),
+            None => self.show_prefs(None),
+        }
+    }
+
+    fn set_keys(&mut self, path: &'static str, kept: &str) {
+        self.set_pref(path, kept.into());
+        self.keep_prefs();
+        self.give_keys();
+    }
+
+    /// Windows gives each shortcut to one program: say which ones it did not.
+    fn give_keys(&mut self) {
+        let now = self.prefs_now();
+        let text = |key: &str, usual: &str| now[key].as_str().unwrap_or(usual).to_string();
+        let (toggle, modifier) = (text("hotkey", ""), text("hotkeyModifier", "Alt"));
+        let launcher = text("launcherHotkey", "Ctrl+Alt+Space");
+        let places = now["positionHotkeys"] != false;
+        let app = self.app.clone();
+        spawn(async move {
+            let _ =
+                crate::hotkeys::apply_hotkeys(app, toggle, places, modifier, Some(launcher)).await;
+            know(Fact::Taken(crate::hotkeys::hotkeys_refused()));
+        });
+    }
+
+    fn set_pref(&mut self, path: &str, value: Value) {
+        let mut now = self.prefs_now();
+        let whole = path.split('.').next().unwrap_or(path);
+        build::put(&mut now, path, value);
+        if let Some(open) = &mut self.desk.prefs {
+            open.waits.insert(whole.into(), now[whole].take());
+        }
+    }
+
+    /// Put on the disk what waits, and tell everyone.
+    fn keep_prefs(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        open.keep_at = None;
+        if open.waits.is_empty() {
+            return;
+        }
+        let all = open.waits.clone();
+        let app = self.app.clone();
+        spawn(async move {
+            let patch = Value::Object(all.clone());
+            let saved =
+                crate::settings_file::save_config(app.clone(), None, Some(patch), None, None).await;
+            if let Err(error) = &saved {
+                log::warn!("Settings: a change was not saved: {error}");
+            }
+            let _ = app.emit("booki://config-changed", ());
+            tell(Tell::Settings);
+            know(Fact::Kept(all, saved.is_ok()));
+        });
+    }
+
+    fn arm(&mut self, what: &'static str, long: Duration) -> bool {
+        let Some(open) = &mut self.desk.prefs else {
+            return false;
+        };
+        let again = open.state.armed == Some(what);
+        open.state.armed = (!again).then_some(what);
+        open.disarm_at = (!again).then(|| Instant::now() + long);
+        again
+    }
+
+    pub(super) fn use_pref(&mut self, pref: Pref, part: Option<f32>) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        match pref {
+            Pref::Go(page) => return self.go_to(page),
+            Pref::Found(label, page) => {
+                open.state.sought = Some(label);
+                return self.go_to(page);
+            }
+            Pref::Set(path, value) => {
+                if path == "monitor" {
+                    let screens = open.state.facts.screens.iter();
+                    let mut screens = screens.filter(|one| json!(one.index) == value);
+                    let name = screens.next().map_or("", |one| one.name.as_str());
+                    let name = name.to_string();
+                    self.set_pref("monitorName", name.into());
+                }
+                self.set_pref(path, value);
+                self.keep_prefs();
+                self.close_menu();
+                match path {
+                    "positionHotkeys" => self.give_keys(),
+                    "notchMode" | "monitor" => self.show_notch_place(),
+                    _ => {}
+                }
+            }
+            Pref::Slide(path, [from, to, step]) => {
+                let Some(part) = part else { return };
+                let value = from + (to - from) * part.clamp(0.0, 1.0);
+                let value = ((value / step).round() * step).clamp(from, to);
+                let value = if step.fract() == 0.0 {
+                    json!(value as i64)
+                } else {
+                    json!(value)
+                };
+                if build::at(&self.prefs_now(), path) == &value {
+                    return;
+                }
+                self.set_pref(path, value);
+                if let Some(open) = &mut self.desk.prefs {
+                    open.keep_at.get_or_insert_with(|| Instant::now() + KEEPS);
+                }
+            }
+            Pref::Fold(id) => {
+                if !open.state.open.remove(id) {
+                    open.state.open.insert(id);
+                }
+            }
+            Pref::Write(field) => {
+                open.state.writing = field;
+                open.state.written.clear();
+                self.show_prefs(None);
+                if let Some(open) = &mut self.desk.prefs {
+                    open.panel.write_in(true);
+                }
+                return;
+            }
+            Pref::Keys(path) => {
+                let on = open.state.listens != Some(path);
+                open.state.listens = on.then_some(path);
+                open.panel.listen(on);
+            }
+            Pref::NoKeys(path) => self.set_keys(path, ""),
+            Pref::Do(what, about) => return self.do_pref(what, about),
+        }
+        self.show_prefs(None);
+    }
+
+    /// So its new place is seen.
+    fn show_notch_place(&self) {
+        let app = self.app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(250)); // once it is kept
+            crate::notch_window::notch_preview(app);
+        });
+    }
+
+    fn do_pref(&mut self, what: &'static str, about: String) {
+        let app = self.app.clone();
+        match what {
+            "quit" => {
+                self.shut_prefs();
+                crate::tray::quit(app);
+                return;
+            }
+            "place" => {
+                let (edge, slot) = about.split_once(' ').unwrap_or(("bottom", "center"));
+                self.set_pref("edge", edge.into());
+                self.set_pref("notchPosition", slot.into());
+                self.keep_prefs();
+                self.show_notch_place();
+            }
+            "modifier" => {
+                let now = self.prefs_now();
+                let now = now["hotkeyModifier"].as_str().unwrap_or("Alt");
+                let has = |key: &str| now.split('+').any(|one| one == key);
+                let all = ["Ctrl", "Alt", "Shift", "Super"].into_iter();
+                let all: Vec<&str> = all.filter(|key| has(key) != (*key == about)).collect();
+                let next = if all.is_empty() {
+                    "Alt".into()
+                } else {
+                    all.join("+")
+                };
+                self.set_keys("hotkeyModifier", &next);
+            }
+            "autostart" => {
+                let open = self.desk.prefs.as_ref();
+                let on = open.and_then(|open| open.state.facts.autostart);
+                let on = !on.unwrap_or(self.cfg.autostart);
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.facts.autostart = Some(on);
+                }
+                std::thread::spawn(move || {
+                    if let Err(error) = crate::settings_file::apply_autostart(on) {
+                        log::warn!("Settings: starting with Windows: {error}");
+                    }
+                    // What Windows has, not what was hoped.
+                    know(Fact::Autostart(crate::settings_file::get_autostart()));
+                });
+                self.set_pref("autostart", on.into());
+                self.keep_prefs();
+            }
+            "open-data" => drop(spawn(crate::settings_file::open_data_dir())),
+            "diagnostics" => {
+                use tauri_plugin_dialog::DialogExt;
+                let file = app.dialog().file();
+                let file = file.set_file_name("booki-diagnostics.json");
+                file.add_filter("JSON", &["json"]).save_file(move |place| {
+                    let Some(place) = place.and_then(|place| place.into_path().ok()) else {
+                        return;
+                    };
+                    spawn(async move {
+                        let place = place.to_string_lossy().into_owned();
+                        let done = crate::settings_file::export_diagnostics(app, place).await;
+                        know(match done {
+                            Ok(()) => Fact::Told(1, "overhaul.exported"),
+                            Err(_) => Fact::Told(3, "overhaul.failed"),
+                        });
+                    });
+                });
+            }
+            "reset" => {
+                if self.arm("reset", ARMED) {
+                    std::thread::spawn(move || {
+                        let done = crate::settings_file::reset_config(app);
+                        tell(Tell::Settings);
+                        know(match done {
+                            Ok(_) => Fact::Look,
+                            Err(_) => Fact::Told(3, "status.saveError"),
+                        });
+                    });
+                }
+            }
+            "copy-coin" => {
+                if let Some((name, address)) = prefs::coin(&about) {
+                    win::set_clipboard_text(address);
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.state.armed = Some(name);
+                        open.disarm_at = Some(Instant::now() + Duration::from_millis(1600));
+                    }
+                }
+            }
+            "whats-new" => drop(spawn(crate::settings_window::open_changelog(app))),
+            "app-add" | "app-gone" => {
+                let (list, id) = about.split_once(' ').unwrap_or_default();
+                let mut now = self.prefs_now();
+                if list == "hideForApps" {
+                    let mut all: Vec<Value> =
+                        now[list].take().as_array().cloned().unwrap_or_default();
+                    all.retain(|one| one != id);
+                    if what == "app-add" {
+                        all.push(id.into());
+                    }
+                    self.set_pref("hideForApps", all.into());
+                    self.keep_prefs();
+                }
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.written.clear();
+                }
+            }
+            "update-look" => self.look_for_update(),
+            "update-get" => self.get_update(),
+            "update-put" => self.put_update(),
+            other => log::debug!("Settings: nothing is called {other}"),
+        }
+        self.show_prefs(None);
+    }
+
+    fn look_for_update(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if cfg!(debug_assertions) {
+            open.state.facts.update = Update::Dev;
+            return;
+        }
+        if matches!(
+            open.state.facts.update,
+            Update::Looking | Update::Coming(_) | Update::Ready(_)
+        ) {
+            return;
+        }
+        open.state.facts.update = Update::Looking;
+        let app = self.app.clone();
+        spawn(async move { know(Fact::Update(crate::updates::look(&app).await)) });
+    }
+
+    fn get_update(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let Update::There(_, own) = &open.state.facts.update else {
+            return;
+        };
+        if !own {
+            let page = "https://github.com/punkable/booki/releases/latest";
+            return self.run(Act::Launch(page.into(), Vec::new()), Default::default());
+        }
+        open.state.facts.update = Update::Coming(None);
+        spawn(async {
+            let tells = |part| know(Fact::Update(Update::Coming(part)));
+            know(match crate::updates::get(tells).await {
+                Ok(version) => Fact::Update(Update::Ready(version)),
+                Err(error) => {
+                    log::warn!("The update did not come: {error}");
+                    know(Fact::Update(Update::Unknown));
+                    Fact::Told(3, "premium.updateDownloadError")
+                }
+            });
+        });
+    }
+
+    fn put_update(&mut self) {
+        self.keep_prefs();
+        spawn(async {
+            if let Err(error) = crate::updates::put().await {
+                log::warn!("The update was not put: {error}");
+                know(Fact::Told(3, "premium.updateApplyError"));
+            }
+        });
+    }
+}
+
+fn screens(app: &tauri::AppHandle) -> Vec<Screen> {
+    let name = |one: &tauri::Monitor| one.name().cloned().unwrap_or_default();
+    let first = app.primary_monitor().ok().flatten().map(|one| name(&one));
+    let all = app.available_monitors().unwrap_or_default();
+    let all = all.iter().enumerate().map(|(at, one)| Screen {
+        index: at as i32,
+        name: name(one),
+        size: [one.size().width, one.size().height],
+        primary: first.as_ref() == Some(&name(one)),
+    });
+    all.collect()
+}
+
+/// The programs that have a window, by the name of their file.
+fn programs() -> Vec<Program> {
+    let mut all: Vec<Program> = Vec::new();
+    for one in win::list_windows() {
+        let file = one.exe.rsplit(['\\', '/']).next().unwrap_or("");
+        let id = file.to_lowercase();
+        if id.is_empty() || all.iter().any(|other| other.id == id) {
+            continue;
+        }
+        let name = if one.app.is_empty() {
+            id.trim_end_matches(".exe").to_string()
+        } else {
+            one.app
+        };
+        all.push(Program {
+            id,
+            name,
+            path: one.exe,
+        });
+    }
+    all.sort_by_key(|one| one.name.to_lowercase());
+    all
+}

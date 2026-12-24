@@ -181,3 +181,15 @@ pub fn system_backdrop(hwnd: isize, enabled: bool, dark: bool, acrylic: bool) ->
         unsafe { DwmExtendFrameIntoClientArea(HWND(hwnd as *mut c_void), &margins).is_ok() };
     allowed && applied && extended
 }
+
+fn is_down(key: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
+    unsafe { GetKeyState(i32::from(key.0)) < 0 }
+}
+pub fn escape_is_down() -> bool {
+    is_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE)
+}
+pub fn win_is_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_RWIN};
+    is_down(VK_LWIN) || is_down(VK_RWIN)
+}

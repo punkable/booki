@@ -10,14 +10,19 @@ use super::sheet::{Act, Look, Menu, Sheet, Way};
 use super::skin::{Back, Skin};
 use std::ffi::c_void;
 use std::time::{Duration, Instant};
-use windows::core::{w, Interface, Result, BOOL};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::core::{w, Interface, Result, BOOL, HSTRING, PCWSTR};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_TRANSITIONS_FORCEDISABLED,
-    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
+    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT, DWMWCP_DONOTROUND,
+    DWMWCP_ROUND,
+};
+use windows::Win32::Graphics::Gdi::{
+    ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::Ime::{
     ImmGetContext, ImmReleaseContext, ImmSetCompositionWindow, CFS_POINT, COMPOSITIONFORM,
 };
@@ -27,13 +32,18 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetForegroundWindow, GetWindowLongPtrW,
-    LoadCursorW, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, CS_DBLCLKS,
-    GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR,
-    WM_GETOBJECT, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP,
-    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW,
-    WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetCursorPos,
+    GetForegroundWindow, GetWindowLongPtrW, IsIconic, KillTimer, LoadCursorW, LoadIconW,
+    RegisterClassW, SendMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos,
+    SetWindowTextW, ShowWindow, CS_DBLCLKS, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST,
+    ICON_BIG, ICON_SMALL, IDC_ARROW, MA_NOACTIVATE, MINMAXINFO, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
+    WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED,
+    WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_GETOBJECT, WM_KEYDOWN,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER,
+    WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
@@ -69,6 +79,8 @@ pub(super) enum Used {
     Zoom(f32),
     /// Another window was chosen.
     Away,
+    /// It has another size.
+    Sized,
     Close,
 }
 
@@ -112,6 +124,8 @@ pub(super) struct Panel {
     pub shown: bool,
     /// It does not take the keyboard: a notice.
     quiet: bool,
+    /// It is a window like any other: with its frame, and as big as it is made.
+    framed: bool,
     dirty: bool,
     written_at: Instant,
     shift: f32,
@@ -130,9 +144,49 @@ fn letter(unit: u16) -> Option<char> {
     char::decode_utf16(units.iter().copied()).next()?.ok()
 }
 
+thread_local! {
+    /// A shortcut is being listened for: Alt belongs to it too.
+    static LISTENS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// The timer of a window that is being moved.
+const TURNS: usize = 7;
+
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let quiet = GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE.0 != 0;
+    let framed = GetWindowLongPtrW(window, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0;
     match kind {
+        WM_SIZE if framed => hands::put(window, Hand::Sized),
+        WM_CLOSE if framed => hands::put(window, Hand::Shut),
+        // The one with a frame stays when another window is chosen.
+        WM_ACTIVATE if framed => return DefWindowProcW(window, kind, w, l),
+        // Moving or sizing it keeps this thread busy: the bar goes on.
+        WM_ENTERSIZEMOVE => drop(SetTimer(Some(window), TURNS, 15, None)),
+        WM_EXITSIZEMOVE => {
+            let _ = KillTimer(Some(window), TURNS);
+        }
+        WM_TIMER if w.0 == TURNS => super::screen::turn_meanwhile(),
+        WM_GETMINMAXINFO if framed => {
+            let scale = GetDpiForWindow(window) as f32 / 96.0;
+            let least = super::prefs::LEAST.map(|side| (side * scale) as i32);
+            let how = &mut *(l.0 as *mut MINMAXINFO);
+            // With its frame around.
+            how.ptMinTrackSize = POINT {
+                x: least[0] + 16,
+                y: least[1] + 40,
+            };
+        }
+        WM_DPICHANGED if framed => {
+            let to = *(l.0 as *const RECT);
+            let how = SWP_NOACTIVATE | SWP_NOZORDER;
+            let (w, h) = (to.right - to.left, to.bottom - to.top);
+            let _ = SetWindowPos(window, None, to.left, to.top, w, h, how);
+            hands::put(window, Hand::Sized);
+        }
+        WM_SYSKEYDOWN | WM_SYSCHAR if LISTENS.get() => {
+            if kind == WM_SYSKEYDOWN {
+                hands::put(window, Hand::Key(w.0 as u16, hands::held()));
+            }
+        }
         WM_GETOBJECT => {
             return super::aloud::answer(window, w, l)
                 .unwrap_or_else(|| DefWindowProcW(window, kind, w, l));
@@ -253,10 +307,101 @@ impl Panel {
                 from: [0.0, 1.0],
                 shown: false,
                 quiet,
+                framed: false,
                 dirty: false,
                 written_at: Instant::now(),
                 shift: 0.0,
             })
+        }
+    }
+
+    /// One with a frame, of this size in the middle of the screen: Settings.
+    pub(super) fn framed(paint: &Paint, title: &str, size: [f32; 2]) -> Result<Self> {
+        let mut panel = Self::new(paint, false)?;
+        unsafe {
+            let window = panel.window;
+            SetWindowLongPtrW(window, GWL_STYLE, WS_OVERLAPPEDWINDOW.0 as isize);
+            // In the taskbar, and under who is over all.
+            let how = WS_EX_NOREDIRECTIONBITMAP | WS_EX_APPWINDOW;
+            SetWindowLongPtrW(window, GWL_EXSTYLE, how.0 as isize);
+            let default = DWMWCP_DEFAULT;
+            let set = |what, value: *const c_void| {
+                let _ = DwmSetWindowAttribute(window, what, value, 4);
+            };
+            set(DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const default).cast());
+            let line = 0xffff_ffff_u32;
+            set(DWMWA_BORDER_COLOR, (&raw const line).cast());
+            let moves = BOOL(0);
+            set(DWMWA_TRANSITIONS_FORCEDISABLED, (&raw const moves).cast());
+            set(DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const moves).cast());
+            let _ = SetWindowTextW(window, &HSTRING::from(title));
+            if let Ok(icon) = LoadIconW(Some(GetModuleHandleW(None)?.into()), PCWSTR(32512 as _)) {
+                for which in [ICON_BIG, ICON_SMALL] {
+                    let (which, icon) = (WPARAM(which as usize), LPARAM(icon.0 as isize));
+                    SendMessageW(window, WM_SETICON, Some(which), Some(icon));
+                }
+            }
+            // On the screen the pointer is on.
+            let mut at = POINT::default();
+            let _ = GetCursorPos(&mut at);
+            let screen = MonitorFromPoint(at, MONITOR_DEFAULTTOPRIMARY);
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            let _ = GetMonitorInfoW(screen, &mut info);
+            let area = info.rcWork;
+            let (mut x, mut y) = (96, 96);
+            let _ = GetDpiForMonitor(screen, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+            let scale = x as f32 / 96.0;
+            let room = [area.right - area.left, area.bottom - area.top];
+            let w = ((size[0] * scale) as i32 + 16).min(room[0] - 24);
+            let h = ((size[1] * scale) as i32 + 40).min(room[1] - 24);
+            let from = [area.left + (room[0] - w) / 2, area.top + (room[1] - h) / 2];
+            let how = SWP_NOACTIVATE | SWP_FRAMECHANGED;
+            SetWindowPos(window, Some(HWND_NOTOPMOST), from[0], from[1], w, h, how)?;
+        }
+        panel.framed = true;
+        panel.settle();
+        Ok(panel)
+    }
+
+    /// Where the inside of its frame is now.
+    fn settle(&mut self) {
+        if !self.framed {
+            return;
+        }
+        unsafe {
+            let mut at = POINT::default();
+            let _ = ClientToScreen(self.window, &mut at);
+            self.at = [at.x as f32, at.y as f32];
+            self.scale = GetDpiForWindow(self.window) as f32 / 96.0;
+        }
+    }
+
+    /// How big the inside of its frame is, in units. None while it is only in
+    /// the taskbar.
+    pub(super) fn inside(&mut self) -> Option<[f32; 2]> {
+        self.settle();
+        let mut area = RECT::default();
+        unsafe { GetClientRect(self.window, &mut area) }.ok()?;
+        let scale = self.scale.max(0.1);
+        let there = area.right > 0 && area.bottom > 0;
+        there.then_some([area.right as f32 / scale, area.bottom as f32 / scale])
+    }
+
+    /// Everything that is pressed is for a shortcut, or not any more.
+    pub(super) fn listen(&self, on: bool) {
+        LISTENS.set(on);
+    }
+
+    /// Bring it before the others.
+    pub(super) fn bring(&self) {
+        unsafe {
+            if IsIconic(self.window).as_bool() {
+                let _ = ShowWindow(self.window, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(self.window);
         }
     }
 
@@ -316,8 +461,12 @@ impl Panel {
         self.focus = self
             .focus
             .filter(|&at| self.sheet.cells.get(at).is_some_and(|cell| cell.stops()));
-        self.scale = scale;
-        self.at = at.map(f32::round);
+        if self.framed {
+            self.settle();
+        } else {
+            self.scale = scale;
+            self.at = at.map(f32::round);
+        }
         self.keys = keys || (again && self.keys);
         if self.keys && self.focus.is_none() && !writing {
             self.focus = self.sheet.go(None, Way::First);
@@ -328,23 +477,29 @@ impl Panel {
         }
         self.ground(paint, skin)?;
         self.dirty = true;
-        let [x, y, w, h] = self.frame().map(|side| side as i32);
-        let _ = unsafe {
-            SetWindowPos(
-                self.window,
-                Some(HWND_TOPMOST),
-                x,
-                y,
-                w,
-                h,
-                // Once shown it keeps its place: a menu or a name may be over it.
-                if again {
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER
-                } else {
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW
-                },
-            )
-        };
+        if self.framed {
+            if !again {
+                let _ = unsafe { ShowWindow(self.window, SW_SHOWNORMAL) };
+            }
+        } else {
+            let [x, y, w, h] = self.frame().map(|side| side as i32);
+            let _ = unsafe {
+                SetWindowPos(
+                    self.window,
+                    Some(HWND_TOPMOST),
+                    x,
+                    y,
+                    w,
+                    h,
+                    // Once shown it keeps its place: a menu or a name may be over it.
+                    if again {
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER
+                    } else {
+                        SWP_NOACTIVATE | SWP_SHOWWINDOW
+                    },
+                )
+            };
+        }
         self.shown = true;
         if again {
             self.look_under(); // the hand did not move, but what is under it may be new
@@ -507,6 +662,7 @@ impl Panel {
     /// What was done to it since the last time.
     pub(super) fn hear(&mut self, paint: &Paint) -> Vec<Used> {
         let mut used = Vec::new();
+        self.settle();
         for hand in hands::done(self.window) {
             if !self.shown {
                 break;
@@ -585,10 +741,16 @@ impl Panel {
                 }
                 Hand::Wheel(turned, held) if held.ctrl => used.push(Used::Zoom(turned)),
                 Hand::Wheel(turned, _) => self.scroll_to(self.wanted + turned * 96.0),
+                Hand::Letter(_) if LISTENS.get() && self.framed => {}
+                Hand::Key(key, held) if LISTENS.get() && self.framed => {
+                    used.push(Used::Key(key, held));
+                }
                 Hand::Letter(letter) => self.letter(letter, &mut used),
                 Hand::Key(key, held) => self.key(key, held, &mut used),
                 Hand::Use(at) => self.use_cell(at, Held::default(), &mut used),
                 Hand::Focus(at) => self.go(Some(at)),
+                Hand::Sized => used.push(Used::Sized),
+                Hand::Shut => used.push(Used::Close),
                 Hand::Away if !self.quiet => used.push(Used::Away),
                 _ => {}
             }
@@ -880,7 +1042,9 @@ impl Panel {
             },
         });
         let menu = |cell: &super::sheet::Cell| matches!(cell.look, Look::Row { .. });
-        let whole = if self.quiet {
+        let whole = if self.framed {
+            Whole::Panel
+        } else if self.quiet {
             Whole::Notice
         } else if sheet.cells.iter().any(menu) {
             Whole::Menu
@@ -952,9 +1116,20 @@ impl Panel {
         };
         paint.draw(surface, self.scale, |pen| {
             let whole = [0.0, 0.0, w, h];
-            let radius = self.radius.min(h / 2.0);
+            let radius = if self.framed {
+                0.0
+            } else {
+                self.radius.min(h / 2.0)
+            };
             let round = Corner::Round(radius);
-            pen.plate(whole, round, fill)?;
+            if self.framed {
+                // Windows' own Mica is behind, when there is.
+                if skin.fill.1 > 0.0 {
+                    pen.plate(whole, round, skin.fill)?;
+                }
+            } else {
+                pen.plate(whole, round, fill)?;
+            }
             if let Some(tint) = sheet.tint {
                 // Its colour comes down from the top and fades.
                 let rows = 50;
@@ -972,8 +1147,10 @@ impl Panel {
                 true => 0.16,
                 false => 0.12,
             };
-            pen.line(whole, round, 1.0, (skin.ink, edge))?;
-            if !skin.dark && !skin.strong() {
+            if !self.framed {
+                pen.line(whole, round, 1.0, (skin.ink, edge))?;
+            }
+            if !skin.dark && !skin.strong() && !self.framed {
                 // The light falls on its edge.
                 let inside = [1.0, 1.0, w - 2.0, h - 2.0];
                 let round = Corner::Round((radius - 1.0).max(0.0));
@@ -1051,6 +1228,14 @@ impl Panel {
             self.at[0] + (x + w / 2.0) * self.scale,
             self.at[1] + (y + h / 2.0) * self.scale,
         ])
+    }
+    /// What has the keyboard, its place on the screen and its size.
+    pub(super) fn place_of(&self, at: usize) -> Option<[f32; 4]> {
+        let cell = self.sheet.cells.get(at)?;
+        let [x, y, w, h] = self.sheet.seen(cell, self.scroll);
+        let [left, top] = self.at;
+        let k = self.scale;
+        Some([left + x * k, top + y * k, w * k, h * k])
     }
     pub(super) fn has_keyboard(&self) -> bool {
         self.shown && unsafe { GetForegroundWindow() } == self.window

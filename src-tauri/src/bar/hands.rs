@@ -53,6 +53,9 @@ pub(super) enum Hand {
     Letter(char),
     /// Another window was chosen.
     Away,
+    /// Its frame: another size, or its way out.
+    Sized,
+    Shut,
     /// A screen reader presses something, or puts the keyboard on it.
     Use(usize),
     Focus(usize),

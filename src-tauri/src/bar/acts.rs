@@ -204,7 +204,7 @@ impl Stage {
                         self.focus_on(self.keyed.min(self.shown.len().saturating_sub(1)));
                     }
                 }
-                Hand::Files(_) | Hand::Letter(_) | Hand::Away => {}
+                Hand::Files(_) | Hand::Letter(_) | Hand::Away | Hand::Sized | Hand::Shut => {}
                 Hand::Use(at) => self.act(at, Held::default()),
                 Hand::Focus(at) => self.focus_on(at),
                 Hand::Keys(false) => {

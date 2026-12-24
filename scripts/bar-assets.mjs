@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { ICON_LIBRARY, libGlyphSVG } from "../src/icon-library.js";
 import { icon } from "../src/icons.js";
 import { MEDIA_SVG } from "../src/dock/widget-view.js";
+import { SEARCH_ALIASES, SEARCH_INDEX, SEARCH_PARENT } from "../src/settings/search.js";
 
 const LANGUAGES = ["en", "es", "pt", "fr", "de"];
 const LOCALES = { en: "en-US", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE" };
@@ -67,7 +68,8 @@ function dates(lang) {
 /* What the sources themselves name: any literal that is a text or a glyph of
    ours. The lists above are for the names that are put together. */
 const sources = new URL("../src-tauri/src/bar/", import.meta.url);
-const literals = new Set(readdirSync(sources).filter((name) => name.endsWith(".rs"))
+const rust = readdirSync(sources, { recursive: true }).map((name) => name.replaceAll("\\", "/")).filter((name) => name.endsWith(".rs"));
+const literals = new Set(rust
   .flatMap((name) => [...readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.-]*)"/gi)].map((match) => match[1])));
 const { default: english } = await import("../src/locales/en.js");
 const warn = console.warn;
@@ -78,9 +80,11 @@ for (const name of literals) {
   if (!name.includes(".") && !GLYPHS.includes(name) && icon(name) !== nothing) GLYPHS.push(name);
 }
 console.warn = warn;
+// What can be looked for in Settings.
+for (const key of [...SEARCH_INDEX.map(([key]) => key), ...Object.values(SEARCH_PARENT)]) if (!TEXTS.includes(key)) TEXTS.push(key);
 GLYPHS.push("app"); // what icon() gives for a name it does not know
 // And the texts whose names are put together: "launcher.k.{id}".
-for (const name of readdirSync(sources).filter((file) => file.endsWith(".rs"))) {
+for (const name of rust) {
   for (const [, start] of readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.]*\.)\{\w+\}"/gi)) {
     for (const key of Object.keys(english)) if (key.startsWith(start) && !TEXTS.includes(key)) TEXTS.push(key);
   }
@@ -90,6 +94,11 @@ TEXTS.sort(); GLYPHS.sort();
 const glyphs = {};
 for (const name of GLYPHS) glyphs[name] = glyph(icon(name));
 for (const name of ICON_LIBRARY) glyphs[`lib:${name}`] = glyph(libGlyphSVG(name));
+// Direct2D reads no style sheet: each shape says its own colour.
+const logo = readFileSync(new URL("../assets/brand/svg/isotype.svg", import.meta.url), "utf8");
+const paints = Object.fromEntries([...logo.matchAll(/\.(cls-\d+)\s*\{\s*fill:\s*(#\w+)/g)].map(([, name, fill]) => [name, fill]));
+glyphs["brand:logo"] = logo.replace(/<\?xml[^>]*>\s*/, "").replace(/<defs>[\s\S]*?<\/defs>/, "").replace(/ (id|data-name)="[^"]*"/g, "")
+  .replace(/class="(cls-\d+)"/g, (_, name) => `fill="${paints[name]}"`).replace(/>\s+</g, "><").trim();
 for (const [name, text] of Object.entries(MEDIA_SVG)) glyphs[`media:${name}`] = glyph(text);
 const words = {};
 for (const lang of LANGUAGES) {
@@ -103,7 +112,8 @@ const folder = new URL("../src-tauri/src/bar/", import.meta.url);
 // Every unit with the names people give it, as the launcher reads them.
 const units = { natural: NATURAL, units: Object.entries(KINDS).flatMap(([kind, rows]) => rows.map(([symbol, factor, short, names]) =>
   ({ kind, symbol, factor: factor ?? 0, names: `${short} ${names}`.split(" ").filter(Boolean) }))) };
-const files = { "glyphs.json": glyphs, "words.json": words, "units.json": units };
+const search = { index: SEARCH_INDEX.map(([key, page]) => [key, page, SEARCH_ALIASES[key] || ""]), parents: SEARCH_PARENT };
+const files = { "search.json": search, "glyphs.json": glyphs, "words.json": words, "units.json": units };
 const stale = [];
 for (const [name, value] of Object.entries(files)) {
   const file = fileURLToPath(new URL(name, folder)), next = `${JSON.stringify(value, null, 1)}\n`;

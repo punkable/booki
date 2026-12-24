@@ -7,6 +7,8 @@ use super::clips::{Clip, Which};
 use super::field::Field;
 use super::fresh::New;
 use super::links::Link;
+use super::prefs::build::Choice;
+use super::prefs::Pref;
 use super::skin::Tint;
 use super::sky::Air;
 use super::tiles::{Picture, Stand};
@@ -103,6 +105,8 @@ pub(crate) enum Act {
     Sky(Air),
     New(New),
     Chore(Chore),
+    /// Of Settings.
+    Pref(Pref),
     /// A result of the launcher.
     Result(usize),
     Close,
@@ -111,7 +115,10 @@ pub(crate) enum Act {
 impl Act {
     /// It is dragged along, not pressed.
     pub(crate) fn slides(&self) -> bool {
-        matches!(self, Self::Seek | Self::Volume(_))
+        matches!(
+            self,
+            Self::Seek | Self::Volume(_) | Self::Pref(Pref::Slide(..))
+        )
     }
 }
 
@@ -135,6 +142,8 @@ pub(crate) enum Menu {
     Add(String),
     /// One that was copied.
     Clip(Which),
+    /// The options of a setting.
+    Choices(Choice),
     /// Whom Blip can send to.
     People(Vec<String>, Vec<String>),
 }
@@ -255,6 +264,50 @@ pub(crate) enum Look {
     Door(&'static str),
     /// A name over a line about it.
     Two,
+    /// Of Settings: the glyph of its page on its colour, a page to go to, and
+    /// what holds rows together.
+    Emblem(&'static str, Rgb),
+    Nav(&'static str, Rgb),
+    Card,
+    /// A row that is turned on and off; how tall its name is.
+    Toggle(f32),
+    /// Something of a kind, on or off.
+    Flag(&'static str),
+    /// What holds a few options, and one of them.
+    Tray,
+    Segment,
+    /// The one that is chosen, of a list that opens.
+    Drop,
+    /// An option told by a small picture of the desktop.
+    Scene(Scene),
+    /// What folds away; `true` while it is open.
+    Fold(bool),
+    /// A row that goes somewhere else.
+    Leads,
+    /// One to be added.
+    Pick,
+    /// Something to know: 0 plainly, 1 it went well, 2 beware, 3 it failed.
+    Told(u8),
+    /// A field that is not being written in, with what it has.
+    Shut(String),
+    /// A shortcut; it listens while it is chosen.
+    Keys,
+    /// The desktop, small, and a place in it for the dock; along or upright.
+    Screen,
+    Spot(bool),
+    Logo,
+}
+
+/// What a small picture of the desktop shows.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Scene {
+    /// A window, and the dock under it.
+    Dock,
+    /// A window over all, and the notch.
+    Covered,
+    Attached,
+    Floating,
+    Dot,
 }
 
 /// What a screen reader calls it.

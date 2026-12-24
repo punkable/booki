@@ -1,0 +1,114 @@
+# Settings drawn by Rust on a real Windows: a picture of each page, and its
+# controls used as a hand, a keyboard and a screen reader do. Runs Booki Dev.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'notices', 'learning', 'plugins', 'system', 'about'))
+$ErrorActionPreference = 'Stop'
+$null = New-Item -ItemType Directory -Force $Out
+$Out = (Resolve-Path $Out).Path
+$data = Join-Path $env:APPDATA 'Booki Dev'
+$version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Booki -Name Win -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint how);
+[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint kind, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
+'@ -ReferencedAssemblies System.Drawing.Primitives, System.Drawing.Common
+$null = [Booki.Win]::SetFlag(0x1043, 0, [IntPtr]1, 3)
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1
+(New-Object -ComObject Shell.Application).MinimizeAll()
+
+function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
+function Fail([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
+function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
+function Send-Keys([string]$Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 220 }
+# The one of its panels that has a frame.
+function Get-Settings {
+  $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiPanel'))
+  $all | Where-Object { $_.Current.BoundingRectangle.Width -gt 600 } | Select-Object -First 1
+}
+function Save-Window([string]$Label) {
+  $window = Get-Settings
+  if (-not $window) { Fail "$Label`: Settings is not there"; return }
+  $box = $window.Current.BoundingRectangle
+  $image = [System.Drawing.Bitmap]::new([int]$box.Width, [int]$box.Height); $on = [System.Drawing.Graphics]::FromImage($image)
+  $on.CopyFromScreen([int]$box.X, [int]$box.Y, 0, 0, $image.Size)
+  $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png); $on.Dispose(); $image.Dispose()
+}
+function Find-Named([string]$Name) {
+  $window = Get-Settings
+  if ($window) { $window.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)) | Where-Object { $_.GetSupportedPatterns().Count } | Select-Object -First 1 }
+}
+function Use-Named([string]$Name) {
+  $one = Find-Named $Name
+  if (-not $one) { Fail "nothing can be used as '$Name'"; return }
+  $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 600
+}
+function Start-Settings([string]$Label, [string]$Theme, [string]$Page) {
+  $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
+  $app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/$path" } }
+  $pins = @((& $app 'explorer' 'Explorer' 'explorer.exe'), (& $app 'notepad' 'Notepad' 'System32/notepad.exe'), (& $app 'paint' 'Paint' 'System32/mspaint.exe'),
+    @{ id = 'tools'; kind = 'group'; name = 'Tools'; children = @((& $app 'regedit' 'Registry Editor' 'regedit.exe'), (& $app 'taskmgr' 'Task Manager' 'System32/Taskmgr.exe')) },
+    @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
+  @{ pinned = $pins; theme = $Theme; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  $env:BOOKI_PREFS = $Page
+  $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
+  foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }
+  Start-Sleep -Seconds 3
+}
+function Stop-Settings([string]$Label) {
+  if ($running.HasExited) { Fail "$Label closed by itself: exit code $($running.ExitCode)" }
+  Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
+  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-ChildItem $data -Recurse -File -Filter *.log | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out "$Label-$($_.Name)") }
+  Start-Sleep -Seconds 1
+}
+
+$titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; notices = 'Notifications'; learning = 'Learning'; plugins = 'Plugins'; system = 'System'; about = 'About' }
+$names = Get-Content (Join-Path $PSScriptRoot '../src-tauri/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
+$text = $names['en']['text']
+$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; notices = 'notices.title'; learning = 'learn.title'; plugins = 'plugins.title'; system = 'overhaul.system'; about = 'ab.title' }
+foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
+
+foreach ($tone in 'dark', 'light') {
+  Start-Settings "prefs-$tone" $tone $Pages[0]
+  foreach ($page in $Pages) {
+    Use-Named $titles[$page]; Start-Sleep -Milliseconds 500; Save-Window "$page-$tone"
+    # What does not fit is under it.
+    Send-Keys '{TAB}{END}'; Start-Sleep -Milliseconds 600; Save-Window "$page-$tone-end"
+  }
+  Stop-Settings "prefs-$tone"
+}
+
+# Used, and what is kept of it.
+Start-Settings 'prefs-used' 'dark' 'dock'
+$window = Get-Settings
+Say "it is called '$($window.Current.Name)' and has $($window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition).Count) things"
+Use-Named $text['be.hideInFullscreen']; Say "hideInFullscreen: $((Read-Config).hideInFullscreen) (False is right)"
+Use-Named $text['beh.idle']; Say "autoHideMode: $((Read-Config).autoHideMode) (edge is right)"
+Use-Named $text['dock.more']; Save-Window 'used-more'
+$drop = "$($text['edge.top']) · $($text['be.notchEnd'])"
+Use-Named $drop; Say "placed: $((Read-Config).edge) $((Read-Config).notchPosition) (top end is right)"
+Save-Window 'used-placed'
+Use-Named "$($text['edge.bottom']) · $($text['be.notchCenter'])"
+Use-Named $titles['system']; Use-Named $text['lang.system']; Start-Sleep -Milliseconds 500
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height); $on = [System.Drawing.Graphics]::FromImage($image)
+$on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out 'used-list.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+Send-Keys '{DOWN}{ENTER}'; Start-Sleep -Seconds 1; Say "language: $((Read-Config).language) (es is right)"; Save-Window 'used-spanish'
+Send-Keys '^k'; Send-Keys 'pantalla'; Start-Sleep -Milliseconds 500; Save-Window 'used-search'
+Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Window 'used-found'
+# Another size, the least it can be, and closed.
+$found = [IntPtr](Get-Settings).Current.NativeWindowHandle
+foreach ($size in @(@(720, 600), @(300, 200), @(1500, 900))) {
+  $null = [Booki.Win]::SetWindowPos($found, [IntPtr]::Zero, 40, 20, $size[0], $size[1], 0x14); Start-Sleep -Milliseconds 500
+  $box = (Get-Settings).Current.BoundingRectangle; Say "asked for $($size -join 'x'): $([int]$box.Width)x$([int]$box.Height)"; Save-Window "used-$($size[0])"
+}
+$own = Get-Process -Id $running.Id; Say "Booki with its Settings open: $([int]($own.PrivateMemorySize64 / 1MB)) MB, $(@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count) pages of the web"
+$null = [Booki.Win]::PostMessageW($found, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
+Say "after closing it: $(if (Get-Settings) { 'it is still there' } else { 'gone' }), Booki $(if ($running.HasExited) { 'closed' } else { 'goes on' })"
+Stop-Settings 'prefs-used'
+$env:BOOKI_PREFS = $null

@@ -229,7 +229,7 @@ impl Stage {
                         self.open_menu(menu, self.at_pointer(), false);
                     }
                 }
-                Used::Blank | Used::Nudge(..) => {}
+                Used::Blank | Used::Nudge(..) | Used::Sized => {}
                 Used::Menu(Some(menu)) => {
                     let keys = self.desk.fly.as_ref().is_some_and(Panel::by_keyboard);
                     let anchor = match self.desk.fly.as_ref().and_then(Panel::focus_place) {

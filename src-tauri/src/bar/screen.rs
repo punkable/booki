@@ -83,6 +83,8 @@ pub(crate) enum Tell {
     /// What was done to the pins from elsewhere, and how they were.
     Changed(String, Vec<crate::config::PinnedApp>),
     Known(Known),
+    /// Open Settings, at a page of it.
+    Prefs(Option<String>),
     /// Captures of the screen see Booki, or not.
     Capture(bool),
     /// The display was turned off, or on.
@@ -185,6 +187,11 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
         }
     }
     let _ = ready.send(true);
+    // Settings at one of its pages, to be looked at (scripts/bar-windows.ps1).
+    #[cfg(debug_assertions)]
+    if let Ok(page) = std::env::var("BOOKI_PREFS") {
+        stage.open_prefs(Some(&page));
+    }
     std::thread::spawn(move || super::begin::readings(&app));
     let mut message = MSG::default();
     loop {
@@ -194,20 +201,14 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
                     return Ok(());
                 }
                 let _ = TranslateMessage(&message);
+                STAGE.set(&raw mut stage);
                 DispatchMessageW(&message);
+                STAGE.set(std::ptr::null_mut());
             }
         }
-        let tells = std::mem::take(&mut *TELLS.lock().unwrap_or_else(|e| e.into_inner()));
-        if !tells.is_empty() && !stage.hear(tells) {
+        if !stage.turn() {
             stage.close();
             return Ok(());
-        }
-        stage.hands();
-        stage.notch_hands();
-        stage.desk_hands();
-        stage.due();
-        if stage.lost.get() || stage.paint.gone() {
-            stage.renew();
         }
         if stage.moves {
             stage.frame();
@@ -219,6 +220,33 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
             stage.tick();
         }
     }
+}
+
+thread_local! {
+    /// The stage, only while a message is given to its window: then nobody
+    /// else is using it.
+    static STAGE: Cell<*mut Stage> = const { Cell::new(std::ptr::null_mut()) };
+}
+
+/// Windows keeps the thread to itself while a window is moved or sized. Its
+/// timer calls here, so the bar, the notch and Settings go on.
+pub(super) fn turn_meanwhile() {
+    let stage = STAGE.replace(std::ptr::null_mut());
+    if stage.is_null() {
+        return;
+    }
+    // SAFETY: it is only set around DispatchMessageW in `live`, which touches
+    // nothing of it then, and it is taken out while it is used here.
+    let one = unsafe { &mut *stage };
+    if !one.turn() {
+        // It has to end: the loop finds it out.
+        tell(Tell::Quit);
+    } else if one.moves {
+        one.frame();
+    } else {
+        one.tick();
+    }
+    STAGE.set(stage);
 }
 
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -563,6 +591,7 @@ impl Stage {
                     self.offer_back("pin", said, before);
                 }
                 Tell::Known(known) => self.known(known),
+                Tell::Prefs(page) => self.open_prefs(page.as_deref()),
                 Tell::Quit => return false,
             }
         }
@@ -1473,7 +1502,25 @@ impl Stage {
         }
     }
 
+    /// All that waits for it. False when it has to end.
+    fn turn(&mut self) -> bool {
+        let tells = std::mem::take(&mut *TELLS.lock().unwrap_or_else(|e| e.into_inner()));
+        if !tells.is_empty() && !self.hear(tells) {
+            return false;
+        }
+        self.hands();
+        self.notch_hands();
+        self.desk_hands();
+        self.prefs_hands();
+        self.due();
+        if self.lost.get() || self.paint.gone() {
+            self.renew();
+        }
+        true
+    }
+
     fn close(&mut self) {
+        self.shut_prefs();
         WINDOW.store(0, Ordering::Release);
         super::OUT.store(false, Ordering::Release);
         let windows = [

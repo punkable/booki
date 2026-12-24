@@ -42,7 +42,7 @@ export const SEARCH_PARENT = {
 
 const PAGE_LABELS = { plugins: "plugins.title", home: "overhaul.home", dock: "tab.dock", appearance: "tab.appearance", notch: "notch.section", widgets: "tab.widgets", apps: "overhaul.appsFolders", system: "overhaul.system", about: "ab.title", notices: "notices.title", learning: "learn.title", assistant: "assist.title" };
 
-const SEARCH_ALIASES = {
+export const SEARCH_ALIASES = {
   "ab.updates": "actualizar booki buscar actualizaciones update updates",
   "plugins.title": "plugins complementos instalar quitar configurar headsetcontrol audio yt-dlp descargas winget actualizaciones openrgb iluminacion librehardwaremonitor sensores temperaturas",
   "ap.theme": "tema theme claro oscuro light dark modo mode",

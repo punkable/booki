@@ -16,7 +16,7 @@ on:
       measure:
         description: Look at the bar drawn by Rust on a real Windows, or weigh Booki Dev too
         type: choice
-        options: ['no', bar, panels, stress, wild, all]
+        options: ['no', bar, panels, prefs, stress, wild, all]
         default: 'no'
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'stress' && inputs.measure != 'wild'
+    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild'
     uses: ./.github/workflows/checks.yml
   build:
     name: Package Windows ${{ matrix.arch }} (not runtime verification)
@@ -96,7 +96,7 @@ jobs:
           if-no-files-found: error
   bar:
     name: The bar drawn by Rust, in pictures
-    if: inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'stress' || inputs.measure == 'wild'
+    if: inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'prefs' || inputs.measure == 'stress' || inputs.measure == 'wild'
     runs-on: windows-2025
     timeout-minutes: 40
     env:
@@ -119,9 +119,12 @@ jobs:
       - run: npm run build
       # Not a package: the program alone is enough to look at it, and sooner.
       - run: cargo build --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
-      - if: inputs.measure != 'stress' && inputs.measure != 'wild'
+      - if: inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild'
         shell: pwsh
         run: ./scripts/bar-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
+      - if: inputs.measure == 'prefs'
+        shell: pwsh
+        run: ./scripts/prefs-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe
       - if: inputs.measure == 'stress' || inputs.measure == 'wild'
         shell: pwsh
         run: ./scripts/stress-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Wild ${{ inputs.measure == 'wild' && 12 || 0 }}

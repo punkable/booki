@@ -266,9 +266,9 @@ pub(crate) async fn open_data_dir() -> Result<(), String> {
 
 /// Export an allowlist, never the user's config, paths, logs or widget contents.
 #[tauri::command]
-pub(crate) async fn export_diagnostics(window: WebviewWindow, path: String) -> Result<(), String> {
+pub(crate) async fn export_diagnostics(app: AppHandle, path: String) -> Result<(), String> {
     let cfg = config::load();
-    let displays: Vec<_> = window
+    let displays: Vec<_> = app
         .available_monitors()
         .unwrap_or_default()
         .iter()
