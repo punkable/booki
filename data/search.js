@@ -7,7 +7,7 @@ export const SEARCH_INDEX = [
   ["presence.preview", "notch"], ["notchPage.learn", "learning"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "notices"], ["beh.apps", "dock"], ["appNotice.toggle", "notices"], ["appNotice.badges", "notices"],
   ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["be.notchAgents", "notch"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
-  ["ap.theme", "appearance"], ["themes.title", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
+  ["ap.theme", "appearance"], ["themes.title", "appearance"], ["styles.title", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
   ["ap.iconSize", "appearance"], ["ap.spacing", "appearance"], ["ap.radius", "appearance"],
   ["dock.more", "dock"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],

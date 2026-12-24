@@ -32,6 +32,9 @@ pub(crate) struct Build<'a> {
     /// The card that is open, and how many rows it has.
     card: Option<usize>,
     rows: usize,
+    /// How tall the window is, and how much of its page stays at the top.
+    pub high: f32,
+    pub head: f32,
     /// Where each setting is, by its name, for who looks for it.
     pub places: Vec<(String, f32)>,
 }
@@ -98,8 +101,16 @@ impl<'a> Build<'a> {
             eyes,
             card: None,
             rows: 0,
+            high: 700.0,
+            head: 0.0,
             places: Vec::new(),
         }
+    }
+
+    /// All there is until here stays at the top while the rest scrolls.
+    pub(crate) fn pin(&mut self) {
+        self.cells.iter_mut().for_each(|cell| cell.fixed = true);
+        self.head = self.y;
     }
 
     pub(crate) fn t(&self, key: &str) -> &'a str {
@@ -127,6 +138,18 @@ impl<'a> Build<'a> {
     }
 
     pub(crate) fn title(&mut self, glyph: &'static str, title: &str, hint: &str) {
+        if let Some((id, name, ..)) = super::over(self.state.page) {
+            // The way back to the page it hangs from.
+            let says = self.t(name);
+            let long = (self.measure)(says, 13.0, 600) + 40.0;
+            let place = [self.x - 6.0, self.y - 12.0, long, 28.0];
+            let look = Look::Button {
+                glyph: "chevron-left",
+                kind: Kind::Quiet,
+            };
+            self.push(Cell::new(place, look, says).does(Act::Pref(Pref::Go(id))));
+            self.y += 26.0;
+        }
         let hue = super::hue(self.state.page);
         let tile = [self.x, self.y + 2.0, 40.0, 40.0];
         self.push(Cell::new(tile, Look::Emblem(glyph, hue), ""));

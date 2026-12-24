@@ -258,6 +258,9 @@ pub struct Config {
     pub home_tips: bool,
     #[serde(default)]
     pub ignored_app_suggestions: Vec<String>,
+    /// Whole looks the person kept: a name and what it is made of.
+    #[serde(default)]
+    pub looks: Vec<serde_json::Value>,
     #[serde(default)]
     pub pinned: Vec<PinnedApp>,
     /// Screen edge the dock is anchored to: "bottom" | "left" | "right" | "top".
@@ -610,6 +613,7 @@ impl Default for Config {
             capture_visible: false,
             plugin_terms: 0,
             ignored_updates: Vec::new(),
+            looks: Vec::new(),
             backup_folder: String::new(),
         }
     }

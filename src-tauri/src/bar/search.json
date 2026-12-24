@@ -161,6 +161,11 @@
    "color colour colores windows barra tareas taskbar fondo pantalla wallpaper acento accent automatico automatic tema theme paleta palette cuentagotas dropper"
   ],
   [
+   "styles.title",
+   "appearance",
+   ""
+  ],
+  [
    "dock.intensity",
    "appearance",
    "intensidad solidez opacity opacidad translucidez translucency translucent mica acrylic material cristal vidrio glass"

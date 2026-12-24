@@ -2,6 +2,8 @@
 //! it would be is shown while it is held, and it goes there when it is let go.
 use super::desk::fail;
 use super::panel::Panel;
+use super::prefs::look::sample_of;
+use super::prefs::Eyes;
 use super::screen::Stage;
 use super::sheet::{Cell, Look, Sheet};
 use super::words::words;
@@ -75,27 +77,29 @@ impl Stage {
         let area = area.unwrap_or((whole[0], whole[1], whole[2], whole[3]));
         let area = [area.0, area.1, area.2, area.3].map(|side| side as f32);
         let scale = screen.scale as f32;
-        // As it is now, in the units of the other screen.
-        let [_, _, w, h] = self.bar.map(|side| side / self.scale * scale);
-        let bar = [w.max(h), w.min(h)];
+        // The dock itself, as it would be there.
+        let mut cfg = self.cfg.clone();
+        cfg.edge = edge.into();
+        let words = words(native_text::current());
+        let tiles = super::tiles::tiles(&cfg, &self.around, self.said_at, words);
+        let eyes = Eyes {
+            world: &self.world,
+            around: &self.around,
+            now: self.said_at,
+            mica: false,
+        };
+        let sample = sample_of(&cfg, tiles, &eyes);
+        let bar = [sample.long * scale, sample.depth * scale];
         let gap = self.cfg.edge_gap as f32 * scale;
         let [left, top, wide, tall] = place(edge, area, bar, gap.max(6.0 * scale));
-        let size = [wide / scale, tall / scale];
-        let mut cells = Vec::new();
-        if size[0] > 90.0 {
-            let words = words(native_text::current());
-            let look = Look::Words {
-                size: 13.0,
-                bold: true,
-                quiet: false,
-                middle: true,
-            };
-            cells.push(Cell::new(
-                [0.0, 0.0, size[0], size[1]],
-                look,
-                words.of("edge", edge, "bottom"),
-            ));
-        }
+        let part = wide.max(tall) / bar[0].max(1.0);
+        let size = if sample.upright() {
+            [wide * part / scale, tall / scale]
+        } else {
+            [wide / scale, tall * part / scale]
+        };
+        let look = Look::Carried(sample, part);
+        let cells = vec![Cell::new([0.0, 0.0, size[0], size[1]], look, "")];
         let sheet = Sheet {
             title: "Booki".into(),
             size,

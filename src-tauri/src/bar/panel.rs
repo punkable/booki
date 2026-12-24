@@ -156,6 +156,8 @@ pub(super) struct Panel {
     pub at: [f32; 2],
     scale: f32,
     pub over: Option<usize>,
+    /// Where the cell under the hand is, and since when it is.
+    lit: ([f32; 4], Instant),
     pub focus: Option<usize>,
     /// The keyboard was used: its place is shown.
     keys: bool,
@@ -372,6 +374,7 @@ impl Panel {
                 at: [0.0; 2],
                 scale: 1.0,
                 over: None,
+                lit: ([0.0; 4], Instant::now()),
                 focus: None,
                 keys: false,
                 scroll: 0.0,
@@ -728,6 +731,11 @@ impl Panel {
         if over != self.over {
             self.over = over;
             self.dirty = true;
+        }
+        let at = over.and_then(|at| self.sheet.cells.get(at));
+        let at = at.map_or([0.0; 4], |cell| cell.at);
+        if at != self.lit.0 {
+            self.lit = (at, Instant::now());
         }
         let writes = over.and_then(|at| self.sheet.cells.get(at));
         let writes = writes.is_some_and(super::sheet::Cell::writes);
@@ -1284,6 +1292,11 @@ impl Panel {
         if self.writing() {
             self.dirty = true; // the caret
         }
+        let lit = self.over.and_then(|at| self.sheet.cells.get(at));
+        if lit.is_some_and(|cell| matches!(cell.look, Look::Scene(_))) && self.grown() < 1.0 {
+            self.dirty = true; // it opens
+            rests = false;
+        }
         if std::mem::take(&mut self.dirty) {
             self.tell();
             if let Err(error) = self.paint(paint, skin, find) {
@@ -1291,6 +1304,15 @@ impl Panel {
             }
         }
         rests
+    }
+
+    /// How far what the hand is on has opened (0–1).
+    fn grown(&self) -> f32 {
+        let part = self.lit.1.elapsed().as_secs_f32() / 0.28;
+        if self.calm || part >= 1.0 {
+            return 1.0;
+        }
+        1.0 - (1.0 - part).powi(3)
     }
 
     /// For who cannot see it.
@@ -1387,6 +1409,11 @@ impl Panel {
                 over: self.over == Some(at),
                 pressed: pressed && self.over == Some(at),
                 focus: here && (self.keys || writes),
+                grow: match self.over == Some(at) {
+                    true => self.grown(),
+                    false if here && self.keys => 1.0,
+                    false => 0.0,
+                },
                 field: sheet.field.as_ref().filter(|_| writes),
                 hint: &sheet.hint,
                 caret,

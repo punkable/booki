@@ -1,7 +1,7 @@
 //! The panel of the AI tools: their windows and what each one is doing, and
 //! how much of a plan is used. What this PC's records do not say is not
 //! guessed.
-use super::cards::{agent_colour, agent_glyph, local, tokens, Provider, Readings, Style};
+use super::cards::{agent_glyph, agent_ground, local, tokens, Provider, Readings, Style};
 use super::gauge::{label, load_tone, nothing, said, INNER, PAD};
 use super::sheet::{Act, Cell, Kind, Look};
 use super::words::{Now, Words};
@@ -223,7 +223,7 @@ fn activity(
             None => card,
         });
         let chip = [PAD + 10.0, y + 10.0, 30.0, 30.0];
-        let look = Look::Emblem(agent_glyph(&row.of), agent_colour(&row.of));
+        let look = Look::Emblem(agent_glyph(&row.of), agent_ground(&row.of));
         cells.push(Cell::new(chip, look, ""));
         let room = INNER - 90.0;
         let mut top = y + 16.0;
@@ -304,7 +304,7 @@ fn usage(
         let tall = 54.0 + plan.windows.len() as f32 * 32.0;
         cells.push(Cell::new([PAD, y, INNER, tall], Look::Plate, ""));
         let chip = [PAD + 12.0, y + 12.0, 30.0, 30.0];
-        let look = Look::Emblem(agent_glyph(&plan.id), agent_colour(&plan.id));
+        let look = Look::Emblem(agent_glyph(&plan.id), agent_ground(&plan.id));
         cells.push(Cell::new(chip, look, ""));
         let end = measure(&value) + 12.0;
         let place = [PAD + 54.0, y + 9.0, INNER - 70.0 - end, 18.0];

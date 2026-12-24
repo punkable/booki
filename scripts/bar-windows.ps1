@@ -175,7 +175,10 @@ if ($Only -eq 'panels') {
   $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable
   $sample.networks = @(@('Home', '88'), @('Cafe with a very long name to be cut', '52'), @('Guests', '31'))
   $sample.audio = @(@('Wireless Headphones', 'a', $true), @('Speaker', 'b', $false))
-  $sample.plans = @(@{ id = 'codex'; name = 'Codex'; detected = $true; windows = @(@{ label = '5h'; percent = 30; resets_at = 0 }, @{ label = 'week'; percent = 86; resets_at = 0 }); week_tokens = 48000 }, @{ id = 'claude'; name = 'Claude'; detected = $true; windows = @(); block = @{ tokens = 120000; elapsed_percent = 40; resets_at = 0 }; week_tokens = 900000 }, @{ id = 'cursor'; name = 'Cursor'; detected = $false; windows = @() })
+  $sample.plans = @(@{ id = 'codex'; name = 'Codex'; detected = $true; windows = @(@{ label = '5h'; percent = 30; resets_at = 0 }, @{ label = 'week'; percent = 86; resets_at = 0 }); week_tokens = 48000 }, @{ id = 'claude'; name = 'Claude'; detected = $true; windows = @(); block = @{ tokens = 120000; elapsed_percent = 40; resets_at = 0 }; week_tokens = 900000 }, @{ id = 'opencode'; name = 'OpenCode'; detected = $true; windows = @(); week_tokens = 21000 }, @{ id = 'cursor'; name = 'Cursor'; detected = $false; windows = @() })
+  # Every mark there is, each on its own ground.
+  $sample.minds = @(@('claude', ''), @('claude-app', ''), @('chatgpt', ''), @('codex', ''), @('hermes', ''), @('opencode', ''), @('cursor', ''))
+  $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }, @{ provider = 'hermes'; state = 'working' }, @{ provider = 'opencode'; state = 'error' }, @{ provider = 'cursor'; state = 'working' })
   $sample.lights = @(@('Calm', ''), @('Games', ''))
   $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
   $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
@@ -224,6 +227,12 @@ if ($Only -eq 'panels') {
           }
         }
       }
+    }
+  }
+  # The agents at work, in the card of the notch, dark and light.
+  foreach ($tone in 'dark', 'light') {
+    Use-Booki "agents-$tone" @{ theme = $tone; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $true; pinned = $more } {
+      Start-Sleep -Seconds 4; Move-Hand $half ($area.Bottom - 14); Start-Sleep -Milliseconds 2600; Save-Picture "agents-card-$tone" 420
     }
   }
   $env:BOOKI_SAMPLE = $null
@@ -296,7 +305,7 @@ if ($Only -eq 'panels') {
     Send-Keys '^a', 'paint', '{ENTER}'; Start-Sleep -Seconds 3; Say "paint open from the launcher: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue))"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
   }
   Use-Booki 'notes' @{} {
-    Open-Menu $paint; Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
+    Open-Menu $paint; Send-Keys '{UP}', '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
     Say "after removing paint: $((Read-Pins | ForEach-Object id) -join ' ')"
     $half = [int]($area.Width / 2); Move-Hand ($half + 90) ($area.Bottom - 12 - 66 - 32); Save-Picture 'note-over'; Push-Button 2 4; Start-Sleep -Milliseconds 900
     Say "after its undo: $((Read-Pins | ForEach-Object id) -join ' ')"; Save-Picture 'note-undone'

@@ -26,7 +26,7 @@ function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.tx
 $null = [Booki.Desk]::SetProcessDPIAware()
 # The biggest screen it can be, up to the usual one.
 $mode = [Booki.Desk+Mode]::new(); $mode.Size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $best = $null; $nth = 0
-while ([Booki.Desk]::EnumDisplaySettingsW($null, $nth++, [ref]$mode)) { if ($mode.Width -le 1920 -and $mode.Height -le 1080 -and (-not $best -or $mode.Width * $mode.Height -gt $best.Width * $best.Height)) { $best = $mode } }
+while ([Booki.Desk]::EnumDisplaySettingsW([NullString]::Value, $nth++, [ref]$mode)) { if ($mode.Width -le 1920 -and $mode.Height -le 1080 -and (-not $best -or $mode.Width * $mode.Height -gt $best.Width * $best.Height)) { $best = $mode } }
 if ($best) { Say "screen $($best.Width)x$($best.Height): $([Booki.Desk]::ChangeDisplaySettingsW([ref]$best, 0))"; Start-Sleep -Seconds 2 }
 $wide = [Booki.Desk]::GetSystemMetrics(0); $tall = [Booki.Desk]::GetSystemMetrics(1); Say "it is ${wide}x$tall"
 # A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
@@ -36,8 +36,9 @@ Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advan
 Set-ItemProperty 'HKCU:\Control Panel\Desktop' PaintDesktopVersion 0 -Type DWord
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 5
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }
-foreach ($bar in 'Shell_TrayWnd') { $null = [Booki.Desk]::ShowWindow([Booki.Desk]::FindWindowW($bar, $null), 0) }
+foreach ($bar in 'Shell_TrayWnd') { $null = [Booki.Desk]::ShowWindow([Booki.Desk]::FindWindowW($bar, [NullString]::Value), 0) }
 
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Seconds 1
 function Save-Picture([string]$Label) {
   $image = [System.Drawing.Bitmap]::new($wide, $tall); $on = [System.Drawing.Graphics]::FromImage($image)
   $on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png); $on.Dispose(); $image.Dispose()
@@ -64,7 +65,7 @@ function Find-Tile([string]$Like) {
       if ($one.Current.Name -like $Like) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) }
     }
   }
-  Say "nothing is called $Like"; @(2, 2)
+  $null = Say "nothing is called $Like"; @(2, 2)
 }
 function Open-Tile([string]$Like, [int]$Wait = 1600) { $at = Find-Tile $Like; Move-Hand $at[0] $at[1]; Push-Button; Start-Sleep -Milliseconds $Wait; $null = [Booki.Desk]::SetCursorPos(4, 4); Start-Sleep -Milliseconds 700 }
 
@@ -104,7 +105,8 @@ if (-not $light) { $light = $wall[0].FullName }; if (-not $dark) { $dark = $ligh
 foreach ($look in @(@{ name = 'light'; ground = $light }, @{ name = 'dark'; ground = $dark })) {
   Set-Ground $look.ground; $tone = $look.name
   Use-Booki "hero-$tone" @{ theme = $tone; surfaceStyle = 'glass' } '' {
-    foreach ($one in @(@('Tools*', 'group'), @('Holidays*', 'gallery'), @('Weather*', 'weather'), @('System*', 'system'), @('Devices*', 'devices'), @('Notes*', 'notes'), @('Focus*', 'focus'))) { Open-Tile $one[0] 2600; Save-Picture "$($one[1])-$tone"; Send-Keys '{ESC}', '{ESC}' }
+    Open-Tile 'Holidays*' 9000; Save-Picture "gallery-$tone"; Send-Keys '{ESC}', '{ESC}'
+    foreach ($one in @(@('Tools*', 'group'), @('Weather*', 'weather'), @('System*', 'system'), @('Devices*', 'devices'), @('Note*', 'notes'), @('Focus*', 'focus'))) { Open-Tile $one[0] 2600; Save-Picture "$($one[1])-$tone"; Send-Keys '{ESC}', '{ESC}' }
     Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; Send-Keys '^a', 'note'; Start-Sleep -Milliseconds 900; Save-Picture "launcher2-$tone"; Send-Keys '{ESC}'
   }
   Use-Booki "home-$tone" @{ theme = $tone } 'home' $null; Use-Booki "appearance-$tone" @{ theme = $tone } 'appearance' $null; Use-Booki "widgets-$tone" @{ theme = $tone } 'widgets' $null

@@ -198,6 +198,7 @@ impl Desk {
             &self.card,
             &self.hunt_panel,
             &self.gauge_panel,
+            &self.ghost,
         ]
         .into_iter()
         .flatten()
@@ -211,6 +212,7 @@ impl Desk {
             &mut self.card,
             &mut self.hunt_panel,
             &mut self.gauge_panel,
+            &mut self.ghost,
         ]
         .into_iter()
         .flatten()

@@ -53,4 +53,6 @@ pub(super) fn readings(app: &AppHandle) {
         block_on(crate::device_battery::device_batteries(app.clone(), None)),
     );
     say(Topic::Plans, block_on(crate::ai_watch::ai_usage(None)));
+    #[cfg(debug_assertions)]
+    super::gauges::sample();
 }

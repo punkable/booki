@@ -1097,7 +1097,21 @@ pub(crate) fn agent_colour(id: &str) -> Rgb {
         "claude" | "claude-app" => "#d97757",
         "cursor" => "#c6ccd8",
         "opencode" => "#b3a1ff",
+        "hermes" => "#8fb3ff",
         _ => "#10a37f",
+    };
+    parse(hex).unwrap_or(GREY)
+}
+/// The ground its mark stands on, in white: each its own, and never so light
+/// that the mark is lost.
+pub(crate) fn agent_ground(id: &str) -> Rgb {
+    let hex = match id {
+        "claude" | "claude-app" => "#d0694a",
+        "cursor" => "#17181c",
+        "opencode" => "#2a2626",
+        "hermes" => "#4a55a8",
+        "chatgpt" | "codex" => "#0d8a6b",
+        _ => "#66707d",
     };
     parse(hex).unwrap_or(GREY)
 }
@@ -1603,5 +1617,32 @@ mod tests {
             json!({ "title": "Song", "artist": "", "playing": true }),
         ));
         assert_eq!(brief(&shown("media", json!({}), &seen)), "Song by Media");
+    }
+
+    #[test]
+    fn the_mark_of_every_agent_is_seen_on_its_ground_and_is_its_own() {
+        use crate::colour::contrast;
+        let all = [
+            "claude",
+            "claude-app",
+            "codex",
+            "chatgpt",
+            "hermes",
+            "cursor",
+            "opencode",
+        ];
+        let mut grounds = std::collections::HashSet::new();
+        for id in all {
+            let mark = agent_glyph(id);
+            assert!(
+                super::super::words::glyph(mark).is_some(),
+                "{id} has no mark"
+            );
+            assert_ne!(mark, "activity", "{id}");
+            let ground = agent_ground(id);
+            assert!(contrast(ground, [255; 3]) >= 3.0, "{id} is not seen");
+            grounds.insert(ground);
+        }
+        assert_eq!(grounds.len(), 5, "each has its own ground");
     }
 }

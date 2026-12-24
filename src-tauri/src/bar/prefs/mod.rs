@@ -239,21 +239,34 @@ const GROUPS: [(&str, &[Page]); 4] = [
         &[
             ("assistant", "assist.title", "sparkles", "#8a55c8"),
             ("notices", "notices.title", "bell", "#cf6a1c"),
-            ("learning", "learn.title", "lightbulb", "#a97a08"),
             ("plugins", "plugins.title", "plugins", "#3a8a4d"),
         ],
     ),
     (
         "nav.booki",
-        &[
-            ("system", "overhaul.system", "settings", "#66707d"),
-            ("about", "ab.title", "info", "#a8683a"),
-        ],
+        &[("system", "overhaul.system", "settings", "#66707d")],
     ),
 ];
+/// Pages that hang from another one, and are not in the list at the side.
+const UNDER: [(&str, Page); 2] = [
+    (
+        "assistant",
+        ("learning", "learn.title", "lightbulb", "#a97a08"),
+    ),
+    ("system", ("about", "ab.title", "info", "#a8683a")),
+];
+/// The page another one hangs from.
+pub(crate) fn over(page: &str) -> Option<&'static Page> {
+    let (parent, _) = UNDER.iter().find(|(_, (id, ..))| *id == page)?;
+    all_pages().find(|(id, ..)| id == parent)
+}
 
 fn all_pages() -> impl Iterator<Item = &'static Page> {
-    GROUPS.iter().flat_map(|(_, pages)| pages.iter())
+    let under = UNDER.iter().map(|(_, page)| page);
+    GROUPS
+        .iter()
+        .flat_map(|(_, pages)| pages.iter())
+        .chain(under)
 }
 /// The page a name stands for now; older builds had others.
 pub(crate) fn page_of(name: &str) -> Option<&'static str> {
@@ -394,6 +407,7 @@ impl Prefs {
         let wide = (room - 56.0).min(760.0);
         let x = SIDE + ((room - wide) / 2.0).clamp(20.0, 60.0);
         let mut page = Build::new([x, 26.0, wide], (words, now, self), (measure, eyes));
+        page.high = h;
         if let Some((kind, blocked)) = &self.facts.recovery {
             let _ = kind;
             let (says, more, act, what) = if *blocked {
@@ -427,10 +441,11 @@ impl Prefs {
         }
         pages::page(&mut page);
         page.end("");
-        let long = page.y + 20.0;
+        let head = page.head;
+        let long = page.y + 20.0 - head;
         let place = |label: &str| {
             let found = page.places.iter().find(|(name, _)| name == label);
-            found.map(|(_, y)| *y)
+            found.map(|(_, y)| *y - head)
         };
         let mut wanted = self.sought.clone();
         let mut there = None;
@@ -450,7 +465,7 @@ impl Prefs {
             title: words.get("m.settings").trim_end_matches('…').into(),
             size,
             cells,
-            view: [0.0, h],
+            view: [head, h - head],
             long,
             field: Some(match self.writing {
                 "key" => Field::new(&self.written, 400).hidden(),
@@ -470,7 +485,11 @@ impl Prefs {
     fn side(&self, cells: &mut Vec<Cell>, h: f32, words: &Words) {
         let x = 14.0;
         let wide = SIDE - 24.0;
+        let here = over(self.page).map_or(self.page, |(id, ..)| id);
         let mut all = Vec::new();
+        // Its name leads to what it is.
+        let about = Cell::new([x, 11.0, wide, 36.0], Look::Line2, words.get("ab.title"));
+        all.push(about.does(Act::Pref(Pref::Go("about"))));
         all.push(Cell::new([x + 4.0, 16.0, 26.0, 26.0], Look::Logo, "Booki"));
         let name = [x + 38.0, 14.0, 90.0, 30.0];
         all.push(Cell::new(name, text(17.0, true, false), "Booki"));
@@ -495,7 +514,7 @@ impl Prefs {
             // On a low window they are closer to each other.
             let low = h < 690.0;
             // And on a lower one as close as it takes: all of them are there.
-            let many = all_pages().count() as f32;
+            let many = (all_pages().count() - UNDER.len()) as f32;
             let parts = GROUPS.iter().filter(|(group, _)| !group.is_empty());
             let room = h - 50.0 - y - parts.count() as f32 * 6.0;
             let step = (room / many).clamp(19.0, 31.0);
@@ -516,7 +535,7 @@ impl Prefs {
                     let hue = parse(hue).unwrap_or_default();
                     let look = Look::Nav(glyph, hue);
                     let cell = Cell::new([x, y, wide, tall], look, words.get(name));
-                    let cell = cell.chosen(*id == self.page);
+                    let cell = cell.chosen(*id == here);
                     all.push(cell.does(Act::Pref(Pref::Go(id))));
                     y += step;
                 }
@@ -606,7 +625,10 @@ pub(crate) mod tests {
                         assert!(x >= 0.0 && y >= 0.0 && w >= 0.0 && h >= 0.0, "{all}");
                         assert!(x + w <= width + 0.5, "{all}");
                         assert!(cell.fixed || x >= SIDE, "{all}");
-                        assert!(cell.fixed || y + h <= sheet.long + 0.5, "{all}");
+                        assert!(
+                            cell.fixed || y + h <= sheet.long + sheet.view[0] + 0.5,
+                            "{all}"
+                        );
                         assert!(cell.act.is_none() || !name.is_empty(), "nameless: {all}");
                     }
                 }

@@ -1027,6 +1027,18 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// A glyph all in one colour, also one that brings its own: on a ground of
+    /// that very colour it would not be seen.
+    pub(super) fn glyph_in(&self, name: &str, at: Box4, tint: Tint) -> Result<()> {
+        let own = super::words::glyph(name).unwrap_or("");
+        let Some(from) = own.find("fill=\"#") else {
+            return self.glyph(name, at, tint);
+        };
+        let mark = &own[from..(from + 13).min(own.len())]; // fill="#D97757
+        let plain = own.replace(mark, &format!("fill=\"{}", crate::colour::hex(tint.0)));
+        self.svg(&plain, at, tint.1)
+    }
+
     /// One of Booki's drawings, in one colour.
     pub(super) fn glyph(&self, name: &str, at: Box4, (rgb, alpha): Tint) -> Result<()> {
         let Some(svg) = super::words::glyph(name) else {
@@ -1140,6 +1152,17 @@ impl Pen<'_> {
 
     /// A picture that fills a box with round corners.
     pub(super) fn cover(&self, picture: &Pixels, at: Box4, corner: Corner) -> Result<()> {
+        self.through(picture, at, at, corner)
+    }
+
+    /// A picture that fills `at`, seen only through a part of it.
+    pub(super) fn through(
+        &self,
+        picture: &Pixels,
+        at: Box4,
+        part: Box4,
+        corner: Corner,
+    ) -> Result<()> {
         let [x, y, w, h] = at;
         let (pw, ph) = (picture.width.max(1) as f32, picture.height.max(1) as f32);
         let fill = (w / pw).max(h / ph);
@@ -1163,7 +1186,8 @@ impl Pen<'_> {
             let brush =
                 self.on
                     .CreateBitmapBrush(&self.bitmap(picture)?, Some(&how), Some(&place))?;
-            self.on.FillGeometry(&self.shape(at, corner)?, &brush, None);
+            self.on
+                .FillGeometry(&self.shape(part, corner)?, &brush, None);
         }
         Ok(())
     }
@@ -1183,6 +1207,59 @@ pub(super) struct Pixels {
 }
 
 impl Pixels {
+    /// Each `by` by `by` of it become one.
+    pub(super) fn smaller(&self, by: u32) -> Self {
+        let (width, height) = ((self.width / by).max(1), (self.height / by).max(1));
+        let mut data = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let mut sum = [0u32; 4];
+                let mut many = 0;
+                for row in y * by..((y + 1) * by).min(self.height) {
+                    for column in x * by..((x + 1) * by).min(self.width) {
+                        let at = ((row * self.width + column) * 4) as usize;
+                        for (sum, part) in sum.iter_mut().zip(&self.data[at..at + 4]) {
+                            *sum += u32::from(*part);
+                        }
+                        many += 1;
+                    }
+                }
+                data.extend(sum.map(|sum| (sum / many.max(1)) as u8));
+            }
+        }
+        Self {
+            width,
+            height,
+            data,
+        }
+    }
+
+    /// Mixed with what is around, `reach` to each side, three times over.
+    pub(super) fn blurred(mut self, reach: usize) -> Self {
+        let (w, h) = (self.width as usize, self.height as usize);
+        for _ in 0..3 {
+            for (long, step, lines, next) in [(w, 4, h, w * 4), (h, w * 4, w, 4)] {
+                for line in 0..lines {
+                    let from = line * next;
+                    let old: Vec<[u32; 4]> = (0..long)
+                        .map(|at| {
+                            let at = from + at * step;
+                            [0, 1, 2, 3].map(|part| u32::from(self.data[at + part]))
+                        })
+                        .collect();
+                    for at in 0..long {
+                        let near = &old[at.saturating_sub(reach)..(at + reach + 1).min(long)];
+                        for part in 0..4 {
+                            let sum: u32 = near.iter().map(|one| one[part]).sum();
+                            self.data[from + at * step + part] = (sum / near.len() as u32) as u8;
+                        }
+                    }
+                }
+            }
+        }
+        self
+    }
+
     /// From a file's bytes (PNG, JPEG, BMP).
     pub(super) fn read(file: &[u8]) -> Option<Self> {
         let picture = image::load_from_memory(file).ok()?.to_rgba8();

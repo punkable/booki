@@ -10,6 +10,7 @@ $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFro
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Booki -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint how);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint kind, IntPtr w, IntPtr l);
@@ -52,7 +53,9 @@ function Use-Named([string]$Name) {
   if (-not $one) { Fail "nothing can be used as '$Name'"; return }
   $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 600
 }
-function Start-Settings([string]$Label, [string]$Theme, [string]$Page) {
+# These two hang from another page.
+function Open-Under([string]$Page) { if ($Page -eq 'learning') { Use-Named $titles['assistant'] } elseif ($Page -eq 'about') { Use-Named $titles['system'] } }
+function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Alone = $false) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
   $app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/$path" } }
   $pins = @((& $app 'explorer' 'Explorer' 'explorer.exe'), (& $app 'notepad' 'Notepad' 'System32/notepad.exe'), (& $app 'paint' 'Paint' 'System32/mspaint.exe'),
@@ -61,6 +64,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page) {
   @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = $Page
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
+  if ($Alone) { return }
   foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }
   Start-Sleep -Seconds 3
   # One that does not answer would stop everything here.
@@ -99,7 +103,7 @@ foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
 foreach ($tone in 'dark', 'light') {
   Start-Settings "prefs-$tone" $tone $Pages[0]
   foreach ($page in $Pages) {
-    Use-Named $titles[$page]; Start-Sleep -Milliseconds 400; Save-Window "$page-$tone"
+    Open-Under $page; Use-Named $titles[$page]; Start-Sleep -Milliseconds 400; Save-Window "$page-$tone"
     # What does not fit is under it.
     foreach ($part in 2..4) { Turn-Wheel 7; Save-Window "$page-$tone-$part" }
   }
@@ -158,8 +162,11 @@ $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $read
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
 # The rest of the program busy: what is drawn does not wait for it.
-$env:BOOKI_SLOW = '25'; $began = Get-Date; Start-Settings 'prefs-slow' 'dark' 'home'
-foreach ($page in 'apps', 'system', 'dock') { Use-Named $titles[$page] }; Save-Screen 'slow'; Say "with the program busy for 25 s, Settings was used after $([int]((Get-Date) - $began).TotalSeconds) s"
+$env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true
+# A screen reader asks every window of the program, and the busy one too: this is asked to Windows alone.
+$since = Get-Date; $seen = $false
+while (-not $seen -and ((Get-Date) - $since).TotalSeconds -lt 24) { Start-Sleep -Milliseconds 300; $seen = [Booki.Win]::IsWindowVisible([Booki.Win]::FindWindowW('BookiPanel', 'Booki Dev — Settings')) }
+Say "with the program busy for 25 s, Settings was there after $([Math]::Round(((Get-Date) - $since).TotalSeconds, 1)) s: $seen"; Start-Sleep -Seconds 2; Save-Screen 'slow'
 Stop-Settings 'prefs-slow'; $env:BOOKI_SLOW = $null
 # As Windows 10 writes it, without the font of Windows 11.
 $env:BOOKI_OLD_FONT = '1'; Start-Settings 'prefs-ten' 'light' 'home'; Save-Screen 'ten-home'; foreach ($page in 'dock', 'widgets') { Use-Named $titles[$page]; Save-Screen "ten-$page" }
@@ -169,7 +176,8 @@ Start-Settings 'prefs-wild' 'dark' 'home'
 $leave = 'quit|reset|export|import|choose|upload|reassign|open |folder|file|turn on|get it|install|update|github|code|problem|license|donat|support|star|terms|opencode|sign|system.open|refresh list|pick'
 $dice = [Random]::new(7); $did = [System.Collections.Generic.List[string]]::new(); $ends = (Get-Date).AddSeconds(70)
 while ((Get-Date) -lt $ends -and -not $running.HasExited) {
-  $window = Get-Settings; if (-not $window) { Fail "Settings went away after: $(($did | Select-Object -Last 6) -join ' > ')"; break }
+  $window = $null; foreach ($try in 1..8) { $window = Get-Settings; if ($window) { break }; Start-Sleep -Milliseconds 250 }
+  if (-not $window) { Fail "Settings went away after: $(($did | Select-Object -Last 6) -join ' > ')"; break }
   $all = @($window.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty, $true)) | Where-Object { "$($_.Current.Name) $($_.Current.HelpText)" -notmatch $leave })
   if (-not $all.Count) { Send-Keys '{ESC}'; continue }
   $one = $all[$dice.Next($all.Count)]

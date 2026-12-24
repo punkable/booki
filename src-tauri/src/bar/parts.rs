@@ -1,12 +1,13 @@
 //! How each cell of a sheet is painted.
 use super::draw::{self, centered, Find};
 use super::field::Field;
-use super::paint::{Align, Corner, Pen, Type};
+use super::paint::{Align, Corner, Pen, Pixels, Type};
 use super::prefs::look::Sample;
 use super::sheet::{Box4, Cell, Kind, Look, Scene};
-use super::skin::{Skin, Tint};
+use super::skin::{Back, Skin, Tint};
 use super::tiles::{Picture, Stand};
 use std::cell::RefCell;
+use std::rc::Rc;
 use windows::core::Result;
 
 const DANGER: [u8; 3] = [0xe5, 0x48, 0x4d];
@@ -21,6 +22,8 @@ pub(super) struct Mood<'a> {
     pub pressed: bool,
     /// The keyboard is on it, and shows.
     pub focus: bool,
+    /// How far it has opened under the hand (0–1).
+    pub grow: f32,
     pub field: Option<&'a Field>,
     /// Said while the field is empty.
     pub hint: &'a str,
@@ -56,6 +59,59 @@ thread_local! {
     /// The picture of the desktop, while Settings show it.
     pub(super) static DESK: RefCell<Option<Picture>> = const { RefCell::new(None) };
 }
+/// The same picture made small, for cards, and what is seen of it through a
+/// frosted surface and through Mica.
+struct Small {
+    of: *const Pixels,
+    small: Rc<Pixels>,
+    frosted: Rc<Pixels>,
+    mica: Rc<Pixels>,
+}
+thread_local! {
+    static SMALL: RefCell<Option<Small>> = const { RefCell::new(None) };
+}
+
+/// Settings were closed: none of it is needed.
+pub(super) fn forget_desk() -> Option<Picture> {
+    SMALL.set(None);
+    DESK.take()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Seen {
+    Sharp,
+    Small,
+    Frosted,
+    Mica,
+}
+/// The person's own desktop, if it has a picture and it was read.
+fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
+    let picture = DESK.with_borrow(Clone::clone)?;
+    let whole = (mood.find)(&picture)?;
+    if how == Seen::Sharp {
+        return Some(whole);
+    }
+    SMALL.with_borrow_mut(|kept| {
+        let of = Rc::as_ptr(&whole);
+        if kept.as_ref().is_none_or(|kept| kept.of != of) {
+            let small = whole.smaller(4);
+            *kept = Some(Small {
+                of,
+                frosted: Rc::new(small.smaller(2).blurred(4)),
+                mica: Rc::new(small.smaller(4).blurred(9)),
+                small: Rc::new(small),
+            });
+        }
+        let kept = kept.as_ref()?;
+        Some(match how {
+            Seen::Frosted => &kept.frosted,
+            Seen::Mica => &kept.mica,
+            _ => &kept.small,
+        })
+        .cloned()
+    })
+}
+
 /// The type of a note, and the air around it.
 pub(super) const NOTED: Type = Type::new(14.0, 400);
 pub(super) const PAPER: f32 = 12.0;
@@ -64,7 +120,24 @@ fn face(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, mood: &Mood) -> R
     draw::plain_icon(pen, picture, stand, at, mood.skin, mood.find)
 }
 
-/// A piece of desktop with a page on it, and the bar over both: what is seen of
+/// The white page that lies on the desktop of a material: what is seen of it
+/// under the bar is what tells one from another.
+fn leaf([x, y, w, h]: Box4) -> Box4 {
+    [x + w * 0.5, y + 7.0, w * 0.42, h - 7.0]
+}
+fn paper(pen: &Pen, at: Box4) -> Result<()> {
+    let page = leaf(at);
+    pen.plate(page, Corner::Round(3.0), ([0xf4; 3], 1.0))?;
+    let mut down = page[1] + 7.0;
+    while down < page[1] + page[3] - 3.0 {
+        let text = [page[0] + 6.0, down, page[2] - 12.0, 2.0];
+        pen.plate(text, Corner::Round(1.0), ([0x55; 3], 0.8))?;
+        down += 5.0;
+    }
+    Ok(())
+}
+
+/// For a menu: a piece of desktop with a page on it, and the bar over both: what is seen of
 /// the page is what tells one material from another.
 fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4) -> Result<()> {
     // A piece of desktop with a page on it, and the bar over both:
@@ -132,54 +205,101 @@ fn chosen_one(pen: &Pen, cell: &Cell, art: Box4, mood: &Mood) -> Result<()> {
     )
 }
 
-/// The dock over a piece of desktop, painted as the dock paints itself.
-fn stage(pen: &Pen, sample: &Sample, at: Box4, mood: &Mood) -> Result<()> {
+/// The dock over a piece of desktop, painted as the dock paints itself, and
+/// maybe with a page under it.
+fn stage(pen: &Pen, sample: &Sample, at: Box4, page: bool, mood: &Mood) -> Result<()> {
     desktop(pen, at, None, mood)?;
+    if page {
+        paper(pen, at)?;
+    }
     let [x, y, w, h] = at;
-    let upright = sample.upright();
     let part = sample.fits([w, h]);
     let (long, deep) = (sample.long * part, sample.depth * part);
-    let gap = 14.0;
+    let gap = (h * 0.09).min(14.0);
     let from = match sample.edge.as_str() {
         "top" => [x + (w - long) / 2.0, y + gap],
         "left" => [x + gap, y + (h - long) / 2.0],
         "right" => [x + w - gap - deep, y + (h - long) / 2.0],
         _ => [x + (w - long) / 2.0, y + h - gap - deep],
     };
-    let look = |over| draw::Look {
+    // Windows blurs what is behind the real one: here it is told by hand.
+    let bar = if sample.upright() {
+        [from[0], from[1], deep, long]
+    } else {
+        [from[0], from[1], long, deep]
+    };
+    let radius = sample.skin.radius.min(sample.depth / 2.0) * part;
+    let behind = match sample.skin.back {
+        Back::Nothing => None,
+        Back::Wallpaper => Some(Seen::Mica),
+        _ => Some(Seen::Frosted),
+    };
+    if let Some(how) = behind {
+        let round = Corner::Round(radius);
+        match wall(mood, how) {
+            Some(picture) => pen.through(&picture, at, bar, round)?,
+            None => pen.plate(bar, round, (dusk(mood), 1.0))?,
+        }
+        if page && how == Seen::Frosted {
+            // The page too, with no edge to it.
+            let [left, _, wide, _] = leaf(at);
+            let edge = 9.0;
+            for step in 0..6 {
+                let off = edge * (step as f32 / 5.0 * 2.0 - 1.0);
+                let (from, to) = (
+                    (left + off).max(bar[0]),
+                    (left + wide - off).min(bar[0] + bar[2]),
+                );
+                if to > from {
+                    let part = [from, bar[1], to - from, bar[3]];
+                    pen.plate(part, Corner::Round(2.0), ([0xe4; 3], 0.27))?;
+                }
+            }
+        }
+    }
+    pen.moved(from, part, |pen| rank(pen, sample, mood))
+}
+
+/// The bar of a sample and its tiles, as big as they are, from the corner.
+fn rank(pen: &Pen, sample: &Sample, mood: &Mood) -> Result<()> {
+    let upright = sample.upright();
+    let look = draw::Look {
         skin: &sample.skin,
         size: sample.size,
         gap: 0.0,
         edge: &sample.edge,
-        over,
+        over: false,
         pressed: false,
         focus: false,
         dots: sample.dots,
         launching: false,
         find: mood.find,
     };
-    pen.moved(from, part, |pen| {
-        let whole = if upright {
-            [0.0, 0.0, sample.depth, sample.long]
+    let whole = if upright {
+        [0.0, 0.0, sample.depth, sample.long]
+    } else {
+        [0.0, 0.0, sample.long, sample.depth]
+    };
+    let radius = sample.skin.radius.min(sample.depth / 2.0);
+    if sample.skin.fill.1 > 0.0 {
+        pen.material(whole, radius, sample.skin.fill, &sample.skin)?;
+    }
+    for (tile, [begins, length]) in sample.tiles.iter().zip(&sample.places) {
+        let off = sample.pad[1];
+        let (left, top, wide) = if upright {
+            (off, *begins, sample.size)
         } else {
-            [0.0, 0.0, sample.long, sample.depth]
+            (*begins, off, *length)
         };
-        let radius = sample.skin.radius.min(sample.depth / 2.0);
-        if sample.skin.fill.1 > 0.0 {
-            pen.material(whole, radius, sample.skin.fill, &sample.skin)?;
-        }
-        for (tile, [begins, length]) in sample.tiles.iter().zip(&sample.places) {
-            let off = sample.pad[1];
-            let (left, top, wide) = if upright {
-                (off, *begins, sample.size)
-            } else {
-                (*begins, off, *length)
-            };
-            let corner = [left - draw::ROOM, top - draw::ROOM];
-            pen.moved(corner, 1.0, |pen| draw::tile(pen, tile, wide, &look(false)))?;
-        }
-        Ok(())
-    })
+        let corner = [left - draw::ROOM, top - draw::ROOM];
+        pen.moved(corner, 1.0, |pen| draw::tile(pen, tile, wide, &look))?;
+    }
+    Ok(())
+}
+
+/// What a desktop without a picture is told by.
+fn dusk(mood: &Mood) -> crate::colour::Rgb {
+    crate::colour::mix(mood.skin.accent, [29, 35, 48], 0.62)
 }
 
 /// Several lines, as many as there is room for.
@@ -249,22 +369,56 @@ fn little_dock(pen: &Pen, at: Box4, part: f32, mood: &Mood) -> Result<()> {
     Ok(())
 }
 
+/// The notch on the lower edge of a small desktop; `grow` opens it with a song.
+fn little_notch(
+    pen: &Pen,
+    [middle, edge]: [f32; 2],
+    [w, h]: [f32; 2],
+    off: f32,
+    grow: f32,
+    mood: &Mood,
+) -> Result<()> {
+    let (wide, tall) = (w + (104.0 - w) * grow, h + (25.0 - h) * grow);
+    let [x, y] = [middle - wide / 2.0, edge - off - tall];
+    // Joined to the edge, its lower corners are out of sight.
+    let under = if off > 0.0 { 0.0 } else { 8.0 };
+    let round = Corner::Round((tall / 2.0).min(9.0));
+    pen.plate([x, y, wide, tall + under], round, ([17; 3], 1.0))?;
+    let ink = ((grow - 0.45) / 0.55).clamp(0.0, 1.0);
+    if ink <= 0.0 {
+        return Ok(());
+    }
+    let cover = [x + 6.0, y + 5.0, 15.0, 15.0];
+    pen.plate(cover, Corner::Round(4.0), (mood.skin.accent, ink))?;
+    let note = super::skin::text_on(mood.skin.accent);
+    pen.glyph("music", centered(cover, 9.0), (note, ink))?;
+    for (down, long, part) in [(8.0, 34.0, 0.95), (14.0, 22.0, 0.5)] {
+        let line = [x + 27.0, y + down, long, 3.0];
+        pen.plate(line, Corner::Round(1.5), ([255; 3], part * ink))?;
+    }
+    for (nth, high) in [7.0, 12.0, 9.0, 5.0].into_iter().enumerate() {
+        let high = high * ink;
+        let bar = [
+            x + wide - 24.0 + nth as f32 * 4.5,
+            y + (25.0 - high) / 2.0,
+            2.5,
+            high,
+        ];
+        pen.plate(bar, Corner::Round(1.25), (mood.skin.accent, ink))?;
+    }
+    Ok(())
+}
+
 /// The desktop, small, with what the dock does on it.
 fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()> {
     let [x, y, w, h] = at;
     let round = Corner::Round(6.0);
-    let own = DESK.with_borrow(Clone::clone);
-    let own = own.and_then(|picture| (mood.find)(&picture));
+    let how = if w > 360.0 { Seen::Sharp } else { Seen::Small };
+    let own = wall(mood, how);
     pen.clipped(at, |pen| {
-        let deep = crate::colour::mix(mood.skin.accent, [29, 35, 48], 0.62);
-        pen.plate(at, round, (deep, 1.0))?;
-        if let Some(picture) = &own {
-            // As it is on the screen: it fills it, and what is over is cut.
-            let [pw, ph] = [picture.width.max(1) as f32, picture.height.max(1) as f32];
-            let part = (w / pw).max(h / ph);
-            let [wide, tall] = [pw * part, ph * part];
-            let place = [x + (w - wide) / 2.0, y + (h - tall) / 2.0, wide, tall];
-            pen.icon(picture, place, false)?;
+        match &own {
+            Some(picture) => pen.through(picture, at, at, round)?,
+            None => pen.plate(at, round, (dusk(mood), 1.0))?,
         }
         // Or the light of one: two soft hills.
         let hill = |x: f32, y: f32, side: f32, part: f32| {
@@ -290,18 +444,14 @@ fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()>
         let middle = x + w / 2.0;
         match scene {
             Scene::Dock => little_dock(pen, [middle - 30.0, y + h - 19.0, 60.0, 15.0], 1.0, mood),
-            Scene::Covered | Scene::Attached => {
-                let place = [middle - 17.0, y + h - 5.0, 34.0, 10.0];
-                pen.plate(place, Corner::Round(4.0), ([17; 3], 1.0))
+            Scene::Covered => little_notch(pen, [middle, y + h], [34.0, 6.0], 0.0, 0.0, mood),
+            Scene::Attached => {
+                little_notch(pen, [middle, y + h], [44.0, 8.0], 0.0, mood.grow, mood)
             }
             Scene::Floating => {
-                let place = [middle - 15.0, y + h - 12.0, 30.0, 7.0];
-                pen.plate(place, Corner::Round(3.5), ([17; 3], 1.0))
+                little_notch(pen, [middle, y + h], [40.0, 10.0], 5.0, mood.grow, mood)
             }
-            Scene::Dot => {
-                let place = [middle - 5.0, y + h - 14.0, 10.0, 10.0];
-                pen.plate(place, Corner::Round(5.0), ([17; 3], 1.0))
-            }
+            Scene::Dot => little_notch(pen, [middle, y + h], [12.0, 12.0], 5.0, mood.grow, mood),
         }
     })?;
     pen.line(at, round, 1.0, mood.ink(0.12))
@@ -852,34 +1002,38 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.glyph("check", mark, (mood.skin.mark, 1.0))?;
             }
         }
-        Look::Stage(sample) => stage(pen, sample, at, mood)?,
-        Look::Theme(fill, accent, desk) => {
+        Look::Stage(sample) => stage(pen, sample, at, false, mood)?,
+        Look::Carried(sample, part) => {
+            pen.moved([x, y], *part, |pen| rank(pen, sample, mood))?;
+        }
+        Look::Caption => {
+            pen.plate(at, Corner::Round(h / 2.0), ([20; 3], 0.62))?;
+            let how = Type::new(12.0, 600).centered();
+            pen.words(&cell.name, at, how, ([255; 3], 1.0))?;
+        }
+        Look::Theme(sample, desk) => {
             let art = [x, y, w, h - 22.0];
-            let round = Corner::Round(8.0);
-            pen.plate(art, round, (*fill, 1.0))?;
+            stage(pen, sample, art, false, mood)?;
             light(pen, art, 8.0, mood)?;
-            let side = 12.0;
-            let from = x + (w - side * 4.0 - 15.0) / 2.0;
-            for nth in 0..4 {
-                let place = [
-                    from + nth as f32 * (side + 5.0),
-                    y + (art[3] - side) / 2.0,
-                    side,
-                    side,
-                ];
-                let ink = super::skin::text_on(*fill);
-                let tint = if nth == 3 {
-                    (*accent, 1.0)
-                } else {
-                    (ink, 0.28)
-                };
-                pen.plate(place, Corner::Round(4.0), tint)?;
-            }
             if *desk {
-                let mark = [x + w - 18.0, y + 6.0, 11.0, 11.0];
-                pen.glyph("image", mark, (super::skin::text_on(*fill), 0.8))?;
+                let round = [x + 6.0, y + 6.0, 20.0, 20.0];
+                pen.plate(round, Corner::Round(10.0), ([20; 3], 0.55))?;
+                pen.glyph("image", centered(round, 11.0), ([255; 3], 1.0))?;
             }
             chosen_one(pen, cell, art, mood)?;
+        }
+        Look::New => {
+            let art = [x, y, w, h - 22.0];
+            pen.plate(art, Corner::Round(8.0), mood.ink(0.04))?;
+            pen.dashes(art, 8.0, 1.0, mood.ink(0.35))?;
+            light(pen, art, 8.0, mood)?;
+            pen.glyph("plus", centered(art, 18.0), mood.ink(0.8))?;
+            chosen_one(pen, cell, art, mood)?;
+        }
+        Look::Off => {
+            let part = if mood.over || mood.focus { 0.85 } else { 0.55 };
+            pen.plate(at, Corner::Round(h / 2.0), ([20; 3], part))?;
+            pen.glyph("x", centered(at, 10.0), ([255; 3], 1.0))?;
         }
         Look::Mine(colour) => {
             let art = [x, y, w, h - 22.0];
@@ -899,17 +1053,12 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.glyph("dropper", centered(art, 18.0), ink)?;
             chosen_one(pen, cell, art, mood)?;
         }
-        Look::Stuff { style, fill, line } => {
+        Look::Stuff(sample) => {
             let round = Corner::Round(8.0);
             let on = cell.on == Some(true);
             pen.plate(at, round, mood.ink(0.03))?;
             light(pen, at, 8.0, mood)?;
-            stuff(
-                pen,
-                style,
-                (*fill, *line),
-                [x + 8.0, y + 8.0, w - 16.0, 68.0],
-            )?;
+            stage(pen, sample, [x + 8.0, y + 8.0, w - 16.0, 68.0], true, mood)?;
             let (edge, ink) = if on {
                 (2.0, (mood.skin.mark, 1.0))
             } else {
@@ -1033,8 +1182,12 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.plate(dot, Corner::Round(dot[2] / 2.0), (*now, 1.0))?;
         }
         Look::Emblem(glyph, hue) => {
-            pen.plate(at, Corner::Round(11.0), (*hue, 1.0))?;
-            pen.glyph(glyph, centered(at, w * 0.5), ([255; 3], 1.0))?;
+            let round = Corner::Round(11.0);
+            pen.plate(at, round, (*hue, 1.0))?;
+            if crate::colour::luminance(*hue) < 0.06 && mood.skin.dark {
+                pen.line(at, round, 1.0, ([255; 3], 0.16))?; // black on black
+            }
+            pen.glyph_in(glyph, centered(at, w * 0.5), ([255; 3], 1.0))?;
         }
         Look::Nav(glyph, hue) => {
             let round = Corner::Round(6.0);

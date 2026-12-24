@@ -3,7 +3,7 @@
 use super::desk::{text, Anchor, Known};
 use super::panel::{Panel, Used};
 use super::prefs::{
-    self, apps, ask, build, home, profiles, themes, told, tools, widgets, Eyes, Pref, Prefs,
+    self, apps, ask, build, home, look, profiles, themes, told, tools, widgets, Eyes, Pref, Prefs,
     Program, Screen, Update,
 };
 use super::prefs_tools::{ask_profiles, ask_tools};
@@ -231,7 +231,7 @@ impl Stage {
             open.panel.hide();
             open.panel.destroy();
         }
-        if let Some(desk) = super::parts::DESK.take() {
+        if let Some(desk) = super::parts::forget_desk() {
             // Three megabytes that only these previews need.
             self.pictures.forget(&desk);
         }
@@ -293,6 +293,10 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
+        if open.state.page == "appearance" && open.state.before.is_none() {
+            // How it was when the page was opened, to come back to it.
+            open.state.before = Some(look::look_of(&now));
+        }
         let Some(size) = open.panel.inside() else {
             return;
         };
@@ -766,6 +770,11 @@ impl Stage {
         let cell = open.panel.over.and_then(|at| cells.get(at));
         let tried = cell.and_then(|cell| match &cell.act {
             Some(Act::Pref(Pref::Wear(patch, name))) => Some((patch.clone(), name.clone())),
+            // Resting on the way back shows how it was.
+            Some(Act::Pref(Pref::Do("look-back", _))) => {
+                let before = open.state.before.clone()?;
+                Some((before, text("themes.before").to_string()))
+            }
             Some(Act::Pref(Pref::Set("surfaceStyle", style))) => {
                 Some((json!({ "surfaceStyle": style }), cell.name.clone()))
             }
@@ -777,15 +786,28 @@ impl Stage {
         }
     }
 
-    /// Put on a whole look, and keep the way back.
+    /// "Sea · Glass", and a number when there is one already.
+    fn name_of_look(&self, now: &Value, kept: &[Value]) -> String {
+        let words = words(native_text::current());
+        let picture = self.world.wallpaper.as_ref();
+        let colours = picture.map_or(&[][..], |one| one.colours.as_slice());
+        let all = themes::all(picture.and_then(|one| one.accent.as_deref()), colours);
+        let theme = themes::worn(now, &all).map(|at| &all[at]);
+        let style = now["surfaceStyle"].as_str().unwrap_or("glass");
+        let name = format!(
+            "{} · {}",
+            themes::name(theme, words),
+            words.of("finish", style, "glass")
+        );
+        let there = |name: &str| kept.iter().any(|one| one["name"] == name);
+        let more = (2..100).map(|nth| format!("{name} {nth}"));
+        let mut all = std::iter::once(name.clone()).chain(more);
+        all.find(|name| !there(name)).unwrap_or(name)
+    }
+
+    /// Put on a whole look.
     fn wear(&mut self, patch: &Value) {
-        let now = self.prefs_now();
         if let Some(open) = &mut self.desk.prefs {
-            let look = ["colorSource", "accent", "surfaceColor", "surfaceTint"];
-            let look = look.map(|key| (key.to_string(), now[key].clone()));
-            open.state
-                .before
-                .get_or_insert_with(|| Value::Object(look.into_iter().collect()));
             open.state.trying = None;
         }
         for (key, value) in patch.as_object().into_iter().flatten() {
@@ -1584,15 +1606,31 @@ impl Stage {
                 }
             }
             "look-back" => {
-                if let Some(open) = &mut self.desk.prefs {
+                let open = self.desk.prefs.as_mut();
+                if let Some(before) = open.and_then(|open| {
                     open.state.making = false;
-                    if let Some(before) = open.state.before.take() {
-                        for (key, value) in before.as_object().into_iter().flatten() {
-                            self.set_pref(key, value.clone());
-                        }
-                        self.keep_prefs();
-                    }
+                    open.state.before.clone()
+                }) {
+                    self.wear(&before);
                 }
+            }
+            "look-keep" => {
+                let now = self.prefs_now();
+                let mut all = now["looks"].as_array().cloned().unwrap_or_default();
+                let name = self.name_of_look(&now, &all);
+                all.push(json!({ "name": name, "look": look::look_of(&now) }));
+                all.truncate(look::MOST);
+                self.set_pref("looks", all.into());
+                self.keep_prefs();
+            }
+            "look-gone" => {
+                let mut all = self.prefs_now()["looks"].take();
+                let at = about.parse().unwrap_or(usize::MAX);
+                if let Some(all) = all.as_array_mut().filter(|all| at < all.len()) {
+                    all.remove(at);
+                }
+                self.set_pref("looks", all);
+                self.keep_prefs();
             }
             "own" => {
                 let now = self

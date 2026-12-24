@@ -310,16 +310,19 @@ pub(crate) enum Look {
     Logo,
     /// The dock itself, over a piece of desktop.
     Stage(Box<Sample>),
-    /// A theme, by its fill and its accent; `true` from the desktop picture.
-    Theme(Rgb, Rgb, bool),
+    /// The bar alone, this much smaller: where it would go.
+    Carried(Box<Sample>, f32),
+    /// A few words over a picture.
+    Caption,
+    /// A whole look, worn by a few of the pins; `true` from the desktop picture.
+    Theme(Box<Sample>, bool),
+    /// A place for one more, and what takes one away.
+    New,
+    Off,
     /// A colour of one's own.
     Mine(Option<Rgb>),
     /// What the dock can be made of.
-    Stuff {
-        style: &'static str,
-        fill: Tint,
-        line: Tint,
-    },
+    Stuff(Box<Sample>),
     /// A pin in a list, and an app that could be one; `true` while it is open.
     Line2,
     Offer(bool),
@@ -420,7 +423,10 @@ impl Cell {
 
     pub(crate) fn pictures(&self) -> Vec<&Picture> {
         match &self.look {
-            Look::Stage(sample) => sample.pictures.iter().collect(),
+            Look::Stage(sample)
+            | Look::Carried(sample, _)
+            | Look::Theme(sample, _)
+            | Look::Stuff(sample) => sample.pictures.iter().collect(),
             Look::Face(picture, _)
             | Look::Small(picture, _)
             | Look::Photo(picture, _)
@@ -448,6 +454,7 @@ impl Cell {
                 | Look::Play(_)
                 | Look::Swatch(_)
                 | Look::Small(..)
+                | Look::Off
         );
         drawn && self.act.is_some()
     }

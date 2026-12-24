@@ -48,7 +48,7 @@ fn week_start() -> u8 {
 /// What this PC cannot say, for the pictures: they are taken where there is no
 /// sound, no battery and nothing playing. Never in a published Booki.
 #[cfg(debug_assertions)]
-fn sample() {
+pub(super) fn sample() {
     let given = std::env::var("BOOKI_SAMPLE").unwrap_or_default();
     let Ok(all) = serde_json::from_str::<serde_json::Value>(&given) else {
         return;
@@ -59,6 +59,7 @@ fn sample() {
         ("battery", Topic::Battery),
         ("devices", Topic::Devices),
         ("plans", Topic::Plans),
+        ("agents", Topic::Agent),
     ] {
         if !all[key].is_null() {
             tell(Tell::Said(topic, all[key].clone()));
@@ -157,6 +158,11 @@ fn sample_of(kind: &str) -> bool {
         })
     };
     match kind {
+        "ai" if !all["minds"].is_null() => {
+            let all = pairs("minds").enumerate();
+            let all = all.map(|(nth, (id, ..))| (id, nth as isize + 1));
+            hears(Heard::Minds(all.collect(), Vec::new()));
+        }
         "wifi" => {
             let all = pairs("networks").map(|(ssid, signal, _)| crate::connectivity::WifiNetwork {
                 ssid,

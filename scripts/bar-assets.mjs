@@ -67,7 +67,7 @@ function dates(lang) {
 
 /* What the sources themselves name: any literal that is a text or a glyph of
    ours. The lists above are for the names that are put together. */
-const sources = new URL("../src-tauri/src/bar/", import.meta.url);
+const sources = new URL("../src-tauri/src/", import.meta.url);
 const rust = readdirSync(sources, { recursive: true }).map((name) => name.replaceAll("\\", "/")).filter((name) => name.endsWith(".rs"));
 const literals = new Set(rust
   .flatMap((name) => [...readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.-]*)"/gi)].map((match) => match[1])));

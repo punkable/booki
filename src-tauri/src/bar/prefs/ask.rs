@@ -62,6 +62,9 @@ pub(super) fn page(to: &mut Build) {
             sends(to);
         }
     }
+    to.end("");
+    to.open();
+    to.leads(to.t("learn.title"), to.t("learn.hint"), "learning");
 }
 
 fn suggestions(to: &mut Build, does: bool) {

@@ -5,10 +5,13 @@ use super::super::sheet::{Act, Box4, Cell, Kind, Look};
 use super::super::skin::{skin, Skin, STYLES};
 use super::super::tiles::{pictures_of, tiles, Picture, Tile};
 use super::build::{put, words, Build};
-use super::{themes, Pref};
+use super::{themes, Eyes, Pref};
 use crate::colour::{hex, parse, seen};
 use crate::config::Config;
 use serde_json::{json, Value};
+
+/// How many looks of one's own are kept.
+pub(crate) const MOST: usize = 12;
 
 /// The bar, to be painted as it is, smaller when it has to be.
 #[derive(Clone, PartialEq, Debug)]
@@ -40,33 +43,63 @@ impl Sample {
     }
 }
 
+/// The bar these settings make, with these tiles.
+pub(crate) fn sample_of(cfg: &Config, all: Vec<Tile>, eyes: &Eyes) -> Box<Sample> {
+    let lengths: Vec<_> = all.iter().map(|tile| tile.length).collect();
+    let how = Measures {
+        size: cfg.icon_size as f32,
+        gap: cfg.spacing as f32,
+        compact: cfg.compact,
+        vertical: matches!(cfg.edge.as_str(), "left" | "right"),
+        scrolls: true,
+    };
+    let made = layout(&lengths, how, 1.0e6, "center");
+    Box::new(Sample {
+        places: made.places.iter().map(|one| [one.at, one.length]).collect(),
+        size: made.size,
+        depth: made.depth,
+        long: made.length,
+        pad: made.pad,
+        skin: skin(cfg, eyes.world, eyes.now.hour.into()),
+        edge: cfg.edge.clone(),
+        dots: cfg.show_indicators,
+        pictures: all.iter().flat_map(pictures_of).collect(),
+        tiles: all,
+    })
+}
+
+/// The first few of what is pinned, for a bar that is seen small.
+fn few(now: &Value) -> Config {
+    let mut cfg: Config = serde_json::from_value(now.clone()).unwrap_or_default();
+    cfg.pinned
+        .retain(|pin| matches!(pin.kind.as_str(), "app" | "folder" | "group" | "file"));
+    cfg.pinned.truncate(4);
+    if cfg.pinned.is_empty() {
+        // Nothing yet: what it could have.
+        let bin = json!([{ "id": "bin", "name": "", "path": "", "kind": "trash" }]);
+        cfg.pinned = serde_json::from_value(bin).unwrap_or_default();
+    }
+    cfg.edge = "bottom".into();
+    cfg.show_indicators = false;
+    cfg
+}
+
 impl Build<'_> {
     /// The dock these settings make.
     pub(crate) fn sample(&self, now: &Value) -> Option<Box<Sample>> {
         let cfg: Config = serde_json::from_value(now.clone()).ok()?;
         let all = tiles(&cfg, self.eyes.around, self.eyes.now, self.words);
-        let lengths: Vec<_> = all.iter().map(|tile| tile.length).collect();
-        let upright = matches!(cfg.edge.as_str(), "left" | "right");
-        let how = Measures {
-            size: cfg.icon_size as f32,
-            gap: cfg.spacing as f32,
-            compact: cfg.compact,
-            vertical: upright,
-            scrolls: true,
-        };
-        let made = layout(&lengths, how, 1.0e6, "center");
-        Some(Box::new(Sample {
-            places: made.places.iter().map(|one| [one.at, one.length]).collect(),
-            size: made.size,
-            depth: made.depth,
-            long: made.length,
-            pad: made.pad,
-            skin: skin(&cfg, self.eyes.world, self.eyes.now.hour.into()),
-            edge: cfg.edge,
-            dots: cfg.show_indicators,
-            pictures: all.iter().flat_map(pictures_of).collect(),
-            tiles: all,
-        }))
+        Some(sample_of(&cfg, all, &self.eyes))
+    }
+
+    /// A few of its tiles in this look. `base` is what they are without it.
+    fn worn(&self, base: &(Config, Vec<Tile>), patch: &Value) -> Box<Sample> {
+        let mut cfg = serde_json::to_value(&base.0).unwrap_or_default();
+        for (key, value) in patch.as_object().into_iter().flatten() {
+            put(&mut cfg, key, value.clone());
+        }
+        let cfg: Config = serde_json::from_value(cfg).unwrap_or_else(|_| base.0.clone());
+        sample_of(&cfg, base.1.clone(), &self.eyes)
     }
 
     /// The settings with something else in them.
@@ -89,8 +122,111 @@ impl Build<'_> {
     }
 }
 
+/// What a whole look is made of.
+pub(crate) const LOOK: [&str; 13] = [
+    "surfaceStyle",
+    "materialStrength",
+    "surfaceColor",
+    "surfaceTint",
+    "colorSource",
+    "accent",
+    "theme",
+    "iconSize",
+    "spacing",
+    "cornerRadius",
+    "magnification",
+    "zoom",
+    "magnifyStyle",
+];
+/// How it looks now, to come back to it or to keep it.
+pub(crate) fn look_of(now: &Value) -> Value {
+    let all = LOOK.map(|key| (key.to_string(), now[key].clone()));
+    Value::Object(
+        all.into_iter()
+            .filter(|(_, value)| !value.is_null())
+            .collect(),
+    )
+}
+fn alike(a: &Value, b: &Value) -> bool {
+    match (a.as_f64(), b.as_f64()) {
+        (Some(a), Some(b)) => (a - b).abs() < 0.001,
+        _ => a == b,
+    }
+}
+/// Whether the dock wears all of a look.
+pub(crate) fn wears(now: &Value, patch: &Value) -> bool {
+    let mut all = patch.as_object().into_iter().flatten();
+    // A colour of one's own is only told when it is used.
+    let own = now["colorSource"] == "custom";
+    all.all(|(key, value)| (key == "accent" && !own) || alike(&now[key], value))
+}
+
+/// Looks that are whole: a colour, a material, a shape and a way to move.
+fn styles() -> [(&'static str, Value); 6] {
+    let of = |[style, fill, source, accent, theme]: [&str; 5],
+              [icon, gap, round, zoom]: [f64; 4]| {
+        json!({
+            "surfaceStyle": style, "materialStrength": 60, "surfaceColor": fill, "surfaceTint": "",
+            "colorSource": source, "accent": accent, "theme": theme, "iconSize": icon,
+            "spacing": gap, "cornerRadius": round, "magnification": zoom > 1.0,
+            "zoom": if zoom > 1.0 { zoom } else { 1.25 }, "magnifyStyle": "smooth",
+        })
+    };
+    [
+        (
+            "booki",
+            of(
+                ["glass", "auto", "custom", "#dfaa75", "system"],
+                [48.0, 6.0, 16.0, 1.25],
+            ),
+        ),
+        (
+            "windows",
+            of(
+                ["acrylic", "auto", "windows", "#dfaa75", "system"],
+                [40.0, 4.0, 8.0, 1.0],
+            ),
+        ),
+        (
+            "desk",
+            of(
+                ["mica", "wallpaper", "wallpaper", "#dfaa75", "system"],
+                [48.0, 8.0, 18.0, 1.25],
+            ),
+        ),
+        (
+            "air",
+            of(
+                ["none", "auto", "custom", "#dfaa75", "system"],
+                [56.0, 10.0, 12.0, 1.4],
+            ),
+        ),
+        (
+            "ink",
+            of(
+                ["solid", "auto", "custom", "#8d96a3", "dark"],
+                [44.0, 6.0, 22.0, 1.15],
+            ),
+        ),
+        (
+            "candy",
+            of(
+                ["clear", "accent", "custom", "#e8639b", "light"],
+                [52.0, 8.0, 24.0, 1.35],
+            ),
+        ),
+    ]
+}
+
+/// As many cards in a row as there is room for: their side and how many.
+fn cards(to: &Build) -> (f32, usize) {
+    let many = ((to.wide - 22.0) / 150.0).floor().clamp(2.0, 6.0);
+    // Twelve of them: no row is left with one.
+    let many = if many == 5.0 { 4.0 } else { many };
+    ((to.wide - 32.0 - 10.0 * (many - 1.0)) / many, many as usize)
+}
+
 pub(super) fn page(to: &mut Build) {
-    to.title("palette", to.t("tab.appearance"), to.t("lookPage.hint"));
     let picture = to.eyes.world.wallpaper.as_ref();
     let accent = picture.and_then(|one| one.accent.as_deref());
     let colours = picture.map_or(&[][..], |one| one.colours.as_slice());
@@ -98,22 +234,19 @@ pub(super) fn page(to: &mut Build) {
     let worn = themes::worn(to.now, &all);
     let making = to.state.making || worn.is_none();
     let style = to.text("surfaceStyle", "glass").to_string();
+    let mine = super::build::at(to.now, "looks").as_array().cloned();
+    let mine = mine.unwrap_or_default();
 
-    // It wears what is being tried.
-    let tried = to.state.trying.as_ref();
-    let shown = tried.map_or_else(|| to.now.clone(), |(patch, _)| to.with(patch));
-    let upright = matches!(to.text("edge", "bottom"), "left" | "right");
-    let [x, y, wide, tall] = to.stage(&shown, if upright { 300.0 } else { 210.0 });
-    let name = match tried {
-        Some((_, name)) => to.words.with("themes.trying", "name", name),
-        None => {
-            let theme = worn.filter(|_| !making).map(|at| &all[at]);
-            let stuff = to.words.of("finish", &style, "glass");
-            format!("{} · {stuff}", themes::name(theme, to.words))
-        }
-    };
+    // Beside the title: what is done to all of it.
+    let (x, y, wide) = (to.x, to.y, to.wide);
     let mut end = x + wide;
-    let mut button = |to: &mut Build, glyph, key, act| {
+    let changed = to.state.before.as_ref();
+    let changed = changed.is_some_and(|before| !wears(to.now, before));
+    let mut buttons = vec![("sparkles", "themes.surprise", "surprise")];
+    if changed {
+        buttons.push(("undo", "themes.back", "look-back"));
+    }
+    for (glyph, key, act) in buttons {
         let says = to.t(key);
         let long = (to.measure)(says, 13.0, 600) + 46.0;
         end -= long;
@@ -122,16 +255,85 @@ pub(super) fn page(to: &mut Build) {
             kind: Kind::Plain,
         };
         let act = Act::Pref(Pref::Do(act, String::new()));
-        to.push(Cell::new([end, y + tall + 10.0, long, 32.0], look, says).does(act));
+        to.push(Cell::new([end, y + 6.0, long, 32.0], look, says).does(act));
         end -= 8.0;
-    };
-    button(to, "sparkles", "themes.surprise", "surprise");
-    if to.state.before.is_some() {
-        button(to, "undo", "themes.back", "look-back");
     }
-    let place = [x + 2.0, y + tall + 10.0, (end - x).max(60.0), 32.0];
-    to.push(Cell::new(place, words(13.0, true, false), name));
-    to.y += 60.0;
+    to.wide = (end - x).max(200.0);
+    to.title("palette", to.t("tab.appearance"), to.t("lookPage.hint"));
+    to.wide = wide;
+    to.y -= 8.0;
+
+    // It wears what is being tried, and stays while the rest scrolls.
+    let tried = to.state.trying.as_ref();
+    let shown = tried.map_or_else(|| to.now.clone(), |(patch, _)| to.with(patch));
+    let tall = (to.high * 0.27).clamp(104.0, 210.0);
+    let [x, y, ..] = to.stage(&shown, tall);
+    let name = match tried {
+        Some((_, name)) => to.words.with("themes.trying", "name", name),
+        None => {
+            let theme = worn.filter(|_| !making).map(|at| &all[at]);
+            let stuff = to.words.of("finish", &style, "glass");
+            format!("{} · {stuff}", themes::name(theme, to.words))
+        }
+    };
+    let long = ((to.measure)(&name, 12.0, 600) + 24.0).min(wide - 20.0);
+    to.push(Cell::new(
+        [x + 10.0, y + 10.0, long, 24.0],
+        Look::Caption,
+        name,
+    ));
+    to.y += 12.0;
+    to.pin();
+    to.y += 10.0;
+
+    let base = few(to.now);
+    let faces = tiles(&base, to.eyes.around, to.eyes.now, to.words);
+    let base = (base, faces);
+    let (side, many) = cards(to);
+    let grid = |nth: usize, [x, y]: [f32; 2], tall: f32| {
+        [
+            x + 16.0 + (nth % many) as f32 * (side + 10.0),
+            y + 14.0 + (nth / many) as f32 * (tall + 10.0),
+            side,
+            tall,
+        ]
+    };
+
+    to.section_that("sparkles", to.t("styles.title"), to.t("styles.hint"));
+    let presets = styles();
+    let room = mine.len() < MOST;
+    let count = presets.len() + mine.len() + usize::from(room);
+    let [x, y, ..] = to.row(count.div_ceil(many) as f32 * 108.0 + 18.0);
+    let mut nth = 0;
+    let mut next = || {
+        nth += 1;
+        grid(nth - 1, [x, y], 98.0)
+    };
+    for (id, patch) in presets {
+        let name = to.words.get(&format!("styles.{id}"));
+        let look = Look::Theme(to.worn(&base, &patch), false);
+        let on = wears(to.now, &patch);
+        let act = Act::Pref(Pref::Wear(patch, name.into()));
+        to.push(Cell::new(next(), look, name).does(act).chosen(on));
+    }
+    for (at, one) in mine.iter().enumerate() {
+        let name = one["name"].as_str().unwrap_or("");
+        let patch = look_of(&one["look"]);
+        let look = Look::Theme(to.worn(&base, &patch), false);
+        let place = next();
+        let on = wears(to.now, &patch);
+        let act = Act::Pref(Pref::Wear(patch, name.into()));
+        to.push(Cell::new(place, look, name).does(act).chosen(on));
+        let gone = [place[0] + side - 26.0, place[1] + 6.0, 20.0, 20.0];
+        let act = Act::Pref(Pref::Do("look-gone", at.to_string()));
+        let says = to.words.with("styles.forget", "name", name);
+        to.push(Cell::new(gone, Look::Off, says).does(act));
+    }
+    if room {
+        let act = Act::Pref(Pref::Do("look-keep", String::new()));
+        let name = to.t("styles.keep");
+        to.push(Cell::new(next(), Look::New, name).does(act).chosen(false));
+    }
 
     let hint = if all[0].desk {
         "themes.hintDesk"
@@ -139,27 +341,14 @@ pub(super) fn page(to: &mut Build) {
         "themes.hint"
     };
     to.section_that("palette", to.t("themes.title"), to.t(hint));
-    let many = ((to.wide - 20.0) / 108.0).floor().clamp(3.0, 6.0);
-    let side = (to.wide - 32.0 - 10.0 * (many - 1.0)) / many;
-    let rows = (12.0 / many).ceil();
-    let [x, y, ..] = to.row(rows * 92.0 + 18.0);
+    let [x, y, ..] = to.row(12_usize.div_ceil(many) as f32 * 108.0 + 18.0);
     for at in 0..12 {
         let theme = all.get(at);
-        let place = [
-            x + 16.0 + (at as f32 % many) * (side + 10.0),
-            y + 14.0 + (at as f32 / many).floor() * 92.0,
-            side,
-            82.0,
-        ];
+        let place = grid(at, [x, y], 98.0);
         let name = themes::name(theme, to.words);
         let cell = match theme {
             Some(theme) => {
-                let mut cfg = to.with(&theme.patch);
-                cfg["surfaceStyle"] = "acrylic".into();
-                cfg["reduceTransparency"] = false.into();
-                let cfg: Config = serde_json::from_value(cfg).unwrap_or_default();
-                let skin = skin(&cfg, to.eyes.world, 12);
-                let look = Look::Theme(skin.fill.0, skin.accent, theme.desk);
+                let look = Look::Theme(to.worn(&base, &theme.patch), theme.desk);
                 let act = Act::Pref(Pref::Wear(theme.patch.clone(), name.into()));
                 let on = worn == Some(at) && !making;
                 Cell::new(place, look, name).does(act).chosen(on)
@@ -182,7 +371,7 @@ pub(super) fn page(to: &mut Build) {
     }
 
     to.section_that("material", to.t("finish.title"), to.t("finish.desc"));
-    materials(to, &style);
+    materials(to, &style, &base);
     let reduced = to.on("reduceTransparency", false) || !to.eyes.world.transparency;
     if style == "mica" && !to.eyes.mica {
         to.notice(0, to.t("finish.micaOld"), None);
@@ -341,7 +530,7 @@ pub(super) fn colour(to: &mut Build, hand: &Hand, now: crate::colour::Rgb) {
     to.y += 50.0;
 }
 
-fn materials(to: &mut Build, now: &str) {
+fn materials(to: &mut Build, now: &str, base: &(Config, Vec<Tile>)) {
     let many = if to.wide < 480.0 { 2 } else { 3 };
     let side = (to.wide - 32.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
     let hints = STYLES.map(|style| {
@@ -354,8 +543,6 @@ fn materials(to: &mut Build, now: &str) {
     let [x, y, ..] = to.row(rows * (tall + 10.0) + 18.0);
     for (at, style) in STYLES.into_iter().enumerate() {
         let patch = json!({ "surfaceStyle": style, "reduceTransparency": false });
-        let cfg: Config = serde_json::from_value(to.with(&patch)).unwrap_or_default();
-        let look = skin(&cfg, to.eyes.world, 12);
         let place = [
             x + 16.0 + (at % many) as f32 * (side + 10.0),
             y + 14.0 + (at / many) as f32 * (tall + 10.0),
@@ -363,11 +550,7 @@ fn materials(to: &mut Build, now: &str) {
             tall,
         ];
         let name = to.words.get(&format!("finish.{style}"));
-        let shown = Look::Stuff {
-            style,
-            fill: look.fill,
-            line: look.line,
-        };
+        let shown = Look::Stuff(to.worn(base, &patch));
         let act = Act::Pref(Pref::Set("surfaceStyle", style.into()));
         let cell = Cell::new(place, shown, name);
         let cell = cell.says(to.words.get(&format!("finish.{style}Hint")));

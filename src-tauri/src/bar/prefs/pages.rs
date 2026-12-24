@@ -661,6 +661,8 @@ fn system(to: &mut Build) {
     let label = (to.t("act.reset"), to.t("ab.resetHint"));
     to.button(label, says, kind, act("reset"));
     to.end(to.t("faq.fact.net"));
+    to.open();
+    to.leads(to.t("ab.title"), to.t("ab.pageHint"), "about");
 }
 
 fn updates(to: &mut Build) {
