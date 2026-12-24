@@ -18,6 +18,9 @@ mod desk;
 #[cfg(windows)]
 mod draw;
 mod field;
+mod flyout;
+#[cfg(windows)]
+mod folders;
 #[cfg(windows)]
 mod hands;
 #[cfg(windows)]

@@ -568,6 +568,7 @@ impl Stage {
             self.refresh();
         }
         if settings || again {
+            self.renew_flyout();
             self.renew_menu();
         }
         true
@@ -771,7 +772,12 @@ impl Stage {
                 let any = |pin: &config::PinnedApp| {
                     pin.kind == "widget" && cards::widget_of(pin) == widget
                 };
-                self.cfg.pinned.iter().any(any)
+                // A group shows its widgets too while it is open.
+                let group = self.desk.flyout.as_ref().map(|flyout| flyout.id.as_str());
+                self.cfg
+                    .pinned
+                    .iter()
+                    .any(|pin| any(pin) || (group == Some(&pin.id) && pin.children.iter().any(any)))
             }
         };
         let kinds = [
@@ -1418,6 +1424,7 @@ impl Stage {
         }
         if turns || (now.second, now.minute) != (self.said_at.second, self.said_at.minute) {
             self.refresh();
+            self.renew_flyout();
         }
     }
 

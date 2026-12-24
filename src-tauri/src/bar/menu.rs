@@ -9,9 +9,10 @@ use super::words::Words;
 use crate::config::{Config, PinnedApp};
 use serde_json::{json, Value};
 
-const PAD: f32 = 5.0;
-const ROW: f32 = 33.0;
-const LEAST: f32 = 214.0;
+const PAD: f32 = 4.0;
+/// A row and the air under it.
+const ROW: f32 = 34.0;
+const LEAST: f32 = 220.0;
 const MOST: f32 = 340.0;
 
 /// What the menus are made from.
@@ -28,6 +29,9 @@ pub(crate) struct Around<'a> {
     pub profiles: Option<&'a [String]>,
     /// Widgets that hid themselves as there is nothing to show.
     pub away: &'a [String],
+    /// How the group or the folder that is open is seen: its view, and the
+    /// order of a folder.
+    pub seen: Option<(&'a str, Option<&'a str>)>,
     pub guess: Option<(&'a str, &'a str, &'a str, String)>,
     /// How wide a text of this size and weight is.
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
@@ -151,7 +155,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         }
         let folder = Act::AddTo(id(), true);
         all.push(row("folder-plus", text("m.addFolder"), folder));
-        let look = Act::Ask("look", json!({ "id": pin.id }));
+        let look = Act::Customize(id());
         all.push(row("pencil", text("refine.customize"), look));
     }
     if kind == "widget" {
@@ -395,6 +399,47 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 all.push(row("send", text("blip.send"), sends));
             }
         }
+        Menu::Views => {
+            let (view, order) = on.seen?;
+            let choice = |key: String, now: bool, glyph: &'static str, act: Act| {
+                row(if now { "check" } else { glyph }, text(&key), act)
+            };
+            if let Some(order) = order {
+                for one in super::flyout::ORDERS {
+                    let key = match one {
+                        "modified" => "integral.sortModified",
+                        "name" => "integral.sortName",
+                        _ => "integral.sortNameDescending",
+                    };
+                    all.push(choice(key.into(), one == order, "list", Act::Order(one)));
+                }
+                all.push(Item::Line);
+                for one in super::flyout::FOLDER_VIEWS {
+                    let glyph = if one == "gallery" { "image" } else { "grid" };
+                    all.push(choice(
+                        format!("folder.{one}"),
+                        one == view,
+                        glyph,
+                        Act::View(one),
+                    ));
+                }
+            } else {
+                for one in super::flyout::GROUP_VIEWS {
+                    all.push(choice(
+                        format!("refine.{one}"),
+                        one == view,
+                        "grid",
+                        Act::View(one),
+                    ));
+                }
+            }
+        }
+        Menu::Add(id) => {
+            let app = Act::AddTo(id.clone(), false);
+            all.push(row("app", text("m.app"), app));
+            let folder = Act::AddTo(id.clone(), true);
+            all.push(row("folder", text("m.folder"), folder));
+        }
         Menu::People(paths, names) => {
             all.push(Item::Head(text("blip.choose"), String::new()));
             for name in names {
@@ -429,11 +474,11 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
         .iter()
         .map(|item| match item {
             Item::Head(name, says) => {
-                let name = (on.measure)(name, 13.0, 600);
-                name.max((on.measure)(says, 11.5, 400)) + 24.0
+                let name = (on.measure)(name, 14.0, 600);
+                name.max((on.measure)(says, 12.0, 400)) + 34.0
             }
-            Item::Row(_, text, ..) => (on.measure)(text, 13.0, 400) + 54.0,
-            Item::Next(_, text, _) => (on.measure)(text, 13.0, 400) + 78.0,
+            Item::Row(_, text, ..) => (on.measure)(text, 14.0, 400) + 62.0,
+            Item::Next(_, text, _) => (on.measure)(text, 14.0, 400) + 86.0,
             _ => 0.0,
         })
         .fold(LEAST, f32::max)
@@ -452,15 +497,19 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
                     kind: Kind::Quiet,
                     next: false,
                 };
-                let back = Cell::new([PAD, y, inner, ROW], look, on.words.get("refine.back"));
+                let back = Cell::new(
+                    [PAD, y, inner, ROW - 2.0],
+                    look,
+                    on.words.get("refine.back"),
+                );
                 cells.push(back.does(Act::Menu(menu)).stays());
                 fixed = y + ROW;
                 ROW
             }
             Item::Head(name, says) => {
-                let tall = if says.is_empty() { 30.0 } else { 46.0 };
+                let tall = if says.is_empty() { 34.0 } else { 48.0 };
                 title.clone_from(&name);
-                let head = Cell::new([PAD + 8.0, y, inner - 16.0, tall], Look::Head, name);
+                let head = Cell::new([PAD + 11.0, y, inner - 22.0, tall], Look::Head, name);
                 cells.push(head.says(says).stays());
                 fixed = y + tall;
                 tall
@@ -471,7 +520,7 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
                     kind,
                     next: false,
                 };
-                cells.push(Cell::new([PAD, y, inner, ROW], look, text).does(act));
+                cells.push(Cell::new([PAD, y, inner, ROW - 2.0], look, text).does(act));
                 ROW
             }
             Item::Next(glyph, text, menu) => {
@@ -480,13 +529,13 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
                     kind: Kind::Plain,
                     next: true,
                 };
-                let next = Cell::new([PAD, y, inner, ROW], look, text);
+                let next = Cell::new([PAD, y, inner, ROW - 2.0], look, text);
                 cells.push(next.does(Act::Menu(menu)));
                 ROW
             }
             Item::Label(text) => {
                 cells.push(Cell::new(
-                    [PAD + 8.0, y, inner - 16.0, 30.0],
+                    [PAD + 11.0, y, inner - 22.0, 30.0],
                     Look::Label,
                     text,
                 ));
@@ -508,8 +557,8 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
                 70.0
             }
             Item::Line => {
-                cells.push(Cell::new([PAD, y + 4.0, inner, 1.0], Look::Line, ""));
-                9.0
+                cells.push(Cell::new([0.0, y + 2.0, wide, 1.0], Look::Line, ""));
+                7.0
             }
         };
         y += tall;
@@ -555,6 +604,7 @@ mod tests {
             recents,
             profiles: None,
             away: &[],
+            seen: None,
             guess: None,
             measure: &measure,
         };

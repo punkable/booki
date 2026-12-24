@@ -2,7 +2,7 @@
 use serde::Serialize;
 use std::{fs, path::Path, time::SystemTime};
 
-#[derive(Clone, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub struct DirItem {
     pub name: String,
     pub path: String,
@@ -23,7 +23,7 @@ pub struct Summary {
     pub pictures: usize,
 }
 
-const PICTURES: &[&str] = &[
+pub(crate) const PICTURES: &[&str] = &[
     "jpg", "jpeg", "png", "gif", "bmp", "webp", "avif", "heic", "heif", "tif", "tiff", "mp4",
     "mkv", "mov", "avi", "webm", "m4v", "wmv",
 ];

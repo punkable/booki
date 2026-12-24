@@ -315,11 +315,13 @@ version = "1.5.1"
 dependencies = [
  "base64 0.23.1",
  "dirs",
+ "drag",
  "hidapi",
  "image",
  "log",
  "notify",
  "png 0.18.1",
+ "raw-window-handle",
  "ruzstd",
  "serde",
  "serde_json",

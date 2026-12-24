@@ -14,6 +14,10 @@ struct Dates {
     date: String,
     day_month: String,
     month_weekday: String,
+    day_short: String,
+    /// Bytes and what is a thousand times each, and what parts a number.
+    units: Vec<String>,
+    decimal: String,
     /// "AM" and "PM", where the day is told in halves.
     halves: Option<[String; 2]>,
 }
@@ -40,6 +44,26 @@ pub(crate) struct Now {
 }
 
 impl Now {
+    /// Seconds from the time of the world to the PC's own.
+    pub(crate) fn offset(&self) -> i64 {
+        let (y, m, d) = (
+            i64::from(self.year),
+            i64::from(self.month),
+            i64::from(self.day),
+        );
+        // The other way of `civil`.
+        let year = if m <= 2 { y - 1 } else { y };
+        let era = year.div_euclid(400);
+        let of_era = year - era * 400;
+        let of_year = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+        let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
+        let time =
+            i64::from(self.hour) * 3600 + i64::from(self.minute) * 60 + i64::from(self.second);
+        // Whole quarters of an hour: the two were not read at the same moment.
+        let away = (days * 86_400 + time - self.ms / 1000) as f64;
+        (away / 900.0).round() as i64 * 900
+    }
+
     /// "2026-12-23", as tasks are ticked off.
     pub(crate) fn date(&self) -> String {
         format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
@@ -52,6 +76,38 @@ pub(crate) fn words(language: &str) -> &'static Words {
         serde_json::from_str(include_str!("words.json")).expect("the bar's words are well written")
     });
     all.get(language).unwrap_or_else(|| &all["en"])
+}
+
+/// The day some days after the first of 1970, as year, month and day.
+fn civil(days: i64) -> (i64, u32, u32) {
+    let days = days + 719_468;
+    let era = days.div_euclid(146_097);
+    let of_era = days.rem_euclid(146_097);
+    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let shifted = (5 * of_year + 2) / 153;
+    let day = (of_year - (153 * shifted + 2) / 5 + 1) as u32;
+    let month = if shifted < 10 {
+        shifted + 3
+    } else {
+        shifted - 9
+    } as u32;
+    (year + era * 400 + i64::from(month <= 2), month, day)
+}
+
+/// The glyphs a group can wear, by their names.
+pub(crate) fn library() -> &'static [&'static str] {
+    static ALL: OnceLock<Vec<&'static str>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let all: HashMap<&'static str, serde::de::IgnoredAny> =
+            serde_json::from_str(include_str!("glyphs.json")).unwrap_or_default();
+        let mut all: Vec<_> = all
+            .into_keys()
+            .filter(|name| name.starts_with("lib:"))
+            .collect();
+        all.sort_unstable();
+        all
+    })
 }
 
 /// The drawing of a glyph, with `currentColor` where its colour goes.
@@ -128,6 +184,50 @@ impl Words {
         self.dated(&self.dates.month_weekday, now, false)
     }
     /// "Wednesday"
+    /// "2,4 MB".
+    pub(crate) fn size(&self, bytes: u64) -> String {
+        let units = &self.dates.units;
+        let mut value = bytes as f64;
+        let mut at = 0;
+        while value >= 1000.0 && at + 1 < units.len() {
+            value /= 1024.0;
+            at += 1;
+        }
+        let number = if at > 0 && value < 10.0 {
+            let number = format!("{value:.1}");
+            number
+                .trim_end_matches(".0")
+                .replace('.', &self.dates.decimal)
+        } else {
+            format!("{value:.0}")
+        };
+        format!("{number} {}", units[at])
+    }
+
+    /// When something was changed: the time today, or else the day. Both are
+    /// seconds, in the PC's own time.
+    pub(crate) fn moment(&self, at: i64, now: i64) -> String {
+        const DAY: i64 = 86_400;
+        if at <= 0 {
+            return String::new();
+        }
+        if at.div_euclid(DAY) == now.div_euclid(DAY) {
+            let minute = at.rem_euclid(DAY) / 60;
+            return format!("{}:{:02}", minute / 60, minute % 60);
+        }
+        let (year, month, day) = civil(at.div_euclid(DAY));
+        let text = self
+            .dates
+            .day_short
+            .replace("{day}", &day.to_string())
+            .replace("{month}", &self.dates.months[month as usize - 1]);
+        if year == civil(now.div_euclid(DAY)).0 {
+            text
+        } else {
+            format!("{text} {year}")
+        }
+    }
+
     pub(crate) fn weekday(&self, now: &Now) -> String {
         let name = self.dated("{weekday}", now, true);
         let mut letters = name.chars();
@@ -174,6 +274,33 @@ pub(super) mod tests {
         assert_eq!(words("es").weekday(&NOW), "Miércoles");
         assert_eq!(words("es").day_month(&NOW), "23 de diciembre");
         assert_eq!(NOW.date(), "2026-12-23");
+    }
+
+    #[test]
+    fn sizes_and_days_are_told_as_each_language_does() {
+        assert_eq!(words("en").size(512), "512 byte");
+        assert_eq!(words("es").size(2_516_582), "2,4 MB");
+        assert_eq!(words("en").size(2_000 * 1024), "2 MB");
+        assert_eq!(civil(0), (1970, 1, 1));
+        assert_eq!(civil(20_811), (2026, 12, 24));
+        let there = Now {
+            year: 2026,
+            month: 12,
+            day: 24,
+            hour: 1,
+            minute: 30,
+            second: 10,
+            ms: (20_811 * 86_400 - 2 * 3600 + 5400 + 9) * 1000,
+            ..NOW
+        };
+        assert_eq!(there.offset(), 2 * 3600);
+        let day = 20_811 * 86_400;
+        assert_eq!(
+            words("es").moment(day + 9 * 3600 + 300, day + 50_000),
+            "9:05"
+        );
+        assert_eq!(words("es").moment(day - 86_400 * 21, day), "3 dic");
+        assert_eq!(words("en").moment(day - 86_400 * 365, day), "Dec 24 2025");
     }
 
     #[test]

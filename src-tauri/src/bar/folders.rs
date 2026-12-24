@@ -1,0 +1,547 @@
+//! A group or a folder that is open: reading what is in it, looking through
+//! it, and taking things out of it.
+use super::acts::pointer_at;
+use super::cards::{card, Sight};
+use super::desk::{Anchor, Known};
+use super::flyout::{before, mark, Flyout, On, State, Writing, PAGE};
+use super::hands::Held;
+use super::panel::{Panel, Used};
+use super::pins;
+use super::screen::{tell, Stage, Tell};
+use super::sheet::{Act, Sheet};
+use super::tiles::{name_of, player};
+use super::words::words;
+use crate::config::PinnedApp;
+use crate::{directory, icon_cache, native_text};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_F, VK_F5, VK_Z};
+
+type Edit = Box<dyn FnOnce(&mut Vec<PinnedApp>)>;
+
+/// The last question that was asked: the ones before it are not worth reading.
+static ASKED: AtomicU32 = AtomicU32::new(0);
+
+/// `drag` only looks at which kind of window begins it.
+struct From(isize);
+impl raw_window_handle::HasWindowHandle for From {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let window = std::num::NonZeroIsize::new(self.0)
+            .ok_or(raw_window_handle::HandleError::Unavailable)?;
+        let window = raw_window_handle::Win32WindowHandle::new(window);
+        // SAFETY: it is the bar's own window, alive while it drags.
+        Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(window.into()) })
+    }
+}
+
+impl Stage {
+    pub(super) fn at_pointer(&self) -> Anchor {
+        let at = pointer_at().map(|at| at.map(|side| side as f32));
+        at.map_or(Anchor::Open, Anchor::Point)
+    }
+
+    pub(super) fn open_flyout(&mut self, id: &str, anchor: Anchor, keys: bool) {
+        self.close_panels();
+        let Some(pin) = self.any_pin(id) else { return };
+        let flyout = Flyout::new(&pin, words(native_text::current()));
+        let folder = flyout.folder;
+        self.desk.flyout = Some(flyout);
+        self.desk.fly_anchor = anchor;
+        if folder {
+            self.read_folder(0);
+            self.sum_folder();
+        }
+        self.follow_readings();
+        self.show_flyout(keys);
+    }
+
+    fn show_flyout(&mut self, keys: bool) {
+        let Some(sheet) = self.flyout_sheet() else {
+            return self.close_flyout();
+        };
+        let anchor = self.desk.fly_anchor;
+        self.present(|desk| &mut desk.fly, sheet, anchor, (false, keys));
+    }
+
+    fn flyout_sheet(&self) -> Option<Sheet> {
+        let flyout = self.desk.flyout.as_ref()?;
+        let pin = self.any_pin(&flyout.id)?;
+        let words = words(native_text::current());
+        let source = self.around.readings.media.as_ref();
+        let source = source.map_or("", |media| media.source.as_str());
+        let sight = Sight {
+            now: self.said_at,
+            words,
+            seen: &self.around.readings,
+            turn: self.around.turn,
+            ignored: &self.cfg.ignored_updates,
+            player: player(&self.cfg.pinned, source),
+        };
+        let measure = |text: &str, size: f32, weight: i32| {
+            self.paint.wide(text, super::paint::Type::new(size, weight))
+        };
+        let on = On {
+            words,
+            open: &self.around.open,
+            now: self.said_at,
+            offset: self.said_at.offset(),
+            measure: &measure,
+            card: &|pin| card(pin, &sight),
+            tallest: self.tallest(),
+        };
+        Some(flyout.sheet(&pin, &on))
+    }
+
+    /// What it shows may be different.
+    pub(super) fn renew_flyout(&mut self) {
+        let shown = self.desk.fly.as_ref().is_some_and(|fly| fly.shown);
+        if !shown || self.desk.flyout.is_none() || self.desk.carried.is_some() {
+            return;
+        }
+        let sheet = self.flyout_sheet();
+        let same = match (&sheet, &self.desk.fly) {
+            (Some(new), Some(fly)) => fly.sheet.cells == new.cells && fly.sheet.size == new.size,
+            _ => false,
+        };
+        if !same {
+            self.show_flyout(false);
+        }
+    }
+
+    pub(super) fn close_flyout(&mut self) {
+        self.keep_group_name();
+        if self.desk.flyout.take().is_none() {
+            return;
+        }
+        ASKED.fetch_add(1, Ordering::AcqRel);
+        self.end_carry();
+        if let Some(fly) = &mut self.desk.fly {
+            fly.hide();
+        }
+        self.pictures.forget_thumbs();
+        self.follow_readings();
+        self.see_guest();
+    }
+
+    // ───────────────────────────── The files ─────────────────────────────
+
+    fn read_folder(&mut self, from: usize) {
+        let Some(flyout) = &mut self.desk.flyout else {
+            return;
+        };
+        let asked = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
+        flyout.asked = asked;
+        if from == 0 && flyout.files.is_empty() {
+            flyout.state = State::Loading;
+        }
+        flyout.more = false;
+        let (path, query) = (flyout.path().to_string(), flyout.query.trim().to_string());
+        let order = flyout.order;
+        std::thread::spawn(move || {
+            if !query.is_empty() {
+                // More letters are on their way.
+                std::thread::sleep(Duration::from_millis(110));
+            }
+            if ASKED.load(Ordering::Acquire) != asked {
+                return;
+            }
+            let found = directory::read(Path::new(&path), from, PAGE + 1, &query, order);
+            tell(Tell::Known(Known::Files(asked, from, found)));
+        });
+    }
+
+    fn sum_folder(&self) {
+        let Some(path) = self
+            .desk
+            .flyout
+            .as_ref()
+            .map(|flyout| flyout.path().to_string())
+        else {
+            return;
+        };
+        std::thread::spawn(move || {
+            if let Ok(inside) = directory::summary(Path::new(&path)) {
+                tell(Tell::Known(Known::Inside(path, inside)));
+            }
+        });
+    }
+
+    /// The end is near and there is more.
+    pub(super) fn read_on(&mut self) {
+        let near = self.desk.fly.as_ref().is_some_and(Panel::at_end);
+        let more = self
+            .desk
+            .flyout
+            .as_ref()
+            .filter(|one| one.more && !one.looks);
+        if let Some(from) = more.filter(|_| near).map(|flyout| flyout.files.len()) {
+            self.read_folder(from);
+        }
+    }
+
+    // ──────────────────────────── Using it ────────────────────────────
+
+    pub(super) fn flyout_hands(&mut self) {
+        let Some(fly) = &mut self.desk.fly else {
+            return;
+        };
+        for used in fly.hear(&self.paint) {
+            match used {
+                Used::Act(_, act, held) => self.use_in_flyout(act, held),
+                Used::Menu(menu) => {
+                    let keys = self.desk.fly.as_ref().is_some_and(Panel::by_keyboard);
+                    let anchor = match self.desk.fly.as_ref().and_then(Panel::focus_place) {
+                        Some(place) if keys => Anchor::Point(place),
+                        _ => self.at_pointer(),
+                    };
+                    self.open_menu(menu, anchor, keys);
+                }
+                Used::Wrote(text) => self.wrote_in_flyout(text),
+                Used::Entered(held) => self.entered_in_flyout(held),
+                Used::Key(key, held) => self.key_in_flyout(key, held),
+                Used::Take(at) => self.take_out(at),
+                Used::Carry => self.carry(),
+                Used::Drop => self.drop_carried(),
+                Used::Lost => self.end_carry(),
+                Used::Zoom(turned) => {
+                    let step = if turned < 0.0 { 1 } else { -1 };
+                    let kept = self.desk.flyout.as_mut().and_then(|one| one.step(step));
+                    self.keep_view(kept);
+                }
+                Used::Close => self.back_in_flyout(),
+                Used::Away => {
+                    let menu = self.desk.menu.as_ref().is_some_and(|menu| menu.shown);
+                    if !menu {
+                        self.close_flyout();
+                    }
+                }
+            }
+        }
+    }
+
+    fn use_in_flyout(&mut self, act: Act, held: Held) {
+        if self.run_in_flyout(&act) {
+            return;
+        }
+        // The rest is done with it, but for what only opens a menu.
+        match act {
+            Act::Menu(_) => {}
+            Act::Open(id) => {
+                self.close_flyout();
+                let pin = self.any_pin(&id);
+                return match pin.filter(|pin| held.shift && pin.kind == "app") {
+                    Some(pin) => self.launch(pin, None),
+                    None => self.open_pin(&id),
+                };
+            }
+            _ => self.close_flyout(),
+        }
+        self.run(act, held);
+    }
+
+    /// What changes only how it is seen. False when it is something else.
+    pub(super) fn run_in_flyout(&mut self, act: &Act) -> bool {
+        if let Act::Customize(id) = act {
+            let open = self.desk.flyout.as_ref().is_some_and(|one| one.id == *id);
+            self.close_menu();
+            if !open {
+                let at = self.shown.iter().position(|shown| shown.tile.id == *id);
+                self.open_flyout(id, self.beside_tile(at), false);
+            }
+            if let Some(flyout) = &mut self.desk.flyout {
+                flyout.looks = true;
+            }
+            self.show_flyout(false);
+            return true;
+        }
+        let Some(flyout) = &mut self.desk.flyout else {
+            return false;
+        };
+        let mut kept = None;
+        match act {
+            Act::Rename(id) if *id == flyout.id => {
+                flyout.writing = Writing::Name;
+                self.close_menu();
+                self.show_flyout(false);
+                if let Some(fly) = &mut self.desk.fly {
+                    fly.write_in(true);
+                }
+                return true;
+            }
+            Act::View(view) => kept = Some(flyout.see_as(view)),
+            Act::Order(order) => {
+                kept = Some(flyout.sort(order));
+                self.read_folder(0);
+            }
+            Act::Look => flyout.looks = !flyout.looks,
+            Act::Search => {
+                let on = flyout.writing != Writing::Search;
+                flyout.writing = if on {
+                    Writing::Search
+                } else {
+                    Writing::Nothing
+                };
+                if !on && !std::mem::take(&mut flyout.query).is_empty() && flyout.folder {
+                    self.read_folder(0);
+                }
+                self.show_flyout(false);
+                if let Some(fly) = self.desk.fly.as_mut().filter(|_| on) {
+                    fly.write_in(false);
+                }
+                return true;
+            }
+            Act::Enter(path, name) => {
+                flyout.enter(path.clone(), name.clone());
+                self.go_in_folder();
+            }
+            Act::Up(at) => {
+                if flyout.up(*at) {
+                    self.go_in_folder();
+                }
+            }
+            Act::More => {
+                flyout.state = State::Loading;
+                self.read_folder(0);
+            }
+            Act::Style(id, ..) if flyout.looks && *id == flyout.id => {
+                // Chosen where it is seen: it stays.
+                if let Act::Style(id, key, value) = act.clone() {
+                    self.change(|pins| pins::style(pins, &id, key, value));
+                }
+                return true;
+            }
+            _ => return false,
+        }
+        self.close_menu();
+        self.keep_view(kept);
+        self.show_flyout(false);
+        true
+    }
+
+    fn go_in_folder(&mut self) {
+        if let Some(fly) = &mut self.desk.fly {
+            fly.scroll = 0.0;
+            fly.scroll_to(0.0);
+        }
+        self.read_folder(0);
+        self.sum_folder();
+    }
+
+    fn keep_view(&mut self, kept: Option<(&'static str, serde_json::Value)>) {
+        let id = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
+        if let (Some((key, value)), Some(id)) = (kept, id) {
+            self.change(|pins| pins::style(pins, &id, key, value));
+        }
+    }
+
+    fn wrote_in_flyout(&mut self, text: String) {
+        let Some(flyout) = &mut self.desk.flyout else {
+            return;
+        };
+        if flyout.writing == Writing::Name {
+            return;
+        }
+        // A letter with nothing to write it in: something is looked for.
+        flyout.looks = false;
+        flyout.writing = Writing::Search;
+        flyout.query = text;
+        if flyout.folder {
+            self.read_folder(0);
+        }
+        if let Some(fly) = &mut self.desk.fly {
+            fly.scroll_to(0.0);
+        }
+        self.show_flyout(false);
+    }
+
+    fn entered_in_flyout(&mut self, held: Held) {
+        let writing = self.desk.flyout.as_ref().map(|flyout| flyout.writing);
+        if writing == Some(Writing::Name) {
+            self.keep_group_name();
+            return self.show_flyout(false);
+        }
+        // The first of what the search left.
+        let first = self.desk.fly.as_ref().and_then(|fly| {
+            let at = Flyout::first(&fly.sheet)?;
+            fly.sheet.cells[at].act.clone()
+        });
+        if let Some(act) = first {
+            self.use_in_flyout(act, held);
+        }
+    }
+
+    fn keep_group_name(&mut self) {
+        let Some(flyout) = &mut self.desk.flyout else {
+            return;
+        };
+        if flyout.writing != Writing::Name {
+            return;
+        }
+        flyout.writing = Writing::Nothing;
+        let id = flyout.id.clone();
+        let written = self.desk.fly.as_mut().and_then(Panel::field);
+        let name = written.map(|field| field.text().trim().to_string());
+        if let Some(name) = name.filter(|name| !name.is_empty()) {
+            self.change(|pins| {
+                if let Some(pin) = pins::find_mut(pins, &id) {
+                    pin.name = name;
+                }
+            });
+        }
+    }
+
+    /// Escape: out of what is being written first, and then of it all.
+    fn back_in_flyout(&mut self) {
+        let Some(flyout) = &mut self.desk.flyout else {
+            return;
+        };
+        if flyout.writing == Writing::Name || flyout.looks {
+            flyout.writing = Writing::Nothing;
+            flyout.looks = false;
+        } else if flyout.writing == Writing::Search && !flyout.query.is_empty() {
+            flyout.query.clear();
+            flyout.writing = Writing::Nothing;
+            if flyout.folder {
+                self.read_folder(0);
+            }
+        } else {
+            return self.close_flyout();
+        }
+        self.show_flyout(false);
+    }
+
+    fn key_in_flyout(&mut self, key: u16, held: Held) {
+        let inside = self.desk.flyout.as_ref().map_or(0, |one| one.trail.len());
+        if key == VK_F.0 && held.ctrl {
+            self.run_in_flyout(&Act::Search);
+        } else if key == VK_Z.0 && held.ctrl {
+            self.undo();
+        } else if key == VK_F5.0 {
+            if self.desk.flyout.as_ref().is_some_and(|one| one.folder) {
+                self.read_folder(0);
+                self.sum_folder();
+            }
+        } else if key == VK_BACK.0 && inside > 1 {
+            self.run_in_flyout(&Act::Up(inside - 2));
+        }
+    }
+
+    // ───────────────────────── Taken out of it ─────────────────────────
+
+    fn take_out(&mut self, at: usize) {
+        let (Some(fly), Some(flyout)) = (&mut self.desk.fly, &self.desk.flyout) else {
+            return;
+        };
+        let id = fly.sheet.cells[at].id.clone();
+        if !flyout.folder {
+            self.desk.carried = Some(id);
+            return self.carry();
+        }
+        // A file goes into Explorer or another program: where it is let go
+        // decides whether it is copied or moved.
+        fly.let_go();
+        let window = fly.window().0 as isize;
+        let icon = icon_cache::icon(&id).unwrap_or_default();
+        let dragged = drag::start_drag(
+            &From(window),
+            drag::DragItem::Files(vec![PathBuf::from(id)]),
+            drag::Image::Raw(icon),
+            |_, _| {},
+            drag::Options::default(),
+        );
+        if let Err(error) = dragged {
+            log::warn!("bar: a file was not dragged: {error}");
+        }
+        self.run_in_flyout(&Act::More);
+    }
+
+    /// The tile the member would go before or into, while it is on the bar.
+    fn over_bar(&self) -> Option<(Option<usize>, bool)> {
+        let [x, y] = self.on_bar()?;
+        let [w, h] = [self.bar[2], self.bar[3]].map(|side| side / self.scale);
+        if !(-12.0..w + 12.0).contains(&x) || !(-12.0..h + 12.0).contains(&y) {
+            return None;
+        }
+        let along = self.scroll + if self.vertical() { y } else { x };
+        let into = self.shown.iter().position(|shown| {
+            let part = (along - shown.place.at) / shown.place.length.max(1.0);
+            let group = self.any_pin(&shown.tile.id);
+            (0.2..0.8).contains(&part) && group.is_some_and(|pin| pin.kind == "group")
+        });
+        if into.is_some() {
+            return Some((into, true));
+        }
+        let before = self
+            .shown
+            .iter()
+            .position(|shown| along < shown.place.at + shown.place.length / 2.0);
+        Some((before, false))
+    }
+
+    /// The member follows the hand.
+    fn carry(&mut self) {
+        let Some(pin) = self.desk.carried.as_ref().and_then(|id| self.any_pin(id)) else {
+            return;
+        };
+        let bar = self.over_bar();
+        self.light(bar.and_then(|(at, into)| at.filter(|_| into)));
+        if let Some(fly) = &mut self.desk.fly {
+            let at = fly.pointer().filter(|_| fly.over_it());
+            fly.mark = at.and_then(|at| mark(&fly.sheet, before(&fly.sheet, at, fly.scroll)));
+            fly.touch();
+        }
+        let name = name_of(&pin, words(native_text::current()));
+        self.show_name_at_pointer(&name);
+        self.wake();
+    }
+
+    fn drop_carried(&mut self) {
+        let carried = self.desk.carried.take();
+        let group = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
+        let on_fly = self.desk.fly.as_ref().and_then(|fly| {
+            let at = fly.pointer().filter(|_| fly.over_it())?;
+            Some(before(&fly.sheet, at, fly.scroll).map(str::to_string))
+        });
+        let bar = self.over_bar();
+        self.end_carry();
+        let (Some(id), Some(group)) = (carried, group) else {
+            return;
+        };
+        let tile = |stage: &Self, at: Option<usize>| -> Option<String> {
+            at.and_then(|at| stage.shown.get(at))
+                .map(|shown| shown.tile.id.clone())
+                .filter(|id| !id.is_empty())
+        };
+        let edit: Edit = match (on_fly, bar) {
+            (Some(before), _) => Box::new(move |pins| {
+                pins::place(pins, &id, Some(&group), before.as_deref());
+            }),
+            (None, Some((at, into))) => {
+                let at = tile(self, at);
+                Box::new(move |pins| {
+                    match (at, into) {
+                        (Some(at), true) => pins::place(pins, &id, Some(&at), None),
+                        (at, _) => pins::place(pins, &id, None, at.as_deref()),
+                    };
+                })
+            }
+            (None, None) => Box::new(move |pins| {
+                pins::take_out(pins, &id);
+            }),
+        };
+        self.change(edit);
+    }
+
+    fn end_carry(&mut self) {
+        self.desk.carried = None;
+        self.hint.hide();
+        self.light(None);
+        if let Some(fly) = &mut self.desk.fly {
+            fly.mark = None;
+            fly.touch();
+        }
+    }
+}

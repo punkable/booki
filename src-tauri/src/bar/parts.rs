@@ -51,7 +51,7 @@ fn face(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, mood: &Mood) -> R
 
 fn light(pen: &Pen, at: Box4, radius: f32, mood: &Mood) -> Result<()> {
     if mood.over || mood.pressed {
-        let part = if mood.pressed { 0.05 } else { 0.085 };
+        let part = if mood.pressed { 0.05 } else { 0.09 };
         pen.plate(at, Corner::Round(radius), mood.ink(part))?;
     }
     Ok(())
@@ -70,37 +70,40 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let side = 16.0;
             pen.glyph(
                 glyph,
-                [x + 10.0, y + (h - side) / 2.0, side, side],
-                (ink.0, ink.1 * 0.86),
+                [x + 11.0, y + (h - side) / 2.0, side, side],
+                (
+                    ink.0,
+                    ink.1 * if *kind == Kind::Danger { 1.0 } else { 0.78 },
+                ),
             )?;
             let end = if *next { 30.0 } else { 10.0 };
-            let words = [x + 38.0, y, w - 38.0 - end, h];
-            pen.words(&cell.name, words, Type::new(13.0, 400), ink)?;
+            let words = [x + 39.0, y, w - 39.0 - end, h];
+            pen.words(&cell.name, words, Type::new(14.0, 400), ink)?;
             if *next {
                 let place = [x + w - 24.0, y + (h - 12.0) / 2.0, 12.0, 12.0];
                 pen.glyph("chevron-right", place, mood.ink(0.6))?;
             }
         }
         Look::Head => {
-            let bold = Type::new(13.0, 600);
+            let bold = Type::new(14.0, 600);
             if cell.detail.is_empty() {
                 pen.words(&cell.name, at, bold, mood.ink(1.0))?;
             } else {
-                pen.words(&cell.name, [x, y + 5.0, w, 19.0], bold, mood.ink(1.0))?;
-                let below = [x, y + 23.0, w, 17.0];
-                let how = Type::new(11.5, 400);
+                pen.words(&cell.name, [x, y + 6.0, w, 20.0], bold, mood.ink(1.0))?;
+                let below = [x, y + 26.0, w, 17.0];
+                let how = Type::new(12.0, 400);
                 pen.words(&cell.detail, below, how, mood.ink(0.7))?;
             }
         }
-        Look::Label => pen.words(&cell.name, at, Type::new(12.0, 400), mood.ink(0.72))?,
+        Look::Label => pen.words(&cell.name, at, Type::new(12.0, 600), mood.ink(0.72))?,
         Look::Line => pen.plate(at, Corner::Round(0.0), mood.ink(0.1))?,
         Look::Button { glyph, kind } => {
-            let round = Corner::Round(RADIUS);
+            let round = Corner::Round(7.0);
             let (fill, ink) = match kind {
                 Kind::Primary => ((mood.skin.accent, 1.0), (mood.skin.on_accent, 1.0)),
                 Kind::Danger => ((DANGER, 1.0), ([255; 3], 1.0)),
                 Kind::Quiet => (mood.ink(0.0), mood.ink(0.9)),
-                Kind::Plain => (mood.ink(0.07), mood.ink(1.0)),
+                Kind::Plain => (mood.ink(0.08), mood.ink(1.0)),
             };
             let strong = matches!(kind, Kind::Primary | Kind::Danger);
             pen.plate(at, round, fill)?;
@@ -110,10 +113,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                     pen.plate(at, round, ([0; 3], part))?;
                 }
             } else {
-                light(pen, at, RADIUS, mood)?;
-                if *kind == Kind::Plain {
-                    pen.line(at, round, 1.0, mood.ink(0.08))?;
-                }
+                light(pen, at, 7.0, mood)?;
             }
             let mut words = at;
             if !glyph.is_empty() {
@@ -121,7 +121,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.glyph(glyph, mark, ink)?;
                 words = [x + 22.0, y, w - 22.0, h];
             }
-            pen.words(&cell.name, words, Type::new(12.5, 600).centered(), ink)?;
+            pen.words(&cell.name, words, Type::new(13.0, 600).centered(), ink)?;
         }
         Look::Icon(glyph) => {
             if cell.on == Some(true) {
@@ -141,6 +141,53 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.glyph(glyph, centered(at, w.min(h)), ink)?;
         }
         Look::Face(picture, stand) => face(pen, picture, stand, at, mood)?,
+        Look::Badge {
+            glyph,
+            colour,
+            minis,
+        } => {
+            let round = Corner::Round(9.0);
+            let fill = colour.map_or(mood.ink(0.09), |colour| (colour, 1.0));
+            pen.plate(at, round, fill)?;
+            if let Some(glyph) = glyph {
+                let ink = match colour {
+                    Some(colour) => (super::skin::text_on(*colour), 1.0),
+                    None => mood.ink(0.95),
+                };
+                pen.glyph(glyph, centered(at, w * 0.56), ink)?;
+            } else if minis.is_empty() {
+                pen.glyph("grid", centered(at, w * 0.5), mood.ink(0.8))?;
+            } else {
+                let side = (w - 13.0) / 2.0;
+                for (n, (picture, stand)) in minis.iter().enumerate() {
+                    let (column, row) = ((n % 2) as f32, (n / 2) as f32);
+                    let step = side + 3.0;
+                    let place = [x + 5.0 + column * step, y + 5.0 + row * step, side, side];
+                    face(pen, picture, stand, place, mood)?;
+                }
+            }
+            if mood.over {
+                pen.line(at, round, 2.0, (mood.skin.mark, 0.9))?;
+            }
+        }
+        Look::Crumb(last) => {
+            light(pen, at, RADIUS, mood)?;
+            let ink = mood.ink(if *last { 1.0 } else { 0.72 });
+            let weight = if *last { 600 } else { 400 };
+            let inside = [x + 7.0, y, w - 12.0, h];
+            pen.words(&cell.name, inside, Type::new(12.0, weight), ink)?;
+        }
+        Look::Swatch(colour) => {
+            let place = centered(at, w.min(h) - 5.0);
+            let round = Corner::Round(place[2] / 2.0);
+            pen.plate(place, round, (*colour, 1.0))?;
+            pen.line(place, round, 1.0, mood.ink(0.18))?;
+            if cell.on == Some(true) || mood.over {
+                let ring = centered(at, w.min(h));
+                let part = if cell.on == Some(true) { 1.0 } else { 0.4 };
+                pen.line(ring, Corner::Round(ring[2] / 2.0), 2.0, mood.ink(part))?;
+            }
+        }
         Look::Words {
             size,
             bold,
@@ -154,6 +201,9 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             if h > size * 2.4 {
                 how.lines = (h / (size * 1.35)) as u32;
             }
+            if cell.act.is_some() && mood.over {
+                pen.plate([x - 5.0, y, w, h], Corner::Round(RADIUS), mood.ink(0.07))?;
+            }
             let ink = mood.ink(if *quiet { 0.72 } else { 1.0 });
             pen.words(&cell.name, at, how, ink)?;
         }
@@ -164,12 +214,19 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             beside,
             dots,
         } => {
-            light(pen, at, 6.0, mood)?;
+            light(pen, at, 10.0, mood)?;
+            // It comes a little closer under the hand.
+            let grown = if mood.over && !mood.pressed {
+                1.06
+            } else {
+                1.0
+            };
             if *beside {
                 let side = *icon;
-                let place = [x + 8.0, y + (h - side) / 2.0, side, side];
+                let place = [x + 10.0, y + (h - side) / 2.0, side, side];
+                let place = centered(place, side * grown);
                 face(pen, picture, stand, place, mood)?;
-                let from = x + 18.0 + side;
+                let from = x + 22.0 + side;
                 let end = if cell.detail.is_empty() { 0.0 } else { 150.0 };
                 let words = [from, y, x + w - from - 10.0 - end, h];
                 pen.words(&cell.name, words, Type::new(13.0, 400), mood.ink(1.0))?;
@@ -185,12 +242,13 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 }
             } else {
                 let side = *icon;
-                let place = [x + (w - side) / 2.0, y + 10.0, side, side];
+                let place = [x + (w - side) / 2.0, y + 12.0, side, side];
+                let place = centered(place, side * grown);
                 face(pen, picture, stand, place, mood)?;
                 let mut how = Type::new(12.0, 400);
                 how.align = Align::Center;
                 how.lines = 2;
-                let top = y + 14.0 + side;
+                let top = y + 19.0 + side;
                 let words = [x + 5.0, top, w - 10.0, y + h - top - 4.0];
                 pen.words(&cell.name, words, how, mood.ink(1.0))?;
                 if *dots {
@@ -200,7 +258,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
         Look::Photo(picture, stand) => {
-            let round = Corner::Round(6.0);
+            let round = Corner::Round(10.0);
             match (mood.find)(picture) {
                 Some(pixels) => pen.cover(&pixels, at, round)?,
                 None => {

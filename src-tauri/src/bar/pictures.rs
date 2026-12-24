@@ -2,7 +2,7 @@
 //! or a network share can take seconds to give its icon.
 use super::paint::Pixels;
 use super::tiles::Picture;
-use crate::{clipboard_images, icon_cache, media};
+use crate::{clipboard_images, icon_cache, media, win};
 use base64::Engine;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -59,6 +59,12 @@ impl Pictures {
         }
     }
 
+    /// A folder was closed: what was inside its files is not needed.
+    pub(super) fn forget_thumbs(&mut self) {
+        let thumb = |picture: &Picture| matches!(picture, Picture::Thumb(..));
+        self.known.retain(|picture, _| !thumb(picture));
+    }
+
     /// What could not be read is worth another try.
     pub(super) fn retry(&mut self) {
         self.known.retain(|_, pixels| pixels.is_some());
@@ -89,6 +95,11 @@ fn read(picture: &Picture) -> Option<Pixels> {
             Some(("copied", id)) => clipboard_images::thumbnail(id).and_then(|art| decode(&art)),
             _ => decode(address),
         },
+        // One on a share that is not there would hold up all the others.
+        Picture::Thumb(path, _) if path.starts_with("\\\\") => icon_cache::icon(path),
+        Picture::Thumb(path, big) => win::file_thumbnail(path, if *big { 320 } else { 96 })
+            .and_then(|art| decode(&art))
+            .or_else(|| icon_cache::icon(path)),
         Picture::Drawn(..) => None,
     }?;
     Pixels::read(&file)

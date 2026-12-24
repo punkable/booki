@@ -18,7 +18,8 @@ const GLYPHS = [
   "timer", "tray", "trash", "volume", "wifi", "x", "zap",
 ];
 const TEXTS = [
-  "finish.glass", "finish.solid", "finish.taskbar", "hub.size.medium", "hub.size.small", "hub.size.wide",
+  "folder.gallery", "folder.icons", "folder.list", "folder.when.month", "folder.when.older", "folder.when.today", "folder.when.week", "folder.when.yesterday",
+  "refine.large", "refine.list", "refine.medium", "refine.small", "finish.glass", "finish.solid", "finish.taskbar", "hub.size.medium", "hub.size.small", "hub.size.wide",
   "a11y.dock", "a11y.running", "a11y.runningWindows", "a11y.unread", "aw.notOpen", "aw.window", "aw.windows", "clip.empty", "clip.image",
   "conn.noAdapter", "conn.off", "conn.offline", "conn.on", "conn.open", "dev.charging", "dev.disconnected", "dl.done", "dl.drop", "dl.failed",
   "dock.attention", "dock.emptyAdd", "drag.makeGroup", "drop.addTo", "focus.allDone", "focus.finished", "focus.noCity", "focus.weatherError",
@@ -50,6 +51,10 @@ function dates(lang) {
     months: months("short", { weekday: "short", day: "numeric" }), longMonths: months("long", { day: "numeric" }),
     date: pattern({ weekday: "short", day: "numeric", month: "short" }),
     dayMonth: pattern({ day: "numeric", month: "long" }), monthWeekday: pattern({ month: "short", weekday: "short" }),
+    dayShort: pattern({ day: "numeric", month: "short" }),
+    units: ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"].map((unit) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" })
+      .formatToParts(5).find((part) => part.type === "unit").value),
+    decimal: new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal").value,
     halves: new Intl.DateTimeFormat(locale, { hour: "2-digit" }).resolvedOptions().hour12 ? ["AM", "PM"] : null,
   };
 }
@@ -68,6 +73,7 @@ for (const name of literals) {
   if (!name.includes(".") && !GLYPHS.includes(name) && icon(name) !== nothing) GLYPHS.push(name);
 }
 console.warn = warn;
+GLYPHS.push("app"); // what icon() gives for a name it does not know
 TEXTS.sort(); GLYPHS.sort();
 
 const glyphs = {};

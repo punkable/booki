@@ -92,17 +92,47 @@ function Open-Menu([int]$X, [string]$Label) { Move-Hand $X $row; Push-Button 8 1
 # What opens beside the bar, drawn by Rust too.
 if ($Only -eq 'panels') {
   $paint = $first + 108; $end = $first - 32
+  $first3 = $first + 162; $half = [int]($area.Width / 2)
+  $photos = Join-Path $env:TEMP 'Booki photos'; $null = New-Item -ItemType Directory -Force (Join-Path $photos 'Trips')
+  foreach ($n in 1..9) {
+    $image = [System.Drawing.Bitmap]::new(640, 420); $on = [System.Drawing.Graphics]::FromImage($image)
+    $on.Clear([System.Drawing.Color]::FromArgb(255, 30 + 22 * $n, 180 - 14 * $n, 90 + 15 * $n)); $on.FillEllipse([System.Drawing.Brushes]::Khaki, 40 * $n, 60, 160, 160)
+    $image.Save((Join-Path $photos "Holiday $n.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $on.Dispose(); $image.Dispose()
+  }
+  Set-Content (Join-Path $photos 'Notes of the trip.txt') 'x'
+  $more = $pins + @{ id = 'photos'; kind = 'folder'; name = 'Photos'; path = $photos }
+  ($more | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
+  # The first start of all is slow on a new PC, and is not what is looked at.
+  Use-Booki 'warms' @{} { Start-Sleep -Seconds 10 }
+  # The page's own, to compare, and Rust's.
+  foreach ($who in 'page', 'rust') {
+    foreach ($look in 'dark', 'light') {
+      Use-Booki "open-$look-$who" @{ dockEngine = $who; theme = $look; pinned = $more } {
+        $bar = $first - 32; Open-Menu $paint "menu-app-$look-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+        Open-Menu $bar "menu-dock-$look-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+        Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1600; Move-Hand ($first3 - 60) ($row - 150); Start-Sleep -Milliseconds 300; Save-Picture "group-$look-$who" 720
+        Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700
+        Move-Hand ($first + 189) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2200; Save-Picture "folder-$look-$who" 720; Send-Keys '{ESC}'
+      }
+    }
+  }
   Use-Booki 'menus' @{} {
-    Open-Menu $paint 'menu-app'
-    Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400; Save-Picture 'menu-gone' 720
-    Open-Menu $end 'menu-dock'
-    Send-Keys '{UP}', '{UP}', '{UP}'; Save-Picture 'menu-keys' 720
+    Open-Menu $end; Send-Keys '{UP}', '{UP}', '{UP}'; Save-Picture 'menu-keys' 720
     Send-Keys '{RIGHT}'; Start-Sleep -Milliseconds 600; Save-Picture 'menu-second' 720
     Send-Keys '{LEFT}', '{ESC}'
     Open-Menu ($first + 162) 'menu-group'
     Move-Hand 300 60; Push-Button 2 4; Start-Sleep -Milliseconds 700; Save-Picture 'menu-left' 720
   }
-  Use-Booki 'menus-light' @{ theme = 'light' } { Open-Menu $paint 'menu-light' }
+  Use-Booki 'inside' @{ pinned = $more } {
+    $tools = $first3 - 27; $folder = $first3 + 27
+    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Send-Keys 'char'; Start-Sleep -Milliseconds 500; Save-Picture 'group-search' 720
+    Send-Keys '{ESC}', '{ESC}'; Start-Sleep -Milliseconds 400; Save-Picture 'group-closed' 720
+    Open-Menu $tools; Send-Keys '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Picture 'group-look' 720; Send-Keys '{ESC}', '{ESC}'
+    # A member taken out of it, onto the desktop.
+    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200
+    [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 600; Save-Picture 'group-menu' 720; Send-Keys '{ESC}', '{ESC}'
+    Move-Hand $folder $row; Push-Button 2 4; Start-Sleep -Milliseconds 1500; [System.Windows.Forms.SendKeys]::SendWait('system'); Start-Sleep -Milliseconds 900; Save-Picture 'folder-search' 720; Send-Keys '{ESC}', '{ESC}'
+  }
   Use-Booki 'notes' @{} {
     Open-Menu $paint; Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
     Say "after removing paint: $((Read-Pins | ForEach-Object id) -join ' ')"

@@ -184,30 +184,30 @@ impl Notes {
     }
 }
 
-pub(crate) const HEIGHT: f32 = 46.0;
-const SIDE: f32 = 13.0;
+pub(crate) const HEIGHT: f32 = 44.0;
+const SIDE: f32 = 14.0;
 
 /// The line, laid out. A text that does not fit has its detail below.
 pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> f32) -> Sheet {
-    let button = 30.0;
+    let button = 32.0;
     let widths: Vec<f32> = note
         .buttons
         .iter()
         .map(|one| {
             let glyph = if one.glyph.is_empty() { 0.0 } else { 20.0 };
-            (measure(&one.label, 12.5, 600) + glyph + 26.0).ceil()
+            (measure(&one.label, 13.0, 600) + glyph + 26.0).ceil()
         })
         .collect();
     let buttons: f32 = widths.iter().map(|wide| wide + 6.0).sum();
     let face = if note.picture.is_some() || !note.glyph.is_empty() {
-        34.0
+        32.0
     } else {
         0.0
     };
     let text = measure(&note.text, 13.0, 600).ceil() + 2.0;
     let detail = match note.detail.as_str() {
         "" => 0.0,
-        detail => measure(detail, 12.5, 400).ceil() + 2.0,
+        detail => measure(detail, 12.0, 400).ceil() + 2.0,
     };
     let room = (most - SIDE * 2.0 - face - buttons - 8.0).max(120.0);
     let gap = if detail > 0.0 { 8.0 } else { 0.0 };
@@ -227,7 +227,7 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
     let mut cells = Vec::new();
     let mut x = SIDE;
     if let Some((picture, stand)) = &note.picture {
-        let at = [x, (tall - 24.0) / 2.0, 24.0, 24.0];
+        let at = [x, (tall - 22.0) / 2.0, 22.0, 22.0];
         cells.push(Cell::new(
             at,
             Look::Face(picture.clone(), stand.clone()),
@@ -237,7 +237,7 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
         let kind = if note.error {
             Kind::Danger
         } else {
-            Kind::Primary
+            Kind::Quiet
         };
         let at = [x + 2.0, (tall - 18.0) / 2.0, 18.0, 18.0];
         cells.push(Cell::new(at, Look::Mark(note.glyph, kind), ""));
@@ -262,7 +262,7 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
         let second = [x, 27.0, copy, 17.0 * lines + 2.0];
         cells.push(Cell::new(
             second,
-            words(12.5, false, true),
+            words(12.0, false, true),
             note.detail.clone(),
         ));
     } else {
@@ -277,7 +277,7 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
             let rest = [x + part + gap, 0.0, copy - part - gap, tall];
             cells.push(Cell::new(
                 rest,
-                words(12.5, false, true),
+                words(12.0, false, true),
                 note.detail.clone(),
             ));
         }
@@ -292,7 +292,7 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
         cells.push(Cell::new(at, look, one.label.clone()).does(one.act.clone()));
         x += wide + 6.0;
     }
-    let end = if widths.is_empty() { SIDE } else { 2.0 };
+    let end = if widths.is_empty() { SIDE + 2.0 } else { 0.0 };
     Sheet {
         title: [note.text.as_str(), &note.detail]
             .into_iter()

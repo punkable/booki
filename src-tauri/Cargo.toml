@@ -50,6 +50,9 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # Windows-only native integration (Win32 bindings + icon encoding).
 [target.'cfg(windows)'.dependencies]
+# What the plugin above drags with: from the bar, which has no page.
+drag = "2"
+raw-window-handle = "0.6"
 png = "0.18"
 # Logitech HID++ battery over Bolt/Unifying receivers (win/logitech.rs).
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }

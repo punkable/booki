@@ -462,6 +462,7 @@ impl Stage {
 
     fn down(&mut self) {
         // The bar takes the keyboard from nobody: a menu does not hear of it.
+        self.desk.closed = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
         self.close_panels();
         let Some(from) = self.on_bar() else { return };
         self.hint.hide();
@@ -858,7 +859,15 @@ impl Stage {
                 spawn(crate::settings_window::open_settings(self.app.clone()));
             }
             "group" if Style::of(&pin).on("openAll") && !held.shift => self.open_all(&pin),
-            "widget" | "folder" | "group" => self.ask("open", keys),
+            "folder" | "group" => {
+                // Pressing it again closes it.
+                if self.desk.closed.take().as_ref() != Some(&pin.id) {
+                    let anchor = self.beside_tile(Some(at));
+                    let keyboard = self.focus.is_some();
+                    self.open_flyout(&pin.id, anchor, keyboard);
+                }
+            }
+            "widget" => self.ask("open", keys),
             _ => self.open_app(pin, held),
         }
     }
@@ -1145,6 +1154,26 @@ impl Stage {
         }
     }
 
+    /// The name of what is in the hand, by it.
+    pub(super) fn show_name_at_pointer(&mut self, name: &str) {
+        let (Some([x, y]), Some(skin)) = (pointer_at(), &self.skin) else {
+            return;
+        };
+        let at = [x as f32, y as f32 - 14.0 * self.scale];
+        let shown = self.hint.show(
+            &self.paint,
+            skin,
+            self.scale,
+            [name, ""],
+            at,
+            "bottom",
+            self.area,
+        );
+        if let Err(error) = shown {
+            log::debug!("bar: {error}");
+        }
+    }
+
     /// The pointer went to another tile.
     pub(super) fn over_changed(&mut self) {
         if self.press.is_some() || self.focus.is_some() {
@@ -1152,7 +1181,10 @@ impl Stage {
         }
         let now = Instant::now();
         let speaks = self.over.filter(|&at| {
-            !matches!(self.shown[at].tile.face, Face::Line) && !self.page.open && !self.guest
+            !matches!(self.shown[at].tile.face, Face::Line)
+                && !self.page.open
+                && !self.guest
+                && !self.desk.open()
         });
         // The first waits for a hand that rests; after it, the next one comes
         // at once.
@@ -1177,7 +1209,10 @@ impl Stage {
             return;
         }
         self.hint_at = None;
-        if let Some(at) = self.over.filter(|_| self.press.is_none() && !self.guest) {
+        if let Some(at) = self
+            .over
+            .filter(|_| self.press.is_none() && !self.guest && !self.desk.open())
+        {
             let (name, detail) = self.hint_of(at);
             self.show_hint(at, &name, &detail);
         }
@@ -1267,7 +1302,14 @@ impl Stage {
         if panel {
             let next = self.comings.summon(Instant::now());
             self.follow(next);
-            return self.ask("open", keys);
+            if pin.kind == "widget" {
+                return self.ask("open", keys);
+            }
+            let holder = super::pins::group_of(&self.cfg.pinned, id).map(|group| group.id.as_str());
+            let on = holder.unwrap_or(id);
+            let at = self.shown.iter().position(|shown| shown.tile.id == on);
+            let anchor = self.beside_tile(at);
+            return self.open_flyout(id, anchor, false);
         }
         match self.shown.iter().position(|shown| shown.tile.id == id) {
             Some(at) if on_bar => self.act(at, held),

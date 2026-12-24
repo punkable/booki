@@ -14,7 +14,7 @@ use windows::core::{w, Interface, Result, BOOL};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_TRANSITIONS_FORCEDISABLED,
-    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
+    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
@@ -27,18 +27,22 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, LoadCursorW, RegisterClassW,
-    SetForegroundWindow, SetWindowPos, ShowWindow, CS_DBLCLKS, GWL_EXSTYLE, HWND_TOPMOST,
-    IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WA_INACTIVE, WM_ACTIVATE,
-    WM_CAPTURECHANGED, WM_CHAR, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SYSKEYDOWN,
-    WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetForegroundWindow, GetWindowLongPtrW,
+    LoadCursorW, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, CS_DBLCLKS,
+    GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
+    WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_KEYDOWN, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
-use windows::UI::Composition::{CompositionDrawingSurface, ContainerVisual, SpriteVisual};
+use windows::UI::Composition::{
+    CompositionDrawingSurface, CompositionRoundedRectangleGeometry, ContainerVisual, SpriteVisual,
+};
 use windows_numerics::{Vector2, Vector3};
 
+/// As Windows rounds its own menus and panels.
+const RADIUS: f32 = 8.0;
 const BLINK: Duration = Duration::from_millis(530);
 
 /// What someone did to a panel that is for others to do.
@@ -54,12 +58,13 @@ pub(super) enum Used {
     Entered(Held),
     /// A key that means nothing here.
     Key(u16, Held),
-    /// A cell is being taken somewhere.
+    /// A cell is being taken somewhere; it goes on, and is let go, or not.
     Take(usize),
+    Carry,
+    Drop,
+    Lost,
     /// Ctrl and the wheel.
     Zoom(f32),
-    /// The end of what there is came into sight.
-    Ended,
     /// Another window was chosen.
     Away,
     Close,
@@ -76,7 +81,7 @@ pub(super) struct Panel {
     window: HWND,
     _target: DesktopWindowTarget,
     root: ContainerVisual,
-    blur: Option<SpriteVisual>,
+    blur: Option<(SpriteVisual, CompositionRoundedRectangleGeometry)>,
     page: SpriteVisual,
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
     pub sheet: Sheet,
@@ -89,6 +94,13 @@ pub(super) struct Panel {
     pub scroll: f32,
     wanted: f32,
     press: Option<Press>,
+    /// What was taken from it is in the hand.
+    carries: bool,
+    /// Where what is carried would go.
+    pub mark: Option<[f32; 4]>,
+    /// Nothing moves on this PC, and which way the bar is.
+    pub calm: bool,
+    pub from: [f32; 2],
     pub shown: bool,
     /// It does not take the keyboard: a notice.
     quiet: bool,
@@ -156,7 +168,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
 }
 
 impl Panel {
-    pub(super) fn new(paint: &Paint, quiet: bool, small: bool) -> Result<Self> {
+    pub(super) fn new(paint: &Paint, quiet: bool) -> Result<Self> {
         unsafe {
             let instance = GetModuleHandleW(None)?;
             let class = WNDCLASSW {
@@ -190,14 +202,13 @@ impl Panel {
                 let _ = DwmSetWindowAttribute(window, what, value, 4);
             };
             let on = BOOL(1);
-            let corners = if small {
-                DWMWCP_ROUNDSMALL
-            } else {
-                DWMWCP_ROUND
-            };
+            let corners = DWMWCP_ROUND;
             set(DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast());
             set(DWMWA_TRANSITIONS_FORCEDISABLED, (&raw const on).cast());
             set(DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corners).cast());
+            // The line around it is drawn with the rest.
+            let none = 0xffff_fffe_u32;
+            set(DWMWA_BORDER_COLOR, (&raw const none).cast());
             let compositor = &paint.compositor;
             let interop: ICompositorDesktopInterop = compositor.cast()?;
             let target = interop.CreateDesktopWindowTarget(window, true)?;
@@ -221,6 +232,10 @@ impl Panel {
                 scroll: 0.0,
                 wanted: 0.0,
                 press: None,
+                carries: false,
+                mark: None,
+                calm: false,
+                from: [0.0, 1.0],
                 shown: false,
                 quiet,
                 dirty: false,
@@ -258,7 +273,18 @@ impl Panel {
             self.focus = None;
         }
         self.over = None;
+        let writing = again && self.writing();
+        let field = self.sheet.field.take();
         self.sheet = sheet;
+        // The caret stays where it was.
+        if let (Some(old), Some(new)) = (field, &mut self.sheet.field) {
+            if old.text() == new.text() {
+                *new = old;
+            }
+        }
+        if writing {
+            self.focus = None; // the field may be another cell now
+        }
         self.wanted = self.wanted.min(self.sheet.beyond());
         self.scroll = self.scroll.min(self.sheet.beyond());
         self.focus = self
@@ -267,10 +293,10 @@ impl Panel {
         self.scale = scale;
         self.at = at.map(f32::round);
         self.keys = keys || (again && self.keys);
-        if self.keys && self.focus.is_none() {
+        if self.keys && self.focus.is_none() && !writing {
             self.focus = self.sheet.go(None, Way::First);
         }
-        if self.focus.is_none() {
+        if self.focus.is_none() || writing {
             let field = |cell: &super::sheet::Cell| cell.look == Look::Field;
             self.focus = self.sheet.cells.iter().position(field);
         }
@@ -302,12 +328,25 @@ impl Panel {
 
     /// It fades in, coming a little from the bar.
     fn enter(&self, paint: &Paint) -> Result<()> {
+        if self.calm {
+            return Ok(());
+        }
         let fade = paint.compositor.CreateScalarKeyFrameAnimation()?;
         fade.InsertKeyFrame(0.0, 0.0)?;
         fade.InsertKeyFrame(1.0, 1.0)?;
         fade.SetDuration(Duration::from_millis(if self.quiet { 160 } else { 100 }).into())?;
         self.root
-            .StartAnimation(windows::core::h!("Opacity"), &fade)
+            .StartAnimation(windows::core::h!("Opacity"), &fade)?;
+        let slide = paint.compositor.CreateVector3KeyFrameAnimation()?;
+        let ease = paint
+            .compositor
+            .CreateCubicBezierEasingFunction(Vector2::new(0.1, 0.9), Vector2::new(0.2, 1.0))?;
+        let [x, y] = self.from.map(|side| side * 10.0 * self.scale);
+        slide.InsertKeyFrame(0.0, Vector3::new(x, y, 0.0))?;
+        slide.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(0.0, 0.0, 0.0), &ease)?;
+        slide.SetDuration(Duration::from_millis(220).into())?;
+        self.root
+            .StartAnimation(windows::core::h!("Offset"), &slide)
     }
 
     fn ground(&mut self, paint: &Paint, skin: &Skin) -> Result<()> {
@@ -316,12 +355,17 @@ impl Panel {
         if skin.blur && self.blur.is_none() {
             let blur = compositor.CreateSpriteVisual()?;
             blur.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
+            let shape = compositor.CreateRoundedRectangleGeometry()?;
+            blur.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
             self.root.Children()?.InsertAtBottom(&blur)?;
-            self.blur = Some(blur);
+            self.blur = Some((blur, shape));
         }
-        if let Some(blur) = &self.blur {
+        if let Some((blur, shape)) = &self.blur {
+            let round = RADIUS * self.scale;
             blur.SetIsVisible(skin.blur)?;
             blur.SetSize(Vector2::new(w, h))?;
+            shape.SetSize(Vector2::new(w, h))?;
+            shape.SetCornerRadius(Vector2::new(round, round))?;
         }
         if self.surface.as_ref().map(|(_, had)| *had) != Some([w, h]) {
             let surface = paint.surface([w, h])?;
@@ -330,13 +374,6 @@ impl Panel {
             self.page.SetSize(Vector2::new(w, h))?;
             self.page.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
             self.surface = Some((surface, [w, h]));
-        }
-        // Windows draws the line around it, in this colour.
-        let line = crate::colour::mix(skin.fill.0, skin.ink, if skin.dark { 0.2 } else { 0.16 });
-        let line = u32::from_le_bytes([line[0], line[1], line[2], 0]);
-        unsafe {
-            let _ =
-                DwmSetWindowAttribute(self.window, DWMWA_BORDER_COLOR, (&raw const line).cast(), 4);
         }
         Ok(())
     }
@@ -415,6 +452,21 @@ impl Panel {
                 break;
             }
             match hand {
+                Hand::Moved if self.carries => used.push(Used::Carry),
+                Hand::Up(_) if self.carries => {
+                    self.carries = false;
+                    used.push(Used::Drop);
+                }
+                Hand::Lost | Hand::Away if self.carries => {
+                    self.carries = false;
+                    used.push(Used::Lost);
+                }
+                Hand::Key(key, _) if self.carries => {
+                    if key == VK_ESCAPE.0 {
+                        self.carries = false;
+                        used.push(Used::Lost);
+                    }
+                }
                 Hand::Moved => {
                     self.look_under();
                     self.drag(paint, &mut used);
@@ -518,6 +570,8 @@ impl Panel {
         });
         if let Some(at) = taken.filter(|_| far > f64::from(8.0 * self.scale)) {
             self.press = None;
+            self.over = None;
+            self.carries = true;
             used.push(Used::Take(at));
         }
     }
@@ -759,10 +813,22 @@ impl Panel {
         };
         paint.draw(surface, self.scale, |pen| {
             let whole = [0.0, 0.0, w, h];
-            pen.plate(whole, Corner::Round(0.0), fill)?;
+            let round = Corner::Round(RADIUS);
+            pen.plate(whole, round, fill)?;
             if let Some(tint) = sheet.tint {
-                pen.plate(whole, Corner::Round(0.0), (tint, 0.13))?;
+                // Its colour comes down from the top and fades.
+                let rows = 50;
+                for row in 0..rows {
+                    let y = row as f32 * 3.0;
+                    let part = 1.0 - row as f32 / rows as f32;
+                    let up = (RADIUS - y - 1.5).max(0.0);
+                    let side = RADIUS - (RADIUS * RADIUS - up * up).sqrt();
+                    let strip = [side, y, w - side * 2.0, 3.0];
+                    pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part))?;
+                }
             }
+            let edge = if skin.dark { 0.16 } else { 0.12 };
+            pen.line(whole, round, 1.0, (skin.ink, edge))?;
             let scrolls = |at: &usize| !sheet.cells[*at].fixed;
             let all = 0..sheet.cells.len();
             if tall > 0.0 {
@@ -782,7 +848,12 @@ impl Panel {
                     .try_for_each(|at| one(pen, at))?;
             }
             all.filter(|at| !scrolls(at))
-                .try_for_each(|at| one(pen, at))
+                .try_for_each(|at| one(pen, at))?;
+            if let Some([x, y, w, h]) = self.mark {
+                let at = [x, y - self.scroll, w, h];
+                pen.plate(at, Corner::Round(1.0), (skin.mark, 1.0))?;
+            }
+            Ok(())
         })?;
         self.place_letters(paint);
         Ok(())
@@ -815,6 +886,22 @@ impl Panel {
         }
     }
 
+    pub(super) fn take_keyboard(&self) {
+        let _ = unsafe { SetForegroundWindow(self.window) };
+    }
+    /// Where the cell with the keyboard is on the screen.
+    pub(super) fn focus_place(&self) -> Option<[f32; 2]> {
+        let cell = self.sheet.cells.get(self.focus?)?;
+        let [x, y, w, h] = self.sheet.seen(cell, self.scroll);
+        Some([
+            self.at[0] + (x + w / 2.0) * self.scale,
+            self.at[1] + (y + h / 2.0) * self.scale,
+        ])
+    }
+    pub(super) fn has_keyboard(&self) -> bool {
+        self.shown && unsafe { GetForegroundWindow() } == self.window
+    }
+
     /// The pointer is on it.
     pub(super) fn over_it(&self) -> bool {
         let [w, h] = self.sheet.size;
@@ -823,6 +910,26 @@ impl Panel {
     }
     pub(super) fn by_keyboard(&self) -> bool {
         self.keys
+    }
+
+    /// What was taken is somebody else's now.
+    pub(super) fn let_go(&mut self) {
+        self.carries = false;
+        self.press = None;
+        let _ = unsafe { ReleaseCapture() };
+        hands::done(self.window);
+    }
+
+    /// The pictures in sight.
+    pub(super) fn pictures(&self) -> Vec<super::tiles::Picture> {
+        let [top, tall] = self.sheet.view;
+        let seen = |cell: &&super::sheet::Cell| {
+            let [_, y, _, h] = self.sheet.seen(cell, self.scroll);
+            cell.fixed || tall <= 0.0 || (y + h > top - 200.0 && y < top + tall + 200.0)
+        };
+        let seen = self.sheet.cells.iter().filter(seen);
+        seen.flat_map(|cell| cell.pictures().into_iter().cloned())
+            .collect()
     }
 
     /// Whether the end of what there is is near.

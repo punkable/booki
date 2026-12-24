@@ -4,6 +4,7 @@
 use super::acts::pointer_at;
 use super::cards::Style;
 use super::comings::Move;
+use super::flyout::Flyout;
 use super::hands::Held;
 use super::menu::{self, Around};
 use super::notes::{self, Button, Devices, Note, Notes};
@@ -14,6 +15,7 @@ use super::sheet::{beside, Act, Kind, Menu, Sheet};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::words::words;
 use crate::config::{self, PinnedApp};
+use crate::directory::{DirItem, Summary};
 use crate::partners::Sent;
 use crate::{native_text, util, win, FULLSCREEN_BLACKOUT};
 use serde_json::json;
@@ -36,6 +38,8 @@ pub(super) enum Anchor {
     Bar(f32),
     /// At a point of the screen.
     Point([f32; 2]),
+    /// Beside what is open, or else the bar.
+    Open,
 }
 
 /// How to have back what was just done.
@@ -55,6 +59,9 @@ pub(crate) enum Known {
     /// Whether Blip is here, and where Hex is.
     Partners(bool, Option<String>),
     Sent(Vec<String>, Result<Sent, String>),
+    /// What is in a folder from a place on, for the question of this number.
+    Files(u32, usize, Result<Vec<DirItem>, String>),
+    Inside(String, Summary),
 }
 
 pub(super) struct Desk {
@@ -64,6 +71,14 @@ pub(super) struct Desk {
     /// What is said, which takes nobody's keyboard, and what is asked.
     note: Option<Panel>,
     ask: Option<Panel>,
+    /// The group or the folder that is open, and its panel.
+    pub fly: Option<Panel>,
+    pub flyout: Option<Flyout>,
+    pub fly_anchor: Anchor,
+    /// The member that is in the hand.
+    pub carried: Option<String>,
+    /// What the press that is going on closed: it does not open it again.
+    pub closed: Option<String>,
     pub notes: Notes,
     undo: Option<Undo>,
     naming: Option<String>,
@@ -83,6 +98,11 @@ impl Default for Desk {
             anchor: Anchor::Bar(0.0),
             note: None,
             ask: None,
+            fly: None,
+            flyout: None,
+            fly_anchor: Anchor::Bar(0.0),
+            carried: None,
+            closed: None,
             notes: Notes::default(),
             undo: None,
             naming: None,
@@ -98,17 +118,19 @@ impl Default for Desk {
 
 impl Desk {
     pub(super) fn all(&self) -> impl Iterator<Item = &Panel> {
-        [&self.menu, &self.note, &self.ask].into_iter().flatten()
+        [&self.fly, &self.menu, &self.note, &self.ask]
+            .into_iter()
+            .flatten()
     }
     fn all_mut(&mut self) -> impl Iterator<Item = &mut Panel> {
-        [&mut self.menu, &mut self.note, &mut self.ask]
+        [&mut self.fly, &mut self.menu, &mut self.note, &mut self.ask]
             .into_iter()
             .flatten()
     }
     /// Something that is being used, and keeps the bar out.
     pub(super) fn open(&self) -> bool {
         let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
-        open(&self.menu) || open(&self.ask)
+        open(&self.menu) || open(&self.ask) || open(&self.fly)
     }
     pub(super) fn touch(&mut self) {
         self.all_mut().for_each(Panel::touch);
@@ -152,11 +174,11 @@ impl Stage {
 
     /// Panels follow Windows' text size too.
     fn panel_scale(&self) -> f32 {
-        self.scale_now * self.world.text_scale.clamp(1.0, 1.6)
+        self.scale_now * (self.world.text_scale / 100.0).clamp(1.0, 1.6)
     }
 
     /// The tallest a panel can be, in its units.
-    fn tallest(&self) -> f32 {
+    pub(super) fn tallest(&self) -> f32 {
         ((self.area[3] / self.panel_scale()) - 24.0).clamp(160.0, 640.0)
     }
 
@@ -183,6 +205,23 @@ impl Stage {
                 let bar = notch.unwrap_or(self.bar);
                 beside(bar, along, size, &self.cfg.edge, self.area, gap)
             }
+            Anchor::Open => match self.desk.fly.as_ref().filter(|fly| fly.shown) {
+                Some(fly) => {
+                    let [x, y, w, h] = fly.frame();
+                    let along = if self.vertical() {
+                        y + h / 2.0
+                    } else {
+                        x + w / 2.0
+                    };
+                    let at = beside([x, y, w, h], along, size, &self.cfg.edge, self.area, gap);
+                    // With no room beyond it, over its far end.
+                    [
+                        at[0].clamp(self.area[0], self.area[0] + self.area[2] - size[0]),
+                        at[1].clamp(self.area[1], self.area[1] + self.area[3] - size[1]),
+                    ]
+                }
+                None => self.spot(size.map(|side| side / scale), self.middle_of_bar()),
+            },
         }
     }
 
@@ -212,7 +251,7 @@ impl Stage {
     }
 
     /// Put a sheet in one of the panels.
-    fn present(
+    pub(super) fn present(
         &mut self,
         slot: fn(&mut Desk) -> &mut Option<Panel>,
         sheet: Sheet,
@@ -220,17 +259,12 @@ impl Stage {
         how: (bool, bool),
     ) {
         let (quiet, keys) = how;
-        for cell in &sheet.cells {
-            if let super::sheet::Look::Face(picture, _) = &cell.look {
-                self.pictures.want(picture);
-            }
-        }
         let at = self.spot(sheet.size, anchor);
         let scale = self.panel_scale();
         let Some(skin) = &self.skin else { return };
         let panel = slot(&mut self.desk);
         if panel.is_none() {
-            match Panel::new(&self.paint, quiet, true) {
+            match Panel::new(&self.paint, quiet) {
                 Ok(new) => {
                     win::set_capture_visible(new.window().0 as isize, self.cfg.capture_visible);
                     *panel = Some(new);
@@ -242,6 +276,13 @@ impl Stage {
             }
         }
         if let Some(panel) = panel {
+            panel.calm = !self.world.animations;
+            panel.from = match self.cfg.edge.as_str() {
+                "top" => [0.0, -1.0],
+                "left" => [-1.0, 0.0],
+                "right" => [1.0, 0.0],
+                _ => [0.0, 1.0],
+            };
             if let Err(error) = panel.show(&self.paint, skin, sheet, at, scale, keys) {
                 log::warn!("bar: a panel was not shown: {error}");
             }
@@ -311,6 +352,11 @@ impl Stage {
                 _ => None,
             },
             profiles: self.desk.profiles.as_deref(),
+            seen: self
+                .desk
+                .flyout
+                .as_ref()
+                .map(|flyout| (flyout.view, flyout.folder.then_some(flyout.order))),
             away: &away,
             guess,
             measure: &measure,
@@ -338,8 +384,12 @@ impl Stage {
         self.desk.which = None;
         self.desk.recents = None;
         self.desk.profiles = None;
-        if let Some(menu) = &mut self.desk.menu {
+        if let Some(menu) = self.desk.menu.as_mut().filter(|menu| menu.shown) {
             menu.hide();
+            // Back to what it was opened from.
+            if let Some(fly) = self.desk.fly.as_ref().filter(|fly| fly.shown) {
+                fly.take_keyboard();
+            }
         }
         self.see_guest();
     }
@@ -348,6 +398,7 @@ impl Stage {
     pub(super) fn close_panels(&mut self) {
         self.leave_question();
         self.close_menu();
+        self.close_flyout();
     }
 
     fn look_for_partners(&mut self) {
@@ -393,6 +444,18 @@ impl Stage {
             Known::Recents(id, all) => self.desk.recents = Some((id, all)),
             Known::Profiles(all) => self.desk.profiles = Some(all),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
+            Known::Files(asked, from, found) => {
+                if let Some(flyout) = &mut self.desk.flyout {
+                    flyout.found(asked, from, found);
+                }
+                self.renew_flyout();
+            }
+            Known::Inside(path, inside) => {
+                if let Some(flyout) = &mut self.desk.flyout {
+                    flyout.summed(&path, inside);
+                }
+                self.renew_flyout();
+            }
             Known::Sent(paths, sent) => {
                 self.end_note();
                 match sent {
@@ -456,7 +519,7 @@ impl Stage {
             };
             notes::sheet(&note, most, &measure)
         };
-        let anchor = self.middle_of_bar();
+        let anchor = Anchor::Open;
         let asks = note.asks();
         let (other, slot): (_, fn(&mut Desk) -> &mut Option<Panel>) = if asks {
             (&mut self.desk.note, |desk| &mut desk.ask)
@@ -526,6 +589,7 @@ impl Stage {
         let saved = keep(&self.app, edit);
         if saved {
             self.refresh();
+            self.renew_flyout();
         }
         saved
     }
@@ -604,7 +668,15 @@ impl Stage {
         for used in menu {
             match used {
                 Used::Act(_, act, held) => self.run(act, held),
-                Used::Away | Used::Close => self.close_menu(),
+                Used::Close => self.close_menu(),
+                Used::Away => {
+                    // Another program was chosen, or what it was opened from.
+                    let on_fly = self.desk.fly.as_ref().is_some_and(Panel::has_keyboard);
+                    self.close_menu();
+                    if !on_fly {
+                        self.close_flyout();
+                    }
+                }
                 _ => {}
             }
         }
@@ -634,6 +706,8 @@ impl Stage {
                 _ => {}
             }
         }
+        self.flyout_hands();
+        self.read_on();
         if self.desk.all().any(Panel::waits_to_be_painted) {
             self.wake();
         }
@@ -651,6 +725,13 @@ impl Stage {
         else {
             return true;
         };
+        for picture in desk
+            .all()
+            .filter(|panel| panel.shown)
+            .flat_map(Panel::pictures)
+        {
+            pictures.want(&picture);
+        }
         let find = |picture: &Picture| pictures.get(picture);
         let mut rests = true;
         for panel in desk.all_mut() {
@@ -662,11 +743,11 @@ impl Stage {
     /// The pictures they show now.
     pub(super) fn desk_pictures(&self, used: &mut HashSet<Picture>) {
         for panel in self.desk.all() {
-            used.extend(panel.sheet.pictures().cloned());
+            used.extend(panel.pictures());
         }
     }
 
-    fn any_pin(&self, id: &str) -> Option<PinnedApp> {
+    pub(super) fn any_pin(&self, id: &str) -> Option<PinnedApp> {
         pins::find(&self.cfg.pinned, id).cloned()
     }
 
@@ -674,7 +755,16 @@ impl Stage {
         // Another menu takes the place of this one; the rest ends it.
         if let Act::Menu(menu) = act {
             let keys = self.desk.menu.as_ref().is_some_and(Panel::by_keyboard);
-            return self.open_menu(menu, self.desk.anchor, keys);
+            let shown = self.desk.menu.as_ref().is_some_and(|menu| menu.shown);
+            let anchor = if shown {
+                self.desk.anchor
+            } else {
+                self.at_pointer()
+            };
+            return self.open_menu(menu, anchor, keys);
+        }
+        if self.run_in_flyout(&act) {
+            return;
         }
         self.close_menu();
         let now = Instant::now();
@@ -740,7 +830,10 @@ impl Stage {
             Act::Settings(Some(tab)) => {
                 spawn(crate::settings_window::open_settings_tab(app, tab));
             }
-            Act::Ask(what, more) => self.ask(what, more),
+            Act::Ask(what, more) => {
+                self.close_flyout();
+                self.ask(what, more);
+            }
             Act::Search => self.ask("launcher", json!({})),
             Act::Remove(id) => self.remove(&id, None),
             Act::TakeOut(id) => {
@@ -766,7 +859,10 @@ impl Stage {
             Act::Style(id, key, value) => {
                 self.change(|pins| pins::style(pins, &id, key, value));
             }
-            Act::Rename(id) => self.ask_name(id),
+            Act::Rename(id) => {
+                self.close_flyout();
+                self.ask_name(id);
+            }
             Act::Named | Act::Close => {}
             Act::ChangeIcon(id) => choose_icon(app, id),
             Act::ClearIcon(id) => {

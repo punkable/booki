@@ -17,6 +17,8 @@ pub(crate) enum Picture {
     File(String),
     /// Chosen by the person, as a data address.
     Data(String),
+    /// What a picture or a film looks like inside; bigger, for a gallery.
+    Thumb(String, bool),
     /// One of Booki's own drawings: its name, and how it is worn.
     Drawn(String, String),
 }
@@ -317,6 +319,15 @@ fn group_colour(style: &Style) -> Option<Rgb> {
         .find(|(old, _)| *old == saved)
         .map_or(saved.as_str(), |(_, now)| now);
     parse(now)
+}
+
+pub(crate) fn colour_of(pin: &PinnedApp) -> Option<Rgb> {
+    group_colour(&Style::of(pin))
+}
+/// The glyph someone gave a group.
+pub(crate) fn glyph_of(pin: &PinnedApp) -> Option<String> {
+    let name = format!("lib:{}", Style::of(pin).text("glyph"));
+    super::words::glyph(&name).map(|_| name)
 }
 
 fn group(pin: &PinnedApp) -> Face {

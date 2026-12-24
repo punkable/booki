@@ -5,6 +5,7 @@ use super::cards::Card;
 use super::field::Field;
 use super::skin::Tint;
 use super::tiles::{Picture, Stand};
+use crate::colour::Rgb;
 use serde_json::Value;
 
 pub(crate) type Box4 = [f32; 4];
@@ -68,6 +69,8 @@ pub(crate) enum Act {
     View(&'static str),
     Order(&'static str),
     Look,
+    /// The colour and the glyph of a group.
+    Customize(String),
     Search,
     Enter(String, String),
     Up(usize),
@@ -98,6 +101,10 @@ pub(crate) enum Menu {
     Profiles,
     Guess,
     File(String, String, bool),
+    /// How what is open is seen, and in which order.
+    Views,
+    /// What to put in a group.
+    Add(String),
     /// Whom Blip can send to.
     People(Vec<String>, Vec<String>),
 }
@@ -138,6 +145,15 @@ pub(crate) enum Look {
         quiet: bool,
         middle: bool,
     },
+    /// The face of a group: its glyph, or its first few.
+    Badge {
+        glyph: Option<String>,
+        colour: Option<Rgb>,
+        minis: Vec<(Picture, Stand)>,
+    },
+    /// One of the folders gone through; the last, where one is.
+    Crumb(bool),
+    Swatch(Rgb),
     /// An icon over its name, or beside it in a list.
     Tile {
         picture: Picture,
@@ -224,6 +240,17 @@ impl Cell {
         self
     }
 
+    pub(crate) fn pictures(&self) -> Vec<&Picture> {
+        match &self.look {
+            Look::Face(picture, _) | Look::Photo(picture, _) | Look::Tile { picture, .. } => {
+                vec![picture]
+            }
+            Look::Badge { minis, .. } => minis.iter().map(|(picture, _)| picture).collect(),
+            Look::Cover(picture) => picture.iter().collect(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Whether the pointer and the keyboard stop at it.
     pub(crate) fn stops(&self) -> bool {
         self.act.is_some() || self.look == Look::Field
@@ -267,19 +294,13 @@ pub(crate) struct Sheet {
     /// Said in the empty field.
     pub hint: String,
     /// A colour of its own, for a group.
-    pub tint: Option<crate::colour::Rgb>,
+    pub tint: Option<Rgb>,
 }
 
 impl Sheet {
     /// The pictures that are seen in it.
     pub(crate) fn pictures(&self) -> impl Iterator<Item = &Picture> {
-        self.cells.iter().filter_map(|cell| match &cell.look {
-            Look::Face(picture, _) | Look::Photo(picture, _) | Look::Tile { picture, .. } => {
-                Some(picture)
-            }
-            Look::Cover(picture) => picture.as_ref(),
-            _ => None,
-        })
+        self.cells.iter().flat_map(Cell::pictures)
     }
 
     pub(crate) fn beyond(&self) -> f32 {
