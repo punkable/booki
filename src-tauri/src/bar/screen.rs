@@ -622,8 +622,8 @@ impl Stage {
             self.renew_flyout();
             self.renew_gauge();
             self.renew_menu();
-        }
-        if settings {
+            // Windows' theme and text size among the rest: only what is
+            // different is painted.
             self.renew_prefs();
         }
         true

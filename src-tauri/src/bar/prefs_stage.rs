@@ -33,6 +33,8 @@ pub(super) struct Open {
     mica: Option<(bool, bool)>,
     /// What was asked of Windows for it: glass, and dark.
     behind: Option<(bool, bool)>,
+    /// How it was painted the last time.
+    seen: Option<Skin>,
     /// The pages before this one, to go back.
     past: Vec<&'static str>,
     /// What was changed and is not on the disk yet.
@@ -196,6 +198,7 @@ impl Stage {
             state,
             mica: None,
             behind: None,
+            seen: None,
             past: Vec::new(),
             waits: Map::new(),
             keep_at: None,
@@ -314,6 +317,15 @@ impl Stage {
         };
         let (sheet, place) = open.state.sheet(size, (&now, words, eyes), &measure);
         open.panel.calm = !self.world.animations;
+        // What is already seen is not painted again.
+        let was = &open.panel.sheet;
+        let same = reveal == Some(false)
+            && open.seen.as_ref() == Some(&open.skin)
+            && (&was.cells, was.size, was.long) == (&sheet.cells, sheet.size, sheet.long);
+        if same {
+            return;
+        }
+        open.seen = Some(open.skin.clone());
         if let Err(error) = open
             .panel
             .show(paint, &open.skin, sheet, [0.0; 2], 1.0, false)
@@ -331,7 +343,7 @@ impl Stage {
     pub(super) fn renew_prefs(&mut self) {
         let shown = self.desk.prefs.as_ref();
         if shown.is_some_and(|open| !open.panel.pressed()) {
-            self.show_prefs(None);
+            self.show_prefs(Some(false));
         }
     }
 

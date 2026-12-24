@@ -155,6 +155,24 @@ Stop-Settings 'prefs-used'
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
+# Anything, in any order, for a minute. Not what leaves Booki, downloads or asks for files.
+Start-Settings 'prefs-wild' 'dark' 'home'
+$leave = 'quit|reset|export|import|choose|upload|reassign|open |folder|file|turn on|get it|install|update|github|code|problem|license|donat|support|star|terms|opencode|sign|system.open|refresh list|pick'
+$dice = [Random]::new(7); $did = [System.Collections.Generic.List[string]]::new(); $ends = (Get-Date).AddSeconds(70)
+while ((Get-Date) -lt $ends -and -not $running.HasExited) {
+  $window = Get-Settings; if (-not $window) { Fail "Settings went away after: $(($did | Select-Object -Last 6) -join ' > ')"; break }
+  $all = @($window.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::IsInvokePatternAvailableProperty, $true)) | Where-Object { "$($_.Current.Name) $($_.Current.HelpText)" -notmatch $leave })
+  if (-not $all.Count) { Send-Keys '{ESC}'; continue }
+  $one = $all[$dice.Next($all.Count)]
+  try { $did.Add("$($one.Current.Name)"); $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { }
+  if ($dice.Next(5) -eq 0) { [System.Windows.Forms.SendKeys]::SendWait(@('{TAB}', '{DOWN}', 'ab', '{LEFT}', '^z', '{ENTER}', '%{LEFT}', ' ')[$dice.Next(8)]) }
+  if ($dice.Next(7) -eq 0) { Turn-Wheel $dice.Next(-6, 7) }
+  Start-Sleep -Milliseconds 60
+}
+$answer = [IntPtr]::Zero; $window = Get-Settings
+$well = $window -and [Booki.Win]::SendMessageTimeoutW([IntPtr]$window.Current.NativeWindowHandle, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$answer) -ne [IntPtr]::Zero
+Say "wild: $($did.Count) presses; it answers: $([bool]$well); the last: $(($did | Select-Object -Last 6) -join ' > ')"; if (-not $well) { Fail 'after pressing anything it does not answer' }
+Save-Screen 'wild'; Stop-Settings 'prefs-wild'
 # What it weighs open, once the page Booki begins with has gone. Settings are seen in a picture first.
 function Read-Weight([int]$Of) {
   $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
