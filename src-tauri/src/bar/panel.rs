@@ -1002,7 +1002,7 @@ impl Panel {
         if !field.has_lines() {
             return false;
         }
-        if key == VK_RETURN.0 {
+        if key == VK_RETURN.0 && !held.ctrl {
             let changed = field.write("\n");
             self.wrote(changed, used);
             return true;

@@ -3,6 +3,7 @@
 use super::cards::{widget_of, Device, Load, Media, Readings, Style};
 use super::chores::Chores;
 use super::clips::{Clip, Clips};
+use super::fetches::{Form, Job, COLLECTOR};
 use super::field::Field;
 use super::fresh::{Fresh, New};
 use super::links::{pages, Links};
@@ -63,6 +64,7 @@ pub(crate) struct Gauge {
     pub chores: Chores,
     pub scribbles: Scribbles,
     pub minds: Minds,
+    pub form: Form,
     /// What is written in its field.
     pub written: String,
 }
@@ -111,6 +113,7 @@ pub(crate) fn has(widget: &str) -> bool {
             | "focus"
             | "notes"
             | "ai"
+            | "collector"
     )
 }
 
@@ -125,6 +128,8 @@ pub(crate) struct On<'a> {
     pub player: Option<String>,
     pub trace: &'a Trace,
     pub coming: &'a [Coming],
+    /// What the Collector saves.
+    pub jobs: &'a [Job],
     /// 0 is Sunday.
     pub week_start: u8,
     pub accent: Rgb,
@@ -240,7 +245,7 @@ impl Gauge {
         let glyph = super::cards::glyph_of(widget);
         cells.push(Cell::new(chip, Look::Chip(glyph), "").stays());
         let mut tools = vec![("x", words.get("stack.close"), Act::Close)];
-        if self.id != AUDIO {
+        if self.id != AUDIO && self.id != COLLECTOR {
             let page = Act::Settings(Some(format!("widget:{}", self.id)));
             tools.push(("settings", words.get("m.settings"), page));
         }
@@ -323,6 +328,7 @@ impl Gauge {
             "updates" => self
                 .fresh
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
+            "collector" => self.form.cells(&mut cells, top, on.jobs, on.measure, words),
             "ai" => {
                 let seen = (&Style::of(pin), on.seen, &on.now);
                 self.minds.cells(&mut cells, top, seen, on.measure, words)
@@ -811,6 +817,7 @@ mod tests {
             ..NOW
         };
         let on = On {
+            jobs: &[],
             measure: &|text| text.chars().count() as f32 * 7.0,
             words: words("en"),
             now,

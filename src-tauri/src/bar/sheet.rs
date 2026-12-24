@@ -4,6 +4,7 @@
 use super::cards::Card;
 use super::chores::Chore;
 use super::clips::{Clip, Which};
+use super::fetches::Fetch;
 use super::field::Field;
 use super::fresh::New;
 use super::links::Link;
@@ -110,6 +111,7 @@ pub(crate) enum Act {
     Chore(Chore),
     Scribble(Scribble),
     Mind(Mind),
+    Fetch(Fetch),
     /// Of Settings.
     Pref(Pref),
     /// A result of the launcher.

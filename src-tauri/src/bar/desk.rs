@@ -116,6 +116,8 @@ pub(super) struct Desk {
     pub named: Option<(String, [f32; 2])>,
     pub name_at: Option<Instant>,
     pub clip_at: Option<Instant>,
+    /// What the Collector saves, its panel open or not.
+    pub fetches: super::fetches::Fetches,
     /// When what is written in a note is kept.
     pub note_at: Option<Instant>,
     pub trace: Trace,
@@ -160,6 +162,7 @@ impl Default for Desk {
             named: None,
             name_at: None,
             clip_at: None,
+            fetches: super::fetches::Fetches::default(),
             note_at: None,
             trace: super::gauges::trace(),
             carried: None,

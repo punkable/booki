@@ -185,7 +185,8 @@ impl Stage {
                 let found = all.clone().find(|one| one.name == about);
                 let used = all.clone().any(|one| one.name == last);
                 let Some(next) = found.and_then(|one| one.now.clone()) else {
-                    return;
+                    // It cannot be read, or not yet.
+                    return know(Fact::Told(3, "overhaul.failed"));
                 };
                 if !used || found.is_some_and(|one| one.recovered) {
                     // This dock is in no profile: what would be lost is seen.

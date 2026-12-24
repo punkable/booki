@@ -10,7 +10,6 @@ use super::tiles::name_of;
 use super::words::words;
 use crate::config::PinnedApp;
 use crate::{native_text, win};
-use serde_json::json;
 use std::time::Instant;
 use tauri::async_runtime::{block_on, spawn};
 
@@ -205,7 +204,7 @@ impl Stage {
         let on = self.drop_pin(&self.drop_spot());
         self.files(None);
         let card = on.filter(|pin| pin.kind == "widget").map(|pin| pin.id);
-        self.ask("link", json!({ "url": url, "id": card }));
+        self.take_link(&url, card);
     }
 
     /// What a question about files was answered.

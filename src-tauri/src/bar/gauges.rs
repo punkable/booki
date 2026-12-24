@@ -4,6 +4,7 @@ use super::cards::{widget_of, Style};
 use super::chores::{self, Chore, Writing};
 use super::clips::Clip;
 use super::desk::{Anchor, Known};
+use super::fetches::{self, Fetch, COLLECTOR};
 use super::fresh::{self, New};
 use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
 use super::hands::Held;
@@ -93,6 +94,10 @@ pub(crate) enum Heard {
     Updated(String, Result<(), String>),
     /// The windows of the AI tools, and the ones that call.
     Minds(Vec<(String, isize)>, Vec<isize>),
+    /// One was saved, or why not.
+    Fetched(u32, Result<String, String>),
+    /// The program that saves is on this PC.
+    Saves(bool),
     /// The window that was chosen: it is there, or not.
     Went(bool),
     /// What a page left unsaved of a note.
@@ -109,6 +114,17 @@ pub(super) fn plainly(error: &str) -> String {
     let low = error.to_lowercase();
     let known = [
         ("operation is in progress", "perr.busy"),
+        ("download is already running", "perr.busy"),
+        ("plugin in use", "perr.inUse"),
+        ("checksum", "perr.verify"),
+        ("verified download", "perr.verify"),
+        ("unexpected download address", "perr.verify"),
+        ("expected program", "perr.verify"),
+        ("too large", "perr.tooLarge"),
+        ("download interrupted", "perr.network"),
+        ("remote web server", "perr.lhmServer"),
+        ("http or https link", "perr.link"),
+        ("download folder", "perr.folder"),
         ("install the plugin first", "perr.notInstalled"),
         ("could not reach", "perr.network"),
         ("download failed", "perr.network"),
@@ -206,6 +222,14 @@ impl Stage {
     }
 
     fn gauge_pin(&self, id: &str) -> Option<PinnedApp> {
+        if id == COLLECTOR {
+            return Some(PinnedApp {
+                id: COLLECTOR.into(),
+                kind: "widget".into(),
+                widget: Some("collector".into()),
+                ..Default::default()
+            });
+        }
         if id == AUDIO {
             return Some(PinnedApp {
                 id: AUDIO.into(),
@@ -243,6 +267,7 @@ impl Stage {
                 .or_else(|| source.contains('!').then(String::new)),
             trace: &self.desk.trace,
             coming: &coming,
+            jobs: &self.desk.fetches.jobs,
             week_start: week_start(),
             accent: self.skin.as_ref()?.mark,
             tallest: self.tallest(),
@@ -260,11 +285,13 @@ impl Stage {
     }
 
     fn show_gauge(&mut self, keys: bool) {
+        let links = self.gauge_kind() == "collector";
         if let Some(gauge) = &mut self.desk.gauge {
-            if !gauge.scribbles.id.is_empty() {
+            if links || !gauge.scribbles.id.is_empty() {
                 let wide = gauge::INNER - PAPER * 2.0;
                 let page = self.paint.page(&gauge.written, NOTED, wide);
-                gauge.scribbles.tall = page.map_or(0.0, |page| page.tall);
+                let tall = page.map_or(0.0, |page| page.tall);
+                (gauge.scribbles.tall, gauge.form.tall) = (tall, tall);
             }
         }
         let Some(sheet) = self.gauge_sheet() else {
@@ -488,6 +515,7 @@ impl Stage {
                             gauge.written = text;
                             let note = &mut gauge.scribbles;
                             note.sure = false;
+                            gauge.form.error = None;
                             if !note.id.is_empty() && !note.unsaved {
                                 note.unsaved = true;
                                 self.desk.note_at = Some(Instant::now() + KEEP);
@@ -496,6 +524,7 @@ impl Stage {
                     }
                     self.show_gauge(false);
                 }
+                Used::Entered(_) if self.gauge_kind() == "collector" => self.use_fetch(Fetch::Add),
                 Used::Entered(_) if self.gauge_kind() == "weather" => self.use_sky(Air::Find),
                 Used::Entered(_) if self.gauge_kind() == "focus" => {
                     let gauge = self.desk.gauge.as_ref();
@@ -584,6 +613,7 @@ impl Stage {
             Act::Chore(chore) => return self.use_chore(chore),
             Act::Scribble(what) => return self.use_note(what),
             Act::Mind(what) => return self.use_mind(what),
+            Act::Fetch(what) => return self.use_fetch(what),
             Act::Menu(menu) => return self.run(Act::Menu(menu), held),
             Act::OwnCard(beside, name, kind) => {
                 self.change(|all| {
@@ -651,6 +681,11 @@ impl Stage {
             }
             "weather" => self.ask_forecast(),
             "ai" => drop(std::thread::spawn(look_at_minds)),
+            "collector" => drop(std::thread::spawn(|| {
+                let there = crate::plugins::find("yt-dlp");
+                let there = there.is_none_or(|one| crate::plugins::status(one).installed);
+                hears(Heard::Saves(there));
+            })),
             _ => {}
         }
     }
@@ -677,6 +712,9 @@ impl Stage {
 
     pub(super) fn heard(&mut self, what: Heard) {
         // Every update is told, whether its panel is still open or not.
+        if let Heard::Fetched(id, done) = what {
+            return self.fetched(id, done);
+        }
         if let Heard::Updated(id, result) = what {
             return self.updated(id, result);
         }
@@ -713,7 +751,8 @@ impl Stage {
                     gauge.scribbles.lost = Some(text);
                 }
             }
-            Heard::Updated(..) => {}
+            Heard::Saves(there) => gauge.form.lacks = !there,
+            Heard::Updated(..) | Heard::Fetched(..) => {}
         }
         self.refresh();
         self.show_gauge(false);
@@ -998,6 +1037,116 @@ impl Stage {
             gauge.written.clear();
         }
         self.show_gauge(false);
+    }
+
+    /// A link that was let go on the bar. On its own card it begins at once,
+    /// and so does what can only be saved in one way.
+    pub(super) fn take_link(&mut self, url: &str, card: Option<String>) {
+        let Some(url) = fetches::link(url) else {
+            return;
+        };
+        let pins = self.cfg.pinned.iter();
+        let mut pins = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+        let on = pins.find(|pin| pin.kind == "widget" && widget_of(pin) == "collector");
+        let own = on.map(|pin| pin.id.clone());
+        let begins = card.is_some() || fetches::kind_of(&url) != "media";
+        let id = card.or(own).unwrap_or_else(|| COLLECTOR.into());
+        let at = self.shown.iter().position(|shown| shown.tile.id == id);
+        let anchor = self.beside_tile(at);
+        if !self.open_gauge(&id, anchor, false) {
+            return;
+        }
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.written = url;
+        }
+        if begins {
+            self.use_fetch(Fetch::Add);
+        }
+        self.show_gauge(false);
+    }
+
+    fn use_fetch(&mut self, what: Fetch) {
+        let taste = fetches::Taste {
+            format: self.cfg.collector_format.clone(),
+            quality: self.cfg.collector_quality.clone(),
+            folder: self.cfg.collector_directory.clone(),
+        };
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let all = &mut self.desk.fetches;
+        gauge.form.error = None;
+        match what {
+            Fetch::Mode(mode) => gauge.form.mode = mode,
+            Fetch::Add => {
+                let wishes = fetches::wishes(&gauge.written, gauge.form.mode, &taste);
+                match wishes.map(|wishes| all.add(wishes)) {
+                    Ok(true) => gauge.written.clear(),
+                    Ok(false) => gauge.form.error = Some("refine.queueFull"),
+                    Err(why) => gauge.form.error = Some(why),
+                }
+            }
+            Fetch::Cancel(id) => {
+                if all.cancel(id) {
+                    let name = fetches::called(id);
+                    std::thread::spawn(|| crate::plugin_tools::plugin_cancel_download(name));
+                }
+            }
+            Fetch::Again(id) => {
+                if !all.again(id) {
+                    gauge.form.error = Some("refine.queueFull");
+                }
+            }
+            Fetch::Clear => all.clear(),
+        }
+        self.fetch_next();
+        self.show_gauge(false);
+    }
+
+    fn fetch_next(&mut self) {
+        let Some(job) = self.desk.fetches.next() else {
+            return;
+        };
+        let app = self.app.clone();
+        spawn(async move {
+            let wish = job.wish;
+            let done = crate::plugin_tools::plugin_download(
+                app,
+                wish.url,
+                Some(wish.folder),
+                Some(wish.format),
+                Some(fetches::called(job.id)),
+                Some(wish.quality),
+            );
+            let done = done.await.map_err(|error| match error.as_str() {
+                "download cancelled" => error,
+                error => plainly(error),
+            });
+            hears(Heard::Fetched(job.id, done));
+        });
+    }
+
+    fn fetched(&mut self, id: u32, done: Result<String, String>) {
+        if let Ok(path) = &done {
+            let words = words(native_text::current());
+            let file = std::path::Path::new(path).file_name();
+            let name = file.map(|name| name.to_string_lossy().into_owned());
+            let button =
+                |glyph, key: &str, act| super::notes::Button::new(glyph, words.get(key), act);
+            let buttons = vec![
+                button("folder", "dl.open", Act::Location(path.clone())),
+                button(
+                    "external",
+                    "refine.openFile",
+                    Act::Launch(path.clone(), Vec::new()),
+                ),
+            ];
+            let note = super::notes::Note::news("download", words.get("dl.done"), buttons);
+            self.say(note.says(name.unwrap_or_default()).of("downloads"));
+        }
+        self.desk.fetches.ended(id, done);
+        self.fetch_next();
+        self.renew_gauge();
     }
 
     fn use_mind(&mut self, what: Mind) {

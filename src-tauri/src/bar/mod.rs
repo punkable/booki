@@ -32,6 +32,7 @@ mod draw;
 mod dropper;
 #[cfg(windows)]
 mod drops;
+mod fetches;
 mod field;
 #[cfg(windows)]
 mod finds;

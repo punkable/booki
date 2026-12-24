@@ -661,6 +661,7 @@ impl Stage {
             Topic::Tray => self.hear_tray(&value),
             Topic::Download => {
                 self.notch.sight.download(&value, at);
+                self.desk.fetches.progress(&value);
                 let words = words(native_text::current());
                 seen.told
                     .insert("collector".into(), Told::download(&value, words));

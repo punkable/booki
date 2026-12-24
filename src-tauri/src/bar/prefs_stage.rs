@@ -14,6 +14,7 @@ use super::words::words;
 use crate::config::PinnedApp;
 use crate::{native_text, win};
 use serde_json::{json, Map, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::async_runtime::spawn;
 use tauri::Emitter;
@@ -373,7 +374,7 @@ impl Stage {
                     know(Fact::Autostart(crate::settings_file::get_autostart()));
                 });
                 ask_deeds();
-                ask_weight();
+                ask_weight(Duration::ZERO);
                 let now = self.prefs_now();
                 spawn(async move {
                     let found = crate::habits::dock_ideas().await;
@@ -465,7 +466,12 @@ impl Stage {
             Fact::Bridge(bridge) => facts.bridge = bridge,
             Fact::Shelf(shelf) => facts.shelf = Some(shelf),
             Fact::Ideas(all) => facts.ideas = all,
-            Fact::Weight(now) => facts.weight = Some(now),
+            Fact::Weight(now) => {
+                facts.weight = Some(now);
+                if open.state.page == "home" {
+                    ask_weight(Duration::from_secs(3));
+                }
+            }
             Fact::Profiles(all) => facts.profiles = Some(all),
             Fact::Deleted(all) => facts.deleted = all,
             Fact::Tools(all) => facts.tools = all,
@@ -2044,19 +2050,22 @@ fn ask_recovery() {
     });
 }
 
-fn ask_weight() {
-    std::thread::spawn(|| {
-        // Twice: what it takes of the processor is measured in between.
-        for _ in 0..2 {
-            let now = tauri::async_runtime::block_on(crate::metrics::app_usage());
-            if let Ok(now) = now {
-                know(Fact::Weight(home::Weight {
-                    dock: now.dock_mb,
-                    pages: now.window_mb,
-                    cpu: now.cpu,
-                }));
-            }
-            std::thread::sleep(Duration::from_secs(2));
+/// What Booki takes, after a while: again and again while Home is looked at.
+fn ask_weight(after: Duration) {
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    if ASKED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(after);
+        let now = tauri::async_runtime::block_on(crate::metrics::app_usage());
+        ASKED.store(false, Ordering::Relaxed);
+        if let Ok(now) = now {
+            know(Fact::Weight(home::Weight {
+                dock: now.dock_mb,
+                pages: now.window_mb,
+                cpu: now.cpu,
+            }));
         }
     });
 }
