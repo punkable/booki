@@ -57,6 +57,7 @@ mod layout;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod links;
 mod menu;
+mod minds;
 #[cfg(windows)]
 mod notch;
 mod notes;

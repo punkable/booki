@@ -446,7 +446,7 @@ impl Prefs {
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
         self.side(&mut cells, h, words);
         let sheet = Sheet {
-            title: words.get("m.settings").into(),
+            title: words.get("m.settings").trim_end_matches('…').into(),
             size,
             cells,
             view: [0.0, h],

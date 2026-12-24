@@ -6,6 +6,7 @@ use super::clips::{Clip, Clips};
 use super::field::Field;
 use super::fresh::{Fresh, New};
 use super::links::{pages, Links};
+use super::minds::{Mind, Minds};
 use super::scribbles::{Scribble, Scribbles};
 use super::sheet::{Act, Cell, Kind, Look, Sheet};
 use super::sky::{Air, Sky};
@@ -61,6 +62,7 @@ pub(crate) struct Gauge {
     pub fresh: Fresh,
     pub chores: Chores,
     pub scribbles: Scribbles,
+    pub minds: Minds,
     /// What is written in its field.
     pub written: String,
 }
@@ -108,6 +110,7 @@ pub(crate) fn has(widget: &str) -> bool {
             | "updates"
             | "focus"
             | "notes"
+            | "ai"
     )
 }
 
@@ -151,7 +154,7 @@ fn battery_tone(level: f32, charging: bool) -> Rgb {
     }
 }
 /// The other way round: the more is taken, the warmer.
-fn load_tone(percent: f32) -> Rgb {
+pub(crate) fn load_tone(percent: f32) -> Rgb {
     match percent {
         percent if percent >= 80.0 => [0xe5, 0x48, 0x4d],
         percent if percent >= 50.0 => [0xf5, 0xa5, 0x24],
@@ -260,6 +263,11 @@ impl Gauge {
                     Act::Sky(Air::Change),
                 ));
             }
+            "ai" => tools.push((
+                "refresh",
+                words.get("plugins.refresh"),
+                Act::Mind(Mind::Look),
+            )),
             "notes" => tools.push(("plus", words.get("notes.new"), Act::Scribble(Scribble::New))),
             "updates" if self.fresh.queue.is_empty() => {
                 tools.push(("refresh", words.get("apps.refresh"), Act::New(New::Look)));
@@ -315,6 +323,10 @@ impl Gauge {
             "updates" => self
                 .fresh
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
+            "ai" => {
+                let seen = (&Style::of(pin), on.seen, &on.now);
+                self.minds.cells(&mut cells, top, seen, on.measure, words)
+            }
             "notes" => {
                 let seen = (&Style::of(pin), self.written.as_str());
                 self.scribbles

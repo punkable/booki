@@ -84,7 +84,7 @@ fn suggestions(to: &mut Build, does: bool) {
         if does {
             to.push(Cell::new(place, look, says).does(act("ask", says)));
         } else {
-            to.push(Cell::new(place, Look::Plate, ""));
+            to.push(Cell::new(place, Look::Leaf, ""));
             let mark = [place[0] + 14.0, place[1] + 14.0, 16.0, 16.0];
             to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
             let label = [place[0] + 42.0, place[1], wide - 52.0, 44.0];

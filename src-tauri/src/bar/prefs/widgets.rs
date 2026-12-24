@@ -160,7 +160,7 @@ pub(super) fn page(to: &mut Build) {
         for (at, (pin, group)) in pins.iter().enumerate() {
             let place = grid(to, at, many, [wide, 116.0]);
             to.push(
-                Cell::new(place, Look::Plate, called(pin, to.words))
+                Cell::new(place, Look::Leaf, called(pin, to.words))
                     .does(act("widget-open", &pin.id)),
             );
             shown(
@@ -218,7 +218,7 @@ pub(super) fn page(to: &mut Build) {
                 .filter(|(pin, _)| cards::widget_of(pin) == *widget)
                 .collect();
             let name = to.words.widget(widget);
-            to.push(Cell::new(place, Look::Plate, name).does(act("widget-look", widget)));
+            to.push(Cell::new(place, Look::Leaf, name).does(act("widget-look", widget)));
             let pin = here
                 .first()
                 .map_or_else(|| one(widget), |(pin, _)| pin.clone());

@@ -66,26 +66,26 @@ pub(crate) struct Load {
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Allowance {
-    label: String,
-    percent: f32,
-    resets_at: i64,
+    pub label: String,
+    pub percent: f32,
+    pub resets_at: i64,
 }
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Block {
-    tokens: u64,
+    pub tokens: u64,
     elapsed_percent: f32,
-    resets_at: i64,
+    pub resets_at: i64,
 }
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Provider {
     pub id: String,
-    name: String,
-    detected: Option<bool>,
-    windows: Vec<Allowance>,
-    block: Option<Block>,
-    week_tokens: u64,
+    pub name: String,
+    pub detected: Option<bool>,
+    pub windows: Vec<Allowance>,
+    pub block: Option<Block>,
+    pub week_tokens: u64,
 }
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
@@ -407,7 +407,7 @@ fn rate(kbps: f32) -> String {
 }
 
 /// 820, 12 K, 1.2 M
-fn tokens(n: u64) -> String {
+pub(crate) fn tokens(n: u64) -> String {
     let n = n as f64;
     for (size, unit) in [(1e9, "B"), (1e6, "M"), (1e3, "K")] {
         if n >= size {
@@ -1080,7 +1080,7 @@ fn devices(
     true
 }
 
-fn agent_glyph(id: &str) -> &'static str {
+pub(crate) fn agent_glyph(id: &str) -> &'static str {
     match id {
         "claude" => "ai-claude",
         "claude-app" => "ai-claude-app",
@@ -1091,7 +1091,7 @@ fn agent_glyph(id: &str) -> &'static str {
         _ => "activity",
     }
 }
-fn agent_colour(id: &str) -> Rgb {
+pub(crate) fn agent_colour(id: &str) -> Rgb {
     let hex = match id {
         "claude" | "claude-app" => "#d97757",
         "cursor" => "#c6ccd8",
@@ -1170,7 +1170,7 @@ fn plan_lines(plan: &Provider, on: &Sight) -> Vec<String> {
 }
 
 /// The local moment of a time in seconds, from the one that is known now.
-fn local(at: i64, now: &Now) -> Option<Now> {
+pub(crate) fn local(at: i64, now: &Now) -> Option<Now> {
     if at <= 0 {
         return None;
     }
@@ -1205,18 +1205,10 @@ fn ai(card: &mut Card, style: &Style, own: Option<Rgb>, on: &Sight, ring: Fill) 
             let waiting = busy.iter().find(|(_, state)| state != "working");
             let first = waiting.or(busy.first());
             let id = first.map_or("", |(id, _)| id.as_str());
-            let name = match id {
-                _ if style.on("privateActivity") => String::new(),
-                "claude-app" => "Claude".into(),
-                "chatgpt" => "ChatGPT".into(),
-                "opencode" => "OpenCode".into(),
-                "hermes" => "Hermes Agent".into(),
-                id => {
-                    let mut letters = id.chars();
-                    letters.next().map_or_else(String::new, |first| {
-                        first.to_uppercase().chain(letters).collect()
-                    })
-                }
+            let name = if style.on("privateActivity") {
+                String::new()
+            } else {
+                super::minds::name_of(id)
             };
             let label = match first.map(|(_, state)| state.as_str()) {
                 Some("waiting") => words.with("notch.agentPaused", "agent", &name),

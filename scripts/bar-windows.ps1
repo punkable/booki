@@ -167,19 +167,21 @@ if ($Only -eq 'panels') {
     }
   }
   # What the PC is connected to, the weather, updates and focus.
-  $more = @(foreach ($kind in 'focus', 'weather', 'wifi', 'bluetooth', 'updates', 'winsettings', 'lighting', 'notes') { @{ id = "m$kind"; kind = 'widget'; widget = $kind; style = @{} } })
+  $more = @(foreach ($kind in 'focus', 'weather', 'wifi', 'bluetooth', 'updates', 'winsettings', 'lighting', 'notes', 'ai') { @{ id = "m$kind"; kind = 'widget'; widget = $kind; style = @{} } })
   $more[0].style = @{ minutes = 25; remaining = 840; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } }, @{ id = 'b'; text = 'Buy bread'; done = $true }, @{ id = 'c'; text = 'A task with a rather long text that does not fit in its line' }) }
   $more[7].style = @{ note = "Shopping`nBread, milk and coffee"; notes = @(@{ id = 'main'; text = "Shopping`nBread, milk and coffee"; at = 2 }, @{ id = 'b'; text = 'Ideas for the trip'; at = 1 }); activeNote = 'main' }
+  $more[8].style = @{ aiView = 'both' }
   $more[1].style = @{ city = 'Madrid'; latitude = 40.4165; longitude = -3.70256 }
   $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable
   $sample.networks = @(@('Home', '88'), @('Cafe with a very long name to be cut', '52'), @('Guests', '31'))
   $sample.audio = @(@('Wireless Headphones', 'a', $true), @('Speaker', 'b', $false))
+  $sample.plans = @(@{ id = 'codex'; name = 'Codex'; detected = $true; windows = @(@{ label = '5h'; percent = 30; resets_at = 0 }, @{ label = 'week'; percent = 86; resets_at = 0 }); week_tokens = 48000 }, @{ id = 'claude'; name = 'Claude'; detected = $true; windows = @(); block = @{ tokens = 120000; elapsed_percent = 40; resets_at = 0 }; week_tokens = 900000 }, @{ id = 'cursor'; name = 'Cursor'; detected = $false; windows = @() })
   $sample.lights = @(@('Calm', ''), @('Games', ''))
   $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
   $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
   # Where each one is, as a screen reader finds it: the page puts them the same.
   $places = @{}
-  $titles = [ordered]@{ focus = 'Focus'; weather = 'Weather'; wifi = 'Wi'; bluetooth = 'Bluetooth'; updates = 'Updates'; winsettings = 'Settings'; lighting = 'Lighting'; notes = 'Notes' }
+  $titles = [ordered]@{ focus = 'Focus'; weather = 'Weather'; wifi = 'Wi'; bluetooth = 'Bluetooth'; updates = 'Updates'; winsettings = 'Settings'; lighting = 'Lighting'; notes = 'Notes'; ai = 'AI' }
   function Find-Widgets {
     $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands')
     foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $is)) {

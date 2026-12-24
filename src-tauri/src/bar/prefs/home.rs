@@ -352,7 +352,7 @@ fn weight(to: &mut Build) {
         ),
     ];
     if now.pages > 0 {
-        all.insert(1, (format!("{} MB", now.pages), to.t("home.usageWindow")));
+        all.insert(1, (format!("{} MB", now.pages), to.t("home.usagePages")));
     }
     let [x, y, wide, _] = to.row(74.0);
     let part = wide / all.len() as f32;

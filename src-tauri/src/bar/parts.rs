@@ -954,6 +954,24 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             };
             pen.plate(at, Corner::Round(12.0), fill)?;
         }
+        Look::Leaf => {
+            let round = Corner::Round(8.0);
+            let fill = if mood.skin.dark {
+                ([255; 3], 0.045)
+            } else {
+                ([255; 3], 0.72)
+            };
+            pen.plate(at, round, fill)?;
+            if cell.act.is_some() {
+                light(pen, at, 8.0, mood)?;
+            }
+            let line = if cell.on == Some(true) {
+                (mood.skin.mark, 1.0)
+            } else {
+                mood.ink(0.075)
+            };
+            pen.line(at, round, 1.0, line)?;
+        }
         Look::Paper => {
             let round = Corner::Round(RADIUS);
             pen.plate(at, round, mood.ink(if mood.focus { 0.035 } else { 0.05 }))?;

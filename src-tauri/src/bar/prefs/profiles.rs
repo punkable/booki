@@ -137,7 +137,7 @@ pub(super) fn page(to: &mut Build) {
 }
 
 fn card(to: &mut Build, one: &Profile, [x, y, w, h]: [f32; 4], on: Option<bool>) {
-    to.push(Cell::new([x, y, w, h], Look::Plate, "").chosen(on == Some(true)));
+    to.push(Cell::new([x, y, w, h], Look::Leaf, "").chosen(on == Some(true)));
     let stage = [x + 8.0, y + 8.0, w - 16.0, 104.0];
     match one.now.as_ref().and_then(|now| to.sample(now)) {
         Some(sample) => to.push(Cell::new(stage, Look::Stage(sample), "")),
@@ -202,7 +202,7 @@ fn card(to: &mut Build, one: &Profile, [x, y, w, h]: [f32; 4], on: Option<bool>)
 }
 
 fn new<'a>(to: &mut Build, [x, y, w, h]: [f32; 4], all: impl Iterator<Item = &'a Profile>) {
-    to.push(Cell::new([x, y, w, h], Look::Plate, ""));
+    to.push(Cell::new([x, y, w, h], Look::Leaf, ""));
     let mark = [x + 14.0, y + 17.0, 14.0, 14.0];
     to.push(Cell::new(mark, Look::Mark("plus", Kind::Primary), ""));
     let name = [x + 36.0, y + 14.0, w - 50.0, 20.0];

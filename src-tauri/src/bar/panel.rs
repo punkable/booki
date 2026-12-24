@@ -456,6 +456,17 @@ impl Panel {
                 self.press = None;
             }
         }
+        // The focus goes on with its cell, wherever it is now.
+        if let Some(old) = self.focus.and_then(|at| self.sheet.cells.get(at)) {
+            let is = |cell: &super::sheet::Cell| {
+                cell.act == old.act && cell.id == old.id && cell.writes() == old.writes()
+            };
+            let near = self.focus.filter(|&at| {
+                let new = sheet.cells.get(at);
+                new.is_some_and(|new| is(new) || (new.name == old.name && new.stops()))
+            });
+            self.focus = near.or_else(|| sheet.cells.iter().position(is));
+        }
         self.sheet = sheet;
         // The caret stays where it was.
         if let (Some(old), Some(new)) = (field, &mut self.sheet.field) {

@@ -9,6 +9,7 @@ use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
 use super::hands::Held;
 use super::hears::Topic;
 use super::links::Link;
+use super::minds::Mind;
 use super::paint::Type;
 use super::panel::{Panel, Used};
 use super::parts::{NOTED, PAPER};
@@ -21,7 +22,7 @@ use super::tiles::{name_of, player};
 use super::words::{days_of, words};
 use crate::clipboard::ClipEntry;
 use crate::config::PinnedApp;
-use crate::native_text;
+use crate::{native_text, win};
 use serde_json::json;
 use std::time::{Duration, Instant};
 use tauri::async_runtime::{block_on, spawn};
@@ -56,6 +57,7 @@ fn sample() {
         ("volume", Topic::Volume),
         ("battery", Topic::Battery),
         ("devices", Topic::Devices),
+        ("plans", Topic::Plans),
     ] {
         if !all[key].is_null() {
             tell(Tell::Said(topic, all[key].clone()));
@@ -89,6 +91,10 @@ pub(crate) enum Heard {
     Cities(Result<Vec<City>, ()>),
     Updates(Result<Vec<crate::plugin_tools::AppUpdate>, String>),
     Updated(String, Result<(), String>),
+    /// The windows of the AI tools, and the ones that call.
+    Minds(Vec<(String, isize)>, Vec<isize>),
+    /// The window that was chosen: it is there, or not.
+    Went(bool),
     /// What a page left unsaved of a note.
     Draft(String, String),
 }
@@ -577,6 +583,7 @@ impl Stage {
             Act::New(new) => return self.use_fresh(new),
             Act::Chore(chore) => return self.use_chore(chore),
             Act::Scribble(what) => return self.use_note(what),
+            Act::Mind(what) => return self.use_mind(what),
             Act::Menu(menu) => return self.run(Act::Menu(menu), held),
             Act::OwnCard(beside, name, kind) => {
                 self.change(|all| {
@@ -643,6 +650,7 @@ impl Stage {
                 });
             }
             "weather" => self.ask_forecast(),
+            "ai" => drop(std::thread::spawn(look_at_minds)),
             _ => {}
         }
     }
@@ -693,6 +701,12 @@ impl Stage {
                 gauge.sky.cities = Some(all);
             }
             Heard::Updates(all) => gauge.fresh.list = Some(all),
+            Heard::Minds(windows, calls) => {
+                gauge.minds.windows = Some(windows);
+                gauge.minds.calls = calls;
+            }
+            Heard::Went(true) => return self.close_gauge(),
+            Heard::Went(false) => gauge.minds.gone = true,
             Heard::Draft(id, text) => {
                 let same = gauge.scribbles.id == id;
                 if same && !text.is_empty() && text != gauge.written {
@@ -986,6 +1000,38 @@ impl Stage {
         self.show_gauge(false);
     }
 
+    fn use_mind(&mut self, what: Mind) {
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        match what {
+            Mind::How => gauge.minds.how = !gauge.minds.how,
+            Mind::Look => {
+                gauge.minds.gone = false;
+                spawn(async {
+                    let plans = crate::ai_watch::ai_usage(Some(true)).await;
+                    if let Ok(plans) = serde_json::to_value(plans) {
+                        tell(Tell::Said(Topic::Plans, plans));
+                    }
+                });
+                std::thread::spawn(look_at_minds);
+            }
+            Mind::Go(id, window) => {
+                std::thread::spawn(move || {
+                    // It may be the window of something else by now.
+                    let own = win::agent_windows().into_iter();
+                    let there = own.into_iter().any(|one| one == (id.as_str(), window));
+                    let went = there && win::focus_window(window);
+                    hears(Heard::Went(went));
+                    if !went {
+                        look_at_minds();
+                    }
+                });
+            }
+        }
+        self.show_gauge(false);
+    }
+
     /// Take the note that is written in, as it is kept.
     fn open_notes(&mut self) {
         if self.gauge_kind() != "notes" {
@@ -1106,6 +1152,15 @@ fn update(id: String) {
         let done = crate::plugin_tools::app_update(Some(id.clone())).await;
         hears(Heard::Updated(id, done));
     });
+}
+
+/// Whose windows are open.
+fn look_at_minds() {
+    let windows = win::agent_windows().into_iter();
+    let windows = windows.map(|(id, window)| (id.to_string(), window));
+    let calls = crate::windows_commands::attention_windows().into_iter();
+    let calls = calls.map(|one| one as isize);
+    hears(Heard::Minds(windows.collect(), calls.collect()));
 }
 
 /// So the desk can begin with one.

@@ -110,11 +110,28 @@ $drop = "$($text['edge.top']) · $($text['be.notchEnd'])"
 Use-Named $drop; Say "placed: $((Read-Config).edge) $((Read-Config).notchPosition) (top end is right)"
 Save-Window 'used-placed'
 Use-Named "$($text['edge.bottom']) · $($text['be.notchCenter'])"
-Use-Named $titles['system']; Use-Named $text['lang.system']; Start-Sleep -Milliseconds 500
+Use-Named $titles['system']; Use-Named $text['ap.language']; Start-Sleep -Milliseconds 500
 Save-Screen 'used-list'
 Send-Keys '{DOWN}{ENTER}'; Start-Sleep -Seconds 1; Say "language: $((Read-Config).language) (es is right)"; Save-Window 'used-spanish'
 Send-Keys '^k'; Send-Keys 'pantalla'; Start-Sleep -Milliseconds 500; Save-Window 'used-search'
 Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Window 'used-found'
+# Inside: a pin, a widget, what is new, the terms, a profile, all in the other language too.
+$es = $names['es']['text']
+Use-Named $es['tab.widgets']; $clock = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$($names['es']['text']['w.clock'])*" } | Select-Object -First 1
+if ($clock) { $clock.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; Save-Window 'in-clock'; Turn-Wheel 5; Save-Window 'in-clock-2'; Send-Keys '{ESC}' } else { Fail 'the clock is not on its page' }
+Use-Named $es['overhaul.appsFolders']; Use-Named 'Tools'; Save-Window 'in-group'; Turn-Wheel 5; Save-Window 'in-group-2'; Send-Keys '{ESC}'
+Use-Named 'Notepad'; Save-Window 'in-app'; Turn-Wheel 5; Save-Window 'in-app-2'; Send-Keys '{ESC}'; Save-Window 'in-back'
+Use-Named $es['ab.title']; Use-Named $es['ab.whatsNew']; Save-Window 'in-news'; Turn-Wheel 5; Save-Window 'in-news-2'; Send-Keys '{ESC}'
+Use-Named $es['plugins.title']; Use-Named "$($es['plugins.turnOn']): HeadsetControl"; Save-Window 'in-terms'; Use-Named $es['trash.cancel']
+Say "terms accepted without a yes: $([int](Read-Config).pluginTerms) (0 is right)"
+Use-Named $es['tab.profiles']; $name = $es['prof.idea.work']; if (-not $name) { $name = 'Trabajo' }
+Use-Named $name; Start-Sleep -Milliseconds 1200; Save-Window 'in-profile'; Say "profile in use: '$((Read-Config).lastProfile)'; kept: $(@(Get-ChildItem (Join-Path $data 'profiles') -File -ErrorAction SilentlyContinue).Name -join ', ')"
+Use-Named $es['assist.title']; Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
+# A key that is not one: it is never shown, nor told to a screen reader.
+Turn-Wheel -5; Use-Named $es['assist.key']; Send-Keys 'oc_not_a_real_one'; Start-Sleep -Milliseconds 400; Save-Window 'in-key'
+$told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name; $value = $null; if ($_.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $value.Current.Value } }
+Say "the key is told: $([bool]($told -match 'not_a_real')) (False is right)"; Send-Keys '{ESC}'
+Use-Named $es['tab.dock']; Send-Keys '{TAB}{TAB}{TAB}'; Save-Window 'in-keys'
 # Another size, the least it can be, and closed.
 $found = [IntPtr](Get-Settings).Current.NativeWindowHandle
 foreach ($size in @(@(720, 600), @(300, 200), @(1500, 900))) {

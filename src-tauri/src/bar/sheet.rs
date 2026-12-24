@@ -7,6 +7,7 @@ use super::clips::{Clip, Which};
 use super::field::Field;
 use super::fresh::New;
 use super::links::Link;
+use super::minds::Mind;
 use super::prefs::build::Choice;
 use super::prefs::look::Sample;
 use super::prefs::Pref;
@@ -108,6 +109,7 @@ pub(crate) enum Act {
     New(New),
     Chore(Chore),
     Scribble(Scribble),
+    Mind(Mind),
     /// Of Settings.
     Pref(Pref),
     /// A result of the launcher.
@@ -322,6 +324,8 @@ pub(crate) enum Look {
     /// when it was the person.
     Quick(&'static str),
     Bubble(bool),
+    /// A plate that stands on a page, lighter than it.
+    Leaf,
     /// Where a note is written, in as many lines as it takes.
     Paper,
     /// Words about something that is wrong.
