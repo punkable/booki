@@ -348,8 +348,9 @@ Use-Booki 'acts' @{} {
   Move-Hand ($first + 54) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly ($first + 54) $row $first $row
   Start-Sleep -Milliseconds 500; Save-Picture 'acts-grouping'; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 2
   Say "after grouping two: $(Read-Order)"; Move-Hand 300 60; Start-Sleep -Milliseconds 600; Save-Picture 'acts-grouped'
-  # Taken out of the bar and left on the target.
-  Move-Hand ($first + 54) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly ($first + 54) $row ($first + 54) ($row - 120)
+  # Taken out of the bar and left on the target. The bar is shorter now, and in the middle.
+  $two = $first + 54 + 27
+  Move-Hand $two $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly $two $row $two ($row - 120)
   Start-Sleep -Milliseconds 300; Save-Picture 'acts-removing'; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1500
   Say "after removing one: $(Read-Order)"; Save-Picture 'acts-removed'
 }

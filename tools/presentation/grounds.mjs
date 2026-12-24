@@ -1,13 +1,14 @@
 /* The desktops the pictures of Booki are taken on: a pond, by day and by
    night, with the capybara of the logo in it, and the same water alone.
      node tools/presentation/grounds.mjs        writes grounds/*.png */
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { marks } from "./marks.mjs";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
-const capybara = readFileSync(join(here, "../../assets/brand/svg/isotype.svg"), "utf8").replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>/g, "");
+
 const tones = {
   day: { sky: "#f3e4cb", disc: "#e67f45", far: "#cfc79f", mid: "#94a67d", near: "#4f7263", water: "#9cc3b6", deep: ["#86b2a7", "#6f9f97", "#5a8b86"], shine: "#e6eedc", reed: "#33544b", head: "#7a4a2e", fruit: "#f2b035", leaf: "#3f6a4c" },
   night: { sky: "#1f2a44", disc: "#f1dfb6", far: "#2f3f5c", mid: "#29405a", near: "#1c3145", water: "#25495c", deep: ["#1f3f52", "#193547", "#132a3a"], shine: "#7fa3a6", reed: "#0f1f2c", head: "#3b2c2a", fruit: "#d9943a", leaf: "#2d5546" },
@@ -38,7 +39,7 @@ export function pond(tone, { alone = false } = {}) {
   const bather = alone ? "" : `
     <clipPath id="above"><path d="M700 200 H1300 V${line} q-75 9 -150 0 t-150 0 t-150 0 t-150 0Z"/></clipPath>
     <ellipse cx="985" cy="${line + 6}" rx="262" ry="25" fill="${c.shine}" opacity=".5"/>
-    <g clip-path="url(#above)"><svg x="800" y="374" width="376" height="360">${capybara}</svg></g>
+    <g clip-path="url(#above)"><svg x="790" y="352" width="400" height="400" viewBox="0 0 320 320">${marks.side}</svg></g>
     <path d="M768 ${line + 30} q110 22 215 14 M1010 ${line + 46} q100 0 190 -26" stroke="${c.shine}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>`;
   const things = alone ? glints(c, [[140, 90, 120], [610, 130, 70], [1200, 70, 160], [1660, 240, 90], [320, 330, 90], [980, 400, 140], [1500, 610, 110], [220, 690, 150], [820, 730, 80]]) : `
     ${glints(c, [[1370, 676, 170], [1410, 694, 90], [1330, 716, 120], [420, 700, 110], [180, 742, 70], [1640, 760, 120], [560, 830, 90], [1300, 840, 150]])}

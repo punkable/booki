@@ -26,6 +26,9 @@ use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 const STARTS: Duration = Duration::from_secs(4);
 
+/// Who takes an icon and misses it by this much does not take the whole bar.
+const NEAR: f32 = 4.0;
+
 /// The main button went down on something.
 pub(super) struct Press {
     /// The tile, or None on the bar itself.
@@ -158,6 +161,11 @@ impl Stage {
     /// The tile the pointer is right on. `over` is more generous: there a
     /// click goes to the nearest one.
     fn touched(&self) -> Option<usize> {
+        self.touched_by(0.0)
+    }
+
+    /// The same, this many units short of it or past it along the bar.
+    fn touched_by(&self, short: f32) -> Option<usize> {
         let at = self.over?;
         let shown = self.shown.get(at)?;
         let [along, across] = self.along(self.on_bar()?);
@@ -174,7 +182,10 @@ impl Stage {
             scale: pose.map_or(1.0, |pose| pose.scale),
             push: pose.map_or(0.0, |pose| pose.push),
         };
-        self.layout.touches(drawn, [along, off]).then_some(at)
+        [0.0, short, -short]
+            .into_iter()
+            .any(|by| self.layout.touches(drawn, [along + by, off]))
+            .then_some(at)
     }
 
     fn down(&mut self) {
@@ -196,7 +207,7 @@ impl Stage {
             since: Instant::now(),
             drag: None,
             edge: false,
-            beside: self.touched().is_none(),
+            beside: self.touched_by(NEAR).is_none(),
         });
         self.see_busy();
         self.wake();
