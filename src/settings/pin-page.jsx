@@ -18,7 +18,7 @@ export function PinPage({ item, missing, menu, onChange, onPickIcon, onError }) 
       <div><h2>{pinLabel(item)}</h2><p>{kindLabel(item)}</p></div>
       <Menu label={t("library.more")} icon="more" iconOnly items={menu} />
     </header>
-    {item.kind !== "separator" && <Row label={t("apps.rename")}><input className="text-field" aria-label={t("apps.rename")} value={item.name || ""} onChange={(event) => onChange({ name: event.target.value }, true)} /></Row>}
+    {item.kind !== "separator" && <Row label={t("refine.name")}><input className="text-field" aria-label={t("refine.name")} value={item.name || ""} onChange={(event) => onChange({ name: event.target.value }, true)} /></Row>}
     {(isFile || item.kind === "action") && <Row label={t("library.icon")}><button type="button" className="button" onClick={onPickIcon}><Icon name="palette" />{t("apps.changeIcon")}</button></Row>}
     {isFile && <PinHotkey pin={item} onChange={(hotkey) => onChange({ hotkey })} />}
     {isFile && item.path && <Row label={t("library.location")} hint={<>
@@ -55,7 +55,7 @@ export function GroupHead({ item, menu, onChange, onPickIcon, onAdd, naming = fa
       {!item.style?.glyph && <button type="button" className="button" onClick={() => { setLooking(false); onPickIcon(); }}><Icon name="palette" />{t("apps.changeIcon")}</button>}
     </div>}
     <div className="group-hero-text">
-      <input className="group-hero-name" aria-label={t("apps.rename")} autoFocus={naming} onFocus={naming ? (event) => event.target.select() : undefined} value={item.name || ""} placeholder={t("group.new")} maxLength={80} onChange={(event) => onChange({ name: event.target.value }, true)} />
+      <input className="group-hero-name" aria-label={t("refine.name")} autoFocus={naming} onFocus={naming ? (event) => event.target.select() : undefined} value={item.name || ""} placeholder={t("group.new")} maxLength={80} onChange={(event) => onChange({ name: event.target.value }, true)} />
       <p>{t("library.groupItems").replace("{n}", () => String(item.children?.length || 0))}</p>
     </div>
     <div className="group-hero-actions">

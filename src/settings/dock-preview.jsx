@@ -81,7 +81,7 @@ export function PreviewPin({ item, size = 40, gap = 6 }) {
   return <span className="live-preview-app" title={item.name} style={{ width: size, height: size, ...(look?.color ? { background: `color-mix(in srgb, ${look.color} 30%, transparent)` } : {}) }}>
     {item.kind === "group" ? <span className="live-preview-group">{(item.children || []).slice(0, 4).map((child) => <span key={child.id}>{child.kind === "widget" ? <span className="live-preview-mini-widget" dangerouslySetInnerHTML={{ __html: icon(WIDGET_GLYPHS[canonicalWidget(child.widget)] || "sparkles") }} /> : <PreviewPin item={child} size={14} gap={2} />}</span>)}</span>
       : src ? <img src={imageSrc(src)} alt="" />
-        : item.kind === "folder" || item.kind === "trash" || item.kind === "action" ? <span dangerouslySetInnerHTML={{ __html: icon(item.kind === "trash" ? "trash" : item.kind === "action" ? actionGlyph(item) : "folder") }} />
+        : item.kind === "folder" || item.kind === "trash" || item.kind === "action" ? <span className="live-preview-kind" dangerouslySetInnerHTML={{ __html: icon(item.kind === "trash" ? "trash" : item.kind === "action" ? actionGlyph(item) : "folder") }} />
           : <FallbackGlyph item={item} size={size} />}
   </span>;
 }

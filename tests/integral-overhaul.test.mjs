@@ -11,7 +11,7 @@ test('a narrow window opens a dock item as its own page and back returns focus t
   const pin = page.locator('.dock-list > li').getByRole('button', { name: 'Editor', exact: true });
   await pin.click();
   const details = page.locator('.pin-page');
-  await details.getByRole('textbox', { name: 'Rename', exact: true }).waitFor();
+  await details.getByRole('textbox', { name: 'Name', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true);
   await page.locator('.ui-breadcrumb-parent').click();
   await page.waitForTimeout(100);
