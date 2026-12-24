@@ -1,0 +1,228 @@
+# What hardly anybody does, done on purpose: every edge, far too many things,
+# the same menu a hundred times, icons dragged anywhere, and a hand that does
+# whatever it likes. Booki Dev has to be there afterwards, with every pin, and
+# with about as many windows and pictures as before. Runs with its own data.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
+$ErrorActionPreference = 'Stop'
+$null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
+$data = Join-Path $env:APPDATA 'Booki Dev'
+$version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
+[DllImport("user32.dll")] public static extern int GetGuiResources(IntPtr process, int kind);
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Mode {
+  [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string name; public short spec, driver, size, extra; public int fields, x, y, turn, fixedOut;
+  public short color, duplex, yres, tt, collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string form;
+  public short log; public int bits, width, height, flags, hertz, a, b, c, d, e, f, g, h; }
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettingsW(string device, int which, ref Mode mode);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
+'@
+$null = [Booki.Hand]::SetFlag(0x1043, 0, [IntPtr]1, 3)
+(New-Object -ComObject Shell.Application).MinimizeAll()
+$null = Get-Random -SetSeed 20261224
+$none = [IntPtr]::Zero
+$Auto = [System.Windows.Automation.AutomationElement]
+$everything = [System.Windows.Automation.Condition]::TrueCondition
+
+function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
+function Trouble([string]$What) { "TROUBLE $What" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
+function Save-Picture([string]$Label) {
+  $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $image = [System.Drawing.Bitmap]::new($all.Width, $all.Height); $on = [System.Drawing.Graphics]::FromImage($image)
+  $on.CopyFromScreen([System.Drawing.Point]::Empty, [System.Drawing.Point]::Empty, $all.Size)
+  $image.Save((Join-Path $Out "$Label.png")); $on.Dispose(); $image.Dispose()
+}
+function Point-At([int]$X, [int]$Y, [int]$Steps = 4) {
+  $from = [System.Windows.Forms.Cursor]::Position
+  foreach ($n in 1..$Steps) { $null = [Booki.Hand]::SetCursorPos($from.X + ($X - $from.X) * $n / $Steps, $from.Y + ($Y - $from.Y) * $n / $Steps); Start-Sleep -Milliseconds 16 }
+}
+function Do-Mouse([uint32]$What, [int]$Data = 0) { [Booki.Hand]::mouse_event($What, 0, 0, $Data, $none) }
+function Click { Do-Mouse 2; Start-Sleep -Milliseconds 30; Do-Mouse 4 }
+function Click-Right { Do-Mouse 8; Start-Sleep -Milliseconds 30; Do-Mouse 16 }
+function Send-Keys([string]$Keys) { try { [System.Windows.Forms.SendKeys]::SendWait($Keys) } catch { } }
+function Get-Windows([string]$Class) {
+  $is = [System.Windows.Automation.PropertyCondition]::new($Auto::ClassNameProperty, $Class)
+  @($Auto::RootElement.FindAll('Children', $is) | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.BoundingRectangle.Width -gt 4 })
+}
+# The icons of the bar, with the middle of each on the screen.
+function Get-Tiles {
+  foreach ($window in Get-Windows 'BookiHands') {
+    foreach ($one in $window.FindAll('Children', $everything)) {
+      $at = $one.Current.BoundingRectangle
+      if ($one.Current.Name -and $at.Width -gt 0 -and -not [double]::IsInfinity($at.Width)) { [pscustomobject]@{ Name = $one.Current.Name; X = [int]($at.X + $at.Width / 2); Y = [int]($at.Y + $at.Height / 2); At = $at } }
+    }
+  }
+}
+function Get-Tile([string]$Name) { Get-Tiles | Where-Object Name -Like "$Name*" | Select-Object -First 1 }
+function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
+function Read-Ids { (Read-Config).pinned | ForEach-Object { $_.id; $_.children | ForEach-Object id } | Where-Object { $_ } | Sort-Object }
+function Read-Health {
+  $one = Get-Process -Id $running.Id -ErrorAction SilentlyContinue
+  if (-not $one) { return $null }
+  [pscustomobject]@{ MB = [math]::Round($one.PrivateMemorySize64 / 1MB, 1); Gdi = [Booki.Hand]::GetGuiResources($one.Handle, 0); User = [Booki.Hand]::GetGuiResources($one.Handle, 1); Handles = $one.HandleCount; Threads = $one.Threads.Count }
+}
+function Show([object]$Health) { "$($Health.MB) MB, $($Health.Gdi) gdi, $($Health.User) user, $($Health.Handles) handles, $($Health.Threads) threads" }
+# Alive, with its bar, and nothing written in the crash log.
+function Assert-Well([string]$After) {
+  $crash = Join-Path $data 'crash.log'
+  if (Test-Path $crash) { Trouble "${After}: $((Get-Content $crash -Raw).Trim())"; Remove-Item $crash }
+  $running.Refresh()
+  if ($running.HasExited) { Trouble "${After}: Booki closed, exit code $($running.ExitCode)"; return }
+  Point-At 640 300; Start-Sleep -Milliseconds 300
+  if (-not @(Get-Tiles).Count) { Start-Sleep -Seconds 2; if (-not @(Get-Tiles).Count) { Trouble "${After}: the bar is not there"; Save-Picture "gone-$($After -replace '\W', '-')" } }
+}
+function Assert-Inside([string]$What) {
+  $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  foreach ($window in (Get-Windows 'BookiPanel') + (Get-Windows 'BookiHands')) {
+    $at = $window.Current.BoundingRectangle
+    if ($at.Left -lt -1 -or $at.Top -lt -1 -or $at.Right -gt $all.Width + 1 -or $at.Bottom -gt $all.Height + 1) { Trouble "${What}: out of the screen, $at" }
+  }
+}
+function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
+  $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust'; appNotices = $false }
+  foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
+  $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  $null = [Booki.Hand]::SetCursorPos(640, 300)
+  $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
+  $until = (Get-Date).AddSeconds(25); while (-not @(Get-Tiles).Count -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 400 }
+  Start-Sleep -Seconds 3
+  try { & $Then } catch { Trouble "${Label}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" }
+  Do-Mouse 4; Send-Keys '{ESC}'; Assert-Well $Label
+  Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
+  Get-Process msedgewebview2, notepad, charmap -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 1
+}
+
+$things = Join-Path $env:TEMP 'Booki things'; $null = New-Item -ItemType Directory -Force (Join-Path $things 'Inside')
+foreach ($n in 1..40) { Set-Content (Join-Path $things "File $n.txt") 'x' }
+$app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = $path } }
+$pins = @(
+  (& $app 'explorer' 'Explorer' 'C:/Windows/explorer.exe'), (& $app 'charmap' 'Character Map' 'C:/Windows/System32/charmap.exe'), (& $app 'gone' 'Gone' 'C:/Nowhere/gone.exe'),
+  @{ id = 'tools'; kind = 'group'; name = 'Tools'; children = @((& $app 'regedit' 'Registry Editor' 'C:/Windows/regedit.exe'), (& $app 'taskmgr' 'Task Manager' 'C:/Windows/System32/Taskmgr.exe'), @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }) },
+  @{ id = 'folder'; kind = 'folder'; name = 'Things'; path = $things }, @{ id = 'line'; kind = 'separator' },
+  @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' }, @{ id = 'clips'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'media'; kind = 'widget'; widget = 'media' })
+
+# Every edge, with each thing that opens there.
+foreach ($edge in 'bottom', 'top', 'left', 'right') {
+  Use-Booki "edge-$edge" @{ edge = $edge } {
+    Save-Picture "edge-$edge"
+    foreach ($name in 'Tools', 'Things', 'Clock', 'System', 'Clipboard') {
+      $tile = Get-Tile $name; if (-not $tile) { Trouble "${edge}: no tile called $name"; continue }
+      Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1500; Assert-Inside "$edge, $name"
+      if (-not (Get-Windows 'BookiPanel')) { Trouble "${edge}: $name did not open" }
+      Save-Picture "edge-$edge-$name"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 350
+    }
+    $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Assert-Inside "$edge, menu"; Save-Picture "edge-$edge-menu"; Send-Keys '{ESC}'
+    $tile = Get-Tile 'Explorer'; Point-At $tile.X $tile.Y 10; Start-Sleep -Milliseconds 900; Save-Picture "edge-$edge-name"
+  }
+}
+# Taken from edge to edge by hand, one after another.
+Use-Booki 'goes-around' @{ iconSize = 40 } {
+  foreach ($to in @('left', 6, 400), @('top', 600, 6), @('right', 1018, 400), @('bottom', 500, 762), @('top', 500, 6), @('bottom', 500, 762)) {
+    $all = (Get-Windows 'BookiHands' | Sort-Object { $_.Current.BoundingRectangle.Width * $_.Current.BoundingRectangle.Height })[-1].Current.BoundingRectangle
+    $edge = (Read-Config).edge
+    if ($edge -in 'left', 'right') { $x = [int]($all.X + $all.Width / 2); $y = [int]$all.Y + 4 } else { $x = [int]$all.X + 4; $y = [int]($all.Y + $all.Height / 2) }
+    Point-At $x $y; Do-Mouse 2; Point-At 512 380 12; Start-Sleep -Milliseconds 900; Point-At $to[1] $to[2] 14; Start-Sleep -Milliseconds 500; Do-Mouse 4; Start-Sleep -Seconds 2
+    $now = (Read-Config).edge; Say "taken to $($to[0]): $now"; if ($now -ne $to[0]) { Trouble "it was taken to $($to[0]) and is at $now"; Save-Picture "goes-around-$($to[0])" }
+    Assert-Inside "taken to $($to[0])"
+  }
+}
+# Far too many things.
+$long = 'A name that nobody would ever give to anything because it goes on and on and does not end'
+$many = 1..70 | ForEach-Object { & $app "many$_" $(if ($_ % 7) { "Item $_" } else { "$long $_" }) 'C:/Windows/explorer.exe' }
+$full = @{ id = 'full'; kind = 'group'; name = $long; children = $many[0..64] }
+$widgets = @(foreach ($kind in 'clock', 'calendar', 'weather', 'focus', 'notes', 'clipboard', 'media', 'volume', 'system', 'battery', 'devices', 'wifi', 'bluetooth', 'updates', 'ai', 'collector') { @{ id = "w$kind"; kind = 'widget'; widget = $kind } })
+foreach ($edge in 'bottom', 'left') {
+  foreach ($mode in 'shrink', 'scroll') {
+    Use-Booki "many-$edge-$mode" @{ edge = $edge; overflowMode = $mode; pinned = @($full) + $many[0..40] + $widgets } {
+      Save-Picture "many-$edge-$mode"; Assert-Inside "many, $edge, $mode"
+      $all = @(Get-Tiles); Say "many, ${edge}, ${mode}: $($all.Count) tiles"
+      Point-At $all[4].X $all[4].Y; foreach ($n in 1..25) { Do-Mouse 0x800 -240; Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 700; Save-Picture "many-$edge-$mode-end"
+      foreach ($n in 1..60) { Do-Mouse 0x800 240; Start-Sleep -Milliseconds 12 }; Start-Sleep -Milliseconds 700
+      $tile = Get-Tile 'A name'; Point-At $tile.X $tile.Y 8; Start-Sleep -Milliseconds 800; Save-Picture "many-$edge-$mode-name"
+      Click; Start-Sleep -Milliseconds 1500; Save-Picture "many-$edge-$mode-group"; Assert-Inside "many, group"
+      foreach ($n in 1..30) { Do-Mouse 0x800 -240; Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 700; Save-Picture "many-$edge-$mode-group-end"
+    }
+  }
+}
+Use-Booki 'odd' @{ pinned = @((& $app 'e1' '' 'C:/Windows/explorer.exe'), (& $app 'e2' ([char]::ConvertFromUtf32(0x1F984) + ' unicorn') ''), (& $app 'e3' "$([char]0x0645)$([char]0x0631)$([char]0x062D)$([char]0x0628)$([char]0x0627)" 'Z:/no/such.lnk'), (& $app 'e4' '<b>&amp;"\n' 'https://example.com'), @{ id = 'e5'; kind = 'group'; name = ''; children = @() }, @{ id = 'e6'; kind = 'folder'; name = 'No folder'; path = 'C:/No/Folder' }, @{ id = 'e7'; kind = 'widget'; widget = 'nothing-like-it' }, @{ id = 'e8'; kind = 'widget'; widget = 'clock'; style = @{ span = 99; accent = 'not a colour' } }, @{ id = 'e9'; kind = 'something' }); iconSize = 96; zoom = 3; spacing = 40 } {
+  Save-Picture 'odd'; foreach ($tile in @(Get-Tiles)) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 350; Send-Keys '{ESC}' }
+  foreach ($name in 'No folder', 'Group') { $tile = Get-Tile $name; if ($tile) { Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture "odd-$name"; Send-Keys '{ESC}' } }
+}
+Use-Booki 'tiny' @{ iconSize = 20; spacing = 0; edgeGap = 0 } { Save-Picture 'tiny'; $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture 'tiny-group' }
+Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
+
+# The same, over and over: nothing may pile up.
+Use-Booki 'again' @{} {
+  $tiles = @(Get-Tiles); $tools = Get-Tile 'Tools'; $folder = Get-Tile 'Things'; $clock = Get-Tile 'Clock'; $system = Get-Tile 'System'
+  $round = {
+    foreach ($n in 1..60) { $tile = $tiles[$n % $tiles.Count]; $null = [Booki.Hand]::SetCursorPos($tile.X, $tile.Y); Start-Sleep -Milliseconds 20; Click-Right; Start-Sleep -Milliseconds 25 }
+    Send-Keys '{ESC}'
+    foreach ($n in 1..50) { foreach ($tile in $tools, $folder, $clock, $system) { $null = [Booki.Hand]::SetCursorPos($tile.X, $tile.Y); Start-Sleep -Milliseconds 20; Click; Start-Sleep -Milliseconds 30 } }
+    Send-Keys '{ESC}'; Start-Sleep -Seconds 4
+  }
+  & $round; $before = Read-Health; Say "after one round: $(Show $before)"
+  foreach ($n in 1..4) { & $round; $now = Read-Health; if (-not $now) { return }; Say "after round $($n + 1): $(Show $now)" }
+  if ($now.Gdi - $before.Gdi -gt 40 -or $now.User - $before.User -gt 20 -or $now.Handles - $before.Handles -gt 250 -or $now.MB - $before.MB -gt 40) { Trouble "something piles up: $(Show $before) -> $(Show $now)" }
+  Save-Picture 'again'
+}
+# Icons dragged to every place there is.
+Use-Booki 'drags' @{} {
+  $was = Read-Ids
+  foreach ($n in 1..40) {
+    $all = @(Get-Tiles); if ($all.Count -lt 2) { Trouble "drags: $($all.Count) tiles at $n"; break }
+    $a = $all | Get-Random; $b = $all | Get-Random; Point-At $a.X $a.Y 2; Do-Mouse 2; Point-At ($b.X + (Get-Random -Minimum -30 -Maximum 30)) $b.Y 10; Start-Sleep -Milliseconds (Get-Random -Minimum 20 -Maximum 260)
+    switch ($n % 4) { 0 { Send-Keys '{ESC}'; Do-Mouse 4 } 1 { Click-Right; Do-Mouse 4 } default { Do-Mouse 4 } }
+    Start-Sleep -Milliseconds 350; if ($n % 10 -eq 0) { Save-Picture "drags-$n" }
+    # A menu that a right button opened is not what is looked at.
+    Send-Keys '{ESC}'
+  }
+  Start-Sleep -Seconds 1; $now = Read-Ids | Where-Object { $_ -in $was }
+  $lost = $was | Where-Object { $_ -notin $now }; if ($lost) { Trouble "drags lost: $($lost -join ' ')" }
+  $twice = (Read-Ids | Group-Object | Where-Object Count -gt 1).Name; if ($twice) { Trouble "drags doubled: $twice" }
+  Say "after 40 drags: $((Read-Config).pinned.id -join ' ')"
+}
+Use-Booki 'takes-off' @{} {
+  foreach ($n in 1..6) {
+    $was = (Read-Ids) -join ' '; $tile = @(Get-Tiles) | Get-Random; Point-At $tile.X $tile.Y 2; Do-Mouse 2; Point-At $tile.X ($tile.Y - 200) 12; Start-Sleep -Milliseconds 250; Do-Mouse 4; Start-Sleep -Milliseconds 900
+    $less = (Read-Ids) -join ' '; if ($less -eq $was) { Trouble "takes-off: $($tile.Name) stayed"; Save-Picture "takes-off-$n"; continue }
+    $panel = @(Get-Windows 'BookiPanel')[0]; $undo = if ($panel) { $panel.FindAll('Children', $everything) | Where-Object { $_.Current.Name -eq 'Undo' } | Select-Object -First 1 }
+    if (-not $undo) { Trouble "takes-off: no undo for $($tile.Name)"; continue }
+    $at = $undo.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; Start-Sleep -Milliseconds 700
+    if (((Read-Ids) -join ' ') -ne $was) { Trouble "takes-off: $($tile.Name) did not come back" }
+  }
+  Point-At 5 5; Say "taken off and put back: $((Read-Config).pinned.id -join ' ')"
+}
+# The screen changes under it, and Windows' own shell starts again.
+Use-Booki 'screen' @{} {
+  $mode = [Booki.Hand+Mode]::new(); $mode.size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $null = [Booki.Hand]::EnumDisplaySettingsW($null, -1, [ref]$mode); $w = $mode.width; $h = $mode.height
+  foreach ($size in @(800, 600), @(1280, 1024), @($w, $h)) {
+    $mode.width = $size[0]; $mode.height = $size[1]; $mode.fields = 0x180000; $done = [Booki.Hand]::ChangeDisplaySettingsW([ref]$mode, 0); Start-Sleep -Seconds 3
+    $real = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bar = Get-Windows 'BookiHands' | Select-Object -First 1
+    Say "screen $($size -join 'x') ($done): now $($real.Width)x$($real.Height), the bar at $($bar.Current.BoundingRectangle)"; Save-Picture "screen-$($size[0])"
+  }
+  Stop-Process -Name explorer -Force; Start-Sleep -Seconds 6; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 5 }
+  Save-Picture 'screen-explorer-again'; $tile = Get-Tile 'Tools'; if ($tile) { Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture 'screen-explorer-group' }
+}
+# A hand that does whatever it likes, for three minutes.
+foreach ($edge in 'bottom', 'right') {
+  Use-Booki "wild-$edge" @{ edge = $edge; pinned = @($pins | Where-Object { $_.id -notin 'explorer', 'charmap' }) + $widgets } {
+    $until = (Get-Date).AddSeconds(90); $did = 0; $start = Read-Health
+    while ((Get-Date) -lt $until) {
+      if ($did % 25 -eq 0) { $places = @(Get-Tiles) + @(Get-Windows 'BookiPanel' | ForEach-Object { $at = $_.Current.BoundingRectangle; foreach ($k in 1..6) { [pscustomobject]@{ X = [int]($at.X + (Get-Random -Maximum 100) / 100 * $at.Width); Y = [int]($at.Y + (Get-Random -Maximum 100) / 100 * $at.Height) } } }); $running.Refresh(); if ($running.HasExited) { break } }
+      if (-not $places.Count) { $did++; continue }
+      $to = $places | Get-Random; $null = [Booki.Hand]::SetCursorPos($to.X, $to.Y); $did++
+      switch (Get-Random -Maximum 12) { { $_ -le 3 } { Click } { $_ -in 4, 5 } { Click-Right } 6 { Do-Mouse 0x800 (Get-Random -InputObject 120, -120, 600, -600) } 7 { Send-Keys '{ESC}' } 8 { Do-Mouse 2; $on = $places | Get-Random; Point-At $on.X $on.Y 5; Do-Mouse 4 } 9 { Send-Keys (Get-Random -InputObject '{DOWN}', '{UP}', '{TAB}', '{RIGHT}', 'a', '{BACKSPACE}') } 10 { Click; Click } 11 { Do-Mouse 0x20; Do-Mouse 0x40 } }
+      Start-Sleep -Milliseconds (Get-Random -Minimum 5 -Maximum 90)
+    }
+    Do-Mouse 4; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Seconds 3; Save-Picture "wild-$edge"; $end = Read-Health
+    if ($end) { Say "wild, ${edge}: $did things done, $(Show $start) -> $(Show $end)" }
+  }
+}
+Get-ChildItem $Out -Filter *.log | ForEach-Object { Select-String -Path $_ -Pattern 'panicked|ERROR' | Select-Object -First 5 | ForEach-Object { Trouble $_.Line } }
+Say 'the end'
