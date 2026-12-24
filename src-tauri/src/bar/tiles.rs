@@ -479,7 +479,7 @@ fn wide(
     })
 }
 
-fn count_of(pin: &PinnedApp, unread: &HashMap<String, u32>) -> u32 {
+pub(crate) fn count_of(pin: &PinnedApp, unread: &HashMap<String, u32>) -> u32 {
     if pin.kind == "group" {
         return pin
             .children

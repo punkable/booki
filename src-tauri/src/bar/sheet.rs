@@ -160,6 +160,8 @@ pub(crate) enum Look {
         icon: f32,
         beside: bool,
         dots: bool,
+        /// Notices that wait for it.
+        count: u32,
     },
     Photo(Picture, Stand),
     Widget(Box<Card>),

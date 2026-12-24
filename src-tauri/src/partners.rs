@@ -23,6 +23,7 @@ pub(crate) struct Partner {
 }
 
 impl Partner {
+    #[cfg_attr(not(windows), allow(dead_code))]
     pub(crate) fn path(&self) -> Option<String> {
         self.path.clone()
     }

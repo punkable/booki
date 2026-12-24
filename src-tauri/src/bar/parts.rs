@@ -222,6 +222,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             icon,
             beside,
             dots,
+            count,
         } => {
             light(pen, at, 10.0, mood)?;
             // It comes a little closer under the hand.
@@ -259,7 +260,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 how.lines = 2;
                 let top = y + 17.0 + side;
                 // One line stays by its icon; two have the room.
-                let one = pen.wide(&cell.name, Type::new(12.0, 400)) <= w - 12.0;
+                let one = pen.wide(&cell.name, Type::new(12.0, 400)) <= w - 12.0
+                    || !cell.name.trim().contains([' ', '-']);
                 let room = y + h - top - 4.0;
                 let words = [
                     x + 5.0,
@@ -272,6 +274,15 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                     let dot = [x + w / 2.0 - 5.0, y + h - 4.0, 10.0, 3.0];
                     pen.plate(dot, Corner::Round(1.5), (mood.skin.mark, 1.0))?;
                 }
+            }
+            if *count > 0 {
+                let corner = if *beside {
+                    [x + w - 10.0, y + h / 2.0 - 8.0]
+                } else {
+                    [x + (w + icon) / 2.0 + 7.0, y + 7.0]
+                };
+                let tint = (draw::RED, [255; 3]);
+                draw::count_mark(pen, *count, corner, tint, mood.skin.fill.0)?;
             }
         }
         Look::Photo(picture, stand) => {

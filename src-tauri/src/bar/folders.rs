@@ -116,6 +116,8 @@ impl Stage {
         let on = On {
             words,
             open: &self.around.open,
+            dots: self.cfg.show_indicators,
+            unread: &self.around.unread,
             now: self.said_at,
             offset: self.said_at.offset(),
             measure: &measure,

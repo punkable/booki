@@ -9,7 +9,7 @@ use std::rc::Rc;
 use windows::core::Result;
 
 const WHITE: Rgb = [255; 3];
-const RED: Rgb = [0xc4, 0x2b, 0x1c];
+pub(super) const RED: Rgb = [0xc4, 0x2b, 0x1c];
 const AMBER: Rgb = [0xf5, 0x9e, 0x0b];
 /// Room around a tile for what sticks out of it: dots, counts, shadows.
 pub(super) const ROOM: f32 = 8.0;
@@ -278,7 +278,7 @@ fn marks(pen: &Pen, tile: &Tile, [x, y, w, h]: Box4, look: &Look) -> Result<()> 
 }
 
 /// How many, in a pill whose top right corner is there.
-fn count_mark(
+pub(super) fn count_mark(
     pen: &Pen,
     count: u32,
     [right, top]: [f32; 2],

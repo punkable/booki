@@ -82,6 +82,9 @@ pub(crate) struct Flyout {
 pub(crate) struct On<'a> {
     pub words: &'a Words,
     pub open: &'a Open,
+    /// Open apps show it, if the person wants.
+    pub dots: bool,
+    pub unread: &'a std::collections::HashMap<String, u32>,
     pub now: Now,
     /// Seconds from here to the time of the world.
     pub offset: i64,
@@ -519,7 +522,8 @@ impl Flyout {
                     stand: stand(&name, &child.path, &child.kind),
                     icon,
                     beside: self.view == "list",
-                    dots: !on.open.of(child).is_empty(),
+                    dots: on.dots && !on.open.of(child).is_empty(),
+                    count: super::tiles::count_of(child, on.unread),
                 };
                 Cell::new(flow.put(column(columns), tall), look, name)
             };
@@ -580,6 +584,7 @@ impl Flyout {
                 icon,
                 beside,
                 dots: false,
+                count: 0,
             };
             let mut detail = String::new();
             let (at, look) = match self.view {
@@ -761,6 +766,8 @@ mod tests {
         let on = On {
             words: words("en"),
             open: &open,
+            dots: true,
+            unread: &[("b".to_string(), 3)].into(),
             now: NOW,
             offset: 0,
             measure: &measure,
@@ -787,6 +794,11 @@ mod tests {
         let mut flyout = Flyout::new(&group, words("en"));
         let all = sheet(&flyout, &group);
         assert_eq!(ids(&all), ["a", "b", "w", "c"]);
+        let waits = |id: &str| {
+            let cell = all.cells.iter().find(|cell| cell.id == id).unwrap();
+            matches!(cell.look, Look::Tile { count: 3, .. })
+        };
+        assert!(waits("b") && !waits("a"));
         assert_eq!(all.size[0], WIDE);
         for (at, cell) in all.cells.iter().enumerate() {
             let [x, _, w, _] = cell.at;
