@@ -66,10 +66,11 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 
 ## A Rust engine, light by design
 
-<p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A Rust engine, light by design: what Rust follows all day, the dock it paints, and what it weighs" /></p>
+<p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A Rust engine, light by design: what Rust follows all day, the dock it draws, and what it weighs" /></p>
 
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
-- **The interface only paints.** It keeps a single clock, stops it when the dock is hidden, and gives back the memory it does not need.
+- **Rust draws the dock and the notch**, with Direct2D and Windows' own compositor. There is no web page behind them.
+- **Panels come and go.** Groups, menus and widget panels are loaded when you open one and leave when you are done, so at rest Booki is a single process.
 - **Small to install.** One installer under 4 MB, for you only, with nothing else to add.
 
 WEIGHT_LINE

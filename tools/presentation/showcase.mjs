@@ -120,9 +120,9 @@ try {
         <div><div style="font-size:92px;line-height:.98;font-weight:770;letter-spacing:-.045em">A Rust engine.<br><span style="color:#dfaa75">Light by design.</span></div></div>
         <div style="width:760px;display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;padding-top:12px">${does.map((what) => `<span style="padding:11px 20px;border-radius:40px;background:#ffffff12;border:1px solid #ffffff1f;font-size:20px;font-weight:560">${what}</span>`).join('')}</div>
       </div>
-      <p style="margin:34px 0 0;width:1180px;font-size:27px;line-height:1.45;opacity:.76">Rust does the watching and wakes up only when Windows says something changed. The interface paints it, and rests while the dock is hidden.</p>
+      <p style="margin:34px 0 0;width:1180px;font-size:27px;line-height:1.45;opacity:.76">Rust watches, decides and draws the dock and the notch. Panels are loaded when you open them, and leave when you are done.</p>
       <img src="${shots['dock-dark'].src}" style="width:1180px;margin:44px auto 40px">
-      <div style="display:flex;gap:22px;margin-top:auto">${fact(WEIGHT.installerMB, 'MB', 'The whole installer. Nothing else to add.')}${fact(WEIGHT.engineMB, 'MB', 'Memory of the Rust engine, with everything it follows.')}${fact(WEIGHT.idleCpu, '%', 'Processor used with the dock tucked away.')}</div>
+      <div style="display:flex;gap:22px;margin-top:auto">${fact(WEIGHT.installerMB, 'MB', 'The whole installer. Nothing else to add.')}${fact(WEIGHT.restMB, 'MB', 'All of Booki at rest: one process and no browser.')}${fact(WEIGHT.idleCpu, '%', 'Processor used with the dock tucked away.')}</div>
     </div>`);
 
   const card = (x, y, w, h, title, text, shot, place, dark = false) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:32px;overflow:hidden;background:${dark ? 'radial-gradient(520px 420px at 100% 0%, rgba(24,92,96,.6), transparent 70%), radial-gradient(460px 380px at 0% 100%, rgba(140,78,44,.5), transparent 70%), #151418' : '#ffffffb8'};border:1px solid ${dark ? '#ffffff14' : '#fff'};color:${dark ? '#f7f4ef' : '#1c1a1e'}">

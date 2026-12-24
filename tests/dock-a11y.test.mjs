@@ -125,6 +125,8 @@ test("Windows high contrast (forced colors) draws tile edges and a focus ring", 
   await page.locator('#dock > .tile[data-id="a"]').focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowLeft"); // keyboard focus, so :focus-visible applies
+  // The browser takes the forced colours in a moment after being told.
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#dock > .tile[data-id="a"]')).borderTopStyle === "solid", null, { timeout: 5000 }).catch(() => {});
   assert.deepEqual(await contrastLook(page), { border: "1px solid", outline: "2px solid", blur: "none", sepVisible: true });
   assert.deepEqual(errors, []);
   await page.close();
