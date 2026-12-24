@@ -494,8 +494,13 @@ impl Prefs {
         if query.trim().is_empty() {
             // On a low window they are closer to each other.
             let low = h < 690.0;
+            // And on a lower one as close as it takes: all of them are there.
+            let many = all_pages().count() as f32;
+            let parts = GROUPS.iter().filter(|(group, _)| !group.is_empty());
+            let room = h - 50.0 - y - parts.count() as f32 * 6.0;
+            let step = (room / many).clamp(19.0, 31.0);
             let (tall, step, head) = if low {
-                (30.0, 31.0, 0.0)
+                (step - 1.0, step, 0.0)
             } else {
                 (34.0, 36.0, 24.0)
             };
@@ -527,6 +532,9 @@ impl Prefs {
                 ));
             }
             for (label, page) in found {
+                if y + 44.0 > h - 48.0 {
+                    break;
+                }
                 let page_name = all_pages().find(|(id, ..)| *id == page);
                 let says = page_name.map_or("", |(_, name, ..)| words.get(name));
                 let act = Act::Pref(Pref::Found(label.clone(), page));
@@ -782,6 +790,38 @@ pub(crate) mod tests {
             }
         }
         assert!(read_well > 300, "most of them are read: {read_well}");
+    }
+
+    #[test]
+    fn the_menu_at_the_side_fits_in_a_low_window() {
+        let measure = |text: &str, size: f32, _| text.chars().count() as f32 * size * 0.52;
+        for (h, written) in [
+            (420.0, ""),
+            (450.0, "a"),
+            (560.0, ""),
+            (700.0, "e"),
+            (1000.0, ""),
+        ] {
+            let prefs = Prefs {
+                page: "about",
+                writing: "search",
+                written: written.into(),
+                ..Default::default()
+            };
+            let sheet = see(|eyes| {
+                let with = (&usual(), words("en"), eyes);
+                prefs.sheet([640.0, h], with, &measure).0
+            });
+            let side = sheet
+                .cells
+                .iter()
+                .filter(|cell| cell.fixed && cell.act.is_some());
+            let mut side: Vec<_> = side.map(|cell| cell.at).collect();
+            side.sort_by(|a, b| a[1].total_cmp(&b[1]));
+            for pair in side.windows(2) {
+                assert!(pair[0][1] + pair[0][3] <= pair[1][1] + 0.1, "{h} {pair:?}");
+            }
+        }
     }
 
     #[test]

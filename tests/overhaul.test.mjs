@@ -141,7 +141,7 @@ test("settings preserve edits during a delayed save and an external dock update"
   await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click();
   await page.getByRole("radio", { name: /^When a window covers it/ }).click();
   await page.waitForFunction(() => window.__saving);
-  await page.getByRole("radio", { name: /^Whenever you're not using it/ }).click();
+  await page.getByRole("radio", { name: /^When not in use/ }).click();
   await page.getByRole("navigation").getByRole("button", { name: "Notch", exact: true }).click();
   await page.getByRole("radio", { name: "On hover", exact: true }).click();
   await page.evaluate(async () => {
@@ -156,7 +156,7 @@ test("settings preserve edits during a delayed save and an external dock update"
   assert.equal(saved.autoHideMode, "edge"); assert.equal(saved.notchTrigger, "hover");
   assert.equal(saved.pinned[0].name, "External");
   await page.getByRole("navigation").getByRole("button", { name: "Dock", exact: true }).click();
-  assert.equal(await page.getByRole("radio", { name: /^Whenever you're not using it/ }).getAttribute("aria-checked"), "true");
+  assert.equal(await page.getByRole("radio", { name: /^When not in use/ }).getAttribute("aria-checked"), "true");
   assert.deepEqual(errors, []); await page.close();
 });
 

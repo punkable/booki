@@ -299,7 +299,7 @@ export default {
   "beh.hidden": "Enquanto está oculto",
   "beh.hide": "Ocultar o dock",
   "beh.hoverHint": "Mais rápido; espera um instante para não abrir ao passar.",
-  "beh.idle": "Sempre que não estiver usando",
+  "beh.idle": "Quando não estiver em uso",
   "beh.idleHint": "Como ocultar automaticamente a barra de tarefas: só aparece quando você chama.",
   "beh.live": "O que mostra",
   "beh.liveBattery": "Bateria baixa e ao ligar o carregador",

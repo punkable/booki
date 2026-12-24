@@ -299,7 +299,7 @@ export default {
   "beh.hidden": "While it's hidden",
   "beh.hide": "Hide the dock",
   "beh.hoverHint": "Faster; it waits a moment so passing by does not open it.",
-  "beh.idle": "Whenever you're not using it",
+  "beh.idle": "When not in use",
   "beh.idleHint": "Like automatically hiding the taskbar: it shows only when you call it.",
   "beh.live": "What it shows",
   "beh.liveBattery": "Low battery and plugging in the charger",

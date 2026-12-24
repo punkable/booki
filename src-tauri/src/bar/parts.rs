@@ -1028,7 +1028,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.plate(mark, Corner::Round(1.5), (mood.skin.mark, 1.0))?;
             }
             light(pen, at, 6.0, mood)?;
-            let tile = [x + 11.0, y + (h - 22.0) / 2.0, 22.0, 22.0];
+            let side = (h - 2.0).min(22.0);
+            let tile = [x + 11.0, y + (h - side) / 2.0, side, side];
             pen.plate(tile, Corner::Round(6.0), (*hue, 1.0))?;
             pen.glyph(glyph, centered(tile, 13.0), ([255; 3], 1.0))?;
             let words = [x + 43.0, y, w - 50.0, h];
