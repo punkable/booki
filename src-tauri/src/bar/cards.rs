@@ -117,9 +117,10 @@ pub(crate) struct Wifi {
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Weather {
-    temperature_2m: Option<f32>,
-    temperature_max: Option<f32>,
-    temperature_min: Option<f32>,
+    pub temperature_2m: Option<f32>,
+    pub temperature_max: Option<f32>,
+    pub temperature_min: Option<f32>,
+    pub weather_code: Option<i32>,
 }
 
 /// What a card says when it is not a reading.

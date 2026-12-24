@@ -155,4 +155,17 @@ Stop-Settings 'prefs-used'
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
+# What it weighs open, once the page Booki begins with has gone. Settings are seen in a picture first.
+function Read-Weight([int]$Of) {
+  $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
+  while ($more) { $next = @($all | Where-Object { $_.ParentProcessId -in $mine -and $_.ProcessId -notin $mine } | ForEach-Object ProcessId); $mine += $next; $more = $next.Count -gt 0 }
+  $sum = 0; foreach ($id in $mine) { $sum += (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$id").WorkingSetPrivate }
+  '{0:n1} MB in {1} processes' -f ($sum / 1MB), $mine.Count
+}
+Start-Settings 'prefs-weight' 'dark' 'system'
+foreach ($n in 1..20) { Start-Sleep -Seconds 10; if (-not @(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count) { break } }
+Save-Screen 'weight'; Say "with Settings open: $(Read-Weight $running.Id)"
+Use-Named $titles['appearance']; Start-Sleep -Seconds 3; Save-Screen 'weight-appearance'; Say "with Settings at Appearance: $(Read-Weight $running.Id)"
+$null = [Booki.Win]::PostMessageW([IntPtr](Get-Settings).Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Seconds 4; Say "with Settings closed: $(Read-Weight $running.Id)"
+Stop-Settings 'prefs-weight'
 $env:BOOKI_PREFS = $null

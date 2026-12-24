@@ -703,6 +703,9 @@ impl Stage {
         }
         gauge.sky.place.clone_from(&place);
         gauge.sky.forecast = None;
+        let card = self.around.readings.weather.get(&place);
+        let card = card.and_then(|card| card.as_ref().ok());
+        gauge.sky.early = card.map(super::sky::Forecast::early);
         std::thread::spawn(move || {
             let answer = crate::weather::forecast(latitude, longitude);
             let known = answer.ok().and_then(|all| serde_json::from_value(all).ok());

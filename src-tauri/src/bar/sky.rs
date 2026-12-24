@@ -1,5 +1,5 @@
 //! The panel of the weather: now, the next hours, the next days, and the city.
-use super::cards::Style;
+use super::cards::{Style, Weather};
 use super::gauge::{button, label, nothing, said, INNER, PAD};
 use super::sheet::{Act, Cell, Kind, Look};
 use super::words::{days_of, Words};
@@ -31,6 +31,25 @@ pub(crate) struct Forecast {
     hours: Vec<Moment>,
     days: Vec<Day>,
 }
+impl Forecast {
+    /// Now and today, from the card on the dock.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn early(card: &Weather) -> Self {
+        Self {
+            now: Moment {
+                temperature: card.temperature_2m.map(f64::from),
+                code: card.weather_code.map(i64::from),
+                ..Default::default()
+            },
+            today: Some(Day {
+                max: card.temperature_max.map(f64::from),
+                min: card.temperature_min.map(f64::from),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+}
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct City {
@@ -57,6 +76,8 @@ pub(crate) struct Sky {
     /// Of which place, and what was answered.
     pub place: String,
     pub forecast: Option<Result<Forecast, ()>>,
+    /// What its card already knew, until the answer comes.
+    pub early: Option<Forecast>,
     pub changing: bool,
     pub looking: bool,
     pub cities: Option<Result<Vec<City>, ()>>,
@@ -200,7 +221,10 @@ impl Sky {
 
     fn forecast(&self, cells: &mut Vec<Cell>, mut y: f32, style: &Style, words: &Words) -> f32 {
         let known = match &self.forecast {
-            None => return nothing(cells, y, words.get("overhaul.loading")),
+            None => match &self.early {
+                Some(early) => early,
+                None => return nothing(cells, y, words.get("overhaul.loading")),
+            },
             Some(Err(())) => {
                 y = nothing(cells, y, words.get("focus.weatherError"));
                 let place = [PAD + INNER / 2.0 - 60.0, y, 120.0, 32.0];
@@ -245,6 +269,9 @@ impl Sky {
             cells.push(cell);
         }
         y += 66.0;
+        if self.forecast.is_none() {
+            return nothing(cells, y, words.get("overhaul.loading"));
+        }
         if !known.hours.is_empty() {
             y = label(cells, y, words.get("weather.nextHours"));
             let wide = INNER / known.hours.len() as f32;
@@ -372,5 +399,21 @@ mod tests {
         let found = cells.iter().find(|cell| cell.name == "León").unwrap();
         assert_eq!(found.detail, "Castilla y León, España");
         assert_eq!(found.on, Some(true));
+    }
+
+    #[test]
+    fn what_the_card_knew_is_seen_until_the_answer_comes() {
+        let card = serde_json::from_value(
+            json!({ "temperature_2m": 12.0, "temperature_max": 13.0, "weather_code": 0 }),
+        );
+        let sky = Sky {
+            early: Some(Forecast::early(&card.unwrap())),
+            ..Default::default()
+        };
+        let place = json!({ "latitude": 40.4, "longitude": -3.7, "city": "Madrid" });
+        let cells = drawn(&sky, place);
+        for says in ["12°", "Madrid", "Loading…"] {
+            assert!(cells.iter().any(|cell| cell.name == says), "{says}");
+        }
     }
 }

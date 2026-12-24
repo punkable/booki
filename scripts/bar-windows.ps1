@@ -190,6 +190,14 @@ if ($Only -eq 'panels') {
         foreach ($kind in $titles.Keys) { if ($one.Current.Name -like "$($titles[$kind])*") { $places[$kind] = [int]($box.X + $box.Width / 2) } }
       }
     }
+    # One is called as what it holds: then it is where it was put among them.
+    if ($places.Count -lt $more.Count) {
+      foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $is)) {
+        $all = @($window.FindAll('Children', $everything) | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | Sort-Object { $_.Current.BoundingRectangle.X })
+        if ($all.Count -eq $more.Count) { foreach ($nth in 0..($all.Count - 1)) { $box = $all[$nth].Current.BoundingRectangle; $places[$more[$nth].widget] = [int]($box.X + $box.Width / 2) } }
+        elseif ($all.Count) { Say "the bar has: $(($all | ForEach-Object { $_.Current.Name }) -join ' | ')" }
+      }
+    }
     Say "widgets are at: $(($places.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' ')"
   }
   foreach ($who in 'rust', 'page') {
@@ -239,7 +247,7 @@ if ($Only -eq 'panels') {
     Open-Menu ($first - 59); Say "weight, a menu open: $(Read-Weight $running.Id)"; Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Seconds 3
     Say "weight, the launcher open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
     $since = Get-Date; Move-Hand ($first + 353) $row; Push-Button 2 4; Start-Sleep -Seconds 5; Save-Picture 'weighs-widget' 720; Say "weight, a widget's panel open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
-    Open-Menu ($first - 59); Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Seconds 8; Save-Picture 'weighs-settings' 1080; Say "weight, Settings open (a page): $(Read-Weight $running.Id)"
+    Open-Menu ($first - 59); Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Seconds 8; Save-Picture 'weighs-settings' 1080; Say "weight, Settings open: $(Read-Weight $running.Id)"
   }
   # The page's own, to compare, and Rust's.
   foreach ($who in 'page', 'rust') {

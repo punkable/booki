@@ -1,26 +1,50 @@
 //! Opt-in city weather. Only fixed Open-Meteo endpoints are contacted.
 use serde_json::Value;
 use std::io::Read;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use ureq::config::IpFamily;
+/// A home whose IPv6 leads nowhere answers a browser at once, because it tries
+/// both ways together. One after the other, the way that always works is first.
 fn request(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
+    let began = Instant::now();
+    let answer = [IpFamily::Ipv4Only, IpFamily::Any]
+        .into_iter()
+        .find_map(|family| match ask(url, query, family) {
+            Err(ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Io(_)) => {
+                None
+            }
+            answer => Some(answer),
+        });
+    let took = began.elapsed().as_secs_f32();
+    // Never the place that was asked for.
+    match &answer {
+        Some(Err(error)) => log::warn!("weather: {error} after {took:.1} s"),
+        None => log::warn!("weather: it cannot be reached, after {took:.1} s"),
+        _ if took > 3.0 => log::info!("weather: it took {took:.1} s"),
+        _ => {}
+    }
+    let bytes = answer
+        .and_then(Result::ok)
+        .ok_or("weather request failed")?;
+    serde_json::from_slice(&bytes).map_err(|_| "invalid weather response".to_string())
+}
+fn ask(url: &str, query: &[(&str, String)], family: IpFamily) -> Result<Vec<u8>, ureq::Error> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(10)))
+        .timeout_connect(Some(Duration::from_secs(4)))
+        .timeout_global(Some(Duration::from_secs(10)))
+        .ip_family(family)
         .build()
         .into();
     let mut req = agent.get(url);
     for (key, value) in query {
         req = req.query(key, value);
     }
-    let mut response = req
-        .call()
-        .map_err(|_| "weather request failed".to_string())?;
+    let mut response = req.call()?;
     let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .as_reader()
-        .take(256 * 1024)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "weather response failed".to_string())?;
-    serde_json::from_slice(&bytes).map_err(|_| "invalid weather response".to_string())
+    let body = response.body_mut().as_reader();
+    body.take(256 * 1024).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 pub fn search(city: &str) -> Result<Vec<Value>, String> {
     let city = city.trim();
@@ -82,8 +106,26 @@ const FORECAST_HOURS: usize = 6;
 const FORECAST_DAYS: usize = 3;
 /// Now, today's range, the next hours and the next days for the weather panel.
 /// Times stay in the city's own time zone, as Open-Meteo returns them.
+/// The last answer is good for a while: opening the panel again is instant.
 pub fn forecast(latitude: f64, longitude: f64) -> Result<Value, String> {
+    static LAST: Mutex<Option<([u64; 2], Instant, Value)>> = Mutex::new(None);
     check_coordinates(latitude, longitude)?;
+    let place = [latitude.to_bits(), longitude.to_bits()];
+    {
+        let last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, _, all)) = last
+            .as_ref()
+            .filter(|(at, when, _)| *at == place && when.elapsed() < Duration::from_secs(600))
+        {
+            return Ok(all.clone());
+        }
+    }
+    let all = ask_forecast(latitude, longitude)?;
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    *last = Some((place, Instant::now(), all.clone()));
+    Ok(all)
+}
+fn ask_forecast(latitude: f64, longitude: f64) -> Result<Value, String> {
     let data = request(
         "https://api.open-meteo.com/v1/forecast",
         &[
