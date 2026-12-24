@@ -273,7 +273,15 @@ pub(crate) fn watch_updates(app: &tauri::AppHandle) {
                             count.to_string(),
                             Vec::new(),
                         );
-                        crate::page::tell(&app, "dock", "booki://updates-found", count.into());
+                        let says = crate::bar::word(crate::native_text::current(), "up.found");
+                        let note = crate::bar::Note::news(
+                            "refresh",
+                            says.replace("{n}", &count.to_string()),
+                            Vec::new(),
+                        );
+                        if !crate::bar::say(note.of("updates")) {
+                            crate::page::tell(&app, "dock", "booki://updates-found", count.into());
+                        }
                     }
                     before = Some(count);
                 }

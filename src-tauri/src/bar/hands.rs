@@ -51,6 +51,10 @@ pub(super) enum Hand {
     Keys(bool),
     /// Files are over it.
     Files,
+    /// A letter was written.
+    Letter(char),
+    /// Another window was chosen.
+    Away,
 }
 
 thread_local! {
@@ -67,13 +71,18 @@ pub(super) fn files_over(window: isize) {
     DONE.with_borrow_mut(|done| done.push((window, Hand::Files)));
 }
 
-fn held() -> Held {
+pub(super) fn held() -> Held {
     let down = |key: VIRTUAL_KEY| unsafe { GetKeyState(i32::from(key.0)) } < 0;
     Held {
         shift: down(VK_SHIFT),
         ctrl: down(VK_CONTROL),
         alt: down(VK_MENU),
     }
+}
+
+/// What a window hears that the bar and a panel hear alike.
+pub(super) fn put(window: HWND, hand: Hand) {
+    DONE.with_borrow_mut(|done| done.push((window.0 as isize, hand)));
 }
 
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {

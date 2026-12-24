@@ -130,6 +130,11 @@ impl Paint {
         }
     }
 
+    /// How far a text goes, the spaces at its end too.
+    pub(super) fn wide(&self, text: &str, how: Type) -> f32 {
+        wide(&self.text, text, how)
+    }
+
     /// How wide a line of text is, and how tall it is in that width.
     pub(super) fn measure(&self, text: &str, how: Type, width: f32) -> [f32; 2] {
         let measured = || -> Result<[f32; 2]> {
@@ -149,6 +154,7 @@ impl Paint {
 pub(super) enum Align {
     Left,
     Center,
+    Right,
 }
 
 #[derive(Clone, Copy)]
@@ -223,6 +229,7 @@ fn type_set(
         format.SetTextAlignment(match how.align {
             Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
             Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
+            Align::Right => DWRITE_TEXT_ALIGNMENT_TRAILING,
         })?;
         let ends = factory.CreateEllipsisTrimmingSign(&format)?;
         let trimming = DWRITE_TRIMMING {
@@ -244,6 +251,20 @@ fn type_set(
         };
         layout.SetTypography(&even, all)?;
         Ok(layout)
+    }
+}
+
+/// How far a text goes, the spaces at its end too.
+fn wide(factory: &IDWriteFactory, text: &str, how: Type) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let mut size = DWRITE_TEXT_METRICS::default();
+    let measured = type_set(factory, text, how, [100_000.0, 100.0])
+        .and_then(|layout| unsafe { layout.GetMetrics(&mut size) });
+    match measured {
+        Ok(()) => size.widthIncludingTrailingWhitespace,
+        Err(_) => text.chars().count() as f32 * how.size * 0.55,
     }
 }
 
@@ -358,6 +379,22 @@ impl Pen<'_> {
             );
         }
         Ok(())
+    }
+
+    /// Paint only inside a box.
+    pub(super) fn clipped(&self, at: Box4, with: impl FnOnce(&Self) -> Result<()>) -> Result<()> {
+        unsafe {
+            self.on
+                .PushAxisAlignedClip(&rect(at), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            let done = with(self);
+            self.on.PopAxisAlignedClip();
+            done
+        }
+    }
+
+    /// How far a text goes, the spaces at its end too.
+    pub(super) fn wide(&self, text: &str, how: Type) -> f32 {
+        wide(self.text, text, how)
     }
 
     /// The hollow curve between an edge and what stands on it: its corner is at

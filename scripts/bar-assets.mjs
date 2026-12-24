@@ -3,7 +3,7 @@
    and the texts of the five languages. `npm run bar:assets` writes the copies
    again after changing any of them; `--check` only says whether they are the
    same. */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ICON_LIBRARY, libGlyphSVG } from "../src/icon-library.js";
 import { icon } from "../src/icons.js";
@@ -18,6 +18,7 @@ const GLYPHS = [
   "timer", "tray", "trash", "volume", "wifi", "x", "zap",
 ];
 const TEXTS = [
+  "finish.glass", "finish.solid", "finish.taskbar", "hub.size.medium", "hub.size.small", "hub.size.wide",
   "a11y.dock", "a11y.running", "a11y.runningWindows", "a11y.unread", "aw.notOpen", "aw.window", "aw.windows", "clip.empty", "clip.image",
   "conn.noAdapter", "conn.off", "conn.offline", "conn.on", "conn.open", "dev.charging", "dev.disconnected", "dl.done", "dl.drop", "dl.failed",
   "dock.attention", "dock.emptyAdd", "drag.makeGroup", "drop.addTo", "focus.allDone", "focus.finished", "focus.noCity", "focus.weatherError",
@@ -52,6 +53,22 @@ function dates(lang) {
     halves: new Intl.DateTimeFormat(locale, { hour: "2-digit" }).resolvedOptions().hour12 ? ["AM", "PM"] : null,
   };
 }
+
+/* What the sources themselves name: any literal that is a text or a glyph of
+   ours. The lists above are for the names that are put together. */
+const sources = new URL("../src-tauri/src/bar/", import.meta.url);
+const literals = new Set(readdirSync(sources).filter((name) => name.endsWith(".rs"))
+  .flatMap((name) => [...readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.-]*)"/gi)].map((match) => match[1])));
+const { default: english } = await import("../src/locales/en.js");
+const warn = console.warn;
+console.warn = () => {}; // most literals are no glyph, and that is fine
+const nothing = icon("no-such-glyph");
+for (const name of literals) {
+  if (name in english && !TEXTS.includes(name)) TEXTS.push(name);
+  if (!name.includes(".") && !GLYPHS.includes(name) && icon(name) !== nothing) GLYPHS.push(name);
+}
+console.warn = warn;
+TEXTS.sort(); GLYPHS.sort();
 
 const glyphs = {};
 for (const name of GLYPHS) glyphs[name] = glyph(icon(name));

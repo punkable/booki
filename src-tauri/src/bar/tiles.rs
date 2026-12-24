@@ -341,15 +341,23 @@ fn group(pin: &PinnedApp) -> Face {
     }
 }
 
-/// An app the person wants as a card, if it is one of those that can be:
-/// a player, a browser or a calendar (src/dock/app-widgets.js).
-fn wide(
-    pin: &PinnedApp,
-    windows: &[&Window],
-    around: &Around,
-    now: &Now,
-    words: &Words,
-) -> Option<Face> {
+/// Why it is thought to come next.
+pub(crate) fn why(guess: &Guess, words: &Words) -> String {
+    match guess.after.as_deref() {
+        Some(after) => words.with("suggest.after", "name", after),
+        None => words.get("suggest.hour").into(),
+    }
+}
+
+/// The apps that have something to say as a card.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum AppCard {
+    Player,
+    Browser,
+    Calendar,
+}
+
+pub(crate) fn app_card(pin: &PinnedApp) -> Option<AppCard> {
     const PLAYERS: [&str; 16] = [
         "spotify",
         "itunes",
@@ -381,12 +389,36 @@ fn wide(
         "floorp",
     ];
     const CALENDARS: [&str; 4] = ["outlook", "olk.exe", "calendar", "thunderbird"];
-    if pin.kind != "app" || Style::of(pin).text("appWidget") != "wide" {
+    if pin.kind != "app" {
         return None;
     }
     let said = format!("{} {}", pin.path, pin.name).to_lowercase();
     let is = |names: &[&str]| names.iter().any(|name| said.contains(name));
-    let (title, line, playing, actions) = if is(&PLAYERS) {
+    let kinds: [(&[&str], AppCard); 3] = [
+        (&PLAYERS, AppCard::Player),
+        (&BROWSERS, AppCard::Browser),
+        (&CALENDARS, AppCard::Calendar),
+    ];
+    kinds
+        .into_iter()
+        .find(|(names, _)| is(names))
+        .map(|(_, card)| card)
+}
+
+/// An app the person wants as a card, if it is one of those that can be:
+/// a player, a browser or a calendar (src/dock/app-widgets.js).
+fn wide(
+    pin: &PinnedApp,
+    windows: &[&Window],
+    around: &Around,
+    now: &Now,
+    words: &Words,
+) -> Option<Face> {
+    if Style::of(pin).text("appWidget") != "wide" {
+        return None;
+    }
+    let card = app_card(pin)?;
+    let (title, line, playing, actions) = if card == AppCard::Player {
         let media = around
             .readings
             .media
@@ -406,7 +438,7 @@ fn wide(
                 Vec::new(),
             ),
         }
-    } else if is(&BROWSERS) {
+    } else if card == AppCard::Browser {
         let count = windows.len();
         let title = match count {
             0 => pin.name.clone(),
@@ -418,15 +450,13 @@ fn wide(
             |front| front.title.clone(),
         );
         (title, line, None, vec!["plus", "lock", "external"])
-    } else if is(&CALENDARS) {
+    } else {
         (
             words.weekday(now),
             words.day_month(now),
             None,
             vec!["external"],
         )
-    } else {
-        return None;
     };
     Some(Face::Wide {
         picture: picture(pin),
@@ -591,10 +621,7 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
                 stand(&guess.name, &guess.path, "app"),
             ),
             name: guess.name.clone(),
-            detail: match guess.after.as_deref() {
-                Some(after) => words.with("suggest.after", "name", after),
-                None => words.get("suggest.hour").into(),
-            },
+            detail: why(guess, words),
             running: 0,
             waiting: false,
             count: 0,

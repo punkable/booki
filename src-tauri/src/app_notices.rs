@@ -2,8 +2,9 @@
 //! and then only for the apps they choose. Windows refuses the "something new"
 //! event to apps installed like Booki, so its list is read every few seconds
 //! while this is on. Nothing read here is written to disk, logged or sent.
+use crate::bar::{Act, Button, Note};
 use crate::config::{self, AppNoticeRules, PinnedApp};
-use crate::{notifications, recent_files, util, win};
+use crate::{native_text, notifications, recent_files, util, win};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::mpsc::RecvTimeoutError;
@@ -39,6 +40,29 @@ struct Announcement {
     body: String,
     /// Others of the same app that arrived at the same time.
     more: usize,
+}
+
+impl Announcement {
+    fn told(self) -> Note {
+        let word = |key: &str| crate::bar::word(native_text::current(), key);
+        let more = match self.more {
+            0 => String::new(),
+            more => word("appNotice.more").replace("{n}", &more.to_string()),
+        };
+        let parts = [self.body, more];
+        let detail: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+        let detail = match detail.join(" · ") {
+            said if said.is_empty() && self.title.is_empty() => word("appNotice.new").into(),
+            said => said,
+        };
+        let title = match self.title.as_str() {
+            "" => self.app,
+            title => format!("{}: {title}", self.app),
+        };
+        let opens = Act::OpenNotice(self.app_id, self.id);
+        let open = Button::new("", word("appNotice.open"), opens);
+        Note::news("bell", title, vec![open]).says(detail)
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -179,7 +203,12 @@ pub(crate) fn start(app: &AppHandle) {
                         remember_sources(&list);
                         let news = feed.news(&list, rules);
                         for news in news.into_iter().filter(|_| rules.enabled) {
-                            if let Ok(news) = serde_json::to_value(news) {
+                            if crate::bar::here() {
+                                // They never wait: Windows keeps them already.
+                                if crate::dnd::state() != Some(true) {
+                                    crate::bar::say(news.told());
+                                }
+                            } else if let Ok(news) = serde_json::to_value(news) {
                                 crate::page::tell(&app, "dock", "booki://app-notice", news);
                             }
                         }

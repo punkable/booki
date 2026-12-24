@@ -31,6 +31,20 @@ pub(crate) struct Device {
     pub kind: String,
     pub charging: bool,
     pub settled: Option<bool>,
+    /// Who read it: "airpods" for what is only heard nearby.
+    pub source: String,
+}
+
+impl Device {
+    pub(crate) fn glyph(&self) -> &'static str {
+        match self.kind.as_str() {
+            "headset" => "headphones",
+            "mouse" => "mouse",
+            "keyboard" => "device-keyboard",
+            "gamepad" => "gamepad",
+            _ => "battery",
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
@@ -407,7 +421,7 @@ fn spent_colour(percent: f32) -> Rgb {
 }
 
 /// "SteelSeries Arctis Nova 7" is "Arctis Nova 7" on a small card.
-fn short(name: &str, most: usize) -> String {
+pub(crate) fn short_name(name: &str, most: usize) -> String {
     const BRANDS: [&str; 20] = [
         "logitech",
         "logi",
@@ -452,7 +466,7 @@ fn short(name: &str, most: usize) -> String {
 /// The device a card was made for, however its name is written now.
 fn own_device<'a>(all: &'a [Device], name: &str, kind: &str) -> Option<&'a Device> {
     let model = |name: &str| -> String {
-        short(name, 200)
+        short_name(name, 200)
             .to_lowercase()
             .split(|c: char| !c.is_alphanumeric())
             .filter(|word| {
@@ -983,7 +997,7 @@ fn devices(
             )
         } else {
             let away = on.words.get("dev.disconnected");
-            (short(name, 14), format!("{name} · {away}"))
+            (short_name(name, 14), format!("{name} · {away}"))
         };
         ring(
             card,
@@ -998,18 +1012,11 @@ fn devices(
     } else {
         first
     };
-    let glyph = match shown.kind.as_str() {
-        _ if shown.charging => "zap",
-        "headset" => "headphones",
-        "mouse" => "mouse",
-        "keyboard" => "device-keyboard",
-        "gamepad" => "gamepad",
-        _ => "battery",
-    };
+    let glyph = if shown.charging { "zap" } else { shown.glyph() };
     let label = if name.is_empty() {
         shown.name.clone()
     } else {
-        short(&shown.name, 14)
+        short_name(&shown.name, 14)
     };
     let label = if shown.charging {
         format!("{label} · {charging}")

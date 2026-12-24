@@ -5,12 +5,14 @@
 use super::acts::{self, Press};
 use super::cards::{Media, Readings, Told, Weather};
 use super::comings::Comings;
+use super::desk::{Desk, Known};
 use super::draw::{self, Look, ROOM};
 use super::hands::Hands;
 use super::hears::{self, Topic};
 use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
 use super::notch::Notch;
+use super::notes::Note;
 use super::paint::{Corner, Paint};
 use super::pictures::Pictures;
 use super::skin::{skin, Skin, World};
@@ -76,6 +78,11 @@ pub(crate) enum Tell {
     Files(bool),
     /// The program of this pin did not start.
     Failed(String),
+    /// Say something beside the bar.
+    Note(Box<Note>),
+    Known(Known),
+    /// Captures of the screen see Booki, or not.
+    Capture(bool),
     /// The display was turned off, or on.
     Display(bool),
     Quit,
@@ -186,6 +193,7 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
         }
         stage.hands();
         stage.notch_hands();
+        stage.desk_hands();
         stage.due();
         if stage.lost.get() {
             stage.renew();
@@ -256,7 +264,7 @@ pub(super) struct Stage {
     pub(super) layout: Layout,
     pub(super) scale: f32,
     /// The scale of the screen it goes to.
-    scale_now: f32,
+    pub(super) scale_now: f32,
     /// The bar on the screen, in pixels.
     pub(super) bar: [f32; 4],
     /// The window's corner on the screen.
@@ -278,6 +286,7 @@ pub(super) struct Stage {
     pub(super) hands: Hands,
     pub(super) hint: Hint,
     pub(super) notch: Notch,
+    pub(super) desk: Desk,
     pub(super) hint_at: Option<Instant>,
     /// When to have the page ready, as it may be needed.
     pub(super) prepare_at: Option<Instant>,
@@ -398,6 +407,7 @@ impl Stage {
             hands,
             hint,
             notch,
+            desk: Desk::default(),
             hint_at: None,
             prepare_at: None,
             updates_at: Instant::now() + acts::UPDATES,
@@ -442,13 +452,15 @@ impl Stage {
                     again = true;
                 }
                 Tell::Found(picture, pixels) => {
-                    let used: HashSet<Picture> = self
+                    let mut used: HashSet<Picture> = self
                         .shown
                         .iter()
                         .flat_map(|shown| pictures_of(&shown.tile))
                         .collect();
+                    self.desk_pictures(&mut used);
                     let found = pixels.is_some();
                     self.notch.touch();
+                    self.desk.touch();
                     self.wake();
                     self.pictures.keep(picture.clone(), pixels, &used);
                     if found && used.contains(&picture) {
@@ -514,13 +526,24 @@ impl Stage {
                 Tell::Files(over) => self.files(over),
                 Tell::Failed(id) => {
                     self.starting = None;
-                    self.ask("failed", serde_json::json!({ "id": id }));
+                    let words = words(native_text::current());
+                    let pin = super::pins::find(&self.cfg.pinned, &id);
+                    let name = pin.map(|pin| super::tiles::name_of(pin, words));
+                    let name = name.unwrap_or_default();
+                    self.say(Note::failed(words.with("launch.failed", "name", &name)));
                     again = true;
+                }
+                Tell::Capture(visible) => {
+                    for panel in self.desk.all() {
+                        win::set_capture_visible(panel.window().0 as isize, visible);
+                    }
                 }
                 Tell::Display(on) => {
                     self.dark = !on;
                     self.follow_readings();
                 }
+                Tell::Note(note) => self.say(*note),
+                Tell::Known(known) => self.known(known),
                 Tell::Quit => return false,
             }
         }
@@ -543,6 +566,9 @@ impl Stage {
             }
         } else if again {
             self.refresh();
+        }
+        if settings || again {
+            self.renew_menu();
         }
         true
     }
@@ -603,7 +629,14 @@ impl Stage {
             }
             Topic::Trash => self.around.trash = value.as_u64().unwrap_or(0) as u32,
             Topic::Stats => seen.load = read(value),
-            Topic::Devices => seen.devices = read(value),
+            Topic::Devices => {
+                seen.devices = read(value);
+                let all = seen.devices.clone().unwrap_or_default();
+                let words = words(native_text::current());
+                for note in self.desk.devices.news(&all, words) {
+                    self.say(note);
+                }
+            }
             Topic::Plans => seen.plans = read(value).unwrap_or_default(),
             Topic::Agent => {
                 let all = value.as_array().cloned().unwrap_or_else(|| vec![value]);
@@ -1159,7 +1192,7 @@ impl Stage {
             springy: self.cfg.magnify_style == "spring",
             calm: !self.world.animations,
         };
-        let notch = self.step_notch(dt);
+        let notch = self.step_notch(dt) & self.step_desk(dt);
         if !self.out {
             self.moves = !notch;
             return;
@@ -1399,6 +1432,7 @@ impl Stage {
             self.notch.hands.window,
         ];
         super::set_notch(0);
+        self.desk.all().for_each(super::panel::Panel::destroy);
         for window in windows {
             let _ = unsafe { DestroyWindow(window) };
         }
@@ -1519,5 +1553,6 @@ pub(crate) fn set_capture(visible: bool) {
         let hint = HINT.load(Ordering::Acquire);
         win::set_capture_visible(hint, visible);
         win::set_capture_visible(PILL.load(Ordering::Acquire), visible);
+        tell(Tell::Capture(visible));
     }
 }

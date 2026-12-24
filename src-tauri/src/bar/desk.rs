@@ -1,0 +1,979 @@
+//! What opens beside the bar and is drawn by Rust: its menus, what it says and
+//! what it asks. Here is where each of them goes, what they are given and what
+//! happens when something in them is used.
+use super::acts::pointer_at;
+use super::cards::Style;
+use super::comings::Move;
+use super::hands::Held;
+use super::menu::{self, Around};
+use super::notes::{self, Button, Devices, Note, Notes};
+use super::panel::{Panel, Used};
+use super::pins::{self, Place};
+use super::screen::{tell, Stage, Tell};
+use super::sheet::{beside, Act, Kind, Menu, Sheet};
+use super::tiles::{name_of, picture, stand, Picture};
+use super::words::words;
+use crate::config::{self, PinnedApp};
+use crate::partners::Sent;
+use crate::{native_text, util, win, FULLSCREEN_BLACKOUT};
+use serde_json::json;
+use std::collections::HashSet;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+use tauri::async_runtime::{block_on, spawn};
+use tauri::Emitter;
+use tauri_plugin_dialog::DialogExt;
+
+/// Which programs work with Booki is looked at this often.
+const PARTNERS: Duration = Duration::from_secs(600);
+/// Between a panel and what it opens beside, in units.
+const GAP: f32 = 10.0;
+
+/// Where a panel is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Anchor {
+    /// Beside the bar, in line with this point of the screen.
+    Bar(f32),
+    /// At a point of the screen.
+    Point([f32; 2]),
+}
+
+/// How to have back what was just done.
+enum Undo {
+    Pin(Box<PinnedApp>, Place),
+    /// All of them, if nothing else touched them since.
+    Pins {
+        before: Vec<PinnedApp>,
+        after: String,
+    },
+}
+
+/// What took a moment to be known.
+pub(crate) enum Known {
+    Recents(String, Vec<(String, String, bool)>),
+    Profiles(Vec<String>),
+    /// Whether Blip is here, and where Hex is.
+    Partners(bool, Option<String>),
+    Sent(Vec<String>, Result<Sent, String>),
+}
+
+pub(super) struct Desk {
+    pub menu: Option<Panel>,
+    which: Option<Menu>,
+    anchor: Anchor,
+    /// What is said, which takes nobody's keyboard, and what is asked.
+    note: Option<Panel>,
+    ask: Option<Panel>,
+    pub notes: Notes,
+    undo: Option<Undo>,
+    naming: Option<String>,
+    pub devices: Devices,
+    recents: Option<(String, Vec<(String, String, bool)>)>,
+    profiles: Option<Vec<String>>,
+    blip: bool,
+    hex: Option<String>,
+    partners_at: Option<Instant>,
+}
+
+impl Default for Desk {
+    fn default() -> Self {
+        Self {
+            menu: None,
+            which: None,
+            anchor: Anchor::Bar(0.0),
+            note: None,
+            ask: None,
+            notes: Notes::default(),
+            undo: None,
+            naming: None,
+            devices: Devices::default(),
+            recents: None,
+            profiles: None,
+            blip: false,
+            hex: None,
+            partners_at: None,
+        }
+    }
+}
+
+impl Desk {
+    pub(super) fn all(&self) -> impl Iterator<Item = &Panel> {
+        [&self.menu, &self.note, &self.ask].into_iter().flatten()
+    }
+    fn all_mut(&mut self) -> impl Iterator<Item = &mut Panel> {
+        [&mut self.menu, &mut self.note, &mut self.ask]
+            .into_iter()
+            .flatten()
+    }
+    /// Something that is being used, and keeps the bar out.
+    pub(super) fn open(&self) -> bool {
+        let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
+        open(&self.menu) || open(&self.ask)
+    }
+    pub(super) fn touch(&mut self) {
+        self.all_mut().for_each(Panel::touch);
+    }
+    pub(super) fn next(&self) -> Option<Instant> {
+        let caret = self.all().filter_map(Panel::next).min();
+        self.notes.next().into_iter().chain(caret).min()
+    }
+}
+
+fn key_of(pins: &[PinnedApp]) -> String {
+    serde_json::to_string(pins).unwrap_or_default()
+}
+
+fn text(key: &str) -> &'static str {
+    words(native_text::current()).get(key)
+}
+
+/// Keep a change of what is pinned, from any thread.
+fn keep(app: &tauri::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+    let saved = config::update(|cfg| {
+        edit(&mut cfg.pinned);
+        Ok(())
+    });
+    match saved {
+        Ok(_) => {
+            let _ = app.emit("booki://config-changed", ());
+            tell(Tell::Settings);
+            true
+        }
+        Err(error) => {
+            log::warn!("bar: a change was not saved: {error}");
+            tell(Tell::Note(Box::new(Note::failed(text("status.saveError")))));
+            false
+        }
+    }
+}
+
+impl Stage {
+    // ──────────────────────────── Their place ────────────────────────────
+
+    /// Panels follow Windows' text size too.
+    fn panel_scale(&self) -> f32 {
+        self.scale_now * self.world.text_scale.clamp(1.0, 1.6)
+    }
+
+    /// The tallest a panel can be, in its units.
+    fn tallest(&self) -> f32 {
+        ((self.area[3] / self.panel_scale()) - 24.0).clamp(160.0, 640.0)
+    }
+
+    fn spot(&self, size: [f32; 2], anchor: Anchor) -> [f32; 2] {
+        let scale = self.panel_scale();
+        let size = size.map(|side| side * scale);
+        let gap = GAP * scale;
+        match anchor {
+            Anchor::Point([x, y]) => {
+                let [left, top, w, h] = self.area;
+                // Over the pointer when there is no room under it.
+                let y = if y + size[1] > top + h - gap && y - size[1] > top {
+                    y - size[1]
+                } else {
+                    y
+                };
+                let within = |at: f32, from: f32, room: f32, side: f32| {
+                    at.min(from + room - side - gap).max(from + gap)
+                };
+                [within(x, left, w, size[0]), within(y, top, h, size[1])]
+            }
+            Anchor::Bar(along) => {
+                let notch = self.notch.place().filter(|_| !self.out);
+                let bar = notch.unwrap_or(self.bar);
+                beside(bar, along, size, &self.cfg.edge, self.area, gap)
+            }
+        }
+    }
+
+    fn middle_of_bar(&self) -> Anchor {
+        let [x, y, w, h] = self.notch.place().filter(|_| !self.out).unwrap_or(self.bar);
+        Anchor::Bar(if self.vertical() {
+            y + h / 2.0
+        } else {
+            x + w / 2.0
+        })
+    }
+
+    /// In line with a tile, or with the pointer.
+    pub(super) fn beside_tile(&self, at: Option<usize>) -> Anchor {
+        let along = match at.and_then(|at| self.shown.get(at)) {
+            Some(shown) => {
+                let place = shown.place;
+                let from = self.bar[usize::from(self.vertical())];
+                from + (place.at - self.scroll + place.length / 2.0) * self.scale
+            }
+            None => match pointer_at() {
+                Some([x, y]) if self.near => (if self.vertical() { y } else { x }) as f32,
+                _ => return self.middle_of_bar(),
+            },
+        };
+        Anchor::Bar(along)
+    }
+
+    /// Put a sheet in one of the panels.
+    fn present(
+        &mut self,
+        slot: fn(&mut Desk) -> &mut Option<Panel>,
+        sheet: Sheet,
+        anchor: Anchor,
+        how: (bool, bool),
+    ) {
+        let (quiet, keys) = how;
+        for cell in &sheet.cells {
+            if let super::sheet::Look::Face(picture, _) = &cell.look {
+                self.pictures.want(picture);
+            }
+        }
+        let at = self.spot(sheet.size, anchor);
+        let scale = self.panel_scale();
+        let Some(skin) = &self.skin else { return };
+        let panel = slot(&mut self.desk);
+        if panel.is_none() {
+            match Panel::new(&self.paint, quiet, true) {
+                Ok(new) => {
+                    win::set_capture_visible(new.window().0 as isize, self.cfg.capture_visible);
+                    *panel = Some(new);
+                }
+                Err(error) => {
+                    log::warn!("bar: a panel was not made: {error}");
+                    return;
+                }
+            }
+        }
+        if let Some(panel) = panel {
+            if let Err(error) = panel.show(&self.paint, skin, sheet, at, scale, keys) {
+                log::warn!("bar: a panel was not shown: {error}");
+            }
+        }
+        self.hint.hide();
+        self.wake();
+        self.see_guest();
+    }
+
+    // ───────────────────────────── The menus ─────────────────────────────
+
+    pub(super) fn open_menu(&mut self, which: Menu, anchor: Anchor, keys: bool) {
+        self.look_for_partners();
+        match &which {
+            Menu::Recents(id) => {
+                if self.desk.recents.as_ref().is_none_or(|(of, _)| of != id) {
+                    self.desk.recents = None;
+                    self.read_recents(id.clone());
+                }
+            }
+            Menu::Profiles if self.desk.profiles.is_none() => {
+                std::thread::spawn(|| {
+                    tell(Tell::Known(Known::Profiles(crate::profiles::names())));
+                });
+            }
+            _ => {}
+        }
+        let Some(sheet) = self.menu_sheet(&which) else {
+            return self.close_menu();
+        };
+        self.desk.which = Some(which);
+        self.desk.anchor = anchor;
+        self.present(|desk| &mut desk.menu, sheet, anchor, (false, keys));
+    }
+
+    fn menu_sheet(&self, which: &Menu) -> Option<Sheet> {
+        let words = words(native_text::current());
+        let away: Vec<String> = self
+            .cfg
+            .pinned
+            .iter()
+            .filter(|pin| Style::of(pin).on("hideWhenUnavailable"))
+            .filter(|pin| !self.shown.iter().any(|shown| shown.tile.id == pin.id))
+            .map(|pin| pin.id.clone())
+            .collect();
+        let guess = self.around.guess.as_ref().map(|guess| {
+            let why = super::tiles::why(guess, words);
+            (
+                guess.name.as_str(),
+                guess.path.as_str(),
+                guess.program.as_str(),
+                why,
+            )
+        });
+        let measure = |text: &str, size: f32, weight: i32| {
+            self.paint.wide(text, super::paint::Type::new(size, weight))
+        };
+        let around = Around {
+            cfg: &self.cfg,
+            world: &self.world,
+            open: &self.around.open,
+            words,
+            blip: self.desk.blip,
+            hex: self.desk.hex.as_deref(),
+            recents: match (which, &self.desk.recents) {
+                (Menu::Recents(id), Some((of, all))) if of == id => Some(all),
+                _ => None,
+            },
+            profiles: self.desk.profiles.as_deref(),
+            away: &away,
+            guess,
+            measure: &measure,
+        };
+        menu::menu(which, &around, self.tallest())
+    }
+
+    /// Something it was made from is different.
+    pub(super) fn renew_menu(&mut self) {
+        let shown = self.desk.menu.as_ref().is_some_and(|menu| menu.shown);
+        if let Some(which) = self.desk.which.clone().filter(|_| shown) {
+            let same = self.menu_sheet(&which).is_some_and(|new| {
+                self.desk
+                    .menu
+                    .as_ref()
+                    .is_some_and(|menu| menu.sheet == new)
+            });
+            if !same {
+                self.open_menu(which, self.desk.anchor, false);
+            }
+        }
+    }
+
+    pub(super) fn close_menu(&mut self) {
+        self.desk.which = None;
+        self.desk.recents = None;
+        self.desk.profiles = None;
+        if let Some(menu) = &mut self.desk.menu {
+            menu.hide();
+        }
+        self.see_guest();
+    }
+
+    /// Everything that was open and is not a notice.
+    pub(super) fn close_panels(&mut self) {
+        self.leave_question();
+        self.close_menu();
+    }
+
+    fn look_for_partners(&mut self) {
+        if self
+            .desk
+            .partners_at
+            .is_some_and(|at| at.elapsed() < PARTNERS)
+        {
+            return;
+        }
+        self.desk.partners_at = Some(Instant::now());
+        std::thread::spawn(|| {
+            let of = |id: &str| block_on(crate::partners::partner_status(id.into()));
+            let (blip, hex) = (of("blip"), of("hex"));
+            let known = Known::Partners(blip.path().is_some(), hex.path());
+            tell(Tell::Known(known));
+        });
+    }
+
+    fn read_recents(&self, id: String) {
+        let Some(path) = pins::find(&self.cfg.pinned, &id).map(|pin| pin.path.clone()) else {
+            return;
+        };
+        std::thread::spawn(move || {
+            // What the app itself remembers says it best.
+            let own = block_on(crate::recent_files::app_recent_items(path.clone()));
+            let by_app = !own.is_empty();
+            let all = if by_app {
+                own
+            } else {
+                block_on(crate::recent_files::recent_files_for(path, Some(8)))
+            };
+            let all = all
+                .into_iter()
+                .map(|file| (file.name, file.path, by_app))
+                .collect();
+            tell(Tell::Known(Known::Recents(id, all)));
+        });
+    }
+
+    pub(super) fn known(&mut self, known: Known) {
+        match known {
+            Known::Recents(id, all) => self.desk.recents = Some((id, all)),
+            Known::Profiles(all) => self.desk.profiles = Some(all),
+            Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
+            Known::Sent(paths, sent) => {
+                self.end_note();
+                match sent {
+                    Ok(Sent::Done) => {}
+                    Ok(Sent::Choose(names)) if !names.is_empty() => {
+                        let anchor = self.middle_of_bar();
+                        self.open_menu(Menu::People(paths, names), anchor, false);
+                    }
+                    _ => {
+                        let opens = Button::new("", text("blip.open"), Act::OpenPartner("blip"));
+                        self.say(Note::failed(text("blip.missing")).with(opens));
+                    }
+                }
+            }
+        }
+        self.renew_menu();
+    }
+
+    // ──────────────────────────── The notices ────────────────────────────
+
+    /// Nobody wants to hear news now.
+    fn quiet(&self) -> bool {
+        self.around.readings.quiet
+            || self.comings.is_quiet()
+            || FULLSCREEN_BLACKOUT.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn say(&mut self, note: Note) {
+        if note.news && !note.wanted(&self.cfg.notices) {
+            return;
+        }
+        let quiet = self.quiet();
+        if !note.news {
+            self.desk.undo = None;
+            self.desk.naming = None;
+        }
+        let (another, dropped) = self.desk.notes.say(note, quiet, Instant::now());
+        if let Some(old) = dropped {
+            crate::activity::note(&self.app, "held", vec![old.text], old.detail, Vec::new());
+        }
+        if another {
+            self.show_note();
+        }
+    }
+
+    pub(super) fn show_note(&mut self) {
+        let Some(note) = self.desk.notes.now.clone() else {
+            for panel in [&mut self.desk.note, &mut self.desk.ask]
+                .into_iter()
+                .flatten()
+            {
+                panel.hide();
+            }
+            self.see_guest();
+            return;
+        };
+        let most = (self.area[2] / self.panel_scale() - 40.0).clamp(240.0, 560.0);
+        let sheet = {
+            let measure = |text: &str, size: f32, weight: i32| {
+                self.paint.wide(text, super::paint::Type::new(size, weight))
+            };
+            notes::sheet(&note, most, &measure)
+        };
+        let anchor = self.middle_of_bar();
+        let asks = note.asks();
+        let (other, slot): (_, fn(&mut Desk) -> &mut Option<Panel>) = if asks {
+            (&mut self.desk.note, |desk| &mut desk.ask)
+        } else {
+            (&mut self.desk.ask, |desk| &mut desk.note)
+        };
+        if let Some(other) = other {
+            other.hide();
+        }
+        self.present(slot, sheet, anchor, (!asks, asks && note.field.is_none()));
+        if note.field.is_some() {
+            if let Some(panel) = &mut self.desk.ask {
+                panel.write_in(true);
+            }
+        }
+    }
+
+    fn end_note(&mut self) {
+        self.desk.undo = None;
+        self.desk.naming = None;
+        self.desk.notes.end();
+        self.show_note();
+        // The next one, if some waits.
+        self.wake();
+    }
+
+    /// A question is left by choosing something else. A name that was being
+    /// written is kept.
+    fn leave_question(&mut self) {
+        let asks = self.desk.notes.now.as_ref().is_some_and(Note::asks);
+        if asks {
+            self.keep_name();
+            self.end_note();
+        }
+    }
+
+    fn keep_name(&mut self) {
+        let written = self
+            .desk
+            .ask
+            .as_mut()
+            .and_then(Panel::field)
+            .map(|field| field.text().trim().to_string());
+        if let (Some(id), Some(name)) = (self.desk.naming.take(), written) {
+            if !name.is_empty() {
+                self.change(|pins| {
+                    if let Some(pin) = pins::find_mut(pins, &id) {
+                        pin.name = name;
+                    }
+                });
+            }
+        }
+    }
+
+    pub(super) fn due_notes(&mut self, now: Instant) {
+        let over = self.desk.note.as_ref().is_some_and(|note| note.over_it());
+        let quiet = self.quiet();
+        if self.desk.notes.due(quiet, over, now) {
+            self.desk.undo = None;
+            self.show_note();
+        }
+    }
+
+    // ─────────────────────────── Changing pins ───────────────────────────
+
+    pub(super) fn change(&mut self, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+        let saved = keep(&self.app, edit);
+        if saved {
+            self.refresh();
+        }
+        saved
+    }
+
+    /// Off the dock, with a way to have it back.
+    pub(super) fn remove(&mut self, id: &str, extra: Option<Button>) {
+        let mut gone = None;
+        if !self.change(|pins| gone = pins::remove(pins, id)) {
+            return;
+        }
+        let Some((pin, place)) = gone else { return };
+        let words = words(native_text::current());
+        let name = name_of(&pin, words);
+        let mut note = Note::done("trash", words.with("notice.removed", "name", &name));
+        if matches!(pin.kind.as_str(), "app" | "folder") {
+            note.picture = Some((picture(&pin), stand(&name, &pin.path, &pin.kind)));
+        }
+        if pin.kind == "group" && !pin.children.is_empty() {
+            let count = pin.children.len().to_string();
+            note = note.says(words.with("library.groupItems", "n", &count));
+        }
+        note = note.with(Button::new("undo", words.get("act.undo"), Act::Undo));
+        note.buttons.extend(extra);
+        self.say(note);
+        self.desk.undo = Some(Undo::Pin(Box::new(pin), place));
+    }
+
+    pub(super) fn merge(&mut self, id: &str, into: &str) {
+        let words = words(native_text::current());
+        let before = self.cfg.pinned.clone();
+        let mut done = false;
+        if self.change(|pins| done = pins::merge(pins, id, into, words.get("group.new"))) && done {
+            let group = pins::group_of(&self.cfg.pinned, id);
+            let name = group.map(|group| name_of(group, words)).unwrap_or_default();
+            let said = words.with("notice.grouped", "name", &name);
+            self.offer_back("folder", said, before);
+        }
+    }
+
+    /// Say what changed, and offer how it was.
+    fn offer_back(&mut self, glyph: &'static str, said: String, before: Vec<PinnedApp>) {
+        let undo = Button::new("undo", text("act.undo"), Act::Undo);
+        self.say(Note::done(glyph, said).with(undo));
+        self.desk.undo = Some(Undo::Pins {
+            before,
+            after: key_of(&self.cfg.pinned),
+        });
+    }
+
+    pub(super) fn undo(&mut self) -> bool {
+        let Some(undo) = self.desk.undo.take() else {
+            return false;
+        };
+        self.end_note();
+        self.change(|pins| match undo {
+            Undo::Pin(pin, place) => pins::put_back(pins, *pin, &place),
+            Undo::Pins { before, after } => {
+                if key_of(pins) == after {
+                    *pins = before;
+                }
+            }
+        })
+    }
+
+    // ───────────────────────────── Using them ─────────────────────────────
+
+    /// What was done to the panels since the last time.
+    pub(super) fn desk_hands(&mut self) {
+        let hear = |panel: &mut Option<Panel>, paint: &_| {
+            panel
+                .as_mut()
+                .map(|panel| panel.hear(paint))
+                .unwrap_or_default()
+        };
+        let menu = hear(&mut self.desk.menu, &self.paint);
+        for used in menu {
+            match used {
+                Used::Act(_, act, held) => self.run(act, held),
+                Used::Away | Used::Close => self.close_menu(),
+                _ => {}
+            }
+        }
+        let said = hear(&mut self.desk.note, &self.paint);
+        let asked = hear(&mut self.desk.ask, &self.paint);
+        for used in said.into_iter().chain(asked) {
+            match used {
+                Used::Act(_, act, held) => {
+                    if act == Act::Named {
+                        self.keep_name();
+                    }
+                    let undo = act == Act::Undo;
+                    if !undo {
+                        self.end_note();
+                    }
+                    self.run(act, held);
+                }
+                Used::Entered(_) => {
+                    self.keep_name();
+                    self.end_note();
+                }
+                Used::Close => {
+                    self.desk.naming = None;
+                    self.end_note();
+                }
+                Used::Away => self.leave_question(),
+                _ => {}
+            }
+        }
+        if self.desk.all().any(Panel::waits_to_be_painted) {
+            self.wake();
+        }
+    }
+
+    /// One frame of all of them. True when nothing moves any more.
+    pub(super) fn step_desk(&mut self, dt: f32) -> bool {
+        let Self {
+            desk,
+            pictures,
+            paint,
+            skin: Some(skin),
+            ..
+        } = self
+        else {
+            return true;
+        };
+        let find = |picture: &Picture| pictures.get(picture);
+        let mut rests = true;
+        for panel in desk.all_mut() {
+            rests &= panel.step(paint, skin, &find, dt);
+        }
+        rests
+    }
+
+    /// The pictures they show now.
+    pub(super) fn desk_pictures(&self, used: &mut HashSet<Picture>) {
+        for panel in self.desk.all() {
+            used.extend(panel.sheet.pictures().cloned());
+        }
+    }
+
+    fn any_pin(&self, id: &str) -> Option<PinnedApp> {
+        pins::find(&self.cfg.pinned, id).cloned()
+    }
+
+    pub(super) fn run(&mut self, act: Act, _held: Held) {
+        // Another menu takes the place of this one; the rest ends it.
+        if let Act::Menu(menu) = act {
+            let keys = self.desk.menu.as_ref().is_some_and(Panel::by_keyboard);
+            return self.open_menu(menu, self.desk.anchor, keys);
+        }
+        self.close_menu();
+        let now = Instant::now();
+        let app = self.app.clone();
+        match act {
+            Act::Focus(window) => {
+                self.comings.done(now);
+                win::focus_window(window);
+            }
+            Act::CloseWindows(windows) => {
+                for window in windows {
+                    win::close_window(window);
+                }
+            }
+            Act::Open(id) => self.open_pin(&id),
+            Act::NewWindow(id) => {
+                if let Some(pin) = self.any_pin(&id) {
+                    self.launch(pin, None);
+                }
+            }
+            Act::Admin(id) => {
+                if let Some(pin) = self.any_pin(&id) {
+                    self.launch(pin, Some("runas"));
+                }
+            }
+            Act::OpenAll(id) => {
+                if let Some(pin) = self.any_pin(&id) {
+                    self.open_all(&pin);
+                }
+            }
+            Act::Launch(path, args) => {
+                let pin = PinnedApp {
+                    name: pins::name_of_file(&path),
+                    path,
+                    args,
+                    kind: "app".into(),
+                    ..Default::default()
+                };
+                self.launch(pin, None);
+            }
+            Act::Location(path) => {
+                spawn(crate::files::open_location(path));
+            }
+            Act::Copy(text) => {
+                win::set_clipboard_text(&text);
+            }
+            Act::OpenWith(path) => {
+                spawn(crate::files::open_with(path));
+            }
+            Act::Blip(paths, choice) => send(paths, choice),
+            Act::OpenPartner(id) => {
+                spawn(async move {
+                    let partner = crate::partners::partner_status(id.into()).await;
+                    if let Some(path) = partner.path() {
+                        let _ = crate::launch::launch_app(path, None, None).await;
+                    }
+                });
+            }
+            Act::Dictate => self.dictate(),
+            Act::Settings(None) => {
+                spawn(crate::settings_window::open_settings(app));
+            }
+            Act::Settings(Some(tab)) => {
+                spawn(crate::settings_window::open_settings_tab(app, tab));
+            }
+            Act::Ask(what, more) => self.ask(what, more),
+            Act::Search => self.ask("launcher", json!({})),
+            Act::Remove(id) => self.remove(&id, None),
+            Act::TakeOut(id) => {
+                self.change(|pins| {
+                    pins::take_out(pins, &id);
+                });
+            }
+            Act::Separator(id) => {
+                self.change(|pins| pins::separator_after(pins, &id));
+            }
+            Act::Ungroup(id) => {
+                let before = self.cfg.pinned.clone();
+                let words = words(native_text::current());
+                let name = self.any_pin(&id).map(|pin| name_of(&pin, words));
+                if self.change(|pins| {
+                    pins::ungroup(pins, &id);
+                }) {
+                    let name = name.unwrap_or_default();
+                    let said = words.with("notice.ungrouped", "name", &name);
+                    self.offer_back("ungroup", said, before);
+                }
+            }
+            Act::Style(id, key, value) => {
+                self.change(|pins| pins::style(pins, &id, key, value));
+            }
+            Act::Rename(id) => self.ask_name(id),
+            Act::Named | Act::Close => {}
+            Act::ChangeIcon(id) => choose_icon(app, id),
+            Act::ClearIcon(id) => {
+                self.change(|pins| {
+                    if let Some(pin) = pins::find_mut(pins, &id) {
+                        pin.icon = None;
+                    }
+                });
+            }
+            Act::AddTo(id, folder) => choose_member(app, id, folder),
+            Act::PinGuess(name, path) => {
+                self.change(|pins| pins::add(pins, None, &name, &path, "app"));
+            }
+            Act::NeverGuess(program) => {
+                spawn(crate::foresight::suggestion_dismiss(program));
+            }
+            Act::Shortcut(id, to_desktop) => relocate(app, id, to_desktop, false),
+            Act::BackToDesktop(id) => {
+                if self.undo() {
+                    relocate(app, id, true, true);
+                }
+            }
+            Act::AskEmptyBin => {
+                let empties = Button::new("trash", text("trash.empty"), Act::EmptyBin);
+                let note = Note::ask("trash", text("trash.emptyAsk"))
+                    .says(text("trash.emptySub"))
+                    .with(empties.kind(Kind::Danger))
+                    .with(Button::new("", text("trash.cancel"), Act::Close));
+                self.say(note);
+            }
+            Act::EmptyBin => {
+                spawn(async {
+                    if let Err(error) = crate::files::empty_trash().await {
+                        log::warn!("bin: {error}");
+                        fail("overhaul.failed");
+                    }
+                });
+            }
+            Act::Profile(name) => {
+                std::thread::spawn(move || {
+                    if let Err(error) = crate::profiles::switch_to(&app, &name, None) {
+                        log::warn!("profile: {error}");
+                        fail("overhaul.failed");
+                    }
+                });
+            }
+            Act::Finish(style) => {
+                let saved = config::update(|cfg| {
+                    cfg.surface_style = style.into();
+                    Ok(())
+                });
+                match saved {
+                    Ok(_) => {
+                        let _ = app.emit("booki://config-changed", ());
+                        self.refresh();
+                    }
+                    Err(_) => fail("status.saveError"),
+                }
+            }
+            Act::Undo => {
+                self.undo();
+            }
+            Act::Told(id, index) => {
+                let what = json!({ "id": id, "index": index });
+                crate::page::tell(&app, "dock", "booki://notice-action", what);
+            }
+            Act::Task(widget, task, done) => {
+                self.change(|pins| crate::reminders::answer(pins, &widget, &task, done));
+            }
+            Act::OpenNotice(program, id) => {
+                spawn(async move {
+                    let path = format!("shell:AppsFolder\\{program}");
+                    let _ = crate::launch::launch_app(path, None, None).await;
+                    let _ = crate::app_notices::app_notice_done(id).await;
+                });
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn dictate(&mut self) {
+        // The text goes to the window behind.
+        self.comings.done(Instant::now());
+        spawn(async {
+            if let Err(error) = crate::partners::dictate().await {
+                log::warn!("dictate: {error}");
+                let opens = Button::new("", text("hex.open"), Act::OpenPartner("hex"));
+                let note = Note::failed(text("hex.failed")).with(opens);
+                tell(Tell::Note(Box::new(note)));
+            }
+        });
+    }
+
+    fn ask_name(&mut self, id: String) {
+        let Some(pin) = self.any_pin(&id) else { return };
+        let words = words(native_text::current());
+        let done = Button::new("", words.get("w.done"), Act::Named).kind(Kind::Primary);
+        let mut note = Note::ask("pencil", words.get("apps.rename")).with(done);
+        note.field = Some(name_of(&pin, words));
+        self.say(note);
+        self.desk.naming = Some(id);
+    }
+
+    /// It has just come out, went or changed place.
+    pub(super) fn move_note(&mut self) {
+        if self.desk.notes.now.is_some() {
+            self.show_note();
+        }
+    }
+
+    /// Whether something open keeps the bar out.
+    pub(super) fn follow_desk(&mut self, next: Option<Move>) {
+        if matches!(next, Some(Move::Tuck | Move::Vanish)) {
+            self.close_panels();
+        }
+    }
+}
+
+/// Something failed away from the bar's thread.
+fn fail(key: &str) {
+    tell(Tell::Note(Box::new(Note::failed(text(key)))));
+}
+
+fn send(paths: Vec<String>, choice: Option<String>) {
+    std::thread::spawn(move || {
+        let (done, waits) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            // Its list comes at once; only a slow answer needs a word.
+            let slow = waits.recv_timeout(Duration::from_millis(500));
+            if slow == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                let mut note = Note::done("send", text("blip.opening"));
+                note.stays = Some(Duration::from_secs(12));
+                tell(Tell::Note(Box::new(note)));
+            }
+        });
+        let sent = block_on(crate::partners::blip_send(paths.clone(), choice));
+        drop(done);
+        if let Err(error) = &sent {
+            log::warn!("blip: {error}");
+        }
+        tell(Tell::Known(Known::Sent(paths, sent)));
+    });
+}
+
+fn choose_icon(app: tauri::AppHandle, id: String) {
+    std::thread::spawn(move || {
+        let kinds = ["png", "jpg", "jpeg", "ico", "webp", "bmp", "gif", "svg"];
+        let chosen = app
+            .dialog()
+            .file()
+            .set_title(text("m.changeIcon"))
+            .add_filter(text("m.changeIcon"), &kinds)
+            .blocking_pick_file();
+        let Some(path) = chosen.map(|file| file.to_string()) else {
+            return;
+        };
+        let icon = util::read_image_data_uri(&path).unwrap_or(path);
+        keep(&app, |pins| {
+            if let Some(pin) = pins::find_mut(pins, &id) {
+                pin.icon = Some(icon);
+            }
+        });
+    });
+}
+
+fn choose_member(app: tauri::AppHandle, id: String, folder: bool) {
+    std::thread::spawn(move || {
+        let dialog = app.dialog().file();
+        let chosen = if folder {
+            dialog.set_title(text("m.addFolder")).blocking_pick_folder()
+        } else {
+            dialog
+                .set_title(text("apps.addToFolder"))
+                .blocking_pick_file()
+        };
+        let Some(path) = chosen.map(|file| file.to_string()) else {
+            return;
+        };
+        let kind = if folder || std::path::Path::new(&path).is_dir() {
+            "folder"
+        } else {
+            "app"
+        };
+        let name = pins::name_of_file(&path);
+        keep(&app, |pins| pins::add(pins, Some(&id), &name, &path, kind));
+    });
+}
+
+fn relocate(app: tauri::AppHandle, id: String, to_desktop: bool, then_remove: bool) {
+    std::thread::spawn(move || {
+        let moved = block_on(crate::launch::relocate_shortcut(
+            app.clone(),
+            id.clone(),
+            to_desktop,
+        ));
+        match moved {
+            Ok(_) => {
+                keep(&app, |pins| {
+                    if then_remove {
+                        pins::remove(pins, &id);
+                    }
+                });
+            }
+            Err(error) => {
+                log::warn!("shortcut: {error}");
+                fail("shortcut.error");
+            }
+        }
+    });
+}

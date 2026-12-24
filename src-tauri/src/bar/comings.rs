@@ -90,6 +90,11 @@ impl Comings {
         self.out && !self.fullscreen
     }
 
+    /// A focus block asked for a quiet screen.
+    pub(crate) fn is_quiet(&self) -> bool {
+        self.quiet
+    }
+
     /// Whether it should be out. None: leave it as it is.
     fn wanted(&self) -> Option<bool> {
         if self.still {

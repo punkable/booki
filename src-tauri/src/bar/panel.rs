@@ -1,0 +1,837 @@
+//! A window that shows a sheet: a menu, a notice, a group, the launcher.
+//! Windows gives it round corners and a shadow, and it closes when another
+//! window is chosen, like Windows' own.
+use super::draw::Find;
+use super::field::{Edit, Field};
+use super::hands::{self, Hand, Held};
+use super::paint::{Corner, Paint};
+use super::parts::{self, Mood, WRITTEN};
+use super::sheet::{Act, Look, Menu, Sheet, Way};
+use super::skin::Skin;
+use std::ffi::c_void;
+use std::time::{Duration, Instant};
+use windows::core::{w, Interface, Result, BOOL};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_TRANSITIONS_FORCEDISABLED,
+    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::Input::Ime::{
+    ImmGetContext, ImmReleaseContext, ImmSetCompositionWindow, CFS_POINT, COMPOSITIONFORM,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_A, VK_APPS,
+    VK_BACK, VK_C, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F10, VK_HOME, VK_LEFT, VK_RETURN,
+    VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetWindowLongPtrW, LoadCursorW, RegisterClassW,
+    SetForegroundWindow, SetWindowPos, ShowWindow, CS_DBLCLKS, GWL_EXSTYLE, HWND_TOPMOST,
+    IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WA_INACTIVE, WM_ACTIVATE,
+    WM_CAPTURECHANGED, WM_CHAR, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SYSKEYDOWN,
+    WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
+};
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{CompositionDrawingSurface, ContainerVisual, SpriteVisual};
+use windows_numerics::{Vector2, Vector3};
+
+const BLINK: Duration = Duration::from_millis(530);
+
+/// What someone did to a panel that is for others to do.
+#[derive(Debug)]
+pub(super) enum Used {
+    /// A cell was used, with the keys that were held.
+    Act(usize, Act, Held),
+    /// Its menu was asked for.
+    Menu(Menu),
+    /// What is written changed.
+    Wrote(String),
+    /// Return, while writing.
+    Entered(Held),
+    /// A key that means nothing here.
+    Key(u16, Held),
+    /// A cell is being taken somewhere.
+    Take(usize),
+    /// Ctrl and the wheel.
+    Zoom(f32),
+    /// The end of what there is came into sight.
+    Ended,
+    /// Another window was chosen.
+    Away,
+    Close,
+}
+
+struct Press {
+    cell: Option<usize>,
+    from: [i32; 2],
+    /// Where in the field the selection began.
+    writing: bool,
+}
+
+pub(super) struct Panel {
+    window: HWND,
+    _target: DesktopWindowTarget,
+    root: ContainerVisual,
+    blur: Option<SpriteVisual>,
+    page: SpriteVisual,
+    surface: Option<(CompositionDrawingSurface, [f32; 2])>,
+    pub sheet: Sheet,
+    pub at: [f32; 2],
+    scale: f32,
+    pub over: Option<usize>,
+    pub focus: Option<usize>,
+    /// The keyboard was used: its place is shown.
+    keys: bool,
+    pub scroll: f32,
+    wanted: f32,
+    press: Option<Press>,
+    pub shown: bool,
+    /// It does not take the keyboard: a notice.
+    quiet: bool,
+    dirty: bool,
+    written_at: Instant,
+    shift: f32,
+}
+
+/// A letter Windows gives, which may come in two halves (an emoji).
+fn letter(unit: u16) -> Option<char> {
+    thread_local!(static HALF: std::cell::Cell<u16> = const { std::cell::Cell::new(0) });
+    let first = HALF.replace(0);
+    if (0xd800..0xdc00).contains(&unit) {
+        HALF.set(unit);
+        return None;
+    }
+    let both = [first, unit];
+    let units = if first == 0 { &both[1..] } else { &both[..] };
+    char::decode_utf16(units.iter().copied()).next()?.ok()
+}
+
+unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let quiet = GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE.0 != 0;
+    match kind {
+        WM_MOUSEACTIVATE if quiet => return LRESULT(MA_NOACTIVATE as isize),
+        WM_ACTIVATE if (w.0 & 0xffff) as u32 == WA_INACTIVE => hands::put(window, Hand::Away),
+        WM_CHAR => {
+            if let Some(letter) = letter(w.0 as u16) {
+                hands::put(window, Hand::Letter(letter));
+            }
+        }
+        WM_MOUSEMOVE => {
+            let mut leaving = TRACKMOUSEEVENT {
+                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: window,
+                dwHoverTime: 0,
+            };
+            let _ = TrackMouseEvent(&mut leaving);
+            hands::put(window, Hand::Moved);
+        }
+        windows::Win32::UI::Controls::WM_MOUSELEAVE => hands::put(window, Hand::Left),
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            SetCapture(window);
+            hands::put(window, Hand::Down);
+        }
+        WM_LBUTTONUP => {
+            hands::put(window, Hand::Up(hands::held()));
+            let _ = ReleaseCapture();
+        }
+        WM_MBUTTONUP => hands::put(window, Hand::Middle(hands::held())),
+        WM_RBUTTONUP => hands::put(window, Hand::Menu),
+        WM_MOUSEWHEEL => {
+            let turned = f32::from((w.0 >> 16) as u16 as i16) / 120.0;
+            hands::put(window, Hand::Wheel(-turned, hands::held()));
+        }
+        WM_CAPTURECHANGED => hands::put(window, Hand::Lost),
+        WM_KEYDOWN => hands::put(window, Hand::Key(w.0 as u16, hands::held())),
+        WM_SYSKEYDOWN if w.0 as u16 == VK_F10.0 => {
+            hands::put(window, Hand::Key(w.0 as u16, hands::held()));
+        }
+        _ => return DefWindowProcW(window, kind, w, l),
+    }
+    LRESULT(0)
+}
+
+impl Panel {
+    pub(super) fn new(paint: &Paint, quiet: bool, small: bool) -> Result<Self> {
+        unsafe {
+            let instance = GetModuleHandleW(None)?;
+            let class = WNDCLASSW {
+                style: CS_DBLCLKS,
+                lpfnWndProc: Some(message),
+                hInstance: instance.into(),
+                hCursor: LoadCursorW(None, IDC_ARROW)?,
+                lpszClassName: w!("BookiPanel"),
+                ..Default::default()
+            };
+            RegisterClassW(&class);
+            let mut how = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
+            if quiet {
+                how |= WS_EX_NOACTIVATE;
+            }
+            let window = CreateWindowExW(
+                how,
+                w!("BookiPanel"),
+                w!("Booki"),
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )?;
+            let set = |what, value: *const c_void| {
+                let _ = DwmSetWindowAttribute(window, what, value, 4);
+            };
+            let on = BOOL(1);
+            let corners = if small {
+                DWMWCP_ROUNDSMALL
+            } else {
+                DWMWCP_ROUND
+            };
+            set(DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast());
+            set(DWMWA_TRANSITIONS_FORCEDISABLED, (&raw const on).cast());
+            set(DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corners).cast());
+            let compositor = &paint.compositor;
+            let interop: ICompositorDesktopInterop = compositor.cast()?;
+            let target = interop.CreateDesktopWindowTarget(window, true)?;
+            let root = compositor.CreateContainerVisual()?;
+            target.SetRoot(&root)?;
+            let page = compositor.CreateSpriteVisual()?;
+            root.Children()?.InsertAtTop(&page)?;
+            Ok(Self {
+                window,
+                _target: target,
+                root,
+                blur: None,
+                page,
+                surface: None,
+                sheet: Sheet::default(),
+                at: [0.0; 2],
+                scale: 1.0,
+                over: None,
+                focus: None,
+                keys: false,
+                scroll: 0.0,
+                wanted: 0.0,
+                press: None,
+                shown: false,
+                quiet,
+                dirty: false,
+                written_at: Instant::now(),
+                shift: 0.0,
+            })
+        }
+    }
+
+    pub(super) fn window(&self) -> HWND {
+        self.window
+    }
+
+    /// Its place on the screen, in pixels.
+    pub(super) fn frame(&self) -> [f32; 4] {
+        let [w, h] = self.sheet.size.map(|side| (side * self.scale).round());
+        [self.at[0], self.at[1], w, h]
+    }
+
+    /// Show a sheet, its corner at a point of the screen. `keys`: it was called
+    /// with the keyboard, and begins at its first cell.
+    pub(super) fn show(
+        &mut self,
+        paint: &Paint,
+        skin: &Skin,
+        sheet: Sheet,
+        at: [f32; 2],
+        scale: f32,
+        keys: bool,
+    ) -> Result<()> {
+        let again = self.shown;
+        let same = again && self.sheet.title == sheet.title;
+        if !same {
+            (self.scroll, self.wanted) = (0.0, 0.0);
+            self.focus = None;
+        }
+        self.over = None;
+        self.sheet = sheet;
+        self.wanted = self.wanted.min(self.sheet.beyond());
+        self.scroll = self.scroll.min(self.sheet.beyond());
+        self.focus = self
+            .focus
+            .filter(|&at| self.sheet.cells.get(at).is_some_and(|cell| cell.stops()));
+        self.scale = scale;
+        self.at = at.map(f32::round);
+        self.keys = keys || (again && self.keys);
+        if self.keys && self.focus.is_none() {
+            self.focus = self.sheet.go(None, Way::First);
+        }
+        if self.focus.is_none() {
+            let field = |cell: &super::sheet::Cell| cell.look == Look::Field;
+            self.focus = self.sheet.cells.iter().position(field);
+        }
+        self.ground(paint, skin)?;
+        self.dirty = true;
+        let [x, y, w, h] = self.frame().map(|side| side as i32);
+        let _ = unsafe {
+            SetWindowPos(
+                self.window,
+                Some(HWND_TOPMOST),
+                x,
+                y,
+                w,
+                h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            )
+        };
+        self.shown = true;
+        if !again {
+            self.press = None;
+            hands::done(self.window);
+            self.enter(paint)?;
+            if !self.quiet {
+                let _ = unsafe { SetForegroundWindow(self.window) };
+            }
+        }
+        Ok(())
+    }
+
+    /// It fades in, coming a little from the bar.
+    fn enter(&self, paint: &Paint) -> Result<()> {
+        let fade = paint.compositor.CreateScalarKeyFrameAnimation()?;
+        fade.InsertKeyFrame(0.0, 0.0)?;
+        fade.InsertKeyFrame(1.0, 1.0)?;
+        fade.SetDuration(Duration::from_millis(if self.quiet { 160 } else { 100 }).into())?;
+        self.root
+            .StartAnimation(windows::core::h!("Opacity"), &fade)
+    }
+
+    fn ground(&mut self, paint: &Paint, skin: &Skin) -> Result<()> {
+        let compositor = &paint.compositor;
+        let [_, _, w, h] = self.frame();
+        if skin.blur && self.blur.is_none() {
+            let blur = compositor.CreateSpriteVisual()?;
+            blur.SetBrush(&compositor.CreateHostBackdropBrush()?)?;
+            self.root.Children()?.InsertAtBottom(&blur)?;
+            self.blur = Some(blur);
+        }
+        if let Some(blur) = &self.blur {
+            blur.SetIsVisible(skin.blur)?;
+            blur.SetSize(Vector2::new(w, h))?;
+        }
+        if self.surface.as_ref().map(|(_, had)| *had) != Some([w, h]) {
+            let surface = paint.surface([w, h])?;
+            let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;
+            self.page.SetBrush(&brush)?;
+            self.page.SetSize(Vector2::new(w, h))?;
+            self.page.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
+            self.surface = Some((surface, [w, h]));
+        }
+        // Windows draws the line around it, in this colour.
+        let line = crate::colour::mix(skin.fill.0, skin.ink, if skin.dark { 0.2 } else { 0.16 });
+        let line = u32::from_le_bytes([line[0], line[1], line[2], 0]);
+        unsafe {
+            let _ =
+                DwmSetWindowAttribute(self.window, DWMWA_BORDER_COLOR, (&raw const line).cast(), 4);
+        }
+        Ok(())
+    }
+
+    pub(super) fn hide(&mut self) {
+        if std::mem::replace(&mut self.shown, false) {
+            let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            self.press = None;
+            self.focus = None;
+            self.keys = false;
+            self.sheet = Sheet::default();
+            hands::done(self.window);
+        }
+    }
+
+    pub(super) fn destroy(&self) {
+        let _ = unsafe { DestroyWindow(self.window) };
+    }
+
+    pub(super) fn touch(&mut self) {
+        self.dirty = true;
+    }
+
+    /// The pointer, from its corner and in units.
+    pub(super) fn pointer(&self) -> Option<[f32; 2]> {
+        let [x, y] = super::acts::pointer_at()?;
+        Some([
+            (x as f32 - self.at[0]) / self.scale,
+            (y as f32 - self.at[1]) / self.scale,
+        ])
+    }
+
+    fn look_under(&mut self) {
+        let over = self.pointer().and_then(|at| self.sheet.at(at, self.scroll));
+        if over != self.over {
+            self.over = over;
+            self.dirty = true;
+        }
+    }
+
+    pub(super) fn go(&mut self, at: Option<usize>) {
+        self.focus = at;
+        self.keys = true;
+        self.dirty = true;
+        if let Some(at) = at {
+            self.wanted = self.sheet.show(at, self.wanted);
+        }
+    }
+
+    pub(super) fn scroll_to(&mut self, wanted: f32) {
+        self.wanted = wanted.clamp(0.0, self.sheet.beyond());
+        self.dirty = true;
+    }
+
+    fn writing(&self) -> bool {
+        let at = self.focus.and_then(|at| self.sheet.cells.get(at));
+        self.sheet.field.is_some() && at.is_some_and(|cell| cell.look == Look::Field)
+    }
+
+    /// Put the caret in the field, all of it chosen or not.
+    pub(super) fn write_in(&mut self, all: bool) {
+        let field = |cell: &super::sheet::Cell| cell.look == Look::Field;
+        self.focus = self.sheet.cells.iter().position(field);
+        if let Some(field) = self.sheet.field.as_mut().filter(|_| all) {
+            field.edit(Edit::All);
+        }
+        self.written_at = Instant::now();
+        self.dirty = true;
+    }
+
+    /// What was done to it since the last time.
+    pub(super) fn hear(&mut self, paint: &Paint) -> Vec<Used> {
+        let mut used = Vec::new();
+        for hand in hands::done(self.window) {
+            if !self.shown {
+                break;
+            }
+            match hand {
+                Hand::Moved => {
+                    self.look_under();
+                    self.drag(paint, &mut used);
+                }
+                Hand::Left => {
+                    if self.press.is_none() {
+                        self.over = None;
+                        self.dirty = true;
+                    }
+                }
+                Hand::Down => {
+                    self.look_under();
+                    self.keys = false;
+                    let cell = self.over;
+                    let writing = cell.is_some_and(|at| self.sheet.cells[at].look == Look::Field);
+                    if writing {
+                        self.focus = cell;
+                        let at = self.letter_at(paint);
+                        if let Some(field) = &mut self.sheet.field {
+                            field.go(at, false);
+                        }
+                        self.written_at = Instant::now();
+                    }
+                    self.press = Some(Press {
+                        cell,
+                        from: super::acts::pointer_at().unwrap_or_default(),
+                        writing,
+                    });
+                    self.dirty = true;
+                    self.seek(&mut used);
+                }
+                Hand::Up(held) => {
+                    self.look_under();
+                    self.dirty = true;
+                    let Some(press) = self.press.take() else {
+                        continue;
+                    };
+                    let same = press.cell.filter(|cell| self.over == Some(*cell));
+                    if let Some(at) = same.filter(|_| !press.writing) {
+                        self.use_cell(at, held, &mut used);
+                    }
+                }
+                Hand::Lost => self.press = None,
+                Hand::Menu => {
+                    self.look_under();
+                    let menu = self.over.and_then(|at| self.sheet.cells[at].menu.clone());
+                    used.extend(menu.map(Used::Menu));
+                }
+                Hand::Wheel(turned, held) if held.ctrl => used.push(Used::Zoom(turned)),
+                Hand::Wheel(turned, _) => self.scroll_to(self.wanted + turned * 96.0),
+                Hand::Letter(letter) => self.letter(letter, &mut used),
+                Hand::Key(key, held) => self.key(key, held, &mut used),
+                Hand::Away if !self.quiet => used.push(Used::Away),
+                _ => {}
+            }
+        }
+        used
+    }
+
+    fn use_cell(&self, at: usize, held: Held, used: &mut Vec<Used>) {
+        if let Some(act) = self.sheet.cells.get(at).and_then(|cell| cell.act.clone()) {
+            if act != Act::Seek {
+                used.push(Used::Act(at, act, held));
+            }
+        }
+    }
+
+    /// How far along its bar the pointer is.
+    pub(super) fn part(&self, at: usize) -> Option<f32> {
+        let cell = self.sheet.cells.get(at)?;
+        let [x, _, w, _] = self.sheet.seen(cell, self.scroll);
+        Some(((self.pointer()?[0] - x) / w).clamp(0.0, 1.0))
+    }
+
+    fn seek(&self, used: &mut Vec<Used>) {
+        let at = self.press.as_ref().and_then(|press| press.cell);
+        let Some(at) = at.filter(|&at| self.sheet.cells[at].act == Some(Act::Seek)) else {
+            return;
+        };
+        used.push(Used::Act(at, Act::Seek, Held::default()));
+    }
+
+    fn drag(&mut self, paint: &Paint, used: &mut Vec<Used>) {
+        let Some(press) = &self.press else { return };
+        if press.writing {
+            let at = self.letter_at(paint);
+            if let Some(field) = &mut self.sheet.field {
+                field.go(at, true);
+            }
+            self.dirty = true;
+            return;
+        }
+        self.seek(used);
+        let Some([x, y]) = super::acts::pointer_at() else {
+            return;
+        };
+        let far = f64::from(x - press.from[0]).hypot(f64::from(y - press.from[1]));
+        let taken = press.cell.filter(|&at| {
+            let cell = &self.sheet.cells[at];
+            !cell.id.is_empty() && cell.act != Some(Act::Seek)
+        });
+        if let Some(at) = taken.filter(|_| far > f64::from(8.0 * self.scale)) {
+            self.press = None;
+            used.push(Used::Take(at));
+        }
+    }
+
+    /// Which letter of the field the pointer is at.
+    fn letter_at(&self, paint: &Paint) -> usize {
+        let place = self
+            .sheet
+            .cells
+            .iter()
+            .find(|cell| cell.look == Look::Field);
+        let (Some(field), Some(cell), Some([x, _])) = (&self.sheet.field, place, self.pointer())
+        else {
+            return 0;
+        };
+        let x = x - cell.at[0] - 10.0 + self.shift;
+        let mut before = 0.0;
+        for at in 1..=field.len() {
+            let next = paint.wide(&field.up_to(at), WRITTEN);
+            if x < (before + next) / 2.0 {
+                return at - 1;
+            }
+            before = next;
+        }
+        field.len()
+    }
+
+    fn wrote(&mut self, changed: bool, used: &mut Vec<Used>) {
+        self.written_at = Instant::now();
+        self.dirty = true;
+        if let Some(field) = self.sheet.field.as_ref().filter(|_| changed) {
+            used.push(Used::Wrote(field.text()));
+        }
+    }
+
+    fn letter(&mut self, letter: char, used: &mut Vec<Used>) {
+        if letter.is_control() || !self.writing() {
+            if !letter.is_control() && self.sheet.field.is_none() {
+                used.push(Used::Wrote(letter.to_string()));
+            }
+            return;
+        }
+        let changed = self
+            .sheet
+            .field
+            .as_mut()
+            .is_some_and(|field| field.write(letter.encode_utf8(&mut [0; 4])));
+        self.wrote(changed, used);
+    }
+
+    fn key(&mut self, key: u16, held: Held, used: &mut Vec<Used>) {
+        let is = |code: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| key == code.0;
+        if is(VK_ESCAPE) {
+            used.push(Used::Close);
+            return;
+        }
+        if self.writing() {
+            let (word, select) = (held.ctrl, held.shift);
+            let edit = match key {
+                _ if is(VK_LEFT) => Some(Edit::Left { word, select }),
+                _ if is(VK_RIGHT) => Some(Edit::Right { word, select }),
+                _ if is(VK_HOME) => Some(Edit::Home { select }),
+                _ if is(VK_END) => Some(Edit::End { select }),
+                _ if is(VK_BACK) => Some(Edit::Back { word }),
+                _ if is(VK_DELETE) => Some(Edit::Delete { word }),
+                _ if is(VK_A) && held.ctrl && !held.alt => Some(Edit::All),
+                _ => None,
+            };
+            if let (Some(edit), Some(field)) = (edit, &mut self.sheet.field) {
+                let changed = field.edit(edit);
+                self.wrote(changed, used);
+                return;
+            }
+            if held.ctrl && !held.alt && (is(VK_C) || is(VK_X) || is(VK_V)) {
+                self.clip(is(VK_X), is(VK_V), used);
+                return;
+            }
+            if is(VK_RETURN) {
+                used.push(Used::Entered(held));
+                return;
+            }
+            if is(VK_SPACE) {
+                return; // it comes as a letter
+            }
+        }
+        let way = match key {
+            _ if is(VK_UP) => Some(Way::Up),
+            _ if is(VK_DOWN) => Some(Way::Down),
+            _ if is(VK_LEFT) => Some(Way::Left),
+            _ if is(VK_RIGHT) => Some(Way::Right),
+            _ if is(VK_HOME) => Some(Way::First),
+            _ if is(VK_END) => Some(Way::Last),
+            _ if is(VK_TAB) && held.shift => Some(Way::Before),
+            _ if is(VK_TAB) => Some(Way::Next),
+            _ => None,
+        };
+        let here = self.focus;
+        if way == Some(Way::Right) || way == Some(Way::Left) {
+            // In a menu they go into another one, and back.
+            let next = |cell: &super::sheet::Cell| match cell.look {
+                Look::Row { next: true, .. } => Some(Way::Right),
+                Look::Row {
+                    glyph: "chevron-left",
+                    ..
+                } => Some(Way::Left),
+                _ => None,
+            };
+            let goes = match way {
+                Some(Way::Right) => here,
+                _ => self
+                    .sheet
+                    .cells
+                    .iter()
+                    .position(|cell| next(cell) == Some(Way::Left)),
+            };
+            if let Some(at) = goes.filter(|&at| next(&self.sheet.cells[at]) == way) {
+                self.use_cell(at, held, used);
+                return;
+            }
+        }
+        if let Some(way) = way {
+            self.go(self.sheet.go(here, way));
+        } else if is(VK_RETURN) || is(VK_SPACE) {
+            if let Some(at) = here {
+                self.use_cell(at, held, used);
+            }
+        } else if is(VK_APPS) || (is(VK_F10) && held.shift) {
+            let menu = here.and_then(|at| self.sheet.cells[at].menu.clone());
+            used.extend(menu.map(Used::Menu));
+        } else {
+            used.push(Used::Key(key, held));
+        }
+    }
+
+    fn clip(&mut self, cut: bool, paste: bool, used: &mut Vec<Used>) {
+        let Some(field) = &mut self.sheet.field else {
+            return;
+        };
+        let changed = if paste {
+            crate::win::clipboard_get_text().is_some_and(|text| field.write(&text))
+        } else {
+            let chosen = field.selected();
+            if chosen.is_empty() {
+                return;
+            }
+            crate::win::set_clipboard_text(&chosen);
+            cut && field.edit(Edit::Back { word: false })
+        };
+        self.wrote(changed, used);
+    }
+
+    /// When it looks different by itself.
+    pub(super) fn next(&self) -> Option<Instant> {
+        if !self.shown || !self.writing() {
+            return None;
+        }
+        let since = self.written_at.elapsed().as_millis() / BLINK.as_millis();
+        Some(self.written_at + BLINK * (since as u32 + 1))
+    }
+
+    pub(super) fn waits_to_be_painted(&self) -> bool {
+        self.shown && (self.dirty || self.scroll != self.wanted)
+    }
+
+    /// One frame. True when nothing moves any more.
+    pub(super) fn step(&mut self, paint: &Paint, skin: &Skin, find: Find, dt: f32) -> bool {
+        if !self.shown {
+            return true;
+        }
+        let mut rests = true;
+        if self.scroll != self.wanted {
+            let left = self.wanted - self.scroll;
+            if left.abs() < 0.5 {
+                self.scroll = self.wanted;
+            } else {
+                self.scroll += left * (1.0 - (-dt / 0.055).exp());
+                rests = false;
+            }
+            self.look_under();
+            self.dirty = true;
+        }
+        if self.writing() {
+            self.dirty = true; // the caret
+        }
+        if std::mem::take(&mut self.dirty) {
+            if let Err(error) = self.paint(paint, skin, find) {
+                log::debug!("panel: {error}");
+            }
+        }
+        rests
+    }
+
+    fn paint(&mut self, paint: &Paint, skin: &Skin, find: Find) -> Result<()> {
+        let Some((surface, _)) = &self.surface else {
+            return Ok(());
+        };
+        let caret = (self.written_at.elapsed().as_millis() / BLINK.as_millis()).is_multiple_of(2);
+        if let (Some(field), Some(cell)) = (
+            &self.sheet.field,
+            self.sheet
+                .cells
+                .iter()
+                .find(|cell| cell.look == Look::Field),
+        ) {
+            // The caret is always in sight.
+            let (at, room) = (paint.wide(&field.before(), WRITTEN), cell.at[2] - 22.0);
+            self.shift = self.shift.min(at).max(at - room).max(0.0);
+        }
+        let [w, h] = self.sheet.size;
+        let sheet = &self.sheet;
+        let (top, tall) = (sheet.view[0], sheet.view[1]);
+        // Denser than the bar: it is read over whatever is behind.
+        let fill = (
+            skin.fill.0,
+            skin.fill.1.max(if skin.blur { 0.86 } else { 0.98 }),
+        );
+        let one = |pen: &super::paint::Pen, at: usize| -> Result<()> {
+            let cell = &sheet.cells[at];
+            let seen = sheet.seen(cell, self.scroll);
+            if !cell.fixed && (seen[1] + seen[3] + 20.0 < top || seen[1] > top + tall.max(1.0)) {
+                return Ok(());
+            }
+            let here = self.focus == Some(at);
+            let pressed = self.press.as_ref().and_then(|press| press.cell) == Some(at);
+            let writes = cell.look == Look::Field;
+            let mood = Mood {
+                skin,
+                find,
+                over: self.over == Some(at),
+                pressed: pressed && self.over == Some(at),
+                focus: here && (self.keys || writes),
+                field: sheet.field.as_ref().filter(|_| writes),
+                hint: &sheet.hint,
+                caret,
+                shift: self.shift,
+                tint: sheet.tint,
+            };
+            parts::cell(pen, cell, seen, &mood)
+        };
+        paint.draw(surface, self.scale, |pen| {
+            let whole = [0.0, 0.0, w, h];
+            pen.plate(whole, Corner::Round(0.0), fill)?;
+            if let Some(tint) = sheet.tint {
+                pen.plate(whole, Corner::Round(0.0), (tint, 0.13))?;
+            }
+            let scrolls = |at: &usize| !sheet.cells[*at].fixed;
+            let all = 0..sheet.cells.len();
+            if tall > 0.0 {
+                pen.clipped([0.0, top, w, tall], |pen| {
+                    all.clone().filter(scrolls).try_for_each(|at| one(pen, at))
+                })?;
+                if sheet.beyond() > 0.0 {
+                    let part = tall / sheet.long;
+                    let long = (tall * part).max(24.0);
+                    let from = top + (tall - long) * (self.scroll / sheet.beyond());
+                    let bar = [w - 5.0, from, 3.0, long];
+                    pen.plate(bar, Corner::Round(1.5), (skin.ink, 0.32))?;
+                }
+            } else {
+                all.clone()
+                    .filter(scrolls)
+                    .try_for_each(|at| one(pen, at))?;
+            }
+            all.filter(|at| !scrolls(at))
+                .try_for_each(|at| one(pen, at))
+        })?;
+        self.place_letters(paint);
+        Ok(())
+    }
+
+    /// Where the letters that are being put together go (Chinese, Japanese…).
+    fn place_letters(&self, paint: &Paint) {
+        let place = self
+            .sheet
+            .cells
+            .iter()
+            .find(|cell| cell.look == Look::Field);
+        let (true, Some(field), Some(cell)) = (self.writing(), &self.sheet.field, place) else {
+            return;
+        };
+        let x = cell.at[0] + 10.0 - self.shift + paint.wide(&field.before(), WRITTEN);
+        let at = [x, cell.at[1] + 8.0].map(|side| (side * self.scale) as i32);
+        unsafe {
+            let input = ImmGetContext(self.window);
+            if input.is_invalid() {
+                return;
+            }
+            let form = COMPOSITIONFORM {
+                dwStyle: CFS_POINT,
+                ptCurrentPos: POINT { x: at[0], y: at[1] },
+                ..Default::default()
+            };
+            let _ = ImmSetCompositionWindow(input, &form);
+            let _ = ImmReleaseContext(self.window, input);
+        }
+    }
+
+    /// The pointer is on it.
+    pub(super) fn over_it(&self) -> bool {
+        let [w, h] = self.sheet.size;
+        let inside = |[x, y]: [f32; 2]| x >= 0.0 && y >= 0.0 && x < w && y < h;
+        self.shown && self.pointer().is_some_and(inside)
+    }
+    pub(super) fn by_keyboard(&self) -> bool {
+        self.keys
+    }
+
+    /// Whether the end of what there is is near.
+    pub(super) fn at_end(&self) -> bool {
+        self.shown && self.sheet.beyond() - self.wanted < 160.0
+    }
+
+    pub(super) fn field(&mut self) -> Option<&mut Field> {
+        self.dirty = true;
+        self.sheet.field.as_mut()
+    }
+}

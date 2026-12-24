@@ -5,8 +5,10 @@ use super::cards::{self, Style};
 use super::comings::{Habit, Move};
 use super::draw::{self, ROOM};
 use super::hands::{self, Hand, Held};
+use super::notes::Button;
 use super::reorder::{aim, Aim, Other};
 use super::screen::{Shown, Stage, AROUND};
+use super::sheet::{Act, Menu};
 use super::tiles::{Face, Window};
 use super::words::words;
 use super::{rearrange, tell, Tell};
@@ -92,6 +94,7 @@ impl Stage {
     // ───────────────────────── Coming and going ─────────────────────────
 
     pub(super) fn follow(&mut self, next: Option<Move>) {
+        self.follow_desk(next);
         match next {
             None => {}
             Some(Move::ComeOut) => self.come_out(),
@@ -154,7 +157,7 @@ impl Stage {
                 Wish::Menu => {
                     let next = self.comings.summon(now);
                     self.follow(next);
-                    self.menu(None);
+                    self.menu(None, false);
                 }
                 Wish::Edge(edge) => dock_window::set_dock_edge(self.app.clone(), edge.into()),
             }
@@ -185,6 +188,7 @@ impl Stage {
         self.settle_window();
         self.slide(true);
         self.hide_notch();
+        self.move_note();
         self.say_out();
         // The pointer may already be where it comes out.
         self.wake();
@@ -218,6 +222,7 @@ impl Stage {
         if self.leaves_at.is_some_and(|at| now >= at) {
             self.leave_now();
             self.show_notch();
+            self.move_note();
         }
         if self.guest_until.is_some_and(|until| now >= until) {
             // One that is still being made has its time counted from then.
@@ -240,6 +245,7 @@ impl Stage {
         }
         let next = self.comings.due(now);
         self.follow(next);
+        self.due_notes(now);
         self.see_hint(now);
     }
 
@@ -253,6 +259,7 @@ impl Stage {
             Some(self.updates_at),
             crate::page::next_tidy(),
             self.notch.next(),
+            self.desk.next(),
             self.comings.next(),
         ]
         .into_iter()
@@ -361,8 +368,8 @@ impl Stage {
     pub(super) fn see_guest(&mut self) {
         let busy = self.page.open || self.page.yields || self.dropping;
         let here = busy || self.guest_until.is_some();
-        self.comings
-            .busy(here || self.press.is_some(), Instant::now());
+        let busy = here || self.press.is_some() || self.desk.open();
+        self.comings.busy(busy, Instant::now());
         let shown = (here || self.page.notice) && self.out;
         if std::mem::replace(&mut self.guest, shown) == shown {
             return;
@@ -415,7 +422,7 @@ impl Stage {
                     }
                 }
                 Hand::Middle(held) => self.middle(held),
-                Hand::Menu => self.menu(self.over),
+                Hand::Menu => self.menu(self.over, false),
                 Hand::Wheel(turned, held) => self.wheel(turned, held),
                 Hand::Lost => {
                     if self.press.as_ref().is_some_and(|press| press.edge) {
@@ -433,7 +440,7 @@ impl Stage {
                         self.focus_on(self.keyed.min(self.shown.len().saturating_sub(1)));
                     }
                 }
-                Hand::Files => {}
+                Hand::Files | Hand::Letter(_) | Hand::Away => {}
                 Hand::Keys(false) => {
                     if let Some(at) = self.focus.take() {
                         self.keyed = at;
@@ -454,6 +461,8 @@ impl Stage {
     }
 
     fn down(&mut self) {
+        // The bar takes the keyboard from nobody: a menu does not hear of it.
+        self.close_panels();
         let Some(from) = self.on_bar() else { return };
         self.hint.hide();
         self.hint_at = None;
@@ -723,12 +732,19 @@ impl Stage {
         }
         if drag.leaves {
             self.put_back();
-            self.ask("remove", json!({ "id": id }));
+            let link = self
+                .cfg
+                .pinned
+                .iter()
+                .any(|pin| pin.id == id && pin.path.to_lowercase().ends_with(".lnk"));
+            let back = words(native_text::current()).get("shortcut.back");
+            let back = Button::new("external", back, Act::BackToDesktop(id.clone()));
+            self.remove(&id, link.then_some(back));
         } else if drag.away {
             self.put_back();
         } else if let (true, Some((into, _))) = (drag.groups, drag.armed) {
             self.put_back();
-            self.ask("merge", json!({ "id": id, "into": into }));
+            self.merge(&id, &into);
         } else {
             let order: Vec<String> = self
                 .shown
@@ -836,24 +852,18 @@ impl Stage {
                 self.launch(bin, None);
             }
             "action" if pin.action.as_deref() == Some("dictate") => {
-                // The text goes to the window behind.
-                self.comings.done(Instant::now());
-                spawn(async {
-                    if let Err(error) = crate::partners::dictate().await {
-                        log::warn!("dictate: {error}");
-                    }
-                });
+                self.dictate();
             }
             "action" => {
                 spawn(crate::settings_window::open_settings(self.app.clone()));
             }
             "group" if Style::of(&pin).on("openAll") && !held.shift => self.open_all(&pin),
             "widget" | "folder" | "group" => self.ask("open", keys),
-            _ => self.open_app(pin, held, keys),
+            _ => self.open_app(pin, held),
         }
     }
 
-    fn open_app(&mut self, pin: PinnedApp, held: Held, keys: Value) {
+    fn open_app(&mut self, pin: PinnedApp, held: Held) {
         let windows: Vec<Window> = self.around.open.of(&pin).into_iter().cloned().collect();
         let waiting: Vec<i64> = windows
             .iter()
@@ -872,13 +882,16 @@ impl Stage {
         }
         // Several: the person says which. A tucked bar has nowhere to ask.
         if windows.len() > 1 && self.out {
-            return self.ask("open", keys);
+            let at = self.shown.iter().position(|shown| shown.tile.id == pin.id);
+            let anchor = self.beside_tile(at);
+            let keyboard = self.focus.is_some();
+            return self.open_menu(Menu::Windows(pin.id), anchor, keyboard);
         }
         self.comings.done(Instant::now());
         win::toggle_window(windows[0].hwnd);
     }
 
-    fn launch(&mut self, pin: PinnedApp, verb: Option<&'static str>) {
+    pub(super) fn launch(&mut self, pin: PinnedApp, verb: Option<&'static str>) {
         self.comings.done(Instant::now());
         self.starting = Some((pin.id.clone(), Instant::now() + STARTS));
         self.repaint(&pin.id);
@@ -887,7 +900,7 @@ impl Stage {
 
     /// Everything a group holds. What is open only comes forward, and first,
     /// so the new windows end on top.
-    fn open_all(&mut self, group: &PinnedApp) {
+    pub(super) fn open_all(&mut self, group: &PinnedApp) {
         self.comings.done(Instant::now());
         self.starting = Some((group.id.clone(), Instant::now() + STARTS));
         self.repaint(&group.id);
@@ -961,13 +974,18 @@ impl Stage {
         }
     }
 
-    pub(super) fn menu(&mut self, at: Option<usize>) {
+    pub(super) fn menu(&mut self, at: Option<usize>, keys: bool) {
         let tile = at
             .and_then(|at| self.shown.get(at))
             .map(|shown| &shown.tile);
-        let guess = tile.is_some_and(|tile| matches!(tile.face, Face::Guess(..)));
-        let id = tile.map(|tile| tile.id.clone()).filter(|id| !id.is_empty());
-        self.ask("menu", json!({ "id": id, "guess": guess }));
+        let which = match tile {
+            Some(tile) if matches!(tile.face, Face::Guess(..)) => Menu::Guess,
+            Some(tile) if !tile.id.is_empty() => Menu::Pin(tile.id.clone()),
+            _ => Menu::Dock,
+        };
+        let on = at.filter(|_| which != Menu::Dock);
+        let anchor = self.beside_tile(on);
+        self.open_menu(which, anchor, keys);
     }
 
     fn wheel(&mut self, turned: f32, held: Held) {
@@ -999,7 +1017,11 @@ impl Stage {
             self.refresh();
             spawn(crate::media::volume_set(level as u32));
         } else if held.ctrl {
-            self.ask("variant", json!({ "id": pin.id, "step": turned.signum() }));
+            const VARIANTS: [&str; 3] = ["glass", "solid", "minimal"];
+            let now = Style::of(&pin).text("variant").to_string();
+            let now = VARIANTS.iter().position(|one| *one == now).unwrap_or(0) as f32;
+            let next = VARIANTS[(now + turned.signum()).rem_euclid(3.0) as usize];
+            self.change(|pins| super::pins::style(pins, &pin.id, "variant", json!(next)));
         }
     }
 
@@ -1057,7 +1079,7 @@ impl Stage {
         } else if is(VK_RETURN) || is(VK_SPACE) {
             self.act(here, held);
         } else if is(VK_APPS) || (is(VK_F10) && held.shift) {
-            self.menu(Some(here));
+            self.menu(Some(here), true);
         } else if is(VK_ESCAPE) {
             self.hint.hide();
             let now = Instant::now();
@@ -1230,7 +1252,7 @@ impl Stage {
     }
 
     /// Opened by its shortcut, wherever it is.
-    fn open_pin(&mut self, id: &str) {
+    pub(super) fn open_pin(&mut self, id: &str) {
         let held = Held::default();
         let keys = json!({ "id": id });
         let whole = self.cfg.pinned.iter().find_map(|pin| {
@@ -1250,7 +1272,7 @@ impl Stage {
         match self.shown.iter().position(|shown| shown.tile.id == id) {
             Some(at) if on_bar => self.act(at, held),
             _ if pin.kind == "action" => self.ask("open", keys),
-            _ => self.open_app(pin, held, keys),
+            _ => self.open_app(pin, held),
         }
     }
 

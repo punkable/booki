@@ -347,6 +347,52 @@ fn drawn(pen: &Pen, name: &str, worn: &str, at: Box4, look: &Look) -> Result<()>
     pen.glyph(&name, glyph, (ink, 1.0))
 }
 
+/// An icon by itself, filling its place.
+pub(super) fn plain_icon(
+    pen: &Pen,
+    picture: &Picture,
+    stand: &Stand,
+    at: Box4,
+    skin: &Skin,
+    find: Find,
+) -> Result<()> {
+    if let Picture::Drawn(name, worn) = picture {
+        let look = alone(skin, find, at[3], false);
+        return drawn(pen, name, worn, at, &look);
+    }
+    match find(picture) {
+        Some(pixels) => pen.icon(&pixels, at, false),
+        None => plain(pen, stand, at, at[3] * 0.18, at[3] * 0.44, 0.52),
+    }
+}
+
+/// A widget's card away from the bar.
+pub(super) fn card_alone(
+    pen: &Pen,
+    shown: &Card,
+    at: Box4,
+    skin: &Skin,
+    find: Find,
+    over: bool,
+) -> Result<()> {
+    card(pen, shown, at, &alone(skin, find, at[3], over))
+}
+
+fn alone<'a>(skin: &'a Skin, find: Find<'a>, size: f32, over: bool) -> Look<'a> {
+    Look {
+        skin,
+        size,
+        gap: 6.0,
+        edge: "bottom",
+        over,
+        pressed: false,
+        focus: false,
+        dots: false,
+        launching: false,
+        find,
+    }
+}
+
 fn icon(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, look: &Look) -> Result<()> {
     let mut face = centered(at, at[3] * 0.82);
     if look.over && !look.pressed {

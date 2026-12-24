@@ -1,8 +1,9 @@
 //! Tasks with a time (Focus widget): says so when it comes, whatever the dock
 //! is doing. The widget keeps the tasks; this only reads them.
+use crate::bar::{self, Act, Button, Kind};
 use crate::clock::{self, Moment};
 use crate::config::{self, PinnedApp};
-use crate::notifications;
+use crate::{native_text, notifications};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -166,6 +167,47 @@ pub(crate) fn start(app: &AppHandle) {
     });
 }
 
+/// "In 10 minutes" means this many.
+const LATER: i64 = 10;
+
+/// What is said when its time comes.
+fn told(reminder: &Reminder) -> bar::Note {
+    let word = |key: &str| bar::word(native_text::current(), key);
+    let answer = |done| Act::Task(reminder.widget.clone(), reminder.task.clone(), done);
+    let later = word("remind.snooze").replace("{n}", &LATER.to_string());
+    let buttons = vec![
+        Button::new("check", word("remind.done"), answer(true)).kind(Kind::Primary),
+        Button::new("", later, answer(false)),
+    ];
+    bar::Note::news("clock", reminder.text.as_str(), buttons).says(reminder.at.as_str())
+}
+
+/// It was answered: it is done, or rings again in a while.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn answer(pins: &mut [PinnedApp], widget: &str, task: &str, done: bool) {
+    for pin in pins {
+        answer(&mut pin.children, widget, task, done);
+        if pin.id != widget {
+            continue;
+        }
+        let tasks = pin.style.as_mut().and_then(|style| style.get_mut("tasks"));
+        for one in tasks.and_then(Value::as_array_mut).into_iter().flatten() {
+            if text_of(one, "id") != task {
+                continue;
+            }
+            if done {
+                one["done"] = true.into();
+                one["doneOn"] = clock::local_now().date.into();
+                if one["remind"]["snooze"].is_number() {
+                    one["remind"]["snooze"] = 0.into();
+                }
+            } else if one["remind"].is_object() {
+                one["remind"]["snooze"] = (clock::now_ms() + LATER * 60_000).into();
+            }
+        }
+    }
+}
+
 /// The notch shows it with its buttons; Windows keeps a copy in its
 /// notification centre, and pops it up when the notch is not there to.
 fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
@@ -175,8 +217,10 @@ fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
         text: &reminder.text,
         at: &reminder.at,
     };
-    if let Ok(ring) = serde_json::to_value(ring) {
-        crate::page::tell(app, "dock", "booki://reminder", ring);
+    if !crate::bar::say(told(reminder)) {
+        if let Ok(ring) = serde_json::to_value(ring) {
+            crate::page::tell(app, "dock", "booki://reminder", ring);
+        }
     }
     let covered = !seen || crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
     if let Err(error) = notifications::keep(&reminder.text, &reminder.at, covered) {
@@ -187,6 +231,25 @@ fn ring(app: &AppHandle, reminder: &Reminder, seen: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn answering_it_marks_it_done_or_makes_it_ring_later() {
+        let mut pins: Vec<PinnedApp> = serde_json::from_value(serde_json::json!([
+            { "id": "g", "kind": "group", "children": [{ "id": "w", "kind": "widget", "style": {
+                "tasks": [{ "id": "a", "remind": { "at": "09:00" } }, { "id": "b" }] } }] }
+        ]))
+        .unwrap();
+        let task = |pins: &[PinnedApp], at: usize| {
+            pins[0].children[0].style.as_ref().unwrap()["tasks"][at].clone()
+        };
+        answer(&mut pins, "w", "a", false);
+        assert!(task(&pins, 0)["remind"]["snooze"].as_i64().unwrap() > clock::now_ms());
+        assert!(task(&pins, 0)["done"].is_null());
+        answer(&mut pins, "w", "a", true);
+        assert_eq!(task(&pins, 0)["done"], true);
+        assert_eq!(task(&pins, 0)["remind"]["snooze"], 0);
+        assert_eq!(task(&pins, 1), serde_json::json!({ "id": "b" }));
+    }
 
     fn now(date: &str, day: u8, minute: u32) -> Moment {
         Moment {

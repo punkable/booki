@@ -819,6 +819,7 @@ export default {
   "notes.restoreDraft": "Restore draft",
   "notes.untitled": "Empty note",
   "notes.where": "{n} note(s), stored only on this PC. Write them from the widget on the dock: + adds a note and the bin deletes the open one.",
+  "notice.grouped": "Grouped in {name}",
   "notice.removed": "{name} removed",
   "notice.ungrouped": "{name} ungrouped",
   "notices.ai": "AI that finishes or waits for you",

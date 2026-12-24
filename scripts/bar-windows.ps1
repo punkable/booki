@@ -1,7 +1,7 @@
 # The bar drawn by Rust on a real Windows: a picture of each way it can be, and
 # the page's own beside it to compare. Runs Booki Dev, whose data is its own.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).Path
@@ -84,6 +84,38 @@ function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
 $long = 910
 $first = [int](($area.Width - $long) / 2) + 11 + 24
 $row = $area.Bottom - 12 - 33
+function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
+function Read-Pins { (Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).pinned }
+function Send-Keys([string[]]$Keys) { foreach ($key in $Keys) { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 160 } }
+function Open-Menu([int]$X, [string]$Label) { Move-Hand $X $row; Push-Button 8 16; Start-Sleep -Milliseconds 900; if ($Label) { Save-Picture $Label 720 } }
+
+# What opens beside the bar, drawn by Rust too.
+if ($Only -eq 'panels') {
+  $paint = $first + 108; $end = $first - 32
+  Use-Booki 'menus' @{} {
+    Open-Menu $paint 'menu-app'
+    Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400; Save-Picture 'menu-gone' 720
+    Open-Menu $end 'menu-dock'
+    Send-Keys '{UP}', '{UP}', '{UP}'; Save-Picture 'menu-keys' 720
+    Send-Keys '{RIGHT}'; Start-Sleep -Milliseconds 600; Save-Picture 'menu-second' 720
+    Send-Keys '{LEFT}', '{ESC}'
+    Open-Menu ($first + 162) 'menu-group'
+    Move-Hand 300 60; Push-Button 2 4; Start-Sleep -Milliseconds 700; Save-Picture 'menu-left' 720
+  }
+  Use-Booki 'menus-light' @{ theme = 'light' } { Open-Menu $paint 'menu-light' }
+  Use-Booki 'notes' @{} {
+    Open-Menu $paint; Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
+    Say "after removing paint: $((Read-Pins | ForEach-Object id) -join ' ')"
+    $half = [int]($area.Width / 2); Move-Hand ($half + 90) ($area.Bottom - 12 - 66 - 34); Save-Picture 'note-over'; Push-Button 2 4; Start-Sleep -Milliseconds 900
+    Say "after its undo: $((Read-Pins | ForEach-Object id) -join ' ')"; Save-Picture 'note-undone'
+    Open-Menu $paint; Send-Keys '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-customize' 720
+    Send-Keys '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-name'
+    Send-Keys 'My paint', '{ENTER}'; Start-Sleep -Milliseconds 700; Say "after writing its name: $((Read-Pins | ForEach-Object name) -join ', ')"
+    Open-Menu ($first + 270); Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-question'
+    Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400; Save-Picture 'note-answered'
+  }
+  return
+}
 Use-Booki 'page' @{ dockEngine = 'page' } { Move-Hand ($first + 108) $row; Start-Sleep -Milliseconds 900; Save-Picture 'page-over' }
 foreach ($who in 'page', 'rust') { Use-Booki "glass-$who" @{ surfaceStyle = 'glass'; dockEngine = $who } $null; Use-Booki "glass-light-$who" @{ surfaceStyle = 'glass'; theme = 'light'; dockEngine = $who } $null }
 Use-Booki 'dark' @{} {
@@ -101,7 +133,6 @@ foreach ($who in 'page', 'rust') {
   Use-Booki "left-$who" @{ edge = 'left'; dockEngine = $who } { Move-Hand 45 210; Start-Sleep -Milliseconds 900; Save-Picture "left-$who" $screen.Bounds.Height }
 }
 # What it does, not only how it looks.
-function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
 function Move-Slowly([int]$X, [int]$Y, [int]$ToX, [int]$ToY) {
   foreach ($step in 1..14) { $null = [Booki.Hand]::SetCursorPos($X + ($ToX - $X) * $step / 14, $Y + ($ToY - $Y) * $step / 14); Start-Sleep -Milliseconds 30 }
 }

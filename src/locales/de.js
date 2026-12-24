@@ -819,6 +819,7 @@ export default {
   "notes.restoreDraft": "Entwurf wiederherstellen",
   "notes.untitled": "Leere Notiz",
   "notes.where": "{n} Notiz(en), nur auf diesem PC gespeichert. Schreibe sie im Widget im Dock: + fügt eine Notiz hinzu, der Papierkorb löscht die geöffnete.",
+  "notice.grouped": "In {name} gruppiert",
   "notice.removed": "{name} entfernt",
   "notice.ungrouped": "Gruppe {name} aufgelöst",
   "notices.ai": "KI, die fertig ist oder auf dich wartet",

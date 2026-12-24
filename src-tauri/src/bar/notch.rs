@@ -112,6 +112,11 @@ impl Notch {
         self.duty || self.preview.is_some()
     }
 
+    /// Where it is on the screen, while it is there.
+    pub(super) fn place(&self) -> Option<[f32; 4]> {
+        self.shows().then_some(self.frame)
+    }
+
     pub(super) fn shows(&self) -> bool {
         self.wanted() && !self.page
     }

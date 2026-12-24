@@ -121,6 +121,8 @@ features = [
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
     "Win32_UI_Input_KeyboardAndMouse",
+    # Letters that are put together, in a field of the bar (bar/panel.rs).
+    "Win32_UI_Input_Ime",
     # Rounded acrylic behind the dock (win/material.rs).
     "Foundation_Numerics",
     "System",

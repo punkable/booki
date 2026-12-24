@@ -1,0 +1,481 @@
+//! What a menu, a notice or a panel is made of: cells in their places, what
+//! each one does and what a screen reader says of it. How they are painted is
+//! in `parts.rs`; the window that shows them, in `panel.rs`.
+use super::cards::Card;
+use super::field::Field;
+use super::skin::Tint;
+use super::tiles::{Picture, Stand};
+use serde_json::Value;
+
+pub(crate) type Box4 = [f32; 4];
+
+/// What using a cell does.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Act {
+    /// Windows of an app.
+    Focus(isize),
+    CloseWindows(Vec<isize>),
+    /// A pin, as if its tile was used.
+    Open(String),
+    NewWindow(String),
+    Admin(String),
+    OpenAll(String),
+    /// Something that is not a pin.
+    Launch(String, Vec<String>),
+    Location(String),
+    Copy(String),
+    OpenWith(String),
+    Blip(Vec<String>, Option<String>),
+    Dictate,
+    OpenPartner(&'static str),
+    /// Settings, at one of its pages.
+    Settings(Option<String>),
+    /// What only the page can show.
+    Ask(&'static str, Value),
+    /// Another menu in place of this one.
+    Menu(Menu),
+    Remove(String),
+    TakeOut(String),
+    Separator(String),
+    Ungroup(String),
+    Style(String, &'static str, Value),
+    Rename(String),
+    Named,
+    ChangeIcon(String),
+    ClearIcon(String),
+    Shortcut(String, bool),
+    /// It was taken off: have its file on the desktop again instead.
+    BackToDesktop(String),
+    /// Something new in a group; a folder, or a program.
+    AddTo(String, bool),
+    /// What Booki guesses comes next.
+    PinGuess(String, String),
+    NeverGuess(String),
+    /// A task whose time came: done, or later.
+    Task(String, String, bool),
+    /// What another app said.
+    OpenNotice(String, u32),
+    AskEmptyBin,
+    EmptyBin,
+    Trash(Vec<String>),
+    Move(Vec<String>, String),
+    Profile(String),
+    Finish(&'static str),
+    Undo,
+    /// An action of a notice that a page gave, by its place.
+    Told(String, usize),
+    /// Of the folder and the group that is open.
+    View(&'static str),
+    Order(&'static str),
+    Look,
+    Search,
+    Enter(String, String),
+    Up(usize),
+    More,
+    /// Of the song that is on.
+    Song(&'static str),
+    Seek,
+    CancelDownload(String),
+    Untray(Option<String>),
+    SendTray,
+    /// A result of the launcher.
+    Result(usize),
+    SkipVersion,
+    Close,
+}
+
+/// Which menu.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Menu {
+    Pin(String),
+    Windows(String),
+    Recents(String),
+    Customize(String),
+    Organize(String),
+    Dock,
+    DockOrganize,
+    DockStyle,
+    Profiles,
+    Guess,
+    File(String, String, bool),
+    /// Whom Blip can send to.
+    People(Vec<String>, Vec<String>),
+}
+
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) enum Kind {
+    #[default]
+    Plain,
+    Primary,
+    Danger,
+    Quiet,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Look {
+    /// A line of a menu. `next`: it leads to another one.
+    Row {
+        glyph: &'static str,
+        kind: Kind,
+        next: bool,
+    },
+    Head,
+    Label,
+    Line,
+    Button {
+        glyph: &'static str,
+        kind: Kind,
+    },
+    /// Only its glyph.
+    Icon(&'static str),
+    /// A glyph or a picture that does nothing.
+    Mark(&'static str, Kind),
+    Face(Picture, Stand),
+    /// Words that do nothing.
+    Words {
+        size: f32,
+        bold: bool,
+        quiet: bool,
+        middle: bool,
+    },
+    /// An icon over its name, or beside it in a list.
+    Tile {
+        picture: Picture,
+        stand: Stand,
+        icon: f32,
+        beside: bool,
+        dots: bool,
+    },
+    Photo(Picture, Stand),
+    Widget(Box<Card>),
+    Field,
+    /// A style of the dock, painted as it is.
+    Sample(Tint, bool),
+    /// How far something is; `Act::Seek` takes it elsewhere.
+    Bar(f32),
+    Cover(Option<Picture>),
+}
+
+/// What a screen reader calls it.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) enum Role {
+    #[default]
+    None,
+    Button,
+    Item,
+    Text,
+    Edit,
+    Slider,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Cell {
+    pub at: Box4,
+    pub look: Look,
+    pub name: String,
+    pub detail: String,
+    pub act: Option<Act>,
+    /// Its own menu, with the other button.
+    pub menu: Option<Menu>,
+    /// The pin or the file it stands for: it can be taken elsewhere.
+    pub id: String,
+    /// Chosen, among others; None when it cannot be.
+    pub on: Option<bool>,
+    /// It stays while the rest scrolls.
+    pub fixed: bool,
+}
+
+impl Cell {
+    pub(crate) fn new(at: Box4, look: Look, name: impl Into<String>) -> Self {
+        Self {
+            at,
+            look,
+            name: name.into(),
+            detail: String::new(),
+            act: None,
+            menu: None,
+            id: String::new(),
+            on: None,
+            fixed: false,
+        }
+    }
+    pub(crate) fn does(mut self, act: Act) -> Self {
+        self.act = Some(act);
+        self
+    }
+    pub(crate) fn says(mut self, detail: impl Into<String>) -> Self {
+        self.detail = detail.into();
+        self
+    }
+    pub(crate) fn chosen(mut self, on: bool) -> Self {
+        self.on = Some(on);
+        self
+    }
+    pub(crate) fn stays(mut self) -> Self {
+        self.fixed = true;
+        self
+    }
+    pub(crate) fn of(mut self, id: impl Into<String>) -> Self {
+        self.id = id.into();
+        self
+    }
+    pub(crate) fn menu(mut self, menu: Menu) -> Self {
+        self.menu = Some(menu);
+        self
+    }
+
+    /// Whether the pointer and the keyboard stop at it.
+    pub(crate) fn stops(&self) -> bool {
+        self.act.is_some() || self.look == Look::Field
+    }
+    pub(crate) fn role(&self) -> Role {
+        match &self.look {
+            Look::Field => Role::Edit,
+            Look::Bar(_) if self.act.is_some() => Role::Slider,
+            Look::Row { .. } | Look::Tile { .. } | Look::Photo(..) => Role::Item,
+            _ if self.act.is_some() => Role::Button,
+            Look::Head | Look::Label | Look::Words { .. } => Role::Text,
+            _ => Role::None,
+        }
+    }
+}
+
+/// Which way a key goes.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Way {
+    Up,
+    Down,
+    Left,
+    Right,
+    First,
+    Last,
+    /// Tab, and with Shift.
+    Next,
+    Before,
+}
+
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct Sheet {
+    /// What a screen reader calls it all.
+    pub title: String,
+    pub size: [f32; 2],
+    pub cells: Vec<Cell>,
+    /// The part that scrolls: where it is and how much there is in it.
+    pub view: [f32; 2],
+    pub long: f32,
+    pub field: Option<Field>,
+    /// Said in the empty field.
+    pub hint: String,
+    /// A colour of its own, for a group.
+    pub tint: Option<crate::colour::Rgb>,
+}
+
+impl Sheet {
+    /// The pictures that are seen in it.
+    pub(crate) fn pictures(&self) -> impl Iterator<Item = &Picture> {
+        self.cells.iter().filter_map(|cell| match &cell.look {
+            Look::Face(picture, _) | Look::Photo(picture, _) | Look::Tile { picture, .. } => {
+                Some(picture)
+            }
+            Look::Cover(picture) => picture.as_ref(),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn beyond(&self) -> f32 {
+        (self.long - self.view[1]).max(0.0)
+    }
+
+    /// Where a cell is seen.
+    pub(crate) fn seen(&self, cell: &Cell, scroll: f32) -> Box4 {
+        let [x, y, w, h] = cell.at;
+        [x, if cell.fixed { y } else { y - scroll }, w, h]
+    }
+
+    pub(crate) fn at(&self, [px, py]: [f32; 2], scroll: f32) -> Option<usize> {
+        let inside = |cell: &Cell| {
+            let [x, y, w, h] = self.seen(cell, scroll);
+            let here = px >= x && px < x + w && py >= y && py < y + h;
+            let [top, tall] = self.view;
+            here && (cell.fixed || tall <= 0.0 || (py >= top && py < top + tall))
+        };
+        // The last one is on top.
+        self.cells
+            .iter()
+            .rposition(|cell| (cell.stops() || cell.menu.is_some()) && inside(cell))
+    }
+
+    /// Where the keyboard goes from a cell.
+    pub(crate) fn go(&self, from: Option<usize>, way: Way) -> Option<usize> {
+        let stops: Vec<usize> = (0..self.cells.len())
+            .filter(|&at| self.cells[at].stops())
+            .collect();
+        let (first, last) = (*stops.first()?, *stops.last()?);
+        let Some(here) = from.filter(|at| stops.contains(at)) else {
+            return Some(match way {
+                Way::Up | Way::Last | Way::Before => last,
+                _ => first,
+            });
+        };
+        let around = |by: isize| {
+            let at = stops.iter().position(|&at| at == here).unwrap_or(0) as isize;
+            stops[(at + by).rem_euclid(stops.len() as isize) as usize]
+        };
+        let [x, y, w, h] = self.cells[here].at;
+        let near = |across: bool, sign: f32| {
+            let score = |&at: &usize| {
+                let [ox, oy, ow, oh] = self.cells[at].at;
+                let (dx, dy) = (ox + ow / 2.0 - x - w / 2.0, oy + oh / 2.0 - y - h / 2.0);
+                let (along, aside) = if across { (dx, dy) } else { (dy, dx) };
+                // On the same row or column, or the nearest beyond it.
+                let level = if across {
+                    oy < y + h && y < oy + oh
+                } else {
+                    true
+                };
+                let ahead = along * sign;
+                (ahead > 1.0 && level).then_some(ahead * 4.0 + aside.abs())
+            };
+            stops
+                .iter()
+                .filter_map(|at| Some((*at, score(at)?)))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(at, _)| at)
+        };
+        Some(match way {
+            Way::First => first,
+            Way::Last => last,
+            Way::Next => around(1),
+            Way::Before => around(-1),
+            Way::Down => near(false, 1.0).unwrap_or(first),
+            Way::Up => near(false, -1.0).unwrap_or(last),
+            Way::Right => near(true, 1.0).unwrap_or_else(|| around(1)),
+            Way::Left => near(true, -1.0).unwrap_or_else(|| around(-1)),
+        })
+    }
+
+    /// The scroll that brings a cell into sight.
+    pub(crate) fn show(&self, at: usize, scroll: f32) -> f32 {
+        let Some(cell) = self.cells.get(at).filter(|cell| !cell.fixed) else {
+            return scroll;
+        };
+        let [top, tall] = self.view;
+        if tall <= 0.0 {
+            return scroll;
+        }
+        let (from, to) = (cell.at[1] - top - 4.0, cell.at[1] + cell.at[3] - top + 4.0);
+        let scroll = if from < scroll {
+            from
+        } else if to > scroll + tall {
+            to - tall
+        } else {
+            scroll
+        };
+        scroll.clamp(0.0, self.beyond())
+    }
+}
+
+/// Where a panel of this size goes: beside the bar, in line with what opened
+/// it, and inside the screen. All in the same units.
+pub(crate) fn beside(
+    bar: Box4,
+    along: f32,
+    size: [f32; 2],
+    edge: &str,
+    area: Box4,
+    gap: f32,
+) -> [f32; 2] {
+    let [w, h] = size;
+    let [bx, by, bw, bh] = bar;
+    let air = gap;
+    let within = |at: f32, from: f32, room: f32, side: f32, start: f32, long: f32| {
+        // In line with the bar's own ends while it is longer than the panel.
+        let (low, high) = if long > side {
+            (start.max(from + air), (start + long).min(from + room - air))
+        } else {
+            (from + air, from + room - air)
+        };
+        at.min(high - side)
+            .max(low)
+            .min(from + room - air - side)
+            .max(from + air)
+    };
+    let x = within(along - w / 2.0, area[0], area[2], w, bx, bw);
+    let y = within(along - h / 2.0, area[1], area[3], h, by, bh);
+    match edge {
+        "top" => [x, by + bh + gap],
+        "left" => [bx + bw + gap, y],
+        "right" => [bx - w - gap, y],
+        _ => [x, by - h - gap],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grid() -> Sheet {
+        // Three by three, and a header button over them.
+        let mut cells = vec![
+            Cell::new([250.0, 0.0, 30.0, 30.0], Look::Icon("x"), "Close")
+                .does(Act::Close)
+                .stays(),
+        ];
+        for at in 0..9 {
+            let (x, y) = ((at % 3) as f32 * 100.0, 40.0 + (at / 3) as f32 * 100.0);
+            let cell = Cell::new([x, y, 90.0, 90.0], Look::Label, format!("{at}"));
+            cells.push(cell.does(Act::More));
+        }
+        Sheet {
+            cells,
+            view: [40.0, 150.0],
+            long: 300.0,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_arrows_go_where_the_eye_expects() {
+        let sheet = grid();
+        let go = |from, way| sheet.go(Some(from), way);
+        assert_eq!(go(1, Way::Right), Some(2));
+        assert_eq!(go(1, Way::Down), Some(4));
+        assert_eq!(go(5, Way::Up), Some(2));
+        assert_eq!(go(3, Way::Right), Some(4), "on to the next row");
+        assert_eq!(go(3, Way::Up), Some(0), "to the header");
+        assert_eq!(go(8, Way::Down), Some(0), "around");
+        assert_eq!(go(9, Way::Next), Some(0));
+        assert_eq!(sheet.go(None, Way::Down), Some(0));
+        assert_eq!(sheet.go(None, Way::Up), Some(9));
+    }
+
+    #[test]
+    fn what_is_scrolled_away_is_not_under_the_pointer() {
+        let sheet = grid();
+        assert_eq!(sheet.at([10.0, 50.0], 0.0), Some(1));
+        assert_eq!(sheet.at([10.0, 50.0], 100.0), Some(4));
+        assert_eq!(sheet.at([255.0, 10.0], 100.0), Some(0), "the header stays");
+        assert_eq!(sheet.at([10.0, 20.0], 100.0), None);
+        assert_eq!(sheet.at([10.0, 195.0], 0.0), None, "below the view");
+        assert_eq!(sheet.show(9, 0.0), 144.0);
+        assert_eq!(sheet.show(1, 144.0), 0.0);
+        assert_eq!(sheet.show(0, 50.0), 50.0);
+    }
+
+    #[test]
+    fn a_panel_stands_beside_the_bar_and_inside_the_screen() {
+        let area = [0.0, 0.0, 1000.0, 700.0];
+        let bar = [100.0, 620.0, 800.0, 60.0];
+        let size = [300.0, 200.0];
+        assert_eq!(
+            beside(bar, 500.0, size, "bottom", area, 6.0),
+            [350.0, 414.0]
+        );
+        assert_eq!(beside(bar, 110.0, size, "bottom", area, 6.0)[0], 100.0);
+        assert_eq!(beside(bar, 890.0, size, "bottom", area, 6.0)[0], 600.0);
+        let small = [470.0, 620.0, 60.0, 60.0];
+        assert_eq!(beside(small, 500.0, size, "bottom", area, 6.0)[0], 350.0);
+        let left = [10.0, 100.0, 60.0, 500.0];
+        assert_eq!(beside(left, 120.0, size, "left", area, 6.0), [76.0, 100.0]);
+    }
+}

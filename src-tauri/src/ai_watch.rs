@@ -183,7 +183,15 @@ pub(crate) fn start(app: &AppHandle) {
             }
             if display && !waiting.is_empty() && !film_or_game() {
                 if let Some(name) = waiting.pop_front() {
-                    crate::page::tell(&app, "dock", "booki://ai-plan-back", name.into());
+                    let says = crate::bar::word(crate::native_text::current(), "notch.usageReady");
+                    let note = crate::bar::Note::news(
+                        "sparkles",
+                        says.replace("{agent}", &name.to_string()),
+                        Vec::new(),
+                    );
+                    if !crate::bar::say(note.of("ai")) {
+                        crate::page::tell(&app, "dock", "booki://ai-plan-back", name.into());
+                    }
                 }
             }
             let pause = due.saturating_duration_since(Instant::now());

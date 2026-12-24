@@ -14,7 +14,10 @@ mod begin;
 mod cards;
 mod comings;
 #[cfg(windows)]
+mod desk;
+#[cfg(windows)]
 mod draw;
+mod field;
 #[cfg(windows)]
 mod hands;
 #[cfg(windows)]
@@ -22,23 +25,33 @@ mod hears;
 #[cfg(windows)]
 mod hint;
 mod layout;
+mod menu;
 #[cfg(windows)]
 mod notch;
+mod notes;
 #[cfg(windows)]
 mod paint;
 #[cfg(windows)]
+mod panel;
+#[cfg(windows)]
+mod parts;
+#[cfg(windows)]
 mod pictures;
 mod pill;
+mod pins;
 mod reorder;
 #[cfg(windows)]
 mod screen;
+mod sheet;
 mod skin;
 mod tiles;
 mod wave;
 mod words;
 
 use crate::config::PinnedApp;
+pub(crate) use notes::{Button, Note};
 use serde::Deserialize;
+pub(crate) use sheet::{Act, Kind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::AppHandle;
 
@@ -156,6 +169,67 @@ pub(crate) fn follow_settings(app: &AppHandle) -> bool {
     }
     let _ = app;
     false
+}
+
+/// Something the person should know. False when the page has to say it.
+pub(crate) fn say(note: Note) -> bool {
+    #[cfg(windows)]
+    if here() {
+        tell(Tell::Note(Box::new(note)));
+        return true;
+    }
+    let _ = note;
+    false
+}
+
+/// What a page wants said beside the bar. Its buttons come back to it by
+/// their place, never with a path or anything to run.
+#[derive(Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+#[derive(Default)]
+pub(crate) struct Told {
+    title: String,
+    detail: String,
+    glyph: String,
+    kind: String,
+    critical: bool,
+    error: bool,
+    id: String,
+    actions: Vec<String>,
+}
+
+/// False when Rust does not draw the bar: the page shows it then.
+#[tauri::command]
+pub(crate) fn bar_notice(told: Told) -> bool {
+    let short = |text: String, most: usize| text.chars().take(most).collect::<String>();
+    let glyph = match told.glyph.as_str() {
+        _ if told.error => "alert",
+        "download" => "download",
+        "plugins" => "plugins",
+        "refresh" => "refresh",
+        "send" => "send",
+        _ => "bell",
+    };
+    let id = short(told.id, 128);
+    let buttons = told
+        .actions
+        .into_iter()
+        .take(3)
+        .enumerate()
+        .filter(|_| !id.is_empty())
+        .map(|(at, label)| Button::new("", short(label, 80), Act::Told(id.clone(), at)))
+        .collect();
+    let mut note = Note::news(glyph, short(told.title, 200), buttons)
+        .says(short(told.detail, 400))
+        .of(match told.kind.as_str() {
+            "downloads" => "downloads",
+            "devices" => "devices",
+            "updates" => "updates",
+            "ai" => "ai",
+            _ => "",
+        });
+    (note.error, note.urgent) = (told.error, told.critical || told.error);
+    say(note)
 }
 
 /// Files are being dragged over the bar.

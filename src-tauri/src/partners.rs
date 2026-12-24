@@ -22,6 +22,12 @@ pub(crate) struct Partner {
     path: Option<String>,
 }
 
+impl Partner {
+    pub(crate) fn path(&self) -> Option<String> {
+        self.path.clone()
+    }
+}
+
 /// "BlipStudioInc.BlipApp_1.2.9.0_x64__eydxbjyejh39j", whatever its version.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn is_blip_package(name: &str) -> bool {

@@ -1,0 +1,384 @@
+//! Changing what is pinned: the same rules the pages have (src/pins.js).
+use crate::config::PinnedApp;
+
+/// Where a pin was, to put it back.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Place {
+    group: Option<String>,
+    after: Option<String>,
+    index: usize,
+}
+
+pub(crate) fn find<'a>(pins: &'a [PinnedApp], id: &str) -> Option<&'a PinnedApp> {
+    pins.iter().find_map(|pin| {
+        (pin.id == id)
+            .then_some(pin)
+            .or_else(|| find(&pin.children, id))
+    })
+}
+pub(crate) fn find_mut<'a>(pins: &'a mut [PinnedApp], id: &str) -> Option<&'a mut PinnedApp> {
+    for pin in pins {
+        if pin.id == id {
+            return Some(pin);
+        }
+        if let Some(child) = find_mut(&mut pin.children, id) {
+            return Some(child);
+        }
+    }
+    None
+}
+/// The group a pin lives in, if it does.
+pub(crate) fn group_of<'a>(pins: &'a [PinnedApp], id: &str) -> Option<&'a PinnedApp> {
+    pins.iter()
+        .find(|pin| pin.children.iter().any(|child| child.id == id))
+}
+
+fn new_id() -> String {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static MORE: AtomicU32 = AtomicU32::new(0);
+    let more = MORE.fetch_add(1, Ordering::Relaxed);
+    format!("p{:x}{more:x}", crate::clock::now_ms())
+}
+
+/// Whether it can live in a group.
+pub(crate) fn joins(kind: &str) -> bool {
+    matches!(kind, "app" | "widget" | "folder" | "action")
+}
+
+pub(crate) fn remove(pins: &mut Vec<PinnedApp>, id: &str) -> Option<(PinnedApp, Place)> {
+    let group = group_of(pins, id).map(|group| group.id.clone());
+    let row = match &group {
+        Some(group) => &mut find_mut(pins, group)?.children,
+        None => pins,
+    };
+    let index = row.iter().position(|pin| pin.id == id)?;
+    let after = index.checked_sub(1).map(|before| row[before].id.clone());
+    let place = Place {
+        group,
+        after,
+        index,
+    };
+    Some((row.remove(index), place))
+}
+
+/// Back where it was, or as near as there is now.
+pub(crate) fn put_back(pins: &mut Vec<PinnedApp>, pin: PinnedApp, place: &Place) {
+    if find(pins, &pin.id).is_some() {
+        return;
+    }
+    let group = place.group.as_ref();
+    let group = group.filter(|id| pins.iter().any(|pin| pin.id == **id && pin.kind == "group"));
+    let row = match group.cloned() {
+        Some(id) => match find_mut(pins, &id) {
+            Some(group) => &mut group.children,
+            None => return,
+        },
+        None => pins,
+    };
+    let at = match &place.after {
+        None => 0,
+        Some(after) => row
+            .iter()
+            .position(|pin| pin.id == *after)
+            .map_or(place.index.min(row.len()), |at| at + 1),
+    };
+    row.insert(at, pin);
+}
+
+/// Two pins become a group, or one goes into the group that is there.
+pub(crate) fn merge(pins: &mut Vec<PinnedApp>, from: &str, into: &str, name: &str) -> bool {
+    let kind = |id: &str| {
+        pins.iter()
+            .find(|pin| pin.id == id)
+            .map(|pin| pin.kind.clone())
+    };
+    let (Some(a), Some(b)) = (kind(from), kind(into)) else {
+        return false;
+    };
+    if from == into || !joins(&a) || matches!(b.as_str(), "separator" | "trash") {
+        return false;
+    }
+    let Some(at) = pins.iter().position(|pin| pin.id == from) else {
+        return false;
+    };
+    let moved = pins.remove(at);
+    let Some(target) = pins.iter_mut().find(|pin| pin.id == into) else {
+        return false;
+    };
+    if b == "group" {
+        target.children.push(moved);
+    } else {
+        let first = std::mem::take(target);
+        *target = PinnedApp {
+            id: new_id(),
+            name: name.into(),
+            kind: "group".into(),
+            children: vec![first, moved],
+            ..Default::default()
+        };
+    }
+    true
+}
+
+/// Out of its group, onto the bar beside it.
+pub(crate) fn take_out(pins: &mut Vec<PinnedApp>, id: &str) -> bool {
+    let Some(at) = pins
+        .iter()
+        .position(|pin| pin.children.iter().any(|child| child.id == id))
+    else {
+        return false;
+    };
+    let children = &mut pins[at].children;
+    let Some(index) = children.iter().position(|child| child.id == id) else {
+        return false;
+    };
+    let child = children.remove(index);
+    pins.insert(at + 1, child);
+    true
+}
+
+pub(crate) fn ungroup(pins: &mut Vec<PinnedApp>, id: &str) -> bool {
+    let Some(at) = pins
+        .iter()
+        .position(|pin| pin.id == id && pin.kind == "group")
+    else {
+        return false;
+    };
+    let children = std::mem::take(&mut pins[at].children);
+    pins.splice(at..=at, children);
+    true
+}
+
+/// "C:\\Apps\\Notes.exe" → "Notes".
+pub(crate) fn name_of_file(path: &str) -> String {
+    let path = path.trim_end_matches(['\\', '/']);
+    let file = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    match file.rsplit_once('.') {
+        Some((name, end))
+            if ["exe", "lnk", "bat", "cmd"].contains(&end.to_lowercase().as_str()) =>
+        {
+            name.into()
+        }
+        _ => file.into(),
+    }
+}
+
+/// One more, at the end of the bar or of a group.
+pub(crate) fn add(
+    pins: &mut Vec<PinnedApp>,
+    group: Option<&str>,
+    name: &str,
+    path: &str,
+    kind: &str,
+) {
+    let pin = PinnedApp {
+        id: new_id(),
+        name: name.into(),
+        path: path.into(),
+        kind: kind.into(),
+        ..Default::default()
+    };
+    let row = match group.map(|id| find_mut(pins, id).map(|group| &mut group.children)) {
+        Some(Some(children)) => children,
+        Some(None) => return,
+        None => pins,
+    };
+    row.push(pin);
+}
+
+pub(crate) fn separator_after(pins: &mut Vec<PinnedApp>, id: &str) {
+    let at = pins
+        .iter()
+        .position(|pin| pin.id == id)
+        .map_or(pins.len(), |at| at + 1);
+    let line = PinnedApp {
+        id: new_id(),
+        kind: "separator".into(),
+        ..Default::default()
+    };
+    pins.insert(at, line);
+}
+
+/// Before another one of the bar or of a group; at its end when none is named.
+pub(crate) fn place(
+    pins: &mut Vec<PinnedApp>,
+    id: &str,
+    group: Option<&str>,
+    before: Option<&str>,
+) -> bool {
+    if before == Some(id) || group == Some(id) {
+        return false;
+    }
+    let Some(kind) = find(pins, id).map(|pin| pin.kind.clone()) else {
+        return false;
+    };
+    if let Some(group) = group {
+        let there = pins
+            .iter()
+            .any(|pin| pin.id == group && pin.kind == "group");
+        if !joins(&kind) || !there {
+            return false;
+        }
+    }
+    let Some((pin, _)) = remove(pins, id) else {
+        return false;
+    };
+    let row = match group {
+        Some(group) => match find_mut(pins, group) {
+            Some(group) => &mut group.children,
+            None => return false,
+        },
+        None => pins,
+    };
+    let at = before.and_then(|before| row.iter().position(|pin| pin.id == before));
+    row.insert(at.unwrap_or(row.len()), pin);
+    true
+}
+
+/// One value of a pin's look; null takes it away.
+pub(crate) fn style(pins: &mut [PinnedApp], id: &str, key: &str, value: serde_json::Value) {
+    let Some(pin) = find_mut(pins, id) else {
+        return;
+    };
+    let mut all = match pin.style.take() {
+        Some(serde_json::Value::Object(all)) => all,
+        _ => serde_json::Map::new(),
+    };
+    if value.is_null() {
+        all.remove(key);
+    } else {
+        all.insert(key.into(), value);
+    }
+    pin.style = (!all.is_empty()).then_some(serde_json::Value::Object(all));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn pins(text: &str) -> Vec<PinnedApp> {
+        // "a g(b c) s|" : a pin, a group with two, a separator.
+        let pin = |id: &str, kind: &str| PinnedApp {
+            id: id.into(),
+            kind: kind.into(),
+            ..Default::default()
+        };
+        let mut all: Vec<PinnedApp> = Vec::new();
+        let mut inside = false;
+        for word in text
+            .replace('(', " ( ")
+            .replace(')', " ) ")
+            .split_whitespace()
+        {
+            match word {
+                "(" => {
+                    inside = true;
+                    if let Some(last) = all.last_mut() {
+                        last.kind = "group".into();
+                    }
+                }
+                ")" => inside = false,
+                id => {
+                    let kind = if id.ends_with('|') {
+                        "separator"
+                    } else {
+                        "app"
+                    };
+                    let one = pin(id, kind);
+                    match all.last_mut().filter(|_| inside) {
+                        Some(group) => group.children.push(one),
+                        None => all.push(one),
+                    }
+                }
+            }
+        }
+        all
+    }
+    fn text(pins: &[PinnedApp]) -> String {
+        let one = |pin: &PinnedApp| match pin.kind.as_str() {
+            "group" => format!(
+                "{}({})",
+                if pin.id.len() > 3 { "new" } else { &pin.id },
+                text(&pin.children)
+            ),
+            _ => pin.id.clone(),
+        };
+        pins.iter().map(one).collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn what_was_taken_off_goes_back_where_it_was() {
+        let mut all = pins("a g(b c) d");
+        let (c, place) = remove(&mut all, "c").unwrap();
+        assert_eq!(text(&all), "a g(b) d");
+        put_back(&mut all, c.clone(), &place);
+        put_back(&mut all, c.clone(), &place);
+        assert_eq!(text(&all), "a g(b c) d", "and only once");
+        let (a, first) = remove(&mut all, "a").unwrap();
+        put_back(&mut all, a, &first);
+        assert_eq!(text(&all), "a g(b c) d");
+        // Its group is gone meanwhile: onto the bar.
+        let (c, place) = remove(&mut all, "c").unwrap();
+        remove(&mut all, "g");
+        put_back(&mut all, c, &place);
+        assert_eq!(text(&all), "a c d");
+    }
+
+    #[test]
+    fn two_make_a_group_and_a_group_takes_one_more() {
+        let mut all = pins("a b s| g(c)");
+        assert!(merge(&mut all, "a", "b", "New"));
+        assert_eq!(text(&all), "new(b a) s| g(c)");
+        assert!(!merge(&mut all, "s|", "g", "New"));
+        assert!(!merge(&mut all, "g", "s|", "New"));
+        let mut all = pins("a g(c)");
+        assert!(merge(&mut all, "a", "g", "New"));
+        assert_eq!(text(&all), "g(c a)");
+    }
+
+    #[test]
+    fn members_come_out_beside_it_and_a_group_can_be_undone() {
+        let mut all = pins("a g(b c) d");
+        assert!(take_out(&mut all, "b"));
+        assert_eq!(text(&all), "a g(c) b d");
+        assert!(ungroup(&mut all, "g"));
+        assert_eq!(text(&all), "a c b d");
+        assert!(!ungroup(&mut all, "a"));
+    }
+
+    #[test]
+    fn a_pin_can_be_put_before_another_in_a_group_or_on_the_bar() {
+        let mut all = pins("a g(b c) d");
+        assert!(place(&mut all, "d", Some("g"), Some("c")));
+        assert_eq!(text(&all), "a g(b d c)");
+        assert!(place(&mut all, "c", None, Some("a")));
+        assert_eq!(text(&all), "c a g(b d)");
+        assert!(place(&mut all, "a", None, None));
+        assert_eq!(text(&all), "c g(b d) a");
+        assert!(!place(&mut all, "g", Some("g"), None));
+        assert!(!place(&mut all, "a", Some("c"), None), "it is not a group");
+    }
+
+    #[test]
+    fn a_file_gives_its_name_and_goes_where_it_is_told() {
+        assert_eq!(name_of_file("C:\\Apps\\Notes.EXE"), "Notes");
+        assert_eq!(name_of_file("C:\\My.Files\\"), "My.Files");
+        let mut all = pins("a g(b)");
+        add(&mut all, Some("g"), "Notes", "C:\\Notes.exe", "app");
+        add(&mut all, Some("gone"), "x", "", "app");
+        assert_eq!(all[1].children[1].name, "Notes");
+        assert_eq!(all.len(), 2);
+    }
+
+    #[test]
+    fn a_style_comes_and_goes_leaving_the_rest() {
+        let mut all = pins("a");
+        style(&mut all, "a", "openAll", json!(true));
+        style(&mut all, "a", "color", json!("#fff"));
+        style(&mut all, "a", "openAll", json!(null));
+        assert_eq!(all[0].style, Some(json!({ "color": "#fff" })));
+        style(&mut all, "a", "color", json!(null));
+        assert_eq!(all[0].style, None);
+    }
+}

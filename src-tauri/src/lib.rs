@@ -512,6 +512,7 @@ pub fn run() {
             agent_hooks_set,
             dock_window::notch_handoff,
             bar::bar_engine,
+            bar::bar_notice,
             bar::bar_page,
             bar::bar_ask,
             bar::notch_busy,
