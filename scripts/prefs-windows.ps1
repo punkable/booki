@@ -131,6 +131,11 @@ Say "terms accepted without a yes: $([int](Read-Config).pluginTerms) (0 is right
 Use-Named $es['tab.profiles']; $name = $es['prof.idea.work']; if (-not $name) { $name = 'Trabajo' }
 Use-Named $name; Start-Sleep -Milliseconds 1200; Save-Window 'in-profile'; Say "profile in use: '$((Read-Config).lastProfile)'; kept: $(@(Get-ChildItem (Join-Path $data 'profiles') -File -ErrorAction SilentlyContinue).Name -join ', ')"
 Use-Named $es['assist.title']; Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
+# The way back by keys, and a row that is moved with them.
+Use-Named $es['tab.dock']; Use-Named $es['overhaul.system']; Send-Keys '%{LEFT}'; Save-Window 'in-went-back'
+Use-Named $es['overhaul.appsFolders']; Use-Named 'Paint'; Send-Keys '%{LEFT}'; Send-Keys '%{UP}'; Start-Sleep -Seconds 1
+Say "after Alt+Up on Paint: $((Read-Config).pinned.name -join ', ') (Paint before Notepad is right)"; Save-Window 'in-moved'
+Use-Named $es['assist.title']
 # A key that is not one: it is never shown, nor told to a screen reader.
 Turn-Wheel -5; Use-Named $es['assist.key']; Send-Keys 'oc_not_a_real_one'; Start-Sleep -Milliseconds 400; Save-Window 'in-key'
 $told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name; $value = $null; if ($_.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $value.Current.Value } }
@@ -146,4 +151,8 @@ $own = Get-Process -Id $running.Id; Say "Booki with its Settings open: $([int]($
 $null = [Booki.Win]::PostMessageW($found, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
 Say "after closing it: $(if (Get-Settings) { 'it is still there' } else { 'gone' }), Booki $(if ($running.HasExited) { 'closed' } else { 'goes on' })"
 Stop-Settings 'prefs-used'
+# As someone who needs a bigger text has it.
+$reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
+Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
+Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
 $env:BOOKI_PREFS = $null

@@ -31,6 +31,10 @@ pub(super) struct Open {
     pub state: Prefs,
     /// Windows draws its Mica behind.
     mica: Option<(bool, bool)>,
+    /// What was asked of Windows for it: glass, and dark.
+    behind: Option<(bool, bool)>,
+    /// The pages before this one, to go back.
+    past: Vec<&'static str>,
     /// What was changed and is not on the disk yet.
     waits: Map<String, Value>,
     keep_at: Option<Instant>,
@@ -124,6 +128,14 @@ pub(super) fn know(fact: Fact) {
     tell(Tell::Known(Known::Fact(fact)));
 }
 
+impl Open {
+    /// Something of a page is open, and not the page itself.
+    fn inside(&self) -> bool {
+        let state = &self.state;
+        state.pin.is_some() || state.draft.is_some() || state.review.is_some() || state.news
+    }
+}
+
 impl Stage {
     /// Open Settings at a page, at what one pin of the dock has, or at what
     /// the last version brought.
@@ -154,7 +166,9 @@ impl Stage {
             return;
         }
         let title = native_text::text(native_text::current()).settings_title;
-        let panel = match Panel::framed(&self.paint, title, USUAL) {
+        let kept = Kept::read();
+        let size = if kept.size[0] > 0.0 { kept.size } else { USUAL };
+        let panel = match Panel::framed(&self.paint, title, size) {
             Ok(panel) => panel,
             Err(error) => {
                 log::warn!("Settings could not be drawn: {error}");
@@ -169,7 +183,6 @@ impl Stage {
         };
         state.facts.version = env!("CARGO_PKG_VERSION").into();
         state.facts.taken = crate::hotkeys::hotkeys_refused();
-        let kept = Kept::read();
         (state.mine, state.setup_seen) = (kept.mine, kept.setup_seen);
         if page.is_none() {
             state.page = prefs::page_of(&kept.page).unwrap_or("home");
@@ -179,6 +192,8 @@ impl Stage {
             skin: self.prefs_skin(),
             state,
             mica: None,
+            behind: None,
+            past: Vec::new(),
             waits: Map::new(),
             keep_at: None,
             disarm_at: None,
@@ -202,6 +217,7 @@ impl Stage {
                 mine: open.state.mine.clone(),
                 page: open.state.page.into(),
                 setup_seen: open.state.setup_seen,
+                size: open.panel.usual_size().unwrap_or_default(),
             }
             .write();
             open.panel.listen(false);
@@ -270,8 +286,10 @@ impl Stage {
             return;
         };
         open.skin = look;
-        let wanted = (true, open.skin.dark);
-        if open.mica.map(|(_, dark)| dark) != Some(wanted.1) {
+        // What is behind it: Mica, not with a contrast theme.
+        let wanted = (!open.skin.strong(), open.skin.dark);
+        if open.behind != Some(wanted) {
+            open.behind = Some(wanted);
             let window = open.panel.window().0 as isize;
             let glass = !open.skin.strong();
             let there = win::platform::settings_backdrop(window, glass, open.skin.dark);
@@ -319,6 +337,9 @@ impl Stage {
             return;
         };
         if open.state.page != page {
+            open.past.push(open.state.page);
+            let old = open.past.len().saturating_sub(30);
+            open.past.drain(..old);
             open.state.told = None;
         }
         open.state.page = page;
@@ -675,10 +696,7 @@ impl Stage {
                     let Some(open) = &mut self.desk.prefs else {
                         continue;
                     };
-                    let inside = open.state.pin.is_some()
-                        || open.state.draft.is_some()
-                        || open.state.review.is_some()
-                        || open.state.news;
+                    let inside = open.inside();
                     let busy = !open.state.written.is_empty() || open.state.writing != "search";
                     let by_keys = win::platform::escape_is_down();
                     if busy && by_keys {
@@ -788,7 +806,26 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
+        const W: u16 = 0x57;
+        const LEFT: u16 = 0x25;
+        const BACK: u16 = 0xa6;
         let Some(path) = open.state.listens else {
+            if key == BACK || (key == LEFT && held.alt) {
+                if open.inside() {
+                    return self.do_pref("back", String::new());
+                }
+                if let Some(page) = open.past.pop() {
+                    self.go_to(page);
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.past.pop(); // going back is not going on
+                    }
+                    self.show_prefs(None);
+                }
+                return;
+            }
+            if key == W && held.ctrl && !held.alt {
+                return self.shut_prefs();
+            }
             let cells = &open.panel.sheet.cells;
             let on = open.panel.focus.and_then(|at| cells.get(at));
             let on = on.map(|cell| cell.id.clone()).filter(|id| !id.is_empty());
@@ -1018,7 +1055,13 @@ impl Stage {
     }
 
     fn leave_pin(&mut self) {
+        let open = self.desk.prefs.as_ref();
+        let was = open.and_then(|open| open.state.pin.clone());
         self.see_pin(None, None);
+        // Back to where it was opened from.
+        if let (Some(open), Some(id)) = (&mut self.desk.prefs, was) {
+            open.panel.go_of(&id);
+        }
     }
 
     pub(super) fn add_pin(&mut self, pin: PinnedApp) {
@@ -2096,6 +2139,8 @@ struct Kept {
     /// The page that was open, and whether the first steps were sent away.
     page: String,
     setup_seen: bool,
+    /// How big it was left, when it did not fill the screen.
+    size: [f32; 2],
 }
 
 impl Kept {

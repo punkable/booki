@@ -32,13 +32,13 @@ use windows::Win32::UI::Input::Ime::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_A, VK_APPS,
-    VK_BACK, VK_C, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F10, VK_HOME, VK_LEFT, VK_RETURN,
-    VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
+    VK_BACK, VK_BROWSER_BACK, VK_C, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F10, VK_HOME,
+    VK_LEFT, VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetCaretBlinkTime, GetClientRect, GetCursorPos,
-    GetForegroundWindow, GetMessageExtraInfo, GetWindowLongPtrW, IsIconic, KillTimer, LoadCursorW,
-    LoadIconW, RegisterClassW, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
+    GetForegroundWindow, GetMessageExtraInfo, GetWindowLongPtrW, IsIconic, IsZoomed, KillTimer,
+    LoadCursorW, LoadIconW, RegisterClassW, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
     SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, CS_DBLCLKS,
     GWL_EXSTYLE, GWL_STYLE, HTCLIENT, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG, ICON_SMALL,
     IDC_ARROW, IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO, SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED,
@@ -47,8 +47,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
     WM_GETMINMAXINFO, WM_GETOBJECT, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
     WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETCURSOR,
-    WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSW, WS_EX_APPWINDOW,
-    WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER, WM_XBUTTONUP, WNDCLASSW,
+    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -295,6 +295,14 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         }
         WM_CAPTURECHANGED => hands::put(window, Hand::Lost),
         WM_KEYDOWN => hands::put(window, Hand::Key(w.0 as u16, hands::held())),
+        // With Alt: what moves a row, and the way back.
+        WM_SYSKEYDOWN if framed && [VK_UP.0, VK_DOWN.0, VK_LEFT.0].contains(&(w.0 as u16)) => {
+            hands::put(window, Hand::Key(w.0 as u16, hands::held()));
+        }
+        WM_XBUTTONUP if framed && (w.0 >> 16) as u16 == 1 => {
+            hands::put(window, Hand::Key(VK_BROWSER_BACK.0, hands::held()));
+            return LRESULT(1);
+        }
         WM_SYSKEYDOWN if w.0 as u16 == VK_F10.0 => {
             hands::put(window, Hand::Key(w.0 as u16, hands::held()));
         }
@@ -460,6 +468,15 @@ impl Panel {
         let scale = self.scale.max(0.1);
         let there = area.right > 0 && area.bottom > 0;
         there.then_some([area.right as f32 / scale, area.bottom as f32 / scale])
+    }
+
+    /// The same, when that size was chosen: not a whole screen, nor none.
+    pub(super) fn usual_size(&mut self) -> Option<[f32; 2]> {
+        let (whole, away) = unsafe { (IsZoomed(self.window), IsIconic(self.window)) };
+        if whole.as_bool() || away.as_bool() {
+            return None;
+        }
+        self.inside()
     }
 
     /// Everything that is pressed is for a shortcut, or not any more.
@@ -734,6 +751,16 @@ impl Panel {
         self.dirty = true;
         if let Some(at) = at {
             self.wanted = self.sheet.show(at, self.wanted);
+        }
+    }
+
+    /// The keyboard goes to what is of this one, if it is here.
+    pub(super) fn go_of(&mut self, id: &str) {
+        let of = |cell: &super::sheet::Cell| cell.id == id && cell.stops();
+        if let Some(at) = self.sheet.cells.iter().position(of) {
+            let keys = self.keys;
+            self.go(Some(at));
+            self.keys = keys;
         }
     }
 
@@ -1056,7 +1083,8 @@ impl Panel {
                 return; // it comes as a letter
             }
         }
-        if self.framed && held.alt && (is(VK_UP) || is(VK_DOWN)) {
+        let back = is(VK_BROWSER_BACK) || (held.alt && is(VK_LEFT));
+        if self.framed && (back || (held.alt && (is(VK_UP) || is(VK_DOWN)))) {
             used.push(Used::Key(key, held));
             return;
         }
