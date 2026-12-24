@@ -1,0 +1,275 @@
+//! Files and links that are let go on the bar: opened with an app, moved into
+//! a folder, thrown away, kept in a group or pinned where the gap shows.
+use super::desk::{fail, keep, text};
+use super::hands::Held;
+use super::notes::{Button, Note};
+use super::pins;
+use super::screen::Stage;
+use super::sheet::{Act, Kind};
+use super::tiles::name_of;
+use super::words::words;
+use crate::config::PinnedApp;
+use crate::native_text;
+use serde_json::json;
+use std::time::Instant;
+use tauri::async_runtime::{block_on, spawn};
+
+/// Where files would land.
+#[derive(Clone, PartialEq, Debug)]
+enum Spot {
+    On(usize),
+    /// Before this tile, or after them all.
+    Gap(usize),
+}
+
+impl Stage {
+    /// The middle of a tile that takes them, or a gap between two.
+    fn drop_spot(&self) -> Spot {
+        let end = self.shown.len();
+        let Some([x, y]) = self.on_bar() else {
+            return Spot::Gap(end);
+        };
+        let [along, across] = if self.vertical() { [y, x] } else { [x, y] };
+        let along = along + self.scroll;
+        for (at, shown) in self.shown.iter().enumerate() {
+            let part = (along - shown.place.at) / shown.place.length.max(1.0);
+            if !(0.0..1.0).contains(&part) {
+                continue;
+            }
+            let pin = pins::find(&self.cfg.pinned, &shown.tile.id);
+            let kind = pin.map_or("", |pin| pin.kind.as_str());
+            let collects = pin.is_some_and(|pin| pin.widget.as_deref() == Some("collector"));
+            // A group takes most of its tile, and all of it across.
+            let (margin, side) = match kind {
+                "group" => (0.16, 0.0),
+                "app" | "folder" | "trash" => (0.24, 0.24),
+                _ if collects => (0.0, 0.0),
+                _ => break,
+            };
+            let deep = across / self.layout.depth.max(1.0);
+            let inside = |part: f32, margin: f32| part > margin && part < 1.0 - margin;
+            if inside(part, margin) && (side == 0.0 || inside(deep, side)) {
+                return Spot::On(at);
+            }
+            break;
+        }
+        let before =
+            |shown: &super::screen::Shown| along < shown.place.at + shown.place.length / 2.0;
+        Spot::Gap(self.shown.iter().position(before).unwrap_or(end))
+    }
+
+    fn drop_pin(&self, spot: &Spot) -> Option<PinnedApp> {
+        match spot {
+            Spot::On(at) => self.any_pin(&self.shown.get(*at)?.tile.id),
+            Spot::Gap(_) => None,
+        }
+    }
+
+    fn is_blip(&self, pin: &PinnedApp) -> bool {
+        let named = pin.name.trim().eq_ignore_ascii_case("blip")
+            || pins::name_of_file(&pin.path).eq_ignore_ascii_case("blip");
+        self.desk.blip && pin.kind == "app" && named
+    }
+
+    /// While they are over it: what letting go would do.
+    pub(super) fn show_drop(&mut self) {
+        let spot = self.drop_spot();
+        let (into, gap) = match spot {
+            Spot::On(at) => (Some(at), None),
+            Spot::Gap(at) => (None, Some(at)),
+        };
+        self.light(into);
+        self.page.drop_gap = gap;
+        let words = words(native_text::current());
+        let pin = self.drop_pin(&spot);
+        let with = |key: &str| {
+            let name = pin.as_ref().map(|pin| name_of(pin, words));
+            words.with(key, "name", &name.unwrap_or_default())
+        };
+        let says = match pin.as_ref().map(|pin| pin.kind.as_str()) {
+            Some("app") if pin.as_ref().is_some_and(|pin| self.is_blip(pin)) => {
+                words.get("blip.send").into()
+            }
+            Some("app") => with("drop.openWith"),
+            Some("folder") => with("drop.moveTo"),
+            Some("group") => with("drop.addTo"),
+            Some("trash") => words.get("drop.trash").into(),
+            Some("widget") => words.get("drop.collect").into(),
+            _ => words.get("drop.pin").into(),
+        };
+        let at = into.or(gap).unwrap_or(0);
+        self.show_hint(at.min(self.shown.len().saturating_sub(1)), &says, "");
+    }
+
+    /// Files or a link came over the bar, or went.
+    pub(super) fn files(&mut self, over: bool) {
+        self.dropping = over;
+        if over {
+            self.close_panels();
+            self.look_for_partners();
+            let next = self.comings.summon(Instant::now());
+            self.follow(next);
+            self.wake();
+        } else {
+            self.page.drop_gap = None;
+            self.light(None);
+            self.hint.hide();
+            self.comings.done(Instant::now());
+        }
+        self.see_guest();
+    }
+
+    pub(super) fn dropped(&mut self, paths: Vec<String>) {
+        let spot = self.drop_spot();
+        let pin = self.drop_pin(&spot);
+        self.files(false);
+        if paths.is_empty() {
+            return;
+        }
+        let words = words(native_text::current());
+        let first = pins::name_of_file(&paths[0]);
+        let count = paths.len().to_string();
+        let cancel = Button::new("", words.get("trash.cancel"), Act::Close);
+        match pin {
+            Some(pin) if self.is_blip(&pin) => self.run(Act::Blip(paths, None), Held::default()),
+            Some(pin) if pin.kind == "app" => {
+                self.change(|all| {
+                    if let Some(pin) = pins::find_mut(all, &pin.id) {
+                        pin.recents.retain(|path| !paths.contains(path));
+                        pin.recents.splice(0..0, paths.iter().cloned());
+                        pin.recents.truncate(8);
+                    }
+                });
+                for path in paths {
+                    let with = PinnedApp {
+                        args: vec![path],
+                        ..pin.clone()
+                    };
+                    self.launch(with, None);
+                }
+            }
+            Some(pin) if pin.kind == "folder" => {
+                let what = if paths.len() == 1 {
+                    format!("«{first}»")
+                } else {
+                    words.with("move.n", "n", &count)
+                };
+                let asks = words.with("move.ask", "what", &what);
+                let asks = asks.replace("{dest}", &name_of(&pin, words));
+                let moves = Button::new("", words.get("move.ok"), Act::Move(paths, pin.path));
+                let note = Note::ask("folder", asks).says(words.get("move.sub"));
+                self.say(note.with(moves.kind(Kind::Primary)).with(cancel));
+            }
+            Some(pin) if pin.kind == "trash" => {
+                let asks = if paths.len() == 1 {
+                    words.with("trash.askOne", "name", &first)
+                } else {
+                    words.with("trash.ask", "n", &count)
+                };
+                let gone = Button::new("trash", words.get("trash.delete"), Act::Trash(paths));
+                let note = Note::ask("trash", asks).with(gone.kind(Kind::Danger));
+                self.say(note.with(cancel));
+            }
+            Some(pin) if pin.kind == "group" => {
+                let app = self.app.clone();
+                std::thread::spawn(move || pin_paths(&app, paths, Some(pin.id), None));
+            }
+            _ => {
+                let before = match spot {
+                    Spot::Gap(at) => self.shown.get(at).map(|shown| shown.tile.id.clone()),
+                    Spot::On(_) => None,
+                };
+                let app = self.app.clone();
+                std::thread::spawn(move || pin_paths(&app, paths, None, before));
+            }
+        }
+    }
+
+    /// A link: the downloads' panel asks what is wanted of it, or it begins at
+    /// once when it was let go right on their card.
+    pub(super) fn linked(&mut self, url: String) {
+        let on = self.drop_pin(&self.drop_spot());
+        self.files(false);
+        let card = on.filter(|pin| pin.kind == "widget").map(|pin| pin.id);
+        self.ask("link", json!({ "url": url, "id": card }));
+    }
+
+    /// What a question about files was answered.
+    pub(super) fn move_files(&mut self, act: Act) {
+        spawn(async move {
+            match act {
+                Act::Move(paths, to) => {
+                    if crate::files::move_paths(paths, to).await.is_err() {
+                        fail("move.failed");
+                    }
+                }
+                Act::Trash(paths) => {
+                    if crate::files::trash_paths(paths).await.is_err() {
+                        // Usually Windows' own protection of its folders.
+                        let opens = Act::Launch("ms-settings:windowsdefender".into(), Vec::new());
+                        let note = Note::failed(text("trash.blocked"));
+                        let opens = Button::new("shield", text("trash.blockedOpen"), opens);
+                        crate::bar::say(note.with(opens));
+                    }
+                }
+                _ => {}
+            }
+        });
+    }
+}
+
+fn is_bin(path: &str) -> bool {
+    let path = path.to_lowercase();
+    [
+        "645ff040-5081-101b-9f08-00aa002f954e",
+        "recyclebinfolder",
+        "$recycle.bin",
+    ]
+    .iter()
+    .any(|sign| path.contains(sign))
+}
+
+/// Pin them, in a group or before a tile. One that is pinned already is moved
+/// there, however it is opened: a shortcut and its program are the same app.
+fn pin_paths(
+    app: &tauri::AppHandle,
+    paths: Vec<String>,
+    group: Option<String>,
+    before: Option<String>,
+) {
+    fn all_paths(pins: &[PinnedApp], into: &mut Vec<String>) {
+        for pin in pins {
+            into.push(pin.path.clone());
+            all_paths(&pin.children, into);
+        }
+    }
+    let mut known = paths.clone();
+    all_paths(&crate::config::snapshot().pinned, &mut known);
+    known.retain(|path| !path.is_empty());
+    let same = block_on(crate::launch::app_identities(known));
+    let new: Vec<(String, bool)> = paths
+        .into_iter()
+        .map(|path| {
+            let folder = std::path::Path::new(&path).is_dir();
+            (path, folder)
+        })
+        .collect();
+    let bin = text("trash.name");
+    keep(app, |all| {
+        for (path, folder) in new {
+            if is_bin(&path) {
+                if !all.iter().any(|pin| pin.kind == "trash") {
+                    let id = pins::add(all, None, bin, "", "trash");
+                    pins::place(all, &id, None, before.as_deref());
+                }
+                continue;
+            }
+            let there = pins::same(all, &path, &same);
+            let id = there.unwrap_or_else(|| {
+                let kind = if folder { "folder" } else { "app" };
+                pins::add(all, None, &pins::name_of_file(&path), &path, kind)
+            });
+            pins::place(all, &id, group.as_deref(), before.as_deref());
+        }
+    });
+}

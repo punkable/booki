@@ -74,8 +74,8 @@ for (const file of walk(path.join(ROOT, "src"))) {
 // A key counts as used when the code spells it, or builds a text of its shape:
 // `theme.${value}` and "theme." + value use every "theme.…" key.
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const code = ["src", "scripts"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((name) => path.join(ROOT, dir, String(name))))
-  .filter((file) => /\.(js|jsx|mjs|html)$/.test(file) && !file.includes(`${path.sep}locales${path.sep}`))
+const code = ["src", "scripts", "src-tauri/src/bar"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((name) => path.join(ROOT, dir, String(name))))
+  .filter((file) => /\.(js|jsx|mjs|html|rs)$/.test(file) && !file.includes(`${path.sep}locales${path.sep}`))
   .map((file) => fs.readFileSync(file, "utf8")).join("\n");
 const spelled = new Set([...code.matchAll(/["'`]([\w.-]+)["'`]/g)].map((m) => m[1]));
 const shapes = [...code.matchAll(/`([\w.-]*\$\{[^`]*)`/g)]

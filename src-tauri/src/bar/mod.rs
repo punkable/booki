@@ -10,6 +10,8 @@
 #[cfg(windows)]
 mod acts;
 #[cfg(windows)]
+mod aloud;
+#[cfg(windows)]
 mod begin;
 mod card;
 mod cards;
@@ -18,6 +20,8 @@ mod comings;
 mod desk;
 #[cfg(windows)]
 mod draw;
+#[cfg(windows)]
+mod drops;
 mod field;
 #[cfg(windows)]
 mod finds;
@@ -78,8 +82,8 @@ pub(crate) struct FromPage {
     pub notice: bool,
     /// It has work of its own that must end: a download.
     pub works: bool,
-    /// The tile that files would go into, or the gap they would go in.
-    pub drop_on: Option<String>,
+    /// The gap files would go in.
+    #[serde(skip)]
     pub drop_gap: Option<usize>,
 }
 
@@ -242,6 +246,12 @@ pub(crate) fn bar_notice(told: Told) -> bool {
         });
     (note.error, note.urgent) = (told.error, told.critical || told.error);
     say(note)
+}
+
+/// Files, or a link, were let go on the bar.
+#[cfg(windows)]
+pub(crate) fn dropped(paths: Vec<String>, link: Option<String>) {
+    tell(Tell::Dropped(paths, link));
 }
 
 /// Files are being dragged over the bar.

@@ -4,12 +4,11 @@
 use crate::win::link_drop;
 use std::cell::RefCell;
 use tauri::AppHandle;
-use windows::core::{w, Result, PCWSTR};
+use windows::core::{w, Result};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::RegisterDragDrop;
-use windows::Win32::UI::Accessibility::NotifyWinEvent;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
@@ -17,13 +16,12 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, LoadCursorW, RegisterClassW, SetForegroundWindow,
-    SetLayeredWindowAttributes, SetWindowPos, SetWindowTextW, ShowWindow, CS_DBLCLKS,
-    EVENT_OBJECT_FOCUS, EVENT_OBJECT_NAMECHANGE, HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW,
-    LWA_ALPHA, MA_NOACTIVATE, OBJID_CLIENT, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-    WM_CAPTURECHANGED, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP,
-    WM_SETFOCUS, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP,
+    SetLayeredWindowAttributes, SetWindowPos, ShowWindow, CS_DBLCLKS, HWND_NOTOPMOST, HWND_TOPMOST,
+    IDC_ARROW, LWA_ALPHA, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
+    WM_CAPTURECHANGED, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_RBUTTONUP, WM_SETFOCUS, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 /// The keys that were held.
@@ -55,6 +53,9 @@ pub(super) enum Hand {
     Letter(char),
     /// Another window was chosen.
     Away,
+    /// A screen reader presses something, or puts the keyboard on it.
+    Use(usize),
+    Focus(usize),
 }
 
 thread_local! {
@@ -88,6 +89,10 @@ pub(super) fn put(window: HWND, hand: Hand) {
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let turned = || f32::from((w.0 >> 16) as u16 as i16) / 120.0;
     let hand = match kind {
+        WM_GETOBJECT => {
+            return super::aloud::answer(window, w, l)
+                .unwrap_or_else(|| DefWindowProcW(window, kind, w, l));
+        }
         // A click on the bar takes the keyboard from nobody.
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_MOUSEMOVE => {
@@ -190,17 +195,6 @@ impl Hands {
     /// Take the keyboard: the bar was called with it.
     pub(super) fn listen(&self) {
         let _ = unsafe { SetForegroundWindow(self.window) };
-    }
-
-    /// What a screen reader says of what has the keyboard.
-    pub(super) fn say(&self, what: &str) {
-        let text: Vec<u16> = what.encode_utf16().chain([0]).collect();
-        unsafe {
-            let _ = SetWindowTextW(self.window, PCWSTR(text.as_ptr()));
-            for event in [EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_FOCUS] {
-                NotifyWinEvent(event, self.window, OBJID_CLIENT.0, 0);
-            }
-        }
     }
 }
 

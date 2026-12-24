@@ -30,10 +30,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetForegroundWindow, GetWindowLongPtrW,
     LoadCursorW, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, CS_DBLCLKS,
     GWL_EXSTYLE, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-    WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_KEYDOWN, WM_LBUTTONDBLCLK,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_GETOBJECT, WM_KEYDOWN,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
@@ -129,6 +129,10 @@ fn letter(unit: u16) -> Option<char> {
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let quiet = GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE.0 != 0;
     match kind {
+        WM_GETOBJECT => {
+            return super::aloud::answer(window, w, l)
+                .unwrap_or_else(|| DefWindowProcW(window, kind, w, l));
+        }
         WM_MOUSEACTIVATE if quiet => return LRESULT(MA_NOACTIVATE as isize),
         WM_ACTIVATE if (w.0 & 0xffff) as u32 == WA_INACTIVE => hands::put(window, Hand::Away),
         WM_CHAR => {
@@ -393,6 +397,7 @@ impl Panel {
             self.keys = false;
             self.sheet = Sheet::default();
             hands::done(self.window);
+            super::aloud::forget(self.window);
         }
     }
 
@@ -534,6 +539,8 @@ impl Panel {
                 Hand::Wheel(turned, _) => self.scroll_to(self.wanted + turned * 96.0),
                 Hand::Letter(letter) => self.letter(letter, &mut used),
                 Hand::Key(key, held) => self.key(key, held, &mut used),
+                Hand::Use(at) => self.use_cell(at, Held::default(), &mut used),
+                Hand::Focus(at) => self.go(Some(at)),
                 Hand::Away if !self.quiet => used.push(Used::Away),
                 _ => {}
             }
@@ -780,11 +787,57 @@ impl Panel {
             self.dirty = true; // the caret
         }
         if std::mem::take(&mut self.dirty) {
+            self.tell();
             if let Err(error) = self.paint(paint, skin, find) {
                 log::debug!("panel: {error}");
             }
         }
         rests
+    }
+
+    /// For who cannot see it.
+    fn tell(&self) {
+        use super::aloud::{Item, Scene, Whole};
+        let place = |[x, y, w, h]: [f32; 4]| {
+            let [left, top] = self.at;
+            [
+                left + x * self.scale,
+                top + y * self.scale,
+                w * self.scale,
+                h * self.scale,
+            ]
+        };
+        let sheet = &self.sheet;
+        let items = sheet.cells.iter().map(|cell| Item {
+            name: cell.name.clone(),
+            detail: cell.detail.clone(),
+            role: cell.role(),
+            at: place(sheet.seen(cell, self.scroll)),
+            on: cell.on.filter(|_| cell.act.is_some()),
+            acts: cell.act.is_some(),
+            text: match (&cell.look, &sheet.field) {
+                (Look::Field, Some(field)) => Some(field.text()),
+                _ => None,
+            },
+        });
+        let menu = |cell: &super::sheet::Cell| matches!(cell.look, Look::Row { .. });
+        let whole = if self.quiet {
+            Whole::Notice
+        } else if sheet.cells.iter().any(menu) {
+            Whole::Menu
+        } else {
+            Whole::Panel
+        };
+        super::aloud::tell(
+            self.window,
+            Scene {
+                name: sheet.title.clone(),
+                whole,
+                at: self.frame(),
+                items: items.collect(),
+                focus: self.focus,
+            },
+        );
     }
 
     fn paint(&mut self, paint: &Paint, skin: &Skin, find: Find) -> Result<()> {

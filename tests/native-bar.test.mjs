@@ -30,16 +30,14 @@ test('the page opens what the bar asks for and says when it is done', async () =
   const { page, errors, act, said } = await open();
   assert.equal((await said()).open, false);
   assert.equal(await page.locator('#dock').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
-  await act({ do: 'open', id: 'g', scroll: 0 });
-  await page.locator('#stack.open').waitFor();
+  await act({ do: 'open', id: 't', scroll: 0 });
+  await page.locator('.productivity-panel').waitFor();
   await page.waitForFunction(() => window.__asked.filter(([cmd]) => cmd === 'bar_page').at(-1)[1].state.open === true);
   // Its own tile keeps it for the click that follows; another one closes it.
-  await act({ do: 'close', id: 'g' });
-  assert.equal(await page.locator('#stack.open').count(), 1);
+  await act({ do: 'close', id: 't' });
+  assert.equal(await page.locator('.productivity-panel').count(), 1);
   await act({ do: 'close', id: 'a' });
   await page.waitForFunction(() => window.__asked.filter(([cmd]) => cmd === 'bar_page').at(-1)[1].state.open === false);
-  await act({ do: 'menu', id: 'a', x: 500, y: 600 });
-  await page.locator('#ctx-menu:not(.hidden)').getByText('Notes', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -57,14 +55,16 @@ test('coming and going is left to Rust, and its bar takes no clicks', async () =
   await page.close();
 });
 
-test('two tiles made into a group, and one taken off, are saved', async () => {
-  const { page, act } = await open(false);
-  const pins = () => page.evaluate(() => window.__TAURI__.core.invoke('get_config').then((cfg) => cfg.pinned.map((pin) => [pin.id, (pin.children || []).length])));
-  await act({ do: 'merge', id: 'a', into: 'g' });
-  await page.waitForFunction(() => document.querySelectorAll('#dock .tile[data-id="a"]').length === 0);
-  assert.deepEqual(await pins(), [['g', 3], ['t', 0]]);
-  await act({ do: 'remove', id: 't' });
-  await page.waitForFunction(() => document.querySelectorAll('#dock .tile[data-id="t"]').length === 0);
-  assert.deepEqual(await pins(), [['g', 3]]);
+test('what a page has to say is said by Rust, and its buttons come back', async () => {
+  const { page, tell } = await open(false);
+  await page.evaluate(() => { const old = window.__TAURI__.core.invoke; window.__told = [];
+    window.__TAURI__.core.invoke = (cmd, args = {}) => { if (cmd !== 'bar_notice') return old(cmd, args); window.__told.push(args.told); return Promise.resolve(true); }; });
+  await tell('booki://reminder', { widget: 't', task: 'x', text: 'Call Ana', at: '09:30' });
+  await page.waitForFunction(() => window.__told.length === 1);
+  const told = await page.evaluate(() => window.__told[0]);
+  assert.equal(told.title, 'Call Ana');
+  assert.equal(told.actions.length, 2);
+  assert.ok(told.id, 'only a token goes with them');
+  assert.equal(await page.locator('.undo-toast:not(.hidden)').count(), 0);
   await page.close();
 });

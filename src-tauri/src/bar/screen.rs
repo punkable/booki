@@ -76,6 +76,8 @@ pub(crate) enum Tell {
     PageCame(bool),
     /// Files are being dragged over it.
     Files(bool),
+    /// They were let go on it, or a link was.
+    Dropped(Vec<String>, Option<String>),
     /// The program of this pin did not start.
     Failed(String),
     /// Say something beside the bar.
@@ -477,7 +479,9 @@ impl Stage {
                     again = true;
                 }
                 Tell::Page(page) => {
+                    let gap = self.page.drop_gap;
                     let was = std::mem::replace(&mut self.page, page);
+                    self.page.drop_gap = gap;
                     if was.yields != self.page.yields {
                         let seen = if self.page.yields { 0.0 } else { 1.0 };
                         let _ = self.root.SetOpacity(seen);
@@ -489,10 +493,6 @@ impl Stage {
                     if self.page.open {
                         self.hint.hide();
                     }
-                    let into = self.page.drop_on.as_ref();
-                    let into = into
-                        .and_then(|id| self.shown.iter().position(|shown| shown.tile.id == *id));
-                    self.light(into);
                     self.see_guest();
                     let used = self.guest || self.page.works;
                     crate::page::used("dock", used);
@@ -522,6 +522,8 @@ impl Stage {
                     }
                 }
                 Tell::Files(over) => self.files(over),
+                Tell::Dropped(_, Some(url)) => self.linked(url),
+                Tell::Dropped(paths, None) => self.dropped(paths),
                 Tell::Failed(id) => {
                     self.starting = None;
                     let words = words(native_text::current());
@@ -761,6 +763,7 @@ impl Stage {
             self.settle_window();
         }
         self.place_row();
+        self.describe();
     }
 
     /// Readings are taken only while something shows them.
@@ -1170,6 +1173,9 @@ impl Stage {
         if self.press.is_some() {
             self.hold();
         }
+        if self.dropping {
+            self.show_drop();
+        }
         let dragging = self.dragged().is_some();
         let still = self.page.yields || !self.out || self.dropping;
         let pointer = self.pointer().filter(|_| !still);
@@ -1218,7 +1224,7 @@ impl Stage {
             self.refresh();
         }
         // While the pointer is here every frame looks where it is.
-        self.moves = !rests || pointer.is_some() || self.press.is_some();
+        self.moves = !rests || pointer.is_some() || self.press.is_some() || self.dropping;
     }
 
     /// Bring every tile closer to its place, or to the side of a gap.

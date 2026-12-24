@@ -170,9 +170,10 @@ pub(crate) fn add(
     name: &str,
     path: &str,
     kind: &str,
-) {
+) -> String {
+    let id = new_id();
     let pin = PinnedApp {
-        id: new_id(),
+        id: id.clone(),
         name: name.into(),
         path: path.into(),
         kind: kind.into(),
@@ -180,10 +181,31 @@ pub(crate) fn add(
     };
     let row = match group.map(|id| find_mut(pins, id).map(|group| &mut group.children)) {
         Some(Some(children)) => children,
-        Some(None) => return,
+        Some(None) => return id,
         None => pins,
     };
     row.push(pin);
+    id
+}
+
+/// The one that opens the same, by what each path starts.
+pub(crate) fn same(
+    pins: &[PinnedApp],
+    path: &str,
+    known: &std::collections::HashMap<String, String>,
+) -> Option<String> {
+    let key = |path: &str| {
+        let plain = path.replace('\\', "/").to_lowercase();
+        let plain = plain.trim_end_matches('/').to_string();
+        known.get(path).cloned().unwrap_or(plain)
+    };
+    let wanted = key(path);
+    pins.iter().find_map(|pin| {
+        let opens = matches!(pin.kind.as_str(), "app" | "folder") && !pin.path.is_empty();
+        let own = opens && pin.args.is_empty() && key(&pin.path) == wanted;
+        own.then(|| pin.id.clone())
+            .or_else(|| same(&pin.children, path, known))
+    })
 }
 
 pub(crate) fn separator_after(pins: &mut Vec<PinnedApp>, id: &str) {
@@ -368,6 +390,14 @@ mod tests {
         add(&mut all, Some("g"), "Notes", "C:\\Notes.exe", "app");
         add(&mut all, Some("gone"), "x", "", "app");
         assert_eq!(all[1].children[1].name, "Notes");
+        let id = all[1].children[1].id.clone();
+        let mut known = std::collections::HashMap::new();
+        assert_eq!(same(&all, "c:/notes.exe", &known), Some(id.clone()));
+        assert_eq!(same(&all, "C:\\Notes.lnk", &known), None);
+        for path in ["C:\\Notes.lnk", "C:\\Notes.exe"] {
+            known.insert(path.into(), "notes".into());
+        }
+        assert_eq!(same(&all, "C:\\Notes.lnk", &known), Some(id));
         assert_eq!(all.len(), 2);
     }
 

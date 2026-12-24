@@ -9,11 +9,11 @@ import { closeStack } from "./flyout.js";
 import { fitDock, frameSettled } from "./frame.js";
 import { findPinnedById, isVertical } from "./helpers.js";
 import { launch, launchModifiers } from "./launch.js";
-import { openLauncher } from "./launcher-flyout.js";
 import { startPolls, stopPolls } from "./live-widgets.js";
 import { closeMenu } from "./menu-core.js";
 import { closeTrashPop } from "./popovers.js";
 import { S } from "./state.js";
+import { videoUrl } from "./system-panel.js";
 import { collectorQueue, onDownloadChange } from "./collector.js";
 import { isFirstPage, nativeBar, soon, staysWhile } from "./native-bar.js";
 import { checkUpdates, updateWaits } from "./updates.js";
@@ -44,7 +44,14 @@ const acts = {
     if (S.productivityPanel && S.productivityPanel._itemId !== id) closeProductivityPanel();
   },
   add: () => openAddPanel(dockEl),
-  launcher: () => openLauncher(),
+  // A link let go on the bar; on the downloads' own card it begins at once.
+  link({ url, id }) {
+    const wanted = videoUrl(String(url || ""));
+    if (!wanted) return;
+    const card = id ? tileOf(id) : dockEl.querySelector('.tile.widget[data-widget="collector"]');
+    const pinned = card ? findPinnedById(card.dataset.id) : null;
+    openSystemPanel({ ...(pinned || { id: "collector", kind: "widget" }), widget: "collector", url: wanted, autoStart: !!id }, card || dockEl);
+  },
   edit: () => enterEdit(),
   edge({ x, y }) {
     S.edgeMove = { x: 0, y: 0, active: true, ready: false, lastX: x, lastY: y, target: S.cfg.edge };

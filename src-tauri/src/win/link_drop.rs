@@ -214,8 +214,9 @@ impl IDropTarget_Impl for Target_Impl {
             crate::bar::files_over_notch(notch, true);
             return Ok(());
         }
-        if valid {
-            self.over_bar(true);
+        if self.bar {
+            self.over_bar(valid);
+        } else if valid {
             self.tell(
                 "tauri://drag-enter",
                 Payload {
@@ -239,7 +240,7 @@ impl IDropTarget_Impl for Target_Impl {
                 DROPEFFECT_NONE
             };
         }
-        if self.valid.get() && self.notch.is_none() {
+        if self.valid.get() && self.notch.is_none() && !self.bar {
             let _ = self.app.emit(
                 "tauri://drag-over",
                 Payload {
@@ -255,7 +256,7 @@ impl IDropTarget_Impl for Target_Impl {
         self.over_bar(false);
         if let Some(notch) = self.notch {
             crate::bar::files_over_notch(notch, false);
-        } else {
+        } else if !self.bar {
             let _ = self.app.emit("tauri://drag-leave", ());
         }
         Ok(())
@@ -280,6 +281,12 @@ impl IDropTarget_Impl for Target_Impl {
             if self.notch.is_some() && !paths.is_empty() {
                 let app = self.app.clone();
                 tauri::async_runtime::spawn(crate::file_tray::tray_add(app, paths));
+                unsafe {
+                    *effect = DROPEFFECT_COPY;
+                }
+            } else if self.bar {
+                let link = Target::link(data).filter(|_| paths.is_empty());
+                crate::bar::dropped(paths, link);
                 unsafe {
                     *effect = DROPEFFECT_COPY;
                 }

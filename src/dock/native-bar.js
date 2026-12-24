@@ -30,15 +30,11 @@ function tell() {
   if (!nativeBar() || !S.cfg) return;
   const yields = S.editMode || !!S.edgeMove || ["edge-moving", "party"].some((name) => body.classList.contains(name));
   body.classList.toggle("bar-yields", yields);
-  const tiles = [...dockEl.querySelectorAll(".tile[data-id]")];
-  const before = tiles.findIndex((tile) => tile.classList.contains("drop-gap-before"));
   const state = {
     yields,
     open: S.stackOpen || stackEl.classList.contains("open") || !!document.querySelector(OPEN),
     notice: !!document.querySelector(NOTICES),
     works: works(),
-    dropOn: tiles.find((tile) => tile.classList.contains("drop-target"))?.dataset.id ?? null,
-    dropGap: before >= 0 ? before : tiles.at(-1)?.classList.contains("drop-gap-after") ? tiles.length : null,
   };
   const next = JSON.stringify(state);
   if (next === said) return;

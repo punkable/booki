@@ -362,9 +362,9 @@ impl Stage {
 
     /// The page is on the screen only while it has something to show.
     pub(super) fn see_guest(&mut self) {
-        let busy = self.page.open || self.page.yields || self.dropping;
+        let busy = self.page.open || self.page.yields;
         let here = busy || self.guest_until.is_some();
-        let busy = here || self.press.is_some() || self.desk.open();
+        let busy = here || self.press.is_some() || self.dropping || self.desk.open();
         self.comings.busy(busy, Instant::now());
         let shown = (here || self.page.notice) && self.out;
         if std::mem::replace(&mut self.guest, shown) == shown {
@@ -437,6 +437,8 @@ impl Stage {
                     }
                 }
                 Hand::Files(_) | Hand::Letter(_) | Hand::Away => {}
+                Hand::Use(at) => self.act(at, Held::default()),
+                Hand::Focus(at) => self.focus_on(at),
                 Hand::Keys(false) => {
                     if let Some(at) = self.focus.take() {
                         self.keyed = at;
@@ -1046,7 +1048,7 @@ impl Stage {
         let Some(shown) = self.shown.get(at) else {
             return;
         };
-        let (tile, place) = (shown.tile.clone(), shown.place);
+        let place = shown.place;
         // One that is out of sight is brought into it.
         let (from, to) = (self.scroll, self.scroll + self.layout.shown);
         if place.at < from + ROOM {
@@ -1054,13 +1056,41 @@ impl Stage {
         } else if place.at + place.length > to - ROOM {
             self.scroll_to(place.at + place.length + AROUND - self.layout.shown);
         }
-        let said = match tile.detail.as_str() {
-            "" => tile.name,
-            detail => format!("{}, {detail}", tile.name),
-        };
-        self.hands.say(&said);
+        self.describe();
         let (name, detail) = self.hint_of(at);
         self.show_hint(at, &name, &detail);
+    }
+
+    /// For who cannot see it.
+    pub(super) fn describe(&self) {
+        use super::aloud::{tell, Item, Scene, Whole};
+        use super::sheet::Role;
+        let [x, y, w, h] = self.bar;
+        let items = self.shown.iter().map(|shown| {
+            let from = (shown.place.at - self.scroll) * self.scale;
+            let long = shown.place.length * self.scale;
+            let line = matches!(shown.tile.face, Face::Line);
+            Item {
+                name: shown.tile.name.clone(),
+                detail: shown.tile.detail.clone(),
+                role: if line { Role::None } else { Role::Button },
+                at: if self.vertical() {
+                    [x, y + from, w, long]
+                } else {
+                    [x + from, y, long, h]
+                },
+                acts: !line,
+                ..Default::default()
+            }
+        });
+        let scene = Scene {
+            name: "Booki".into(),
+            whole: Whole::Bar,
+            at: self.bar,
+            items: items.collect(),
+            focus: self.focus,
+        };
+        tell(self.hands.window, scene);
     }
 
     fn key(&mut self, key: u16, held: Held) {
@@ -1313,24 +1343,6 @@ impl Stage {
             _ if pin.kind == "action" => self.ask("open", keys),
             _ => self.open_app(pin, held),
         }
-    }
-
-    /// Files are over the bar.
-    pub(super) fn files(&mut self, over: bool) {
-        self.dropping = over;
-        if over {
-            crate::page::prepare(&self.app, "dock");
-        }
-        if !over {
-            // What was dropped may have something to ask.
-            self.guest_until = Some(Instant::now() + ANSWERS);
-        }
-        if over {
-            self.hint.hide();
-            let next = self.comings.summon(Instant::now());
-            self.follow(next);
-        }
-        self.see_guest();
     }
 }
 

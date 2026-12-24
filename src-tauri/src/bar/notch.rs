@@ -207,6 +207,25 @@ impl Notch {
             (h + 2.0) * self.scale,
         ];
         self.hands.place(place, true);
+        use super::aloud::{tell, Item, Scene, Whole};
+        let words = words(native_text::current());
+        let said = self.painted.as_ref().map(|(glance, _)| Self::said(glance));
+        let item = Item {
+            name: words.get("notch.show").into(),
+            detail: said.unwrap_or_default(),
+            role: super::sheet::Role::Button,
+            at: place,
+            acts: true,
+            ..Default::default()
+        };
+        let scene = Scene {
+            name: "Booki".into(),
+            whole: Whole::Bar,
+            at: place,
+            items: vec![item],
+            focus: None,
+        };
+        tell(self.hands.window, scene);
     }
 
     pub(super) fn hear(&mut self, app: &AppHandle, delay: Duration) -> Vec<Wish> {
@@ -257,6 +276,7 @@ impl Notch {
                     }
                 }
                 Hand::Menu => wishes.push(Wish::Menu),
+                Hand::Use(_) => wishes.push(Wish::Dock),
                 Hand::Files(over) => wishes.push(Wish::Files(over)),
                 _ => {}
             }

@@ -76,6 +76,12 @@ for (const name of literals) {
 }
 console.warn = warn;
 GLYPHS.push("app"); // what icon() gives for a name it does not know
+// And the texts whose names are put together: "launcher.k.{id}".
+for (const name of readdirSync(sources).filter((file) => file.endsWith(".rs"))) {
+  for (const [, start] of readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.]*\.)\{\w+\}"/gi)) {
+    for (const key of Object.keys(english)) if (key.startsWith(start) && !TEXTS.includes(key)) TEXTS.push(key);
+  }
+}
 TEXTS.sort(); GLYPHS.sort();
 
 const glyphs = {};

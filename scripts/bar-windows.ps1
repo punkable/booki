@@ -90,6 +90,12 @@ function Read-Pins { (Get-Content (Join-Path $data 'config.json') -Raw | Convert
 function Send-Keys([string[]]$Keys) { foreach ($key in $Keys) { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 160 } }
 function Open-Menu([int]$X, [string]$Label) { Move-Hand $X $row; Push-Button 8 16; Start-Sleep -Milliseconds 900; if ($Label) { Save-Picture $Label 720 } }
 
+function Read-Weight([int]$Of) {
+  $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
+  while ($more) { $next = @($all | Where-Object { $_.ParentProcessId -in $mine -and $_.ProcessId -notin $mine } | ForEach-Object ProcessId); $mine += $next; $more = $next.Count -gt 0 }
+  $sum = 0; foreach ($id in $mine) { $sum += (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$id").WorkingSetPrivate }
+  '{0:n1} MB in {1} processes' -f ($sum / 1MB), $mine.Count
+}
 # What opens beside the bar, drawn by Rust too.
 if ($Only -eq 'panels') {
   $paint = $first + 108; $end = $first - 32
@@ -105,6 +111,45 @@ if ($Only -eq 'panels') {
   ($more | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
   # The first start of all is slow on a new PC, and is not what is looked at.
   Use-Booki 'warms' @{} { Start-Sleep -Seconds 10 }
+  # What a screen reader hears of the bar and of what opens beside it.
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $everything = [System.Windows.Automation.Condition]::TrueCondition
+  function Read-Aloud([string]$Class, [string]$What) {
+    $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, $Class)
+    foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $is)) {
+      $all = @($window.FindAll('Children', $everything) | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType\.')=$($_.Current.Name)" })
+      if ($all.Count) { Say "$What ($($window.Current.ControlType.ProgrammaticName), $($window.Current.Name)): $($all -join ' | ')" }
+    }
+  }
+  function Press-Aloud([string]$Name) {
+    $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    foreach ($class in 'BookiPanel', 'BookiHands') {
+      $own = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, $class)
+      foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $own)) {
+        $found = $window.FindFirst('Children', $is)
+        if ($found) { $found.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
+      }
+    }
+    Say "nothing is called $Name"
+  }
+  Use-Booki 'aloud' @{} {
+    try {
+      Read-Aloud 'BookiHands' 'the bar says'; Press-Aloud 'Tools'; Start-Sleep -Milliseconds 1200; Read-Aloud 'BookiPanel' 'a group says'; Save-Picture 'aloud-group' 720
+      Send-Keys '{ESC}'; Open-Menu $paint; Read-Aloud 'BookiPanel' 'a menu says'; Press-Aloud 'Remove from dock'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'a notice says'; Press-Aloud 'Undo'; Start-Sleep -Milliseconds 700
+      Say "after its undo by voice: $((Read-Pins | ForEach-Object id) -join ' ')"
+    } catch { "aloud: $_" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
+  }
+  # What each thing takes while it is open: drawn by Rust, or a page.
+  Use-Booki 'weighs' @{ pinned = $more } {
+    Start-Sleep -Seconds 170
+    Say "weight, nothing open: $(Read-Weight $running.Id)"
+    Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Seconds 2; Say "weight, a group open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
+    Move-Hand ($first + 189) $row; Push-Button 2 4; Start-Sleep -Seconds 3; Say "weight, a folder open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
+    Open-Menu ($first - 59); Say "weight, a menu open: $(Read-Weight $running.Id)"; Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Seconds 3
+    Say "weight, the launcher open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
+    $since = Get-Date; Move-Hand ($first + 353) $row; Push-Button 2 4; Start-Sleep -Seconds 5; Save-Picture 'weighs-widget' 720; Say "weight, a widget's panel open (a page): $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
+    Open-Menu ($first - 59); Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Seconds 8; Save-Picture 'weighs-settings' 1080; Say "weight, Settings open (a page): $(Read-Weight $running.Id)"
+  }
   # The page's own, to compare, and Rust's.
   foreach ($who in 'page', 'rust') {
     foreach ($tone in 'dark', 'light') {
@@ -240,12 +285,6 @@ foreach ($who in 'page', 'rust') {
   Use-Booki "notch-timer-$who" @{ autoHideMode = 'edge'; notchMode = 'floating'; dockEngine = $who; pinned = $pins + $timer } $null
 }
 # What it takes once nobody uses it, and how long the first panel is.
-function Read-Weight([int]$Of) {
-  $all = Get-CimInstance Win32_Process; $mine = @($Of); $more = $true
-  while ($more) { $next = @($all | Where-Object { $_.ParentProcessId -in $mine -and $_.ProcessId -notin $mine } | ForEach-Object ProcessId); $mine += $next; $more = $next.Count -gt 0 }
-  $sum = 0; foreach ($id in $mine) { $sum += (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$id").WorkingSetPrivate }
-  '{0:n1} MB in {1} processes' -f ($sum / 1MB), $mine.Count
-}
 Use-Booki 'rests' @{} {
   Say "just started: $(Read-Weight $running.Id)"
   Start-Sleep -Seconds 185

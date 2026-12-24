@@ -58,6 +58,9 @@ pub(crate) enum Act {
     OpenNotice(String, u32),
     AskEmptyBin,
     EmptyBin,
+    /// Files: into a folder, or thrown away.
+    Move(Vec<String>, String),
+    Trash(Vec<String>),
     Profile(String),
     Finish(&'static str),
     Undo,
@@ -200,6 +203,7 @@ pub(crate) enum Role {
     #[default]
     None,
     Button,
+    MenuItem,
     Item,
     Text,
     Edit,
@@ -285,9 +289,12 @@ impl Cell {
         match &self.look {
             Look::Field => Role::Edit,
             Look::Bar(..) if self.act.is_some() => Role::Slider,
-            Look::Row { .. } | Look::Tile { .. } | Look::Photo(..) => Role::Item,
+            Look::Row { .. } => Role::MenuItem,
+            Look::Tile { .. } | Look::Photo(..) | Look::Hit { .. } | Look::Widget(_) => Role::Item,
             _ if self.act.is_some() => Role::Button,
-            Look::Head | Look::Label | Look::Words { .. } => Role::Text,
+            Look::Head | Look::Label | Look::Words { .. } | Look::Agent { .. } | Look::Side => {
+                Role::Text
+            }
             _ => Role::None,
         }
     }

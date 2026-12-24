@@ -188,12 +188,12 @@ fn key_of(pins: &[PinnedApp]) -> String {
     serde_json::to_string(pins).unwrap_or_default()
 }
 
-fn text(key: &str) -> &'static str {
+pub(super) fn text(key: &str) -> &'static str {
     words(native_text::current()).get(key)
 }
 
 /// Keep a change of what is pinned, from any thread.
-fn keep(app: &tauri::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+pub(super) fn keep(app: &tauri::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
     let saved = config::update(|cfg| {
         edit(&mut cfg.pinned);
         Ok(())
@@ -930,7 +930,9 @@ impl Stage {
             }
             Act::AddTo(id, folder) => choose_member(app, id, folder),
             Act::PinGuess(name, path) => {
-                self.change(|pins| pins::add(pins, None, &name, &path, "app"));
+                self.change(|pins| {
+                    pins::add(pins, None, &name, &path, "app");
+                });
             }
             Act::NeverGuess(program) => {
                 spawn(crate::foresight::suggestion_dismiss(program));
@@ -957,6 +959,7 @@ impl Stage {
                     }
                 });
             }
+            act @ (Act::Move(..) | Act::Trash(_)) => self.move_files(act),
             Act::Profile(name) => {
                 std::thread::spawn(move || {
                     if let Err(error) = crate::profiles::switch_to(&app, &name, None) {
@@ -1038,7 +1041,7 @@ impl Stage {
 }
 
 /// Something failed away from the bar's thread.
-fn fail(key: &str) {
+pub(super) fn fail(key: &str) {
     tell(Tell::Note(Box::new(Note::failed(text(key)))));
 }
 
@@ -1103,7 +1106,9 @@ fn choose_member(app: tauri::AppHandle, id: String, folder: bool) {
             "app"
         };
         let name = pins::name_of_file(&path);
-        keep(&app, |pins| pins::add(pins, Some(&id), &name, &path, kind));
+        keep(&app, |pins| {
+            pins::add(pins, Some(&id), &name, &path, kind);
+        });
     });
 }
 
