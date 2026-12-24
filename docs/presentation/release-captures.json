@@ -3,14 +3,14 @@
   "edition": "official",
   "kind": "Booki on a real Windows, with made-up notes, tasks and readings",
   "files": {
-    "docs/presentation/banner-light.jpg": "403a4b79a306cd844ff4e66e19beca437b098b940482732104ab9f58c5444b66",
-    "docs/presentation/banner-dark.jpg": "522117a243c340b2663ac0e8f7cd13e6fa503ca8fbebd15fd159de1b4e636772",
-    "docs/presentation/hero-en.jpg": "ba387a36b176277be757d5373d882e9b03fa328783945a5b9c6b923c494d0cd4",
-    "docs/presentation/dark-en.jpg": "b2cdf802fd65dd2d3c949c201add61e8dbbc10b069d69a23d0f2b2710a4ca893",
-    "docs/presentation/settings-en.jpg": "215c44239a8a1a10d69fd69104c01a6ff802570ef5a439ff9eb81a6d70ad0871",
-    "docs/presentation/looks-en.jpg": "705be5dbf37fc25bef46e02b7ec2cd226abd26ac1d856106a36fc5f34dd6b4a1",
-    "docs/presentation/groups-en.jpg": "bf88055e5d7940f72570415ca661bd279647b74c57c8ac1222a248ec816d1cd9",
-    "docs/presentation/widgets-en.jpg": "2102e66cbce9a81a66283fcd32b02022cc1954c82f61843337d7acf3196f2640",
-    "docs/presentation/island-en.jpg": "d823cd972017cc482a922667618d84fdbeb4240fb0ea4aadb0a7a880dc2becd4"
+    "docs/presentation/banner-light.jpg": "47150526fb06881bb43b141390ff8ab08eedf197da9a5015c341779a338d9583",
+    "docs/presentation/banner-dark.jpg": "25799d64ef003827ee5246e6e779d8cb648daee30c5bd3092919afa5e903ba03",
+    "docs/presentation/hero-en.jpg": "2dbb58b6f1b1b8d46055abb4fcceece0e467e2d5c63d9dfe21d07f25c7ee8bd8",
+    "docs/presentation/dark-en.jpg": "348cbeef5aca668f0ec3686e04f98864a7d515dffdaf87a961815671a168163c",
+    "docs/presentation/settings-en.jpg": "9f0b2eb042311c81b3bd3270ffc45a61f87377bcf89b453ae97a1826aeb780ee",
+    "docs/presentation/looks-en.jpg": "1950eced62260c802be19b162225c7453229d9fe20ab9d927230bf10ba4090a6",
+    "docs/presentation/groups-en.jpg": "a6eb0e087bd3e72de269f481ee90f5c9e05ee40a0436d531e4ad4f774a1ba3da",
+    "docs/presentation/widgets-en.jpg": "49e06feee66b19a70d4208683fa35de1c9d8971866f7896f81a19b060e23b90b",
+    "docs/presentation/island-en.jpg": "fb3c71c18afb646bcf7547ea1884ed62145d8ddfcaeb6c8adbb414eaecf0fb02"
   }
 }

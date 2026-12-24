@@ -148,11 +148,11 @@ foreach ($one in @(@('light', 'day'), @('dark', 'night'))) {
     Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; $null = Save-Place "launcher-$tone" 200; Send-Keys '{ESC}'
   }
 }
-# One dock, six styles: those of Settings, as `styles()` in prefs/look.rs has them.
+# One dock, six styles, short enough for the largest: those of Settings, as `styles()` in prefs/look.rs has them.
 Use-Ground 'day'
 foreach ($look in @(@{ n = 'booki'; surfaceStyle = 'glass' }, @{ n = 'windows'; surfaceStyle = 'acrylic'; iconSize = 40; spacing = 4; cornerRadius = 8 }, @{ n = 'desk'; surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; spacing = 8; cornerRadius = 18 },
     @{ n = 'air'; surfaceStyle = 'none'; iconSize = 56; spacing = 10; cornerRadius = 12 }, @{ n = 'ink'; surfaceStyle = 'solid'; accent = '#8d96a3'; theme = 'dark'; iconSize = 44; cornerRadius = 22 }, @{ n = 'candy'; surfaceStyle = 'clear'; surfaceColor = 'accent'; accent = '#e8639b'; iconSize = 52; spacing = 8; cornerRadius = 24 })) {
-  $config = @{ theme = 'light'; cornerRadius = 16 }; foreach ($key in $look.Keys) { if ($key -ne 'n') { $config[$key] = $look[$key] } }
+  $config = @{ theme = 'light'; cornerRadius = 16; pinned = @($pins | Where-Object { $_.widget -notin 'notes', 'focus' }) }; foreach ($key in $look.Keys) { if ($key -ne 'n') { $config[$key] = $look[$key] } }
   Use-Booki "look-$($look.n)" $config '' $null
 }
 # What moves.

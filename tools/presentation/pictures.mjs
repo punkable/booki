@@ -58,7 +58,7 @@ const pictures = {
   // The same dock, the sun on one side and the moon on the other.
   "dark-en": [1600, 640, () => `${part("hero-light", [160, 400, 1600, 640], 1, "day")}${placed(part("hero-dark", [160, 400, 1600, 640], 1, "night"), 0, 0, "clip-path:polygon(870px 0,100% 0,100% 100%,730px 100%)")}`, "#1f2a44"],
   "settings-en": [1600, 1080, () => `${placed(window_("home-light", 0.98), 64, 60)}${placed(window_("appearance-dark", 0.98), 576, 236)}`, "#6f9f97"],
-  "looks-en": [1600, 810, () => looks.map((name, n) => placed(part(`look-${name}`, [60, 884, 1800, 152], 1600 / 1800, "day"), 0, n * 135)).join(""), "#6f9f97"],
+  "looks-en": [1600, 960, () => looks.map((name, n) => placed(part(`look-${name}`, [210, 884, 1500, 150], 1600 / 1500, "day"), 0, n * 160)).join(""), "#6f9f97"],
   "groups-en": [1600, 760, () => `${part("group-light", [190, 420, 800, 610], 1.246, "day")}${placed(part("gallery-dark", [250, 420, 642, 610], 1.246, "night"), 800, 0)}`, "#1f2a44"],
   "widgets-en": [1600, 936, () => `<img src="${data(join(root, "tools/presentation/grounds/water-day.png"))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">${panel("weather-light", 48, 70)}${panel("system-dark", 432, 190)}${panel("launcher-dark", 48, 706)}${panel("focus-light", 816, 70)}${panel("devices-light", 1200, 130)}${panel("notes-dark", 1200, 448)}`, "#6f9f97"],
 };
