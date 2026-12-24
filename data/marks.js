@@ -51,19 +51,22 @@ export const marks = {
 export const tile = (size = 256, ground = POND) => `<clipPath id="tile"><rect width="320" height="320" rx="${size > 40 ? 68 : 56}"/></clipPath><g clip-path="url(#tile)"><rect width="320" height="320" fill="${ground}"/><g transform="${size > 40 ? "translate(12 74) scale(.82)" : "translate(26 70) scale(.88)"}">${size > 40 ? marks.side : marks.small}</g></g>`;
 
 /** Her pond, wide and low, with room for words on the left: for Settings.
-    Direct2D reads it, so there are only plain shapes. 640 by 200. */
+    Direct2D reads it, so there are only plain shapes. She is in the last 640
+    of it, by 200; it goes on to the left for as long as a window can be. */
+export const POND_WIDE = 2240;
 export function pond(dark) {
   const c = dark
     ? { sky: "#1f2a44", disc: "#f1dfb6", far: "#2f3f5c", mid: "#29405a", water: "#25495c", deep: "#1f3f52", low: "#193547", shine: "#5c8389", reed: "#0f1f2c", head: "#3b2c2a", fruit: "#d9943a", leaf: "#2d5546" }
     : { sky: "#f3e4cb", disc: "#e67f45", far: "#cfc79f", mid: "#94a67d", water: "#9cc3b6", deep: "#86b2a7", low: "#6f9f97", shine: "#d3e3d5", reed: "#33544b", head: "#7a4a2e", fruit: "#f2b035", leaf: "#3f6a4c" };
   const reed = (x, top, lean) => `<path fill="none" stroke="${c.reed}" stroke-width="2.5" stroke-linecap="round" d="M${x} 204Q${x} ${(204 + top) / 2} ${x + lean} ${top}"/><rect fill="${c.head}" x="${x + lean - 3}" y="${top - 6}" width="6" height="28" rx="3"/>`;
   const fruit = (x, y, r, under) => `<circle fill="${c.fruit}" cx="${x}" cy="${y}" r="${r}"/><path fill="${c.leaf}" d="M${x} ${y - r}q2-7 9-6q-2 7-9 6"/><rect fill="${under}" x="${x - r - 1}" y="${y + r * 0.5}" width="${2 * r + 2}" height="${r}"/><rect fill="${c.shine}" x="${x - r * 1.7}" y="${y + r * 0.5}" width="${r * 3.4}" height="2" rx="1"/>`;
-  return `<rect width="640" height="200" fill="${c.sky}"/><circle fill="${c.disc}" cx="556" cy="66" r="32"/>
-<path fill="${c.far}" d="M0 112C90 78 170 96 260 108S430 112 500 92S600 78 640 96V200H0Z"/><path fill="${c.mid}" d="M0 122C80 104 180 116 300 124S520 104 640 118V200H0Z"/>
-<path fill="${c.water}" d="M0 130Q40 127 80 130T160 130T240 130T320 130T400 130T480 130T560 130T640 130V200H0Z"/>
+  const waves = (y) => `M-1600 ${y}${Array.from({ length: 28 }, (_, n) => `Q${-1580 + n * 80} ${y - 4} ${-1560 + n * 80} ${y}T${-1520 + n * 80} ${y}`).join("")}V200H-1600Z`;
+  return `<g transform="translate(1600 0)"><rect x="-1600" width="2240" height="200" fill="${c.sky}"/><circle fill="${c.disc}" cx="556" cy="66" r="32"/>
+<path fill="${c.far}" d="M-1600 112C-1440 84 -1300 100 -1120 112S-820 96 -640 108S-340 120 -200 116S170 104 260 110S430 112 500 92S600 78 640 96V200H-1600Z"/><path fill="${c.mid}" d="M-1600 120C-1400 112 -1200 124 -960 122S-520 114 -300 122S120 122 300 124S520 104 640 118V200H-1600Z"/>
+<path fill="${c.water}" d="${waves(130)}"/>
 <g transform="translate(372 24) scale(.44)">${marks.side}</g>
-<path fill="${c.shine}" d="M356 144Q440 134 524 144Q440 158 356 144Z"/><path fill="${c.deep}" d="M0 150Q50 146 100 150T200 150T300 150T400 150T500 150T600 150T700 150V200H0Z"/><path fill="${c.low}" d="M0 178Q60 174 120 178T240 178T360 178T480 178T600 178T720 178V200H0Z"/>
+<path fill="${c.shine}" d="M356 144Q440 134 524 144Q440 158 356 144Z"/><path fill="${c.deep}" d="${waves(150)}"/><path fill="${c.low}" d="${waves(178)}"/>
 ${fruit(540, 160, 8, c.deep)}${fruit(330, 164, 6, c.deep)}
 <rect fill="${c.shine}" x="60" y="140" width="42" height="2" rx="1"/><rect fill="${c.shine}" x="210" y="164" width="34" height="2" rx="1"/><rect fill="${c.shine}" x="560" y="142" width="36" height="2" rx="1"/>
-${reed(610, 60, 4)}${reed(622, 84, 10)}${reed(598, 98, -8)}`;
+${reed(610, 60, 4)}${reed(622, 84, 10)}${reed(598, 98, -8)}</g>`;
 }

@@ -30,6 +30,15 @@ She is drawn once, in `data/marks.js`, and `node scripts/brand.mjs` makes everyt
 - Do not redraw, outline, tilt or shade her, and do not turn her round. Leave clear space of one ear.
 - **The pond** is her place: flat bands of water, a sun or a moon, reeds and oranges, by day in the light theme and by night in the dark one. It is on the welcome, in About, in the installer and under every picture of the README. Flat colour only: no gradients, glows or glass drawn by hand.
 
+### On things
+
+| | |
+|---|---|
+| ![Poster](mockups/poster.jpg) | ![Pin](mockups/pin.jpg) |
+| ![Mug](mockups/mug.jpg) | ![Stickers](mockups/stickers.jpg) |
+
+Mockups made with AI from the drawings above, to see her on paper, metal, clay and vinyl. Say so wherever they are shown, and never use one to show the program: its interface is always photographed.
+
 ## 3. Colour
 
 ### Brand accent

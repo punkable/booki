@@ -57,6 +57,10 @@ pub(super) fn page(to: &mut Build) {
     let [apps, widgets, groups] = counts(to.now);
     let now = to.now.clone();
     let upright = matches!(to.text("edge", "bottom"), "left" | "right");
+    if !to.state.setup_seen && to.state.facts.autostart == Some(false) {
+        let (title, says) = (to.t("hello.title"), to.t("hello.says"));
+        to.pond(title, says, 150.0);
+    }
     let top = to.y;
     if apps + widgets + groups > 0 {
         to.stage(&now, if upright { 280.0 } else { 170.0 });
@@ -129,9 +133,6 @@ fn begin(to: &mut Build, apps: usize) {
     if to.state.setup_seen || (apps >= 3 && starts) {
         return;
     }
-    to.end("");
-    let (title, says) = (to.t("hello.title"), to.t("hello.says"));
-    to.pond(title, says, 130.0);
     to.section("sparkles", to.t("setup.title"));
     if apps >= 3 {
         done(to, to.t("setup.appsTitle"), to.t("setup.appsDone"));

@@ -710,7 +710,8 @@ impl Pen<'_> {
 
     /// The pond of Booki, whole across a box and standing on its lower end.
     pub(super) fn pond(&self, at: Box4, radius: f32, dark: bool) -> Result<()> {
-        const DRAWN: [f32; 2] = [640.0, 200.0];
+        // She is at its right end, whole, and the water goes on to the left.
+        const DRAWN: [f32; 2] = [2240.0, 200.0];
         let [x, y, w, h] = at;
         let by = (w / DRAWN[0]).max(h / DRAWN[1]);
         let [wide, tall] = DRAWN.map(|side| side * by);
@@ -730,7 +731,7 @@ impl Pen<'_> {
         };
         unsafe {
             self.on.PushLayer(&how, None);
-            let place = [x + (w - wide) / 2.0, y + h - tall, wide, tall];
+            let place = [x + w - wide, y + h - tall, wide, tall];
             let done = self.svg(super::words::glyph(name).unwrap_or(""), place, 1.0);
             self.on.PopLayer();
             drop(ManuallyDrop::into_inner(how.geometricMask));

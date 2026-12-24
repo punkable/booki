@@ -184,6 +184,15 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 
 </details>
 
+<details>
+<summary><b>The capybara</b></summary>
+
+<p align="center"><img src="docs/presentation/brand.jpg" width="1000" alt="Mockups with Booki's capybara: a poster of her pond on an ochre wall, an enamel pin, a mug and six stickers on a laptop" /></p>
+
+She lives in a pond, by day in the light theme and by night in the dark one, looks over the dock in the logo, and sleeps where there is nothing. All her shapes are in the [brand guide](docs/brand/README.md). These four are mockups made with AI from the drawings; the things in them are not for sale.
+
+</details>
+
 <!-- booki:media:start -->
 <p align="center"><sub>Branch preview based on v2.0.0, with example icons and data. Includes unpublished changes; downloads point to the stable release.</sub></p>
 <!-- booki:media:end -->

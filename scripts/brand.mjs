@@ -68,7 +68,7 @@ async function bitmap(path, html, w, h) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) file[54 + (h - 1 - y) * row + x * 3 + c] = rgba[(y * w + x) * 4 + 2 - c];
   put(path, file); return png;
 }
-const tall = `<div style="background:#f3e4cb;position:absolute;inset:0"></div><div style="position:absolute;left:-426px;bottom:0">${sized(svg(pond(false), "0 0 640 200"), 736, 230)}</div><div style="position:absolute;left:0;right:0;bottom:0;height:0"></div><div style="position:absolute;left:32px;top:34px">${sized(svg(letters.replaceAll("INK", INK), "0 0 768.06 234.18"), 100, 31)}</div>`;
+const tall = `<div style="background:#f3e4cb;position:absolute;inset:0"></div><div style="position:absolute;left:-426px;bottom:0">${sized(svg(pond(false), "1600 0 640 200"), 736, 230)}</div><div style="position:absolute;left:0;right:0;bottom:0;height:0"></div><div style="position:absolute;left:32px;top:34px">${sized(svg(letters.replaceAll("INK", INK), "0 0 768.06 234.18"), 100, 31)}</div>`;
 const side = await bitmap("app/installer/sidebar.bmp", tall, 164, 314);
 const head = await bitmap("app/installer/header.bmp", `<div style="background:#fff;position:absolute;inset:0"></div><div style="position:absolute;left:14px;top:15px">${sized(logo(INK), 122, 26)}</div>`, 150, 57);
 for (const [name, text, w, h] of [["isotype", art.isotype, 1024, 1024], ["isotypewhite", art.isotype, 1024, 1024], ["logo", art.logo, 1820, 380], ["logowhite", art.logowhite, 1820, 380], ["tile", svg(tile()), 1024, 1024]]) put(`docs/brand/png/${name}.png`, await shot(sized(text, w, h), w, h));
@@ -82,7 +82,7 @@ if (process.argv[2]) {
   const row = (dark) => `<div style="background:${dark ? "#202022" : "#faf7f1"};padding:22px 26px">${Object.values(marks).map((one) => at(svg(one), 130)).join("")}${at(svg(tile()), 130)}<br>${[256, 48, 40, 32, 24, 20, 16].map((size) => at(svg(tile(size)), size === 256 ? 96 : size)).join("")}${[48, 32, 24, 20, 16].map((size) => at(svg(marks.small), size)).join("")}${at(dark ? art.logowhite : art.logo, 300, 63)}</div>`;
   const picture = (png) => `<img src="data:image/png;base64,${png.toString("base64")}" style="margin:14px">`;
   await page.setViewportSize({ width: 1180, height: 1000 });
-  await page.setContent(`<style>*{margin:0}svg{display:block}</style>${row(false)}${row(true)}<div style="display:flex;background:#ddd">${picture(side)}<div>${picture(head)}<br>${at(svg(pond(false), "0 0 640 200"), 480, 150)}${at(svg(pond(true), "0 0 640 200"), 480, 150)}</div></div>`);
+  await page.setContent(`<style>*{margin:0}svg{display:block}</style>${row(false)}${row(true)}<div style="display:flex;background:#ddd">${picture(side)}<div>${picture(head)}<br>${at(svg(pond(false), "1600 0 640 200"), 480, 150)}${at(svg(pond(true), "1600 0 640 200"), 480, 150)}</div></div>`);
   await page.screenshot({ path: process.argv[2] });
 }
 await browser.close();
