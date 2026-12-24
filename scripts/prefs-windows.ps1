@@ -193,6 +193,27 @@ Send-Keys '%{UP}'; Start-Sleep -Milliseconds 700; Say "board, and Alt+Up: $((Rea
 Turn-Wheel 6; Save-Window 'many-end'; $script:more = @(); Stop-Settings 'prefs-many'
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
+# The Assistant: what it does by itself with a dock in disorder, and what is made of a model's answers, which are written here.
+$real = @{ Discord = 'charmap'; Slack = 'mstsc'; Excel = 'msinfo32'; Word = 'dxdiag'; Spotify = 'osk'; VLC = 'eventvwr' }
+$mess = { @(@{ id = 'l1'; kind = 'separator' }, @{ id = 'l2'; kind = 'separator' }, @{ id = 'again'; kind = 'app'; name = 'Notepad again'; path = 'C:\Windows\System32\notepad.exe' }, @{ id = 'lost'; kind = 'app'; name = 'Lost'; path = 'C:/Windows/nowhere.exe'; keep = $false }) +
+  @('Discord', 'Slack', 'Excel', 'Word', 'Spotify', 'VLC' | ForEach-Object { @{ id = $_; kind = 'app'; name = $_; path = "C:/Windows/System32/$($real[$_]).exe" } }) }
+$script:more = & $mess; Start-Settings 'prefs-deeds' 'light' 'assistant'; Save-Window 'deeds'; $began = Read-Board; Say "deeds, at first: $began"
+Use-Named 'Fix what is wrong'; Start-Sleep 2; Save-Window 'deeds-asks'; Expect-Board $began
+Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "deeds, fixed: $(Read-Board)"; Save-Window 'deeds-fixed'
+Expect-Board 'Explorer, Notepad, Paint, Tools(Registry Editor+Task Manager), Windows, clock, focus, l1, Discord, Slack, Excel, Word, Spotify, VLC'
+Use-Named 'Undo'; Start-Sleep -Milliseconds 900; Expect-Board $began
+Use-Named 'Group apps by type'; Start-Sleep 2; Say "deeds, grouped: $(Read-Board)"; Save-Window 'deeds-grouped'; Expect-Board '*Messages(Discord+Slack)*Work(Excel+Word)*'
+Use-Named 'Tidy my dock'; Start-Sleep 2; Say "deeds, tidy: $(Read-Board)"; Save-Window 'deeds-tidy'; $tidy = Read-Board
+Use-Named 'Tidy my dock'; Start-Sleep 2; Expect-Board $tidy; Save-Window 'deeds-well'; Stop-Settings 'prefs-deeds'
+$answers = Join-Path $env:TEMP 'answers.txt'; $env:BOOKI_ANSWERS = $answers
+@('{"say": "I have tidied your dock for you!"}', '<think>{well}</think> {"dock": [{"name": "Talk", "items": [{"id": "p14"}, "p15"]}, "w:weather"], "settings": {"iconSize": 48}, "remove": [], "say": "Your chats are together, with the weather."}', '{"say": "Of course, it is all tidy now."}', '{"say": "Of course, it is all tidy now."}', '{"do": ["fix", "tidy"], "say": "What was broken goes, and the rest is in order."}') | Set-Content $answers -Encoding utf8NoBOM
+Start-Settings 'prefs-asks' 'dark' 'assistant'; Turn-Wheel 3; Save-Window 'asks'
+Use-Named "$([char]0x201C)Put my games in a group$([char]0x201D)"; Start-Sleep 2; Save-Window 'asks-proposal'; Expect-Board $began
+Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, applied: $(Read-Board), icons of $((Read-Config).iconSize)"; Expect-Board '*Talk(Discord+Slack)*'; if ((Read-Config).iconSize -ne 48) { Fail 'asks: the size did not change' }
+Send-Keys 'make it nice{ENTER}'; Start-Sleep 2; Save-Window 'asks-nothing'
+Send-Keys 'now really{ENTER}'; Start-Sleep 2; Save-Window 'asks-again'; Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, at last: $(Read-Board)"
+if ((Read-Board) -like '*Lost*') { Fail 'asks: it was not mended' }
+Remove-Item Env:BOOKI_ANSWERS; $script:more = @(); Stop-Settings 'prefs-asks'
 # The rest of the program busy: what is drawn does not wait for it.
 $env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true
 # A screen reader asks every window of the program, and the busy one too: this is asked to Windows alone.

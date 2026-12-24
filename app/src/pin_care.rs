@@ -178,6 +178,23 @@ fn is_missing(path: &str) -> bool {
                 .is_some_and(|target| target.to_lowercase().ends_with(".exe") && absent(&target))
 }
 
+/// The pins of the bar and its groups that open nothing any more. A Store app
+/// has no file to look for, and what is on another computer may be asleep.
+pub(crate) fn missing(pins: &[PinnedApp]) -> std::collections::HashSet<String> {
+    let all = pins
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+    let gone = |pin: &&PinnedApp| match pin.kind.as_str() {
+        "app" => !pin.path.is_empty() && !pin.keep && is_missing(&pin.path),
+        "folder" => {
+            let gone = |e: std::io::Error| e.kind() == std::io::ErrorKind::NotFound;
+            win::on_fixed_disk(&pin.path) && std::fs::metadata(&pin.path).is_err_and(gone)
+        }
+        _ => false,
+    };
+    all.filter(gone).map(|pin| pin.id.clone()).collect()
+}
+
 fn look(pin: &PinnedApp, catalog: &[DirItem]) -> Option<Finding> {
     let mut finding = Finding {
         id: pin.id.clone(),

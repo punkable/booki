@@ -585,6 +585,12 @@ impl Stage {
             Known::Sounds(sounds) => self.heard_sounds(sounds),
             Known::Clips(clips) => self.known_clips(clips),
             Known::Heard(what) => self.heard(what),
+            Known::Fact(super::prefs_stage::Fact::Talk(super::prefs_stage::Said::Did(
+                what,
+                done,
+            ))) => {
+                self.did(what, done);
+            }
             Known::Fact(fact) => self.fact(fact),
             Known::Found(query, files) => self.found_files(query, files),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
@@ -1106,6 +1112,7 @@ impl Stage {
                     self.offer_back("ungroup", said, before);
                 }
             }
+            Act::Deed(what) => self.put_right(what),
             Act::Style(id, key, value) => {
                 self.change(|pins| pins::style(pins, &id, key, value));
             }

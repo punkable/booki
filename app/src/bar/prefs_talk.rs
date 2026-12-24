@@ -56,7 +56,91 @@ fn ask_plan() {
     });
 }
 
+/// What a kind of app is called, for the group it goes to.
+fn kind_name(kind: &str) -> String {
+    let words = words(native_text::current());
+    words.get(&format!("assist.kind.{kind}")).into()
+}
+
 impl Stage {
+    /// Have the dock put right, on this PC and at once.
+    pub(super) fn put_right(&mut self, what: &'static str) {
+        self.close_menu();
+        self.keep_prefs();
+        if let Some(open) = &mut self.desk.prefs {
+            let talk = &mut open.state.talk;
+            (talk.trouble, talk.well, talk.undo, talk.draft) = (None, None, None, None);
+            talk.nothing = false;
+        }
+        spawn(async move {
+            let done = assistant::assistant_deed(what, kind_name).await;
+            know(Fact::Talk(Said::Did(what, done)));
+        });
+    }
+
+    pub(super) fn did(&mut self, what: &'static str, done: Result<assistant::Done, String>) {
+        let words = words(native_text::current());
+        let there = self
+            .desk
+            .prefs
+            .as_ref()
+            .is_some_and(|open| open.state.page == "assistant");
+        let (done, says) = match done {
+            Ok(done) if done.after.is_some() => (Some(done), ""),
+            Ok(_) => (None, "assist.well"),
+            // What is used is only known with Learning on.
+            Err(why) if why == "learn" => (None, "assist.learnOff"),
+            Err(_) => (None, "assist.failed"),
+        };
+        let Some((done, after)) = done.and_then(|mut done| {
+            let after = done.after.take()?;
+            Some((done, after))
+        }) else {
+            if let Some(open) = self.desk.prefs.as_mut().filter(|_| there) {
+                open.state.talk.well = Some(says);
+                return self.show_prefs(None);
+            }
+            self.say(super::notes::Note::done("info", words.get(says)));
+            return;
+        };
+        if done.asks {
+            // Something would leave the dock: seen first, wherever it began.
+            if !there {
+                self.open_prefs(Some("assistant"));
+            }
+            if let Some(open) = &mut self.desk.prefs {
+                open.state.talk.draft = serde_json::to_value(after)
+                    .ok()
+                    .map(|pins| (Some(pins), serde_json::Map::new()));
+            }
+            return self.show_prefs(None);
+        }
+        let mut same = false;
+        let saved = self.change(|pins| {
+            // Somebody moved something meanwhile: theirs stays.
+            let now = serde_json::to_value(&*pins).ok();
+            same = now == serde_json::to_value(&done.before).ok();
+            if same {
+                *pins = after;
+            }
+        });
+        if !saved || !same {
+            self.say(super::notes::Note::failed(words.get("assist.failed")));
+            return;
+        }
+        if there {
+            if let Some(open) = &mut self.desk.prefs {
+                open.state.talk.undo = Some(json!({ "pinned": done.before }));
+            }
+            return self.show_prefs(None);
+        }
+        let said = words.get(match what {
+            "fix" => "assist.fixed",
+            _ => "assist.done",
+        });
+        self.offer_back("sparkles", said.into(), done.before);
+    }
+
     pub(super) fn heard_talk(&mut self, said: Said) {
         let Some(open) = &mut self.desk.prefs else {
             return;
@@ -70,6 +154,7 @@ impl Stage {
                     ask_plan();
                 }
             }
+            Said::Did(..) => return,
             Said::Quota(all) => talk.quota = all,
             Said::Models(all) => talk.models = all,
             Said::Sends(all) => talk.sends = Some(all),
@@ -87,7 +172,13 @@ impl Stage {
             Said::Answer(_, Ok(answer)) => {
                 talk.busy = false;
                 let asked = talk.said.last().map(|(_, text)| text.clone());
-                talk.said.push((true, answer.say));
+                if talk.said.is_empty() {
+                    return; // it was stopped
+                }
+                if !answer.say.is_empty() {
+                    talk.said.push((true, answer.say));
+                }
+                talk.nothing = answer.nothing;
                 talk.wider = answer
                     .need_apps
                     .map(|many| (asked.unwrap_or_default(), many));
@@ -125,8 +216,8 @@ impl Stage {
         }
         // The same request again, now with the names it lacked.
         if wide {
-            let before = talk.said.len().saturating_sub(2);
-            talk.said.truncate(before);
+            let asked = talk.said.iter().rposition(|(its, _)| !its);
+            talk.said.truncate(asked.unwrap_or(0));
         }
         let before: Vec<Value> = talk
             .said
@@ -144,12 +235,13 @@ impl Stage {
         });
         talk.said.push((false, text));
         (talk.busy, talk.trouble, talk.undo, talk.wider) = (true, None, None, None);
+        (talk.nothing, talk.well) = (false, None);
         state.writing = "ask";
         state.written.clear();
         let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
         spawn(async move {
             let answer = match serde_json::from_value(question) {
-                Ok(question) => assistant::assistant_ask(question).await,
+                Ok(question) => assistant::assistant_ask(question, kind_name).await,
                 Err(_) => Err("text".into()),
             };
             know(Fact::Talk(Said::Answer(turn, answer)));
@@ -175,6 +267,12 @@ impl Stage {
                     return self.use_pref(super::prefs::Pref::Write("ask"), None);
                 }
                 self.put_question(text, false);
+            }
+            "deed" => {
+                let deeds = ask::DEEDS.iter().map(|(deed, ..)| *deed);
+                if let Some(deed) = deeds.into_iter().find(|deed| *deed == about) {
+                    return self.put_right(deed);
+                }
             }
             "ask-wide" => {
                 if let Some((text, _)) = talk.wider.take() {

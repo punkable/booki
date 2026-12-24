@@ -51,6 +51,8 @@ pub(crate) enum Act {
     Separator(String),
     Ungroup(String),
     Style(String, &'static str, Value),
+    /// One of the things the Assistant does by itself.
+    Deed(&'static str),
     Rename(String),
     Named,
     ChangeIcon(String),

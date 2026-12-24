@@ -24,6 +24,10 @@ pub(crate) struct Talk {
     pub quota: Vec<(String, f32, String)>,
     /// What there was before the last proposal was accepted.
     pub undo: Option<Value>,
+    /// The answer changes nothing, though something was asked for.
+    pub nothing: bool,
+    /// What Booki says of a deed that changed nothing: all was well, or why.
+    pub well: Option<&'static str>,
     /// What goes with a question, as it goes.
     pub sends: Option<Value>,
 }
@@ -35,12 +39,16 @@ pub(crate) struct Model {
     pub far: bool,
 }
 
-const IDEAS: [(&str, &str); 4] = [
-    ("assist.ideaTidy", "grid"),
-    ("assist.ideaUsed", "pin"),
-    ("assist.ideaGroups", "folder"),
-    ("assist.ideaSmall", "trash"),
+/// What Booki does by itself, its words and its mark.
+pub(crate) const DEEDS: [(&str, &str, &str); 5] = [
+    ("tidy", "assist.ideaTidy", "sparkles"),
+    ("group", "assist.ideaGroups", "folder"),
+    ("fix", "assist.ideaFix", "check"),
+    ("used", "assist.ideaUsed", "pin"),
+    ("unused", "assist.ideaSmall", "trash"),
 ];
+/// And what takes a model: wishes in somebody's own words.
+const WISHES: [&str; 3] = ["assist.wish1", "assist.wish2", "assist.wish3"];
 
 fn act(what: &'static str, about: &str) -> Act {
     Act::Pref(Pref::Do(what, about.into()))
@@ -50,15 +58,14 @@ pub(super) fn page(to: &mut Build) {
     to.title("sparkles", to.t("assist.title"), to.t("assist.hint"));
     match to.state.talk.ready {
         None => {}
-        Some(false) => {
-            to.section_that("sparkles", to.t("assist.can"), to.t("assist.calm"));
-            suggestions(to, false);
-            connect(to);
-            sends(to);
-        }
-        Some(true) => {
-            talk(to);
-            plan(to);
+        Some(ready) => {
+            deeds(to);
+            if ready {
+                talk(to);
+                plan(to);
+            } else {
+                connect(to);
+            }
             sends(to);
         }
     }
@@ -67,32 +74,100 @@ pub(super) fn page(to: &mut Build) {
     to.leads(to.t("learn.title"), to.t("learn.hint"), "learning");
 }
 
-fn suggestions(to: &mut Build, does: bool) {
-    let many = if to.wide < 480.0 { 1.0 } else { 2.0 };
-    let wide = (to.wide - 32.0 - 10.0 * (many - 1.0)) / many;
-    let [x, y, ..] = to.row((4.0 / many) * 52.0 + 20.0);
-    for (nth, (key, glyph)) in IDEAS.into_iter().enumerate() {
-        let nth = nth as f32;
-        let place = [
-            x + 16.0 + (nth % many) * (wide + 10.0),
-            y + 14.0 + (nth / many).floor() * 52.0,
-            wide,
-            44.0,
-        ];
-        let says = to.t(key);
+/// Whether the proposal is part of what is being talked about.
+fn talking(talk: &Talk) -> bool {
+    talk.ready == Some(true) && !talk.said.is_empty()
+}
+
+/// What it does at once, and under it what came of it.
+fn deeds(to: &mut Build) {
+    to.section_that("sparkles", to.t("assist.can"), to.t("assist.calm"));
+    let many = if to.wide < 480.0 { 1 } else { 2 };
+    let room = to.wide - 28.0;
+    let part = (room - 10.0 * (many as f32 - 1.0)) / many as f32;
+    let lines = 1 + (DEEDS.len() - 1).div_ceil(many);
+    let [x, y, ..] = to.row(lines as f32 * 50.0 + 18.0);
+    for (nth, (deed, key, glyph)) in DEEDS.into_iter().enumerate() {
+        // The first one is what most people come for.
+        let place = if nth == 0 {
+            [x + 14.0, y + 14.0, room, 42.0]
+        } else {
+            let (column, line) = ((nth - 1) % many, 1 + (nth - 1) / many);
+            let left = x + 14.0 + column as f32 * (part + 10.0);
+            [left, y + 14.0 + line as f32 * 50.0, part, 42.0]
+        };
+        let kind = if nth == 0 { Kind::Primary } else { Kind::Plain };
+        let cell = Cell::new(place, Look::Button { glyph, kind }, to.t(key));
+        to.push(cell.does(act("deed", deed)));
+    }
+    let talk = to.state.talk.clone();
+    if !talking(&talk) {
+        came(to, &talk);
+    }
+    to.end("");
+}
+
+/// What was done, with the way back, or what would be.
+fn came(to: &mut Build, talk: &Talk) {
+    if let Some(why) = talk.well {
+        told(to, to.t(why), None);
+    }
+    if let Some(before) = &talk.undo {
+        told(
+            to,
+            to.t("assist.done"),
+            Some((to.t("act.undo"), "ask-undo")),
+        );
+        if before["pinned"].is_array() {
+            let all = pin_changes(&before["pinned"], &to.now["pinned"], to);
+            changes(to, all);
+            to.row_plain(8.0);
+        }
+    }
+    if let Some(draft) = &talk.draft {
+        proposal(to, draft);
+    }
+}
+
+/// A line with a mark, and what can be done about it.
+fn told(to: &mut Build, says: &str, does: Option<(&str, &'static str)>) {
+    let room = to.wide - if does.is_some() { 180.0 } else { 64.0 };
+    let tall = to.tall(says, 13.0, room).max(18.0) + 32.0;
+    let [x, y, wide, _] = to.row(tall);
+    let mark = [x + 18.0, y + 17.0, 16.0, 16.0];
+    to.push(Cell::new(mark, Look::Mark("check", Kind::Primary), ""));
+    let place = [x + 46.0, y + 16.0, room, tall - 30.0];
+    to.push(Cell::new(place, words(13.0, true, false), says));
+    if let Some((label, does)) = does {
+        let long = (to.measure)(label, 13.0, 600) + 32.0;
         let look = Look::Button {
-            glyph,
+            glyph: "",
             kind: Kind::Plain,
         };
-        if does {
-            to.push(Cell::new(place, look, says).does(act("ask", says)));
-        } else {
-            to.push(Cell::new(place, Look::Leaf, ""));
-            let mark = [place[0] + 14.0, place[1] + 14.0, 16.0, 16.0];
-            to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
-            let label = [place[0] + 42.0, place[1], wide - 52.0, 44.0];
-            to.push(Cell::new(label, words(13.0, false, false), says));
-        }
+        let place = [x + wide - long - 14.0, y + 9.0, long, 32.0];
+        to.push(Cell::new(place, look, label).does(act(does, "")));
+    }
+}
+
+fn changes(to: &mut Build, all: Vec<(&'static str, String)>) {
+    for (glyph, says) in all {
+        let room = to.wide - 64.0;
+        let tall = to.tall(&says, 13.0, room);
+        let [x, y, ..] = to.row_plain(tall + 12.0);
+        let mark = [x + 18.0, y + 7.0, 15.0, 15.0];
+        to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
+        let place = [x + 46.0, y + 5.0, room, tall + 2.0];
+        to.push(Cell::new(place, words(13.0, false, false), says));
+    }
+}
+
+/// Some wishes, for who does not know what to write.
+fn wishes(to: &mut Build) {
+    for key in WISHES {
+        let says = to.t(key);
+        let place = to.row(42.0);
+        let cell = Cell::new(place, Look::Leads, format!("“{says}”"));
+        to.push(cell.does(act("ask", says)));
     }
 }
 
@@ -172,11 +247,7 @@ fn talk(to: &mut Build) {
     if let Some(why) = &talk.trouble {
         to.notice(3, to.words.get(&format!("assist.err.{why}")), None);
     }
-    if talk.undo.is_some() {
-        let back = Some((to.t("act.undo"), act("ask-undo", "")));
-        to.notice(1, to.t("assist.done"), back);
-    }
-    to.open();
+    to.section_that("agent-working", to.t("assist.own"), to.t("assist.ownHint"));
     for (its, says) in &talk.said {
         // The person's at the right, the assistant's at the left.
         let most = to.wide * 0.76;
@@ -223,8 +294,18 @@ fn talk(to: &mut Build) {
         let place = to.row(40.0);
         to.push(Cell::new(place, Look::Leads, to.t("assist.widerNo")).does(act("ask-narrow", "")));
     }
-    if let Some(draft) = &talk.draft {
-        proposal(to, draft);
+    if talk.nothing && !talk.busy {
+        // It may say otherwise: this is what Booki knows.
+        let says = to.t("assist.nothing");
+        let tall = to.tall(says, 13.0, to.wide - 64.0);
+        let [x, y, wide, _] = to.row(tall + 26.0);
+        let mark = [x + 18.0, y + 13.0, 15.0, 15.0];
+        to.push(Cell::new(mark, Look::Mark("info", Kind::Primary), ""));
+        let place = [x + 46.0, y + 12.0, wide - 64.0, tall + 2.0];
+        to.push(Cell::new(place, words(13.0, false, false), says));
+    }
+    if talking(&talk) {
+        came(to, &talk);
     }
     // Where it is asked.
     let [x, y, wide, _] = to.row(62.0);
@@ -252,7 +333,7 @@ fn talk(to: &mut Build) {
         cell.does(act("ask", ""))
     });
     if talk.said.is_empty() {
-        suggestions(to, true);
+        wishes(to);
     }
     to.end("");
 }
@@ -277,14 +358,7 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
             all.push(("sliders", says));
         }
     }
-    for (glyph, says) in all {
-        let tall = to.tall(&says, 13.0, wide - 64.0);
-        let [x, y, ..] = to.row_plain(tall + 12.0);
-        let mark = [x + 18.0, y + 7.0, 15.0, 15.0];
-        to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
-        let place = [x + 46.0, y + 5.0, wide - 64.0, tall + 2.0];
-        to.push(Cell::new(place, words(13.0, false, false), says));
-    }
+    changes(to, all);
     let [x, y, ..] = to.row_plain(54.0);
     let mut left = x + 14.0;
     for (glyph, key, kind, does) in [
@@ -315,8 +389,17 @@ fn setting(to: &Build, key: &str, value: &Value) -> Option<String> {
         "iconSize" => ("ap.iconSize", format!("{value} px")),
         "spacing" => ("ap.spacing", format!("{value} px")),
         "cornerRadius" => ("ap.radius", format!("{value} px")),
-        "magnification" | "showLabels" | "showIndicators" => {
+        "notchPosition" => {
+            let key = match text {
+                "start" => "be.notchStart",
+                "end" => "be.notchEnd",
+                _ => "be.notchCenter",
+            };
+            ("be.position", to.t(key).into())
+        }
+        "magnification" | "showLabels" | "showIndicators" | "hideInFullscreen" => {
             let label = match key {
+                "hideInFullscreen" => "be.hideInFullscreen",
                 "magnification" => "be.magnify",
                 "showLabels" => "be.showLabels",
                 _ => "be.showIndicators",
@@ -380,12 +463,19 @@ fn pin_changes(before: &Value, after: &Value, to: &Build) -> Vec<(&'static str, 
         "assist.do.add",
         new.into_iter().map(|at| now[at].pin).collect(),
     );
-    let gone = some(&was, &now);
-    say(
-        "trash",
-        "assist.do.remove",
-        gone.into_iter().map(|at| was[at].pin).collect(),
-    );
+    // What was there twice is still there once.
+    let still = |pin: &Value| {
+        let path = pin["path"].as_str().filter(|path| !path.is_empty());
+        let same = |row: &Row| {
+            let other = row.pin["path"].as_str().unwrap_or("");
+            path.is_some_and(|path| other.eq_ignore_ascii_case(path))
+        };
+        now.iter().any(same)
+    };
+    let gone = some(&was, &now).into_iter().map(|at| was[at].pin);
+    let (twice, gone): (Vec<&Value>, Vec<&Value>) = gone.partition(|pin| still(pin));
+    say("trash", "assist.do.remove", gone);
+    say("minus", "assist.do.twice", twice);
     let out = now.iter().filter(|row| {
         let old = find(&was, row.pin).map(|at| was[at].group.is_some());
         row.group.is_none() && old == Some(true)
@@ -431,7 +521,8 @@ fn pin_changes(before: &Value, after: &Value, to: &Build) -> Vec<(&'static str, 
             .filter(|row| find(other, row.pin).is_some_and(|at| other[at].group == row.group));
         same.map(|row| id(row.pin)).collect()
     };
-    if order(&was, &now) != order(&now, &was) {
+    // With nothing else to tell, it was the lines or a group that opened.
+    if order(&was, &now) != order(&now, &was) || (all.is_empty() && before != after) {
         all.push(("grid", to.t("assist.do.order").into()));
     }
     all
@@ -650,6 +741,7 @@ mod tests {
             Some(after),
             [("iconSize".to_string(), json!(56))].into_iter().collect(),
         ));
+        prefs.talk.nothing = true;
         prefs.open.insert("sends");
         for lang in ["en", "es", "de"] {
             drawn(&prefs, &now, 720.0, lang);
@@ -665,5 +757,32 @@ mod tests {
         ] {
             assert!(has(text), "{text}");
         }
+    }
+
+    #[test]
+    fn what_was_done_is_told_with_the_way_back_and_needs_no_key() {
+        let app =
+            |id: &str, path: &str| json!({ "id": id, "kind": "app", "name": id, "path": path });
+        let mut now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        now["pinned"] = json!([app("b", "b.exe"), app("a", "a.exe")]);
+        let mut prefs = at_ready(false);
+        let before = json!([app("a", "a.exe"), app("b", "b.exe"), app("again", "A.exe")]);
+        prefs.talk.undo = Some(json!({ "pinned": before }));
+        for lang in ["en", "es", "de", "fr", "pt"] {
+            for wide in [420.0, 900.0] {
+                drawn(&prefs, &now, wide, lang);
+            }
+        }
+        let sheet = drawn(&prefs, &now, 900.0, "en");
+        let does = |what: &'static str, about: &str| {
+            let act = Some(act(what, about));
+            sheet.cells.iter().any(|cell| cell.act == act)
+        };
+        for (deed, ..) in DEEDS {
+            assert!(does("deed", deed), "{deed}");
+        }
+        assert!(does("ask-undo", ""));
+        let has = |text: &str| sheet.cells.iter().any(|cell| cell.name == text);
+        assert!(has("Take off, it is there twice: again") && has("Change the order"));
     }
 }

@@ -1,9 +1,9 @@
 //! Between the dock and the model: it is told with short ids instead of
 //! paths, and its answer is turned back into real pins. Nothing it leaves out
 //! is lost, nothing it makes up gets in.
+use super::tidy::Deed;
 use crate::app_shelf::Shelf;
 use crate::config::PinnedApp;
-use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 
@@ -28,33 +28,71 @@ fn words(text: &str) -> HashSet<String> {
         .collect()
 }
 
-#[derive(Deserialize, Default)]
+/// A place of the new dock, however the model wrote it.
+#[derive(Default)]
 struct Place {
-    #[serde(default)]
     id: String,
-    #[serde(default)]
     name: Option<String>,
-    #[serde(default)]
     items: Option<Vec<String>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default)]
 pub(super) struct Reply {
     say: String,
-    #[serde(default)]
     dock: Option<Vec<Place>>,
-    #[serde(default)]
-    remove: Option<Vec<String>>,
-    #[serde(default)]
-    settings: Option<Map<String, Value>>,
-    #[serde(default, rename = "needApps")]
-    need_apps: Option<bool>,
+    remove: Vec<String>,
+    settings: Map<String, Value>,
+    need_apps: bool,
+    /// It means to change nothing: it only answers.
+    only_says: bool,
+    deeds: Vec<Deed>,
 }
 
-/// The object in what the model wrote, with or without words around it.
+fn id_of(value: &Value) -> Option<String> {
+    let id = value.as_str().or_else(|| value["id"].as_str())?;
+    Some(id.trim().to_string())
+}
+fn ids(value: &Value) -> Vec<String> {
+    let all = value.as_array().into_iter().flatten();
+    all.filter_map(id_of).collect()
+}
+fn place(value: &Value) -> Option<Place> {
+    let items = value["items"].is_array().then(|| ids(&value["items"]));
+    let id = id_of(value).filter(|id| !id.is_empty());
+    let id = id.or_else(|| match &items {
+        Some(_) => Some("new".into()),
+        None => (value["kind"] == "separator").then(|| "separator".into()),
+    })?;
+    let name = value["name"].as_str().map(str::to_string);
+    Some(Place { id, name, items })
+}
+
+/// The object in what the model wrote, with or without words around it. Models
+/// take liberties with the shape: whatever is understood counts.
 pub(super) fn read(text: &str) -> Option<Reply> {
-    let object = text.get(text.find('{')?..=text.rfind('}')?)?;
-    serde_json::from_str(object).ok()
+    const FIELDS: [&str; 5] = ["say", "do", "dock", "remove", "settings"];
+    let starts = text.match_indices('{').take(60);
+    let object = starts.into_iter().find_map(|(at, _)| {
+        let mut all = serde_json::Deserializer::from_str(&text[at..]).into_iter::<Value>();
+        let object = all.next()?.ok()?;
+        let ours = FIELDS.iter().any(|field| object.get(field).is_some());
+        ours.then_some(object)
+    })?;
+    let deeds = match &object["do"] {
+        Value::String(one) => vec![one.clone()],
+        all => ids(all),
+    };
+    Some(Reply {
+        say: object["say"].as_str().unwrap_or_default().into(),
+        dock: object["dock"]
+            .as_array()
+            .map(|all| all.iter().filter_map(place).collect()),
+        remove: ids(&object["remove"]),
+        settings: object["settings"].as_object().cloned().unwrap_or_default(),
+        need_apps: object["needApps"] == true,
+        only_says: object["onlySays"] == true,
+        deeds: deeds.iter().filter_map(|name| Deed::of(name)).collect(),
+    })
 }
 
 fn number(value: &Value, least: i64, most: i64) -> Option<Value> {
@@ -67,17 +105,20 @@ fn one_of(value: &Value, known: &[&str]) -> Option<Value> {
 /// The settings it may propose, and only with values Settings itself offers.
 fn setting(key: &str, value: &Value) -> Option<Value> {
     match key {
+        "notchPosition" => one_of(value, &["start", "center", "end"]),
         "theme" => one_of(value, &["system", "light", "dark"]),
         "edge" => one_of(value, &["bottom", "top", "left", "right"]),
         "autoHideMode" => one_of(value, &["off", "smart", "edge"]),
         "iconSize" => number(value, 28, 80),
         "spacing" => number(value, 0, 20),
         "cornerRadius" => number(value, 0, 24),
-        "magnification" | "showLabels" | "showIndicators" => value.as_bool().map(|_| value.clone()),
+        "magnification" | "showLabels" | "showIndicators" | "hideInFullscreen" => {
+            value.as_bool().map(|_| value.clone())
+        }
         _ => None,
     }
 }
-const SETTINGS: [&str; 9] = [
+const SETTINGS: [&str; 11] = [
     "theme",
     "edge",
     "autoHideMode",
@@ -87,6 +128,29 @@ const SETTINGS: [&str; 9] = [
     "magnification",
     "showLabels",
     "showIndicators",
+    "hideInFullscreen",
+    "notchPosition",
+];
+/// Every widget there is: the ones that are not on the dock can be added.
+const WIDGETS: [&str; 18] = [
+    "clock",
+    "calendar",
+    "weather",
+    "system",
+    "battery",
+    "devices",
+    "wifi",
+    "bluetooth",
+    "winsettings",
+    "media",
+    "volume",
+    "ai",
+    "notes",
+    "clipboard",
+    "focus",
+    "collector",
+    "updates",
+    "lighting",
 ];
 
 pub(super) fn settings_now(config: &Value) -> Value {
@@ -103,14 +167,24 @@ impl Reply {
     }
 
     pub(super) fn need_apps(&self) -> bool {
-        self.need_apps == Some(true)
+        self.need_apps
+    }
+    pub(super) fn only_says(&self) -> bool {
+        self.only_says
+    }
+
+    /// What Booki is asked to do by itself. With an order of its own there is
+    /// nothing left to put in order.
+    pub(super) fn deeds(&self) -> impl Iterator<Item = Deed> + '_ {
+        let own = self.dock.as_ref().is_some_and(|all| !all.is_empty());
+        let all = self.deeds.iter().copied();
+        all.filter(move |deed| !own || !matches!(deed, Deed::Tidy | Deed::Group))
     }
 
     /// Only what is really different from now.
     pub(super) fn settings(&self, config: &Value) -> Map<String, Value> {
         self.settings
             .iter()
-            .flatten()
             .filter_map(|(key, value)| Some((key.clone(), setting(key, value)?)))
             .filter(|(key, value)| config.get(key) != Some(value))
             .collect()
@@ -129,6 +203,9 @@ pub(super) struct Board {
     ranks: HashMap<String, usize>,
     /// Id → days without opening it.
     unused: HashMap<String, u32>,
+    /// Ids of what is not there any more, and of what is on the dock twice.
+    missing: HashSet<String>,
+    twice: HashSet<String>,
 }
 
 fn can_be_grouped(pin: &PinnedApp) -> bool {
@@ -140,6 +217,7 @@ impl Board {
         pins: &[PinnedApp],
         shelf: &Shelf,
         unused: &[(String, u32)],
+        (missing, twice): (&HashSet<String>, &HashSet<String>),
         reach: Reach,
     ) -> Self {
         let used: HashMap<&str, usize> = shelf
@@ -154,6 +232,8 @@ impl Board {
             others: 0,
             ranks: HashMap::new(),
             unused: HashMap::new(),
+            missing: HashSet::new(),
+            twice: HashSet::new(),
         };
         for pin in pins {
             let id = board.keep(pin, shelf, &used);
@@ -165,6 +245,12 @@ impl Board {
         for (id, pin) in &board.pins {
             if let Some((_, days)) = unused.iter().find(|(known, _)| *known == pin.id) {
                 board.unused.insert(id.clone(), *days);
+            }
+            if missing.contains(&pin.id) {
+                board.missing.insert(id.clone());
+            }
+            if twice.contains(&pin.id) {
+                board.twice.insert(id.clone());
             }
         }
         let paths: HashSet<&str> = board
@@ -245,6 +331,12 @@ impl Board {
         if let Some(days) = self.unused.get(id) {
             told["unusedDays"] = (*days).into();
         }
+        if self.missing.contains(id) {
+            told["missing"] = true.into();
+        }
+        if self.twice.contains(id) {
+            told["twice"] = true.into();
+        }
         told
     }
 
@@ -285,10 +377,26 @@ impl Board {
             .collect()
     }
 
+    /// "w:weather"… for the widgets that are not on the dock.
+    pub(super) fn widgets(&self) -> Value {
+        let there = |kind: &str| {
+            let mut all = self.pins.iter();
+            all.any(|(_, pin)| pin.widget.as_deref() == Some(kind))
+        };
+        let new = WIDGETS.iter().filter(|kind| !there(kind));
+        new.map(|kind| Value::from(format!("w:{kind}"))).collect()
+    }
+
     /// The real pin an id stands for, once.
     fn take(&self, id: &str, taken: &mut HashSet<String>) -> Option<PinnedApp> {
         let pin = match self.pin(id) {
             Some(pin) => pin.clone(),
+            None if id.starts_with("w:") => PinnedApp {
+                id: fresh(),
+                kind: "widget".into(),
+                widget: Some(WIDGETS.iter().find(|kind| **kind == &id[2..])?.to_string()),
+                ..Default::default()
+            },
             None => {
                 let (_, name, path, _) = self.apps.iter().find(|(known, ..)| known == id)?;
                 serde_json::from_value(
@@ -301,7 +409,7 @@ impl Board {
     }
 
     pub(super) fn build(&self, reply: &Reply) -> Vec<PinnedApp> {
-        let removed: HashSet<&str> = reply.remove.iter().flatten().map(String::as_str).collect();
+        let removed: HashSet<&str> = reply.remove.iter().map(String::as_str).collect();
         let places = reply.dock.as_deref().unwrap_or_default();
         // Said to be somewhere: it is not put back where it was.
         let placed: HashSet<&str> = places
@@ -415,7 +523,7 @@ impl Board {
 }
 
 /// A new pin's own id.
-fn fresh() -> String {
+pub(super) fn fresh() -> String {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
     format!(
@@ -461,7 +569,8 @@ mod tests {
             ],
             keys: HashMap::from([("C:/secret/chrome.exe".into(), "C:/secret/chrome.exe".into())]),
         };
-        Board::new(&pins(), &shelf, &[("2".into(), 40)], reach)
+        let marks = (&HashSet::from(["5".into()]), &HashSet::new());
+        Board::new(&pins(), &shelf, &[("2".into(), 40)], marks, reach)
     }
     /// "Chrome Work(Word Excel) notes"
     fn shape(pins: &[PinnedApp]) -> String {
@@ -559,7 +668,39 @@ mod tests {
             "Chrome Steam Work(Word Excel) notes"
         );
         assert!(read("Sorry, no.").is_none());
+        assert!(read("Sorry, {no}.").is_none());
         assert!(read("```json\n{\"say\":\"hi\"}\n```").is_some());
+    }
+
+    #[test]
+    fn what_models_write_in_their_own_way_is_understood() {
+        // Only ids, things as objects, a group that says nothing of being new.
+        assert_eq!(
+            after(
+                json!({ "dock": ["p2", { "name": "Mix", "items": [{ "id": "p1" }, "p6"] }, { "kind": "separator" }] })
+            ),
+            "Steam Work(Word Excel) Mix(Chrome notes) |"
+        );
+        let thought = "<think>{maybe} so {\"id\": \"p1\"}</think> Here: {\"do\": \"tidy\", \"say\": \"ok\"} Done!";
+        let reply = read(thought).unwrap();
+        assert_eq!(reply.deeds().collect::<Vec<_>>(), [Deed::Tidy]);
+        let both = json!({ "do": ["tidy", "fix", "dance"], "dock": ["p1"] }).to_string();
+        let both: Vec<Deed> = read(&both).unwrap().deeds().collect();
+        assert_eq!(both, [Deed::Fix], "its own order is not undone");
+    }
+
+    #[test]
+    fn widgets_can_be_added_and_what_is_wrong_is_told() {
+        let board = board();
+        assert!(board.widgets().to_string().contains("w:weather"));
+        assert!(
+            !board.widgets().to_string().contains("w:notes"),
+            "it is there"
+        );
+        assert_eq!(board.describe()[2]["items"][1]["missing"], true);
+        let now = board.build(&read(r#"{"dock": ["p1", "w:weather", "w:nothing"]}"#).unwrap());
+        let kinds: Vec<_> = now.iter().map(|pin| pin.widget.as_deref()).collect();
+        assert_eq!(kinds, [None, None, None, Some("notes"), Some("weather")]);
     }
 
     #[test]

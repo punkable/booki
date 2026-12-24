@@ -124,6 +124,8 @@ pub(crate) enum Said {
     Sends(Value),
     /// To the question of this number.
     Answer(u32, Result<crate::assistant::Answer, String>),
+    /// What Booki did by itself, and which of its deeds it was.
+    Did(&'static str, Result<crate::assistant::Done, String>),
     /// The key was taken, or why not.
     Key(Result<Vec<(String, f32, String)>, String>),
 }
@@ -446,16 +448,10 @@ impl Stage {
             }
             "apps" => {
                 ask_shelf(false);
-                let pins = self.cfg.pinned.iter();
-                let pins = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
-                let files = pins.filter(|pin| matches!(pin.kind.as_str(), "app" | "folder"));
-                let files = files.filter(|pin| !pin.path.is_empty());
-                let (ids, paths): (Vec<String>, Vec<String>) =
-                    files.map(|pin| (pin.id.clone(), pin.path.clone())).unzip();
-                spawn(async move {
-                    let there = crate::files::paths_exist(paths).await.unwrap_or_default();
-                    let gone = ids.into_iter().zip(there).filter(|(_, there)| !there);
-                    know(Fact::Missing(gone.map(|(id, _)| id).collect()));
+                let pins = self.cfg.pinned.clone();
+                std::thread::spawn(move || {
+                    let gone = crate::pin_care::missing(&pins);
+                    know(Fact::Missing(gone.into_iter().collect()));
                 });
             }
             _ => {}

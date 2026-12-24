@@ -337,7 +337,10 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             let page = |tab: &str| Act::Settings(Some(tab.into()));
             all.push(Item::Back(Menu::Dock));
             all.push(Item::Head(text("refine.organize"), String::new()));
-            all.push(row("sparkles", text("assist.menu"), page("assistant")));
+            let tidy = Act::Deed("tidy");
+            all.push(row("sparkles", text("assist.ideaTidy"), tidy));
+            all.push(row("check", text("assist.ideaFix"), Act::Deed("fix")));
+            all.push(row("agent-working", text("assist.menu"), page("assistant")));
             all.push(row("grid", text("workspace.library"), page("apps")));
             for id in on.away {
                 if let Some(pin) = pin(id) {

@@ -3,25 +3,6 @@
 
 use super::*;
 
-/// Which of these paths exist on THIS machine (used after importing a config
-/// from another PC to flag pins whose program lives somewhere else here).
-/// Off the UI thread: a `\\server` path on a dead share takes seconds to fail.
-pub(crate) async fn paths_exist(paths: Vec<String>) -> Result<Vec<bool>, String> {
-    util::blocking(move || {
-        paths
-            .iter()
-            .map(|p| {
-                let p = p.trim();
-                // Web links (pinned URLs) aren't files — never flag them "not found".
-                if p.starts_with("http://") || p.starts_with("https://") {
-                    return true;
-                }
-                !p.is_empty() && std::path::Path::new(p).exists()
-            })
-            .collect()
-    })
-    .await
-}
 /// Windows "Open with…" dialog for a file.
 pub(crate) async fn open_with(path: String) -> Result<(), String> {
     #[cfg(windows)]

@@ -19,8 +19,24 @@ const NAME: &str = "Booki/OpenCodeGo";
 #[cfg(all(windows, booki_dev))]
 const NAME: &str = "BookiDev/OpenCodeGo";
 
+/// Only in the edition Booki is tested with: answers written beforehand, one
+/// a line, in place of OpenCode. Nothing is sent then, nor any key read.
+#[cfg(booki_dev)]
+fn rehearsed() -> Option<Vec<String>> {
+    let file = std::env::var("BOOKI_ANSWERS").ok()?;
+    let text = std::fs::read_to_string(file).ok()?;
+    Some(text.lines().map(str::to_string).collect())
+}
+#[cfg(not(booki_dev))]
+fn rehearsed() -> Option<Vec<String>> {
+    None
+}
+
 #[cfg(windows)]
 pub(super) fn key() -> Option<String> {
+    if rehearsed().is_some() {
+        return Some(String::new());
+    }
     crate::win::secret::read(NAME)
 }
 #[cfg(windows)]
@@ -142,6 +158,9 @@ fn read_quota(data: &Value) -> Vec<UsageWindow> {
 }
 
 pub(super) fn quota(key: &str) -> Result<Vec<UsageWindow>, String> {
+    if rehearsed().is_some() {
+        return Ok(Vec::new());
+    }
     let found = read_quota(&send("/v1/usage", Some(key), None, None)?);
     *QUOTA.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), found.clone()));
     Ok(found)
@@ -235,6 +254,11 @@ pub(super) fn chat(
     session: &str,
     messages: &[Value],
 ) -> Result<String, String> {
+    if let Some(all) = rehearsed() {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        return all.get(next).cloned().ok_or_else(|| "offline".into());
+    }
     let models = models()?;
     let model = pick(&models, chosen, global).ok_or("answer")?;
     let plain = json!({ "model": model.id, "messages": messages, "stream": false });
