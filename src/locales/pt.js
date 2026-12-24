@@ -12,7 +12,7 @@ export default {
   "ab.devUpdates": "Booki Dev usa compilações locais. As atualizações oficiais estão desativadas nesta edição.",
   "ab.donateHint": "Se você curte e quer apoiar, doações são bem-vindas (opcional, obrigado!):",
   "ab.downloading": "Baixando…",
-  "ab.engine": "Motor em Rust, leve",
+  "ab.engine": "Dock e motor em Rust",
   "ab.error": "Falha na atualização.",
   "ab.free": "Projeto livre",
   "ab.installing": "Instalando… o Booki vai fechar e reabrir sozinho.",

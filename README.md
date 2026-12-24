@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/banner-dark.jpg" />
-    <img src="docs/presentation/banner-light.jpg" width="1000" alt="Booki, a calm dock for Windows that learns how you work, with its bar of apps, a group, a folder and live widgets" />
+    <img src="docs/presentation/banner-light.jpg" width="1000" alt="Booki, a light dock for Windows, made in Rust, with its bar of apps, a group, a folder and live widgets" />
   </picture>
 </p>
 
@@ -67,7 +67,7 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 
 ## A light dock, made in Rust
 
-<p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A Rust engine, light by design: what Rust follows all day, the dock it draws, and what it weighs" /></p>
+<p align="center"><img src="docs/presentation/engine-en.jpg" width="1000" alt="A light dock, made in Rust: what Rust follows all day, the dock it draws, and what it weighs" /></p>
 
 - **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
 - **Rust draws the dock, the notch and most of what they open**: menus, notices, groups and folders, the notch's card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock, with Direct2D and Windows' own compositor. There is no web page behind them.
@@ -104,6 +104,7 @@ Measured on a real Windows with six apps and two widgets: **9.4 MB** with the do
 
 The dock, redrawn in Rust: lighter, quieter, and it learns how you work
 
+- About two thirds of Booki’s code is Rust now: the engine, the dock, the notch and almost everything they open. Settings and the larger panels (notes, weather, focus, AI usage, updates and the Collector) are still web pages, loaded only while you use them. The earlier web dock stays as a spare, in case the new one does not draw well on a PC.
 - Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.
 - Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.
 - An open app is recognised by its program and not by the title of its window: a song playing or an open file no longer make it look closed, or open twice.

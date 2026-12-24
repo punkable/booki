@@ -8,10 +8,10 @@ import { Icon, useModalControls } from "./ui.jsx";
 import { isotype } from "../brand-mark.js";
 
 const OLDER = "https://github.com/punkable/booki/tree/main/docs/releases";
-const ICONS = { settings: "settings", sparkles: "sparkles", search: "search", undo: "take-out", performance: "zap" };
+const ICONS = { undo: "take-out", performance: "zap" };
 
 function SectionIcon({ name }) {
-  return <Icon name={ICONS[name] || "info"} className="release-icon" />;
+  return <Icon name={ICONS[name] || name} className="release-icon" />;
 }
 
 function Release({ entry }) {

@@ -103,9 +103,9 @@ try {
       : 'radial-gradient(760px 560px at 6% -10%, rgba(150,84,46,.75), transparent 70%), radial-gradient(820px 620px at 98% 0%, rgba(20,92,96,.7), transparent 70%), #0f0e12'}"></div>
       <div style="position:relative;height:560px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;color:${light ? '#1c1a1e' : '#f7f4ef'}">
         <img src="${brand(light ? 'logo' : 'logowhite')}" style="height:104px">
-        <div style="font-size:30px;font-weight:500;letter-spacing:-.02em;opacity:.78">A calm dock for Windows that learns how you work</div>
+        <div style="font-size:30px;font-weight:500;letter-spacing:-.02em;opacity:.78">A light dock for Windows, made in Rust</div>
         <img src="${shots[`dock-${theme}`].src}" style="width:1240px;margin-top:20px">
-        <div style="display:flex;gap:14px;align-items:center;font-size:20px;font-weight:600;letter-spacing:-.01em;opacity:.72">${['Rust engine', `${WEIGHT.installerMB} MB to install`, 'Free and open source'].map((fact) => `<span>${fact}</span>`).join('<i style="width:5px;height:5px;border-radius:5px;background:#dfaa75"></i>')}</div>
+        <div style="display:flex;gap:14px;align-items:center;font-size:20px;font-weight:600;letter-spacing:-.01em;opacity:.72">${[`${WEIGHT.restMB} MB at rest`, `${WEIGHT.installerMB} MB to install`, 'Free and open source'].map((fact) => `<span>${fact}</span>`).join('<i style="width:5px;height:5px;border-radius:5px;background:#dfaa75"></i>')}</div>
       </div>`);
   }
 
@@ -117,10 +117,10 @@ try {
   await render('engine-en.jpg', 1920, 880, `<div style="position:absolute;inset:0;background:radial-gradient(900px 700px at 0% 0%, rgba(150,84,46,.7), transparent 70%), radial-gradient(1000px 760px at 100% 0%, rgba(20,92,96,.7), transparent 70%), #0f0e12"></div>
     <div style="position:absolute;inset:0;padding:84px 100px;color:#f7f4ef;display:flex;flex-direction:column">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:60px">
-        <div><div style="font-size:92px;line-height:.98;font-weight:770;letter-spacing:-.045em">A Rust engine.<br><span style="color:#dfaa75">Light by design.</span></div></div>
+        <div><div style="font-size:92px;line-height:.98;font-weight:770;letter-spacing:-.045em">A light dock.<br><span style="color:#dfaa75">Made in Rust.</span></div></div>
         <div style="width:760px;display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end;padding-top:12px">${does.map((what) => `<span style="padding:11px 20px;border-radius:40px;background:#ffffff12;border:1px solid #ffffff1f;font-size:20px;font-weight:560">${what}</span>`).join('')}</div>
       </div>
-      <p style="margin:34px 0 0;width:1180px;font-size:27px;line-height:1.45;opacity:.76">Rust watches, decides and draws the dock and the notch. Panels are loaded when you open them, and leave when you are done.</p>
+      <p style="margin:34px 0 0;width:1180px;font-size:27px;line-height:1.45;opacity:.76">Rust follows your PC and draws the dock, the notch and most of what they open. Settings and the larger panels are pages that load when you open them, and leave when you are done.</p>
       <img src="${shots['dock-dark'].src}" style="width:1180px;margin:44px auto 40px">
       <div style="display:flex;gap:22px;margin-top:auto">${fact(WEIGHT.installerMB, 'MB', 'The whole installer. Nothing else to add.')}${fact(WEIGHT.restMB, 'MB', 'All of Booki at rest: one process and no browser.')}${fact(WEIGHT.idleCpu, '%', 'Of one processor core, with the dock tucked away.')}</div>
     </div>`);
