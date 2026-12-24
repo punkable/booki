@@ -1,5 +1,5 @@
 //! Booki's own shortcuts, for its installer: `booki-dock.exe --shortcut menu`,
-//! `desktop` or `none`. They carry the name Windows knows Booki by, which is
+//! `desktop`, `anew` (those that are there) or `none`. They carry the name Windows knows Booki by, which is
 //! what lets its notices be shown.
 use super::apps::APP_USER_MODEL_ID;
 use super::shell::with_com;
@@ -9,7 +9,9 @@ use windows::core::{Interface, Result, HSTRING};
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+use windows::Win32::UI::Shell::{
+    IShellLinkW, SHChangeNotify, ShellLink, SHCNE_ASSOCCHANGED, SHCNF_FLUSHNOWAIT,
+};
 
 const ARG: &str = "--shortcut";
 /// The Booki that is open ends, so its program can be changed.
@@ -28,6 +30,9 @@ fn put(place: &Path, program: &Path) -> Result<()> {
         if let Some(folder) = program.parent() {
             link.SetWorkingDirectory(&HSTRING::from(folder))?;
         }
+        // Told by its number: Explorer keeps the pictures it knows by place, and
+        // after an update would go on with the old one.
+        link.SetIconLocation(&HSTRING::from(program), -32512)?;
         let store: IPropertyStore = link.cast()?;
         store.SetValue(&APP_USER_MODEL_ID, &PROPVARIANT::from(crate::host::ID))?;
         store.Commit()?;
@@ -54,19 +59,25 @@ pub(crate) fn run_cli() -> bool {
     let done = match which.as_str() {
         "menu" => menu.map(|place| put(&place, &program)),
         "desktop" => desktop.map(|place| put(&place, &program)),
-        "none" => {
+        which @ ("none" | "anew") => {
             // Only the ones that open this very program.
             for place in [menu, desktop].into_iter().flatten() {
                 let to = shortcut_target(&place.to_string_lossy());
                 let ours = |to: String| to.eq_ignore_ascii_case(&program.to_string_lossy());
                 if to.is_some_and(ours) {
-                    let _ = std::fs::remove_file(&place);
+                    if which == "none" {
+                        let _ = std::fs::remove_file(&place);
+                    } else {
+                        let _ = put(&place, &program);
+                    }
                 }
             }
             None
         }
         _ => None,
     };
+    // Explorer looks again at the icons it shows.
+    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_FLUSHNOWAIT, None, None) };
     if let Some(Err(error)) = done {
         eprintln!("the shortcut was not made: {error}");
         std::process::exit(1);

@@ -234,6 +234,10 @@ Section
     ${If} ${Silent}
       Call OnDesktop
     ${EndIf}
+  ${Else}
+    ; Those that are there show the icon of now.
+    nsExec::Exec '"$INSTDIR\${FILE}" --shortcut anew'
+    Pop $0
   ${EndIf}
 SectionEnd
 

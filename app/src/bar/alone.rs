@@ -119,6 +119,7 @@ fn welcome(app: &AppHandle) {
         let add = Act::Settings(Some("widgets".into()));
         let add = Button::new("plus", text("overhaul.addWidget"), add).kind(Kind::Primary);
         let note = Note::ask("brand:front", text("guide.first"))
+            .says(text("guide.firstHow"))
             .with(add)
             .with(Button::new("", text("cl.ok"), Act::Close));
         tell(Tell::Note(Box::new(note)));

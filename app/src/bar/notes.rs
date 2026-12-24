@@ -217,10 +217,17 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
         (_, true) => text.max(detail).min(room),
         _ => (text + gap + detail).min(room),
     };
-    // A long message has two lines of its own.
-    let lines = if two && detail > copy { 2.0 } else { 1.0 };
+    // A long message has the lines it needs; words do not fill them to the end.
+    let lines = |long: f32| (long * 1.1 / copy).ceil().clamp(1.0, 4.0);
+    let under = if two && detail > copy {
+        lines(detail)
+    } else {
+        1.0
+    };
     let tall = if two {
-        HEIGHT + 2.0 + 16.0 * lines
+        HEIGHT + 2.0 + 16.0 * under
+    } else if text > copy {
+        HEIGHT.max(14.0 + 18.0 * lines(text))
     } else {
         HEIGHT
     };
@@ -264,7 +271,7 @@ pub(crate) fn sheet(note: &Note, most: f32, measure: &dyn Fn(&str, f32, i32) -> 
             words(13.0, true, false),
             note.text.clone(),
         ));
-        let second = [x, 27.0, copy, 17.0 * lines + 2.0];
+        let second = [x, 27.0, copy, 17.0 * under + 2.0];
         cells.push(Cell::new(
             second,
             words(12.0, false, true),
@@ -383,6 +390,26 @@ mod tests {
     }
     fn shown(notes: &Notes) -> &str {
         notes.now.as_ref().map_or("", |note| &note.text)
+    }
+
+    #[test]
+    fn the_first_tip_has_room_for_all_of_it_in_every_language() {
+        let measure = |text: &str, size: f32, _: i32| text.chars().count() as f32 * size * 0.56;
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            let words = words(lang);
+            let says = words.get("guide.firstHow");
+            let add = Button::new("plus", words.get("overhaul.addWidget"), Act::Close);
+            let note = Note::ask("brand:front", words.get("guide.first")).says(says);
+            let ok = Button::new("", words.get("cl.ok"), Act::Close);
+            let sheet = sheet(&note.with(add).with(ok), 560.0, &measure);
+            let cell = sheet.cells.iter().find(|cell| cell.name == says).unwrap();
+            let [_, y, wide, tall] = cell.at;
+            let lines = (tall / 16.0).floor();
+            assert!(measure(says, 12.0, 400) <= lines * wide, "{lang}");
+            assert!(y + tall <= sheet.size[1], "{lang}");
+        }
+        let long = sheet(&news(&"word ".repeat(30)), 400.0, &measure);
+        assert!(long.size[1] > HEIGHT, "one text alone grows too");
     }
 
     #[test]
