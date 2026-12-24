@@ -222,6 +222,38 @@ Use-Booki 'screen' @{} {
   Save-Picture 'screen-explorer-again'; $tile = Get-Tile 'Tools'; if ($tile) { Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture 'screen-explorer-group' }
 }
 }
+# What each thing leaves in memory once it is closed.
+if ($Wild) {
+  Use-Booki 'leaves' @{ pinned = $pins + $widgets } {
+    function Click-Named([string]$Name) {
+      foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Children', $everything)) { if ($one.Current.Name -like $Name) { $at = $one.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; return } } }
+      Trouble "leaves: nothing is called $Name"
+    }
+    function Open-Menu([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 450 }
+    function Open-Tile([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1200 }
+    function Close-Folders { foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { try { $window.Quit() } catch { } } }
+    $bar = Get-Windows 'BookiHands' | Select-Object -First 1; $end = $bar.Current.BoundingRectangle
+    $dock = { Point-At ([int]$end.X + 4) ([int]($end.Y + $end.Height / 2)); Click-Right; Start-Sleep -Milliseconds 450 }
+    $things = [ordered]@{
+      'nothing' = { Start-Sleep -Milliseconds 500 }
+      'show in Explorer' = { Open-Menu 'Character'; Click-Named 'Show in Explorer'; Start-Sleep -Milliseconds 1500; Close-Folders }
+      'a folder in Explorer' = { Open-Tile 'Things'; Click-Named '*Explorer*'; Start-Sleep -Milliseconds 1500; Close-Folders }
+      'recent files' = { Open-Menu 'Character'; Click-Named 'Recent'; Start-Sleep -Milliseconds 900 }
+      'the launcher' = { & $dock; Click-Named 'Search apps'; Start-Sleep -Milliseconds 900; Send-Keys 'ch'; Start-Sleep -Milliseconds 900 }
+      'the bin' = { Start-Process explorer 'shell:RecycleBinFolder'; Start-Sleep -Milliseconds 900; Close-Folders }
+      'a folder' = { Open-Tile 'Things' }
+      'add apps' = { & $dock; Click-Named 'Add apps*'; Start-Sleep -Milliseconds 2500 }
+      'app updates' = { Open-Tile 'App updates' }
+      'settings' = { & $dock; Click-Named 'Settings*'; Start-Sleep -Milliseconds 3500; Send-Keys '%{F4}' }
+    }
+    Say "leaves, at first: $(Show (Read-Health))"
+    foreach ($name in $things.Keys) {
+      foreach ($n in 1..6) { & $things[$name]; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 300 }
+      Start-Sleep -Seconds 5; Save-Picture "leaves-$($name -replace ' ', '-')"; Say "leaves, after ${name}: $(Show (Read-Health))"
+    }
+    Start-Sleep -Seconds 90; Say "leaves, a while later: $(Show (Read-Health))"
+  }
+}
 # A hand that does whatever it likes, a minute and a half each time.
 $edges = if ($Wild) { 1..$Wild | ForEach-Object { ('bottom', 'right', 'top', 'left')[$_ % 4] + "-$_" } } else { 'bottom', 'right' }
 $null = Get-Random -SetSeed (20261224 + $Wild)
