@@ -12,7 +12,8 @@ if (release.draft || release.prerelease) throw new Error('Latest release is not 
 const version = release.tag_name.replace(/^v/, '');
 const expected = ['latest.json', `Booki_${version}_x64-setup.exe`, `Booki_${version}_x64-setup.exe.sig`, `Booki_${version}_arm64-setup.exe`, `Booki_${version}_arm64-setup.exe.sig`];
 for (const name of expected) if (!release.assets.some((asset) => asset.name === name)) throw new Error(`Missing ${name}`);
-execFileSync('gh', ['release', 'download', release.tag_name, '--repo', repo, '--dir', out, '--clobber'], { stdio: 'inherit' });
+// As anybody downloads them, with no account.
+for (const name of expected) execFileSync('curl', ['-fsSL', '--retry', '3', '-o', join(out, name), `https://github.com/${repo}/releases/download/${release.tag_name}/${name}`], { stdio: 'inherit' });
 for (const name of expected) {
   const asset = release.assets.find((item) => item.name === name);
   const bytes = readFileSync(join(out, name));
