@@ -87,6 +87,8 @@ mod shell;
 #[cfg(windows)]
 mod shell_menu;
 #[cfg(windows)]
+pub(crate) mod shortcut;
+#[cfg(windows)]
 pub(crate) mod sqlite;
 #[cfg(windows)]
 mod startup;

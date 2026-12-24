@@ -17,9 +17,4 @@ function requireBundle(kind, suffixes) {
   if (files.some((file) => /\.(exe|msi)$/.test(file) && !expected.includes(file))) throw new Error(`Mixed or stale installers in ${folder}.`);
 }
 requireBundle("nsis", [`_${arch}-setup.exe`]);
-if (arch === "x64") {
-  const configPath = join("src-tauri", "tauri.conf.json");
-  const languages = existsSync(configPath) ? JSON.parse(readFileSync(configPath, "utf8")).bundle?.windows?.wix?.language || ["en-US"] : ["en-US"];
-  requireBundle("msi", languages.map((language) => `_${arch}_${language}.msi`));
-}
 console.log(`${arch} installer set complete.`);

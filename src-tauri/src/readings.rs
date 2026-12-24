@@ -3,13 +3,13 @@
 //! recovery read covers a missed notice. An event goes out only when a reading
 //! differs, and carries it, so no window has to ask again.
 use crate::config::{self, PinnedApp};
+use crate::host::AppHandle;
 use crate::media::{self, MediaInfo};
 use crate::{dnd, metrics, running, win};
 use serde::Serialize;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reading {
@@ -58,13 +58,13 @@ pub(crate) fn for_signal(kind: &str) -> Option<Reading> {
 pub(crate) fn start(app: &AppHandle) {
     let (tx, rx) = channel();
     if MEDIA_WAKE.set(Mutex::new(tx)).is_ok() {
-        let app = app.clone();
+        let app = *app;
         // On its own thread: the media service is the one that can stall.
         std::thread::spawn(move || media_loop(&app, &rx));
     }
     let (tx, rx) = channel();
     if QUICK_WAKE.set(Mutex::new(tx)).is_ok() {
-        let app = app.clone();
+        let app = *app;
         std::thread::spawn(move || quick_loop(&app, &rx));
     }
 }

@@ -1,9 +1,9 @@
 //! What the person does to the bar. The window that draws it lets everything
 //! through, so its shadow never takes a click; this one, that nobody sees,
 //! is just as large as what can be touched.
+use crate::host::AppHandle;
 use crate::win::link_drop;
 use std::cell::RefCell;
-use tauri::AppHandle;
 use windows::core::{w, Result};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;

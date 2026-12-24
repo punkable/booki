@@ -7,7 +7,7 @@ use std::sync::Mutex;
 pub(crate) const LANGUAGES: [&str; 5] = ["es", "en", "pt", "fr", "de"];
 
 /// The language the native strings are in now. Starts from the config and is
-/// followed when it changes (`tray::follow_language`).
+/// followed when it changes (`host::follow_language`).
 static CURRENT: Mutex<&'static str> = Mutex::new("en");
 
 pub(crate) struct NativeText {

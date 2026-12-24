@@ -13,12 +13,11 @@ use super::skin::{skin, Skin};
 use super::tiles::Picture;
 use super::words::words;
 use crate::config::PinnedApp;
+use crate::host::spawn;
 use crate::{native_text, win};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-use tauri::async_runtime::spawn;
-use tauri::Emitter;
 
 /// While something is dragged along it is kept this often.
 const KEEPS: Duration = Duration::from_millis(120);
@@ -235,6 +234,7 @@ impl Stage {
             // Three megabytes that only these previews need.
             self.pictures.forget(&desk);
         }
+        self.paint.trim();
         self.close_menu();
     }
 
@@ -1098,19 +1098,12 @@ impl Stage {
     pub(super) fn browse(
         &self,
         folder: bool,
-        then: impl FnOnce(tauri::AppHandle, String) + Send + 'static,
+        then: impl FnOnce(crate::host::AppHandle, String) + Send + 'static,
     ) {
-        use tauri_plugin_dialog::DialogExt;
-        let app = self.app.clone();
+        let app = self.app;
         std::thread::spawn(move || {
-            let dialog = app.dialog().file();
-            let chosen = if folder {
-                dialog.blocking_pick_folder()
-            } else {
-                dialog.blocking_pick_file()
-            };
-            if let Some(path) = chosen {
-                then(app, path.to_string());
+            if let Some(path) = crate::host::pick(folder, "", None) {
+                then(app, path.to_string_lossy().into_owned());
             }
         });
     }
@@ -1155,12 +1148,12 @@ impl Stage {
             let Some(id) = open.and_then(|open| open.state.pin.clone()) else {
                 return;
             };
-            let (app, kept) = (self.app.clone(), kept.to_string());
+            let kept = kept.to_string();
             spawn(async move {
                 let why = if kept.is_empty() {
                     "ok".to_string()
                 } else {
-                    let asked = crate::hotkeys::hotkey_check(app, kept.clone(), id.clone());
+                    let asked = crate::hotkeys::hotkey_check(kept.clone(), id.clone());
                     asked.await.map_or("ok".into(), |why| why.to_string())
                 };
                 know(Fact::PinKeys(id, why, kept));
@@ -1179,10 +1172,8 @@ impl Stage {
         let (toggle, modifier) = (text("hotkey", ""), text("hotkeyModifier", "Alt"));
         let launcher = text("launcherHotkey", "Ctrl+Alt+Space");
         let places = now["positionHotkeys"] != false;
-        let app = self.app.clone();
         spawn(async move {
-            let _ =
-                crate::hotkeys::apply_hotkeys(app, toggle, places, modifier, Some(launcher)).await;
+            let _ = crate::hotkeys::apply_hotkeys(toggle, places, modifier, Some(launcher)).await;
             know(Fact::Taken(crate::hotkeys::hotkeys_refused()));
         });
     }
@@ -1259,11 +1250,10 @@ impl Stage {
             return;
         }
         let all = open.waits.clone();
-        let app = self.app.clone();
+        let app = self.app;
         spawn(async move {
             let patch = Value::Object(all.clone());
-            let saved =
-                crate::settings_file::save_config(app.clone(), None, Some(patch), None, None).await;
+            let saved = crate::settings_file::save_config(app, None, Some(patch), None, None).await;
             if let Err(error) = &saved {
                 log::warn!("Settings: a change was not saved: {error}");
             }
@@ -1407,11 +1397,12 @@ impl Stage {
     }
 
     fn do_pref(&mut self, what: &'static str, about: String) {
-        let app = self.app.clone();
+        let app = self.app;
         match what {
             "quit" => {
                 self.shut_prefs();
-                crate::tray::quit(app);
+                log::info!("Booki was closed from its Settings");
+                app.exit();
                 return;
             }
             "place" => {
@@ -1453,11 +1444,9 @@ impl Stage {
             }
             "open-data" => drop(spawn(crate::settings_file::open_data_dir())),
             "diagnostics" => {
-                use tauri_plugin_dialog::DialogExt;
-                let file = app.dialog().file();
-                let file = file.set_file_name("booki-diagnostics.json");
-                file.add_filter("JSON", &["json"]).save_file(move |place| {
-                    let Some(place) = place.and_then(|place| place.into_path().ok()) else {
+                std::thread::spawn(move || {
+                    let kinds = Some(("JSON", &["json"][..]));
+                    let Some(place) = crate::host::save("booki-diagnostics.json", kinds) else {
                         return;
                     };
                     spawn(async move {
@@ -1875,10 +1864,8 @@ impl Stage {
                 }
             }
             "collector-folder" => {
-                use tauri_plugin_dialog::DialogExt;
-                app.dialog().file().pick_folder(|folder| {
-                    let folder = folder.and_then(|folder| folder.into_path().ok());
-                    if let Some(folder) = folder {
+                std::thread::spawn(|| {
+                    if let Some(folder) = crate::host::pick(true, "", None) {
                         let folder = folder.to_string_lossy().into_owned();
                         know(Fact::Chosen("collectorDirectory", folder.into()));
                     }
@@ -2008,8 +1995,7 @@ impl Stage {
             return;
         }
         open.state.facts.update = Update::Looking;
-        let app = self.app.clone();
-        spawn(async move { know(Fact::Update(crate::updates::look(&app).await)) });
+        spawn(async { know(Fact::Update(crate::updates::look().await)) });
     }
 
     fn get_update(&mut self) {

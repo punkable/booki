@@ -6,10 +6,10 @@ use super::prefs_stage::{know, Fact, Said};
 use super::screen::Stage;
 use super::words::words;
 use crate::ai_usage::UsageWindow;
+use crate::host::spawn;
 use crate::{assistant, native_text, win};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
-use tauri::async_runtime::spawn;
 
 /// Which question is being answered: an answer to an older one is not heard.
 static TURN: AtomicU32 = AtomicU32::new(0);

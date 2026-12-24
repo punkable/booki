@@ -851,7 +851,7 @@ export default {
   "premium.fahrenheit": "Fahrenheit",
   "premium.historyCleared": "Historial de Booki borrado. Se conserva el historial de Windows.",
   "premium.manualUpdate": "Abrir descargas de la versión",
-  "premium.manualUpdateHint": "Para copias MSI o portables, usa el mismo tipo de instalador desde Releases para evitar una segunda instalación. Se conservan tus ajustes locales.",
+  "premium.manualUpdateHint": "Esta copia no se instaló con el instalador de Booki. Descárgalo en Releases: si hay una copia MSI, te ofrece quitarla. Tus ajustes se conservan.",
   "premium.nextMonth": "Mes siguiente",
   "premium.previousMonth": "Mes anterior",
   "premium.updateApply": "Reiniciar y aplicar actualización",

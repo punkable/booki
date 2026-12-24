@@ -103,12 +103,13 @@ mod vivid;
 mod warmth;
 mod wave;
 mod words;
+pub(crate) use words::civil;
 
 use crate::config::PinnedApp;
+use crate::host::AppHandle;
 pub(crate) use notes::{Button, Note};
 pub(crate) use sheet::{Act, Kind};
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::AppHandle;
 
 /// What the rest of Booki asks of the bar.
 #[derive(Debug)]
@@ -212,7 +213,7 @@ pub(crate) fn open_prefs(page: Option<String>) {
 
 /// "Add to Booki" of Explorer's menu.
 #[cfg(windows)]
-pub(crate) fn pin_from_menu(app: &tauri::AppHandle, path: String, group: Option<String>) {
+pub(crate) fn pin_from_menu(app: &crate::host::AppHandle, path: String, group: Option<String>) {
     drops::pin_paths(app, vec![path], drops::Goes::Added(group));
 }
 

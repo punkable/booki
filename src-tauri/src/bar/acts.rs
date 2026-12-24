@@ -13,10 +13,10 @@ use super::tiles::{Face, Window};
 use super::words::words;
 use super::{tell, Tell};
 use crate::config::PinnedApp;
+use crate::host::{block_on, spawn};
 use crate::{native_text, win};
 use serde_json::json;
 use std::time::{Duration, Instant};
-use tauri::async_runtime::{block_on, spawn};
 use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_APPS, VK_DOWN, VK_END, VK_ESCAPE, VK_F10, VK_HOME, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SPACE,
@@ -102,7 +102,7 @@ impl Stage {
                     self.down();
                     if self.press.as_ref().is_some_and(|press| press.id.is_none()) {
                         self.press = None;
-                        spawn(crate::settings_window::open_settings(self.app.clone()));
+                        spawn(crate::settings_window::open_settings(self.app));
                     }
                 }
                 Hand::Middle(held) => self.middle(held),
@@ -309,7 +309,7 @@ impl Stage {
                 self.dictate();
             }
             "action" => {
-                spawn(crate::settings_window::open_settings(self.app.clone()));
+                spawn(crate::settings_window::open_settings(self.app));
             }
             "group" if Style::of(&pin).on("openAll") && !held.shift => self.open_all(&pin),
             "folder" | "group" => {

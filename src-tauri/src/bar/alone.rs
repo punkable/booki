@@ -7,11 +7,11 @@ use super::sheet::{Act, Kind};
 use super::words::{words, Words};
 use super::{pins, Update};
 use crate::config::{self, Config, PinnedApp};
+use crate::host::block_on;
+use crate::host::AppHandle;
 use crate::native_text;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::async_runtime::block_on;
-use tauri::{AppHandle, Emitter};
 
 /// Looked for again this often, in a session that lasts for days.
 const AGAIN: Duration = Duration::from_secs(4 * 3600);
@@ -20,7 +20,7 @@ static TOLD: Mutex<String> = Mutex::new(String::new());
 
 pub(super) fn begin(app: &AppHandle) {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    let app = app.clone();
+    let app = *app;
     // The bar may begin again: this does not.
     ONCE.call_once(|| {
         std::thread::spawn(move || {
@@ -34,12 +34,12 @@ pub(super) fn begin(app: &AppHandle) {
             wait(3, 40);
             explorer_menu();
             wait(4, 30);
-            look(&app);
+            look();
             wait(80, 80);
             plugins();
             loop {
                 std::thread::sleep(AGAIN);
-                look(&app);
+                look();
             }
         });
     });
@@ -140,11 +140,11 @@ fn welcome(app: &AppHandle) {
     }
 }
 
-fn look(app: &AppHandle) {
+fn look() {
     if cfg!(booki_dev) || !here() {
         return;
     }
-    let Update::There(version, _) = block_on(crate::updates::look(app)) else {
+    let Update::There(version, _) = block_on(crate::updates::look()) else {
         return;
     };
     let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());

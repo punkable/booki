@@ -3,11 +3,12 @@
 //! combination to one program only, so each registers on its own and a missing
 //! one never takes the others with it.
 use crate::config::{self, Config, PinnedApp};
+use crate::host::keys::Shortcut;
+#[cfg(windows)]
+use crate::host::place::{leave, leave_all, take};
 use crate::util;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use tauri::AppHandle;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Action {
@@ -102,14 +103,13 @@ fn bound<T>(with: impl FnOnce(&mut Bound) -> T) -> T {
     with(slot.get_or_insert_with(Bound::default))
 }
 
-fn apply(app: &AppHandle, keys: Keys) -> Result<(), String> {
+fn apply(keys: Keys) -> Result<(), String> {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-    let shortcuts = app.global_shortcut();
-    let _ = shortcuts.unregister_all();
+    leave_all();
     let (plan, mut failed) = keys.plan();
     let mut actions = HashMap::new();
     for (shortcut, text, action) in plan {
-        match shortcuts.register(shortcut) {
+        match take(shortcut) {
             Ok(()) => {
                 actions.insert(shortcut.id(), action);
             }
@@ -138,13 +138,12 @@ fn apply(app: &AppHandle, keys: Keys) -> Result<(), String> {
 
 /// Register what the settings ask for and follow them from then on: a new
 /// profile, a reset, or a pin removed with its shortcut.
-pub(crate) fn start(app: &AppHandle) {
-    let app = app.clone();
+pub(crate) fn start() {
     let changes = config::changes();
     std::thread::spawn(move || loop {
         let keys = Keys::from(&*config::snapshot());
         if bound(|b| b.keys.as_ref() != Some(&keys)) {
-            let _ = apply(&app, keys);
+            let _ = apply(keys);
         }
         if changes.recv().is_err() {
             return;
@@ -152,6 +151,15 @@ pub(crate) fn start(app: &AppHandle) {
         while changes.try_recv().is_ok() {}
     });
 }
+
+#[cfg(not(windows))]
+fn take(_: Shortcut) -> Result<(), String> {
+    Ok(())
+}
+#[cfg(not(windows))]
+fn leave(_: Shortcut) {}
+#[cfg(not(windows))]
+fn leave_all() {}
 
 /// One of the registered combinations was pressed.
 pub(crate) fn pressed(shortcut: &Shortcut) {
@@ -167,7 +175,6 @@ pub(crate) fn pressed(shortcut: &Shortcut) {
 /// Try the shortcuts being chosen in Settings; the error names those another
 /// program already uses.
 pub(crate) async fn apply_hotkeys(
-    app: AppHandle,
     toggle: String,
     positions: bool,
     modifier: String,
@@ -180,7 +187,7 @@ pub(crate) async fn apply_hotkeys(
         if let Some(launcher) = launcher {
             keys.launcher = launcher.trim().into();
         }
-        apply(&app, keys)
+        apply(keys)
     })
     .await?
 }
@@ -192,11 +199,7 @@ pub(crate) fn hotkeys_refused() -> Vec<String> {
 
 /// Whether `accelerator` can be given to `pin`: "ok", "invalid", "booki" (one
 /// of Booki's own shortcuts) or "taken" (another program's).
-pub(crate) async fn hotkey_check(
-    app: AppHandle,
-    accelerator: String,
-    pin: String,
-) -> Result<&'static str, String> {
+pub(crate) async fn hotkey_check(accelerator: String, pin: String) -> Result<&'static str, String> {
     util::blocking(move || {
         let Ok(shortcut) = accelerator.parse::<Shortcut>() else {
             return "invalid";
@@ -206,11 +209,10 @@ pub(crate) async fn hotkey_check(
             Some(Action::Pin(id)) if id == pin => "ok",
             Some(_) => "booki",
             None => {
-                let shortcuts = app.global_shortcut();
-                if shortcuts.register(shortcut).is_err() {
+                if take(shortcut).is_err() {
                     return "taken";
                 }
-                let _ = shortcuts.unregister(shortcut);
+                leave(shortcut);
                 "ok"
             }
         }

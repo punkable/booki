@@ -7,7 +7,7 @@
     "node": ">=24.18.0 <25",
     "npm": ">=11 <12"
   },
-  "description": "Booki \u2014 a smart dock for Windows",
+  "description": "Booki — a smart dock for Windows",
   "license": "MIT",
   "homepage": "https://github.com/punkable/booki#readme",
   "repository": {
@@ -27,11 +27,7 @@
     "release:prepare": "node scripts/release-docs.mjs --sync && npm run release:check",
     "release:check": "node scripts/release-docs.mjs",
     "check:all": "npm run check:node && npm run check:versions && npm run lint && npm run check:text && npm run check:bar && npm run check:i18n && npm run check:publication && npm test",
-    "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
-    "tauri:dev:local": "node scripts/tauri-dev.mjs dev",
-    "tauri:build:dev": "node scripts/tauri-dev.mjs build"
+    "package": "node scripts/package.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

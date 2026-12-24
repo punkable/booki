@@ -3,10 +3,10 @@
 //! pointer reaching for a tucked dock. The windows decide what to do with it.
 use super::screen::{away_from, Scene, Screen, Settled, SCENE};
 use super::{display_on, DISPLAY_OFF_MS};
+use crate::host::AppHandle;
 use crate::{approach::Approach, config, win, DOCK_HOME_RECT, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 const LOOK_MS: u64 = 300;
 

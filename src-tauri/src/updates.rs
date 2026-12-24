@@ -1,5 +1,7 @@
 //! Getting ready for an update: one at a time, with a backup of the settings.
 use super::*;
+#[cfg(windows)]
+use host::renew::{self, Newer};
 pub(crate) fn quiet_update_supported() -> bool {
     win::quiet_update_supported()
 }
@@ -18,35 +20,26 @@ pub(crate) async fn prepare_update() -> Result<(), String> {
         return Err("No update session".into());
     }
     if !win::quiet_update_supported() {
-        return Err("Use the original installer type to update this MSI or portable copy".into());
+        return Err("This copy was not installed with the installer of Booki".into());
     }
-    tauri::async_runtime::spawn_blocking(config::backup_for_update)
+    crate::host::spawn_blocking(config::backup_for_update)
         .await
         .map_err(|e| e.to_string())?
 }
 
-/// The update of Booki itself, for the Settings that Rust draws. What was
-/// found, and its file once it is here.
+/// The update of Booki itself: what was found, and its file once it is here.
 #[cfg(windows)]
-static FOUND: Mutex<Option<(tauri_plugin_updater::Update, Option<Vec<u8>>)>> = Mutex::new(None);
+static FOUND: Mutex<Option<(Newer, Option<Vec<u8>>)>> = Mutex::new(None);
 
 #[cfg(windows)]
-pub(crate) async fn look(app: &AppHandle) -> bar::Update {
+pub(crate) async fn look() -> bar::Update {
     use bar::Update;
-    use tauri_plugin_updater::UpdaterExt;
-    let updater = app
-        .updater_builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build();
-    let found = match updater {
-        Ok(updater) => updater.check().await,
-        Err(error) => Err(error),
-    };
+    let found = util::blocking(renew::look).await.and_then(|found| found);
     match found {
         Ok(None) => Update::None,
-        Ok(Some(update)) => {
-            let version = update.version.clone();
-            *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some((update, None));
+        Ok(Some(newer)) => {
+            let version = newer.version.clone();
+            *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some((newer, None));
             Update::There(version, quiet_update_supported())
         }
         Err(error) => {
@@ -58,41 +51,26 @@ pub(crate) async fn look(app: &AppHandle) -> bar::Update {
 
 /// Bring it, saying how much of it there is. Its signature is checked.
 #[cfg(windows)]
-pub(crate) async fn get(tells: impl Fn(Option<f32>)) -> Result<String, String> {
-    let update = {
+pub(crate) async fn get(tells: impl Fn(Option<f32>) + Send + 'static) -> Result<String, String> {
+    let newer = {
         let found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
-        found.as_ref().map(|(update, _)| update.clone())
+        found.as_ref().map(|(newer, _)| newer.clone())
     };
-    let update = update.ok_or("there is no update")?;
+    let newer = newer.ok_or("there is no update")?;
     if !acquire_update_lock() {
         return Err("an update is already going on".into());
     }
-    let mut had = 0;
-    let mut told = 0;
-    let file = update
-        .download(
-            |more, all| {
-                had += more;
-                let part = all.map(|all| had as f32 / all.max(1) as f32);
-                // Once for each hundredth.
-                let now = part.map_or(0, |part| (part * 100.0) as i32);
-                if now != told {
-                    told = now;
-                    tells(part);
-                }
-            },
-            || {},
-        )
-        .await;
-    match file {
+    let one = newer.clone();
+    let file = util::blocking(move || renew::bring(&one, tells)).await;
+    match file.and_then(|file| file) {
         Ok(file) => {
-            let version = update.version.clone();
-            *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some((update, Some(file)));
+            let version = newer.version.clone();
+            *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some((newer, Some(file)));
             Ok(version)
         }
         Err(error) => {
             release_update_lock();
-            Err(error.to_string())
+            Err(error)
         }
     }
 }
@@ -102,8 +80,8 @@ pub(crate) async fn get(tells: impl Fn(Option<f32>)) -> Result<String, String> {
 pub(crate) async fn put() -> Result<(), String> {
     prepare_update().await?;
     let found = FOUND.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let Some((update, Some(file))) = found else {
+    let Some((newer, Some(file))) = found else {
         return Err("the update is not here".into());
     };
-    update.install(file).map_err(|error| error.to_string())
+    util::blocking(move || renew::put(&newer, &file)).await?
 }

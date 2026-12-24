@@ -3,7 +3,7 @@
 use super::*;
 
 pub(crate) fn start(app: &AppHandle) {
-    let handle = app.clone();
+    let handle = *app;
     win::system_events::start(std::sync::Arc::new(move |kind| announced(&handle, kind)));
 }
 

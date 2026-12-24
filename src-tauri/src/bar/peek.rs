@@ -9,10 +9,10 @@ use super::pill::Sight;
 use super::screen::{cover_of, Stage};
 use super::sheet::{Act, Menu};
 use super::words::words;
+use crate::host::spawn;
 use crate::native_text;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
-use tauri::async_runtime::spawn;
 
 /// It opens small; staying on it brings the rest.
 const MORE: Duration = Duration::from_millis(450);
@@ -234,7 +234,7 @@ impl Stage {
             Act::Untray(None) => {
                 let all = self.notch.sight.tray.iter().map(|file| file.path.clone());
                 let all = all.collect();
-                spawn(crate::file_tray::tray_remove(self.app.clone(), all));
+                spawn(crate::file_tray::tray_remove(self.app, all));
                 self.close_card();
             }
             act => {
@@ -256,7 +256,7 @@ impl Stage {
         let paths: Vec<String> = all.filter(|path| id == "*" || *path == id).collect();
         let window = card.window().0 as isize;
         if super::folders::drag_out(window, paths.clone()) {
-            spawn(crate::file_tray::tray_remove(self.app.clone(), paths));
+            spawn(crate::file_tray::tray_remove(self.app, paths));
         }
         self.close_card();
     }

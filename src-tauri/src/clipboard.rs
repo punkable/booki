@@ -118,7 +118,7 @@ static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
 /// Bring back the kept history, and tell the dock from now on when it changes.
 pub(crate) fn start(app: &AppHandle) {
-    let _ = APP.set(app.clone());
+    let _ = APP.set(*app);
     clip_load_from_disk();
 }
 

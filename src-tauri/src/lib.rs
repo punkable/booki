@@ -44,6 +44,7 @@ mod files;
 mod focus;
 mod foresight;
 mod habits;
+mod host;
 mod hotkeys;
 mod icon_cache;
 mod keeper;
@@ -84,7 +85,6 @@ mod shortcuts;
 mod signals;
 mod snapshot;
 mod startup;
-mod tray;
 mod update_backup;
 mod updates;
 mod usage;
@@ -96,9 +96,7 @@ mod win;
 mod windows_commands;
 mod zst;
 
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, PhysicalPosition, PhysicalSize};
+use host::AppHandle;
 
 use app_catalog::*;
 use clipboard::*;
@@ -111,7 +109,6 @@ use settings_window::*;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-use tray::*;
 
 /// True while hide_all has blacked out dock + notch for a fullscreen app.
 /// Nothing brings Booki back until the full screen ends.
@@ -155,7 +152,7 @@ async fn plugin_install(id: String) -> Result<String, String> {
     if config::load().plugin_terms < plugins::TERMS_VERSION {
         return Err("accept the plugin terms first".into());
     }
-    tauri::async_runtime::spawn_blocking(move || plugins::install(plugin))
+    crate::host::spawn_blocking(move || plugins::install(plugin))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -165,10 +162,7 @@ async fn plugin_uninstall(id: String) -> Result<(), String> {
 }
 /// Windows "Do not disturb": `None` when it cannot be read.
 async fn dnd_state() -> Option<bool> {
-    let on = tauri::async_runtime::spawn_blocking(dnd::state)
-        .await
-        .ok()
-        .flatten();
+    let on = crate::host::spawn_blocking(dnd::state).await.ok().flatten();
     // Whoever hears that it is on has to hear when it ends, however short.
     if on == Some(true) {
         readings::refresh(readings::Reading::Dnd);
@@ -188,6 +182,10 @@ fn reposition_surfaces() {
 
 /// Agent status lines and hooks, answered without starting the app.
 pub fn agent_cli() -> bool {
+    #[cfg(windows)]
+    if win::shortcut::run_cli() {
+        return true;
+    }
     agent_bridge::run_cli() || partners::run_errand()
 }
 
@@ -196,19 +194,26 @@ async fn agent_bridge_status() -> Result<agent_bridge::BridgeStatus, String> {
     util::blocking(agent_bridge::status).await
 }
 async fn agent_statusline_set(on: bool) -> Result<agent_bridge::BridgeStatus, String> {
-    tauri::async_runtime::spawn_blocking(move || agent_bridge::set_statusline(on))
+    crate::host::spawn_blocking(move || agent_bridge::set_statusline(on))
         .await
         .map_err(|e| e.to_string())?
 }
 async fn agent_hooks_set(agent: String, on: bool) -> Result<agent_bridge::BridgeStatus, String> {
-    tauri::async_runtime::spawn_blocking(move || agent_bridge::set_hooks(&agent, on))
+    crate::host::spawn_blocking(move || agent_bridge::set_hooks(&agent, on))
         .await
         .map_err(|e| e.to_string())?
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     startup::install_panic_hook();
+    // If Booki is already running, a new launch (its icon pressed while the
+    // autostart copy is alive, or "Add to Booki" in Explorer) tells the other
+    // one what it was opened with, and ends: there are never two docks.
+    #[cfg(windows)]
+    if !host::only_one() {
+        return;
+    }
+    host::begin_diary();
     if std::env::args().any(|arg| arg == "--autostart") {
         LAUNCHED_AT_LOGIN.store(true, Ordering::Relaxed);
         #[cfg(windows)]
@@ -219,133 +224,68 @@ pub fn run() {
     // is not up yet; a failure shows up later as a `notify` error.
     #[cfg(windows)]
     let _ = win::set_app_user_model_id(notifications::APP_USER_MODEL_ID);
-    tauri::Builder::default()
-        // MUST be the first plugin: if Booki is already running, a new launch
-        // (e.g. clicking the icon while the autostart copy is alive) just brings
-        // the existing dock to the front and exits, instead of duplicating
-        // everything. Windows startup then never ends up with two docks.
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            // A context-menu "Add to Booki" click launches a second instance
-            // with --pin args: apply them here, then surface the dock so the
-            // user SEES the item land on the bar.
-            let _ = handle_pin_argv(app, &argv);
-            reveal_running_dock();
-        }))
-        .plugin(
-            tauri_plugin_log::Builder::new()
-                .level(log::LevelFilter::Info)
-                // Cap the log so it can never grow without bound; keep just the
-                // most recent file. Sustainable for a long-running background app.
-                .max_file_size(1_000_000) // ~1 MB
-                .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepOne)
-                .build(),
-        )
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|_, shortcut, event| {
-                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        hotkeys::pressed(shortcut);
-                    }
-                })
-                .build(),
-        )
-        .plugin({
-            let updater = tauri_plugin_updater::Builder::new();
-            #[cfg(windows)]
-            let updater = match std::env::current_exe()
-                .ok()
-                .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
-            {
-                Some(directory) => {
-                    // NSIS requires /D to be the final argument, without quotes.
-                    // Pin the update to this executable's directory, including custom paths.
-                    let mut argument = std::ffi::OsString::from("/D=");
-                    argument.push(directory.as_os_str());
-                    updater.installer_arg(argument)
-                }
-                None => updater,
-            };
-            updater.build()
-        })
-        .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
-            log::info!("Booki backend started");
-            dock_window::start_monitor_follow(app.handle().clone());
-            {
-                let handle = app.handle().clone();
-                agent_activity::start(config::watch_agent_activity, move |activity| {
-                    let _ = handle.emit(agent_activity::EVENT, activity);
-                });
-            }
-            #[cfg(windows)]
-            signals::start(app.handle());
-            clipboard::start(app.handle());
-            // Cold start from the Explorer context menu ("Add to Booki" while
-            // Booki wasn't running): apply the pin args of THIS process before
-            // the dock is drawn, so the item is already on it.
-            {
-                let argv: Vec<String> = std::env::args().collect();
-                let _ = handle_pin_argv(app.handle(), &argv);
-            }
-            startup::repair_autostart();
-            let name = app.package_info().name.clone();
-            std::thread::spawn(move || {
-                icon_cache::tidy();
-                leftovers::tidy(&name);
-            });
-            // System tray, in the configured language.
-            native_text::set_current(native_text::resolve(&config::load().language));
-            build_tray(app.handle());
-            keeper::start();
-            hotkeys::start(app.handle());
-            readings::start(app.handle());
-            focus::start();
-            reminders::start(app.handle());
-            app_notices::start(app.handle());
-            foresight::start(app.handle());
-            pin_care::start(app.handle());
-            ai_watch::start(app.handle());
-            plugin_tools::watch_updates(app.handle());
-            #[cfg(windows)]
-            capture_use::start(app.handle());
-            auto_profile::start(app.handle());
-            running::start(app.handle());
-            bar::begin(app.handle());
-            // The program busy for a while: what is drawn goes on all the same
-            // (scripts/prefs-windows.ps1).
-            #[cfg(debug_assertions)]
-            if let Some(time) = std::env::var("BOOKI_SLOW")
-                .ok()
-                .and_then(|one| one.parse().ok())
-            {
-                std::thread::sleep(std::time::Duration::from_secs(time));
-            }
-            habits::start();
-            on_screen::start(app.handle());
+    #[cfg(windows)]
+    host::run(begin);
+    #[cfg(not(windows))]
+    begin(&AppHandle);
+}
 
-            #[cfg(windows)]
-            {
-                watch::start(app.handle());
-                win::platform::come_back();
-            }
-            Ok(())
-        })
-        .build(tauri::generate_context!())
-        .expect("error while running Booki dock")
-        .run(|_app, event| {
-            // Its windows are not Tauri's, so it sees none and would leave.
-            // Quitting on purpose brings a code.
-            if let tauri::RunEvent::ExitRequested {
-                code: None, api, ..
-            } = &event
-            {
-                api.prevent_exit();
-            }
-            // Never leave Do not disturb on after Booki is gone.
-            if let tauri::RunEvent::Exit = event {
-                log::info!("Booki ends");
-                dnd::restore();
-                bar::guard::lasted();
-            }
+fn begin(app: &AppHandle) {
+    log::info!("Booki backend started");
+    dock_window::start_monitor_follow(*app);
+    {
+        let handle = *app;
+        agent_activity::start(config::watch_agent_activity, move |activity| {
+            let _ = handle.emit(agent_activity::EVENT, activity);
         });
+    }
+    #[cfg(windows)]
+    signals::start(app);
+    clipboard::start(app);
+    // Cold start from the Explorer context menu ("Add to Booki" while
+    // Booki wasn't running): apply the pin args of THIS process before
+    // the dock is drawn, so the item is already on it.
+    {
+        let argv: Vec<String> = std::env::args().collect();
+        let _ = handle_pin_argv(app, &argv);
+    }
+    startup::repair_autostart();
+    std::thread::spawn(move || {
+        icon_cache::tidy();
+        leftovers::tidy(host::NAME);
+        leftovers::no_browser();
+    });
+    native_text::set_current(native_text::resolve(&config::load().language));
+    keeper::start();
+    hotkeys::start();
+    readings::start(app);
+    focus::start();
+    reminders::start(app);
+    app_notices::start(app);
+    foresight::start(app);
+    pin_care::start(app);
+    ai_watch::start(app);
+    plugin_tools::watch_updates(app);
+    #[cfg(windows)]
+    capture_use::start(app);
+    auto_profile::start(app);
+    running::start(app);
+    bar::begin(app);
+    // The program busy for a while: what is drawn goes on all the same
+    // (scripts/prefs-windows.ps1).
+    #[cfg(debug_assertions)]
+    if let Some(time) = std::env::var("BOOKI_SLOW")
+        .ok()
+        .and_then(|one| one.parse().ok())
+    {
+        std::thread::sleep(std::time::Duration::from_secs(time));
+    }
+    habits::start();
+    on_screen::start(app);
+
+    #[cfg(windows)]
+    {
+        watch::start(app);
+        win::platform::come_back();
+    }
 }

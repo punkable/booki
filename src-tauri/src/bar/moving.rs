@@ -9,7 +9,6 @@ use super::sheet::{Cell, Look, Sheet};
 use super::words::words;
 use crate::dock_window::Display;
 use crate::{config, native_text, win};
-use tauri::Emitter;
 
 /// Where it would go.
 #[derive(Clone, PartialEq, Debug)]

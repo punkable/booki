@@ -2,6 +2,7 @@
 //! pickers. Windows announces every window and title change on the PC; this
 //! looks once per burst and tells the dock only when something is different.
 use crate::config::{self, PinnedApp};
+use crate::host::AppHandle;
 use crate::programs::{self, Program};
 use crate::win::{self, WindowInfo};
 use serde::Serialize;
@@ -9,7 +10,6 @@ use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
 
 static WAKE: OnceLock<Mutex<Sender<()>>> = OnceLock::new();
 /// At most one look per this long: a terminal can change its title many times
@@ -142,7 +142,7 @@ pub(crate) fn start(app: &AppHandle) {
             refresh();
         }
     });
-    let app = app.clone();
+    let app = *app;
     std::thread::spawn(move || {
         let mut last: Option<Open> = None;
         loop {

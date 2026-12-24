@@ -164,7 +164,8 @@ pub(crate) fn wears(now: &Value, patch: &Value) -> bool {
 /// Looks that are whole: a colour, a material, a shape and a way to move.
 fn styles() -> [(&'static str, Value); 6] {
     let of = |[style, fill, source, accent, theme]: [&str; 5],
-              [icon, gap, round, zoom]: [f64; 4]| {
+              [icon, gap, round]: [u32; 3],
+              zoom: f64| {
         json!({
             "surfaceStyle": style, "materialStrength": 60, "surfaceColor": fill, "surfaceTint": "",
             "colorSource": source, "accent": accent, "theme": theme, "iconSize": icon,
@@ -177,42 +178,48 @@ fn styles() -> [(&'static str, Value); 6] {
             "booki",
             of(
                 ["glass", "auto", "custom", "#dfaa75", "system"],
-                [48.0, 6.0, 16.0, 1.25],
+                [48, 6, 16],
+                1.25,
             ),
         ),
         (
             "windows",
             of(
                 ["acrylic", "auto", "windows", "#dfaa75", "system"],
-                [40.0, 4.0, 8.0, 1.0],
+                [40, 4, 8],
+                1.0,
             ),
         ),
         (
             "desk",
             of(
                 ["mica", "wallpaper", "wallpaper", "#dfaa75", "system"],
-                [48.0, 8.0, 18.0, 1.25],
+                [48, 8, 18],
+                1.25,
             ),
         ),
         (
             "air",
             of(
                 ["none", "auto", "custom", "#dfaa75", "system"],
-                [56.0, 10.0, 12.0, 1.4],
+                [56, 10, 12],
+                1.4,
             ),
         ),
         (
             "ink",
             of(
                 ["solid", "auto", "custom", "#8d96a3", "dark"],
-                [44.0, 6.0, 22.0, 1.15],
+                [44, 6, 22],
+                1.15,
             ),
         ),
         (
             "candy",
             of(
                 ["clear", "accent", "custom", "#e8639b", "light"],
-                [52.0, 8.0, 24.0, 1.35],
+                [52, 8, 24],
+                1.35,
             ),
         ),
     ]
@@ -555,5 +562,59 @@ fn materials(to: &mut Build, now: &str, base: &(Config, Vec<Tile>)) {
         let cell = Cell::new(place, shown, name);
         let cell = cell.says(to.words.get(&format!("finish.{style}Hint")));
         to.push(cell.chosen(style == now).does(act));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn usual() -> Value {
+        serde_json::to_value(Config::default()).unwrap()
+    }
+    fn wearing(patch: &Value) -> Value {
+        let mut now = usual();
+        for (key, value) in patch.as_object().unwrap() {
+            put(&mut now, key, value.clone());
+        }
+        now
+    }
+
+    #[test]
+    fn a_style_can_be_kept_and_each_is_its_own() {
+        let all = styles();
+        for (at, (id, patch)) in all.iter().enumerate() {
+            let now = wearing(patch);
+            // The settings take it as it is: nothing in it is of another kind.
+            let cfg: Config = serde_json::from_value(now.clone()).expect(id);
+            let back = serde_json::to_value(cfg).unwrap();
+            assert!(wears(&back, patch), "{id}");
+            for (other, (_, patch)) in all.iter().enumerate() {
+                assert_eq!(wears(&back, patch), other == at, "{id}, {other}");
+            }
+            // What is kept of it is all of it.
+            let kept = look_of(&back);
+            assert!(wears(&wearing(&kept), patch), "{id}");
+            assert_eq!(kept.as_object().unwrap().len(), LOOK.len(), "{id}");
+        }
+        assert!(wears(&usual(), &look_of(&usual())));
+    }
+
+    #[test]
+    fn a_small_bar_shows_a_few_things_or_the_bin() {
+        assert_eq!(few(&json!({})).pinned[0].kind, "trash");
+        let pin = |id: &str, kind: &str| json!({ "id": id, "name": id, "path": "", "kind": kind });
+        let mut now = usual();
+        now["pinned"] = json!([
+            pin("w", "widget"),
+            pin("a", "app"),
+            pin("b", "folder"),
+            pin("c", "separator"),
+            pin("d", "group"),
+            pin("e", "app"),
+            pin("f", "app")
+        ]);
+        let ids = few(&now).pinned.into_iter().map(|pin| pin.id);
+        assert_eq!(ids.collect::<Vec<_>>(), ["a", "b", "d", "e"]);
     }
 }

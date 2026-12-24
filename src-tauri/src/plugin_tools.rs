@@ -16,7 +16,6 @@ use std::sync::{
     Arc, Mutex,
 };
 use std::time::{Duration, Instant};
-use tauri::Emitter;
 
 fn executable(id: &str) -> Result<PathBuf, String> {
     plugins::executable(plugins::find(id).ok_or("unknown plugin")?)
@@ -90,7 +89,7 @@ fn rgb_dirs() -> Vec<PathBuf> {
 }
 
 /// Apply a saved OpenRGB profile by name, or turn every light off.
-pub async fn rgb_apply(app: tauri::AppHandle, profile: Option<String>) -> Result<(), String> {
+pub async fn rgb_apply(app: crate::host::AppHandle, profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
         let name = profile.clone().unwrap_or_default();
         let openrgb = executable("openrgb")?;

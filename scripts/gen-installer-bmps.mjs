@@ -27,7 +27,7 @@ function bitmap(w, h, rgba) {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
-  for (const [name, w, h] of [["sidebar", 164, 314], ["header", 150, 57], ["wix-dialog", 493, 312], ["wix-banner", 493, 58]]) {
+  for (const [name, w, h] of [["sidebar", 164, 314], ["header", 150, 57]]) {
     const rgba = await page.evaluate(async ({ w, h, mark, logo }) => {
       const canvas = document.createElement("canvas");
       canvas.width = w;

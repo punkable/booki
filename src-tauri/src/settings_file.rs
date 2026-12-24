@@ -200,9 +200,7 @@ pub(crate) async fn open_data_dir() -> Result<(), String> {
 /// Export an allowlist, never the user's config, paths, logs or widget contents.
 pub(crate) async fn export_diagnostics(app: AppHandle, path: String) -> Result<(), String> {
     let cfg = config::load();
-    let displays: Vec<_> = app
-        .available_monitors()
-        .unwrap_or_default()
+    let displays: Vec<_> = displays(&app)
         .iter()
         .map(|monitor| {
             serde_json::json!({

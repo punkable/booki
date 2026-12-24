@@ -5,10 +5,9 @@ use super::prefs_stage::{know, Fact};
 use super::screen::{tell, Stage, Tell};
 use super::sheet::Act;
 use crate::config::PinnedApp;
+use crate::host::spawn;
 use crate::{plugins, profiles, settings_file};
 use serde_json::{json, Value};
-use tauri::async_runtime::spawn;
-use tauri_plugin_dialog::DialogExt;
 
 pub(super) fn ask_profiles() {
     spawn(async {
@@ -55,8 +54,7 @@ pub(super) fn ask_tools() {
     std::thread::spawn(|| {
         let of = |id: &str| {
             let Some(plugin) = plugins::find(id) else {
-                let partner =
-                    tauri::async_runtime::block_on(crate::partners::partner_status(id.into()));
+                let partner = crate::host::block_on(crate::partners::partner_status(id.into()));
                 return tools::Tool {
                     id: id.into(),
                     installed: partner.installed,
@@ -102,7 +100,7 @@ impl Stage {
         if new.is_empty() || new == old {
             return;
         }
-        let app = self.app.clone();
+        let app = self.app;
         spawn(async move {
             ended(if copy {
                 profiles::profile_duplicate(old, new).await
@@ -113,7 +111,7 @@ impl Stage {
     }
 
     pub(super) fn do_profile(&mut self, what: &'static str, about: String) {
-        let app = self.app.clone();
+        let app = self.app;
         // What waits goes with the dock it was done to.
         self.keep_prefs();
         let main = super::desk::text("prof.main");
@@ -172,7 +170,7 @@ impl Stage {
                     && name.to_lowercase() != main.to_lowercase();
                 spawn(async move {
                     if first {
-                        let kept = profiles::profile_save(app.clone(), main.into(), Some(false));
+                        let kept = profiles::profile_save(app, main.into(), Some(false));
                         if let Err(error) = kept.await {
                             return ended(Err(error));
                         }
@@ -253,21 +251,21 @@ impl Stage {
             }
             "settings-in" => {
                 std::thread::spawn(move || {
-                    let dialog = app.dialog().file().add_filter("JSON", &["json"]);
-                    if let Some(path) = dialog.blocking_pick_file() {
-                        spawn(review(path.to_string()));
+                    let kinds = Some(("JSON", &["json"][..]));
+                    if let Some(path) = crate::host::pick(false, "", kinds) {
+                        spawn(review(path.to_string_lossy().into_owned()));
                     }
                 });
             }
             "settings-out" => {
                 std::thread::spawn(move || {
-                    let dialog = app.dialog().file().add_filter("JSON", &["json"]);
-                    let dialog = dialog.set_file_name("booki-config.json");
-                    let Some(path) = dialog.blocking_save_file() else {
+                    let kinds = Some(("JSON", &["json"][..]));
+                    let Some(path) = crate::host::save("booki-config.json", kinds) else {
                         return;
                     };
                     spawn(async move {
-                        let done = settings_file::export_config(path.to_string()).await;
+                        let done =
+                            settings_file::export_config(path.to_string_lossy().into_owned()).await;
                         know(match done {
                             Ok(()) => Fact::Told(1, "ap.backupExported"),
                             Err(_) => Fact::Told(3, "ap.backupError"),
@@ -361,11 +359,11 @@ impl Stage {
                 }
             }
             "lamps-profile" => {
-                let app = self.app.clone();
+                let _app = self.app;
                 std::thread::spawn(move || {
-                    let dialog = app.dialog().file().add_filter("OpenRGB", &["orp"]);
-                    if let Some(path) = dialog.blocking_pick_file() {
-                        let path = Some(path.to_string());
+                    let kinds = Some(("OpenRGB", &["orp"][..]));
+                    if let Some(path) = crate::host::pick(false, "", kinds) {
+                        let path = Some(path.to_string_lossy().into_owned());
                         spawn(async move {
                             let done = crate::plugin_tools::plugin_open("openrgb".into(), path);
                             know(Fact::ToolDone("openrgb".into(), done.await.err()));

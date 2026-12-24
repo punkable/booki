@@ -19,9 +19,6 @@ function fixture() {
     writeFileSync(join(nsis, `Booki_${version}_${arch}-setup.exe`), arch);
     writeFileSync(join(nsis, `Booki_${version}_${arch}-setup.exe.sig`), `signature-${arch}`);
   }
-  const msi = join(dir, "src-tauri", "target", "x86_64-pc-windows-msvc", "release", "bundle", "msi");
-  mkdirSync(msi, { recursive: true });
-  writeFileSync(join(msi, `Booki_${version}_x64_en-US.msi`), "msi");
   return { dir, version };
 }
 function cleanup(dir) {
@@ -47,17 +44,17 @@ test("missing updater signature blocks release preparation", () => {
   } finally { cleanup(dir); }
 });
 
-test("bundle validation requires configured MSI languages and rejects an extra edition", () => {
+test("bundle validation asks for the installer and refuses one of another edition", () => {
   const { dir, version } = fixture();
-  const validator = join(dirname(script), 'check-bundles.mjs');
   try {
-    writeFileSync(join(dir,'src-tauri','tauri.conf.json'),JSON.stringify({bundle:{windows:{wix:{language:['en-US','es-ES']}}}}));
-    assert.throws(() => execFileSync(process.execPath,[validator,'x64'],{cwd:dir,stdio:'pipe'}),/Missing/);
-    const folder=join(dir,'src-tauri','target','x86_64-pc-windows-msvc','release','bundle','msi');
-    writeFileSync(join(folder,`Booki_${version}_x64_es-ES.msi`),'Spanish fixture');
-    execFileSync(process.execPath,[validator,'x64'],{cwd:dir});
-    writeFileSync(join(folder,`Booki Dev_${version}_x64_es-ES.msi`),'wrong edition');
-    assert.throws(() => execFileSync(process.execPath,[validator,'x64'],{cwd:dir,stdio:'pipe'}),/Mixed or stale/);
+    const validator = join(dirname(script), "check-bundles.mjs");
+    const check = () => execFileSync(process.execPath, [validator, "x64"], { cwd: dir, stdio: "pipe" });
+    check();
+    const folder = join(dir, "src-tauri", "target", "x86_64-pc-windows-msvc", "release", "bundle", "nsis");
+    writeFileSync(join(folder, `Booki Dev_${version}_x64-setup.exe`), "another edition");
+    assert.throws(check, /Mixed or stale/);
+    rmSync(join(folder, `Booki_${version}_x64-setup.exe`));
+    assert.throws(check, /Missing x64/);
   } finally { cleanup(dir); }
 });
 

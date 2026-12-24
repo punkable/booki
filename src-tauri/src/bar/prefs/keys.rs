@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn every_shortcut_it_gives_is_one_windows_can_take() {
-        use tauri_plugin_global_shortcut::Shortcut;
+        use crate::host::keys::Shortcut;
         let ctrl = [true, false, false, false];
         for key in 0..=0xff_u16 {
             if let Some(kept) = accelerator(key, ctrl) {

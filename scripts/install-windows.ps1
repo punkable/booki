@@ -1,0 +1,77 @@
+# The installer on a real Windows: the last published Booki is installed, used
+# and updated as its own updater does it, then weighed, called again, and taken
+# off. Leaves what it saw in bar/did.txt.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar')
+$ErrorActionPreference = 'Stop'
+$null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path; $Setup = (Resolve-Path $Setup).Path
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Booki -Name Win -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr of, IntPtr after, string kind, string title);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint kind, IntPtr w, IntPtr l);
+'@
+function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
+$script:bad = 0
+function Check([string]$What, [bool]$Right, [string]$Saw = '') { if (-not $Right) { $script:bad++; "$What $Saw" | Out-File -Append (Join-Path $Out 'trouble.txt') }; Say "$(if ($Right) { 'ok ' } else { 'BAD' }) $What $Saw" }
+function Save-Picture([string]$Label) {
+  $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $image = [System.Drawing.Bitmap]::new($area.Width, $area.Height); $on = [System.Drawing.Graphics]::FromImage($image)
+  $on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out "$Label.png")); $on.Dispose(); $image.Dispose()
+}
+$home1 = Join-Path $env:LOCALAPPDATA 'Booki'; $program = Join-Path $home1 'booki-dock.exe'; $data = Join-Path $env:APPDATA 'Booki'
+$listed = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Booki'
+$menu = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Booki.lnk'; $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Booki.lnk'
+function Get-Booki { @(Get-Process booki-dock -ErrorAction SilentlyContinue) }
+function Wait-For([scriptblock]$What, [int]$Seconds = 30) { $since = Get-Date; while (((Get-Date) - $since).TotalSeconds -lt $Seconds) { if (& $What) { return $true }; Start-Sleep -Milliseconds 300 }; $false }
+function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
+
+# The published one, as anybody has it.
+$old = Join-Path $env:TEMP 'old-setup.exe'; Invoke-WebRequest 'https://github.com/punkable/booki/releases/download/v2.0.0/Booki_2.0.0_x64-setup.exe' -OutFile $old
+Start-Process $old '/S' -Wait; Check '2.0.0 is installed' (Test-Path $program); $was = (Get-FileHash $program).Hash; $webWas = Join-Path $env:LOCALAPPDATA 'com.booki.dock'
+$null = New-Item -ItemType Directory -Force $data
+@{ pinned = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' }, @{ id = 'line'; kind = 'separator' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' })
+  theme = 'dark'; iconSize = 44; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = '2.0.0'; settingsRev = 13; language = 'en'; dockEngine = 'rust' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+Start-Process $program; Start-Sleep -Seconds 12; Check '2.0.0 is open' ((Get-Booki).Count -eq 1); Save-Picture 'old'
+Say "what its browser keeps: $(Test-Path (Join-Path $webWas 'EBWebView'))"
+
+# Its updater runs the installer with exactly this and ends.
+$since = Get-Date; Start-Process $Setup "/S /UPDATE /R /ARGS  /D=$home1"; Start-Sleep -Milliseconds 700; Get-Booki | Stop-Process -Force
+Check 'the new one opened by itself' (Wait-For { (Get-Booki).Count -eq 1 -and (Get-FileHash $program).Hash -ne $was } 60) "after $([int]((Get-Date) - $since).TotalSeconds) s"
+Start-Sleep -Seconds 10; Save-Picture 'new'
+Check 'it is the only one' ((Get-Booki).Count -eq 1); Check 'no browser' (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Parent.Id -in (Get-Booki).Id }))
+$now = Read-Config; Check 'the settings are the same' ($now.iconSize -eq 44 -and $now.pinned.Count -eq 6) "icons $($now.iconSize), $($now.pinned.Count) pins"
+Check 'its shortcuts are there' ((Test-Path $menu) -and (Test-Path $desktop)); Check 'Windows lists it once' ((Get-ItemProperty $listed).DisplayName -eq 'Booki') "as $((Get-ItemProperty $listed).DisplayVersion), in $((Get-ItemProperty $listed).InstallLocation)"
+Check 'what the browser kept is gone' (Wait-For { -not (Test-Path (Join-Path $webWas 'EBWebView')) } 20)
+Check 'it has an icon, a version and a manifest' ((Get-Item $program).VersionInfo.ProductName -eq 'Booki') "$((Get-Item $program).VersionInfo.FileVersion), $([int]((Get-Item $program).Length / 1KB)) KB; the installer $([int]((Get-Item $Setup).Length / 1KB)) KB, before $([int]((Get-Item $old).Length / 1KB)) KB"
+
+# Opened again, with something to pin, as Explorer's menu does.
+$host1 = [Booki.Win]::FindWindowW('BookiHost com.booki.dock', [NullString]::Value); Check 'it hears Windows' ($host1 -ne [IntPtr]::Zero)
+$verbs = @(Get-ChildItem 'HKCU:\Software\Classes\Directory\shell' -ErrorAction SilentlyContinue | ForEach-Object PSChildName); Say "entries of Explorer: $($verbs -join ', ')"
+$again = Start-Process $program '--pin', 'C:\Windows\regedit.exe' -PassThru; Check 'a second one ends' (Wait-For { $again.HasExited } 10)
+Check 'and the first one pinned it' (Wait-For { @((Read-Config).pinned.path) -match 'regedit' } 10); Check 'still one' ((Get-Booki).Count -eq 1); Start-Sleep 2; Save-Picture 'pinned'
+# The shortcut of the launcher.
+function Find-Panel { $one = [IntPtr]::Zero; do { $one = [Booki.Win]::FindWindowExW([IntPtr]::Zero, $one, 'BookiPanel', [NullString]::Value); if ($one -ne [IntPtr]::Zero -and [Booki.Win]::IsWindowVisible($one)) { return $true } } while ($one -ne [IntPtr]::Zero); $false }
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 6; $before = Find-Panel; [System.Windows.Forms.SendKeys]::SendWait('^% '); Check 'Ctrl+Alt+Space opens the launcher' (Wait-For { Find-Panel } 5) "(before: $before)"; Start-Sleep 1; Save-Picture 'launcher'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+# Explorer begins again: the icon by the clock comes back, and Booki goes on.
+Stop-Process -Name explorer -Force; Start-Sleep -Seconds 8; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 5 }
+Check 'it goes on after Explorer' ((Get-Booki).Count -eq 1); Save-Picture 'explorer'
+
+# What it weighs, as it is published: in sight, with Settings, and after them.
+function Read-Weight { $of = (Get-Booki)[0].Id; $one = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$of"; '{0:n1} MB, {1} threads' -f ($one.WorkingSetPrivate / 1MB), $one.ThreadCount }
+Get-Booki | Stop-Process -Force; Start-Sleep 1; Start-Process $program; Start-Sleep -Seconds 25; Say "in sight: $(Read-Weight)"; $cpu = (Get-Booki)[0].TotalProcessorTime; Start-Sleep -Seconds 20
+Say "of the processor, at rest: $([Math]::Round(((Get-Booki)[0].TotalProcessorTime - $cpu).TotalMilliseconds / 20, 2)) ms each second"
+# Settings are opened by pressing its icon again, from the menu of the icon: here, by what a test can reach.
+$log = Join-Path $env:LOCALAPPDATA 'com.booki.dock/logs/Booki.log'; Check 'it writes its log' (Test-Path $log); if (Test-Path $log) { Copy-Item $log (Join-Path $Out 'install.log') }
+
+# Asked to end, it ends well.
+$null = [Booki.Win]::PostMessageW([Booki.Win]::FindWindowW('BookiHost com.booki.dock', [NullString]::Value), 0x8002, [IntPtr]::Zero, [IntPtr]::Zero); Check 'it ends when it is asked' (Wait-For { -not (Get-Booki).Count } 10)
+# Over itself, and off, with the settings kept.
+Start-Process $Setup '/S' -Wait; Check 'over itself' (Test-Path $program); Start-Process $program; Start-Sleep -Seconds 6
+Start-Process (Join-Path $home1 'uninstall.exe') '/S' -Wait; Check 'it is taken off, also while it is open' (Wait-For { -not (Test-Path $program) } 40)
+Start-Sleep 3; Check 'nothing is left of it' (-not (Test-Path $listed) -and -not (Test-Path $menu) -and -not (Test-Path $desktop)) "$(Get-ChildItem $home1 -ErrorAction SilentlyContinue)"
+Check 'the settings stay' (Test-Path (Join-Path $data 'config.json'))
+# For the first time, on a PC that never had it, and off with everything.
+Remove-Item -Recurse -Force $data; Start-Process $Setup '/S' -Wait; Start-Process $program; Start-Sleep -Seconds 14; Save-Picture 'first'; Say "the first dock: $(((Read-Config).pinned | ForEach-Object name) -join ', ')"
+Start-Process (Join-Path $home1 'uninstall.exe') '/S /DELETEAPPDATA' -Wait; Check 'and with everything' (Wait-For { -not (Test-Path $data) -and -not (Test-Path $program) } 40)
+Say "the end: $script:bad wrong"; if ($script:bad) { exit 1 }

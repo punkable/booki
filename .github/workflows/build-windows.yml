@@ -16,7 +16,7 @@ on:
       measure:
         description: Look at the bar drawn by Rust on a real Windows, or weigh Booki Dev too
         type: choice
-        options: ['no', bar, panels, prefs, stress, wild, readme, all]
+        options: ['no', bar, panels, prefs, stress, wild, readme, install]
         default: 'no'
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme'
+    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme' && inputs.measure != 'install'
     uses: ./.github/workflows/checks.yml
   build:
     name: Package Windows ${{ matrix.arch }} (not runtime verification)
@@ -38,10 +38,8 @@ jobs:
         include:
           - arch: x64
             target: x86_64-pc-windows-msvc
-            bundles: nsis,msi
           - arch: arm64
             target: aarch64-pc-windows-msvc
-            bundles: nsis
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -68,24 +66,11 @@ jobs:
       - name: Native Windows tests
         if: matrix.arch == 'x64'
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --target ${{ matrix.target }}
-      - run: npm ci
-      - name: Remove stale bundle outputs from the build cache
+      - name: NSIS, where it is not yet
         shell: pwsh
-        run: |
-          $bundlePath = Join-Path $PWD "src-tauri/target/${{ matrix.target }}/release/bundle"
-          if (Test-Path $bundlePath) { Remove-Item -LiteralPath $bundlePath -Recurse -Force }
-      # PRs (including forks) must build without production signing secrets.
-      - name: Package without updater signatures
-        if: inputs.edition != 'dev'
-        shell: bash
-        run: >-
-          npm run tauri:build -- --target ${{ matrix.target }}
-          --bundles ${{ matrix.bundles }} --config '{"bundle":{"createUpdaterArtifacts":false}}'
-          -- --locked
-      - name: Package Booki Dev
-        if: inputs.edition == 'dev'
-        shell: bash
-        run: npm run tauri:build:dev -- --target ${{ matrix.target }} --bundles nsis -- --locked
+        run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { choco install nsis -y --no-progress }
+      - name: Package ${{ inputs.edition == 'dev' && 'Booki Dev' || 'Booki, without a signature' }}
+        run: node scripts/package.mjs --target ${{ matrix.target }} ${{ inputs.edition == 'dev' && '--dev' || '' }}
       - name: Validate architecture bundle set
         if: inputs.edition != 'dev'
         run: node scripts/check-bundles.mjs ${{ matrix.arch }}
@@ -94,7 +79,6 @@ jobs:
           name: booki-${{ inputs.edition == 'dev' && 'dev-' || '' }}windows-${{ matrix.arch }}
           path: |
             src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
-            src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
           if-no-files-found: error
   bar:
     name: The bar drawn by Rust, in pictures
@@ -114,7 +98,7 @@ jobs:
           key: bar
           save-if: true
       # Not a package: the program alone is enough to look at it, and sooner.
-      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml
       - if: inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme'
         shell: pwsh
         run: ./scripts/bar-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
@@ -134,49 +118,31 @@ jobs:
         with:
           name: bar
           path: bar/
-  page:
-    name: What Booki weighs today
-    if: inputs.measure == 'all' && inputs.edition == 'dev'
-    needs: build
+  install:
+    name: Installed, updated from the last one, and taken off
+    if: inputs.measure == 'install'
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
-          name: booki-dev-windows-x64
-          path: installer
-      - name: Install Booki Dev and weigh it, out and tucked away
+          toolchain: stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src-tauri
+          key: install
+          save-if: true
+      - name: NSIS, where it is not yet
         shell: pwsh
-        run: |
-          $setup = Get-ChildItem installer -Recurse -Filter *.exe | Select-Object -First 1
-          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
-          $program = Get-ChildItem "$env:LOCALAPPDATA/Booki Dev" -Filter *.exe | Where-Object Name -notmatch 'uninst' | Select-Object -First 1
-          $data = Join-Path $env:APPDATA 'Booki Dev'
-          $null = New-Item -ItemType Directory -Force $data
-          $pins = @(
-            @{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' },
-            @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' },
-            @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' },
-            @{ id = 'regedit'; kind = 'app'; name = 'Registry Editor'; path = 'C:/Windows/regedit.exe' },
-            @{ id = 'taskmgr'; kind = 'app'; name = 'Task Manager'; path = 'C:/Windows/System32/Taskmgr.exe' },
-            @{ id = 'charmap'; kind = 'app'; name = 'Character Map'; path = 'C:/Windows/System32/charmap.exe' },
-            @{ id = 'line'; kind = 'separator' },
-            @{ id = 'clock'; kind = 'widget'; widget = 'clock' },
-            @{ id = 'system'; kind = 'widget'; widget = 'system' })
-          # As shipped, captures leave Booki out: the first picture must not
-          # show any of it. The others are to be looked at.
-          $looks = @{ name = 'private'; mode = 'off'; seen = $false },
-            @{ name = 'out'; mode = 'off'; seen = $true },
-            @{ name = 'tucked'; mode = 'edge'; seen = $true }
-          foreach ($look in $looks) {
-            Get-ChildItem $data -File | Remove-Item -Force
-            @{ pinned = $pins; theme = 'dark'; autoHideMode = $look.mode; captureVisible = $look.seen; onboarded = $true; settingsRev = 12; seenVersion = (Get-Content package.json | ConvertFrom-Json).version; language = 'en' } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
-            ./scripts/weigh-windows.ps1 -Program $program.FullName -Name $look.name -Settle 40 -Seconds 30
-            Start-Sleep -Seconds 3
-          }
+        run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { choco install nsis -y --no-progress }
+      - run: node scripts/package.mjs --target x86_64-pc-windows-msvc
+      - shell: pwsh
+        run: ./scripts/install-windows.ps1 -Setup (Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: measure
-          path: measure/
+          name: bar
+          path: |
+            bar/
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe

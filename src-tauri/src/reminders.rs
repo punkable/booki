@@ -3,13 +3,13 @@
 use crate::bar::{self, Act, Button, Kind};
 use crate::clock::{self, Moment};
 use crate::config::{self, PinnedApp};
+use crate::host::AppHandle;
 use crate::{native_text, notifications};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
-use tauri::AppHandle;
 
 /// Sleep and clock changes make one long wait end at the wrong time.
 const LOOK: Duration = Duration::from_secs(15);
@@ -105,7 +105,7 @@ fn told_path() -> PathBuf {
 }
 
 pub(crate) fn start(app: &AppHandle) {
-    let app = app.clone();
+    let app = *app;
     let changes = config::changes();
     std::thread::spawn(move || {
         let mut told: BTreeMap<String, String> = std::fs::read(told_path())

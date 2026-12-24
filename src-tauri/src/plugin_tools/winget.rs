@@ -175,7 +175,7 @@ pub(super) fn winget_args<'a>(base: &[&'a str]) -> Vec<&'a str> {
 
 /// Apps with an update, from winget (part of Windows' App Installer).
 fn read_updates() -> Result<Vec<AppUpdate>, String> {
-    let installed = tauri::async_runtime::block_on(crate::app_catalog::list_installed_apps(None));
+    let installed = crate::host::block_on(crate::app_catalog::list_installed_apps(None));
     let apps: Vec<(String, String)> = installed
         .into_iter()
         .flat_map(|group| group.items)
@@ -246,9 +246,8 @@ struct Updates {
 
 /// Look now and then while the updates widget is on the dock, and say so when
 /// there are more than before.
-pub(crate) fn watch_updates(app: &tauri::AppHandle) {
-    use tauri::Emitter;
-    let app = app.clone();
+pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
+    let app = *app;
     let changes = crate::config::changes();
     std::thread::spawn(move || {
         let mut before: Option<usize> = None;

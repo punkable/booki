@@ -10,11 +10,11 @@ use super::sheet::Act;
 use super::tiles::name_of;
 use super::words::words;
 use crate::config::PinnedApp;
+use crate::host::{block_on, spawn};
 use crate::{config, native_text, win};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use tauri::async_runtime::{block_on, spawn};
 
 const COPIED: Duration = Duration::from_millis(700);
 
@@ -315,7 +315,7 @@ impl Stage {
     }
 
     fn do_deed(&mut self, id: &str) {
-        let app = self.app.clone();
+        let app = self.app;
         let quick = |what: &str| {
             let what = what.to_string();
             spawn(async move {

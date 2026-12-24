@@ -5,6 +5,7 @@
 //! Settings › Notices, with a way back.
 use crate::config::{self, PinnedApp};
 use crate::directory::DirItem;
+use crate::host::AppHandle;
 use crate::programs::{file_name, package_folder, package_id, version};
 use crate::{activity, app_catalog, win};
 use serde::Serialize;
@@ -14,7 +15,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 /// Installing or removing touches the Start menu many times in a row.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -306,7 +306,7 @@ impl Care {
         if asked.is_empty() {
             return None;
         }
-        let groups = tauri::async_runtime::block_on(app_catalog::list_installed_apps(Some(true)));
+        let groups = crate::host::block_on(app_catalog::list_installed_apps(Some(true)));
         // Windows did not say what is installed: nothing follows from that.
         if groups.is_empty() {
             return Some(LOOK_AGAIN);
@@ -357,7 +357,7 @@ pub(crate) fn catalog_moved() {
 }
 
 pub(crate) fn start(app: &AppHandle) {
-    let app = app.clone();
+    let app = *app;
     let changes = config::changes();
     std::thread::spawn(move || {
         let pins = || -> Vec<(String, String)> {

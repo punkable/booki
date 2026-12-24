@@ -19,6 +19,7 @@ use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
 use super::{cards, paint::Pixels, Call};
 use crate::config::{self, Config};
+use crate::host::AppHandle;
 use crate::{dock_window, native_text, win};
 use serde_json::Value;
 use std::cell::Cell;
@@ -27,7 +28,6 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
 use windows::core::{w, Interface, Result, BOOL};
 use windows::System::DispatcherQueueController;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
@@ -117,7 +117,7 @@ pub(crate) fn here() -> bool {
 /// later each time, and from the second on without the graphics card, which is
 /// what fails. The program does not wait for it.
 pub(crate) fn start(app: &AppHandle) {
-    let handle = app.clone();
+    let handle = *app;
     let begun = std::thread::Builder::new()
         .name("booki-bar".into())
         .spawn(move || {
@@ -125,7 +125,7 @@ pub(crate) fn start(app: &AppHandle) {
             let mut wait = Duration::from_millis(300);
             loop {
                 let since = Instant::now();
-                let ended = live(handle.clone(), soft);
+                let ended = live(handle, soft);
                 WINDOW.store(0, Ordering::Release);
                 super::set_notch(0);
                 match ended {
@@ -163,7 +163,7 @@ fn live(app: AppHandle, soft: bool) -> Result<()> {
     if !soft && std::env::var_os("BOOKI_BREAK").is_some() {
         std::process::abort();
     }
-    let mut stage = Stage::new(app.clone(), queue, soft)?;
+    let mut stage = Stage::new(app, queue, soft)?;
     WINDOW.store(stage.window.0 as isize, Ordering::Release);
     PILL.store(stage.notch.window().0 as isize, Ordering::Release);
     HINT.store(stage.hint.window().0 as isize, Ordering::Release);
@@ -543,11 +543,7 @@ impl Stage {
             }
         }
         if settings {
-            // The menu of the tray belongs to the program's own thread.
-            let app = self.app.clone();
-            let _ = self
-                .app
-                .run_on_main_thread(move || crate::tray::follow_language(&app));
+            crate::host::follow_language();
             super::alone::explorer_menu();
             let was = (self.cfg.edge.clone(), self.cfg.notch_position.clone());
             self.refresh();

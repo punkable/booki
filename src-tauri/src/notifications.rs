@@ -71,14 +71,7 @@ pub(crate) fn xml_escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{toast_xml, xml_escape, APP_USER_MODEL_ID};
-
-    #[test]
-    fn app_id_matches_bundle_identifier() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        assert_eq!(conf["identifier"].as_str(), Some(APP_USER_MODEL_ID));
-    }
+    use super::{toast_xml, xml_escape};
 
     #[test]
     fn escapes_markup() {

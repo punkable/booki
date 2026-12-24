@@ -11,7 +11,6 @@ use crate::config;
 use crate::native_text;
 use crate::win;
 use std::time::{Duration, Instant};
-use tauri::Emitter;
 
 const LONG_PRESS: Duration = Duration::from_millis(550);
 /// Holding one tile over another makes a group after this.

@@ -14,16 +14,8 @@ fn monitor_name_at_cursor(_: &AppHandle) -> Option<String> {
 }
 
 #[cfg(not(windows))]
-fn monitor_name_at_cursor(app: &AppHandle) -> Option<String> {
-    let point = app.cursor_position().ok()?;
-    app.available_monitors().ok()?.into_iter().find_map(|m| {
-        let (p, z) = (m.position(), m.size());
-        let inside = point.x >= p.x as f64
-            && point.y >= p.y as f64
-            && point.x < p.x as f64 + z.width as f64
-            && point.y < p.y as f64 + z.height as f64;
-        inside.then(|| m.name().cloned().unwrap_or_default())
-    })
+fn monitor_name_at_cursor(_: &AppHandle) -> Option<String> {
+    None
 }
 
 /// With "follow the pointer", move the dock once the pointer has rested on
@@ -75,6 +67,17 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
     });
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Place {
+    pub x: i32,
+    pub y: i32,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Extent {
+    pub width: u32,
+    pub height: u32,
+}
+
 /// A screen, in pixels.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Display {
@@ -85,11 +88,17 @@ pub(crate) struct Display {
     pub primary: bool,
 }
 impl Display {
-    pub(crate) fn position(&self) -> PhysicalPosition<i32> {
-        PhysicalPosition::new(self.at[0], self.at[1])
+    pub(crate) fn position(&self) -> Place {
+        Place {
+            x: self.at[0],
+            y: self.at[1],
+        }
     }
-    pub(crate) fn size(&self) -> PhysicalSize<u32> {
-        PhysicalSize::new(self.size[0], self.size[1])
+    pub(crate) fn size(&self) -> Extent {
+        Extent {
+            width: self.size[0],
+            height: self.size[1],
+        }
     }
     pub(crate) fn scale_factor(&self) -> f64 {
         self.scale
@@ -105,18 +114,8 @@ pub(crate) fn displays(app: &AppHandle) -> Vec<Display> {
     }
     #[cfg(not(windows))]
     {
-        let name = |one: &tauri::Monitor| one.name().cloned().unwrap_or_default();
-        let first = app.primary_monitor().ok().flatten();
-        let first = first.map(|one| name(&one));
-        let all = app.available_monitors().unwrap_or_default().into_iter();
-        all.map(|one| Display {
-            at: [one.position().x, one.position().y],
-            size: [one.size().width, one.size().height],
-            scale: one.scale_factor(),
-            primary: first.as_ref() == Some(&name(&one)),
-            name: name(&one),
-        })
-        .collect()
+        let _ = app;
+        Vec::new()
     }
 }
 

@@ -20,10 +20,10 @@ pub(super) fn display_on() -> bool {
 }
 
 #[cfg(windows)]
-pub(crate) fn start(app: &tauri::AppHandle) {
-    let handle = app.clone();
+pub(crate) fn start(app: &crate::host::AppHandle) {
+    let handle = *app;
     std::thread::spawn(move || foreground::run(handle));
     std::thread::spawn(clipboard::run);
-    let handle = app.clone();
+    let handle = *app;
     std::thread::spawn(move || taskbar::run(handle));
 }

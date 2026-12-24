@@ -111,7 +111,7 @@ pub(crate) async fn launch_app(
 pub(crate) async fn app_identities(
     paths: Vec<String>,
 ) -> std::collections::HashMap<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    crate::host::spawn_blocking(move || {
         paths
             .into_iter()
             .take(2048)
@@ -127,7 +127,7 @@ pub(crate) async fn app_identities(
 /// The apps this user runs most, from Windows' local usage record.
 pub(crate) async fn frequent_apps(limit: Option<usize>) -> Vec<usage::UsedApp> {
     let limit = limit.unwrap_or(12).min(50);
-    tauri::async_runtime::spawn_blocking(move || usage::suggestions(limit))
+    crate::host::spawn_blocking(move || usage::suggestions(limit))
         .await
         .unwrap_or_default()
 }
@@ -204,7 +204,7 @@ pub(crate) fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
     }
     #[cfg(windows)]
     {
-        let app = app.clone();
+        let app = *app;
         std::thread::spawn(move || crate::bar::pin_from_menu(&app, path, group));
         true
     }

@@ -52,14 +52,13 @@ pub(super) fn progress_line(line: &str) -> Option<(f64, String)> {
 /// folder, or Downloads. Progress arrives as `plugin-download` events; the
 /// result is the saved file's path.
 pub async fn plugin_download(
-    app: tauri::AppHandle,
+    app: crate::host::AppHandle,
     url: String,
     directory: Option<String>,
     format: Option<String>,
     job_id: Option<String>,
     quality: Option<String>,
 ) -> Result<String, String> {
-    use tauri::Emitter;
     let parsed = url.parse::<ureq::http::Uri>().map_err(|_| "invalid link")?;
     if !matches!(parsed.scheme_str(), Some("http" | "https"))
         || parsed.host().is_none()
@@ -94,7 +93,7 @@ pub async fn plugin_download(
     util::blocking(move || {
         let _guard = guard;
         let emit: Emit = {
-            let app = app.clone();
+            let app = app;
             std::sync::Arc::new(move |state, percent, title, path| {
                 let _ = app.emit(
                     "plugin-download",

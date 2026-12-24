@@ -4,13 +4,13 @@
 //! while this is on. Nothing read here is written to disk, logged or sent.
 use crate::bar::{Act, Button, Note};
 use crate::config::{self, AppNoticeRules, PinnedApp};
+use crate::host::AppHandle;
 use crate::{native_text, notifications, recent_files, util, win};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
 
 const LOOK: Duration = Duration::from_secs(2);
 /// Without permission there is nothing to read; look again now and then.
@@ -184,7 +184,7 @@ pub(crate) fn app_unread() -> BTreeMap<String, usize> {
 }
 
 pub(crate) fn start(app: &AppHandle) {
-    let app = app.clone();
+    let app = *app;
     let changes = config::changes();
     std::thread::spawn(move || {
         let mut feed = Feed::default();

@@ -12,5 +12,55 @@ fn main() {
         println!("cargo:rustc-env=BOOKI_DATA=Booki");
         println!("cargo:rustc-env=BOOKI_RUN=Booki");
     }
-    tauri_build::build()
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        resources(dev);
+    }
+}
+
+/// What Windows shows of the program: its icon, what it is and what it asks for.
+fn resources(dev: bool) {
+    let (name, icons) = if dev {
+        ("Booki Dev", "icons-dev")
+    } else {
+        ("Booki", "icons")
+    };
+    let here = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let here = here.replace('\\', "/");
+    let version = std::env::var("CARGO_PKG_VERSION").unwrap();
+    let numbers = format!("{},0", version.replace('.', ","));
+    println!("cargo:rerun-if-changed={icons}/icon.ico");
+    println!("cargo:rerun-if-changed=booki.manifest");
+    let text = format!(
+        r#"1 ICON "{here}/{icons}/icon.ico"
+1 24 "{here}/booki.manifest"
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "Booki"
+      VALUE "FileDescription", "{name}"
+      VALUE "FileVersion", "{version}"
+      VALUE "ProductName", "{name}"
+      VALUE "ProductVersion", "{version}"
+      VALUE "LegalCopyright", "Booki contributors. MIT licensed."
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+"#
+    );
+    let file = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("booki.rc");
+    std::fs::write(&file, text).unwrap();
+    embed_resource::compile(&file, embed_resource::NONE)
+        .manifest_required()
+        .unwrap();
 }

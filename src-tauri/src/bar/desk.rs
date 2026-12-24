@@ -20,14 +20,12 @@ use super::words::words;
 use crate::clipboard::ClipEntry;
 use crate::config::{self, PinnedApp};
 use crate::directory::{DirItem, Summary};
+use crate::host::{block_on, spawn};
 use crate::partners::Sent;
 use crate::{native_text, util, win, FULLSCREEN_BLACKOUT};
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
-use tauri::async_runtime::{block_on, spawn};
-use tauri::Emitter;
-use tauri_plugin_dialog::DialogExt;
 
 /// Which programs work with Booki is looked at this often.
 const PARTNERS: Duration = Duration::from_secs(600);
@@ -266,7 +264,7 @@ pub(super) fn text(key: &str) -> &'static str {
 }
 
 /// Keep a change of what is pinned, from any thread.
-pub(super) fn keep(app: &tauri::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+pub(super) fn keep(app: &crate::host::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
     let saved = config::update(|cfg| {
         edit(&mut cfg.pinned);
         Ok(())
@@ -1010,7 +1008,7 @@ impl Stage {
         }
         self.close_menu();
         let now = Instant::now();
-        let app = self.app.clone();
+        let app = self.app;
         match act {
             Act::Clip(clip) => self.use_clip(clip),
             Act::Focus(window) => {
@@ -1261,16 +1259,12 @@ fn send(paths: Vec<String>, choice: Option<String>) {
     });
 }
 
-fn choose_icon(app: tauri::AppHandle, id: String) {
+fn choose_icon(app: crate::host::AppHandle, id: String) {
     std::thread::spawn(move || {
         let kinds = ["png", "jpg", "jpeg", "ico", "webp", "bmp", "gif", "svg"];
-        let chosen = app
-            .dialog()
-            .file()
-            .set_title(text("m.changeIcon"))
-            .add_filter(text("m.changeIcon"), &kinds)
-            .blocking_pick_file();
-        let Some(path) = chosen.map(|file| file.to_string()) else {
+        let title = text("m.changeIcon");
+        let chosen = crate::host::pick(false, title, Some((title, &kinds)));
+        let Some(path) = chosen.map(|file| file.to_string_lossy().into_owned()) else {
             return;
         };
         let icon = util::read_image_data_uri(&path).unwrap_or(path);
@@ -1282,17 +1276,15 @@ fn choose_icon(app: tauri::AppHandle, id: String) {
     });
 }
 
-fn choose_member(app: tauri::AppHandle, id: String, folder: bool) {
+fn choose_member(app: crate::host::AppHandle, id: String, folder: bool) {
     std::thread::spawn(move || {
-        let dialog = app.dialog().file();
-        let chosen = if folder {
-            dialog.set_title(text("m.addFolder")).blocking_pick_folder()
+        let title = text(if folder {
+            "m.addFolder"
         } else {
-            dialog
-                .set_title(text("apps.addToFolder"))
-                .blocking_pick_file()
-        };
-        let Some(path) = chosen.map(|file| file.to_string()) else {
+            "apps.addToFolder"
+        });
+        let chosen = crate::host::pick(folder, title, None);
+        let Some(path) = chosen.map(|file| file.to_string_lossy().into_owned()) else {
             return;
         };
         let kind = if folder || std::path::Path::new(&path).is_dir() {
@@ -1307,10 +1299,10 @@ fn choose_member(app: tauri::AppHandle, id: String, folder: bool) {
     });
 }
 
-fn relocate(app: tauri::AppHandle, id: String, to_desktop: bool, then_remove: bool) {
+fn relocate(app: crate::host::AppHandle, id: String, to_desktop: bool, then_remove: bool) {
     std::thread::spawn(move || {
         let moved = block_on(crate::launch::relocate_shortcut(
-            app.clone(),
+            app,
             id.clone(),
             to_desktop,
         ));

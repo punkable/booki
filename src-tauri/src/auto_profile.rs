@@ -3,10 +3,10 @@
 //! next change of schedule or monitors.
 use crate::clock::{self, Moment};
 use crate::config::{self, ProfileRules};
+use crate::host::AppHandle;
 use crate::profiles;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
-use tauri::AppHandle;
 
 const LOOK: Duration = Duration::from_secs(30);
 
@@ -53,14 +53,14 @@ fn wanted(rules: &ProfileRules, now: &Moment, monitors: usize, known: &[String])
 }
 
 pub(crate) fn start(app: &AppHandle) {
-    let app = app.clone();
+    let app = *app;
     let changes = config::changes();
     std::thread::spawn(move || {
         let mut last: Option<String> = None;
         loop {
             let live = config::snapshot();
             let waited = if live.profile_rules.enabled {
-                let monitors = app.available_monitors().map_or(1, |list| list.len());
+                let monitors = crate::dock_window::displays(&app).len().max(1);
                 let want = wanted(
                     &live.profile_rules,
                     &clock::local_now(),

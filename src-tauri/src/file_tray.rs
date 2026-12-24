@@ -1,10 +1,10 @@
 //! The notch's tray: files left on it for a while, to drag out again later.
 //! Only their paths are kept; the files stay where they are.
+use crate::host::AppHandle;
 use crate::{config, snapshot, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter};
 
 pub(crate) const MAX: usize = 40;
 

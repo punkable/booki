@@ -43,10 +43,9 @@ static NOW: Mutex<CaptureUse> = Mutex::new(CaptureUse {
 });
 
 #[cfg(windows)]
-pub(crate) fn start(app: &tauri::AppHandle) {
+pub(crate) fn start(app: &crate::host::AppHandle) {
     use crate::{config, win};
-    use tauri::Emitter;
-    let app = app.clone();
+    let app = *app;
     std::thread::spawn(move || {
         let Some(watch) = win::capture::Watch::open() else {
             log::warn!("Microphone and camera use cannot be read on this PC");

@@ -5,6 +5,7 @@
 //! What it keeps is a day, an hour and the program, for four weeks, in one
 //! file on this PC: never a title, a document or an address. "Clear history"
 //! deletes it, and with recommendations off nothing is noted.
+use crate::host::AppHandle;
 use crate::{app_catalog, app_shelf, clock, config, programs, snapshot, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -12,7 +13,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 const REMEMBER_DAYS: u32 = 28;
 /// Passing over a window on the way to another is not using it.
@@ -295,7 +295,7 @@ pub(crate) fn start(app: &AppHandle) {
             }
         }
     });
-    let app = app.clone();
+    let app = *app;
     std::thread::spawn(move || {
         let mut last: Option<(String, Instant)> = None;
         loop {

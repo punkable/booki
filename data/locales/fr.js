@@ -851,7 +851,7 @@ export default {
   "premium.fahrenheit": "Fahrenheit",
   "premium.historyCleared": "Historique Booki effacé. L’historique Windows est conservé.",
   "premium.manualUpdate": "Ouvrir les téléchargements",
-  "premium.manualUpdateHint": "Pour une copie MSI ou portable, utilisez le même type d’installateur depuis Releases afin d’éviter une seconde installation. Vos réglages locaux sont conservés.",
+  "premium.manualUpdateHint": "Cette copie n’a pas été installée avec l’installeur de Booki. Téléchargez-le dans Releases : s’il y a une copie MSI, il propose de la retirer. Vos réglages sont conservés.",
   "premium.nextMonth": "Mois suivant",
   "premium.previousMonth": "Mois précédent",
   "premium.updateApply": "Redémarrer et appliquer la mise à jour",

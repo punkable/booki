@@ -116,7 +116,7 @@ pub(crate) async fn wifi_status() -> WifiStatus {
 pub(crate) async fn wifi_networks() -> Vec<WifiNetwork> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(|| {
+        crate::host::spawn_blocking(|| {
             netsh(&["wlan", "show", "networks", "mode=bssid"])
                 .map(|t| parse_networks(&t))
                 .unwrap_or_default()
@@ -134,7 +134,7 @@ pub(crate) async fn wifi_networks() -> Vec<WifiNetwork> {
 pub(crate) async fn bluetooth_state() -> Option<bool> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(|| crate::win::bluetooth_radio(None))
+        crate::host::spawn_blocking(|| crate::win::bluetooth_radio(None))
             .await
             .ok()
             .flatten()
@@ -149,7 +149,7 @@ pub(crate) async fn bluetooth_state() -> Option<bool> {
 pub(crate) async fn bluetooth_set(on: bool) -> Option<bool> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(move || crate::win::bluetooth_radio(Some(on)))
+        crate::host::spawn_blocking(move || crate::win::bluetooth_radio(Some(on)))
             .await
             .ok()
             .flatten()

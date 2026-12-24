@@ -2,6 +2,7 @@
 //! dock, in sight or not. The reading is told when it changes, and once when a
 //! plan someone had nearly used up starts over.
 use crate::ai_usage::{self, ProviderUsage};
+use crate::host::AppHandle;
 use crate::{config, snapshot, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -9,7 +10,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 const EVERY: Duration = Duration::from_secs(300);
 /// A film or a game is in front: it can wait, and is looked at this often.
@@ -140,7 +140,7 @@ fn in_use() -> (bool, u32) {
 }
 
 pub(crate) fn start(app: &AppHandle) {
-    let app = app.clone();
+    let app = *app;
     let changes = config::changes();
     std::thread::spawn(move || {
         let mut plans: Plans = std::fs::read(file())

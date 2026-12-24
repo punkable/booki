@@ -23,10 +23,10 @@ use super::tiles::{name_of, player};
 use super::words::{days_of, words};
 use crate::clipboard::ClipEntry;
 use crate::config::PinnedApp;
+use crate::host::{block_on, spawn};
 use crate::{native_text, win};
 use serde_json::json;
 use std::time::{Duration, Instant};
-use tauri::async_runtime::{block_on, spawn};
 use windows::core::PCWSTR;
 use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK};
 
@@ -838,7 +838,7 @@ impl Stage {
             }
             Link::Light(name) => {
                 gauge.links.busy = Some(name.clone().unwrap_or_default());
-                let app = self.app.clone();
+                let app = self.app;
                 spawn(async move {
                     let done = crate::plugin_tools::rgb_apply(app, name.clone()).await;
                     if let Err(error) = &done {
@@ -956,7 +956,7 @@ impl Stage {
                 if saved.is_err() {
                     super::desk::fail("status.saveError");
                 }
-                let _ = tauri::Emitter::emit(&self.app, "booki://config-changed", ());
+                let _ = self.app.emit("booki://config-changed", ());
                 self.refresh();
             }
             New::One(id) => {
@@ -1163,7 +1163,7 @@ impl Stage {
         let Some(job) = self.desk.fetches.next() else {
             return;
         };
-        let app = self.app.clone();
+        let app = self.app;
         spawn(async move {
             let wish = job.wish;
             let done = crate::plugin_tools::plugin_download(

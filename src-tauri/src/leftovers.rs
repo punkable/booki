@@ -44,6 +44,18 @@ pub(crate) fn tidy(app: &str) {
     }
 }
 
+/// Until 2.0 some of Booki were web pages, and the browser that showed them
+/// kept tens of megabytes here. Nothing uses it now.
+pub(crate) fn no_browser() {
+    let Some(folder) = dirs::data_local_dir() else {
+        return;
+    };
+    let folder = folder.join(crate::host::ID).join("EBWebView");
+    if folder.is_dir() && std::fs::remove_dir_all(&folder).is_ok() {
+        log::info!("What the browser of earlier versions kept was thrown away");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

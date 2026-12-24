@@ -1,12 +1,12 @@
 //! Readings that change all the time and only matter while someone sees them:
 //! the load of the PC, Wi-Fi, Bluetooth and the battery of each device. The dock says which are on the
 //! screen; with none, or with the display off, this thread sleeps.
+use crate::host::AppHandle;
 use crate::{connectivity, device_battery, metrics, win};
 use serde::Serialize;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -138,7 +138,7 @@ pub(crate) fn start(app: &AppHandle) {
     if WAKE.set(Mutex::new(tx)).is_err() {
         return;
     }
-    let app = app.clone();
+    let app = *app;
     std::thread::spawn(move || run(&app, &rx));
 }
 

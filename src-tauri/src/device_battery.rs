@@ -5,11 +5,11 @@
 //! does not answer, and neither does a tool that is busy. Silence is not a
 //! disconnect. This keeps what is known of each device, changes it only when a
 //! reading says otherwise, and tells the pages only when something changed.
+use crate::host::AppHandle;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct DeviceBattery {
@@ -239,7 +239,7 @@ pub(crate) fn look_soon(app: &AppHandle) {
     if QUEUED.swap(true, Ordering::AcqRel) {
         return;
     }
-    let app = app.clone();
+    let app = *app;
     std::thread::spawn(move || {
         let before = with_book(|book| book.read.then(|| book.list()));
         let now = look();

@@ -15,18 +15,15 @@ crate-type = ["rlib"]
 
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+# The icon, the version and the manifest of the program.
+embed-resource = "3"
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-plugin-dialog = "2"
-tauri-plugin-log = "2"
-tauri-plugin-global-shortcut = "2"
-tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
-# Ensure only one Booki runs: a second launch reveals the existing dock instead
-# of opening a duplicate (dock + notch + tray).
-tauri-plugin-single-instance = "2"
-serde = { version = "1", features = ["derive"] }
+# Two threads for what waits: servers, files, other programs.
+tokio = { version = "1", features = ["rt-multi-thread"] }
+# Whether an update is signed by us (host/renew.rs).
+minisign-verify = "0.3"
+serde = { version = "1", features = ["derive", "rc"] }
 # preserve_order: Claude Code's settings.json keeps its key order when Booki edits it.
 serde_json = { version = "1", features = ["preserve_order"] }
 dirs = "7"
@@ -35,7 +32,7 @@ notify = "8"
 base64 = "0.23"
 # Clipboard pictures, and the wallpaper's colour (Windows).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "bmp"] }
-log = "0.4"
+log = { version = "0.4", features = ["std"] }
 # System metrics for the dock widgets (CPU / memory / network). Cross-platform.
 sysinfo = "0.39"
 # Tiny HTTP client to fetch a website's favicon when pinning it as a widget.

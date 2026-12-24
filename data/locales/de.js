@@ -851,7 +851,7 @@ export default {
   "premium.fahrenheit": "Fahrenheit",
   "premium.historyCleared": "Booki-Verlauf gelöscht. Windows-Verlauf bleibt erhalten.",
   "premium.manualUpdate": "Downloads der Version öffnen",
-  "premium.manualUpdateHint": "Für MSI- oder portable Kopien verwenden Sie denselben Installertyp unter Releases, um eine zweite Installation zu vermeiden. Lokale Einstellungen bleiben erhalten.",
+  "premium.manualUpdateHint": "Diese Kopie wurde nicht mit dem Installer von Booki installiert. Lade ihn unter Releases herunter: Gibt es eine MSI-Kopie, bietet er an, sie zu entfernen. Deine Einstellungen bleiben erhalten.",
   "premium.nextMonth": "Nächster Monat",
   "premium.previousMonth": "Vorheriger Monat",
   "premium.updateApply": "Neu starten und Update anwenden",

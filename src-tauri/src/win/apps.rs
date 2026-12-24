@@ -46,7 +46,7 @@ pub(crate) fn shortcut(path: &str) -> Option<Shortcut> {
 }
 
 /// System.AppUserModel.ID (PKEY_AppUserModel_ID).
-const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
+pub(super) const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
     fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
     pid: 5,
 };

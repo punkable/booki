@@ -106,6 +106,25 @@ impl Paint {
         Ok(())
     }
 
+    /// What was kept in case it was drawn again goes: something large was
+    /// closed.
+    pub(super) fn trim(&self) {
+        use windows::Win32::Graphics::Dxgi::IDXGIDevice3;
+        use windows::Win32::System::WinRT::Composition::ICompositionGraphicsDeviceInterop;
+        let trim = || -> Result<()> {
+            let graphics: ICompositionGraphicsDeviceInterop = self.graphics.cast()?;
+            unsafe {
+                let drawing: ID2D1Device = graphics.GetRenderingDevice()?.cast()?;
+                drawing.ClearResources(0);
+                self.card.borrow().cast::<IDXGIDevice3>()?.Trim();
+            }
+            Ok(())
+        };
+        if let Err(error) = trim() {
+            log::debug!("bar: nothing was given back: {error}");
+        }
+    }
+
     /// Whether the card is not there any more, though nothing was drawn since.
     pub(super) fn gone(&self) -> bool {
         unsafe { self.card.borrow().GetDeviceRemovedReason() }.is_err()
@@ -166,6 +185,7 @@ impl Paint {
             let drawn = with(&Pen {
                 on: &on,
                 text: &self.text,
+                given: RefCell::default(),
             });
             surface.EndDraw()?;
             drawn
@@ -449,6 +469,9 @@ pub(super) enum Corner {
 pub(super) struct Pen<'a> {
     on: &'a ID2D1DeviceContext,
     text: &'a IDWriteFactory,
+    /// The pictures given to the card while this is drawn: the same icon and
+    /// the same wallpaper are in many cards.
+    given: RefCell<Vec<(*const u8, ID2D1Bitmap1)>>,
 }
 
 impl Pen<'_> {
@@ -1086,6 +1109,12 @@ impl Pen<'_> {
     }
 
     fn bitmap(&self, picture: &Pixels) -> Result<ID2D1Bitmap1> {
+        // Nobody lets go of a picture while it is being drawn.
+        let of = picture.data.as_ptr();
+        let given = self.given.borrow().iter().find(|one| one.0 == of).cloned();
+        if let Some((_, bitmap)) = given {
+            return Ok(bitmap);
+        }
         let how = D2D1_BITMAP_PROPERTIES1 {
             pixelFormat: D2D1_PIXEL_FORMAT {
                 format: DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -1100,14 +1129,12 @@ impl Pen<'_> {
             width: picture.width,
             height: picture.height,
         };
-        unsafe {
-            self.on.CreateBitmap(
-                size,
-                Some(picture.data.as_ptr().cast()),
-                picture.width * 4,
-                &how,
-            )
-        }
+        let bitmap = unsafe {
+            self.on
+                .CreateBitmap(size, Some(of.cast()), picture.width * 4, &how)
+        }?;
+        self.given.borrow_mut().push((of, bitmap.clone()));
+        Ok(bitmap)
     }
 
     /// A picture inside a box, whole, over its own soft shadow.

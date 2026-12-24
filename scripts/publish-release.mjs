@@ -15,7 +15,7 @@ if (repo !== "punkable/booki") throw new Error(`Unexpected repository: ${repo}`)
 if (!process.env.GH_TOKEN) throw new Error("GH_TOKEN required.");
 const source = join("dist", "release-assets");
 const files = readdirSync(source);
-const expected = ["latest.json", `Booki_${version}_x64-setup.exe`, `Booki_${version}_x64-setup.exe.sig`, `Booki_${version}_arm64-setup.exe`, `Booki_${version}_arm64-setup.exe.sig`, `Booki_${version}_x64_en-US.msi`];
+const expected = ["latest.json", `Booki_${version}_x64-setup.exe`, `Booki_${version}_x64-setup.exe.sig`, `Booki_${version}_arm64-setup.exe`, `Booki_${version}_arm64-setup.exe.sig`];
 if (expected.some((name) => !files.includes(name))) throw new Error("Release asset set incomplete.");
 const notesPath = join("docs", "releases", `${tag}.md`);
 const gh = (...args) => execFileSync("gh", [...args, "--repo", repo], { encoding: "utf8" }).trim();

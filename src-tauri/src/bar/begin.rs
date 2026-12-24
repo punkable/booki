@@ -1,9 +1,9 @@
 //! How everything was when the bar began: from then on it hears what changes.
 use super::hears::Topic;
 use super::screen::{tell, Tell};
+use crate::host::block_on;
+use crate::host::AppHandle;
 use serde::Serialize;
-use tauri::async_runtime::block_on;
-use tauri::AppHandle;
 
 fn say(topic: Topic, value: impl Serialize) {
     if let Ok(value) = serde_json::to_value(value) {
@@ -19,7 +19,7 @@ pub(super) fn readings(app: &AppHandle) {
     say(Topic::World, crate::look::plain_surroundings());
     say(
         Topic::World,
-        block_on(crate::look::platform_capabilities(app.clone())),
+        block_on(crate::look::platform_capabilities(*app)),
     );
     say(Topic::Windows, block_on(crate::running::open_apps()));
     say(
@@ -50,7 +50,7 @@ pub(super) fn readings(app: &AppHandle) {
     say(Topic::Wifi, block_on(crate::connectivity::wifi_status()));
     say(
         Topic::Devices,
-        block_on(crate::device_battery::device_batteries(app.clone(), None)),
+        block_on(crate::device_battery::device_batteries(*app, None)),
     );
     say(Topic::Plans, block_on(crate::ai_watch::ai_usage(None)));
     #[cfg(debug_assertions)]

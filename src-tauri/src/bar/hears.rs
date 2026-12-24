@@ -1,8 +1,7 @@
 //! What the bar hears from the rest of the engine: the same announcements the
 //! pages get, and what each reading was when the bar began.
 use super::screen::{tell, Tell};
-use serde_json::Value;
-use tauri::{AppHandle, Listener};
+use crate::host::AppHandle;
 
 /// One thing that is read, by its name in the event.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -78,25 +77,24 @@ pub(super) fn listen(app: &AppHandle) {
 
 fn begin(app: &AppHandle) {
     for (event, topic) in EVENTS {
-        app.listen_any(event, move |event| {
+        app.listen(event, move |value| {
             // Without a value the event only says that it is worth a look.
-            match serde_json::from_str(event.payload()) {
-                Ok(Value::Null) | Err(_) => {}
-                Ok(value) => tell(Tell::Said(topic, value)),
+            if !value.is_null() {
+                tell(Tell::Said(topic, value.clone()));
             }
         });
     }
     for event in ["booki://config-changed", "booki://dock-monitor-changed"] {
-        app.listen_any(event, |_| tell(Tell::Settings));
+        app.listen(event, |_| tell(Tell::Settings));
     }
     for (event, on) in [
         ("booki://display-off", false),
         ("booki://display-on", true),
         ("booki://resume", true),
     ] {
-        app.listen_any(event, move |_| tell(Tell::Display(on)));
+        app.listen(event, move |_| tell(Tell::Display(on)));
     }
     for event in ["booki://display-changed", "booki://workarea-changed"] {
-        app.listen_any(event, |_| tell(Tell::Settings));
+        app.listen(event, |_| tell(Tell::Settings));
     }
 }

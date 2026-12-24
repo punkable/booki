@@ -11,7 +11,7 @@ use std::path::Path;
 pub async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(job)
+    crate::host::spawn_blocking(job)
         .await
         .map_err(|error| error.to_string())
 }

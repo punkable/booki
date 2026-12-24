@@ -10,7 +10,7 @@ if (!directory) throw new Error('Usage: node scripts/audit-release.mjs <download
 const out = resolve(directory); mkdirSync(out, { recursive: true });
 if (release.draft || release.prerelease) throw new Error('Latest release is not a public stable release.');
 const version = release.tag_name.replace(/^v/, '');
-const expected = ['latest.json', `Booki_${version}_x64-setup.exe`, `Booki_${version}_x64-setup.exe.sig`, `Booki_${version}_arm64-setup.exe`, `Booki_${version}_arm64-setup.exe.sig`, `Booki_${version}_x64_en-US.msi`];
+const expected = ['latest.json', `Booki_${version}_x64-setup.exe`, `Booki_${version}_x64-setup.exe.sig`, `Booki_${version}_arm64-setup.exe`, `Booki_${version}_arm64-setup.exe.sig`];
 for (const name of expected) if (!release.assets.some((asset) => asset.name === name)) throw new Error(`Missing ${name}`);
 execFileSync('gh', ['release', 'download', release.tag_name, '--repo', repo, '--dir', out, '--clobber'], { stdio: 'inherit' });
 for (const name of expected) {
@@ -21,8 +21,8 @@ for (const name of expected) {
 }
 const manifest = JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8'));
 if (manifest.version !== version || !Number.isFinite(Date.parse(manifest.pub_date))) throw new Error('Invalid updater manifest version/date');
-const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
-const publicLines = Buffer.from(config.plugins.updater.pubkey, 'base64').toString('utf8').trim().split(/\r?\n/);
+const pubkey = readFileSync('src-tauri/src/host/renew.rs', 'utf8').match(/const KEY: &str = "([^"]+)"/)[1];
+const publicLines = Buffer.from(pubkey, 'base64').toString('utf8').trim().split(/\r?\n/);
 const publicBytes = Buffer.from(publicLines[1], 'base64');
 const key = createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), publicBytes.subarray(10)]), format: 'der', type: 'spki' });
 for (const [platform, arch] of [['windows-x86_64', 'x64'], ['windows-aarch64', 'arm64']]) {
@@ -46,6 +46,4 @@ for (const [platform, arch] of [['windows-x86_64', 'x64'], ['windows-aarch64', '
   if (bytes.subarray(0, 2).toString() !== 'MZ' || bytes.subarray(pe, pe + 4).toString() !== 'PE\0\0' || ![0x14c, 0x8664, 0xaa64].includes(bytes.readUInt16LE(pe + 4))) throw new Error(`Invalid NSIS executable: ${platform}`);
   console.log(`${platform}: digest, updater signature and NSIS executable OK`);
 }
-const msi = readFileSync(join(out, `Booki_${version}_x64_en-US.msi`));
-if (!msi.subarray(0, 8).equals(Buffer.from('d0cf11e0a1b11ae1', 'hex'))) throw new Error('Invalid MSI container');
-console.log(`${release.tag_name}: all six release assets and updater manifest verified. This does not execute Windows installers or verify Authenticode.`);
+console.log(`${release.tag_name}: all the release assets and updater manifest verified. This does not execute Windows installers or verify Authenticode.`);

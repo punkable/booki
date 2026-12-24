@@ -13,9 +13,9 @@
 //! `taskbar_settle_ms` and holds while the cursor is over the dock
 //! or notch — otherwise the bar vanishes before you can use it.
 use crate::dock_window::pick_monitor;
+use crate::host::AppHandle;
 use crate::{config, win, DISPLAYS, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
-use tauri::AppHandle;
 
 pub(super) fn run(handle: AppHandle) {
     let mut last_seen: Option<(i32, i32, i32, i32)> = None;

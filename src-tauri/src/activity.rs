@@ -2,11 +2,11 @@
 //! dock because it was uninstalled, updates that were found, notices held back
 //! while someone was busy. None of it is worth an interruption; all of it can
 //! be read later in Settings, and undone when that makes sense.
+use crate::host::AppHandle;
 use crate::{clock, config, snapshot, util};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::AppHandle;
 
 const MOST: usize = 60;
 const KEEP_MS: i64 = 21 * 86_400_000;

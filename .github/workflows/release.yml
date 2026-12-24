@@ -40,7 +40,7 @@ jobs:
           node-version-file: package.json
       - name: Require current README, download buttons, notes and screenshots
         run: npm run release:check
-  # Exactly the same frontend/browser and Rust checks used by CI.
+  # Exactly the same checks used by CI.
   checks:
     needs: source
     uses: ./.github/workflows/checks.yml
@@ -88,13 +88,13 @@ jobs:
       - name: Native Windows regression tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --target x86_64-pc-windows-msvc
       # Cross-compilation and packaging do not prove ARM64 runtime behavior.
-      - name: Build signed x64 NSIS and MSI
-        run: npm run tauri:build -- --target x86_64-pc-windows-msvc --bundles nsis,msi -- --locked
+      - name: Build the signed x64 installer
+        run: node scripts/package.mjs --target x86_64-pc-windows-msvc --sign
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: Build signed ARM64 NSIS
-        run: npm run tauri:build -- --target aarch64-pc-windows-msvc --bundles nsis -- --locked
+      - name: Build the signed ARM64 installer
+        run: node scripts/package.mjs --target aarch64-pc-windows-msvc --sign
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

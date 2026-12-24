@@ -20,7 +20,7 @@ pub(crate) async fn list_installed_apps(refresh: Option<bool>) -> Vec<AppGroup> 
     if refresh.unwrap_or(false) {
         CATALOG_GENERATION.fetch_add(1, Ordering::Relaxed);
     }
-    tauri::async_runtime::spawn_blocking(|| {
+    crate::host::spawn_blocking(|| {
         let Ok(mut cache) = CATALOG_CACHE.lock() else {
             return scan_installed_apps();
         };

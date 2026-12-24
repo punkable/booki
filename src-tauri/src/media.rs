@@ -132,7 +132,7 @@ pub(crate) async fn media_info() -> Option<MediaInfo> {
         return known;
     }
     // Asked before the first reading landed.
-    tauri::async_runtime::spawn_blocking(|| read(true))
+    crate::host::spawn_blocking(|| read(true))
         .await
         .unwrap_or_default()
 }
@@ -140,7 +140,7 @@ pub(crate) async fn media_info() -> Option<MediaInfo> {
 /// Run a player button and look at the result right away: some players take a
 /// while to announce it.
 async fn control(action: impl FnOnce() -> bool + Send + 'static) -> bool {
-    let done = tauri::async_runtime::spawn_blocking(|| bounded(&CONTROL_BUSY, action))
+    let done = crate::host::spawn_blocking(|| bounded(&CONTROL_BUSY, action))
         .await
         .unwrap_or(false);
     crate::readings::refresh(crate::readings::Reading::Media);
@@ -163,7 +163,7 @@ pub(crate) async fn media_seek(position_ms: u64) -> bool {
 
 /// Master volume as (percent, muted); None when unavailable.
 pub(crate) async fn volume_info() -> Option<(u32, bool)> {
-    tauri::async_runtime::spawn_blocking(|| win::volume_get().ok())
+    crate::host::spawn_blocking(|| win::volume_get().ok())
         .await
         .unwrap_or_default()
 }
