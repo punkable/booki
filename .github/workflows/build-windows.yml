@@ -124,7 +124,7 @@ jobs:
         run: ./scripts/bar-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
       - if: inputs.measure == 'stress' || inputs.measure == 'wild'
         shell: pwsh
-        run: ./scripts/stress-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Wild ${{ inputs.measure == 'wild' && 3 || 0 }}
+        run: ./scripts/stress-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Wild ${{ inputs.measure == 'wild' && 12 || 0 }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -195,7 +195,8 @@ function visibilityState() {
 // Would the current mode want the dock hidden right now (ignoring the user's
 // ongoing interaction)?
 export function wantsHideNow() {
-  return wantsHidden(visibilityState());
+  // Before the settings are read there is nothing to decide by.
+  return !!S.cfg && wantsHidden(visibilityState());
 }
 
 // Anything mid-use that a hide would yank out from under the user.
@@ -244,7 +245,7 @@ export function setupAutoHide() {
 // Pointer entered the dock area while HIDDEN → reveal (hover trigger only; in
 // click mode a hidden dock comes back exclusively from the notch).
 export function reveal() {
-  if (nativeBar()) return;
+  if (!S.cfg || nativeBar()) return;
   if ((S.cfg.notchTrigger || "click") === "click") return; // hover trigger only
   // "The pointer just arrived — with that, does the policy want the bar out?"
   // The chain of early-outs this replaced (fullscreen, manual swipe, mode off,

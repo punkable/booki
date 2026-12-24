@@ -270,6 +270,7 @@ foreach ($round in $edges) {
     }
     Do-Mouse 4; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Seconds 3; Save-Picture "wild-$round"; $end = Read-Health
     if ($end) { Say "wild, ${round}: $did things done, $(Show $start) -> $(Show $end)" }
+    if ($end.MB -gt 90) { Start-Sleep -Seconds 60; $later = Read-Health; Say "wild, ${round}: a minute later, $(Show $later)"; if ($later.MB -gt 110) { Trouble "wild, ${round}: it keeps $($later.MB) MB" } }
   }
 }
 Get-ChildItem $Out -Filter *.log | ForEach-Object { Select-String -Path $_ -Pattern 'panicked|ERROR' | Select-Object -First 5 | ForEach-Object { Trouble $_.Line } }
