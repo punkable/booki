@@ -113,6 +113,14 @@ pub(crate) fn packaged_apps() -> Vec<(String, String)> {
     }
 }
 
+/// An app dragged from Windows' list of them says only the name it goes by
+/// there: "{…}\appverif.exe", "Some.App_x1!App".
+fn listed(name: &str) -> Option<String> {
+    let alone = !name.is_empty() && !name.contains(':') && !name.starts_with('\\');
+    let path = format!("shell:AppsFolder\\{name}");
+    (alone && shell_name(&path).is_some()).then_some(path)
+}
+
 /// What is being dragged when it is not files: an app of the Start menu, or
 /// the Recycle Bin. As paths Booki can pin.
 pub(crate) unsafe fn shell_things(data: &windows::Win32::System::Com::IDataObject) -> Vec<String> {
@@ -138,7 +146,7 @@ pub(crate) unsafe fn shell_things(data: &windows::Win32::System::Com::IDataObjec
             let path = name.to_string().ok();
             CoTaskMemFree(Some(name.0.cast()));
             let path = path?;
-            let pin = crate::programs::pinnable(&path);
+            let pin = crate::programs::pinnable(&path).or_else(|| listed(&path));
             if pin.is_none() {
                 log::debug!("It cannot be pinned: {path}");
             }
