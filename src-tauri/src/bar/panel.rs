@@ -288,6 +288,16 @@ impl Panel {
         self.loose.clear();
         let writing = again && self.writing();
         let field = self.sheet.field.take();
+        // What is being pressed may have changed place or be gone.
+        if let Some(at) = self.press.as_ref().and_then(|press| press.cell) {
+            let same = match (self.sheet.cells.get(at), sheet.cells.get(at)) {
+                (Some(old), Some(new)) => old.act == new.act && old.id == new.id,
+                _ => false,
+            };
+            if !same {
+                self.press = None;
+            }
+        }
         self.sheet = sheet;
         // The caret stays where it was.
         if let (Some(old), Some(new)) = (field, &mut self.sheet.field) {
@@ -771,7 +781,7 @@ impl Panel {
                 self.use_cell(at, held, used);
             }
         } else if is(VK_APPS) || (is(VK_F10) && held.shift) {
-            let menu = here.and_then(|at| self.sheet.cells[at].menu.clone());
+            let menu = here.and_then(|at| self.sheet.cells.get(at)?.menu.clone());
             used.push(Used::Menu(menu));
         } else {
             used.push(Used::Key(key, held));

@@ -708,6 +708,7 @@ pub fn run() {
             // Never leave Do not disturb on after Booki is gone.
             if let tauri::RunEvent::Exit = event {
                 dnd::restore();
+                bar::guard::lasted();
             }
         });
 }

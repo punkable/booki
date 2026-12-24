@@ -36,6 +36,7 @@ mod folders;
 mod gauge;
 #[cfg(windows)]
 mod gauges;
+pub(crate) mod guard;
 #[cfg(windows)]
 mod hands;
 #[cfg(windows)]

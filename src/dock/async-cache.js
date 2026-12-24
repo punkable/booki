@@ -1,13 +1,3 @@
-/* Coalesce slow native calls. A hidden/rebuilt dock cannot stack requests. */
-export function singleFlight(fn) {
-  let pending = null;
-  return (...args) => {
-    if (pending) return pending;
-    pending = Promise.resolve().then(() => fn(...args)).finally(() => { pending = null; });
-    return pending;
-  };
-}
-
 /* Bounded, coalesced cache and extraction queue shared by every icon consumer. */
 export function createAsyncCache(fetcher, { maximum = 256, ttl = 300000, negativeTtl = 5000, concurrency = 4 } = {}) {
   const entries = new Map(); const queue = []; let active = 0;

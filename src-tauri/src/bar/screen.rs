@@ -122,6 +122,9 @@ pub(crate) fn start(app: &AppHandle) -> bool {
     if BROKEN.load(Ordering::Acquire) {
         return false;
     }
+    if !super::guard::tries() {
+        return false;
+    }
     let (ready, told) = channel();
     let handle = app.clone();
     std::thread::Builder::new()
@@ -158,6 +161,11 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
             apartmentType: DQTAT_COM_NONE,
         })?
     };
+    // To see that Booki opens again after this (scripts/bar-windows.ps1).
+    #[cfg(debug_assertions)]
+    if std::env::var_os("BOOKI_BREAK").is_some() {
+        std::process::abort();
+    }
     let mut stage = Stage::new(app.clone(), queue)?;
     WINDOW.store(stage.window.0 as isize, Ordering::Release);
     PILL.store(stage.notch.window().0 as isize, Ordering::Release);
@@ -196,7 +204,7 @@ fn live(app: AppHandle, ready: Sender<bool>) -> Result<()> {
         stage.notch_hands();
         stage.desk_hands();
         stage.due();
-        if stage.lost.get() {
+        if stage.lost.get() || stage.paint.gone() {
             stage.renew();
         }
         if stage.moves {
@@ -935,6 +943,11 @@ impl Stage {
                 self.paint_tile(at);
             }
             let _ = self.lay_ground();
+            // The notch and whatever is open too.
+            self.hint.hide();
+            self.notch.touch();
+            self.desk.touch();
+            self.wake();
         }
         self.lost.set(false);
     }

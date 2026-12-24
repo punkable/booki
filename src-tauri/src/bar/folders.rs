@@ -474,7 +474,10 @@ impl Stage {
         let (Some(fly), Some(flyout)) = (&mut self.desk.fly, &self.desk.flyout) else {
             return;
         };
-        let id = fly.sheet.cells[at].id.clone();
+        // The list may have changed since it was taken.
+        let Some(id) = fly.sheet.cells.get(at).map(|cell| cell.id.clone()) else {
+            return fly.let_go();
+        };
         if !flyout.folder {
             self.desk.carried = Some(id);
             return self.carry();

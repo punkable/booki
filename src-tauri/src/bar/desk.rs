@@ -556,7 +556,11 @@ impl Stage {
                 self.renew_flyout();
             }
             Known::Sent(paths, sent) => {
-                self.end_note();
+                // Only its own word is over, not one that came meanwhile.
+                let now = self.desk.notes.now.as_ref();
+                if now.is_some_and(|note| note.glyph == "send") {
+                    self.end_note();
+                }
                 match sent {
                     Ok(Sent::Done) => {}
                     Ok(Sent::Choose(names)) if !names.is_empty() => {
@@ -842,7 +846,8 @@ impl Stage {
                     if act == Act::Named {
                         self.keep_name();
                     }
-                    let undo = act == Act::Undo;
+                    // What is put back by these is still to be known then.
+                    let undo = matches!(act, Act::Undo | Act::BackToDesktop(_));
                     if !undo {
                         self.end_note();
                     }

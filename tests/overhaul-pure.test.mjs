@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chooseFitSize, widgetWidth, countContent } from "../src/dock/layout-model.js";
 import { toggleTimer, timerSeconds, calendarMonth, calendarWeekStart, tasksSummary } from "../src/dock/productivity.js";
-import { singleFlight } from "../src/dock/async-cache.js";
 import { rank } from "../src/dock/app-candidates.js";
 import { updateProgress } from "../src/update-state.js";
 
@@ -43,15 +42,6 @@ test("scroll overflow preserves chosen size and adaptive overflow keeps a readab
 test("usage ordering is preserved without a query", () => {
   const list = [{ name: "Zed" }, { name: "Atom" }];
   assert.deepEqual(rank(list, ""), list);
-});
-test("overlapping polls share the request and recover after a failure", async () => {
-  let calls = 0, release;
-  const fn = singleFlight(() => { calls++; return new Promise((resolve) => { release = resolve; }); });
-  const one = fn(), two = fn(); await Promise.resolve();
-  assert.equal(one, two); assert.equal(calls, 1); release(42); assert.equal(await two, 42);
-  const three = fn(); await Promise.resolve(); assert.equal(calls, 2); release(43); await three;
-  let failures = 0; const fail = singleFlight(() => { failures++; throw new Error("retry"); });
-  await assert.rejects(fail()); await assert.rejects(fail()); assert.equal(failures, 2);
 });
 test("update progress supports unknown sizes and clamps incorrect metadata", () => {
   assert.equal(updateProgress(0, 40), null);

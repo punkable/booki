@@ -249,8 +249,9 @@ impl Stage {
         let Some(card) = &mut self.desk.card else {
             return;
         };
-        let id = card.sheet.cells[at].id.clone();
+        let id = card.sheet.cells.get(at).map(|cell| cell.id.clone());
         card.let_go();
+        let Some(id) = id else { return };
         let all = self.notch.sight.tray.iter().map(|file| file.path.clone());
         let paths: Vec<String> = all.filter(|path| id == "*" || *path == id).collect();
         let window = card.window().0 as isize;

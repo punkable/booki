@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { assertBuilt, serveDist, launchBrowser, openPage, makeConfig, waitForAsyncCondition } from "./harness.mjs";
 import { readFileSync } from "node:fs";
-import { canonicalPins, placeOf, putBack } from "../src/pins.js";
+import { canonicalPins, putBack } from "../src/pins.js";
 
 assertBuilt();
 const { srv, port } = await serveDist();
@@ -14,6 +14,16 @@ const app = (id, name, path = `C:/${id}.exe`) => ({ id, kind: "app", name, path 
 const suggestion = { program: "teams.exe", name: "Teams", path: "C:/teams.exe", after: "Outlook" };
 const bridge = (body) => `{ const real = window.__TAURI__.core.invoke; window.__calls = []; window.__TAURI__.core.invoke = (cmd, args) => { window.__calls.push([cmd, args]); ${body} return real(cmd, args); }; }`;
 const go = (page, name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+
+// Where a pin was, as Rust writes it down (pin_care.rs).
+function placeOf(pinned, id) {
+  for (const [index, item] of pinned.entries()) {
+    if (item.id === id) return { pin: item, groupId: null, index };
+    const at = (item.children || []).findIndex((child) => child.id === id);
+    if (at >= 0) return { pin: item.children[at], groupId: item.id, index: at };
+  }
+  return null;
+}
 
 test("pins go back where they were, in their group or on the bar", () => {
   const before = [app("a", "A"), { id: "g", kind: "group", name: "G", children: [app("x", "X"), app("y", "Y")] }, app("b", "B"), app("c", "C")];

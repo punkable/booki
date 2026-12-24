@@ -1,8 +1,8 @@
 {
   "about": "Measured on Windows Server 2025 with scripts/weigh-windows.ps1 (CI run of 2026-12-24): private working set of Booki and everything it starts, thirty seconds, six apps and two widgets on the dock.",
   "installerMB": 4,
-  "restMB": 9.2,
-  "tuckedMB": 6.5,
-  "beforeMB": 76.7,
+  "restMB": 9.4,
+  "tuckedMB": 7.1,
+  "beforeMB": 77.5,
   "idleCpu": 0.2
 }

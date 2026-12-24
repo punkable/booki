@@ -167,6 +167,17 @@ if ($Only -eq 'panels') {
     }
   }
   $env:BOOKI_SAMPLE = $null
+  # A driver that brings Booki down each time: after three, the page draws it.
+  $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
+  @{ pinned = $pins; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  $env:BOOKI_BREAK = '1'
+  $ends = foreach ($n in 1..4) {
+    $one = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "breaks-$n.log"); $null = $one.WaitForExit(12000)
+    if ($one.HasExited) { 'closed' } else { 'stays'; Save-Picture 'breaks-page'; Stop-Process -Id $one.Id -Force }
+    Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  }
+  $env:BOOKI_BREAK = $null
+  Say "a bar that breaks: $($ends -join ', '); then the dock is drawn by: $((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).dockEngine)"
   # What each thing takes while it is open: drawn by Rust, or a page.
   Use-Booki 'weighs' @{ pinned = $more } {
     Start-Sleep -Seconds 170
@@ -206,7 +217,7 @@ if ($Only -eq 'panels') {
     Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 600; Save-Picture 'group-menu' 720; Send-Keys '{ESC}', '{ESC}'
     # The name of a button that is only a glyph.
-    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Move-Hand 300 246; Start-Sleep -Milliseconds 900; Save-Picture 'group-name' 720; Send-Keys '{ESC}', '{ESC}'
+    Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Move-Hand 300 294; Start-Sleep -Milliseconds 900; Save-Picture 'group-name' 720; Send-Keys '{ESC}', '{ESC}'
     Move-Hand $folder $row; Push-Button 2 4; Start-Sleep -Milliseconds 1500; [System.Windows.Forms.SendKeys]::SendWait('system'); Start-Sleep -Milliseconds 900; Save-Picture 'folder-search' 720; Send-Keys '{ESC}', '{ESC}'
   }
   # The notch's card: a glance first, all of it for who stays.

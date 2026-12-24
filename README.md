@@ -12,10 +12,10 @@ Free, open source, no account. A Rust engine that stays light. For Windows 10 an
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v1.5.1/Booki_1.5.1_x64-setup.exe"><b>Download for Windows v1.5.1 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.5.1/Booki_1.5.1_arm64-setup.exe">ARM64</a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v1.5.1/Booki_1.5.1_x64_en-US.msi">MSI x64</a> ·
-  <a href="docs/releases/v1.5.1.md">What's new v1.5.1</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.0.0/Booki_2.0.0_x64-setup.exe"><b>Download for Windows v2.0.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.0.0/Booki_2.0.0_arm64-setup.exe">ARM64</a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.0.0/Booki_2.0.0_x64_en-US.msi">MSI x64</a> ·
+  <a href="docs/releases/v2.0.0.md">What's new v2.0.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -73,7 +73,7 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 - **What is still a page comes and goes.** The other panels (notes, weather, focus, AI usage, updates, Collector) and Settings are loaded when you open one and leave when you are done, so at rest Booki is a single process.
 - **Small to install.** One installer of about 4 MB, for you only, with nothing else to add.
 
-Measured on a real Windows with six apps and two widgets: **9.2 MB** with the dock in sight and **6.5 MB** tucked away, in one process. The same dock drawn by a web page took 76.7 MB in seven. Menus, groups and folders open in that same process. While one of the other panels is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
+Measured on a real Windows with six apps and two widgets: **9.4 MB** with the dock in sight and **7.1 MB** tucked away, in one process. The same dock drawn by a web page took 77.5 MB in seven. Menus, groups and folders open in that same process. While one of the other panels is open the browser that shows it is loaded, about 90 MB more, and leaves 45 seconds after you close it. You can [measure it yourself](scripts/weigh-windows.ps1).
 
 ## See it move
 
@@ -90,11 +90,11 @@ Measured on a real Windows with six apps and two widgets: **9.2 MB** with the do
 <p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
-## What's new in 1.5.1
+## What's new in 2.0.0
 
-A Rust engine that knows your apps better, interrupts less and weighs less
+The dock, redrawn in Rust: lighter, quieter, and it learns how you work
 
-- Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card and the launcher. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.
+- Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.
 - Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.
 - An open app is recognised by its program and not by the title of its window: a song playing or an open file no longer make it look closed, or open twice.
 - When the dock hides, it gives back the memory it does not need.
@@ -110,7 +110,7 @@ A Rust engine that knows your apps better, interrupts less and weighs less
 - Blip also works if you installed it from the Microsoft Store, and an app you decide to keep no longer disappears again.
 - What hides from screen captures no longer leaves its glass behind, a crowded dock shrinks until everything fits, and screen readers read and press the dock, its menus and its panels.
 
-[Full release notes](docs/releases/v1.5.1.md)
+[Full release notes](docs/releases/v2.0.0.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -186,7 +186,7 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Source frontend captures for v1.5.1, with example data. Native Windows blur requires an in-app check.</sub></p>
+<p align="center"><sub>Source frontend captures for v2.0.0, with example data. Native Windows blur requires an in-app check.</sub></p>
 <!-- booki:media:end -->
 
 ## Everyday controls

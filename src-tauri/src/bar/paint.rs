@@ -1,6 +1,7 @@
 //! Pictures: Direct2D and DirectWrite draw each one once, and Windows'
 //! compositor moves, grows and blends them on the graphics card.
 use super::skin::Tint;
+use std::cell::RefCell;
 use std::mem::ManuallyDrop;
 use windows::core::{Interface, Result, HSTRING};
 use windows::Foundation::Size;
@@ -34,6 +35,8 @@ pub(super) struct Paint {
     pub compositor: Compositor,
     graphics: CompositionGraphicsDevice,
     text: IDWriteFactory,
+    /// The graphics card it draws with.
+    card: RefCell<ID3D11Device>,
 }
 
 fn device() -> Result<ID3D11Device> {
@@ -58,8 +61,8 @@ fn device() -> Result<ID3D11Device> {
     make(D3D_DRIVER_TYPE_HARDWARE).or_else(|_| make(D3D_DRIVER_TYPE_WARP))
 }
 
-fn drawing_device() -> Result<ID2D1Device> {
-    let dxgi: IDXGIDevice = device()?.cast()?;
+fn drawing_device(card: &ID3D11Device) -> Result<ID2D1Device> {
+    let dxgi: IDXGIDevice = card.cast()?;
     unsafe {
         let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
         factory.CreateDevice(&dxgi)
@@ -70,9 +73,11 @@ impl Paint {
     pub(super) fn new() -> Result<Self> {
         let compositor = Compositor::new()?;
         let interop: ICompositorInterop = compositor.cast()?;
+        let card = device()?;
         unsafe {
             Ok(Self {
-                graphics: interop.CreateGraphicsDevice(&drawing_device()?)?,
+                graphics: interop.CreateGraphicsDevice(&drawing_device(&card)?)?,
+                card: RefCell::new(card),
                 text: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?,
                 compositor,
             })
@@ -84,7 +89,15 @@ impl Paint {
     pub(super) fn renew(&self) -> Result<()> {
         let graphics: windows::Win32::System::WinRT::Composition::ICompositionGraphicsDeviceInterop =
             self.graphics.cast()?;
-        unsafe { graphics.SetRenderingDevice(&drawing_device()?) }
+        let card = device()?;
+        unsafe { graphics.SetRenderingDevice(&drawing_device(&card)?)? };
+        self.card.replace(card);
+        Ok(())
+    }
+
+    /// Whether the card is not there any more, though nothing was drawn since.
+    pub(super) fn gone(&self) -> bool {
+        unsafe { self.card.borrow().GetDeviceRemovedReason() }.is_err()
     }
 
     /// A new picture of that many pixels.

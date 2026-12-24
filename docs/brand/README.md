@@ -1,6 +1,6 @@
 # Booki visual identity and design system
 
-This is the reference for how Booki looks, moves and speaks, as shipped in **1.5.1**. The graphic line is settled: new work extends it, it does not redesign it. When this page and the code disagree, the code in `src/styles/` wins and this page should be corrected.
+This is the reference for how Booki looks, moves and speaks, as shipped in **2.0.0**. The graphic line is settled: new work extends it, it does not redesign it. When this page and the code disagree, the code in `src/styles/` wins and this page should be corrected.
 
 ## 1. Character
 

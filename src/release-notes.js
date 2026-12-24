@@ -21,15 +21,15 @@ export function formatReleaseDate(text, lang = curLang()) {
 export function previousReleases() { return [release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
 export function currentRelease() {
-  return { version: "1.5.1", date: "2026-12-23", headline: t("release151.headline"), sections: [
-    { icon: "performance", title: t("release151.engineTitle"), notes: [t("release151.dock"), t("release151.engine"), t("release151.open"), t("release151.rest")] },
-    { icon: "palette", title: t("tab.appearance"), notes: [t("release151.look")] },
-    { icon: "bell", title: t("notices.title"), notes: [t("release151.quiet")] },
-    { icon: "sparkles", title: t("learn.title"), notes: [t("release151.learning")] },
-    { icon: "headphones", title: t("release150.batteryTitle"), notes: [t("release151.pods")] },
-    { icon: "settings", title: t("release140.settingsTitle"), notes: [t("release151.settings"), t("release151.pages"), t("release151.updates")] },
-    { icon: "agent-working", title: t("assist.title"), notes: [t("release151.assistant"), t("release151.usage")] },
-    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release151.fixes"), t("release151.fixes2")] },
+  return { version: "2.0.0", date: "2026-12-24", headline: t("release200.headline"), sections: [
+    { icon: "performance", title: t("release200.engineTitle"), notes: [t("release200.dock"), t("release200.engine"), t("release200.open"), t("release200.rest")] },
+    { icon: "palette", title: t("tab.appearance"), notes: [t("release200.look")] },
+    { icon: "bell", title: t("notices.title"), notes: [t("release200.quiet")] },
+    { icon: "sparkles", title: t("learn.title"), notes: [t("release200.learning")] },
+    { icon: "headphones", title: t("release150.batteryTitle"), notes: [t("release200.pods")] },
+    { icon: "settings", title: t("release140.settingsTitle"), notes: [t("release200.settings"), t("release200.pages"), t("release200.updates")] },
+    { icon: "agent-working", title: t("assist.title"), notes: [t("release200.assistant"), t("release200.usage")] },
+    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release200.fixes"), t("release200.fixes2")] },
   ] };
 }
 function release150() {

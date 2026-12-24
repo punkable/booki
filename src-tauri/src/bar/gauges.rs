@@ -328,7 +328,7 @@ impl Stage {
                         .desk
                         .gauge_panel
                         .as_ref()
-                        .map(|panel| &panel.sheet.cells[at]);
+                        .and_then(|panel| panel.sheet.cells.get(at));
                     let part = cell.and_then(|cell| match cell.look {
                         Look::Slide(part, _) | Look::Bar(part, _) => Some(part),
                         _ => None,
