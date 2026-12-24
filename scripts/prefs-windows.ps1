@@ -13,6 +13,7 @@ Add-Type -Namespace Booki -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint how);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint kind, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr window, uint kind, IntPtr w, IntPtr l, uint how, uint ms, out IntPtr answer);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
 [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
@@ -53,11 +54,27 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page) {
   $pins = @((& $app 'explorer' 'Explorer' 'explorer.exe'), (& $app 'notepad' 'Notepad' 'System32/notepad.exe'), (& $app 'paint' 'Paint' 'System32/mspaint.exe'),
     @{ id = 'tools'; kind = 'group'; name = 'Tools'; children = @((& $app 'regedit' 'Registry Editor' 'regedit.exe'), (& $app 'taskmgr' 'Task Manager' 'System32/Taskmgr.exe')) },
     @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
-  @{ pinned = $pins; theme = $Theme; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = $Page
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }
   Start-Sleep -Seconds 3
+  # One that does not answer would stop everything here.
+  $answer = [IntPtr]::Zero; $window = [Booki.Win]::FindWindowW('BookiPanel', 'Booki Settings')
+  if ($window -eq [IntPtr]::Zero) { $window = [Booki.Win]::FindWindowW('BookiPanel', $null) }
+  if ([Booki.Win]::SendMessageTimeoutW($window, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$answer) -eq [IntPtr]::Zero) { Fail "$Label does not answer"; Stop-Settings $Label; exit 1 }
+}
+# The whole window with its frame, over what is behind.
+function Save-Screen([string]$Label) {
+  $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height); $on = [System.Drawing.Graphics]::FromImage($image)
+  $on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png); $on.Dispose(); $image.Dispose()
+}
+# Down the page, with the wheel over its middle.
+function Turn-Wheel([int]$Notches) {
+  $box = (Get-Settings).Current.BoundingRectangle; $null = [Booki.Win]::SetCursorPos([int]($box.X + $box.Width * 0.6), [int]($box.Y + 200)); Start-Sleep -Milliseconds 60
+  foreach ($n in 1..[Math]::Abs($Notches)) { [Booki.Win]::mouse_event(0x800, 0, 0, $(if ($Notches -gt 0) { -120 } else { 120 }), [IntPtr]::Zero); Start-Sleep -Milliseconds 25 }
+  Start-Sleep -Milliseconds 400; $null = [Booki.Win]::SetCursorPos(2, 2); Start-Sleep -Milliseconds 80
 }
 function Stop-Settings([string]$Label) {
   if ($running.HasExited) { Fail "$Label closed by itself: exit code $($running.ExitCode)" }
@@ -76,9 +93,9 @@ foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
 foreach ($tone in 'dark', 'light') {
   Start-Settings "prefs-$tone" $tone $Pages[0]
   foreach ($page in $Pages) {
-    Use-Named $titles[$page]; Start-Sleep -Milliseconds 500; Save-Window "$page-$tone"
+    Use-Named $titles[$page]; Start-Sleep -Milliseconds 400; Save-Window "$page-$tone"
     # What does not fit is under it.
-    Send-Keys '{TAB}{END}'; Start-Sleep -Milliseconds 600; Save-Window "$page-$tone-end"
+    foreach ($part in 2..5) { Turn-Wheel 5; Save-Window "$page-$tone-$part" }
   }
   Stop-Settings "prefs-$tone"
 }
@@ -95,9 +112,7 @@ Use-Named $drop; Say "placed: $((Read-Config).edge) $((Read-Config).notchPositio
 Save-Window 'used-placed'
 Use-Named "$($text['edge.bottom']) · $($text['be.notchCenter'])"
 Use-Named $titles['system']; Use-Named $text['lang.system']; Start-Sleep -Milliseconds 500
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-$image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height); $on = [System.Drawing.Graphics]::FromImage($image)
-$on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out 'used-list.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+Save-Screen 'used-list'
 Send-Keys '{DOWN}{ENTER}'; Start-Sleep -Seconds 1; Say "language: $((Read-Config).language) (es is right)"; Save-Window 'used-spanish'
 Send-Keys '^k'; Send-Keys 'pantalla'; Start-Sleep -Milliseconds 500; Save-Window 'used-search'
 Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Window 'used-found'

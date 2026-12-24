@@ -297,11 +297,13 @@ impl Stage {
                 }
             }
             "dock" => {
+                // Only the main thread can ask for them; anyone else would wait
+                // for it, and it may be waiting for Booki to begin.
                 let app = self.app.clone();
-                std::thread::spawn(move || {
-                    know(Fact::Screens(screens(&app)));
-                    know(Fact::Programs(programs()));
-                });
+                let _ = self
+                    .app
+                    .run_on_main_thread(move || know(Fact::Screens(screens(&app))));
+                std::thread::spawn(|| know(Fact::Programs(programs())));
             }
             "notices" => {
                 ask_deeds();
