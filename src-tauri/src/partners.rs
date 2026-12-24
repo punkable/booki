@@ -17,7 +17,7 @@ const SEND_ARG: &str = "--send-with-blip";
 
 #[derive(Serialize, Clone, Default)]
 pub(crate) struct Partner {
-    installed: bool,
+    pub(crate) installed: bool,
     /// What opens it, for its icon and a click.
     path: Option<String>,
 }

@@ -165,10 +165,10 @@ pub(crate) fn windows() -> Vec<UsageWindow> {
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub(crate) struct Model {
-    id: String,
-    name: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
     /// Processed outside Europe and the United States.
-    global: bool,
+    pub(crate) global: bool,
     #[serde(skip)]
     low: bool,
 }

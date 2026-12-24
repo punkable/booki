@@ -15,7 +15,7 @@ pub(crate) use go::windows;
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Status {
-    has_key: bool,
+    pub(crate) has_key: bool,
 }
 
 #[tauri::command]
@@ -137,13 +137,13 @@ pub(crate) async fn assistant_sends() -> Result<Value, String> {
 
 #[derive(Serialize)]
 pub(crate) struct Answer {
-    say: String,
+    pub(crate) say: String,
     /// The dock as it would be; none when it stays the same.
-    pinned: Option<Vec<config::PinnedApp>>,
-    settings: serde_json::Map<String, Value>,
+    pub(crate) pinned: Option<Vec<config::PinnedApp>>,
+    pub(crate) settings: serde_json::Map<String, Value>,
     /// How many names more it would have to be told, for the person to decide.
     #[serde(rename = "needApps")]
-    need_apps: Option<usize>,
+    pub(crate) need_apps: Option<usize>,
 }
 
 #[tauri::command]

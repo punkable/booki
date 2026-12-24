@@ -22,11 +22,11 @@ pub(crate) static OWN_PROCS: Mutex<Option<sysinfo::System>> = Mutex::new(None);
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AppUsage {
     /// The dock: Booki's own process, in megabytes.
-    dock_mb: u64,
+    pub(crate) dock_mb: u64,
     /// The web views that are open, Settings itself among them.
-    window_mb: u64,
+    pub(crate) window_mb: u64,
     /// Share of the whole machine's CPU (0–100), averaged since the last call.
-    cpu: f32,
+    pub(crate) cpu: f32,
     processes: usize,
 }
 

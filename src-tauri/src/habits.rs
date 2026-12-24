@@ -208,11 +208,11 @@ pub(crate) fn start() {
 #[derive(Serialize, Default)]
 pub(crate) struct Ideas {
     /// Used a lot lately and not on the dock.
-    add: Vec<usage::UsedApp>,
+    pub(crate) add: Vec<usage::UsedApp>,
     /// Pin id → days without opening it.
     pub(crate) unused: Vec<(String, u32)>,
     /// Pin ids that are always opened together.
-    group: Vec<String>,
+    pub(crate) group: Vec<String>,
 }
 
 fn worth_adding(app: &usage::UsedApp, now: u64) -> bool {

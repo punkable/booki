@@ -145,6 +145,8 @@ pub(crate) enum Menu {
     Clip(Which),
     /// Of the page of the apps: "sort", or what "also" can be added.
     Library(&'static str),
+    /// What can be done with a profile.
+    Profile(String),
     /// The options of a setting.
     Choices(Choice),
     /// Whom Blip can send to.
@@ -314,6 +316,10 @@ pub(crate) enum Look {
     /// A pin in a list, and an app that could be one; `true` while it is open.
     Line2,
     Offer(bool),
+    /// How something is set, with its glyph; and what someone said, `true`
+    /// when it was the person.
+    Quick(&'static str),
+    Bubble(bool),
     /// Words about something that is wrong.
     Bad,
     /// Colours to slide along, and the one that is chosen.

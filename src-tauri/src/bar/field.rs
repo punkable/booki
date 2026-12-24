@@ -12,13 +12,22 @@ pub(crate) enum Edit {
     All,
 }
 
-#[derive(Clone, Default, PartialEq, Debug)]
+#[derive(Clone, Default, PartialEq)]
 pub(crate) struct Field {
     text: Vec<char>,
     /// The selection goes from `from` to `at`, where the caret is.
     from: usize,
     at: usize,
     most: usize,
+    /// Nobody is to see it: each letter is a point, for the eye and for who
+    /// hears it.
+    secret: bool,
+}
+
+impl std::fmt::Debug for Field {
+    fn fmt(&self, to: &mut std::fmt::Formatter) -> std::fmt::Result {
+        to.debug_tuple("Field").field(&self.text()).finish()
+    }
 }
 
 impl Field {
@@ -29,27 +38,43 @@ impl Field {
             at: text.len(),
             text,
             most,
+            secret: false,
         }
+    }
+    pub(crate) fn hidden(mut self) -> Self {
+        self.secret = true;
+        self
+    }
+    fn seen(&self, some: &[char]) -> String {
+        if self.secret {
+            some.iter().map(|_| '•').collect()
+        } else {
+            some.iter().collect()
+        }
+    }
+    /// What was written, for who it was written for.
+    pub(crate) fn real(&self) -> String {
+        self.text.iter().collect()
     }
 
     pub(crate) fn text(&self) -> String {
-        self.text.iter().collect()
+        self.seen(&self.text)
     }
     pub(crate) fn is_empty(&self) -> bool {
         self.text.is_empty()
     }
     /// What is before the caret, before the selection and in it.
     pub(crate) fn before(&self) -> String {
-        self.text[..self.at].iter().collect()
+        self.seen(&self.text[..self.at])
     }
     pub(crate) fn selection(&self) -> Range<usize> {
         self.from.min(self.at)..self.from.max(self.at)
     }
     pub(crate) fn selected(&self) -> String {
-        self.text[self.selection()].iter().collect()
+        self.seen(&self.text[self.selection()])
     }
     pub(crate) fn up_to(&self, at: usize) -> String {
-        self.text[..at.min(self.text.len())].iter().collect()
+        self.seen(&self.text[..at.min(self.text.len())])
     }
     pub(crate) fn len(&self) -> usize {
         self.text.len()

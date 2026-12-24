@@ -926,6 +926,31 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let mark = [x + w - 28.0, y + (h - 14.0) / 2.0, 14.0, 14.0];
             pen.glyph("plus", mark, mood.ink(if mood.over { 1.0 } else { 0.55 }))?;
         }
+        Look::Quick(glyph) => {
+            let round = Corner::Round(8.0);
+            let fill = if mood.skin.dark {
+                ([255; 3], 0.045)
+            } else {
+                ([255; 3], 0.72)
+            };
+            pen.plate(at, round, fill)?;
+            pen.line(at, round, 1.0, mood.ink(0.075))?;
+            light(pen, at, 8.0, mood)?;
+            let mark = [x + 16.0, y + (h - 18.0) / 2.0, 18.0, 18.0];
+            pen.glyph(glyph, mark, (mood.skin.mark, 1.0))?;
+            let label = [x + 48.0, y + 10.0, w - 58.0, 17.0];
+            pen.words(&cell.name, label, Type::new(12.0, 400), mood.ink(0.72))?;
+            let value = [x + 48.0, y + 27.0, w - 58.0, 19.0];
+            pen.words(&cell.detail, value, Type::new(13.5, 600), mood.ink(1.0))?;
+        }
+        Look::Bubble(mine) => {
+            let fill = if *mine {
+                (mood.skin.mark, 0.22)
+            } else {
+                mood.ink(0.07)
+            };
+            pen.plate(at, Corner::Round(12.0), fill)?;
+        }
         Look::Bad => pen.words(&cell.name, at, Type::new(12.0, 600), mood.danger())?,
         Look::Strip(part, stops, now) => {
             let track = [x + 8.0, y + h / 2.0 - 7.0, w - 16.0, 14.0];

@@ -380,6 +380,22 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 }
             }
         }
+        Menu::Profile(name) => {
+            all.push(Item::Head(name.clone(), String::new()));
+            let act = |what| Act::Pref(Pref::Do(what, name.clone()));
+            all.push(row(
+                "pencil",
+                text("integral.renameProfile"),
+                act("profile-name"),
+            ));
+            all.push(row(
+                "copy",
+                text("integral.duplicateProfile"),
+                act("profile-copy"),
+            ));
+            all.push(Item::Line);
+            all.push(row("trash", text("apps.remove"), act("profile-gone")));
+        }
         Menu::Choices(choice) => {
             for (value, says) in &choice.all {
                 let glyph = if *value == choice.now { "check" } else { "" };

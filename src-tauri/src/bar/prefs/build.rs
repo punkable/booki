@@ -196,6 +196,14 @@ impl<'a> Build<'a> {
         place
     }
 
+    /// The same, without a line over it.
+    pub(crate) fn row_plain(&mut self, tall: f32) -> Box4 {
+        let had = std::mem::replace(&mut self.rows, 0);
+        let place = self.row(tall);
+        self.rows = had + 1;
+        place
+    }
+
     /// A row with its name and what it does; the control goes in what is left
     /// at the right, `side` wide and `high`. Says where.
     pub(crate) fn line(&mut self, label: &str, hint: &str, [side, high]: [f32; 2]) -> Box4 {

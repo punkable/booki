@@ -91,7 +91,7 @@ fn hears(what: Heard) {
 }
 
 /// What a program of others said, as Booki says it.
-fn plainly(error: &str) -> String {
+pub(super) fn plainly(error: &str) -> String {
     let error = error.trim_start_matches("Error: ");
     let low = error.to_lowercase();
     let known = [

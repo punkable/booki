@@ -85,7 +85,7 @@ for (const key of [...SEARCH_INDEX.map(([key]) => key), ...Object.entries(SEARCH
 GLYPHS.push("app"); // what icon() gives for a name it does not know
 // And the texts whose names are put together: "launcher.k.{id}".
 for (const name of rust) {
-  for (const [, start, end] of readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.]*\.)\{\w+\}(\w*)"/gi)) {
+  for (const [, start, end] of readFileSync(new URL(name, sources), "utf8").matchAll(/"([a-z][\w.]*\.)\{\w+\}([\w.]*)"/gi)) {
     for (const key of Object.keys(english)) if (key.startsWith(start) && key.endsWith(end) && !TEXTS.includes(key)) TEXTS.push(key);
   }
 }
@@ -112,8 +112,17 @@ const folder = new URL("../src-tauri/src/bar/", import.meta.url);
 // Every unit with the names people give it, as the launcher reads them.
 const units = { natural: NATURAL, units: Object.entries(KINDS).flatMap(([kind, rows]) => rows.map(([symbol, factor, short, names]) =>
   ({ kind, symbol, factor: factor ?? 0, names: `${short} ${names}`.split(" ").filter(Boolean) }))) };
+// What the last versions brought, as the pages tell it.
+const { setLang, ensureLang } = await import("../src/i18n.js");
+const { currentRelease, previousReleases, formatReleaseDate } = await import("../src/release-notes.js");
+const news = {};
+for (const lang of LANGUAGES) {
+  await ensureLang(lang); setLang(lang);
+  news[lang] = [currentRelease(), ...previousReleases()].slice(0, 4).map(({ version, date, headline, sections }) => ({ version, date: formatReleaseDate(date, LOCALES[lang]), headline, sections: sections.map(({ icon: name, title, notes }) => [{ performance: "zap", undo: "take-out" }[name] || name, title, notes]) }));
+  for (const name of news[lang].flatMap((one) => one.sections.map(([glyphName]) => glyphName))) glyphs[name] ||= glyph(icon(name));
+}
 const search = { index: SEARCH_INDEX.map(([key, page]) => [key, page, SEARCH_ALIASES[key] || ""]), parents: SEARCH_PARENT };
-const files = { "search.json": search, "glyphs.json": glyphs, "words.json": words, "units.json": units };
+const files = { "search.json": search, "news.json": news, "glyphs.json": glyphs, "words.json": words, "units.json": units };
 const stale = [];
 for (const [name, value] of Object.entries(files)) {
   const file = fileURLToPath(new URL(name, folder)), next = `${JSON.stringify(value, null, 1)}\n`;

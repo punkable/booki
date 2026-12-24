@@ -1,0 +1,972 @@
+{
+ "en": [
+  {
+   "version": "2.0.0",
+   "date": "Dec 24, 2026",
+   "headline": "The dock, redrawn in Rust: lighter, quieter, and it learns how you work",
+   "sections": [
+    [
+     "zap",
+     "Booki has moved to Rust",
+     [
+      "About two thirds of Booki’s code is Rust now: the engine, the dock, the notch and almost everything they open. Settings and the larger panels (notes, weather, focus, AI usage, updates and the Collector) are still web pages, loaded only while you use them. The earlier web dock stays as a spare, in case the new one does not draw well on a PC.",
+      "Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.",
+      "Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.",
+      "An open app is recognised by its program and not by the title of its window: a song playing or an open file no longer make it look closed, or open twice.",
+      "When the dock hides, it gives back the memory it does not need."
+     ]
+    ],
+    [
+     "palette",
+     "Appearance",
+     [
+      "Appearance is new: themes made from the colours of your wallpaper, tried on by hovering, your own colour with a strip or a dropper, and what people change most in plain sight."
+     ]
+    ],
+    [
+     "bell",
+     "Notices",
+     [
+      "If an app is uninstalled or moves, Booki sorts it out without interrupting you and writes it down in Settings › Notices, with a button to bring it back. You also choose there what may notify you."
+     ]
+    ],
+    [
+     "sparkles",
+     "Learning",
+     [
+      "Booki learns which app you use at each hour and which one you open next, and offers it at the end of the dock. It stays on your PC: see it, turn it off or erase it in Settings › Learning."
+     ]
+    ],
+    [
+     "headphones",
+     "Device batteries",
+     [
+      "The battery of AirPods and Beats, each side and the case, and headphones connect from the volume panel."
+     ]
+    ],
+    [
+     "settings",
+     "Settings and dock",
+     [
+      "Settings is arranged in categories, each page with its colour. Apps & folders and Widgets are new.",
+      "Profiles and backups have a page of their own, and Home, Dock and Notch show with pictures what each choice changes.",
+      "Updates for your apps show their icon, with the parts of Windows apart."
+     ]
+    ],
+    [
+     "agent-working",
+     "Assistant",
+     [
+      "Optional: with your own OpenCode Go plan, ask Booki in your own words to arrange the dock. You see the changes before accepting them and can undo them.",
+      "The AI usage widget reads Codex again, and now OpenCode too."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "Blip also works if you installed it from the Microsoft Store, and an app you decide to keep no longer disappears again.",
+      "What hides from screen captures no longer leaves its glass behind, a crowded dock shrinks until everything fits, and screen readers read and press the dock, its menus and its panels."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.5.0",
+   "date": "Dec 23, 2026",
+   "headline": "Blip and Hex, menus you can read and batteries you can trust",
+   "sections": [
+    [
+     "plugins",
+     "Plugins",
+     [
+      "Send files with Blip: drop them on its icon, choose “Send with Blip” in a folder on the dock, or do it from the notch.",
+      "A microphone on the dock to dictate with Hex. It lights up while it listens.",
+      "Temperatures and fans turn on with one button, with nothing to set up, and read like the rest of the System widget.",
+      "The Plugins page says first what each one gives you and what to do next."
+     ]
+    ],
+    [
+     "grid",
+     "Dock and groups",
+     [
+      "Menus are no longer see-through over groups and panels.",
+      "An app inside a group can be removed from the dock directly, with the same menu it has outside.",
+      "Notices and the Undo button fit on one line beside the dock and do not cover what you have open.",
+      "A click on the dock no longer reloads icons and readings: each one keeps what it was showing."
+     ]
+    ],
+    [
+     "headphones",
+     "Device batteries",
+     [
+      "Each device has a single source for its reading. A sleeping mouse or keyboard keeps its last value, and an odd jump is checked before it is shown."
+     ]
+    ],
+    [
+     "palette",
+     "Appearance",
+     [
+      "Booki looks at the Windows colour and the wallpaper behind the dock so text and icons stay readable in light and dark."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.4.0",
+   "date": "Dec 23, 2026",
+   "headline": "Better looking, quieter and attentive to how you use it",
+   "sections": [
+    [
+     "folder",
+     "Apps & folders",
+     [
+      "Folders and groups open with a new design. Downloads are sorted by date, photos open as a gallery, and typing searches.",
+      "Pinned apps have their real name, follow their updates and leave the dock when you uninstall them, with an undo.",
+      "On Home, Booki suggests apps you use a lot, ones you no longer open and ones you always open together. The launcher learns what you pick."
+     ]
+    ],
+    [
+     "notch",
+     "Notch",
+     [
+      "The notch waits until you stop on it, opens small and learns: where you close it right away, it stops insisting. With music it takes the colour of the cover.",
+      "AI agents only appear inside the notch, when you open it, and no longer say “working” or “paused” when they are not. Hermes shows up too.",
+      "The notch and the dock make room for small windows of other programs, such as dictation tools, and go back afterwards."
+     ]
+    ],
+    [
+     "settings",
+     "Settings and dock",
+     [
+      "Notch and Appearance have a page of their own, and notifications list only the apps you choose.",
+      "The icon you point at grows in place without covering its neighbour, and several windows are dots under the icon."
+     ]
+    ],
+    [
+     "zap",
+     "Reliability",
+     [
+      "Booki knows what is on each screen: watching something on one and working on the other no longer brings out the dock or the notch. It also takes up less."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "date": "Dec 22, 2026",
+   "headline": "A dock that tells you, reminds you and finds things",
+   "sections": [
+    [
+     "search",
+     "App search",
+     [
+      "The launcher does sums and conversions, finds your files and runs actions such as lock, mute or start focusing."
+     ]
+    ],
+    [
+     "sparkles",
+     "Notch",
+     [
+      "The notch shows how a download is going and which app is using the microphone or camera, and lets you move through the song.",
+      "Drop files on the notch to keep them there for a while, then drag them into another app.",
+      "If you want, the notch shows notifications from the apps you choose and icons count the ones waiting. Off by default."
+     ]
+    ],
+    [
+     "settings",
+     "Every day",
+     [
+      "Write a task with a time, like “Call Ana 17:30”, and Booki reminds you. It can repeat too.",
+      "Open a whole group at once, and give any app, group or widget its own keyboard shortcut.",
+      "Clipboard history keeps the pictures you copy too."
+     ]
+    ],
+    [
+     "zap",
+     "Reliability",
+     [
+      "Booki does less while idle: Windows tells it what changed, and it only measures what you can see.",
+      "Moving large folders no longer freezes the dock, you are told whenever something cannot be opened, and folders load to the end however fast you scroll."
+     ]
+    ]
+   ]
+  }
+ ],
+ "es": [
+  {
+   "version": "2.0.0",
+   "date": "24 dic 2026",
+   "headline": "El dock, redibujado en Rust: más ligero, más discreto y que aprende cómo trabajas",
+   "sections": [
+    [
+     "zap",
+     "Booki se ha pasado a Rust",
+     [
+      "Unos dos tercios del código de Booki son ya Rust: el motor, el dock, el notch y casi todo lo que abren. Ajustes y los paneles más grandes (notas, tiempo, enfoque, uso de IA, actualizaciones y Collector) siguen siendo páginas web, que solo se cargan mientras las usas. El dock web de antes se queda de repuesto, por si el nuevo no se dibuja bien en algún PC.",
+      "El dock, el notch y casi todo lo que abren los dibuja ahora Rust, con las herramientas del propio Windows: los menús, los avisos, los grupos y carpetas, la tarjeta del notch, el buscador y los paneles de música, volumen, portapapeles, batería, dispositivos, sistema y reloj. En reposo Booki es un único proceso, y eso ya no cambia al abrirlos. Si en tu PC no se viera bien, Ajustes → Sistema vuelve al de antes.",
+      "Rust sigue por su cuenta las ventanas, las apps ancladas, el uso de las IA, las actualizaciones y cuándo se aparta el dock. La interfaz solo pinta lo que cambia.",
+      "Una app abierta se reconoce por su programa y no por el título de su ventana: una canción sonando o un archivo abierto ya no hacen que parezca cerrada ni que se abra dos veces.",
+      "Cuando el dock se esconde, devuelve la memoria que no necesita."
+     ]
+    ],
+    [
+     "palette",
+     "Apariencia",
+     [
+      "Apariencia es nueva: temas sacados de los colores de tu fondo de pantalla, que pruebas al pasar el ratón, tu propio color con una tira o con el cuentagotas, y lo que más se cambia a la vista."
+     ]
+    ],
+    [
+     "bell",
+     "Avisos",
+     [
+      "Si una app se desinstala o cambia de sitio, Booki lo arregla sin interrumpirte y lo apunta en Ajustes › Avisos, con un botón para devolverla. Ahí eliges también qué puede avisarte."
+     ]
+    ],
+    [
+     "sparkles",
+     "Aprendizaje",
+     [
+      "Booki aprende qué app usas a cada hora y cuál abres después, y te la ofrece al final del dock. Se queda en tu PC: en Ajustes › Aprendizaje lo ves, lo apagas y lo borras."
+     ]
+    ],
+    [
+     "headphones",
+     "Batería de los dispositivos",
+     [
+      "La batería de los AirPods y de los Beats, de cada lado y del estuche, y los auriculares se conectan desde el panel de volumen."
+     ]
+    ],
+    [
+     "settings",
+     "Ajustes y dock",
+     [
+      "Ajustes está ordenado por categorías, cada página con su color. Las de Apps y carpetas y de Widgets son nuevas.",
+      "Perfiles y copias tienen página propia, y las de Inicio, Dock y Notch muestran con imágenes lo que cambia cada opción.",
+      "Las actualizaciones de tus apps se ven con su icono, y las piezas de Windows van aparte."
+     ]
+    ],
+    [
+     "agent-working",
+     "Asistente",
+     [
+      "Opcional: con tu propio plan de OpenCode Go, pide con tus palabras que Booki te ordene el dock. Ves los cambios antes de aceptarlos y puedes deshacerlos.",
+      "El widget de uso de IA vuelve a leer Codex y ahora también OpenCode."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilidad",
+     [
+      "Blip funciona también si lo instalaste desde Microsoft Store, y una app que decides conservar ya no vuelve a desaparecer.",
+      "Lo que se oculta de las capturas ya no deja su cristal a la vista, un dock muy lleno se encoge hasta que cabe todo, y los lectores de pantalla leen y pulsan el dock, sus menús y sus paneles."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.5.0",
+   "date": "23 dic 2026",
+   "headline": "Con Blip y Hex, menús que se leen y baterías de fiar",
+   "sections": [
+    [
+     "plugins",
+     "Complementos",
+     [
+      "Envía archivos con Blip: suéltalos sobre su icono, elige «Enviar con Blip» en una carpeta del dock, o hazlo desde el notch.",
+      "Un micrófono en el dock para dictar con Hex. Se ilumina mientras te escucha.",
+      "Las temperaturas y los ventiladores se encienden con un botón, sin configurar nada, y se leen como el resto del widget Sistema.",
+      "La página de Complementos dice primero qué ganas con cada uno y qué hacer después."
+     ]
+    ],
+    [
+     "grid",
+     "Dock y grupos",
+     [
+      "Los menús ya no se transparentan sobre los grupos y los paneles.",
+      "Una app que está en un grupo se quita del dock directamente, con el mismo menú que fuera de él.",
+      "Los avisos y el botón Deshacer caben en una línea, junto al dock, y no tapan lo que tienes abierto.",
+      "Un clic en el dock ya no recarga los iconos ni las lecturas: cada uno conserva lo que mostraba."
+     ]
+    ],
+    [
+     "headphones",
+     "Batería de los dispositivos",
+     [
+      "Cada aparato tiene una sola fuente de lectura. Un ratón o un teclado dormido conserva su último valor, y un salto raro se comprueba antes de mostrarlo."
+     ]
+    ],
+    [
+     "palette",
+     "Apariencia",
+     [
+      "Booki mira el color de Windows y el fondo que hay detrás del dock para que el texto y los iconos se lean en claro y en oscuro."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.4.0",
+   "date": "23 dic 2026",
+   "headline": "Más bonito, más discreto y atento a cómo lo usas",
+   "sections": [
+    [
+     "folder",
+     "Apps y carpetas",
+     [
+      "Las carpetas y los grupos se abren con un diseño nuevo. Descargas sale por fechas, las fotos en galería, y si escribes, buscas.",
+      "Las apps ancladas tienen su nombre de verdad, siguen a sus actualizaciones y salen del dock al desinstalarlas, con opción de deshacer.",
+      "En Inicio, Booki te propone apps que usas mucho, las que ya no abres y las que siempre abres juntas. El buscador aprende lo que eliges."
+     ]
+    ],
+    [
+     "notch",
+     "Notch",
+     [
+      "El notch espera a que te detengas en él, se abre pequeño y aprende: donde lo cierras enseguida, deja de insistir. Con música, toma el color de la portada.",
+      "Los agentes de IA solo aparecen dentro del notch, cuando lo abres, y ya no dicen «trabajando» o «en pausa» sin estarlo. También se ve Hermes.",
+      "El notch y el dock hacen sitio a las ventanitas de otros programas, como los de dictado, y vuelven a su lugar después."
+     ]
+    ],
+    [
+     "settings",
+     "Ajustes y dock",
+     [
+      "Notch y Apariencia tienen su propia página, y las notificaciones muestran solo las apps que eliges.",
+      "El icono que señalas crece en su sitio, sin montarse en el de al lado, y varias ventanas son puntos bajo el icono."
+     ]
+    ],
+    [
+     "zap",
+     "Fiabilidad",
+     [
+      "Booki sabe qué hay en cada pantalla: ver una serie en una y trabajar en otra ya no hace salir el dock ni el notch. También ocupa menos."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "date": "22 dic 2026",
+   "headline": "Un dock que avisa, recuerda y encuentra",
+   "sections": [
+    [
+     "search",
+     "Buscador de apps",
+     [
+      "El buscador hace cuentas y conversiones, encuentra tus archivos y ejecuta acciones como bloquear, silenciar o empezar un rato de concentración."
+     ]
+    ],
+    [
+     "sparkles",
+     "Notch",
+     [
+      "El notch muestra cómo va una descarga y qué app usa el micrófono o la cámara, y te deja avanzar por la canción.",
+      "Suelta archivos en el notch para guardarlos ahí un rato y arrástralos después a otra app.",
+      "Si quieres, el notch muestra las notificaciones de las apps que elijas y los iconos cuentan las pendientes. Viene apagado."
+     ]
+    ],
+    [
+     "settings",
+     "Día a día",
+     [
+      "Escribe una tarea con hora, como «Llamar a Ana 17:30», y Booki te avisa. También puede repetirse.",
+      "Abre un grupo entero de una vez y da un atajo de teclado propio a cualquier app, grupo o widget.",
+      "El historial del portapapeles guarda también las imágenes que copias."
+     ]
+    ],
+    [
+     "zap",
+     "Fiabilidad",
+     [
+      "Booki trabaja menos en reposo: Windows le avisa de los cambios y solo mide lo que tienes a la vista.",
+      "Mover carpetas grandes ya no congela el dock, siempre se avisa cuando algo no se puede abrir y las carpetas cargan enteras aunque bajes rápido."
+     ]
+    ]
+   ]
+  }
+ ],
+ "pt": [
+  {
+   "version": "2.0.0",
+   "date": "24 de dez. de 2026",
+   "headline": "O dock, redesenhado em Rust: mais leve, mais discreto e que aprende como você trabalha",
+   "sections": [
+    [
+     "zap",
+     "O Booki passou para Rust",
+     [
+      "Cerca de dois terços do código do Booki já são Rust: o motor, o dock, o notch e quase tudo o que eles abrem. As Configurações e os painéis maiores (notas, clima, foco, uso de IA, atualizações e o Collector) continuam sendo páginas web, carregadas só enquanto você as usa. O dock web anterior fica de reserva, caso o novo não apareça bem em algum PC.",
+      "O dock, o notch e quase tudo o que eles abrem agora são desenhados em Rust, com o compositor do Windows: os menus, os avisos, os grupos e pastas, o cartão do notch, a busca e os painéis de música, volume, área de transferência, bateria, dispositivos, sistema e relógio. Em repouso o Booki é um único processo, e abri-los já não muda isso. Se não aparecer bem no seu PC, Ajustes → Sistema volta ao anterior.",
+      "O Rust acompanha sozinho as janelas, os apps fixados, o uso das IAs, as atualizações e quando o dock se afasta. A interface só desenha o que muda.",
+      "Um app aberto é reconhecido pelo seu programa e não pelo título da janela: uma música tocando ou um arquivo aberto já não fazem com que pareça fechado nem que abra duas vezes.",
+      "Quando o dock se esconde, devolve a memória de que não precisa."
+     ]
+    ],
+    [
+     "palette",
+     "Aparência",
+     [
+      "A Aparência é nova: temas feitos com as cores do seu papel de parede, que você testa ao passar o mouse, a sua própria cor com uma faixa ou o conta-gotas, e o que mais se muda à vista."
+     ]
+    ],
+    [
+     "bell",
+     "Avisos",
+     [
+      "Se um app é desinstalado ou muda de lugar, o Booki resolve sem interromper e anota em Configurações › Avisos, com um botão para trazê-lo de volta. Ali você também escolhe o que pode avisar."
+     ]
+    ],
+    [
+     "sparkles",
+     "Aprendizado",
+     [
+      "O Booki aprende qual app você usa a cada hora e qual abre em seguida, e o oferece no fim do dock. Fica no seu PC: em Configurações › Aprendizado você vê, desliga e apaga."
+     ]
+    ],
+    [
+     "headphones",
+     "Bateria dos dispositivos",
+     [
+      "A bateria dos AirPods e dos Beats, de cada lado e do estojo, e os fones se conectam pelo painel de volume."
+     ]
+    ],
+    [
+     "settings",
+     "Ajustes e dock",
+     [
+      "As Configurações estão organizadas por categorias, cada página com a sua cor. Apps e pastas e Widgets são novas.",
+      "Perfis e cópias têm página própria, e Início, Dock e Notch mostram com imagens o que cada opção muda.",
+      "As atualizações dos seus apps aparecem com o ícone, e as peças do Windows ficam à parte."
+     ]
+    ],
+    [
+     "agent-working",
+     "Assistente",
+     [
+      "Opcional: com o seu próprio plano OpenCode Go, peça ao Booki com as suas palavras que organize o dock. Você vê as mudanças antes de aceitar e pode desfazê-las.",
+      "O widget de uso de IA volta a ler o Codex e agora também o OpenCode."
+     ]
+    ],
+    [
+     "check",
+     "Confiabilidade",
+     [
+      "O Blip também funciona se você o instalou pela Microsoft Store, e um app que você decide manter não volta a desaparecer.",
+      "O que fica fora das capturas já não deixa o vidro à vista, um dock muito cheio encolhe até caber tudo, e os leitores de tela leem e acionam o dock, seus menus e seus painéis."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.5.0",
+   "date": "23 de dez. de 2026",
+   "headline": "Com Blip e Hex, menus legíveis e baterias confiáveis",
+   "sections": [
+    [
+     "plugins",
+     "Complementos",
+     [
+      "Envie arquivos com o Blip: solte-os no ícone, escolha “Enviar com Blip” em uma pasta do dock, ou faça isso pelo notch.",
+      "Um microfone no dock para ditar com o Hex. Ele se ilumina enquanto ouve você.",
+      "Temperaturas e ventoinhas são ligadas com um botão, sem configurar nada, e aparecem como o resto do widget Sistema.",
+      "A página de Complementos diz primeiro o que você ganha com cada um e o que fazer depois."
+     ]
+    ],
+    [
+     "grid",
+     "Dock e grupos",
+     [
+      "Os menus não ficam mais transparentes sobre grupos e painéis.",
+      "Um app dentro de um grupo pode ser removido do dock diretamente, com o mesmo menu que tem fora dele.",
+      "Os avisos e o botão Desfazer cabem em uma linha, ao lado do dock, e não cobrem o que está aberto.",
+      "Um clique no dock não recarrega mais os ícones nem as leituras: cada um mantém o que mostrava."
+     ]
+    ],
+    [
+     "headphones",
+     "Bateria dos dispositivos",
+     [
+      "Cada aparelho tem uma única fonte de leitura. Um mouse ou teclado em repouso mantém o último valor, e um salto estranho é conferido antes de aparecer."
+     ]
+    ],
+    [
+     "palette",
+     "Aparência",
+     [
+      "O Booki observa a cor do Windows e o papel de parede atrás do dock para que textos e ícones fiquem legíveis no claro e no escuro."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.4.0",
+   "date": "23 de dez. de 2026",
+   "headline": "Mais bonito, mais discreto e atento ao seu uso",
+   "sections": [
+    [
+     "folder",
+     "Apps e pastas",
+     [
+      "Pastas e grupos abrem com um novo design. Downloads vem por data, fotos em galeria, e basta digitar para buscar.",
+      "Os apps fixados têm seu nome real, acompanham suas atualizações e saem do dock ao serem desinstalados, com opção de desfazer.",
+      "No Início, o Booki sugere apps que você usa muito, os que não abre mais e os que sempre abre juntos. O buscador aprende o que você escolhe."
+     ]
+    ],
+    [
+     "notch",
+     "Notch",
+     [
+      "O notch espera você parar sobre ele, abre pequeno e aprende: onde você o fecha logo, ele para de insistir. Com música, ganha a cor da capa.",
+      "Os agentes de IA só aparecem dentro do notch, quando você o abre, e não dizem mais “trabalhando” ou “em pausa” sem estar. O Hermes também aparece.",
+      "O notch e o dock dão espaço às janelinhas de outros programas, como os de ditado, e depois voltam ao lugar."
+     ]
+    ],
+    [
+     "settings",
+     "Ajustes e dock",
+     [
+      "Notch e Aparência têm página própria, e as notificações mostram só os apps que você escolhe.",
+      "O ícone apontado cresce no lugar, sem cobrir o vizinho, e várias janelas são pontos sob o ícone."
+     ]
+    ],
+    [
+     "zap",
+     "Confiabilidade",
+     [
+      "O Booki sabe o que há em cada tela: ver uma série em uma e trabalhar em outra não faz mais o dock nem o notch aparecerem. Também ocupa menos."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "date": "22 de dez. de 2026",
+   "headline": "Um dock que avisa, lembra e encontra",
+   "sections": [
+    [
+     "search",
+     "Busca de apps",
+     [
+      "O buscador faz contas e conversões, encontra seus arquivos e executa ações como bloquear, silenciar ou começar a se concentrar."
+     ]
+    ],
+    [
+     "sparkles",
+     "Notch",
+     [
+      "O notch mostra o andamento de um download e qual app usa o microfone ou a câmera, e permite avançar na música.",
+      "Solte arquivos no notch para guardá-los ali por um tempo e depois arraste-os para outro app.",
+      "Se quiser, o notch mostra as notificações dos apps que você escolher e os ícones contam as pendentes. Vem desativado."
+     ]
+    ],
+    [
+     "settings",
+     "Dia a dia",
+     [
+      "Escreva uma tarefa com hora, como “Ligar para Ana 17:30”, e o Booki avisa você. Também pode se repetir.",
+      "Abra um grupo inteiro de uma vez e dê um atalho de teclado próprio a qualquer app, grupo ou widget.",
+      "O histórico da área de transferência também guarda as imagens que você copia."
+     ]
+    ],
+    [
+     "zap",
+     "Confiabilidade",
+     [
+      "O Booki trabalha menos em repouso: o Windows avisa o que mudou e ele só mede o que está à vista.",
+      "Mover pastas grandes não congela mais o dock, você é avisado quando algo não abre e as pastas carregam até o fim mesmo rolando rápido."
+     ]
+    ]
+   ]
+  }
+ ],
+ "fr": [
+  {
+   "version": "2.0.0",
+   "date": "24 déc. 2026",
+   "headline": "Le dock, redessiné en Rust : plus léger, plus discret, et il apprend votre façon de travailler",
+   "sections": [
+    [
+     "zap",
+     "Booki est passé à Rust",
+     [
+      "Environ deux tiers du code de Booki sont désormais en Rust : le moteur, le dock, le notch et presque tout ce qu’ils ouvrent. Les Paramètres et les plus grands panneaux (notes, météo, concentration, usage de l’IA, mises à jour et Collector) restent des pages web, chargées seulement quand vous les utilisez. L’ancien dock web reste en réserve, si le nouveau s’affiche mal sur un PC.",
+      "Le dock, le notch et presque tout ce qu’ils ouvrent sont désormais dessinés par Rust, avec le compositeur de Windows : les menus, les avis, les groupes et dossiers, la carte du notch, la recherche et les panneaux de musique, volume, presse-papiers, batterie, appareils, système et horloge. Au repos, Booki n’est qu’un seul processus, et les ouvrir n’y change plus rien. S’il s’affiche mal sur votre PC, Réglages → Système revient à l’ancien.",
+      "Rust suit tout seul les fenêtres, les applis épinglées, l’usage des IA, les mises à jour et le moment où le dock s’efface. L’interface ne dessine que ce qui change.",
+      "Une appli ouverte est reconnue par son programme et non par le titre de sa fenêtre : un morceau en cours ou un fichier ouvert ne la font plus paraître fermée ni s’ouvrir deux fois.",
+      "Quand le dock se cache, il rend la mémoire dont il n’a pas besoin."
+     ]
+    ],
+    [
+     "palette",
+     "Apparence",
+     [
+      "L’Apparence est nouvelle : des thèmes tirés des couleurs de votre fond d’écran, à essayer au survol, votre propre couleur avec un curseur ou la pipette, et ce que l’on change le plus à portée de main."
+     ]
+    ],
+    [
+     "bell",
+     "Avis",
+     [
+      "Si une appli est désinstallée ou déplacée, Booki s’en charge sans vous interrompre et le note dans Paramètres › Avis, avec un bouton pour la remettre. Vous y choisissez aussi ce qui peut vous avertir."
+     ]
+    ],
+    [
+     "sparkles",
+     "Apprentissage",
+     [
+      "Booki apprend quelle appli vous utilisez à chaque heure et laquelle vous ouvrez ensuite, et la propose au bout du dock. Tout reste sur votre PC : Paramètres › Apprentissage permet de le voir, de l’arrêter et de l’effacer."
+     ]
+    ],
+    [
+     "headphones",
+     "Batterie des appareils",
+     [
+      "La batterie des AirPods et des Beats, de chaque côté et du boîtier, et le casque se connecte depuis le panneau du volume."
+     ]
+    ],
+    [
+     "settings",
+     "Paramètres et dock",
+     [
+      "Les Paramètres sont rangés par catégories, chaque page avec sa couleur. Applis et dossiers et Widgets sont nouvelles.",
+      "Les profils et les sauvegardes ont leur propre page, et Accueil, Dock et Notch montrent en images ce que change chaque choix.",
+      "Les mises à jour de vos applis s’affichent avec leur icône, et les composants de Windows sont à part."
+     ]
+    ],
+    [
+     "agent-working",
+     "Assistant",
+     [
+      "En option : avec votre propre abonnement OpenCode Go, demandez à Booki avec vos mots de ranger le dock. Vous voyez les changements avant de les accepter et pouvez les annuler.",
+      "Le widget d’usage de l’IA lit de nouveau Codex, et désormais OpenCode."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilité",
+     [
+      "Blip fonctionne aussi s’il vient du Microsoft Store, et une appli que vous décidez de garder ne disparaît plus.",
+      "Ce qui se cache des captures ne laisse plus son verre visible, un dock très rempli rétrécit jusqu’à ce que tout tienne, et les lecteurs d’écran lisent et actionnent le dock, ses menus et ses panneaux."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.5.0",
+   "date": "23 déc. 2026",
+   "headline": "Avec Blip et Hex, des menus lisibles et des batteries fiables",
+   "sections": [
+    [
+     "plugins",
+     "Modules",
+     [
+      "Envoyez des fichiers avec Blip : déposez-les sur son icône, choisissez « Envoyer avec Blip » dans un dossier du dock, ou faites-le depuis le notch.",
+      "Un micro dans le dock pour dicter avec Hex. Il s'allume pendant qu'il vous écoute.",
+      "Les températures et les ventilateurs s'activent d'un bouton, sans rien configurer, et se lisent comme le reste du widget Système.",
+      "La page Modules dit d'abord ce que chacun vous apporte et quoi faire ensuite."
+     ]
+    ],
+    [
+     "grid",
+     "Dock et groupes",
+     [
+      "Les menus ne sont plus transparents au-dessus des groupes et des panneaux.",
+      "Une appli dans un groupe se retire directement du dock, avec le même menu qu'à l'extérieur.",
+      "Les avis et le bouton Annuler tiennent sur une ligne à côté du dock et ne couvrent pas ce qui est ouvert.",
+      "Un clic sur le dock ne recharge plus les icônes ni les mesures : chacun garde ce qu'il affichait."
+     ]
+    ],
+    [
+     "headphones",
+     "Batterie des appareils",
+     [
+      "Chaque appareil a une seule source de mesure. Une souris ou un clavier en veille garde sa dernière valeur, et un saut étrange est vérifié avant d'être affiché."
+     ]
+    ],
+    [
+     "palette",
+     "Apparence",
+     [
+      "Booki regarde la couleur de Windows et le fond d'écran derrière le dock pour que textes et icônes restent lisibles en clair comme en sombre."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.4.0",
+   "date": "23 déc. 2026",
+   "headline": "Plus beau, plus discret et attentif à votre usage",
+   "sections": [
+    [
+     "folder",
+     "Apps et dossiers",
+     [
+      "Dossiers et groupes s’ouvrent avec un nouveau design. Téléchargements est trié par date, les photos en galerie, et taper suffit pour chercher.",
+      "Les apps épinglées portent leur vrai nom, suivent leurs mises à jour et quittent le dock une fois désinstallées, avec possibilité d’annuler.",
+      "Sur l’accueil, Booki propose les apps que vous utilisez beaucoup, celles que vous n’ouvrez plus et celles que vous ouvrez ensemble. Le lanceur retient vos choix."
+     ]
+    ],
+    [
+     "notch",
+     "Notch",
+     [
+      "Le notch attend que vous vous y arrêtiez, s’ouvre en petit et apprend : là où vous le fermez aussitôt, il n’insiste plus. En musique, il prend la couleur de la pochette.",
+      "Les agents IA n’apparaissent que dans le notch, quand vous l’ouvrez, et n’annoncent plus « au travail » ou « en pause » à tort. Hermes est là aussi.",
+      "Le notch et le dock font de la place aux petites fenêtres d’autres programmes, comme la dictée, puis reviennent."
+     ]
+    ],
+    [
+     "settings",
+     "Paramètres et dock",
+     [
+      "Notch et Apparence ont leur propre page, et les notifications ne listent que les apps choisies.",
+      "L’icône pointée grandit sur place sans couvrir sa voisine, et plusieurs fenêtres sont des points sous l’icône."
+     ]
+    ],
+    [
+     "zap",
+     "Fiabilité",
+     [
+      "Booki sait ce qu’il y a sur chaque écran : regarder une série sur l’un et travailler sur l’autre ne fait plus sortir le dock ni le notch. Il est aussi plus léger."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "date": "22 déc. 2026",
+   "headline": "Un dock qui prévient, rappelle et retrouve",
+   "sections": [
+    [
+     "search",
+     "Recherche d’apps",
+     [
+      "Le lanceur fait des calculs et des conversions, trouve vos fichiers et lance des actions comme verrouiller, couper le son ou se concentrer."
+     ]
+    ],
+    [
+     "sparkles",
+     "Notch",
+     [
+      "Le notch montre où en est un téléchargement et quelle app utilise le micro ou la caméra, et permet d’avancer dans le morceau.",
+      "Déposez des fichiers sur le notch pour les y garder un moment, puis glissez-les dans une autre app.",
+      "Si vous le souhaitez, le notch affiche les notifications des apps choisies et les icônes comptent celles en attente. Désactivé par défaut."
+     ]
+    ],
+    [
+     "settings",
+     "Au quotidien",
+     [
+      "Écrivez une tâche avec une heure, comme « Appeler Ana 17:30 », et Booki vous prévient. Elle peut aussi se répéter.",
+      "Ouvrez tout un groupe d’un coup et donnez son propre raccourci clavier à une app, un groupe ou un widget.",
+      "L’historique du presse-papiers garde aussi les images que vous copiez."
+     ]
+    ],
+    [
+     "zap",
+     "Fiabilité",
+     [
+      "Booki en fait moins au repos : Windows lui signale les changements et il ne mesure que ce qui est visible.",
+      "Déplacer de gros dossiers ne fige plus le dock, vous êtes prévenu quand rien ne s’ouvre et les dossiers se chargent jusqu’au bout même en défilant vite."
+     ]
+    ]
+   ]
+  }
+ ],
+ "de": [
+  {
+   "version": "2.0.0",
+   "date": "24. Dez. 2026",
+   "headline": "Das Dock, in Rust neu gezeichnet: leichter, ruhiger und es lernt, wie du arbeitest",
+   "sections": [
+    [
+     "zap",
+     "Booki ist auf Rust umgezogen",
+     [
+      "Rund zwei Drittel des Codes von Booki sind jetzt Rust: der Motor, das Dock, das Notch und fast alles, was sie öffnen. Die Einstellungen und die größeren Panels (Notizen, Wetter, Fokus, KI-Nutzung, Updates und der Collector) sind weiterhin Webseiten, die nur geladen werden, während du sie nutzt. Das frühere Web-Dock bleibt als Reserve, falls das neue auf einem PC nicht richtig erscheint.",
+      "Das Dock, das Notch und fast alles, was sie öffnen, zeichnet jetzt Rust, mit dem Compositor von Windows: Menüs, Hinweise, Gruppen und Ordner, die Karte des Notch, die Suche und die Panels für Musik, Lautstärke, Zwischenablage, Akku, Geräte, System und Uhr. In Ruhe ist Booki ein einziger Prozess, und das bleibt beim Öffnen so. Sieht es auf deinem PC nicht richtig aus, bringt Einstellungen → System das bisherige zurück.",
+      "Rust verfolgt selbst die Fenster, die angehefteten Apps, die KI-Nutzung, die Updates und wann das Dock Platz macht. Die Oberfläche zeichnet nur, was sich ändert.",
+      "Eine offene App wird an ihrem Programm erkannt und nicht am Titel ihres Fensters: Ein laufendes Lied oder eine offene Datei lassen sie nicht mehr geschlossen wirken oder doppelt öffnen.",
+      "Wenn sich das Dock versteckt, gibt es den Speicher zurück, den es nicht braucht."
+     ]
+    ],
+    [
+     "palette",
+     "Aussehen",
+     [
+      "Darstellung ist neu: Designs aus den Farben deines Hintergrundbilds, die du beim Darüberfahren ausprobierst, deine eigene Farbe per Regler oder Pipette, und das, was man am meisten ändert, gleich zur Hand."
+     ]
+    ],
+    [
+     "bell",
+     "Hinweise",
+     [
+      "Wird eine App deinstalliert oder verschoben, regelt Booki das, ohne dich zu stören, und notiert es unter Einstellungen › Hinweise, mit einer Schaltfläche zum Zurückholen. Dort wählst du auch, was sich melden darf."
+     ]
+    ],
+    [
+     "sparkles",
+     "Lernen",
+     [
+      "Booki lernt, welche App du zu welcher Stunde nutzt und welche du danach öffnest, und bietet sie am Ende des Docks an. Alles bleibt auf deinem PC: Unter Einstellungen › Lernen siehst, stoppst und löschst du es."
+     ]
+    ],
+    [
+     "headphones",
+     "Akkus der Geräte",
+     [
+      "Der Akku von AirPods und Beats, je Seite und für das Etui, und Kopfhörer lassen sich im Lautstärkebereich verbinden."
+     ]
+    ],
+    [
+     "settings",
+     "Einstellungen und Dock",
+     [
+      "Die Einstellungen sind nach Kategorien geordnet, jede Seite mit ihrer Farbe. Apps und Ordner sowie Widgets sind neu.",
+      "Profile und Sicherungen haben eine eigene Seite, und Start, Dock und Notch zeigen mit Bildern, was jede Auswahl ändert.",
+      "Updates deiner Apps zeigen ihr Symbol, Teile von Windows stehen getrennt."
+     ]
+    ],
+    [
+     "agent-working",
+     "Assistent",
+     [
+      "Optional: Mit deinem eigenen OpenCode-Go-Abo bittest du Booki in eigenen Worten, das Dock zu ordnen. Du siehst die Änderungen, bevor du sie annimmst, und kannst sie rückgängig machen.",
+      "Das KI-Widget liest wieder Codex und jetzt auch OpenCode."
+     ]
+    ],
+    [
+     "check",
+     "Zuverlässigkeit",
+     [
+      "Blip funktioniert auch aus dem Microsoft Store, und eine App, die du behalten willst, verschwindet nicht wieder.",
+      "Was sich vor Aufnahmen verbirgt, lässt sein Glas nicht mehr zurück, ein volles Dock schrumpft, bis alles passt, und Bildschirmleser lesen und bedienen das Dock, seine Menüs und Panels."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.5.0",
+   "date": "23. Dez. 2026",
+   "headline": "Mit Blip und Hex, lesbaren Menüs und verlässlichen Akkus",
+   "sections": [
+    [
+     "plugins",
+     "Erweiterungen",
+     [
+      "Sende Dateien mit Blip: Zieh sie auf das Symbol, wähle „Mit Blip senden“ in einem Ordner im Dock, oder mach es von der Notch aus.",
+      "Ein Mikrofon im Dock, um mit Hex zu diktieren. Es leuchtet, während es zuhört.",
+      "Temperaturen und Lüfter schaltest du mit einem Klick ein, ohne etwas einzurichten, und liest sie wie den Rest des System-Widgets.",
+      "Die Seite Erweiterungen sagt zuerst, was dir jedes bringt und was als Nächstes zu tun ist."
+     ]
+    ],
+    [
+     "grid",
+     "Dock und Gruppen",
+     [
+      "Menüs sind über Gruppen und Bereichen nicht mehr durchsichtig.",
+      "Eine App in einer Gruppe lässt sich direkt aus dem Dock entfernen, mit demselben Menü wie außerhalb.",
+      "Hinweise und die Schaltfläche Rückgängig passen in eine Zeile neben dem Dock und verdecken nichts Geöffnetes.",
+      "Ein Klick auf das Dock lädt Symbole und Messwerte nicht mehr neu: Alles behält, was es gezeigt hat."
+     ]
+    ],
+    [
+     "headphones",
+     "Akkus der Geräte",
+     [
+      "Jedes Gerät hat nur eine Quelle für seinen Wert. Eine schlafende Maus oder Tastatur behält den letzten, und ein seltsamer Sprung wird geprüft, bevor er erscheint."
+     ]
+    ],
+    [
+     "palette",
+     "Aussehen",
+     [
+      "Booki achtet auf die Windows-Farbe und das Hintergrundbild hinter dem Dock, damit Texte und Symbole hell wie dunkel lesbar bleiben."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.4.0",
+   "date": "23. Dez. 2026",
+   "headline": "Schöner, zurückhaltender und aufmerksam für deine Nutzung",
+   "sections": [
+    [
+     "folder",
+     "Apps und Ordner",
+     [
+      "Ordner und Gruppen öffnen sich in neuem Design. Downloads sind nach Datum sortiert, Fotos als Galerie, und Tippen sucht.",
+      "Angeheftete Apps tragen ihren echten Namen, folgen ihren Updates und verlassen das Dock nach der Deinstallation, mit Rückgängig.",
+      "Auf der Startseite schlägt Booki Apps vor, die du oft nutzt, nicht mehr öffnest oder immer zusammen öffnest. Der Starter merkt sich deine Wahl."
+     ]
+    ],
+    [
+     "notch",
+     "Notch",
+     [
+      "Die Notch wartet, bis du auf ihr anhältst, öffnet sich klein und lernt: Wo du sie sofort schließt, drängt sie sich nicht mehr auf. Bei Musik nimmt sie die Farbe des Covers an.",
+      "KI-Agenten erscheinen nur in der Notch, wenn du sie öffnest, und melden nicht mehr fälschlich „arbeitet“ oder „pausiert“. Hermes ist auch dabei.",
+      "Notch und Dock machen kleinen Fenstern anderer Programme Platz, etwa Diktierhilfen, und kehren danach zurück."
+     ]
+    ],
+    [
+     "settings",
+     "Einstellungen und Dock",
+     [
+      "Notch und Darstellung haben eigene Seiten, und Benachrichtigungen zeigen nur die gewählten Apps.",
+      "Das Symbol unter dem Zeiger wächst an seinem Platz, ohne das nächste zu verdecken, und mehrere Fenster sind Punkte darunter."
+     ]
+    ],
+    [
+     "zap",
+     "Zuverlässigkeit",
+     [
+      "Booki weiß, was auf jedem Bildschirm ist: Auf einem eine Serie zu sehen und auf dem anderen zu arbeiten, holt weder Dock noch Notch hervor. Es ist auch schlanker."
+     ]
+    ]
+   ]
+  },
+  {
+   "version": "1.3.0",
+   "date": "22. Dez. 2026",
+   "headline": "Ein Dock, das Bescheid gibt, erinnert und findet",
+   "sections": [
+    [
+     "search",
+     "App-Suche",
+     [
+      "Der Launcher rechnet und wandelt um, findet deine Dateien und führt Aktionen wie Sperren, Stummschalten oder Fokus starten aus."
+     ]
+    ],
+    [
+     "sparkles",
+     "Notch",
+     [
+      "Die Notch zeigt, wie weit ein Download ist und welche App Mikrofon oder Kamera nutzt, und lässt dich im Song springen.",
+      "Lege Dateien auf der Notch ab, um sie dort kurz zu behalten, und ziehe sie später in eine andere App.",
+      "Auf Wunsch zeigt die Notch Benachrichtigungen ausgewählter Apps und Symbole zählen die wartenden. Standardmäßig aus."
+     ]
+    ],
+    [
+     "settings",
+     "Im Alltag",
+     [
+      "Schreib eine Aufgabe mit Uhrzeit, etwa „Ana anrufen 17:30“, und Booki erinnert dich. Auch wiederholt.",
+      "Öffne eine ganze Gruppe auf einmal und gib jeder App, Gruppe oder jedem Widget ein eigenes Tastenkürzel.",
+      "Der Zwischenablageverlauf behält auch kopierte Bilder."
+     ]
+    ],
+    [
+     "zap",
+     "Zuverlässigkeit",
+     [
+      "Booki tut im Leerlauf weniger: Windows meldet Änderungen und gemessen wird nur, was du siehst.",
+      "Das Verschieben großer Ordner friert das Dock nicht mehr ein, du erfährst immer, wenn sich etwas nicht öffnen lässt, und Ordner laden auch bei schnellem Scrollen vollständig."
+     ]
+    ]
+   ]
+  }
+ ]
+}

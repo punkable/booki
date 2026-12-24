@@ -60,8 +60,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page) {
   foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }
   Start-Sleep -Seconds 3
   # One that does not answer would stop everything here.
-  $answer = [IntPtr]::Zero; $window = [Booki.Win]::FindWindowW('BookiPanel', 'Booki Settings')
-  if ($window -eq [IntPtr]::Zero) { $window = [Booki.Win]::FindWindowW('BookiPanel', $null) }
+  $answer = [IntPtr]::Zero; $window = [IntPtr](Get-Settings).Current.NativeWindowHandle
   if ([Booki.Win]::SendMessageTimeoutW($window, 0, [IntPtr]::Zero, [IntPtr]::Zero, 2, 5000, [ref]$answer) -eq [IntPtr]::Zero) { Fail "$Label does not answer"; Stop-Settings $Label; exit 1 }
 }
 # The whole window with its frame, over what is behind.

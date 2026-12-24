@@ -77,6 +77,10 @@ mod pins;
 mod prefs;
 #[cfg(windows)]
 mod prefs_stage;
+#[cfg(windows)]
+mod prefs_talk;
+#[cfg(windows)]
+mod prefs_tools;
 mod reorder;
 #[cfg(windows)]
 mod screen;

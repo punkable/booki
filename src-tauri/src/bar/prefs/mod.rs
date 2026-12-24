@@ -2,12 +2,16 @@
 //! frame around the pages. What each page has is in `pages.rs`; the window
 //! and what its controls do, in `prefs_stage.rs`.
 pub(crate) mod apps;
+pub(crate) mod ask;
 pub(crate) mod build;
+pub(crate) mod home;
 mod keys;
 pub(crate) mod look;
 mod pages;
+pub(crate) mod profiles;
 pub(crate) mod themes;
 pub(crate) mod told;
+pub(crate) mod tools;
 pub(crate) mod widgets;
 
 use super::field::Field;
@@ -89,6 +93,18 @@ pub(crate) struct Facts {
     /// The apps of this PC, and the pins whose file is gone.
     pub shelf: Option<Shelf>,
     pub missing: HashSet<String>,
+    pub ideas: Vec<home::Idea>,
+    pub weight: Option<home::Weight>,
+    pub profiles: Option<Vec<profiles::Profile>>,
+    /// Profiles that were deleted: what brings them back, and their name.
+    pub deleted: Vec<(String, String)>,
+    /// Programs of others, those at work, and what went wrong with one.
+    pub tools: Vec<tools::Tool>,
+    pub busy: Vec<String>,
+    pub trouble: Vec<(String, String)>,
+    /// The settings could not be read: what happened, and whether nothing is
+    /// saved until someone chooses.
+    pub recovery: Option<(String, bool)>,
     /// What was copied could not be kept.
     pub clip_failed: bool,
 }
@@ -147,6 +163,17 @@ pub(crate) struct Prefs {
     pub folded: HashSet<String>,
     /// A shortcut that could not be given: to which pin, why and which.
     pub refused: Option<(String, String, String)>,
+    /// What each version brought is open.
+    pub news: bool,
+    /// First steps were sent away; which tip is told.
+    pub setup_seen: bool,
+    pub tip: usize,
+    /// The profile that is being named.
+    pub about: String,
+    pub review: Option<profiles::Review>,
+    /// Something waits for a yes: installing one of the plugins, or "far".
+    pub asks: Option<String>,
+    pub talk: ask::Talk,
 }
 
 /// What the pages need to see of the rest.
@@ -181,6 +208,13 @@ impl Default for Prefs {
             chosen: Vec::new(),
             folded: HashSet::new(),
             refused: None,
+            news: false,
+            setup_seen: false,
+            tip: 0,
+            about: String::new(),
+            review: None,
+            asks: None,
+            talk: ask::Talk::default(),
         }
     }
 }
@@ -359,6 +393,33 @@ impl Prefs {
         let wide = (room - 56.0).min(760.0);
         let x = SIDE + ((room - wide) / 2.0).clamp(20.0, 60.0);
         let mut page = Build::new([x, 26.0, wide], (words, now, self), (measure, eyes));
+        if let Some((kind, blocked)) = &self.facts.recovery {
+            let _ = kind;
+            let (says, more, act, what) = if *blocked {
+                let sure = self.armed == Some("fresh");
+                let act = if sure {
+                    "integral.startFreshConfirm"
+                } else {
+                    "integral.startFresh"
+                };
+                (
+                    "integral.recoveryBlocked",
+                    "integral.recoveryKeep",
+                    act,
+                    "fresh",
+                )
+            } else {
+                (
+                    "integral.recoveryRestored",
+                    "integral.recoveryBackup",
+                    "w.done",
+                    "recovered",
+                )
+            };
+            let says = format!("{} {}", words.get(says), words.get(more));
+            let act = (words.get(act), Act::Pref(Pref::Do(what, String::new())));
+            page.notice(2, &says, Some(act));
+        }
         if let Some((tone, says)) = &self.told {
             let says = says.clone();
             page.notice(*tone, &says, None);
@@ -381,6 +442,8 @@ impl Prefs {
             wanted = parent(label, words);
         }
         let mut cells = page.cells;
+        let field = cells.iter().find(|cell| cell.look == Look::Field);
+        let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
         self.side(&mut cells, h, words);
         let sheet = Sheet {
             title: words.get("m.settings").into(),
@@ -388,10 +451,14 @@ impl Prefs {
             cells,
             view: [0.0, h],
             long,
-            field: Some(Field::new(&self.written, 200)),
+            field: Some(match self.writing {
+                "key" => Field::new(&self.written, 400).hidden(),
+                "ask" => Field::new(&self.written, 2000),
+                _ => Field::new(&self.written, 200),
+            }),
             hint: match self.writing {
                 "search" => words.get("search.placeholder").into(),
-                _ => String::new(),
+                _ => cells_hint,
             },
             tint: None,
         };

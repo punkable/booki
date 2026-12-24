@@ -1,0 +1,551 @@
+//! The first page: the dock as it is, how it is set, what it could have and
+//! what Booki weighs. And what each version brought.
+use super::super::sheet::{Act, Cell, Kind, Look};
+use super::super::tiles::{stand, Picture};
+use super::build::{at, words, Build};
+use super::widgets::head;
+use super::Pref;
+use crate::config::PinnedApp;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// Something Booki would do with the dock, from how it is used.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Idea {
+    /// "add", "unused" or "group".
+    pub kind: &'static str,
+    /// The apps it is about: their name, their path and their pin.
+    pub apps: Vec<(String, String, String)>,
+    pub weeks: u32,
+}
+
+/// What Booki weighs now: the dock, its web views, and of the processor.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) struct Weight {
+    pub dock: u64,
+    pub pages: u64,
+    pub cpu: f32,
+}
+
+#[derive(serde::Deserialize)]
+struct Release {
+    version: String,
+    date: String,
+    headline: String,
+    sections: Vec<(String, String, Vec<String>)>,
+}
+fn releases(lang: &str) -> &'static [Release] {
+    static ALL: OnceLock<HashMap<String, Vec<Release>>> = OnceLock::new();
+    let all = ALL.get_or_init(|| {
+        serde_json::from_str(include_str!("../news.json")).expect("the news are well written")
+    });
+    all.get(lang).or(all.get("en")).map_or(&[], Vec::as_slice)
+}
+
+fn act(what: &'static str, about: &str) -> Act {
+    Act::Pref(Pref::Do(what, about.into()))
+}
+
+fn counts(now: &Value) -> [usize; 3] {
+    let pins: Vec<PinnedApp> = serde_json::from_value(now["pinned"].clone()).unwrap_or_default();
+    let all: Vec<&PinnedApp> = pins
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+        .collect();
+    let of = |kinds: &[&str]| {
+        let some = all.iter().filter(|pin| kinds.contains(&pin.kind.as_str()));
+        some.count()
+    };
+    [of(&["app", "folder"]), of(&["widget"]), of(&["group"])]
+}
+
+pub(super) fn page(to: &mut Build) {
+    to.title("home", to.t("overhaul.home"), to.t("overhaul.welcome"));
+    let [apps, widgets, groups] = counts(to.now);
+    let now = to.now.clone();
+    let upright = matches!(to.text("edge", "bottom"), "left" | "right");
+    let top = to.y;
+    if apps + widgets + groups > 0 {
+        to.stage(&now, if upright { 280.0 } else { 170.0 });
+    }
+    to.y = to.y.max(top) + 10.0;
+    // How many there are of each, which lead to them.
+    let mut x = to.x;
+    for (label, many, page) in [
+        ("overhaul.apps", apps, "apps"),
+        ("tab.widgets", widgets, "widgets"),
+        ("overhaul.groups", groups, "apps"),
+    ] {
+        let says = format!("{}  {many}", to.t(label));
+        let wide = (to.measure)(&says, 13.0, 600) + 26.0;
+        let look = Look::Button {
+            glyph: "",
+            kind: Kind::Quiet,
+        };
+        let cell = Cell::new([x, to.y, wide, 32.0], look, says);
+        to.push(cell.does(Act::Pref(Pref::Go(page))));
+        x += wide + 4.0;
+    }
+    let says = to.t("premium.addApps");
+    let wide = (to.measure)(says, 13.0, 600) + 48.0;
+    let look = Look::Button {
+        glyph: "plus",
+        kind: Kind::Primary,
+    };
+    let place = [to.x + to.wide - wide, to.y, wide, 32.0];
+    to.push(Cell::new(place, look, says).does(act("add-apps", "")));
+    to.y += 52.0;
+    if apps < 3 {
+        begin(to, apps);
+    }
+    glance(to);
+    if apps >= 3 {
+        begin(to, apps);
+    }
+    ideas(to);
+    let recent = to.state.facts.deeds.clone().unwrap_or_default();
+    let recent: Vec<_> = recent.into_iter().take(2).collect();
+    if !recent.is_empty() {
+        to.section("clock", to.t("activity.title"));
+        super::told::deeds(to, &recent);
+        to.leads(to.t("home.allActivity"), "", "notices");
+        to.end("");
+    }
+    if to.on("homeTips", true) && apps >= 3 {
+        tip(to, [apps, widgets, groups]);
+    }
+    weight(to);
+    if let Some(news) = releases(crate::native_text::current()).first() {
+        to.open();
+        let title = format!("{} · v{}", to.t("cl.title"), news.version);
+        to.button(
+            (&title, &news.headline),
+            to.t("ab.whatsNew"),
+            Kind::Plain,
+            act("whats-new", ""),
+        );
+        to.end("");
+    }
+}
+
+/// First steps: they go away once they are done, or when they are sent away.
+fn begin(to: &mut Build, apps: usize) {
+    let Some(starts) = to.state.facts.autostart else {
+        return;
+    };
+    if to.state.setup_seen || (apps >= 3 && starts) {
+        return;
+    }
+    to.section("sparkles", to.t("setup.title"));
+    if apps >= 3 {
+        done(to, to.t("setup.appsTitle"), to.t("setup.appsDone"));
+    } else {
+        let label = (to.t("setup.appsTitle"), to.t("setup.appsHint"));
+        to.button(
+            label,
+            to.t("setup.pickApps"),
+            Kind::Primary,
+            act("add-apps", ""),
+        );
+    }
+    if starts {
+        done(to, to.t("be.autostart"), to.t("setup.startDone"));
+    } else {
+        let label = (to.t("be.autostart"), to.t("setup.startHint"));
+        to.button(
+            label,
+            to.t("setup.startOn"),
+            Kind::Primary,
+            act("autostart", ""),
+        );
+    }
+    let place = to.row(42.0);
+    to.push(Cell::new(place, Look::Leads, to.t("setup.dismiss")).does(act("setup-seen", "")));
+    to.end("");
+}
+fn done(to: &mut Build, label: &str, hint: &str) {
+    let [x, y, w, h] = to.line(label, hint, [24.0, 24.0]);
+    let place = [x + w - 18.0, y + (h - 18.0) / 2.0, 18.0, 18.0];
+    to.push(Cell::new(place, Look::Mark("check", Kind::Primary), ""));
+}
+
+/// How it is set, and where to change it.
+fn glance(to: &mut Build) {
+    head(to, to.t("home.atGlance"), 0, None);
+    let hides = match to.text("autoHideMode", "smart") {
+        "off" => "beh.never",
+        "edge" => "beh.idle",
+        _ => "beh.covered",
+    };
+    let theme = to
+        .words
+        .get(&format!("theme.{}", to.text("theme", "system")));
+    let edge = to.words.get(&format!("edge.{}", to.text("edge", "bottom")));
+    let stuff = to
+        .words
+        .get(&format!("finish.{}", to.text("surfaceStyle", "glass")));
+    let notch = match to.text("notchMode", "attached") {
+        "floating" => "be.notchModeFloating",
+        "smart" => "be.notchModeSmart",
+        _ => "be.notchModeAttached",
+    };
+    let size = format!("{:.0} px", to.number("iconSize", 48.0));
+    let all = [
+        ("eye", "beh.hide", to.t(hides).to_string(), "dock"),
+        ("palette", "finish.title", stuff.into(), "appearance"),
+        ("sun", "ap.theme", theme.into(), "appearance"),
+        ("dock", "be.position", edge.into(), "dock"),
+        ("notch", "beh.hidden", to.t(notch).into(), "notch"),
+        ("grid", "ap.iconSize", size, "appearance"),
+    ];
+    let many = if to.wide < 520.0 { 2.0 } else { 3.0 };
+    let wide = (to.wide - 10.0 * (many - 1.0)) / many;
+    for (nth, (glyph, label, value, page)) in all.into_iter().enumerate() {
+        let nth = nth as f32;
+        let place = [
+            to.x + (nth % many) * (wide + 10.0),
+            to.y + (nth / many).floor() * 66.0,
+            wide,
+            56.0,
+        ];
+        let label = to.t(label);
+        let act = Act::Pref(Pref::Found(label.into(), page));
+        let cell = Cell::new(place, Look::Quick(glyph), label).says(value);
+        to.push(cell.does(act));
+    }
+    to.y += (6.0 / many).ceil() * 66.0 + 14.0;
+}
+
+fn ideas(to: &mut Build) {
+    let all = to.state.facts.ideas.clone();
+    if all.is_empty() || !to.on("usageRecommendationsEnabled", true) {
+        return;
+    }
+    to.section("lightbulb", to.t("ideas.title"));
+    for (nth, idea) in all.iter().enumerate() {
+        let names: Vec<&str> = idea.apps.iter().map(|(name, ..)| name.as_str()).collect();
+        let names = names.join(", ");
+        let (title, does) = match idea.kind {
+            "add" => (to.words.with("ideas.add", "name", &names), "ideas.addDo"),
+            "group" => (
+                to.words.with("ideas.group", "names", &names),
+                "ideas.groupDo",
+            ),
+            _ => {
+                let says = to.words.with("ideas.unused", "names", &names);
+                (
+                    says.replace("{n}", &idea.weeks.to_string()),
+                    "ideas.unusedDo",
+                )
+            }
+        };
+        let says = to.t(does);
+        let button = (to.measure)(says, 13.0, 600) + 30.0;
+        let faces = idea.apps.len().min(3) as f32;
+        let from = 24.0 + faces * 32.0;
+        let room = to.wide - from - button - 64.0;
+        let tall = to.tall(&title, 13.0, room);
+        let high = (tall + 26.0).max(56.0);
+        let [x, y, wide, _] = to.row(high);
+        for (at, (name, path, _)) in idea.apps.iter().take(3).enumerate() {
+            let place = [
+                x + 16.0 + at as f32 * 32.0,
+                y + (high - 26.0) / 2.0,
+                26.0,
+                26.0,
+            ];
+            let look = Look::Face(Picture::Of(path.clone()), stand(name, path, "app"));
+            to.push(Cell::new(place, look, ""));
+        }
+        let label = [x + from, y + (high - tall) / 2.0, room, tall];
+        to.push(Cell::new(label, words(13.0, false, false), &*title));
+        let place = [
+            x + wide - button - 52.0,
+            y + (high - 32.0) / 2.0,
+            button,
+            32.0,
+        ];
+        let look = Look::Button {
+            glyph: "",
+            kind: Kind::Plain,
+        };
+        let nth = nth.to_string();
+        to.push(
+            Cell::new(place, look, says)
+                .says(&*title)
+                .does(act("idea", &nth)),
+        );
+        let place = [x + wide - 42.0, y + (high - 30.0) / 2.0, 30.0, 30.0];
+        let never = Cell::new(place, Look::Icon("x"), to.t("ideas.dismiss"));
+        to.push(never.says(&*title).does(act("idea-never", &nth)));
+    }
+    to.end("");
+}
+
+fn tip(to: &mut Build, [_, widgets, groups]: [usize; 3]) {
+    let all = [
+        (
+            "guide.widget",
+            "overhaul.addWidget",
+            Act::Pref(Pref::Go("widgets")),
+        ),
+        ("guide.group", "overhaul.apps", Act::Pref(Pref::Go("apps"))),
+        (
+            "guide.finish",
+            "finish.title",
+            Act::Pref(Pref::Go("appearance")),
+        ),
+    ];
+    let first = match (widgets, groups) {
+        (0, _) => 0,
+        (_, 0) => 1,
+        _ => 2,
+    };
+    let (says, label, goes) = all[(first + to.state.tip) % all.len()].clone();
+    to.open();
+    let says = to.t(says);
+    let label = to.t(label);
+    let button = (to.measure)(label, 13.0, 600) + 30.0;
+    let room = to.wide - 78.0 - button - 88.0;
+    let tall = to.tall(says, 13.0, room);
+    let high = (tall + 28.0).max(64.0);
+    let [x, y, wide, _] = to.row(high);
+    let logo = [x + 16.0, y + (high - 38.0) / 2.0, 38.0, 38.0];
+    to.push(Cell::new(logo, Look::Logo, ""));
+    let place = [x + 70.0, y + (high - tall) / 2.0, room, tall];
+    to.push(Cell::new(place, words(13.0, false, false), says));
+    let mut end = x + wide - 10.0;
+    for (glyph, key, does) in [
+        ("x", "guide.hide", "tips-off"),
+        ("chevron-right", "guide.next", "tip-next"),
+    ] {
+        end -= 34.0;
+        let place = [end, y + (high - 32.0) / 2.0, 32.0, 32.0];
+        to.push(Cell::new(place, Look::Icon(glyph), to.t(key)).does(act(does, "")));
+    }
+    let place = [end - button - 8.0, y + (high - 32.0) / 2.0, button, 32.0];
+    let look = Look::Button {
+        glyph: "",
+        kind: Kind::Plain,
+    };
+    to.push(Cell::new(place, look, label).does(goes));
+    to.end("");
+}
+
+fn weight(to: &mut Build) {
+    let Some(now) = to.state.facts.weight else {
+        return;
+    };
+    to.section("zap", to.t("home.usageTitle"));
+    let cpu = if now.cpu < 0.1 {
+        "< 0.1".to_string()
+    } else {
+        format!("{:.1}", now.cpu)
+    };
+    let (_, point) = to.words.marks();
+    let mut all = vec![
+        (format!("{} MB", now.dock), to.t("home.usageDock")),
+        (
+            format!("{} %", cpu.replace('.', &point.to_string())),
+            to.t("home.usageCpu"),
+        ),
+    ];
+    if now.pages > 0 {
+        all.insert(1, (format!("{} MB", now.pages), to.t("home.usageWindow")));
+    }
+    let [x, y, wide, _] = to.row(74.0);
+    let part = wide / all.len() as f32;
+    for (nth, (value, label)) in all.into_iter().enumerate() {
+        let x = x + nth as f32 * part + 18.0;
+        let place = [x, y + 13.0, part - 24.0, 26.0];
+        to.push(Cell::new(place, words(18.0, true, false), value));
+        let place = [x, y + 40.0, part - 24.0, 18.0];
+        to.push(Cell::new(place, words(12.0, false, true), label));
+    }
+    to.end("");
+}
+
+/// What each version brought.
+pub(super) fn news(to: &mut Build) {
+    super::widgets::crumbs(to, to.t("ab.title"), to.t("cl.title"));
+    for (nth, one) in releases(crate::native_text::current()).iter().enumerate() {
+        if nth > 0 {
+            to.y += 6.0;
+        }
+        let title = format!("Booki {}", one.version);
+        let place = [to.x + 2.0, to.y, to.wide * 0.6, 24.0];
+        to.push(Cell::new(place, words(17.0, true, false), title));
+        let place = [to.x + to.wide * 0.6, to.y, to.wide * 0.4 - 4.0, 24.0];
+        to.push(Cell::new(place, Look::Side, &*one.date));
+        to.y += 28.0;
+        let tall = to.tall(&one.headline, 13.0, to.wide - 4.0);
+        let place = [to.x + 2.0, to.y, to.wide - 4.0, tall + 2.0];
+        to.push(Cell::new(place, words(13.0, false, true), &*one.headline));
+        to.y += tall + 12.0;
+        to.open();
+        for (glyph, title, notes) in &one.sections {
+            let room = to.wide - 62.0;
+            let talls: Vec<f32> = notes.iter().map(|note| to.tall(note, 12.5, room)).collect();
+            let high = 38.0 + talls.iter().map(|tall| tall + 7.0).sum::<f32>() + 8.0;
+            let [x, y, ..] = to.row(high);
+            let mark = [x + 16.0, y + 14.0, 16.0, 16.0];
+            to.push(Cell::new(
+                mark,
+                Look::Mark(glyph.as_str(), Kind::Primary),
+                "",
+            ));
+            let place = [x + 44.0, y + 12.0, room, 20.0];
+            to.push(Cell::new(place, words(13.5, true, false), &**title));
+            let mut down = y + 36.0;
+            for (note, tall) in notes.iter().zip(talls) {
+                let place = [x + 44.0, down, room, tall + 2.0];
+                to.push(Cell::new(place, words(12.5, false, true), &**note));
+                down += tall + 7.0;
+            }
+        }
+        to.end("");
+    }
+    let page = "https://github.com/punkable/booki/tree/main/docs/releases";
+    to.open();
+    let place = to.row(44.0);
+    let act = Act::Launch(page.into(), Vec::new());
+    to.push(Cell::new(place, Look::Leads, to.t("cl.older")).does(act));
+    to.end("");
+}
+
+/// The ideas worth showing: three, and none that was sent away.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn worth(
+    now: &Value,
+    add: Vec<(String, String)>,
+    unused: Vec<(String, u32)>,
+    group: Vec<String>,
+) -> Vec<Idea> {
+    let pins: Vec<PinnedApp> = serde_json::from_value(now["pinned"].clone()).unwrap_or_default();
+    let plain = |path: &str| path.replace('\\', "/").to_lowercase();
+    let ignored: Vec<String> = at(now, "ignoredAppSuggestions")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| Some(one.as_str()?.to_string()))
+        .collect();
+    let app = |id: &str| {
+        let pin = pins.iter().find(|pin| pin.id == id && pin.kind == "app")?;
+        Some((pin.name.clone(), pin.path.clone(), pin.id.clone()))
+    };
+    let mut all = Vec::new();
+    let mut together: Vec<_> = group.iter().filter_map(|id| app(id)).collect();
+    together.sort_by(|a, b| a.2.cmp(&b.2));
+    if together.len() > 1 {
+        all.push(Idea {
+            kind: "group",
+            apps: together,
+            weeks: 0,
+        });
+    }
+    let there = |path: &str| {
+        let mut all = pins
+            .iter()
+            .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+        all.any(|pin| plain(&pin.path) == plain(path))
+    };
+    for (name, path) in add.into_iter().filter(|(_, path)| !there(path)).take(2) {
+        all.push(Idea {
+            kind: "add",
+            apps: vec![(name, path, String::new())],
+            weeks: 0,
+        });
+    }
+    let old: Vec<_> = unused
+        .iter()
+        .filter(|(id, _)| !ignored.contains(&format!("unused:{id}")))
+        .filter_map(|(id, days)| Some((app(id)?, *days)))
+        .take(4)
+        .collect();
+    if let Some(days) = old.iter().map(|(_, days)| *days).min() {
+        all.push(Idea {
+            kind: "unused",
+            apps: old.into_iter().map(|(app, _)| app).collect(),
+            weeks: days / 7,
+        });
+    }
+    all.retain(|idea| {
+        idea.kind == "unused" || !never(idea).iter().any(|key| ignored.contains(key))
+    });
+    all.truncate(3);
+    all
+}
+
+/// How an idea that was sent away is remembered.
+pub(crate) fn never(idea: &Idea) -> Vec<String> {
+    match idea.kind {
+        "unused" => idea
+            .apps
+            .iter()
+            .map(|(.., id)| format!("unused:{id}"))
+            .collect(),
+        "group" => {
+            let ids: Vec<&str> = idea.apps.iter().map(|(.., id)| id.as_str()).collect();
+            vec![format!("group:{}", ids.join(","))]
+        }
+        _ => {
+            let paths = idea.apps.iter();
+            paths
+                .map(|(_, path, _)| path.replace('\\', "/").to_lowercase())
+                .collect()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn an_idea_that_was_sent_away_does_not_come_back() {
+        let mut now = json!({ "pinned": [
+            { "id": "b", "kind": "app", "name": "B", "path": "C:/b.exe" },
+            { "id": "a", "kind": "app", "name": "A", "path": "C:/a.exe" }
+        ] });
+        let some = |now: &Value| {
+            worth(
+                now,
+                vec![
+                    ("C".into(), "C:\\c.exe".into()),
+                    ("A".into(), "c:\\A.exe".into()),
+                ],
+                vec![("a".into(), 40)],
+                vec!["b".into(), "a".into()],
+            )
+        };
+        let all = some(&now);
+        assert_eq!(
+            all.iter().map(|one| one.kind).collect::<Vec<_>>(),
+            ["group", "add", "unused"]
+        );
+        assert_eq!(all[1].apps[0].0, "C", "A is there already");
+        assert_eq!(all[2].weeks, 5);
+        for (nth, idea) in all.iter().enumerate() {
+            now["ignoredAppSuggestions"] = json!(never(idea));
+            let left = some(&now);
+            assert_eq!(left.len(), 2, "{nth}");
+            assert!(left.iter().all(|one| one.kind != idea.kind));
+        }
+    }
+
+    #[test]
+    fn every_language_has_its_news() {
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            let all = releases(lang);
+            assert!(
+                all.len() > 1
+                    && all[0]
+                        .sections
+                        .iter()
+                        .all(|(_, title, notes)| { !title.is_empty() && !notes.is_empty() })
+            );
+        }
+    }
+}

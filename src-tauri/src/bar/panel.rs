@@ -844,7 +844,7 @@ impl Panel {
         self.written_at = Instant::now();
         self.dirty = true;
         if let Some(field) = self.sheet.field.as_ref().filter(|_| changed) {
-            used.push(Used::Wrote(field.text()));
+            used.push(Used::Wrote(field.real()));
         }
     }
 
