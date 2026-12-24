@@ -1,13 +1,13 @@
 {
   "version": "1.5.1",
   "edition": "official",
-  "source": "bf3658d5b2a4fe146a35e49950d611dd298fabfc7b53716455b6cccd35839755",
+  "source": "03c15ad6362bee5acdad803b774dd9d5f45c5956a2bd469e4500df02b6374de3",
   "kind": "composed browser frontend with offline placeholder app icons and example data; native blur not verified",
   "files": {
     "docs/presentation/hero-en.jpg": "8a424ab8b442b2238742b0ef51b837bc4fff40d8c5649e695b33ccfb382464e2",
     "docs/presentation/island-en.jpg": "d5b891bf9f5843e853110eadbc7d5c3f461e4a05614d7b18b7609d7560ae1a42",
     "docs/presentation/groups-en.jpg": "ee67cc70df3a8d18ac85ad15c7683a70ca0d2bf6fabf985f475c0659ed215d73",
-    "docs/presentation/widgets-en.jpg": "06d2946a5a9b2670d0b4f9fe6c36f9fff5dbf26e1c0333dab04adccc7554204d",
+    "docs/presentation/widgets-en.jpg": "8f3be03ce43c12d10bc460c44d44fc0c4e30eedd4552618d458925229ea3286a",
     "docs/presentation/settings-en.jpg": "273d96004cad7d4247623be702eda706926f751b7503ea49c84ac2fe282fa29c",
     "docs/presentation/dark-en.jpg": "c591cb2db0b9d6299ab38974cafd168db21ae3d418cfc814feda60d4bc5ee05c"
   }
