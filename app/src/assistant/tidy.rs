@@ -432,6 +432,8 @@ fn group(pins: &mut Vec<PinnedApp>, stay: &HashSet<String>, name: &dyn Fn(&str) 
 fn tidy(pins: &mut Vec<PinnedApp>, known: &Known, name: &dyn Fn(&str) -> String) {
     let gone = twice(pins, known);
     without(pins, &gone);
+    // The line there was is the line there will be: a dock in order stays.
+    let line = pins.iter().find(|pin| pin.kind == "separator").cloned();
     pins.retain(|pin| pin.kind != "separator");
     let mut apps: Vec<PinnedApp> = Vec::new();
     let (mut groups, mut folders, mut rest, mut last) = (vec![], vec![], vec![], vec![]);
@@ -466,11 +468,11 @@ fn tidy(pins: &mut Vec<PinnedApp>, known: &Known, name: &dyn Fn(&str) -> String)
     apps.sort_by_key(|pin| pin.kind == "group");
     apps.extend(folders);
     if !apps.is_empty() && !rest.is_empty() {
-        apps.push(PinnedApp {
+        apps.push(line.unwrap_or_else(|| PinnedApp {
             id: super::plan::fresh(),
             kind: "separator".into(),
             ..Default::default()
-        });
+        }));
     }
     apps.extend(rest);
     apps.extend(last);
@@ -629,6 +631,9 @@ mod tests {
             shape(&once),
             "and it stays"
         );
+        let ids = |pins: &[PinnedApp]| pins.iter().map(|pin| pin.id.clone()).collect::<Vec<_>>();
+        let again = after(Deed::Tidy, &once, &known, &str::to_string);
+        assert_eq!(ids(&again), ids(&once), "not a thing is another one");
         assert!(!takes_away(&pins, &once), "it was there twice");
         assert_eq!(done(Deed::Tidy, &[], &known), "");
     }

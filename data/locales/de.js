@@ -168,7 +168,7 @@ export default {
   "assist.modelAuto": "Automatisch",
   "assist.modelHint": "Nur solche, die laut OpenCode weder behalten, was du sendest, noch damit trainieren.",
   "assist.more": "Etwas am Vorschlag ändern?",
-  "assist.nothing": "Diese Antwort ändert nichts an deinem Dock. Frag anders oder nutze die Schaltflächen oben.",
+  "assist.nothing": "Diese Antwort ändert nichts an deinem Dock. Frag anders oder nutze die Schaltflächen unter „Jetzt erledigen“.",
   "assist.other": "Andere Idee",
   "assist.otherAsk": "Ich hätte lieber etwas anderes. Schlag eine andere Möglichkeit vor.",
   "assist.own": "In eigenen Worten",

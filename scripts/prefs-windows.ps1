@@ -227,7 +227,7 @@ if ($focus.tasks[0].remind.at -ne '09:30' -or $notes.notes[-1].text -ne 'Shoppin
 Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
 Send-Keys 'open Paint{ENTER}'; Start-Sleep 4; Say "talk: Paint is open: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue)) (True is right)"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
 Save-Window 'talk-opened'; Send-Keys 'my key is oc_sk_not0a0real0one0123456789{ENTER}'; Start-Sleep 1; Save-Window 'talk-secret'
-if (-not (Find-Named "That looks like a key or a password, so it has not been sent to anyone. Take it out and ask again.")) { Fail 'talk: a key was taken for words' }
+$told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }; if (-not ($told -like 'That looks like a key*') -or ($told -like '*oc_sk_not*')) { Fail 'talk: a key was taken for words' }
 Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-talk'
 # The rest of the program busy: what is drawn does not wait for it.
 $env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true
