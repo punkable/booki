@@ -234,16 +234,38 @@ impl Type {
     }
 }
 
+/// The font of Windows 11. Windows 10 does not have it, and DirectWrite does
+/// not say so: it would write with one of its own choice.
+fn has_variable(factory: &IDWriteFactory) -> bool {
+    static THERE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *THERE.get_or_init(|| {
+        #[cfg(debug_assertions)]
+        if std::env::var_os("BOOKI_OLD_FONT").is_some() {
+            return false;
+        }
+        let (mut all, mut at, mut there) = (None, 0, windows::core::BOOL(0));
+        let name = windows::core::w!("Segoe UI Variable Text");
+        unsafe {
+            let asked = factory.GetSystemFontCollection(&mut all, false);
+            let found = asked.and_then(|()| match &all {
+                Some(all) => all.FindFamilyName(name, &mut at, &mut there),
+                None => Ok(()),
+            });
+            found.is_ok() && there.as_bool()
+        }
+    })
+}
+
 fn type_set(
     factory: &IDWriteFactory,
     text: &str,
     how: Type,
     [width, height]: [f32; 2],
 ) -> Result<IDWriteTextLayout> {
-    let family = HSTRING::from(if how.display {
-        "Segoe UI Variable Display"
-    } else {
-        "Segoe UI Variable Text"
+    let family = HSTRING::from(match (has_variable(factory), how.display) {
+        (true, true) => "Segoe UI Variable Display",
+        (true, false) => "Segoe UI Variable Text",
+        (false, _) => "Segoe UI",
     });
     let text: Vec<u16> = text.encode_utf16().collect();
     unsafe {

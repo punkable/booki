@@ -155,6 +155,9 @@ Stop-Settings 'prefs-used'
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 Start-Settings 'prefs-big' 'light' 'home'; Save-Screen 'big-home'; foreach ($page in 'apps', 'appearance', 'dock') { Use-Named $titles[$page]; Save-Screen "big-$page" }
 Stop-Settings 'prefs-big'; Remove-ItemProperty $reads TextScaleFactor
+# As Windows 10 writes it, without the font of Windows 11.
+$env:BOOKI_OLD_FONT = '1'; Start-Settings 'prefs-ten' 'light' 'home'; Save-Screen 'ten-home'; foreach ($page in 'dock', 'widgets') { Use-Named $titles[$page]; Save-Screen "ten-$page" }
+Stop-Settings 'prefs-ten'; $env:BOOKI_OLD_FONT = $null
 # Anything, in any order, for a minute. Not what leaves Booki, downloads or asks for files.
 Start-Settings 'prefs-wild' 'dark' 'home'
 $leave = 'quit|reset|export|import|choose|upload|reassign|open |folder|file|turn on|get it|install|update|github|code|problem|license|donat|support|star|terms|opencode|sign|system.open|refresh list|pick'
