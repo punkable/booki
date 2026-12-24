@@ -729,7 +729,8 @@ impl Panel {
             self.over = over;
             self.dirty = true;
         }
-        let writes = over.is_some_and(|at| self.sheet.cells[at].writes());
+        let writes = over.and_then(|at| self.sheet.cells.get(at));
+        let writes = writes.is_some_and(super::sheet::Cell::writes);
         let own = self.window.0 as isize;
         if writes {
             WRITES.set(own);
@@ -824,7 +825,8 @@ impl Panel {
                     self.keys = false;
                     let bar = self.on_bar();
                     let cell = self.over.filter(|_| !bar);
-                    let writing = cell.is_some_and(|at| self.sheet.cells[at].writes());
+                    let writing = cell.and_then(|at| self.sheet.cells.get(at));
+                    let writing = writing.is_some_and(super::sheet::Cell::writes);
                     if writing {
                         self.focus = cell;
                         let at = self.letter_at(paint);
@@ -881,7 +883,9 @@ impl Panel {
                 Hand::Lost => self.press = None,
                 Hand::Menu => {
                     self.look_under();
-                    let menu = self.over.and_then(|at| self.sheet.cells[at].menu.clone());
+                    let menu = self
+                        .over
+                        .and_then(|at| self.sheet.cells.get(at)?.menu.clone());
                     used.push(Used::Menu(menu));
                 }
                 Hand::Wheel(turned, held) if held.ctrl => used.push(Used::Zoom(turned)),
@@ -978,7 +982,9 @@ impl Panel {
         let Some(press) = &self.press else { return };
         let far = f64::from(x - press.from[0]).hypot(f64::from(y - press.from[1]));
         let taken = press.cell.filter(|&at| {
-            let cell = &self.sheet.cells[at];
+            let Some(cell) = self.sheet.cells.get(at) else {
+                return false;
+            };
             !cell.id.is_empty() && !cell.act.as_ref().is_some_and(Act::slides)
         });
         if let Some(at) = taken.filter(|_| far > f64::from(8.0 * self.scale)) {
