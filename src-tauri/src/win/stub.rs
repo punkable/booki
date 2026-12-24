@@ -295,3 +295,7 @@ pub fn wifi_status() -> crate::connectivity::WifiStatus {
 }
 
 pub fn watch_wifi(_changed: fn()) {}
+
+pub fn private_memory(_process: u32) -> Option<u64> {
+    None
+}

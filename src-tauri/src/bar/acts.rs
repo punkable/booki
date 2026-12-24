@@ -2,18 +2,16 @@
 //! here; the panel of a widget is asked of the dock's page, which is only on
 //! the screen meanwhile.
 use super::cards::{self, Style};
-use super::comings::{Habit, Move};
+use super::drags::Drag;
 use super::draw::{self, ROOM};
 use super::hands::{self, Hand, Held};
-use super::notes::{Button, Note};
-use super::reorder::{aim, Aim, Other};
 use super::screen::{Shown, Stage, AROUND};
-use super::sheet::{Act, Menu};
+use super::sheet::Menu;
 use super::tiles::{Face, Window};
 use super::words::words;
-use super::{rearrange, tell, Tell};
-use crate::config::{self, PinnedApp};
-use crate::{dock_window, native_text, win, FULLSCREEN_BLACKOUT};
+use super::{tell, Tell};
+use crate::config::PinnedApp;
+use crate::{dock_window, native_text, win};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -26,39 +24,21 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
-/// Going into the edge takes this long.
-const LEAVES: Duration = Duration::from_millis(183);
 /// The page has this long to open what it was asked for.
 pub(super) const ANSWERS: Duration = Duration::from_millis(1800);
 /// A newer Booki is looked for this often; the first page does it at once.
 pub(super) const UPDATES: Duration = Duration::from_secs(4 * 3600);
-const LONG_PRESS: Duration = Duration::from_millis(550);
-/// Holding one tile over another makes a group after this.
-const GROUPS: Duration = Duration::from_millis(160);
 const STARTS: Duration = Duration::from_secs(4);
 
 /// The main button went down on something.
 pub(super) struct Press {
     /// The tile, or None on the bar itself.
-    id: Option<String>,
-    from: [f32; 2],
-    since: Instant,
+    pub id: Option<String>,
+    pub from: [f32; 2],
+    pub since: Instant,
     pub drag: Option<Drag>,
     /// The bar itself is on its way to another edge.
     pub edge: bool,
-}
-
-/// A tile that is being moved.
-pub(super) struct Drag {
-    /// Where it was taken, from its corner.
-    pub grab: [f32; 2],
-    pub at: [f32; 2],
-    armed: Option<(String, Instant)>,
-    groups: bool,
-    /// Letting go takes it off.
-    leaves: bool,
-    /// It is too far for letting go to do anything.
-    away: bool,
 }
 
 /// Where the pointer is on the screen.
@@ -83,241 +63,12 @@ impl Stage {
     }
 
     /// The same as [along the bar's content, across].
-    fn along(&self, [x, y]: [f32; 2]) -> [f32; 2] {
+    pub(super) fn along(&self, [x, y]: [f32; 2]) -> [f32; 2] {
         if self.vertical() {
             [y + self.scroll, x]
         } else {
             [x + self.scroll, y]
         }
-    }
-
-    // ───────────────────────── Coming and going ─────────────────────────
-
-    pub(super) fn follow(&mut self, next: Option<Move>) {
-        self.follow_desk(next);
-        match next {
-            None => {}
-            Some(Move::ComeOut) => self.come_out(),
-            Some(Move::Tuck) => self.tuck(),
-            Some(Move::Vanish) => {
-                FULLSCREEN_BLACKOUT.store(true, Ordering::Relaxed);
-                self.leave_now();
-                self.hide_notch();
-                self.say_out();
-            }
-            Some(Move::Return { out }) => {
-                FULLSCREEN_BLACKOUT.store(false, Ordering::Relaxed);
-                self.low = false;
-                if out {
-                    self.come_out();
-                } else {
-                    self.show_notch();
-                    self.say_out();
-                }
-            }
-        }
-    }
-
-    fn say_out(&self) {
-        let _ = self.app.emit("booki://bar-out", self.comings.out());
-    }
-
-    fn hide_notch(&mut self) {
-        self.close_card();
-        self.notch.stand(&self.app, false, &self.cfg.edge);
-        if let Some(page) = self.app.get_webview_window("notch") {
-            let _ = page.hide();
-        }
-        crate::resting::changed();
-    }
-
-    fn show_notch(&mut self) {
-        if !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-            self.notch.stand(&self.app, true, &self.cfg.edge);
-            self.wake();
-        }
-    }
-
-    pub(super) fn notch_hands(&mut self) {
-        use super::notch::Wish;
-        let delay = Duration::from_millis(u64::from(self.cfg.reveal_delay));
-        let mut wishes = self.notch.hear(&self.app, delay);
-        wishes.extend(self.notch.due(&self.app, Instant::now()));
-        for wish in wishes {
-            let now = Instant::now();
-            match wish {
-                Wish::Dock => {
-                    let next = self.comings.summon(now);
-                    self.follow(next);
-                }
-                Wish::Beckon => {
-                    let next = self.comings.beckon(false, now);
-                    self.follow(next);
-                }
-                Wish::Menu => {
-                    let next = self.comings.summon(now);
-                    self.follow(next);
-                    self.menu(None, false);
-                }
-                Wish::Card => self.open_card(true),
-                Wish::Files(over) => self.files_on_notch(over),
-                Wish::Edge(edge) => dock_window::set_dock_edge(self.app.clone(), edge.into()),
-            }
-        }
-        if self.notch.waits_to_be_painted() {
-            self.wake();
-        }
-    }
-
-    /// One frame of the notch. True when it rests.
-    pub(super) fn step_notch(&mut self, dt: f32) -> bool {
-        let Some(skin) = &self.skin else { return true };
-        let media = self.around.readings.media.as_ref();
-        let cover = super::screen::cover_of(media);
-        if let Some(cover) = cover.as_ref().filter(|_| self.notch.shows()) {
-            self.pictures.want(cover);
-        }
-        let cover = cover.and_then(|cover| self.pictures.get(&cover));
-        let calm = !self.world.animations;
-        self.notch.step(&self.paint, skin, cover, dt, calm)
-    }
-
-    pub(super) fn come_out(&mut self) {
-        self.leaves_at = None;
-        self.out = true;
-        super::OUT.store(true, Ordering::Release);
-        self.refresh();
-        self.settle_window();
-        self.slide(true);
-        self.hide_notch();
-        self.move_note();
-        self.say_out();
-        // The pointer may already be where it comes out.
-        self.wake();
-    }
-
-    fn tuck(&mut self) {
-        self.hint.hide();
-        self.hands.hide();
-        self.slide(false);
-        self.leaves_at = Some(Instant::now() + LEAVES);
-        self.over = None;
-        self.near = false;
-        self.guest_until = None;
-        self.say_out();
-    }
-
-    fn leave_now(&mut self) {
-        self.leaves_at = None;
-        self.out = false;
-        self.follow_readings();
-        super::OUT.store(false, Ordering::Release);
-        self.near = false;
-        self.hint.hide();
-        self.settle_window();
-        self.see_guest();
-    }
-
-    /// What was due by now. False when nothing was.
-    pub(super) fn due(&mut self) {
-        let now = Instant::now();
-        if self.leaves_at.is_some_and(|at| now >= at) {
-            self.leave_now();
-            self.show_notch();
-            self.move_note();
-        }
-        if self.guest_until.is_some_and(|until| now >= until) {
-            // One that is still being made has its time counted from then.
-            self.guest_until = (!crate::page::ready("dock") && self.guest).then(|| now + ANSWERS);
-            self.see_guest();
-        }
-        if crate::page::next_tidy().is_some_and(|at| now >= at) {
-            crate::page::tidy(&self.app);
-        }
-        if now >= self.updates_at {
-            self.updates_at = now + UPDATES;
-            let look = json!({ "do": "updates" });
-            crate::page::tell(&self.app, "dock", "booki://bar-act", look);
-        }
-        if self.prepare_at.take_if(|at| now >= *at).is_some() {
-            crate::page::prepare(&self.app, "dock");
-        }
-        if let Some((id, _)) = self.starting.take_if(|(_, at)| now >= *at) {
-            self.repaint(&id);
-        }
-        let next = self.comings.due(now);
-        self.follow(next);
-        self.due_notes(now);
-        self.due_gauge(now);
-        self.tell_name(now);
-        self.see_hint(now);
-    }
-
-    pub(super) fn next_due(&self) -> Option<Instant> {
-        [
-            self.leaves_at,
-            self.guest_until,
-            self.starting.as_ref().map(|(_, at)| *at),
-            self.hint_at,
-            self.prepare_at,
-            Some(self.updates_at),
-            crate::page::next_tidy(),
-            self.notch.next(),
-            self.desk.next(),
-            self.gauge_due(),
-            self.comings.next(),
-        ]
-        .into_iter()
-        .flatten()
-        .min()
-    }
-
-    pub(super) fn follow_settings(&mut self) {
-        let now = Instant::now();
-        let habit = Habit::of(&self.cfg);
-        let next = if std::mem::replace(&mut self.begun, true) {
-            self.comings.follow(habit, now)
-        } else {
-            self.comings.scene = *crate::watch::screen::SCENE
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            self.comings.begin(habit, now)
-        };
-        self.follow(next);
-        self.look_for_focus();
-    }
-
-    /// A focus block that asks for a quiet screen.
-    pub(super) fn look_for_focus(&mut self) {
-        fn any(pins: &[PinnedApp], now: f64) -> bool {
-            pins.iter().any(|pin| {
-                let ask = pin.widget.as_deref() == Some("focus")
-                    && pin.style.as_ref().is_some_and(|style| {
-                        style["endsAt"].as_f64().is_some_and(|end| end > now)
-                            && style["tuckDuringFocus"] == true
-                    });
-                ask || any(&pin.children, now)
-            })
-        }
-        let quiet = any(&self.cfg.pinned, crate::clock::now_ms() as f64);
-        let next = self.comings.quiet(quiet, Instant::now());
-        self.follow(next);
-    }
-
-    /// A game has the screen and the battery is ending: that is worth saying.
-    pub(super) fn look_at_battery(&mut self) {
-        let level = self.around.readings.battery.flatten();
-        let low = level.is_some_and(|(level, charging)| level <= 10.0 && !charging);
-        let was = std::mem::replace(&mut self.low, low && self.comings.scene.fullscreen);
-        let wanted = self.cfg.notch_live.get("criticalPower") != Some(&Value::Bool(false));
-        if !low || was || !wanted || !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-            return;
-        }
-        let level = level.map_or(0.0, |(level, _)| level);
-        let text = words(native_text::current()).get("notch.batteryLow");
-        let mut note = Note::news("battery", text, Vec::new()).says(format!("{level:.0}%"));
-        note.urgent = true;
-        self.say(note);
     }
 
     // ───────────────────────────── The page ─────────────────────────────
@@ -342,7 +93,7 @@ impl Stage {
         crate::page::tell(&self.app, "dock", "booki://bar-act", more);
     }
 
-    fn tell_edge(&self, what: &str, cancel: bool) {
+    pub(super) fn tell_edge(&self, what: &str, cancel: bool) {
         // Where the hand is now is all that counts: nothing waits for a page
         // that is still coming, but the end does.
         if what == "edgeAt" && !crate::page::ready("dock") {
@@ -536,266 +287,6 @@ impl Stage {
         if let Some(at) = self.over {
             self.paint_tile(at);
         }
-        self.wake();
-    }
-
-    /// While the button is down: the start of a drag, or a long press.
-    pub(super) fn hold(&mut self) {
-        let (Some(at), Some(press)) = (self.on_bar(), &self.press) else {
-            return;
-        };
-        let moved = (at[0] - press.from[0]).hypot(at[1] - press.from[1]);
-        if press.drag.is_some() {
-            self.drag(at);
-            return;
-        }
-        if press.edge {
-            self.tell_edge("edgeAt", false);
-            return;
-        }
-        let Some(id) = press.id.clone() else {
-            // The bar itself: it goes to another edge. The page shows where,
-            // and hears of the hand from here, which has the button.
-            if moved > 20.0 {
-                if let Some(press) = &mut self.press {
-                    press.edge = true;
-                }
-                self.ask("edge", json!({}));
-            }
-            return;
-        };
-        let tile = self.shown.iter().position(|shown| shown.tile.id == id);
-        let Some(tile) = tile.filter(|_| !id.is_empty()) else {
-            return;
-        };
-        if moved < 6.0 {
-            let rests = !matches!(self.shown[tile].tile.face, Face::Line);
-            if rests && press.since.elapsed() > LONG_PRESS {
-                self.press = None;
-                self.hands.let_go();
-                self.ask("edit", json!({}));
-            }
-            return;
-        }
-        let place = self.shown[tile].place;
-        let [along, across] = self.along(press.from);
-        let grab = [along - place.at, across - self.layout.pad[1]];
-        if let Some(press) = &mut self.press {
-            press.drag = Some(Drag {
-                grab,
-                at,
-                armed: None,
-                groups: false,
-                leaves: false,
-                away: false,
-            });
-        }
-        // Over the others.
-        if let Ok(children) = self.row.Children() {
-            let visual = &self.shown[tile].visual;
-            let _ = children.Remove(visual);
-            let _ = children.InsertAtTop(visual);
-        }
-        let _ = self.shown[tile].visual.SetOpacity(0.92);
-        self.drag(at);
-    }
-
-    pub(super) fn dragged(&self) -> Option<(usize, &Drag)> {
-        let press = self.press.as_ref()?;
-        let drag = press.drag.as_ref()?;
-        let id = press.id.as_deref()?;
-        let at = self.shown.iter().position(|shown| shown.tile.id == id)?;
-        Some((at, drag))
-    }
-
-    /// How far a point is from the bar, towards the middle of the screen.
-    fn pulled(&self, [x, y]: [f32; 2]) -> f32 {
-        let depth = self.layout.depth;
-        match self.cfg.edge.as_str() {
-            "top" => y - depth,
-            "left" => x - depth,
-            "right" => -x,
-            _ => -y,
-        }
-    }
-
-    fn drag(&mut self, at: [f32; 2]) {
-        let Some((moved, _)) = self.dragged() else {
-            return;
-        };
-        let words = words(native_text::current());
-        let far = self.pulled(at);
-        let leaves = far > 44.0 && far < 150.0;
-        let along = self.along(at)[0];
-        let kind = |id: &str| {
-            let pin = self.cfg.pinned.iter().find(|pin| pin.id == id);
-            pin.map_or("", |pin| pin.kind.as_str())
-        };
-        let mine = self.shown[moved].tile.id.clone();
-        let joins = matches!(kind(&mine), "app" | "widget" | "folder" | "action");
-        let others: Vec<_> = self
-            .shown
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| *at != moved)
-            .map(|(_, shown)| {
-                let other = match kind(&shown.tile.id) {
-                    _ if !joins => Other::Closed,
-                    "" | "separator" | "trash" => Other::Closed,
-                    "group" => Other::Group,
-                    _ => Other::Pair,
-                };
-                (shown.place, other)
-            })
-            .collect();
-        let index = |other: usize| other + usize::from(other >= moved);
-        let armed = self
-            .dragged()
-            .and_then(|(_, drag)| drag.armed.clone())
-            .filter(|_| far <= 30.0);
-        // Only one that already said what it would do holds the hand.
-        let holds = self.dragged().is_some_and(|(_, drag)| drag.groups);
-        let armed_at = armed.as_ref().filter(|_| holds).and_then(|(id, _)| {
-            let at = self.shown.iter().position(|shown| shown.tile.id == *id)?;
-            Some(at - usize::from(at > moved))
-        });
-        let mut next = (None, false);
-        let mut hint: Option<(usize, String)> = None;
-        if leaves {
-            hint = Some((moved, words.get("m.remove").into()));
-        } else if far <= 30.0 {
-            match aim(along, &others, armed_at) {
-                Aim::With(other) => {
-                    let into = index(other);
-                    let id = self.shown[into].tile.id.clone();
-                    let since = armed
-                        .filter(|(was, _)| *was == id)
-                        .map_or_else(Instant::now, |(_, since)| since);
-                    let group = others[other].1 == Other::Group;
-                    let groups = group || since.elapsed() > GROUPS;
-                    if groups {
-                        let name = &self.shown[into].tile.name;
-                        let says = if group {
-                            words.with("drop.addTo", "name", name)
-                        } else {
-                            words.get("drag.makeGroup").into()
-                        };
-                        hint = Some((into, says));
-                    }
-                    next = (Some((id, since)), groups);
-                }
-                Aim::Before(place) => self.move_tile(moved, place),
-            }
-        }
-        if let Some(drag) = self.press.as_mut().and_then(|press| press.drag.as_mut()) {
-            (drag.armed, drag.groups) = next;
-            (drag.at, drag.leaves, drag.away) = (at, leaves, far > 30.0);
-        }
-        match hint {
-            Some((at, text)) => self.show_hint(at, &text, ""),
-            None => self.hint.hide(),
-        }
-        let target = self
-            .dragged()
-            .filter(|(_, drag)| drag.groups)
-            .and_then(|(_, drag)| drag.armed.as_ref().map(|(id, _)| id.clone()))
-            .and_then(|id| self.shown.iter().position(|shown| shown.tile.id == id));
-        self.light(target);
-    }
-
-    /// Light the tile something would go into.
-    pub(super) fn light(&mut self, target: Option<usize>) {
-        let was = std::mem::replace(&mut self.target, target);
-        if was != target {
-            for at in [was, target].into_iter().flatten() {
-                self.paint_tile(at);
-            }
-        }
-    }
-
-    /// Put a tile somewhere else; the others slide to their new places.
-    fn move_tile(&mut self, from: usize, to: usize) {
-        if from == to {
-            return;
-        }
-        let tile = self.shown.remove(from);
-        self.shown.insert(to, tile);
-        let lengths: Vec<_> = self.shown.iter().map(|shown| shown.tile.length).collect();
-        let places = self.arrange(&lengths).places;
-        for (shown, place) in self.shown.iter_mut().zip(&places) {
-            shown.shift += shown.place.at - place.at;
-            shown.place = *place;
-        }
-        self.layout.places = places;
-        self.new_wave();
-    }
-
-    fn drop_tile(&mut self, id: String, drag: Drag) {
-        self.hint.hide();
-        self.light(None);
-        if let Some(shown) = self.shown.iter_mut().find(|shown| shown.tile.id == id) {
-            let _ = shown.visual.SetOpacity(1.0);
-            // It goes from the hand to its place.
-            let along = if matches!(self.cfg.edge.as_str(), "left" | "right") {
-                drag.at[1]
-            } else {
-                drag.at[0]
-            };
-            shown.shift = along + self.scroll - drag.grab[0] - shown.place.at;
-        }
-        if drag.leaves {
-            self.put_back();
-            let link = self
-                .cfg
-                .pinned
-                .iter()
-                .any(|pin| pin.id == id && pin.path.to_lowercase().ends_with(".lnk"));
-            let back = words(native_text::current()).get("shortcut.back");
-            let back = Button::new("external", back, Act::BackToDesktop(id.clone()));
-            self.remove(&id, link.then_some(back));
-        } else if drag.away {
-            self.put_back();
-        } else if let (true, Some((into, _))) = (drag.groups, drag.armed) {
-            self.put_back();
-            self.merge(&id, &into);
-        } else {
-            let order: Vec<String> = self
-                .shown
-                .iter()
-                .map(|shown| shown.tile.id.clone())
-                .filter(|id| !id.is_empty())
-                .collect();
-            let before: Vec<&str> = self
-                .cfg
-                .pinned
-                .iter()
-                .map(|pin| pin.id.as_str())
-                .filter(|id| order.iter().any(|other| other == id))
-                .collect();
-            if before != order {
-                let saved = config::update(|cfg| {
-                    rearrange(&mut cfg.pinned, &order);
-                    Ok(())
-                });
-                match saved {
-                    Ok(_) => {
-                        let _ = self.app.emit("booki://config-changed", ());
-                    }
-                    Err(error) => log::warn!("bar: the new order was not saved: {error}"),
-                }
-            }
-            self.put_back();
-        }
-    }
-
-    /// Everything where the settings say.
-    fn put_back(&mut self) {
-        for shown in &self.shown {
-            let _ = shown.visual.SetOpacity(1.0);
-        }
-        self.light(None);
-        self.hint.hide();
-        self.refresh();
         self.wake();
     }
 
@@ -1256,7 +747,7 @@ impl Stage {
         }
     }
 
-    fn see_hint(&mut self, now: Instant) {
+    pub(super) fn see_hint(&mut self, now: Instant) {
         if !self.hint_at.is_some_and(|at| now >= at) {
             return;
         }
@@ -1270,7 +761,7 @@ impl Stage {
         }
     }
 
-    fn repaint(&self, id: &str) {
+    pub(super) fn repaint(&self, id: &str) {
         if let Some(at) = self.shown.iter().position(|shown| shown.tile.id == id) {
             self.paint_tile(at);
         }

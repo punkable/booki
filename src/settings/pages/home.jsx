@@ -82,8 +82,8 @@ function SetupCard({ cfg, set, apps, navigate }) {
   </section>;
 }
 
-/* What Booki costs on this PC right now, measured from its own processes
-   (the app and its web view). Hidden where it can't be measured. */
+/* What Booki costs on this PC right now: the dock, and apart from it the web
+   view of this very window, which would make it look heavier than it is. Hidden where it can't be measured. */
 function UsageCard() {
   const [usage, setUsage] = useState(null);
   useEffect(() => {
@@ -106,7 +106,8 @@ function UsageCard() {
       <span>{t("home.usageHint")}</span>
     </div>
     <div className="home-usage-figures">
-      <span><strong>{usage.memoryMb.toLocaleString(curLang())}</strong> MB {t("home.usageMemory")}</span>
+      <span><strong>{usage.dockMb.toLocaleString(curLang())}</strong> MB {t("home.usageDock")}</span>
+      {usage.windowMb > 0 && <span><strong>{usage.windowMb.toLocaleString(curLang())}</strong> MB {t("home.usageWindow")}</span>}
       <span><strong>{cpu}</strong> % {t("home.usageCpu")}</span>
     </div>
   </section>;
@@ -134,6 +135,10 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
   const counts = countContent(cfg.pinned);
   const scenario = LAYOUT_SCENARIOS.find((s) => s.id === (cfg.autoHideMode || "smart"));
   const release = currentRelease();
+  // A new dock starts by filling it: its first steps go before its settings.
+  const isNew = counts.apps < 3;
+  const isEmpty = counts.apps + counts.widgets + counts.groups === 0;
+  const setup = <SetupCard cfg={cfg} set={set} apps={counts.apps} navigate={navigate} />;
   const recent = (useReading(activityState) || []).filter((entry) => Date.now() - entry.at < 3 * 86400000).slice(0, 2);
   // Each tile opens the Dock page at the control it summarises.
   const toDock = (key, tab = "dock") => () => (reveal ? reveal(tab, key) : navigate(tab));
@@ -148,18 +153,19 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
     <div className="home-workspace">
     <section className="card home-hero" aria-label={t("overhaul.preview")}>
       <DockPreview cfg={cfg} large stage actual onSelect={counts.apps + counts.widgets + counts.groups > 0 ? onSelect : undefined} />
-      <div className="home-hero-bar">
+      {!isEmpty && <div className="home-hero-bar">
         {/* Label then count, so "1" never needs a plural in five languages. */}
         <div className="home-stats">
           <button type="button" onClick={() => navigate("apps")}>{t("overhaul.apps")} <strong>{counts.apps}</strong></button>
           <button type="button" onClick={() => navigate("widgets")}>{t("tab.widgets")} <strong>{counts.widgets}</strong></button>
           <button type="button" onClick={() => navigate("apps")}>{t("overhaul.groups")} <strong>{counts.groups}</strong></button>
         </div>
-      </div>
+      </div>}
     </section>
+    {isNew && setup}
     <h2 className="ui-group-title home-subtitle">{t("home.atGlance")}</h2>
     <div className="quick-grid">
-      <QuickTile glyph="eye" hue="#6b69d6" label={t("dock.behavior")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
+      <QuickTile glyph="eye" hue="#6b69d6" label={t("beh.hide")} value={t({ off: "beh.never", smart: "beh.covered", edge: "beh.idle" }[scenario?.id] || "beh.covered")} onClick={toDock("dock.behavior")} />
       <QuickTile glyph="palette" hue="#c36a35" label={t("finish.title")} value={{ mica: "Mica", acrylic: "Acrylic", translucent: t("material.translucent") }[glassEffect(cfg)] || t(`finish.${activeFinish(cfg)}`)} onClick={toDock("finish.title", "appearance")} />
       <QuickTile glyph="sun" hue="#ba6427" label={t("ap.theme")} value={t(`theme.${cfg.theme || "system"}`)} onClick={toDock("ap.theme", "appearance")} />
       <QuickTile glyph="dock" hue="#007a79" label={t("be.position")} value={t(`edge.${cfg.edge || "bottom"}`)} onClick={toDock("be.position")} />
@@ -168,8 +174,8 @@ export function HomePage({ cfg, set, navigate, reveal, onSelect, onWhatsNew }) {
     </div>
 
     </div>
-    {cfg.homeTips !== false && <Guide toDock={toDock} counts={counts} navigate={navigate} set={set} />}
-    <SetupCard cfg={cfg} set={set} apps={counts.apps} navigate={navigate} />
+    {!isNew && cfg.homeTips !== false && <Guide toDock={toDock} counts={counts} navigate={navigate} set={set} />}
+    {!isNew && setup}
 
     <DockIdeas cfg={cfg} set={set} />
 

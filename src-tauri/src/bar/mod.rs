@@ -24,6 +24,8 @@ mod comings;
 #[cfg(windows)]
 mod desk;
 #[cfg(windows)]
+mod drags;
+#[cfg(windows)]
 mod draw;
 #[cfg(windows)]
 mod drops;
@@ -36,6 +38,8 @@ mod folders;
 mod gauge;
 #[cfg(windows)]
 mod gauges;
+#[cfg(windows)]
+mod goes;
 pub(crate) mod guard;
 #[cfg(windows)]
 mod hands;

@@ -158,6 +158,6 @@ export function DockPreview({ cfg: saved, large = false, stage = false, actual =
     {/* For the mouse: the keyboard walks the pins, and each comes into view. */}
     {[["back", -1, "chevron-left"], ["ahead", 1, "chevron-right"]].map(([side, way, glyph]) => ends[side] && <button key={side} type="button" className={`preview-slide ${side}`} tabIndex={-1} aria-hidden="true"
       onClick={() => slide(way)} dangerouslySetInnerHTML={{ __html: icon(glyph) }} />)}
-    <span className="live-preview-caption">{onSelect ? t("premium.editPreview") : t("overhaul.previewHint")}</span>
+    {(onSelect || cfg.pinned?.length > 0) && <span className="live-preview-caption">{onSelect ? t("premium.editPreview") : t("overhaul.previewHint")}</span>}
   </div>;
 }

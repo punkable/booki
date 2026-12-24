@@ -124,12 +124,12 @@ pub use stub::{
     foreground_maximized_on, foreground_occludes, foreground_place, get_autostart, index_rows,
     is_fullscreen_on, known_folders, let_menu_finish, list_windows, lock_screen, media_next,
     media_now_playing, media_prev, media_seek, media_toggle, move_paths, move_window,
-    notice_access, notice_list, notice_remove, on_fixed_disk, packaged_apps, protect_data,
-    quiet_update_supported, raise_topmost, repair_autostart, send_with_blip, set_autostart,
-    set_background_priority, set_capture_visible, set_clipboard_image, set_clipboard_text,
-    shell_name, shortcut, sleep, sync_context_menu, taskbar_autohide, toggle_window, trash_count,
-    trash_paths, unprotect_data, volume_get, volume_set, watch_wifi, wifi_status, work_area,
-    work_area_ex,
+    notice_access, notice_list, notice_remove, on_fixed_disk, packaged_apps, private_memory,
+    protect_data, quiet_update_supported, raise_topmost, repair_autostart, send_with_blip,
+    set_autostart, set_background_priority, set_capture_visible, set_clipboard_image,
+    set_clipboard_text, shell_name, shortcut, sleep, sync_context_menu, taskbar_autohide,
+    toggle_window, trash_count, trash_paths, unprotect_data, volume_get, volume_set, watch_wifi,
+    wifi_status, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

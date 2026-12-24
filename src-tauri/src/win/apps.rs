@@ -147,6 +147,39 @@ pub(crate) fn on_fixed_disk(path: &str) -> bool {
     kind == DRIVE_FIXED && std::path::Path::new(&format!("{drive}\\")).exists()
 }
 
+/// On another computer, that may be off: asking for anything there can take
+/// many seconds.
+pub(crate) fn on_network(path: &str) -> bool {
+    const DRIVE_REMOTE: u32 = 4;
+    if path.starts_with("\\\\") || path.starts_with("//") {
+        return true;
+    }
+    let Some(drive) = path.get(..2).filter(|drive| drive.ends_with(':')) else {
+        return false;
+    };
+    let root = wide(&format!("{drive}\\"));
+    let kind = unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(PCWSTR(root.as_ptr())) };
+    kind == DRIVE_REMOTE
+}
+
+/// The memory that only this process uses, in bytes: what Task Manager shows.
+/// None on a Windows that does not tell (before 10 22H2).
+pub(crate) fn private_memory(process: u32) -> Option<u64> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX2,
+    };
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process).ok()?;
+        let mut told = PROCESS_MEMORY_COUNTERS_EX2::default();
+        let size = size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+        let known = K32GetProcessMemoryInfo(handle, (&raw mut told).cast(), size).as_bool();
+        let _ = CloseHandle(handle);
+        known.then_some(told.PrivateWorkingSetSize as u64)
+    }
+}
+
 /// The executable registered as the default "open" handler for a file
 /// extension (".pdf" → full path of the app), via the shell association API.
 pub(crate) fn assoc_executable(ext: &str) -> Option<String> {

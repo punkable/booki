@@ -45,6 +45,7 @@ mod hotkeys;
 mod icon_cache;
 mod keeper;
 mod launch;
+mod leftovers;
 mod look;
 mod make_room;
 mod media;
@@ -667,7 +668,11 @@ pub fn run() {
                 let _ = handle_pin_argv(app.handle(), &argv);
             }
             startup::repair_autostart();
-            std::thread::spawn(icon_cache::tidy);
+            let name = app.package_info().name.clone();
+            std::thread::spawn(move || {
+                icon_cache::tidy();
+                leftovers::tidy(&name);
+            });
             // System tray, in the configured language. The dock corrects it
             // through sync_native_language once it has resolved "system".
             native_text::set_current(native_text::resolve(&config::load().language));

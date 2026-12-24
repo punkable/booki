@@ -7,6 +7,7 @@ use base64::Engine;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Mutex};
 
 /// Icons that are not on the bar any more are kept up to this many.
 const MOST: usize = 160;
@@ -15,22 +16,40 @@ pub(super) struct Pictures {
     known: HashMap<Picture, Option<Rc<Pixels>>>,
     asked: HashSet<Picture>,
     ask: Sender<Picture>,
+    /// What is on another computer waits apart: it may be off, and the others
+    /// would wait with it.
+    ask_afar: Sender<Picture>,
+}
+
+/// Reads one after another, on a thread of its own.
+fn reader<F>(found: Arc<Mutex<F>>) -> Sender<Picture>
+where
+    F: Fn(Picture, Option<Pixels>) + Send + 'static,
+{
+    let (ask, asked) = channel::<Picture>();
+    std::thread::spawn(move || {
+        for picture in asked {
+            let pixels = read(&picture);
+            let found = found.lock().unwrap_or_else(|e| e.into_inner());
+            found(picture, pixels);
+        }
+    });
+    ask
 }
 
 impl Pictures {
     /// `found` is told of every picture, or of its absence.
-    pub(super) fn new(found: impl Fn(Picture, Option<Pixels>) + Send + 'static) -> Self {
-        let (ask, asked) = channel::<Picture>();
-        std::thread::spawn(move || {
-            for picture in asked {
-                let pixels = read(&picture);
-                found(picture, pixels);
-            }
-        });
+    pub(super) fn new<F>(found: F) -> Self
+    where
+        F: Fn(Picture, Option<Pixels>) + Send + 'static,
+    {
+        let found = Arc::new(Mutex::new(found));
+        let (ask, ask_afar) = (reader(found.clone()), reader(found));
         Self {
             known: HashMap::new(),
             asked: HashSet::new(),
             ask,
+            ask_afar,
         }
     }
 
@@ -41,7 +60,14 @@ impl Pictures {
     /// Have it read unless it is here or on its way.
     pub(super) fn want(&mut self, picture: &Picture) {
         if !self.known.contains_key(picture) && self.asked.insert(picture.clone()) {
-            let _ = self.ask.send(picture.clone());
+            let afar = match picture {
+                Picture::Of(path) | Picture::File(path) | Picture::Thumb(path, _) => {
+                    win::on_network(path)
+                }
+                _ => false,
+            };
+            let ask = if afar { &self.ask_afar } else { &self.ask };
+            let _ = ask.send(picture.clone());
         }
     }
 

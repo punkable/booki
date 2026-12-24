@@ -167,6 +167,17 @@ Use-Booki 'odd' @{ pinned = @((& $app 'e1' '' 'C:/Windows/explorer.exe'), (& $ap
   foreach ($name in 'No folder', 'Group') { $tile = Get-Tile $name; if ($tile) { Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture "odd-$name"; Send-Keys '{ESC}' } }
 }
 Use-Booki 'tiny' @{ iconSize = 20; spacing = 0; edgeGap = 0 } { Save-Picture 'tiny'; $tile = Get-Tile 'Tools'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture 'tiny-group' }
+# What an update leaves in the temporary folder goes; what is newer, or somebody else's, stays.
+$old = Join-Path $env:TEMP 'Booki Dev-1.5.0-updater-old'; $new = Join-Path $env:TEMP 'Booki Dev-1.5.0-updater-new'; $other = Join-Path $env:TEMP 'Booki Dev-photos'
+foreach ($folder in $old, $new, $other) { $null = New-Item -ItemType Directory -Force $folder; Set-Content (Join-Path $folder 'installer.exe') 'x' }
+foreach ($folder in $old, $other) { (Get-Item $folder).LastWriteTime = (Get-Date).AddDays(-2) }
+Use-Booki 'leftovers' @{} {
+  $left = (Test-Path $old), (Test-Path $new), (Test-Path $other); Say "leftovers: the old one is there: $($left[0]), the new one: $($left[1]), another folder: $($left[2])"
+  if ($left[0] -or -not $left[1] -or -not $left[2]) { Trouble 'leftovers: not what was expected' }
+  # Too far away to be taken off: it says that it stays.
+  $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y; Do-Mouse 2; Point-At $tile.X ($tile.Y - 300) 12; Start-Sleep -Milliseconds 500; Save-Picture 'drags-far'; Do-Mouse 4; Start-Sleep -Milliseconds 600
+  if (-not (Get-Tile 'Character')) { Trouble 'drags-far: it went' }
+}
 Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
 
 # The same, over and over: nothing may pile up.

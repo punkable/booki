@@ -21,8 +21,10 @@ pub(crate) static OWN_PROCS: Mutex<Option<sysinfo::System>> = Mutex::new(None);
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AppUsage {
-    /// Working set of all Booki processes, in megabytes.
-    memory_mb: u64,
+    /// The dock: Booki's own process, in megabytes.
+    dock_mb: u64,
+    /// The web views that are open, Settings itself among them.
+    window_mb: u64,
     /// Share of the whole machine's CPU (0–100), averaged since the last call.
     cpu: f32,
     processes: usize,
@@ -62,17 +64,25 @@ pub(crate) fn collect_app_usage() -> AppUsage {
             break;
         }
     }
-    let (mut memory, mut cpu, mut count) = (0u64, 0f32, 0usize);
+    let (mut dock, mut window, mut cpu, mut count) = (0u64, 0u64, 0f32, 0usize);
     for pid in &family {
         if let Some(proc_) = procs.get(pid) {
-            memory += proc_.memory();
+            // What only it uses, as Task Manager counts: what programs share
+            // would be counted once for each of them.
+            let memory = win::private_memory(pid.as_u32()).unwrap_or_else(|| proc_.memory());
+            if *pid == own {
+                dock = memory;
+            } else {
+                window += memory;
+            }
             cpu += proc_.cpu_usage();
             count += 1;
         }
     }
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f32;
     AppUsage {
-        memory_mb: memory / 1024 / 1024,
+        dock_mb: dock / 1024 / 1024,
+        window_mb: window / 1024 / 1024,
         cpu: (cpu / cores).clamp(0.0, 100.0),
         processes: count,
     }
