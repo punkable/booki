@@ -193,6 +193,26 @@ pub fn win_is_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_RWIN};
     is_down(VK_LWIN) || is_down(VK_RWIN)
 }
+/// What was only needed to begin, or for something large that was closed, is
+/// left to Windows: it takes the room when another program wants it. Once each
+/// time, never by the clock.
+pub(crate) fn give_back(after: std::time::Duration) {
+    use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+    static WAITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
+    if WAITS.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(after);
+        WAITS.store(false, Ordering::Relaxed);
+        let done = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
+        if let Err(error) = done {
+            log::debug!("Nothing was given back: {error}");
+        }
+    });
+}
+
 /// If Booki comes down or stops answering, Windows opens it again: at once, and
 /// only when it had been open for a minute, so it can never go round in circles.
 pub(crate) fn come_back() {

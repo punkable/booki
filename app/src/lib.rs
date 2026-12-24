@@ -1,7 +1,8 @@
-//! Booki Dock — Tauri backend.
+//! Booki, a dock for Windows.
 //!
-//! Owns the frameless always-on-top dock window, the system-tray icon, config
-//! persistence, app launching and (on Windows) native window management.
+//! `bar/` is what is seen: the dock, the notch, what opens beside them and
+//! Settings (`bar/prefs/`). `host/` is what a program needs of its system. The
+//! rest follows the PC, keeps the settings and does what is asked.
 
 // What Booki is made of is Windows'; elsewhere it is only built to be tested.
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]

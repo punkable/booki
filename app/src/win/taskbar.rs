@@ -155,7 +155,7 @@ pub(crate) unsafe fn apply_tray_inset(work: &mut RECT, monitor: &RECT, hmon: HMO
     }
 }
 
-/// The display the pointer is on, by the name Tauri also gives it.
+/// The display the pointer is on, by the name of `displays.rs`.
 pub(crate) fn monitor_at_cursor() -> Option<String> {
     use windows::Win32::Graphics::Gdi::MONITORINFOEXW;
     let mut p = POINT::default();

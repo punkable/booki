@@ -37,8 +37,8 @@ pub(super) fn run(handle: AppHandle) {
     }
 
     let cursor_over = |hwnd: isize| win::cursor_near_window(hwnd, 0);
-    // The dock's display, asked again only when it can be another: Tauri
-    // answers from the UI thread, and this can look 12 times a second.
+    // The dock's display, asked again only when it can be another: this
+    // can look 12 times a second.
     let mut middle: Option<(i32, i32)> = None;
     let mut middle_for: Option<(u32, std::sync::Arc<config::Config>)> = None;
 

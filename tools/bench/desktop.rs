@@ -1,7 +1,7 @@
 //! Run with rustc --edition=2021 -O tools/bench/desktop.rs -o /tmp/booki-bench
-#[path = "../../src-tauri/src/agent_windows.rs"]
+#[path = "../../app/src/agent_windows.rs"]
 mod agent_windows;
-#[path = "../../src-tauri/src/approach.rs"]
+#[path = "../../app/src/approach.rs"]
 mod approach;
 use std::hint::black_box;
 use std::time::{Duration, Instant};

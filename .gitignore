@@ -22,8 +22,8 @@ dist/
 test-results/
 
 # Rust / Tauri
-src-tauri/target/
-src-tauri/gen/
+app/target/
+app/gen/
 
 # Presentation: generated capture fixtures and temporary render bundles
 tools/presentation/public/

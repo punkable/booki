@@ -32,7 +32,7 @@ $wide = [Booki.Desk]::GetSystemMetrics(0); $tall = [Booki.Desk]::GetSystemMetric
 # A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
 $wall = Get-ChildItem 'C:/Windows/Web' -Recurse -Filter *.jpg | Sort-Object Length -Descending; Say "wallpapers: $(($wall | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring(15) }) -join ', ')"
 function Set-Ground([string]$File) { $null = [Booki.Desk]::SystemParametersInfoW(20, 0, $File, 3); Start-Sleep -Seconds 1 }
-Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' IconsOnly 0 -Type DWord
 Set-ItemProperty 'HKCU:\Control Panel\Desktop' PaintDesktopVersion 0 -Type DWord
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 5
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 4 }

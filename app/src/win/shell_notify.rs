@@ -47,8 +47,7 @@ impl Drop for ComApartment {
 }
 
 /// Give this process an explicit AppUserModelID. Toasts are attributed to the
-/// Start-menu shortcut carrying the same ID (the NSIS and MSI installers set
-/// it to the bundle identifier). Must run before any window is created.
+/// Start-menu shortcut carrying the same ID (win/shortcut.rs). Must run before any window is created.
 pub fn set_app_user_model_id(id: &str) -> bool {
     let id = wide(id);
     unsafe { SetCurrentProcessExplicitAppUserModelID(PCWSTR(id.as_ptr())).is_ok() }

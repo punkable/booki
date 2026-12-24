@@ -35,6 +35,8 @@ pub(super) fn begin(app: &AppHandle) {
             explorer_menu();
             wait(4, 30);
             look();
+            // All that begins has begun.
+            crate::win::platform::give_back(Duration::from_secs(15));
             wait(80, 80);
             plugins();
             loop {

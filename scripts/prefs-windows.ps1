@@ -95,7 +95,7 @@ function Stop-Settings([string]$Label) {
 }
 
 $titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; notices = 'Notifications'; learning = 'Learning'; plugins = 'Plugins'; system = 'System'; about = 'About' }
-$names = Get-Content (Join-Path $PSScriptRoot '../src-tauri/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
+$names = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
 $text = $names['en']['text']
 $keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; notices = 'notices.title'; learning = 'learn.title'; plugins = 'plugins.title'; system = 'overhaul.system'; about = 'ab.title' }
 foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }

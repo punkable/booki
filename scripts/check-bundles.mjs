@@ -6,7 +6,7 @@ if (!["x64", "arm64"].includes(arch)) throw new Error("Expected x64 or arm64.");
 const prefix = "Booki_";
 const version = JSON.parse(readFileSync("package.json", "utf8")).version;
 const target = arch === "x64" ? "x86_64-pc-windows-msvc" : "aarch64-pc-windows-msvc";
-const root = join("src-tauri", "target", target, "release", "bundle");
+const root = join("app", "target", target, "release", "bundle");
 function requireBundle(kind, suffixes) {
   const folder = join(root, kind);
   const files = existsSync(folder) ? readdirSync(folder) : [];

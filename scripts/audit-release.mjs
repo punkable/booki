@@ -21,7 +21,7 @@ for (const name of expected) {
 }
 const manifest = JSON.parse(readFileSync(join(out, 'latest.json'), 'utf8'));
 if (manifest.version !== version || !Number.isFinite(Date.parse(manifest.pub_date))) throw new Error('Invalid updater manifest version/date');
-const pubkey = readFileSync('src-tauri/src/host/renew.rs', 'utf8').match(/const KEY: &str = "([^"]+)"/)[1];
+const pubkey = readFileSync('app/src/host/renew.rs', 'utf8').match(/const KEY: &str = "([^"]+)"/)[1];
 const publicLines = Buffer.from(pubkey, 'base64').toString('utf8').trim().split(/\r?\n/);
 const publicBytes = Buffer.from(publicLines[1], 'base64');
 const key = createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), publicBytes.subarray(10)]), format: 'der', type: 'spki' });

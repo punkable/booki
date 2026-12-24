@@ -2,10 +2,9 @@
 
 use super::*;
 
-/// The AppUserModelID Booki runs under. It must equal `identifier` in
-/// tauri.conf.json: the NSIS and MSI installers stamp that value on the
-/// Start-menu shortcut, and Windows only shows toasts for an ID that a
-/// shortcut carries. A test keeps the two in step.
+/// The AppUserModelID Booki runs under. Its shortcuts carry the same one
+/// (win/shortcut.rs), and Windows only shows the notices of an ID that a
+/// shortcut carries.
 pub(crate) const APP_USER_MODEL_ID: &str = env!("BOOKI_ID");
 
 /// Toast text limits. Windows trims long text anyway; capping here keeps a

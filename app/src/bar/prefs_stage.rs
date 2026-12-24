@@ -235,6 +235,7 @@ impl Stage {
             self.pictures.forget(&desk);
         }
         self.paint.trim();
+        win::platform::give_back(Duration::from_secs(3));
         self.close_menu();
     }
 

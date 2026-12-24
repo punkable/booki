@@ -74,7 +74,7 @@ for (const file of walk(path.join(ROOT, "data"))) {
 // A key counts as used when the code spells it, or builds a text of its shape:
 // `theme.${value}` and "theme." + value use every "theme.…" key.
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const code = ["data", "scripts", "src-tauri/src"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((name) => path.join(ROOT, dir, String(name))))
+const code = ["data", "scripts", "app/src"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((name) => path.join(ROOT, dir, String(name))))
   .filter((file) => /\.(js|jsx|mjs|html|rs)$/.test(file) && !file.includes(`${path.sep}locales${path.sep}`))
   .map((file) => fs.readFileSync(file, "utf8")).join("\n");
 const spelled = new Set([...code.matchAll(/["'`]([\w.-]+)["'`]/g)].map((m) => m[1]));
@@ -84,7 +84,7 @@ const shapes = [...code.matchAll(/`([\w.-]*\$\{[^`]*)`/g)]
   .map((parts) => new RegExp(`^${parts.map(escape).join("[\\w.-]+")}$`));
 for (const [, prefix] of code.matchAll(/["']([\w-]+\.[\w.-]*)["']\s*\+/g)) shapes.push(new RegExp(`^${escape(prefix)}`));
 // Names Rust puts together are resolved when its copy is made (bar-assets.mjs).
-for (const key of Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "src-tauri/src/bar/words.json"), "utf8")).en.text)) spelled.add(key);
+for (const key of Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "app/src/bar/words.json"), "utf8")).en.text)) spelled.add(key);
 const unused = [...refKeys].filter((key) => !spelled.has(key) && !shapes.some((shape) => shape.test(key)));
 
 // ── Report ────────────────────────────────────────────────────────────────

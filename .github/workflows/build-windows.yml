@@ -53,7 +53,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          workspaces: src-tauri
+          workspaces: app
           key: ${{ matrix.target }}
       - name: The Windows scripts can be read
         shell: pwsh
@@ -65,7 +65,7 @@ jobs:
           }
       - name: Native Windows tests
         if: matrix.arch == 'x64'
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --target ${{ matrix.target }}
+        run: cargo test --locked --manifest-path app/Cargo.toml --lib --target ${{ matrix.target }}
       - name: NSIS, where it is not yet
         shell: pwsh
         run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { choco install nsis -y --no-progress }
@@ -78,7 +78,7 @@ jobs:
         with:
           name: booki-${{ inputs.edition == 'dev' && 'dev-' || '' }}windows-${{ matrix.arch }}
           path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            app/target/${{ matrix.target }}/release/bundle/nsis/*.exe
           if-no-files-found: error
   bar:
     name: The bar drawn by Rust, in pictures
@@ -94,25 +94,25 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          workspaces: src-tauri
+          workspaces: app
           key: bar
           save-if: true
       # Not a package: the program alone is enough to look at it, and sooner.
-      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo build --locked --manifest-path app/Cargo.toml
       - if: inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme'
         shell: pwsh
-        run: ./scripts/bar-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
+        run: ./scripts/bar-windows.ps1 -Program app/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
       - if: inputs.measure == 'prefs'
         shell: pwsh
         timeout-minutes: 18
-        run: ./scripts/prefs-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe
+        run: ./scripts/prefs-windows.ps1 -Program app/target/debug/booki-dock.exe
       - if: inputs.measure == 'stress' || inputs.measure == 'wild'
         shell: pwsh
-        run: ./scripts/stress-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe -Wild ${{ inputs.measure == 'wild' && 12 || 0 }}
+        run: ./scripts/stress-windows.ps1 -Program app/target/debug/booki-dock.exe -Wild ${{ inputs.measure == 'wild' && 12 || 0 }}
       - if: inputs.measure == 'readme'
         shell: pwsh
         timeout-minutes: 15
-        run: ./scripts/readme-windows.ps1 -Program src-tauri/target/debug/booki-dock.exe
+        run: ./scripts/readme-windows.ps1 -Program app/target/debug/booki-dock.exe
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -130,7 +130,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          workspaces: src-tauri
+          workspaces: app
           key: install
           save-if: true
       - name: NSIS, where it is not yet
@@ -138,11 +138,11 @@ jobs:
         run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { choco install nsis -y --no-progress }
       - run: node scripts/package.mjs --target x86_64-pc-windows-msvc
       - shell: pwsh
-        run: ./scripts/install-windows.ps1 -Setup (Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
+        run: ./scripts/install-windows.ps1 -Setup (Get-ChildItem app/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bar
           path: |
             bar/
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+            app/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe

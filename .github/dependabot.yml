@@ -15,7 +15,7 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
   - package-ecosystem: cargo
-    directory: /src-tauri
+    directory: /app
     schedule:
       interval: weekly
     groups:

@@ -10,7 +10,7 @@ for (const [target, arch, platform] of [
   ["x86_64-pc-windows-msvc", "x64", "windows-x86_64"],
   ["aarch64-pc-windows-msvc", "arm64", "windows-aarch64"],
 ]) {
-  const dir = join("src-tauri", "target", target, "release", "bundle", "nsis");
+  const dir = join("app", "target", target, "release", "bundle", "nsis");
   if (!existsSync(dir)) throw new Error(`Missing ${dir}.`);
   const installer = readdirSync(dir).find((name) => name === `Booki_${version}_${arch}-setup.exe`);
   if (!installer) throw new Error(`Missing signed ${arch} NSIS installer.`);

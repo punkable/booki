@@ -5,7 +5,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist/**", "**/node_modules/**", "src-tauri/**", ".claude/**"] },
+  { ignores: ["dist/**", "**/node_modules/**", "app/**", ".claude/**"] },
   js.configs.recommended,
   {
     files: ["data/**/*.js", "scripts/**/*.mjs", "tools/**/*.mjs", "*.config.js"],

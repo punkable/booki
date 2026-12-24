@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const out = join(root, "src-tauri", "icons-dev");
+const out = join(root, "app", "icons-dev");
 mkdirSync(out, { recursive: true });
 const svg = readFileSync(join(root, "assets", "brand", "svg", "isotype-dev.svg"), "utf8");
 

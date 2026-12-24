@@ -8,10 +8,6 @@ rust-version = "1.95"
 
 [lib]
 name = "booki_dock_lib"
-# Desktop-only app: the binary links this as a normal Rust library. The
-# staticlib and cdylib artifacts come from Tauri's mobile template and are
-# built, and thrown away, on every release.
-crate-type = ["rlib"]
 
 
 [build-dependencies]

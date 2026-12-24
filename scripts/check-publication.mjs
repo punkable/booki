@@ -25,7 +25,7 @@ export function privateThings(line) {
 
 function check() {
   const files = [...new Set(execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" }).split("\0").filter(Boolean))];
-  const forbiddenPath = /(?:^|\/)(?:test-results|node_modules|\.codex|\.claude|\.cursor|\.agents)(?:\/|$)|^src-tauri\/target\/|^docs\/quality\/booki-local-audit-/;
+  const forbiddenPath = /(?:^|\/)(?:test-results|node_modules|\.codex|\.claude|\.cursor|\.agents)(?:\/|$)|^app\/target\/|^docs\/quality\/booki-local-audit-/;
   const credentialFile = /(?:^|\/)(?:\.env(?:\.[^/]+)?|auth\.json|credentials?\.(?:json|toml)|id_(?:rsa|ed25519)|[^/]+\.key)$/i;
   const generated = /(?:^|\/)(?:package-lock\.json|Cargo\.lock)$/;
   const patterns = {

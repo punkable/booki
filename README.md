@@ -267,14 +267,14 @@ Questions or bugs: **[punkable@protonmail.com](mailto:punkable@protonmail.com)**
 
 ## Development
 
-Booki is Rust: Win32, Direct2D, DirectWrite and Windows' compositor. What it draws is in `src-tauri/src/bar/`, Settings in `src-tauri/src/bar/prefs/`, and what follows the PC beside them. Tauri 2 gives it its installer, updates, tray and shortcuts. The texts of the five languages and the drawings of the icons live in `data/`; `npm run bar:assets` writes the copy Rust reads.
+Booki is Rust: Win32, Direct2D, DirectWrite and Windows' compositor. What it draws is in `app/src/bar/`, Settings in `app/src/bar/prefs/`, and what follows the PC beside them. Its icon by the clock, shortcuts, log and updates are in `app/src/host/`, its installer in `app/installer/booki.nsi`. There is no framework under it. The texts of the five languages and the drawings of the icons live in `data/`; `npm run bar:assets` writes the copy Rust reads.
 
 ```bash
 npm ci
 npm run check:all    # texts, drawings, versions and scripts
-cargo test --manifest-path src-tauri/Cargo.toml --lib   # also on Linux
-npm run tauri:dev    # Booki, on Windows with Rust installed
-npm run tauri:build  # Windows packages
+cargo test --manifest-path app/Cargo.toml --lib   # also on Linux
+cargo run --manifest-path app/Cargo.toml                # Booki, on Windows (BOOKI_EDITION=dev: beside the installed one)
+node scripts/package.mjs --target x86_64-pc-windows-msvc # its installer, with NSIS
 ```
 
 What is drawn is looked at on a real Windows: `scripts/bar-windows.ps1`, `prefs-windows.ps1` and `stress-windows.ps1` open Booki, use it with the mouse, the keyboard and a screen reader's eyes, and keep pictures.

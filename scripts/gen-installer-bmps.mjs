@@ -70,7 +70,7 @@ try {
       }
       return Array.from(ctx.getImageData(0, 0, w, h).data);
     }, { w, h, mark: vector("isotype"), logo: vector("logo") });
-    writeFileSync(new URL(`../src-tauri/installer/${name}.bmp`, import.meta.url), bitmap(w, h, rgba));
+    writeFileSync(new URL(`../app/installer/${name}.bmp`, import.meta.url), bitmap(w, h, rgba));
   }
 } finally {
   await browser.close();

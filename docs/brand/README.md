@@ -178,7 +178,7 @@ One style for the dock, the notch and their flyouts (`config.surfaceStyle`, `src
 | **Glass** (default) | Tinted acrylic. `materialStrength` 0 to 100 (default 60) sets how much colour covers the blur. | 0.20 + strength × 0.60 |
 | **Solid** | Opaque, no effects. Also what reduced transparency paints. | 1 |
 
-The two translucent styles sit on Windows' blur. On Windows 11 it is the system acrylic backdrop drawn through Windows.UI.Composition (a host backdrop brush clipped to the shape's exact rounded corners, `src-tauri/src/win/material.rs`); older systems fall back to blur-behind, inset from the corners. The fill is never thinner than its text needs over what can be behind it (`legibleAlpha`, 4.5:1): the desktop picture for a dock that steps aside for windows, anything at all for the rest. Flyouts never drop below 0.84 (`--panel-alpha`).
+The two translucent styles sit on Windows' blur. On Windows 11 it is the system acrylic backdrop drawn through Windows.UI.Composition (a host backdrop brush clipped to the shape's exact rounded corners, `app/src/win/material.rs`); older systems fall back to blur-behind, inset from the corners. The fill is never thinner than its text needs over what can be behind it (`legibleAlpha`, 4.5:1): the desktop picture for a dock that steps aside for windows, anything at all for the rest. Flyouts never drop below 0.84 (`--panel-alpha`).
 
 What opens on top of another surface (a menu over a group, a notice, a tip) has Booki's own text behind it, which Windows cannot blur. It uses `--over-fill` (0.92 or denser) and `--over-filter`, the page's own blur.
 

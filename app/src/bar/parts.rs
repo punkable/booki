@@ -820,7 +820,11 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             colour,
             state,
         } => {
-            let ink = colour.map_or(mood.ink(1.0), |colour| (colour, 1.0));
+            // A dark colour is lifted where the card is dark.
+            let ink = colour.map_or(mood.ink(1.0), |colour| {
+                let lift = if mood.skin.dark { 0.3 } else { 0.0 };
+                (crate::colour::mix(colour, [255; 3], lift), 1.0)
+            });
             pen.glyph(glyph, [x, y + (h - 14.0) / 2.0, 14.0, 14.0], ink)?;
             let how = Type::new(12.0, 600);
             pen.words(&cell.name, [x + 21.0, y, w - 42.0, h], how, mood.ink(1.0))?;

@@ -12,7 +12,7 @@
 //! re-finds the most recently written session file of each tool (directory
 //! walk, stat only); in between it only stats that one file and, when it
 //! grew, reads just the appended bytes. A small state machine per tool turns
-//! the events into idle / working / waiting / done, and a Tauri event
+//! the events into idle / working / waiting / done, and an event
 //! (`booki://agent-activity`) goes out only when a tool's state changes.
 //!
 //! Exact signals vs heuristics:

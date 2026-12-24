@@ -17,17 +17,17 @@ const version = JSON.parse(readFileSync("package.json", "utf8")).version;
 const run = (program, args, options = {}) => execFileSync(program, args, { stdio: "inherit", ...options });
 
 const build = option("--xwin") ? ["xwin", "build"] : ["build"]; // from Linux, to try the installer
-run("cargo", [...build, "--release", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--target", target], { env: { ...process.env, BOOKI_EDITION: dev ? "dev" : "" } });
+run("cargo", [...build, "--release", "--locked", "--manifest-path", "app/Cargo.toml", "--target", target], { env: { ...process.env, BOOKI_EDITION: dev ? "dev" : "" } });
 
-const made = join(process.env.CARGO_TARGET_DIR || join("src-tauri", "target"), target, "release");
+const made = join(process.env.CARGO_TARGET_DIR || join("app", "target"), target, "release");
 const program = resolve(made, "booki-dock.exe");
-const folder = resolve("src-tauri", "target", target, "release", "bundle", "nsis");
+const folder = resolve("app", "target", target, "release", "bundle", "nsis");
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
 const out = join(folder, `${name}_${version}_${arch}-setup.exe`);
-const defines = { NAME: name, ID: id, KEYS: keys, VERSION: version, PROGRAM: program, ICONS: resolve("src-tauri", icons), OUT: out, SIZE: Math.ceil(statSync(program).size / 1024) + 200 };
+const defines = { NAME: name, ID: id, KEYS: keys, VERSION: version, PROGRAM: program, ICONS: resolve("app", icons), OUT: out, SIZE: Math.ceil(statSync(program).size / 1024) + 200 };
 const usual = ["C:/Program Files (x86)/NSIS/makensis.exe", "C:/Program Files/NSIS/makensis.exe"].find(existsSync);
-run(usual || "makensis", ["-V2", "-WX", ...Object.entries(defines).map(([key, value]) => `-D${key}=${value}`), "booki.nsi"], { cwd: join("src-tauri", "installer") });
+run(usual || "makensis", ["-V2", "-WX", ...Object.entries(defines).map(([key, value]) => `-D${key}=${value}`), "booki.nsi"], { cwd: join("app", "installer") });
 
 if (option("--sign")) {
   if (!process.env.TAURI_SIGNING_PRIVATE_KEY) throw new Error("TAURI_SIGNING_PRIVATE_KEY is needed to sign.");

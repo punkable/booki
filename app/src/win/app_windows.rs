@@ -108,9 +108,7 @@ pub(super) unsafe fn window_app_id(hwnd: HWND) -> String {
         .unwrap_or_default()
 }
 
-/// On the screen or not, asked straight to Windows. Tauri's own getter goes
-/// through the UI thread and waits for it: a watcher that asks several times a
-/// second would keep that thread, and the page it draws, awake for nothing.
+/// On the screen or not.
 pub(crate) fn window_visible(hwnd: isize) -> bool {
     hwnd != 0 && unsafe { IsWindowVisible(HWND(hwnd as *mut c_void)).as_bool() }
 }

@@ -14,7 +14,7 @@ function fixture() {
   const version = "1.2.3";
   writeFileSync(join(dir, "package.json"), JSON.stringify({ version }));
   for (const [target, arch] of [["x86_64-pc-windows-msvc", "x64"], ["aarch64-pc-windows-msvc", "arm64"]]) {
-    const nsis = join(dir, "src-tauri", "target", target, "release", "bundle", "nsis");
+    const nsis = join(dir, "app", "target", target, "release", "bundle", "nsis");
     mkdirSync(nsis, { recursive: true });
     writeFileSync(join(nsis, `Booki_${version}_${arch}-setup.exe`), arch);
     writeFileSync(join(nsis, `Booki_${version}_${arch}-setup.exe.sig`), `signature-${arch}`);
@@ -39,7 +39,7 @@ test("release manifest contains signed updates for both Windows architectures", 
 test("missing updater signature blocks release preparation", () => {
   const { dir, version } = fixture();
   try {
-    rmSync(join(dir, "src-tauri", "target", "aarch64-pc-windows-msvc", "release", "bundle", "nsis", `Booki_${version}_arm64-setup.exe.sig`));
+    rmSync(join(dir, "app", "target", "aarch64-pc-windows-msvc", "release", "bundle", "nsis", `Booki_${version}_arm64-setup.exe.sig`));
     assert.throws(() => execFileSync(process.execPath, [script], { cwd: dir, stdio: "pipe" }), /Missing/);
   } finally { cleanup(dir); }
 });
@@ -50,7 +50,7 @@ test("bundle validation asks for the installer and refuses one of another editio
     const validator = join(dirname(script), "check-bundles.mjs");
     const check = () => execFileSync(process.execPath, [validator, "x64"], { cwd: dir, stdio: "pipe" });
     check();
-    const folder = join(dir, "src-tauri", "target", "x86_64-pc-windows-msvc", "release", "bundle", "nsis");
+    const folder = join(dir, "app", "target", "x86_64-pc-windows-msvc", "release", "bundle", "nsis");
     writeFileSync(join(folder, `Booki Dev_${version}_x64-setup.exe`), "another edition");
     assert.throws(check, /Mixed or stale/);
     rmSync(join(folder, `Booki_${version}_x64-setup.exe`));
