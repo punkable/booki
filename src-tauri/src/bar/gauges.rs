@@ -5,6 +5,7 @@ use super::clips::Clip;
 use super::desk::{Anchor, Known};
 use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
 use super::hands::Held;
+use super::hears::Topic;
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{cover_of, tell, Stage, Tell};
@@ -33,6 +34,40 @@ fn week_start() -> u8 {
         .map_or(1, |day| ((day + 1) % 7) as u8)
 }
 
+/// What this PC cannot say, for the pictures: they are taken where there is no
+/// sound, no battery and nothing playing. Never in a published Booki.
+#[cfg(debug_assertions)]
+fn sample() {
+    let given = std::env::var("BOOKI_SAMPLE").unwrap_or_default();
+    let Ok(all) = serde_json::from_str::<serde_json::Value>(&given) else {
+        return;
+    };
+    for (key, topic) in [
+        ("media", Topic::Media),
+        ("volume", Topic::Volume),
+        ("battery", Topic::Battery),
+        ("devices", Topic::Devices),
+    ] {
+        if !all[key].is_null() {
+            tell(Tell::Said(topic, all[key].clone()));
+        }
+    }
+    let sounds = all["sounds"].as_array().into_iter().flatten().map(|one| {
+        let text = |key: &str| one[key].as_str().unwrap_or("").to_string();
+        Sound {
+            id: text("name"),
+            name: text("name"),
+            path: text("path"),
+            percent: one["percent"].as_f64().unwrap_or(0.0) as f32,
+            muted: one["muted"] == true,
+        }
+    });
+    let sounds: Vec<Sound> = sounds.collect();
+    if !sounds.is_empty() {
+        tell(Tell::Known(Known::Sounds(sounds)));
+    }
+}
+
 impl Stage {
     /// Its panel, when it is one of these. False: the page has it.
     pub(super) fn open_gauge(&mut self, id: &str, anchor: Anchor, keys: bool) -> bool {
@@ -47,6 +82,8 @@ impl Stage {
         });
         self.desk.gauge_anchor = anchor;
         self.follow_readings();
+        #[cfg(debug_assertions)]
+        sample();
         self.listen_to_apps();
         self.read_clips();
         self.show_gauge(keys);
@@ -201,6 +238,10 @@ impl Stage {
             .as_ref()
             .is_some_and(|gauge| volume(&gauge.id))
         {
+            return;
+        }
+        #[cfg(debug_assertions)]
+        if std::env::var_os("BOOKI_SAMPLE").is_some() {
             return;
         }
         self.desk.listened = Some(Instant::now());

@@ -142,15 +142,31 @@ if ($Only -eq 'panels') {
   # The panels of the widgets, beside the page's own.
   $widgets = @(foreach ($kind in 'clock', 'system', 'volume', 'media', 'clipboard', 'devices') { @{ id = "w$kind"; kind = 'widget'; widget = $kind; style = @{ metrics = @('cpu', 'ram', 'disk', 'net') } } })
   $widgets[0].style.tasks = @(@{ id = 't'; text = 'Call Ana'; remind = @{ at = '23:30'; days = @(1, 4); date = '2026-01-01' } })
+  # This machine has no sound, no battery and nothing playing: a test build is told some.
+  $env:BOOKI_SAMPLE = @{
+    media = @{ title = 'A song with a rather long name that needs two lines'; artist = 'Some Band'; playing = $true; position_ms = 83000; duration_ms = 214000; can_seek = $true }
+    volume = @{ level = 62; muted = $false }; battery = @{ level = 18; charging = $false }
+    devices = @(@{ name = 'Wireless Headphones'; level = 72; kind = 'headset'; source = 'bluetooth'; parts = @(70, 60, 40) }, @{ name = 'Mouse'; level = 34; kind = 'mouse'; source = 'hidpp' }, @{ name = 'Keyboard'; level = 12; kind = 'keyboard'; source = 'bluetooth' })
+    sounds = @(@{ name = 'Notepad'; path = 'C:\Windows\notepad.exe'; percent = 80 }, @{ name = 'Paint'; path = 'C:\Windows\explorer.exe'; percent = 35; muted = $true }, @{ name = 'System sounds'; path = ''; percent = 100 })
+  } | ConvertTo-Json -Depth 5 -Compress
+  $where = [ordered]@{ clock = -350; system = -160; volume = 0; media = 80; clipboard = 240; devices = 377 }
   foreach ($who in 'page', 'rust') {
     foreach ($tone in 'dark', 'light') {
       Use-Booki "gauges-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $widgets; iconSize = 48 } {
-        # Six cards; the bar is measured in the picture, so go along it in steps.
-        Start-Sleep -Seconds 5; $x = $half - 260
-        foreach ($n in 0..5) { Move-Hand ($x + 104 * $n) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2600; Save-Picture "gauge-$n-$tone-$who" 720; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500 }
+        foreach ($text in 'A short text', 'https://example.com/a/rather/long/address?with=things', "Several lines`nof a longer text that was copied from a document and does not fit in one line, nor in two of them, so it is cut short at the end of the third one") { Set-Clipboard $text; Start-Sleep -Milliseconds 1500 }
+        $copy = [System.Drawing.Bitmap]::new((Convert-Path (Join-Path $Out "gauges-$tone-$who.png"))); [System.Windows.Forms.Clipboard]::SetImage($copy); $copy.Dispose(); Start-Sleep -Seconds 2
+        foreach ($name in $where.Keys) {
+          Move-Hand ($half + $where[$name]) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2600; Save-Picture "gauge-$name-$tone-$who" 720
+          if ($name -eq 'clipboard' -and $who -eq 'rust') {
+            [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 700; Save-Picture "gauge-clip-menu-$tone" 720; Send-Keys '{ESC}'
+            Send-Keys 'example'; Start-Sleep -Milliseconds 500; Save-Picture "gauge-clip-search-$tone" 720
+          }
+          Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+        }
       }
     }
   }
+  $env:BOOKI_SAMPLE = $null
   # What each thing takes while it is open: drawn by Rust, or a page.
   Use-Booki 'weighs' @{ pinned = $more } {
     Start-Sleep -Seconds 170
@@ -159,7 +175,7 @@ if ($Only -eq 'panels') {
     Move-Hand ($first + 189) $row; Push-Button 2 4; Start-Sleep -Seconds 3; Say "weight, a folder open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
     Open-Menu ($first - 59); Say "weight, a menu open: $(Read-Weight $running.Id)"; Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Seconds 3
     Say "weight, the launcher open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
-    $since = Get-Date; Move-Hand ($first + 353) $row; Push-Button 2 4; Start-Sleep -Seconds 5; Save-Picture 'weighs-widget' 720; Say "weight, a widget's panel open (a page): $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
+    $since = Get-Date; Move-Hand ($first + 353) $row; Push-Button 2 4; Start-Sleep -Seconds 5; Save-Picture 'weighs-widget' 720; Say "weight, a widget's panel open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
     Open-Menu ($first - 59); Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Seconds 8; Save-Picture 'weighs-settings' 1080; Say "weight, Settings open (a page): $(Read-Weight $running.Id)"
   }
   # The page's own, to compare, and Rust's.
