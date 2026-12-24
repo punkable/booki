@@ -1,6 +1,4 @@
-//! The notch at rest, drawn by Rust. Resting on it, a message or files hand it
-//! over to its page, in the same place, and it takes it back when the page has
-//! nothing left to do.
+//! The notch at rest. Resting on it opens its card (peek.rs), over it.
 use super::draw::centered;
 use super::hands::{self, Hand, Hands};
 use super::paint::{Corner, Paint, Pixels, Type};
@@ -11,7 +9,7 @@ use super::words::words;
 use crate::{native_text, win};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use windows::core::{Interface, Result};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
@@ -22,10 +20,6 @@ use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{CompositionDrawingSurface, SpriteVisual};
 use windows_numerics::Vector2;
 
-/// The page is let go this long after its last use.
-const LEAVES: Duration = Duration::from_millis(900);
-/// And given up on when it never comes.
-const COMES: Duration = Duration::from_secs(12);
 const PAD: f32 = 6.0;
 
 /// What the bar has to do about it.
@@ -35,6 +29,9 @@ pub(super) enum Wish {
     /// The pointer alone brings it.
     Beckon,
     Menu,
+    Card,
+    /// Files came over it, or went.
+    Files(bool),
     /// It was left at an edge of the screen.
     Edge(&'static str),
 }
@@ -55,10 +52,8 @@ pub(super) struct Notch {
     pub duty: bool,
     /// It is shown while its look is being chosen.
     preview: Option<Instant>,
-    /// Its page has it, since when nothing of it is used.
-    pub page: bool,
-    page_until: Instant,
-    pub page_busy: bool,
+    /// Its card is on it.
+    covered: bool,
     scale: f32,
     frame: [f32; 4],
     edge: String,
@@ -88,9 +83,7 @@ impl Notch {
             sight: Sight::default(),
             duty: false,
             preview: None,
-            page: false,
-            page_until: Instant::now(),
-            page_busy: false,
+            covered: false,
             scale: 1.0,
             frame: [0.0; 4],
             edge: "bottom".into(),
@@ -118,7 +111,7 @@ impl Notch {
     }
 
     pub(super) fn shows(&self) -> bool {
-        self.wanted() && !self.page
+        self.wanted()
     }
 
     /// On the screen or off it, and where.
@@ -167,65 +160,16 @@ impl Notch {
         self.settle(app, edge);
     }
 
-    // ───────────────────────────── Its page ─────────────────────────────
-
-    /// The page takes it. `open` has it open its card under the pointer.
-    pub(super) fn hand_over(&mut self, app: &AppHandle, open: bool) {
-        if self.page {
-            return;
-        }
-        self.page = true;
-        self.page_busy = true;
-        self.page_until = Instant::now() + COMES;
-        crate::page::used("notch", true);
-        if open {
-            crate::page::tell(app, "notch", "booki://notch-open", serde_json::Value::Null);
-        }
-        self.see_page(app);
+    /// Its card is over it, or not any more.
+    pub(super) fn covered(&mut self, covered: bool) {
+        self.covered = covered;
+        self.dirty = true;
+        let opacity = if covered { 0.0 } else { self.now[2] };
+        let _ = self.visual.SetOpacity(opacity);
     }
 
-    /// Its page is there: it goes on the screen and this one leaves.
-    pub(super) fn see_page(&mut self, app: &AppHandle) {
-        if !self.page || !crate::page::ready("notch") {
-            return;
-        }
-        let Some(page) = app.get_webview_window("notch") else {
-            return;
-        };
-        if self.wanted() {
-            let _ = crate::notch_window::position_notch(&page, &self.edge);
-        }
-        crate::CURSOR_RESYNC.store(true, std::sync::atomic::Ordering::Release);
-        let _ = page.set_always_on_top(true);
-        let _ = page.show();
-        self.page_until = Instant::now() + LEAVES;
-        let edge = self.edge.clone();
-        self.settle(app, &edge);
-    }
-
-    fn take_back(&mut self, app: &AppHandle) {
-        self.page = false;
-        self.page_busy = false;
-        crate::page::used("notch", false);
-        let edge = self.edge.clone();
-        self.now[2] = 1.0;
-        self.settle(app, &edge);
-        if let Some(page) = app.get_webview_window("notch") {
-            let _ = page.hide();
-        }
-    }
-
-    /// Whether the pointer is on the page's notch or by it.
-    fn pointer_by(&self) -> bool {
-        let [x, y, w, h] = self.frame;
-        let edges = [x, y, x + w, y + h].map(|side| side as i32);
-        let pill = crate::make_room::pill_in(
-            (edges[0], edges[1], edges[2], edges[3]),
-            &self.edge,
-            f64::from(self.scale),
-        );
-        super::acts::pointer_at()
-            .is_some_and(|[x, y]| x >= pill.0 && x < pill.2 && y >= pill.1 && y < pill.3)
+    pub(super) fn frame(&self) -> [f32; 4] {
+        self.frame
     }
 
     // ───────────────────────────── The hand ─────────────────────────────
@@ -280,7 +224,6 @@ impl Notch {
                         let wait = if self.sight.hover {
                             Some(delay)
                         } else if self.sight.opens(now, clock) {
-                            crate::page::prepare(app, "notch");
                             crate::notch_manners::waits(&self.sight.place, self.sight.screen)
                         } else {
                             None
@@ -314,7 +257,7 @@ impl Notch {
                     }
                 }
                 Hand::Menu => wishes.push(Wish::Menu),
-                Hand::Files => self.hand_over(app, false),
+                Hand::Files(over) => wishes.push(Wish::Files(over)),
                 _ => {}
             }
         }
@@ -362,19 +305,11 @@ impl Notch {
             let edge = self.edge.clone();
             self.settle(app, &edge);
         }
-        if self.page && now >= self.page_until {
-            let ready = crate::page::ready("notch");
-            if ready && (self.page_busy || (self.wanted() && self.pointer_by())) {
-                self.page_until = now + Duration::from_millis(400);
-            } else {
-                self.take_back(app);
-            }
-        }
         if self.rests_at.take_if(|at| now >= *at).is_some() && self.over {
             if self.sight.hover {
                 return Some(Wish::Beckon);
             }
-            self.hand_over(app, true);
+            return Some(Wish::Card);
         }
         None
     }
@@ -383,9 +318,6 @@ impl Notch {
         let now = Instant::now();
         let clock = crate::clock::now_ms();
         let mut all = vec![self.preview, self.rests_at];
-        if self.page {
-            all.push(Some(self.page_until));
-        }
         if self.shows() {
             all.push(self.sight.next(now, clock));
             if let Some(ticks) = self.painted.as_ref().and_then(|(glance, _)| glance.ticks()) {
@@ -554,7 +486,8 @@ impl Notch {
         let Some((surface, _)) = &self.surface else {
             return Ok(());
         };
-        self.visual.SetOpacity(self.now[2])?;
+        self.visual
+            .SetOpacity(if self.covered { 0.0 } else { self.now[2] })?;
         let [x, y, w, h] = self.pill();
         // Out of the way, it goes into its edge.
         let into = self.now[3] * 0.7;

@@ -21,6 +21,10 @@ pub(crate) struct Media {
     /// Names the cover (`media_art`).
     pub art_id: String,
     pub source: String,
+    pub position_ms: Option<u64>,
+    pub duration_ms: Option<u64>,
+    /// The player lets others move through the song.
+    pub can_seek: bool,
 }
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]

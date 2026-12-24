@@ -49,8 +49,8 @@ pub(super) enum Hand {
     Key(u16, Held),
     /// The keyboard came, or went.
     Keys(bool),
-    /// Files are over it.
-    Files,
+    /// Files are over it, or not any more.
+    Files(bool),
     /// A letter was written.
     Letter(char),
     /// Another window was chosen.
@@ -67,8 +67,8 @@ pub(super) fn done(window: HWND) -> Vec<Hand> {
 }
 
 /// Files came over a window.
-pub(super) fn files_over(window: isize) {
-    DONE.with_borrow_mut(|done| done.push((window, Hand::Files)));
+pub(super) fn files_over(window: isize, over: bool) {
+    DONE.with_borrow_mut(|done| done.push((window, Hand::Files(over))));
 }
 
 pub(super) fn held() -> Held {

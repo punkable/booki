@@ -11,6 +11,7 @@
 mod acts;
 #[cfg(windows)]
 mod begin;
+mod card;
 mod cards;
 mod comings;
 #[cfg(windows)]
@@ -18,6 +19,8 @@ mod desk;
 #[cfg(windows)]
 mod draw;
 mod field;
+#[cfg(windows)]
+mod finds;
 mod flyout;
 #[cfg(windows)]
 mod folders;
@@ -27,6 +30,7 @@ mod hands;
 mod hears;
 #[cfg(windows)]
 mod hint;
+mod hunt;
 mod layout;
 mod menu;
 #[cfg(windows)]
@@ -39,6 +43,8 @@ mod panel;
 #[cfg(windows)]
 mod parts;
 #[cfg(windows)]
+mod peek;
+#[cfg(windows)]
 mod pictures;
 mod pill;
 mod pins;
@@ -47,6 +53,7 @@ mod reorder;
 mod screen;
 mod sheet;
 mod skin;
+mod sums;
 mod tiles;
 mod wave;
 mod words;
@@ -96,10 +103,6 @@ pub(crate) enum Call {
     /// The pin of a shortcut, and the one at a place of the bar.
     Pin(String),
     Nth(usize),
-    /// The notch's page is needed: it has a message to show.
-    NotchPage,
-    /// Whether something of the notch's page is being used.
-    NotchBusy(bool),
     /// Show the notch for a moment, as its look is being chosen.
     NotchPreview,
 }
@@ -122,8 +125,8 @@ pub(crate) fn notch_window() -> isize {
 
 /// Files are over the notch that Rust draws.
 #[cfg(windows)]
-pub(crate) fn files_over_notch(window: isize) {
-    hands::files_over(window);
+pub(crate) fn files_over_notch(window: isize, over: bool) {
+    hands::files_over(window, over);
 }
 
 /// One of the texts the bar says.
@@ -172,6 +175,12 @@ pub(crate) fn follow_settings(app: &AppHandle) -> bool {
     }
     let _ = app;
     false
+}
+
+/// What the launcher learnt is forgotten.
+pub(crate) fn forget_picks() {
+    #[cfg(windows)]
+    finds::forget();
 }
 
 /// Something the person should know. False when the page has to say it.
@@ -290,12 +299,6 @@ pub(crate) fn bar_page(state: FromPage) {
     tell(Tell::Page(state));
     #[cfg(not(windows))]
     let _ = state;
-}
-
-/// The notch's page says whether something of it is being used.
-#[tauri::command]
-pub(crate) fn notch_busy(busy: bool) {
-    call(Call::NotchBusy(busy));
 }
 
 /// The page asks the bar to come out, to go, or says that it is done with it.

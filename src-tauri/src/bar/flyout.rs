@@ -2,6 +2,7 @@
 //! out, looked through and changed. Nothing here touches the screen.
 use super::cards::{Card, Style};
 use super::field::Field;
+use super::hunt::plain;
 use super::menu::hub_size;
 use super::sheet::{Act, Cell, Kind, Look, Menu, Sheet};
 use super::tiles::{colour_of, glyph_of, name_of, picture, stand, Open, Picture};
@@ -97,21 +98,6 @@ fn known(all: &[&'static str], one: &str) -> Option<&'static str> {
 fn shows_itself(name: &str) -> bool {
     let end = name.rsplit('.').next().unwrap_or("").to_lowercase();
     crate::directory::PICTURES.contains(&end.as_str())
-}
-
-/// Letters without their marks and in one case.
-fn plain(text: &str) -> String {
-    let bare = |c: char| match c {
-        'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'í' | 'ì' | 'î' | 'ï' => 'i',
-        'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
-        'ú' | 'ù' | 'û' | 'ü' => 'u',
-        'ñ' => 'n',
-        'ç' => 'c',
-        c => c,
-    };
-    text.to_lowercase().chars().map(bare).collect()
 }
 
 /// Puts one thing after another, from left to right and down.
@@ -363,10 +349,6 @@ impl Flyout {
             Some(name_of(pin, words))
         }
         .unwrap_or_default();
-        let several = |pin: &&PinnedApp| matches!(pin.kind.as_str(), "app" | "folder");
-        if !self.folder && pin.children.iter().filter(several).count() > 1 {
-            tools.push(("play", "group.openAll", Act::OpenAll(self.id.clone())));
-        }
         let looks_for = if self.folder {
             "integral.searchFolder"
         } else {
@@ -380,6 +362,10 @@ impl Flyout {
             tools.push(("external", "stack.openExplorer", explorer));
         } else {
             tools.push(("grid", "refine.groupView", views));
+            let several = |pin: &&PinnedApp| matches!(pin.kind.as_str(), "app" | "folder");
+            if pin.children.iter().filter(several).count() > 1 {
+                tools.push(("play", "group.openAll", Act::OpenAll(self.id.clone())));
+            }
             tools.push((
                 "plus",
                 "apps.addToFolder",
@@ -472,7 +458,7 @@ impl Flyout {
             self.member_cells(pin, on, &mut flow, &mut cells);
         }
         let long = flow.long().max(44.0);
-        let tall = (top + long + PAD).min(on.tallest.min(520.0));
+        let tall = (top + long + PAD).min(on.tallest.min(460.0));
         let colour = (!self.folder).then(|| colour_of(pin)).flatten();
         Sheet {
             title: name,
@@ -518,8 +504,8 @@ impl Flyout {
                     "small" => column(4),
                     _ => column(2),
                 };
-                let mut at = flow.put(wide, 78.0);
-                at[3] = 56.0;
+                let mut at = flow.put(wide, 92.0);
+                at[3] -= 4.0;
                 let card = Box::new((on.card)(child));
                 let label = if child.name.is_empty() {
                     name.clone()

@@ -58,8 +58,6 @@ pub(crate) enum Act {
     OpenNotice(String, u32),
     AskEmptyBin,
     EmptyBin,
-    Trash(Vec<String>),
-    Move(Vec<String>, String),
     Profile(String),
     Finish(&'static str),
     Undo,
@@ -80,10 +78,8 @@ pub(crate) enum Act {
     Seek,
     CancelDownload(String),
     Untray(Option<String>),
-    SendTray,
     /// A result of the launcher.
     Result(usize),
-    SkipVersion,
     Close,
 }
 
@@ -168,7 +164,33 @@ pub(crate) enum Look {
     /// A style of the dock, painted as it is.
     Sample(Tint, bool),
     /// How far something is; `Act::Seek` takes it elsewhere.
-    Bar(f32),
+    Bar(f32, Option<Rgb>),
+    /// Its words at the far side, quietly.
+    Side,
+    /// A glyph on a little plate.
+    Chip(&'static str),
+    /// A round button; a quiet one has no plate.
+    Round(&'static str, bool),
+    /// An agent and how it is: at work, waiting or in trouble.
+    Agent {
+        glyph: &'static str,
+        colour: Option<Rgb>,
+        state: u8,
+    },
+    /// All the files at once, and how many.
+    Grip(String),
+    /// A file or a folder without its name.
+    Small(Picture, Stand),
+    /// Something the launcher found.
+    Hit {
+        face: Option<(Picture, Stand)>,
+        glyph: Option<&'static str>,
+        kind: String,
+    },
+    /// What a sum came to: what was asked, and what Return does.
+    Answer(String, String),
+    /// Somewhere to let files go.
+    Place(&'static str),
     Cover(Option<Picture>),
 }
 
@@ -242,11 +264,15 @@ impl Cell {
 
     pub(crate) fn pictures(&self) -> Vec<&Picture> {
         match &self.look {
-            Look::Face(picture, _) | Look::Photo(picture, _) | Look::Tile { picture, .. } => {
+            Look::Face(picture, _)
+            | Look::Small(picture, _)
+            | Look::Photo(picture, _)
+            | Look::Tile { picture, .. } => {
                 vec![picture]
             }
             Look::Badge { minis, .. } => minis.iter().map(|(picture, _)| picture).collect(),
             Look::Cover(picture) => picture.iter().collect(),
+            Look::Hit { face, .. } => face.iter().map(|(picture, _)| picture).collect(),
             _ => Vec::new(),
         }
     }
@@ -258,7 +284,7 @@ impl Cell {
     pub(crate) fn role(&self) -> Role {
         match &self.look {
             Look::Field => Role::Edit,
-            Look::Bar(_) if self.act.is_some() => Role::Slider,
+            Look::Bar(..) if self.act.is_some() => Role::Slider,
             Look::Row { .. } | Look::Tile { .. } | Look::Photo(..) => Role::Item,
             _ if self.act.is_some() => Role::Button,
             Look::Head | Look::Label | Look::Words { .. } => Role::Text,
@@ -298,11 +324,6 @@ pub(crate) struct Sheet {
 }
 
 impl Sheet {
-    /// The pictures that are seen in it.
-    pub(crate) fn pictures(&self) -> impl Iterator<Item = &Picture> {
-        self.cells.iter().flat_map(Cell::pictures)
-    }
-
     pub(crate) fn beyond(&self) -> f32 {
         (self.long - self.view[1]).max(0.0)
     }

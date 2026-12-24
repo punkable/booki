@@ -67,6 +67,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [scriptblock]$Then) {
   $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 12; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 12; dockEngine = 'rust' }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  if ($script:tray) { ConvertTo-Json @($script:tray) | Set-Content (Join-Path $data 'file-tray.json') -Encoding utf8NoBOM }
   Move-Hand 300 60
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   Start-Sleep -Seconds 12
@@ -106,13 +107,13 @@ if ($Only -eq 'panels') {
   Use-Booki 'warms' @{} { Start-Sleep -Seconds 10 }
   # The page's own, to compare, and Rust's.
   foreach ($who in 'page', 'rust') {
-    foreach ($look in 'dark', 'light') {
-      Use-Booki "open-$look-$who" @{ dockEngine = $who; theme = $look; pinned = $more } {
-        $bar = $first - 32; Open-Menu $paint "menu-app-$look-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
-        Open-Menu $bar "menu-dock-$look-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
-        Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1600; Move-Hand ($first3 - 60) ($row - 150); Start-Sleep -Milliseconds 300; Save-Picture "group-$look-$who" 720
+    foreach ($tone in 'dark', 'light') {
+      Use-Booki "open-$tone-$who" @{ dockEngine = $who; theme = $tone; pinned = $more } {
+        $bar = $first - 32; Open-Menu $paint "menu-app-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+        Open-Menu $bar "menu-dock-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+        Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1600; Move-Hand ($first3 - 60) ($row - 150); Start-Sleep -Milliseconds 300; Save-Picture "group-$tone-$who" 720
         Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700
-        Move-Hand ($first + 189) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2200; Save-Picture "folder-$look-$who" 720; Send-Keys '{ESC}'
+        Move-Hand ($first + 189) $row; Push-Button 2 4; Start-Sleep -Milliseconds 2200; Save-Picture "folder-$tone-$who" 720; Send-Keys '{ESC}'
       }
     }
   }
@@ -133,10 +134,27 @@ if ($Only -eq 'panels') {
     [System.Windows.Forms.SendKeys]::SendWait('+{F10}'); Start-Sleep -Milliseconds 600; Save-Picture 'group-menu' 720; Send-Keys '{ESC}', '{ESC}'
     Move-Hand $folder $row; Push-Button 2 4; Start-Sleep -Milliseconds 1500; [System.Windows.Forms.SendKeys]::SendWait('system'); Start-Sleep -Milliseconds 900; Save-Picture 'folder-search' 720; Send-Keys '{ESC}', '{ESC}'
   }
+  # The notch's card: a glance first, all of it for who stays.
+  $soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1500000
+  $timer = @(@{ id = 'focus'; kind = 'widget'; widget = 'focus'; style = @{ endsAt = $soon; minutes = 25 } })
+  $script:tray = @(1..4 | ForEach-Object { Join-Path $photos "Holiday $_.jpg" }) + (Join-Path $photos 'Trips')
+  foreach ($who in 'page', 'rust') {
+    Use-Booki "card-$who" @{ dockEngine = $who; autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true }; pinned = $pins + $timer } {
+      Move-Hand $half ($area.Bottom - 14); foreach ($n in 1..5) { Start-Sleep -Milliseconds 350; Save-Picture "card-$who-$n" 200 }
+      Move-Hand 300 60; Start-Sleep -Seconds 1; Save-Picture "card-$who-gone" 200
+    }
+  }
+  $script:tray = $null
+  Use-Booki 'hunts' @{} {
+    Open-Menu $end; Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 1800; Save-Picture 'hunt-empty' 720
+    Send-Keys 'note'; Start-Sleep -Milliseconds 900; Save-Picture 'hunt-note' 720
+    Send-Keys '^a', '15{%} of 80'; Start-Sleep -Milliseconds 500; Save-Picture 'hunt-sum' 720
+    Send-Keys '^a', 'paint', '{ENTER}'; Start-Sleep -Seconds 3; Say "paint open from the launcher: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue))"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
+  }
   Use-Booki 'notes' @{} {
     Open-Menu $paint; Send-Keys '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
     Say "after removing paint: $((Read-Pins | ForEach-Object id) -join ' ')"
-    $half = [int]($area.Width / 2); Move-Hand ($half + 90) ($area.Bottom - 12 - 66 - 34); Save-Picture 'note-over'; Push-Button 2 4; Start-Sleep -Milliseconds 900
+    $half = [int]($area.Width / 2); Move-Hand ($half + 90) ($area.Bottom - 12 - 66 - 32); Save-Picture 'note-over'; Push-Button 2 4; Start-Sleep -Milliseconds 900
     Say "after its undo: $((Read-Pins | ForEach-Object id) -join ' ')"; Save-Picture 'note-undone'
     Open-Menu $paint; Send-Keys '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-customize' 720
     Send-Keys '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-name'

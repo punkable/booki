@@ -211,7 +211,7 @@ impl IDropTarget_Impl for Target_Impl {
             };
         }
         if let Some(notch) = self.notch.filter(|_| valid) {
-            crate::bar::files_over_notch(notch);
+            crate::bar::files_over_notch(notch, true);
             return Ok(());
         }
         if valid {
@@ -253,7 +253,9 @@ impl IDropTarget_Impl for Target_Impl {
     fn DragLeave(&self) -> windows::core::Result<()> {
         self.valid.set(false);
         self.over_bar(false);
-        if self.notch.is_none() {
+        if let Some(notch) = self.notch {
+            crate::bar::files_over_notch(notch, false);
+        } else {
             let _ = self.app.emit("tauri://drag-leave", ());
         }
         Ok(())
@@ -267,13 +269,15 @@ impl IDropTarget_Impl for Target_Impl {
     ) -> windows::core::Result<()> {
         self.valid.set(false);
         self.over_bar(false);
+        if let Some(notch) = self.notch {
+            crate::bar::files_over_notch(notch, false);
+        }
         unsafe {
             *effect = DROPEFFECT_NONE;
         }
         if let Some(data) = data.as_ref() {
             let paths = Target::files(data);
             if self.notch.is_some() && !paths.is_empty() {
-                // Let go before the page came: kept in the tray.
                 let app = self.app.clone();
                 tauri::async_runtime::spawn(crate::file_tray::tray_add(app, paths));
                 unsafe {

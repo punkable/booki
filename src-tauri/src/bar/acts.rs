@@ -5,7 +5,7 @@ use super::cards::{self, Style};
 use super::comings::{Habit, Move};
 use super::draw::{self, ROOM};
 use super::hands::{self, Hand, Held};
-use super::notes::Button;
+use super::notes::{Button, Note};
 use super::reorder::{aim, Aim, Other};
 use super::screen::{Shown, Stage, AROUND};
 use super::sheet::{Act, Menu};
@@ -108,7 +108,6 @@ impl Stage {
             Some(Move::Return { out }) => {
                 FULLSCREEN_BLACKOUT.store(false, Ordering::Relaxed);
                 self.low = false;
-                crate::notch_window::notch_toast_dismiss(self.app.clone());
                 if out {
                     self.come_out();
                 } else {
@@ -124,6 +123,7 @@ impl Stage {
     }
 
     fn hide_notch(&mut self) {
+        self.close_card();
         self.notch.stand(&self.app, false, &self.cfg.edge);
         if let Some(page) = self.app.get_webview_window("notch") {
             let _ = page.hide();
@@ -159,6 +159,8 @@ impl Stage {
                     self.follow(next);
                     self.menu(None, false);
                 }
+                Wish::Card => self.open_card(true),
+                Wish::Files(over) => self.files_on_notch(over),
                 Wish::Edge(edge) => dock_window::set_dock_edge(self.app.clone(), edge.into()),
             }
         }
@@ -308,17 +310,11 @@ impl Stage {
         if !low || was || !wanted || !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
             return;
         }
+        let level = level.map_or(0.0, |(level, _)| level);
         let text = words(native_text::current()).get("notch.batteryLow");
-        let app = self.app.clone();
-        crate::notch_window::notch_toast(app.clone(), text.into(), None);
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(3));
-            if FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-                if let Some(notch) = app.get_webview_window("notch") {
-                    let _ = notch.hide();
-                }
-            }
-        });
+        let mut note = Note::news("battery", text, Vec::new()).says(format!("{level:.0}%"));
+        note.urgent = true;
+        self.say(note);
     }
 
     // ───────────────────────────── The page ─────────────────────────────
@@ -440,7 +436,7 @@ impl Stage {
                         self.focus_on(self.keyed.min(self.shown.len().saturating_sub(1)));
                     }
                 }
-                Hand::Files | Hand::Letter(_) | Hand::Away => {}
+                Hand::Files(_) | Hand::Letter(_) | Hand::Away => {}
                 Hand::Keys(false) => {
                     if let Some(at) = self.focus.take() {
                         self.keyed = at;
@@ -938,7 +934,7 @@ impl Stage {
         });
     }
 
-    fn press_button(&mut self, id: &str, button: &'static str) {
+    pub(super) fn press_button(&mut self, id: &str, button: &'static str) {
         match button {
             "toggle" => {
                 if let Some(media) = &mut self.around.readings.media {
@@ -1261,11 +1257,12 @@ impl Stage {
                 let next = self.comings.summon(now);
                 self.follow(next);
                 if self.comings.out() {
-                    self.ask(what, more);
+                    match what {
+                        "launcher" => self.open_hunt(),
+                        _ => self.ask(what, more),
+                    }
                 }
             }
-            Call::NotchPage => self.notch.hand_over(&self.app, false),
-            Call::NotchBusy(busy) => self.notch.page_busy = busy,
             Call::NotchPreview => {
                 self.notch.preview(&self.app, &self.cfg.edge);
                 self.wake();

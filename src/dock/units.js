@@ -3,7 +3,7 @@
 
 // [symbol shown, factor to the base unit, names…]. The first is what an amount
 // without a target converts to, unless `to` says otherwise.
-const KINDS = {
+export const KINDS = {
   length: [
     ["km", 1000, "km", "kilometro kilometros kilometre kilometres kilometer kilometers"],
     ["m", 1, "m", "metro metros metre metres meter meters"],
@@ -65,7 +65,7 @@ const KINDS = {
   ],
 };
 // What a lone "10 km" most likely wants.
-const NATURAL = { km: "mi", mi: "km", m: "ft", ft: "m", cm: "in", in: "cm", yd: "m", mm: "in", kg: "lb", lb: "kg", g: "oz", oz: "g", "°C": "°F", "°F": "°C", K: "°C", l: "gal", gal: "l", "km/h": "mph", mph: "km/h", "m²": "ft²", "ft²": "m²", ha: "ac", ac: "ha" };
+export const NATURAL = { km: "mi", mi: "km", m: "ft", ft: "m", cm: "in", in: "cm", yd: "m", mm: "in", kg: "lb", lb: "kg", g: "oz", oz: "g", "°C": "°F", "°F": "°C", K: "°C", l: "gal", gal: "l", "km/h": "mph", mph: "km/h", "m²": "ft²", "ft²": "m²", ha: "ac", ac: "ha" };
 
 const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const byName = new Map();

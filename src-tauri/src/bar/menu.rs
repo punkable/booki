@@ -337,7 +337,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             all.push(row("pencil", text("overhaul.editing"), edit));
             for id in on.away {
                 if let Some(pin) = pin(id) {
-                    let show = Act::Style(id.clone(), "hideWhenUnavailable", Value::Null);
+                    let show = Act::Style(id.clone(), "hideWhenUnavailable", json!(false));
                     all.push(row("eye", name_of(pin, words), show));
                 }
             }
@@ -362,7 +362,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 }
             }
             all.push(Item::Line);
-            let page = Act::Settings(Some("profiles".into()));
+            let page = Act::Settings(Some("system".into()));
             all.push(row("settings", text("m.settings"), page));
         }
         Menu::Guess => {

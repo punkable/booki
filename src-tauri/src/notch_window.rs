@@ -209,23 +209,6 @@ fn show_toast_frame(
     action_id: Option<String>,
     actions: Vec<String>,
 ) {
-    // The page that shows it may have to be made first.
-    if crate::bar::here() && !crate::page::ready("notch") {
-        crate::page::prepare(app, "notch");
-        let app = app.clone();
-        std::thread::spawn(move || {
-            for _ in 0..120 {
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                if crate::page::ready("notch") {
-                    show_toast_frame(&app, title, detail, action_id, actions);
-                    return;
-                }
-            }
-            log::warn!("A message was not shown: the notch's page did not come");
-        });
-        return;
-    }
-    crate::bar::call(crate::bar::Call::NotchPage);
     if let Some(notch) = app.get_webview_window("notch") {
         if let Ok(Some(mon)) = notch.current_monitor() {
             let dpr = notch.scale_factor().unwrap_or(1.0);

@@ -114,6 +114,14 @@ pub(crate) fn waits(place: &str, screen: crate::watch::screen::Screen) -> Option
     manner.opens.then_some(wait)
 }
 
+/// Whether it was welcome there.
+#[cfg(windows)]
+pub(crate) fn learnt(place: &str, screen: crate::watch::screen::Screen, welcome: Option<bool>) {
+    let screen = format!("{screen:?}").to_lowercase();
+    let place = if place.is_empty() { "desk" } else { place };
+    notch_manner(format!("{place}/{screen}"), welcome);
+}
+
 /// How to behave in this situation. With `wanted`, after noting how the last
 /// time went.
 #[tauri::command]

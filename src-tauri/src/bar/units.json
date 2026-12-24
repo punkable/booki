@@ -1,0 +1,587 @@
+{
+ "natural": {
+  "km": "mi",
+  "mi": "km",
+  "m": "ft",
+  "ft": "m",
+  "cm": "in",
+  "in": "cm",
+  "yd": "m",
+  "mm": "in",
+  "kg": "lb",
+  "lb": "kg",
+  "g": "oz",
+  "oz": "g",
+  "°C": "°F",
+  "°F": "°C",
+  "K": "°C",
+  "l": "gal",
+  "gal": "l",
+  "km/h": "mph",
+  "mph": "km/h",
+  "m²": "ft²",
+  "ft²": "m²",
+  "ha": "ac",
+  "ac": "ha"
+ },
+ "units": [
+  {
+   "kind": "length",
+   "symbol": "km",
+   "factor": 1000,
+   "names": [
+    "km",
+    "kilometro",
+    "kilometros",
+    "kilometre",
+    "kilometres",
+    "kilometer",
+    "kilometers"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "m",
+   "factor": 1,
+   "names": [
+    "m",
+    "metro",
+    "metros",
+    "metre",
+    "metres",
+    "meter",
+    "meters"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "cm",
+   "factor": 0.01,
+   "names": [
+    "cm",
+    "centimetro",
+    "centimetros",
+    "centimetre",
+    "centimetres",
+    "centimeter",
+    "centimeters",
+    "zentimeter"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "mm",
+   "factor": 0.001,
+   "names": [
+    "mm",
+    "milimetro",
+    "milimetros",
+    "millimetre",
+    "millimetres",
+    "millimeter",
+    "millimeters"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "mi",
+   "factor": 1609.344,
+   "names": [
+    "mi",
+    "milla",
+    "millas",
+    "mile",
+    "miles",
+    "milha",
+    "milhas",
+    "meile",
+    "meilen",
+    "mille",
+    "milles"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "yd",
+   "factor": 0.9144,
+   "names": [
+    "yd",
+    "yarda",
+    "yardas",
+    "yard",
+    "yards",
+    "jarda",
+    "jardas"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "ft",
+   "factor": 0.3048,
+   "names": [
+    "ft",
+    "pie",
+    "pies",
+    "foot",
+    "feet",
+    "pe",
+    "pes",
+    "pied",
+    "pieds",
+    "fuss"
+   ]
+  },
+  {
+   "kind": "length",
+   "symbol": "in",
+   "factor": 0.0254,
+   "names": [
+    "in",
+    "\"",
+    "pulgada",
+    "pulgadas",
+    "inch",
+    "inches",
+    "polegada",
+    "polegadas",
+    "pouce",
+    "pouces",
+    "zoll"
+   ]
+  },
+  {
+   "kind": "mass",
+   "symbol": "kg",
+   "factor": 1000,
+   "names": [
+    "kg",
+    "kilo",
+    "kilos",
+    "kilogramo",
+    "kilogramos",
+    "kilogram",
+    "kilograms",
+    "kilogramme",
+    "kilogrammes",
+    "kilogramm"
+   ]
+  },
+  {
+   "kind": "mass",
+   "symbol": "g",
+   "factor": 1,
+   "names": [
+    "g",
+    "gramo",
+    "gramos",
+    "gram",
+    "grams",
+    "grama",
+    "gramas",
+    "gramme",
+    "grammes",
+    "gramm"
+   ]
+  },
+  {
+   "kind": "mass",
+   "symbol": "mg",
+   "factor": 0.001,
+   "names": [
+    "mg",
+    "miligramo",
+    "miligramos",
+    "milligram",
+    "milligrams"
+   ]
+  },
+  {
+   "kind": "mass",
+   "symbol": "t",
+   "factor": 1000000,
+   "names": [
+    "t",
+    "tonelada",
+    "toneladas",
+    "tonne",
+    "tonnes",
+    "tonnen"
+   ]
+  },
+  {
+   "kind": "mass",
+   "symbol": "lb",
+   "factor": 453.59237,
+   "names": [
+    "lb",
+    "lbs",
+    "libra",
+    "libras",
+    "pound",
+    "pounds",
+    "livre",
+    "livres",
+    "pfund"
+   ]
+  },
+  {
+   "kind": "mass",
+   "symbol": "oz",
+   "factor": 28.349523125,
+   "names": [
+    "oz",
+    "onza",
+    "onzas",
+    "ounce",
+    "ounces",
+    "onca",
+    "oncas",
+    "once",
+    "onces",
+    "unze",
+    "unzen"
+   ]
+  },
+  {
+   "kind": "temperature",
+   "symbol": "°C",
+   "factor": 0,
+   "names": [
+    "c",
+    "°c",
+    "ºc",
+    "celsius",
+    "centigrados"
+   ]
+  },
+  {
+   "kind": "temperature",
+   "symbol": "°F",
+   "factor": 0,
+   "names": [
+    "f",
+    "°f",
+    "ºf",
+    "fahrenheit"
+   ]
+  },
+  {
+   "kind": "temperature",
+   "symbol": "K",
+   "factor": 0,
+   "names": [
+    "k",
+    "kelvin"
+   ]
+  },
+  {
+   "kind": "volume",
+   "symbol": "l",
+   "factor": 1,
+   "names": [
+    "l",
+    "litro",
+    "litros",
+    "litre",
+    "litres",
+    "liter",
+    "liters"
+   ]
+  },
+  {
+   "kind": "volume",
+   "symbol": "ml",
+   "factor": 0.001,
+   "names": [
+    "ml",
+    "mililitro",
+    "mililitros",
+    "millilitre",
+    "millilitres",
+    "milliliter",
+    "milliliters"
+   ]
+  },
+  {
+   "kind": "volume",
+   "symbol": "m³",
+   "factor": 1000,
+   "names": [
+    "m3",
+    "m³"
+   ]
+  },
+  {
+   "kind": "volume",
+   "symbol": "gal",
+   "factor": 3.785411784,
+   "names": [
+    "gal",
+    "galon",
+    "galones",
+    "gallon",
+    "gallons",
+    "galao",
+    "galoes",
+    "gallone",
+    "gallonen"
+   ]
+  },
+  {
+   "kind": "volume",
+   "symbol": "fl oz",
+   "factor": 0.0295735295625,
+   "names": [
+    "floz"
+   ]
+  },
+  {
+   "kind": "volume",
+   "symbol": "cup",
+   "factor": 0.2365882365,
+   "names": [
+    "taza",
+    "tazas",
+    "cup",
+    "cups",
+    "xicara",
+    "xicaras",
+    "tasse",
+    "tasses",
+    "tassen"
+   ]
+  },
+  {
+   "kind": "area",
+   "symbol": "m²",
+   "factor": 1,
+   "names": [
+    "m2",
+    "m²"
+   ]
+  },
+  {
+   "kind": "area",
+   "symbol": "km²",
+   "factor": 1000000,
+   "names": [
+    "km2",
+    "km²"
+   ]
+  },
+  {
+   "kind": "area",
+   "symbol": "ha",
+   "factor": 10000,
+   "names": [
+    "ha",
+    "hectarea",
+    "hectareas",
+    "hectare",
+    "hectares",
+    "hektar"
+   ]
+  },
+  {
+   "kind": "area",
+   "symbol": "ft²",
+   "factor": 0.09290304,
+   "names": [
+    "ft2",
+    "ft²"
+   ]
+  },
+  {
+   "kind": "area",
+   "symbol": "ac",
+   "factor": 4046.8564224,
+   "names": [
+    "ac",
+    "acre",
+    "acres"
+   ]
+  },
+  {
+   "kind": "speed",
+   "symbol": "km/h",
+   "factor": 0.2777777777777778,
+   "names": [
+    "km/h",
+    "kmh"
+   ]
+  },
+  {
+   "kind": "speed",
+   "symbol": "mph",
+   "factor": 0.44704,
+   "names": [
+    "mph",
+    "mi/h"
+   ]
+  },
+  {
+   "kind": "speed",
+   "symbol": "m/s",
+   "factor": 1,
+   "names": [
+    "m/s"
+   ]
+  },
+  {
+   "kind": "speed",
+   "symbol": "kn",
+   "factor": 0.514444444,
+   "names": [
+    "kn",
+    "nudo",
+    "nudos",
+    "knot",
+    "knots",
+    "no",
+    "nos",
+    "noeud",
+    "noeuds",
+    "knoten"
+   ]
+  },
+  {
+   "kind": "data",
+   "symbol": "B",
+   "factor": 1,
+   "names": [
+    "byte",
+    "bytes",
+    "octet",
+    "octets"
+   ]
+  },
+  {
+   "kind": "data",
+   "symbol": "KB",
+   "factor": 1024,
+   "names": [
+    "kb",
+    "kilobyte",
+    "kilobytes"
+   ]
+  },
+  {
+   "kind": "data",
+   "symbol": "MB",
+   "factor": 1048576,
+   "names": [
+    "mb",
+    "megabyte",
+    "megabytes",
+    "mega",
+    "megas"
+   ]
+  },
+  {
+   "kind": "data",
+   "symbol": "GB",
+   "factor": 1073741824,
+   "names": [
+    "gb",
+    "gigabyte",
+    "gigabytes",
+    "giga",
+    "gigas"
+   ]
+  },
+  {
+   "kind": "data",
+   "symbol": "TB",
+   "factor": 1099511627776,
+   "names": [
+    "tb",
+    "terabyte",
+    "terabytes",
+    "tera",
+    "teras"
+   ]
+  },
+  {
+   "kind": "time",
+   "symbol": "s",
+   "factor": 1,
+   "names": [
+    "s",
+    "seg",
+    "sec",
+    "segundo",
+    "segundos",
+    "second",
+    "seconds",
+    "seconde",
+    "secondes",
+    "sekunde",
+    "sekunden"
+   ]
+  },
+  {
+   "kind": "time",
+   "symbol": "min",
+   "factor": 60,
+   "names": [
+    "min",
+    "minuto",
+    "minutos",
+    "minute",
+    "minutes",
+    "minuten"
+   ]
+  },
+  {
+   "kind": "time",
+   "symbol": "h",
+   "factor": 3600,
+   "names": [
+    "h",
+    "hr",
+    "hrs",
+    "hora",
+    "horas",
+    "hour",
+    "hours",
+    "heure",
+    "heures",
+    "stunde",
+    "stunden"
+   ]
+  },
+  {
+   "kind": "time",
+   "symbol": "d",
+   "factor": 86400,
+   "names": [
+    "d",
+    "dia",
+    "dias",
+    "day",
+    "days",
+    "jour",
+    "jours",
+    "tag",
+    "tage",
+    "tagen"
+   ]
+  },
+  {
+   "kind": "time",
+   "symbol": "wk",
+   "factor": 604800,
+   "names": [
+    "wk",
+    "semana",
+    "semanas",
+    "week",
+    "weeks",
+    "semaine",
+    "semaines",
+    "woche",
+    "wochen"
+   ]
+  }
+ ]
+}

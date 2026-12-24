@@ -8,13 +8,14 @@ use super::hands::Held;
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{Act, Sheet};
+use super::sheet::{Act, Menu, Sheet};
 use super::tiles::{name_of, player};
 use super::words::words;
 use crate::config::PinnedApp;
 use crate::{directory, icon_cache, native_text};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_F, VK_F5, VK_Z};
 
@@ -35,6 +36,25 @@ impl raw_window_handle::HasWindowHandle for From {
         // SAFETY: it is the bar's own window, alive while it drags.
         Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(window.into()) })
     }
+}
+
+/// Files go out in a real drag of Windows, so where they are let go decides
+/// what becomes of them. True when something took them.
+pub(super) fn drag_out(window: isize, paths: Vec<String>) -> bool {
+    let icon = paths.first().and_then(|path| icon_cache::icon(path));
+    let taken = Arc::new(AtomicBool::new(false));
+    let told = taken.clone();
+    let dragged = drag::start_drag(
+        &From(window),
+        drag::DragItem::Files(paths.into_iter().map(PathBuf::from).collect()),
+        drag::Image::Raw(icon.unwrap_or_default()),
+        move |end, _| told.store(matches!(end, drag::DragResult::Dropped), Ordering::Release),
+        drag::Options::default(),
+    );
+    if let Err(error) = dragged {
+        log::warn!("bar: files were not dragged: {error}");
+    }
+    taken.load(Ordering::Acquire)
 }
 
 impl Stage {
@@ -191,7 +211,14 @@ impl Stage {
         for used in fly.hear(&self.paint) {
             match used {
                 Used::Act(_, act, held) => self.use_in_flyout(act, held),
-                Used::Menu(menu) => {
+                Used::Menu(None) => {
+                    if let Some(flyout) = self.desk.flyout.as_ref().filter(|one| !one.folder) {
+                        let menu = Menu::Pin(flyout.id.clone());
+                        self.open_menu(menu, self.at_pointer(), false);
+                    }
+                }
+                Used::Blank => {}
+                Used::Menu(Some(menu)) => {
                     let keys = self.desk.fly.as_ref().is_some_and(Panel::by_keyboard);
                     let anchor = match self.desk.fly.as_ref().and_then(Panel::focus_place) {
                         Some(place) if keys => Anchor::Point(place),
@@ -444,17 +471,7 @@ impl Stage {
         // decides whether it is copied or moved.
         fly.let_go();
         let window = fly.window().0 as isize;
-        let icon = icon_cache::icon(&id).unwrap_or_default();
-        let dragged = drag::start_drag(
-            &From(window),
-            drag::DragItem::Files(vec![PathBuf::from(id)]),
-            drag::Image::Raw(icon),
-            |_, _| {},
-            drag::Options::default(),
-        );
-        if let Err(error) = dragged {
-            log::warn!("bar: a file was not dragged: {error}");
-        }
+        drag_out(window, vec![id]);
         self.run_in_flyout(&Act::More);
     }
 

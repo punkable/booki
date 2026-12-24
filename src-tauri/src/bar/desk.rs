@@ -6,9 +6,11 @@ use super::cards::Style;
 use super::comings::Move;
 use super::flyout::Flyout;
 use super::hands::Held;
+use super::hunt::{FileHit, Hunt, Things};
 use super::menu::{self, Around};
 use super::notes::{self, Button, Devices, Note, Notes};
 use super::panel::{Panel, Used};
+use super::peek::Card;
 use super::pins::{self, Place};
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{beside, Act, Kind, Menu, Sheet};
@@ -40,7 +42,12 @@ pub(super) enum Anchor {
     Point([f32; 2]),
     /// Beside what is open, or else the bar.
     Open,
+    /// Its corner, just there.
+    Corner([f32; 2]),
 }
+
+/// Its name, its path, and whether the app itself remembers it.
+type Recent = (String, String, bool);
 
 /// How to have back what was just done.
 enum Undo {
@@ -54,7 +61,7 @@ enum Undo {
 
 /// What took a moment to be known.
 pub(crate) enum Known {
-    Recents(String, Vec<(String, String, bool)>),
+    Recents(String, Vec<Recent>),
     Profiles(Vec<String>),
     /// Whether Blip is here, and where Hex is.
     Partners(bool, Option<String>),
@@ -62,6 +69,9 @@ pub(crate) enum Known {
     /// What is in a folder from a place on, for the question of this number.
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
+    /// What the launcher looks through, and the files of a query.
+    Things(Things),
+    Found(String, Vec<FileHit>),
 }
 
 pub(super) struct Desk {
@@ -75,6 +85,13 @@ pub(super) struct Desk {
     pub fly: Option<Panel>,
     pub flyout: Option<Flyout>,
     pub fly_anchor: Anchor,
+    /// The notch's card.
+    pub card: Option<Panel>,
+    pub card_open: Option<Card>,
+    /// The launcher.
+    pub hunt: Option<Hunt>,
+    pub hunt_panel: Option<Panel>,
+    pub copied_at: Option<Instant>,
     /// The member that is in the hand.
     pub carried: Option<String>,
     /// What the press that is going on closed: it does not open it again.
@@ -83,10 +100,10 @@ pub(super) struct Desk {
     undo: Option<Undo>,
     naming: Option<String>,
     pub devices: Devices,
-    recents: Option<(String, Vec<(String, String, bool)>)>,
-    profiles: Option<Vec<String>>,
-    blip: bool,
-    hex: Option<String>,
+    recents: Option<(String, Vec<Recent>)>,
+    pub profiles: Option<Vec<String>>,
+    pub blip: bool,
+    pub hex: Option<String>,
     partners_at: Option<Instant>,
 }
 
@@ -101,6 +118,11 @@ impl Default for Desk {
             fly: None,
             flyout: None,
             fly_anchor: Anchor::Bar(0.0),
+            card: None,
+            card_open: None,
+            hunt: None,
+            hunt_panel: None,
+            copied_at: None,
             carried: None,
             closed: None,
             notes: Notes::default(),
@@ -118,26 +140,47 @@ impl Default for Desk {
 
 impl Desk {
     pub(super) fn all(&self) -> impl Iterator<Item = &Panel> {
-        [&self.fly, &self.menu, &self.note, &self.ask]
-            .into_iter()
-            .flatten()
+        [
+            &self.fly,
+            &self.menu,
+            &self.note,
+            &self.ask,
+            &self.card,
+            &self.hunt_panel,
+        ]
+        .into_iter()
+        .flatten()
     }
     fn all_mut(&mut self) -> impl Iterator<Item = &mut Panel> {
-        [&mut self.fly, &mut self.menu, &mut self.note, &mut self.ask]
-            .into_iter()
-            .flatten()
+        [
+            &mut self.fly,
+            &mut self.menu,
+            &mut self.note,
+            &mut self.ask,
+            &mut self.card,
+            &mut self.hunt_panel,
+        ]
+        .into_iter()
+        .flatten()
     }
     /// Something that is being used, and keeps the bar out.
     pub(super) fn open(&self) -> bool {
         let open = |panel: &Option<Panel>| panel.as_ref().is_some_and(|panel| panel.shown);
-        open(&self.menu) || open(&self.ask) || open(&self.fly)
+        open(&self.menu) || open(&self.ask) || open(&self.fly) || open(&self.hunt_panel)
     }
     pub(super) fn touch(&mut self) {
         self.all_mut().for_each(Panel::touch);
     }
     pub(super) fn next(&self) -> Option<Instant> {
         let caret = self.all().filter_map(Panel::next).min();
-        self.notes.next().into_iter().chain(caret).min()
+        let copied = self.copied_at.filter(|_| self.hunt.is_some());
+        let copied = copied.map(|at| at + Duration::from_millis(710));
+        self.notes
+            .next()
+            .into_iter()
+            .chain(caret)
+            .chain(copied)
+            .min()
     }
 }
 
@@ -173,7 +216,7 @@ impl Stage {
     // ──────────────────────────── Their place ────────────────────────────
 
     /// Panels follow Windows' text size too.
-    fn panel_scale(&self) -> f32 {
+    pub(super) fn panel_scale(&self) -> f32 {
         self.scale_now * (self.world.text_scale / 100.0).clamp(1.0, 1.6)
     }
 
@@ -205,6 +248,7 @@ impl Stage {
                 let bar = notch.unwrap_or(self.bar);
                 beside(bar, along, size, &self.cfg.edge, self.area, gap)
             }
+            Anchor::Corner(at) => at,
             Anchor::Open => match self.desk.fly.as_ref().filter(|fly| fly.shown) {
                 Some(fly) => {
                     let [x, y, w, h] = fly.frame();
@@ -225,7 +269,7 @@ impl Stage {
         }
     }
 
-    fn middle_of_bar(&self) -> Anchor {
+    pub(super) fn middle_of_bar(&self) -> Anchor {
         let [x, y, w, h] = self.notch.place().filter(|_| !self.out).unwrap_or(self.bar);
         Anchor::Bar(if self.vertical() {
             y + h / 2.0
@@ -259,6 +303,7 @@ impl Stage {
         how: (bool, bool),
     ) {
         let (quiet, keys) = how;
+        let card = matches!(anchor, Anchor::Corner(_));
         let at = self.spot(sheet.size, anchor);
         let scale = self.panel_scale();
         let Some(skin) = &self.skin else { return };
@@ -277,6 +322,7 @@ impl Stage {
         }
         if let Some(panel) = panel {
             panel.calm = !self.world.animations;
+            panel.round(if card { super::peek::RADIUS } else { 8.0 });
             panel.from = match self.cfg.edge.as_str() {
                 "top" => [0.0, -1.0],
                 "left" => [-1.0, 0.0],
@@ -399,9 +445,10 @@ impl Stage {
         self.leave_question();
         self.close_menu();
         self.close_flyout();
+        self.close_hunt();
     }
 
-    fn look_for_partners(&mut self) {
+    pub(super) fn look_for_partners(&mut self) {
         if self
             .desk
             .partners_at
@@ -442,7 +489,14 @@ impl Stage {
     pub(super) fn known(&mut self, known: Known) {
         match known {
             Known::Recents(id, all) => self.desk.recents = Some((id, all)),
-            Known::Profiles(all) => self.desk.profiles = Some(all),
+            Known::Profiles(all) => {
+                self.desk.profiles = Some(all);
+                if self.hunt_open() {
+                    self.look_for_hits();
+                }
+            }
+            Known::Things(things) => self.known_things(things),
+            Known::Found(query, files) => self.found_files(query, files),
             Known::Partners(blip, hex) => (self.desk.blip, self.desk.hex) = (blip, hex),
             Known::Files(asked, from, found) => {
                 if let Some(flyout) = &mut self.desk.flyout {
@@ -707,6 +761,8 @@ impl Stage {
             }
         }
         self.flyout_hands();
+        self.card_hands();
+        self.hunt_hands();
         self.read_on();
         if self.desk.all().any(Panel::waits_to_be_painted) {
             self.wake();
@@ -834,7 +890,7 @@ impl Stage {
                 self.close_flyout();
                 self.ask(what, more);
             }
-            Act::Search => self.ask("launcher", json!({})),
+            Act::Search => self.open_hunt(),
             Act::Remove(id) => self.remove(&id, None),
             Act::TakeOut(id) => {
                 self.change(|pins| {

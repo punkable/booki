@@ -500,9 +500,7 @@ impl Stage {
                 }
                 Tell::Call(call) => self.called(call),
                 Tell::PageCame(dock) => {
-                    if !dock {
-                        self.notch.see_page(&self.app);
-                    } else {
+                    if dock {
                         // It is put on the screen again: this is another one.
                         self.guest = false;
                         self.page = FromPage::default();
@@ -603,7 +601,7 @@ impl Stage {
             Topic::Place => self.notch.sight.place = value.as_str().unwrap_or("").into(),
             Topic::Screen => self.notch.sight.screen = read(value).unwrap_or_default(),
             Topic::Near => self.notch.sight.near(value == true, at),
-            Topic::Tray => self.notch.sight.tray = value.as_array().map_or(0, Vec::len),
+            Topic::Tray => self.hear_tray(&value),
             Topic::Download => {
                 self.notch.sight.download(&value, at);
                 let words = words(native_text::current());
@@ -640,6 +638,7 @@ impl Stage {
             }
             Topic::Plans => seen.plans = read(value).unwrap_or_default(),
             Topic::Agent => {
+                let whole = value.clone();
                 let all = value.as_array().cloned().unwrap_or_else(|| vec![value]);
                 for one in all {
                     let text = |key: &str| one[key].as_str().unwrap_or("").to_string();
@@ -649,7 +648,7 @@ impl Stage {
                         seen.agents.insert(0, (provider, state));
                     }
                 }
-                self.notch.sight.agents = !seen.agents.is_empty();
+                self.hear_agents(&whole);
             }
             Topic::Updates => seen.updates = Some(read(value)),
             Topic::Copied => seen.copied = read(value).unwrap_or_default(),
@@ -1198,7 +1197,7 @@ impl Stage {
             springy: self.cfg.magnify_style == "spring",
             calm: !self.world.animations,
         };
-        let notch = self.step_notch(dt) & self.step_desk(dt);
+        let notch = self.step_notch(dt) & self.step_desk(dt) & self.step_card();
         if !self.out {
             self.moves = !notch;
             return;

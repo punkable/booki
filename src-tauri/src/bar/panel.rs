@@ -14,7 +14,7 @@ use windows::core::{w, Interface, Result, BOOL};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_TRANSITIONS_FORCEDISABLED,
-    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
@@ -41,8 +41,6 @@ use windows::UI::Composition::{
 };
 use windows_numerics::{Vector2, Vector3};
 
-/// As Windows rounds its own menus and panels.
-const RADIUS: f32 = 8.0;
 const BLINK: Duration = Duration::from_millis(530);
 
 /// What someone did to a panel that is for others to do.
@@ -51,7 +49,9 @@ pub(super) enum Used {
     /// A cell was used, with the keys that were held.
     Act(usize, Act, Held),
     /// Its menu was asked for.
-    Menu(Menu),
+    Menu(Option<Menu>),
+    /// It was pressed where there is nothing.
+    Blank,
     /// What is written changed.
     Wrote(String),
     /// Return, while writing.
@@ -94,10 +94,14 @@ pub(super) struct Panel {
     pub scroll: f32,
     wanted: f32,
     press: Option<Press>,
+    /// Letters that had no field yet.
+    loose: String,
     /// What was taken from it is in the hand.
     carries: bool,
     /// Where what is carried would go.
     pub mark: Option<[f32; 4]>,
+    /// As Windows rounds its own menus and panels, or more.
+    radius: f32,
     /// Nothing moves on this PC, and which way the bar is.
     pub calm: bool,
     pub from: [f32; 2],
@@ -232,8 +236,10 @@ impl Panel {
                 scroll: 0.0,
                 wanted: 0.0,
                 press: None,
+                loose: String::new(),
                 carries: false,
                 mark: None,
+                radius: 8.0,
                 calm: false,
                 from: [0.0, 1.0],
                 shown: false,
@@ -273,6 +279,7 @@ impl Panel {
             self.focus = None;
         }
         self.over = None;
+        self.loose.clear();
         let writing = again && self.writing();
         let field = self.sheet.field.take();
         self.sheet = sheet;
@@ -361,7 +368,7 @@ impl Panel {
             self.blur = Some((blur, shape));
         }
         if let Some((blur, shape)) = &self.blur {
-            let round = RADIUS * self.scale;
+            let round = (self.radius * self.scale).min(h / 2.0);
             blur.SetIsVisible(skin.blur)?;
             blur.SetSize(Vector2::new(w, h))?;
             shape.SetSize(Vector2::new(w, h))?;
@@ -504,6 +511,14 @@ impl Panel {
                     let Some(press) = self.press.take() else {
                         continue;
                     };
+                    if press.cell.is_none() && self.over.is_none() {
+                        used.push(Used::Blank);
+                    }
+                    // Taken somewhere, it is asked for where it is let go.
+                    let seeks = |at: &usize| self.sheet.cells[*at].act == Some(Act::Seek);
+                    if let Some(at) = press.cell.filter(seeks) {
+                        used.push(Used::Act(at, Act::Seek, held));
+                    }
                     let same = press.cell.filter(|cell| self.over == Some(*cell));
                     if let Some(at) = same.filter(|_| !press.writing) {
                         self.use_cell(at, held, &mut used);
@@ -513,7 +528,7 @@ impl Panel {
                 Hand::Menu => {
                     self.look_under();
                     let menu = self.over.and_then(|at| self.sheet.cells[at].menu.clone());
-                    used.extend(menu.map(Used::Menu));
+                    used.push(Used::Menu(menu));
                 }
                 Hand::Wheel(turned, held) if held.ctrl => used.push(Used::Zoom(turned)),
                 Hand::Wheel(turned, _) => self.scroll_to(self.wanted + turned * 96.0),
@@ -609,10 +624,18 @@ impl Panel {
 
     fn letter(&mut self, letter: char, used: &mut Vec<Used>) {
         if letter.is_control() || !self.writing() {
-            if !letter.is_control() && self.sheet.field.is_none() {
-                used.push(Used::Wrote(letter.to_string()));
+            if letter.is_control() || (letter == ' ' && self.loose.is_empty()) {
+                return;
             }
-            return;
+            if self.sheet.field.is_none() {
+                // Several can come before there is where to write them.
+                self.loose.push(letter);
+                used.push(Used::Wrote(self.loose.clone()));
+                return;
+            }
+            // Down in the results and typing again: on with what was written.
+            self.write_in(false);
+            self.keys = false;
         }
         let changed = self
             .sheet
@@ -700,7 +723,7 @@ impl Panel {
             }
         } else if is(VK_APPS) || (is(VK_F10) && held.shift) {
             let menu = here.and_then(|at| self.sheet.cells[at].menu.clone());
-            used.extend(menu.map(Used::Menu));
+            used.push(Used::Menu(menu));
         } else {
             used.push(Used::Key(key, held));
         }
@@ -786,12 +809,17 @@ impl Panel {
         // Denser than the bar: it is read over whatever is behind.
         let fill = (
             skin.fill.0,
-            skin.fill.1.max(if skin.blur { 0.86 } else { 0.98 }),
+            skin.fill.1.max(match skin.blur {
+                true if sheet.view[1] > 0.0 && sheet.size[0] > 400.0 => 0.86,
+                true => 0.93,
+                false => 0.98,
+            }),
         );
         let one = |pen: &super::paint::Pen, at: usize| -> Result<()> {
             let cell = &sheet.cells[at];
             let seen = sheet.seen(cell, self.scroll);
-            if !cell.fixed && (seen[1] + seen[3] + 20.0 < top || seen[1] > top + tall.max(1.0)) {
+            let away = seen[1] + seen[3] + 20.0 < top || seen[1] > top + tall;
+            if !cell.fixed && tall > 0.0 && away {
                 return Ok(());
             }
             let here = self.focus == Some(at);
@@ -807,13 +835,13 @@ impl Panel {
                 hint: &sheet.hint,
                 caret,
                 shift: self.shift,
-                tint: sheet.tint,
             };
             parts::cell(pen, cell, seen, &mood)
         };
         paint.draw(surface, self.scale, |pen| {
             let whole = [0.0, 0.0, w, h];
-            let round = Corner::Round(RADIUS);
+            let radius = self.radius.min(h / 2.0);
+            let round = Corner::Round(radius);
             pen.plate(whole, round, fill)?;
             if let Some(tint) = sheet.tint {
                 // Its colour comes down from the top and fades.
@@ -821,14 +849,20 @@ impl Panel {
                 for row in 0..rows {
                     let y = row as f32 * 3.0;
                     let part = 1.0 - row as f32 / rows as f32;
-                    let up = (RADIUS - y - 1.5).max(0.0);
-                    let side = RADIUS - (RADIUS * RADIUS - up * up).sqrt();
+                    let up = (radius - y - 1.5).max(0.0);
+                    let side = radius - (radius * radius - up * up).sqrt();
                     let strip = [side, y, w - side * 2.0, 3.0];
                     pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part))?;
                 }
             }
             let edge = if skin.dark { 0.16 } else { 0.12 };
             pen.line(whole, round, 1.0, (skin.ink, edge))?;
+            if !skin.dark {
+                // The light falls on its edge.
+                let inside = [1.0, 1.0, w - 2.0, h - 2.0];
+                let round = Corner::Round((radius - 1.0).max(0.0));
+                pen.line(inside, round, 1.0, ([255; 3], 0.55))?;
+            }
             let scrolls = |at: &usize| !sheet.cells[*at].fixed;
             let all = 0..sheet.cells.len();
             if tall > 0.0 {
@@ -900,6 +934,25 @@ impl Panel {
     }
     pub(super) fn has_keyboard(&self) -> bool {
         self.shown && unsafe { GetForegroundWindow() } == self.window
+    }
+
+    /// How round it is. Windows only knows its own way, with its shadow.
+    pub(super) fn round(&mut self, radius: f32) {
+        if self.radius != radius {
+            self.radius = radius;
+            let corners = DWMWCP_DONOTROUND;
+            let _ = unsafe {
+                DwmSetWindowAttribute(
+                    self.window,
+                    DWMWA_WINDOW_CORNER_PREFERENCE,
+                    (&raw const corners).cast(),
+                    4,
+                )
+            };
+        }
+    }
+    pub(super) fn pressed(&self) -> bool {
+        self.press.is_some()
     }
 
     /// The pointer is on it.

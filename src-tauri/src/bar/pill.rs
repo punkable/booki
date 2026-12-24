@@ -1,6 +1,7 @@
 //! The one thing worth a glance on the notch at rest, and when it steps out of
 //! the way. The card and the messages are the notch's page's; this is what is
 //! there the rest of the time.
+use super::card::{Agent, Kept};
 use super::cards::Media;
 use crate::config::{Config, PinnedApp};
 use crate::watch::screen::Screen;
@@ -94,12 +95,14 @@ pub(crate) struct Sight {
     visibility: String,
     live: Map<String, Value>,
     song_stays: bool,
-    agents_shown: bool,
+    pub(super) agents_shown: bool,
     focus: Vec<(i64, f64)>,
     pub place: String,
     pub screen: Screen,
     media: Option<Media>,
     heard: Option<Instant>,
+    /// When the song was read.
+    read: Option<Instant>,
     song: Option<Instant>,
     battery: Option<(f32, bool)>,
     volume: Option<(f32, bool)>,
@@ -108,11 +111,15 @@ pub(crate) struct Sight {
     using: BTreeSet<(bool, String)>,
     started: Until<BTreeSet<(bool, String)>>,
     download: Option<(String, Option<f32>)>,
+    /// What is being downloaded, or was when it failed: its id and its name.
+    pub(super) loading: Option<(String, String)>,
+    /// What to do after a block of focus.
+    pub(super) next_task: Option<String>,
     failed: Option<Instant>,
-    pub tray: usize,
+    pub tray: Vec<Kept>,
     /// Windows is holding notifications.
     pub quiet: bool,
-    pub agents: bool,
+    pub agents: Vec<Agent>,
     near: bool,
     left: Option<Instant>,
     nudged: Option<Instant>,
@@ -137,6 +144,20 @@ impl Sight {
                 }
             }
         }
+        fn task(pins: &[PinnedApp]) -> Option<String> {
+            pins.iter().find_map(|pin| {
+                let tasks = pin
+                    .style
+                    .as_ref()
+                    .and_then(|style| style["tasks"].as_array());
+                let own = tasks.filter(|_| pin.widget.as_deref() == Some("focus"));
+                let left = own.into_iter().flatten().find(|task| task["done"] != true);
+                left.and_then(|task| task["text"].as_str())
+                    .map(str::to_string)
+                    .or_else(|| task(&pin.children))
+            })
+        }
+        self.next_task = task(&cfg.pinned);
         self.focus.clear();
         timers(&cfg.pinned, &mut self.focus);
         self.shape = match cfg.notch_mode.as_str() {
@@ -172,6 +193,7 @@ impl Sight {
             }
         }
         self.media = next;
+        self.read = Some(now);
     }
 
     pub(crate) fn battery(&mut self, next: Option<(f32, bool)>, now: Instant) {
@@ -211,6 +233,10 @@ impl Sight {
             Some("start" | "progress") => {
                 let percent = value["percent"].as_f64().filter(|percent| *percent >= 0.0);
                 let percent = percent.map(|percent| percent.round().min(99.0) as f32);
+                let title = value["title"].as_str().filter(|title| !title.is_empty());
+                let known = self.loading.take().filter(|(own, _)| *own == id);
+                let title = title.map(str::to_string).or(known.map(|(_, title)| title));
+                self.loading = Some((id.clone(), title.unwrap_or_default()));
                 self.download = Some((id, percent));
                 self.failed = None;
             }
@@ -343,7 +369,7 @@ impl Sight {
         if level <= 15.0 {
             return Some(Glance::Battery(level));
         }
-        (self.tray > 0 && self.shows("tray")).then_some(Glance::Tray(self.tray))
+        self.keeps_files().then_some(Glance::Tray(self.tray.len()))
     }
 
     fn timer(&self, clock: i64) -> Option<Glance> {
@@ -384,18 +410,71 @@ impl Sight {
         if !self.wide || self.hover || self.screen_is_taken() {
             return false;
         }
-        let agents = self.agents && self.agents_shown;
-        let files = self.tray > 0 && self.shows("tray");
-        if agents || files {
+        if self.has_agents() || self.keeps_files() {
             return true;
         }
-        let recent = self.media.as_ref().is_some_and(|media| {
-            media.playing || self.heard.is_some_and(|heard| now < heard + PAUSED)
-        });
         self.live.get("hoverPreview") == Some(&Value::Bool(true))
-            && (recent && self.shows("media")
+            && (self.recent_song(now).is_some()
                 || self.capturing().is_some()
                 || self.glance(now, clock).is_some())
+    }
+
+    // ────────────────────────────── The card ──────────────────────────────
+
+    pub(super) fn has_agents(&self) -> bool {
+        self.agents_shown && !self.agents.is_empty()
+    }
+    pub(crate) fn keeps_files(&self) -> bool {
+        !self.tray.is_empty() && self.shows("tray")
+    }
+    pub(crate) fn takes_files(&self) -> bool {
+        self.wide && self.shows("tray")
+    }
+    /// The most urgent thing, wherever the notch is.
+    pub(super) fn going_on(&self, now: Instant, clock: i64) -> Option<Glance> {
+        self.idle(now, clock)
+    }
+    pub(crate) fn playing(&self) -> bool {
+        self.media.as_ref().is_some_and(|media| media.playing)
+    }
+    /// The song that is on, or that was a moment ago.
+    pub(super) fn recent_song(&self, now: Instant) -> Option<&Media> {
+        let recent = self.playing() || self.heard.is_some_and(|heard| now < heard + PAUSED);
+        let media = self
+            .media
+            .as_ref()
+            .filter(|_| recent && self.shows("media"))?;
+        (!media.title.is_empty() || !media.artist.is_empty()).then_some(media)
+    }
+    pub(super) fn can_seek(&self) -> bool {
+        self.media.as_ref().is_some_and(|media| media.can_seek)
+    }
+    /// How far the song is, going on by itself since it was read.
+    pub(super) fn song_part(&self, now: Instant) -> Option<f32> {
+        let media = self.media.as_ref()?;
+        let whole = media.duration_ms.filter(|whole| *whole > 0)? as f32;
+        let since = self.read.filter(|_| media.playing);
+        let since = since.map_or(0.0, |read| now.duration_since(read).as_millis() as f32);
+        Some(((media.position_ms? as f32 + since) / whole).min(1.0))
+    }
+    /// Take the song to a part of it: the milliseconds to ask for.
+    pub(crate) fn seek(&mut self, part: f32, now: Instant) -> Option<u64> {
+        let media = self.media.as_mut()?;
+        let to = (media.duration_ms? as f32 * part) as u64;
+        media.position_ms = Some(to);
+        self.read = Some(now);
+        Some(to)
+    }
+    /// Whether the camera and the microphone are used.
+    pub(super) fn used(&self) -> (bool, bool) {
+        let any = |wanted: bool| self.using.iter().any(|(camera, _)| *camera == wanted);
+        (any(true), any(false))
+    }
+    pub(super) fn users(&self) -> String {
+        let mut names: Vec<_> = self.using.iter().map(|(_, name)| name.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        names.join(", ")
     }
 
     /// When something here ends by itself.
@@ -549,7 +628,12 @@ mod tests {
         notch.live.insert("hoverPreview".into(), json!(true));
         assert!(notch.opens(now, 0));
         assert!(!notch.opens(now + PAUSED, 0));
-        notch.tray = 2;
+        let kept = |name: &str| Kept {
+            path: name.into(),
+            name: name.into(),
+            folder: false,
+        };
+        notch.tray = vec![kept("a"), kept("b")];
         assert!(notch.opens(now + PAUSED, 0));
         notch.hover = true;
         assert!(!notch.opens(now, 0), "the pointer brings the dock then");

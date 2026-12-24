@@ -18,6 +18,7 @@ struct Dates {
     /// Bytes and what is a thousand times each, and what parts a number.
     units: Vec<String>,
     decimal: String,
+    group: String,
     /// "AM" and "PM", where the day is told in halves.
     halves: Option<[String; 2]>,
 }
@@ -184,6 +185,12 @@ impl Words {
         self.dated(&self.dates.month_weekday, now, false)
     }
     /// "Wednesday"
+    /// What groups thousands, and what parts the rest.
+    pub(crate) fn marks(&self) -> (char, char) {
+        let one = |text: &str, or| text.chars().next().unwrap_or(or);
+        (one(&self.dates.group, ','), one(&self.dates.decimal, '.'))
+    }
+
     /// "2,4 MB".
     pub(crate) fn size(&self, bytes: u64) -> String {
         let units = &self.dates.units;

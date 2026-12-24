@@ -3,6 +3,7 @@
    and the texts of the five languages. `npm run bar:assets` writes the copies
    again after changing any of them; `--check` only says whether they are the
    same. */
+import { KINDS, NATURAL } from "../src/dock/units.js";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ICON_LIBRARY, libGlyphSVG } from "../src/icon-library.js";
@@ -54,6 +55,7 @@ function dates(lang) {
     dayShort: pattern({ day: "numeric", month: "short" }),
     units: ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"].map((unit) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" })
       .formatToParts(5).find((part) => part.type === "unit").value),
+    group: new Intl.NumberFormat(locale).formatToParts(12345.6).find((part) => part.type === "group").value,
     decimal: new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal").value,
     halves: new Intl.DateTimeFormat(locale, { hour: "2-digit" }).resolvedOptions().hour12 ? ["AM", "PM"] : null,
   };
@@ -89,7 +91,10 @@ for (const lang of LANGUAGES) {
 }
 
 const folder = new URL("../src-tauri/src/bar/", import.meta.url);
-const files = { "glyphs.json": glyphs, "words.json": words };
+// Every unit with the names people give it, as the launcher reads them.
+const units = { natural: NATURAL, units: Object.entries(KINDS).flatMap(([kind, rows]) => rows.map(([symbol, factor, short, names]) =>
+  ({ kind, symbol, factor: factor ?? 0, names: `${short} ${names}`.split(" ").filter(Boolean) }))) };
+const files = { "glyphs.json": glyphs, "words.json": words, "units.json": units };
 const stale = [];
 for (const [name, value] of Object.entries(files)) {
   const file = fileURLToPath(new URL(name, folder)), next = `${JSON.stringify(value, null, 1)}\n`;
