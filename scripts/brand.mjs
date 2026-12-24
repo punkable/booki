@@ -73,6 +73,8 @@ const side = await bitmap("app/installer/sidebar.bmp", tall, 164, 314);
 const head = await bitmap("app/installer/header.bmp", `<div style="background:#fff;position:absolute;inset:0"></div><div style="position:absolute;left:14px;top:15px">${sized(logo(INK), 122, 26)}</div>`, 150, 57);
 for (const [name, text, w, h] of [["isotype", art.isotype, 1024, 1024], ["isotypewhite", art.isotype, 1024, 1024], ["logo", art.logo, 1820, 380], ["logowhite", art.logowhite, 1820, 380], ["tile", svg(tile()), 1024, 1024]]) put(`docs/brand/png/${name}.png`, await shot(sized(text, w, h), w, h));
 
+// Side by side, for the README: on any page, light or dark.
+put("docs/brand/png/shapes.png", await shot(`<div style="background:#f3e4cb;position:absolute;inset:0;display:flex;align-items:center;justify-content:space-around;padding:0 40px">${[...Object.values(marks), tile()].map((one) => sized(svg(one), 200)).join("")}</div>`, 1600, 290));
 // All of her shapes together.
 put("docs/brand/png/marks.png", await shot(`<div style="background:#faf7f1;position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);place-items:center">${[...Object.values(marks), tile()].map((one) => sized(svg(one), 400)).join("")}</div>`, 1536, 1024));
 

@@ -8,7 +8,7 @@
 <h1 align="center">Booki</h1>
 
 <p align="center"><strong>A light dock for Windows, made in Rust.</strong><br/>
-Your apps, folders and live widgets in one bar, on any edge of any screen, for about 10 MB of memory.<br/>
+Your apps, folders and live widgets in one bar, on any edge of any screen, for under 10 MB of memory at rest.<br/>
 Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
@@ -184,15 +184,6 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 
 </details>
 
-<details>
-<summary><b>The capybara</b></summary>
-
-<p align="center"><img src="docs/presentation/brand.jpg" width="1000" alt="Mockups with Booki's capybara: a poster of her pond on an ochre wall, an enamel pin, a mug and six stickers on a laptop" /></p>
-
-She lives in a pond, by day in the light theme and by night in the dark one, looks over the dock in the logo, and sleeps where there is nothing. All her shapes are in the [brand guide](docs/brand/README.md). These four are mockups made with AI from the drawings; the things in them are not for sale.
-
-</details>
-
 <!-- booki:media:start -->
 <p align="center"><sub>Branch preview based on v2.0.0, with example icons and data. Includes unpublished changes; downloads point to the stable release.</sub></p>
 <!-- booki:media:end -->
@@ -299,15 +290,13 @@ Releases are built from version tags through [release.yml](.github/workflows/rel
 
 ## Meet Booki
 
-<p align="center">
-  <img src="docs/mascot/happy-motion.webp" width="100" alt="Booki nods hello" />
-  <img src="docs/mascot/content-motion.webp" width="100" alt="Content" />
-  <img src="docs/mascot/excited-motion.webp" width="100" alt="Excited" />
-  <img src="docs/mascot/surprised.webp" width="100" alt="Surprised" />
-  <img src="docs/mascot/sad.webp" width="100" alt="Sad" />
-</p>
+<p align="center"><img src="docs/brand/png/shapes.png" width="1000" alt="Booki's capybara in six shapes: from the side, blocky, from the front, looking over the dock, asleep on it, and on her green tile" /></p>
 
-The [Blender portraits](tools/mascot/README.md) are documentation artwork. The app and installers use the original 2D capybara.
+Booki is a capybara who lives in a pond, by day in the light theme and by night in the dark one. She looks over the dock in the logo, tells you things in Settings, and sleeps where there is nothing.
+
+<p align="center"><img src="docs/presentation/brand.jpg" width="1000" alt="Mockups with Booki's capybara: a poster of her pond on an ochre wall, an enamel pin, a mug and six stickers on a laptop" /></p>
+
+These four are mockups made with AI from the drawings; the things in them are not for sale. The rest is in the [brand guide](docs/brand/README.md).
 
 ## License and credits
 
