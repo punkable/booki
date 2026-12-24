@@ -1142,9 +1142,14 @@ impl Panel {
             ]
         };
         let sheet = &self.sheet;
+        // Of a list that is shut, what it is comes before what it has.
+        let told = |cell: &super::sheet::Cell| match cell.look {
+            Look::Drop => (cell.detail.clone(), cell.name.clone()),
+            _ => (cell.name.clone(), cell.detail.clone()),
+        };
         let items = sheet.cells.iter().map(|cell| Item {
-            name: cell.name.clone(),
-            detail: cell.detail.clone(),
+            name: told(cell).0,
+            detail: told(cell).1,
             role: cell.role(),
             at: place(sheet.seen(cell, self.scroll)),
             on: cell.on.filter(|_| cell.act.is_some()),

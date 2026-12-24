@@ -40,8 +40,12 @@ function Save-Window([string]$Label) {
   $image.Save((Join-Path $Out "$Label.png"), [System.Drawing.Imaging.ImageFormat]::Png); $on.Dispose(); $image.Dispose()
 }
 function Find-Named([string]$Name) {
-  $window = Get-Settings
-  if ($window) { $window.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)) | Where-Object { $_.GetSupportedPatterns().Count } | Select-Object -First 1 }
+  $window = Get-Settings; if (-not $window) { return }
+  # By its name, or by what is told of it: several buttons say "Turn on".
+  foreach ($by in [System.Windows.Automation.AutomationElement]::NameProperty, [System.Windows.Automation.AutomationElement]::HelpTextProperty) {
+    $found = $window.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($by, $Name)) | Where-Object { $_.GetSupportedPatterns().Count } | Select-Object -First 1
+    if ($found) { return $found }
+  }
 }
 function Use-Named([string]$Name) {
   $one = Find-Named $Name
@@ -94,7 +98,7 @@ foreach ($tone in 'dark', 'light') {
   foreach ($page in $Pages) {
     Use-Named $titles[$page]; Start-Sleep -Milliseconds 400; Save-Window "$page-$tone"
     # What does not fit is under it.
-    foreach ($part in 2..5) { Turn-Wheel 5; Save-Window "$page-$tone-$part" }
+    foreach ($part in 2..4) { Turn-Wheel 7; Save-Window "$page-$tone-$part" }
   }
   Stop-Settings "prefs-$tone"
 }
