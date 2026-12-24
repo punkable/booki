@@ -13,9 +13,9 @@ Free, open source, no account. For Windows 10 and 11.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.0.0/Booki_2.0.0_x64-setup.exe"><b>Download for Windows v2.0.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.0.0/Booki_2.0.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.0.0.md">What's new v2.0.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.1.0/Booki_2.1.0_x64-setup.exe"><b>Download for Windows v2.1.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.1.0/Booki_2.1.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.1.0.md">What's new v2.1.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -92,28 +92,25 @@ Measured on a Windows Server 2025 with six pins on the dock, a minute and a half
 <p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
 
 <!-- booki:news:start -->
-## What's new in 2.0.0
+## What's new in 2.1.0
 
-The dock, redrawn in Rust: lighter, quieter, and it learns how you work
+A new face, and nothing but Rust underneath
 
-- About two thirds of Booki’s code is Rust now: the engine, the dock, the notch and almost everything they open. Settings and the larger panels (notes, weather, focus, AI usage, updates and the Collector) are still web pages, loaded only while you use them. The earlier web dock stays as a spare, in case the new one does not draw well on a PC.
-- Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.
-- Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.
-- An open app is recognised by its program and not by the title of its window: a song playing or an open file no longer make it look closed, or open twice.
-- When the dock hides, it gives back the memory it does not need.
-- Appearance is new: themes made from the colours of your wallpaper, tried on by hovering, your own colour with a strip or a dropper, and what people change most in plain sight.
-- If an app is uninstalled or moves, Booki sorts it out without interrupting you and writes it down in Settings › Notices, with a button to bring it back. You also choose there what may notify you.
-- Booki learns which app you use at each hour and which one you open next, and offers it at the end of the dock. It stays on your PC: see it, turn it off or erase it in Settings › Learning.
-- The battery of AirPods and Beats, each side and the case, and headphones connect from the volume panel.
-- Settings is arranged in categories, each page with its colour. Apps & folders and Widgets are new.
-- Profiles and backups have a page of their own, and Home, Dock and Notch show with pictures what each choice changes.
-- Updates for your apps show their icon, with the parts of Windows apart.
-- Optional: with your own OpenCode Go plan, ask Booki in your own words to arrange the dock. You see the changes before accepting them and can undo them.
-- The AI usage widget reads Codex again, and now OpenCode too.
-- Blip also works if you installed it from the Microsoft Store, and an app you decide to keep no longer disappears again.
-- What hides from screen captures no longer leaves its glass behind, a crowded dock shrinks until everything fits, and screen readers read and press the dock, its menus and its panels.
+- The capybara is drawn again: on her green tile as the icon, over the dock in the logo, and asleep where there is nothing.
+- She has a pond of her own, by day in the light theme and by night in the dark one. You will see it in the installer and in About.
+- No web page and no framework is left in Booki: it draws the dock, the notch, Settings and every panel by itself.
+- One dock and nothing waiting in reserve. If the graphics card fails it draws without it, and if Booki falls, Windows opens it again.
+- The installer is 2.7 MB, before 4.2, and at rest it takes under 10 MB of memory.
+- Styles change colour, material, shape and movement at once, over your own wallpaper. There are six, and you can keep yours.
+- The preview stays in sight while you go down, and resting on an option tries it.
+- The first tip says how the dock is used, and Home begins with the first steps.
+- An icon dragged off the dock is taken off wherever you let it go, and what you bring from the desktop stays where you drop it.
+- A right click beside an icon opens the dock's menu.
+- Notes have several lines, selection and undo, and are saved while you write.
+- Settings follow Windows' text size, touch and the screen reader.
+- The buttons of a reminder have their words again, notices are not cut, and an icon on a network folder that is off no longer holds up the others.
 
-[Full release notes](docs/releases/v2.0.0.md)
+[Full release notes](docs/releases/v2.1.0.md)
 <!-- booki:news:end -->
 
 ## Get started
@@ -176,7 +173,7 @@ With transparency turned off in Windows, the dock is opaque.
 <details>
 <summary><b>The notch and AI agents</b></summary>
 
-<p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="The Booki notch: at rest, one line with the song, and open with the song and the agents at work" /></p>
+<p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="The Booki notch over a night pond: at rest with a timer, in one line, and open with the timer and two agents at work" /></p>
 
 Supported agents at work are listed when you open the notch and never show up by themselves. Set separate rules for maximized windows and playing video. In full screen, choose whether a critical battery can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
 
@@ -185,7 +182,7 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Branch preview based on v2.0.0, with example icons and data. Includes unpublished changes; downloads point to the stable release.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.1.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 ## Everyday controls
@@ -240,9 +237,9 @@ Collector supports video, audio, files and galleries: paste one link per line to
 
 | Version | What changed |
 |---|---|
+| [2.0.0](docs/releases/v2.0.0.md) | The dock, redrawn in Rust: lighter, quieter, and it learns how you work |
 | [1.5.0](docs/releases/v1.5.0.md) | Blip and Hex, menus you can read and batteries you can trust |
 | [1.4.0](docs/releases/v1.4.0.md) | Better looking, quieter and attentive to how you use it |
-| [1.3.0](docs/releases/v1.3.0.md) | A dock that tells you, reminds you and finds things |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

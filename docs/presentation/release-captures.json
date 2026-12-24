@@ -1,10 +1,14 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "edition": "official",
   "kind": "Booki on a real Windows, with made-up notes, tasks and readings",
   "files": {
     "docs/presentation/banner-light.jpg": "3e0f811cd7dfd2ec0e94cecd3b73e892a1f20f7599fd094d7c5caf6a164a5f76",
     "docs/presentation/banner-dark.jpg": "2e372628889469ea0c920839d91100a9e6b46be5c2b0eda5002eedf57282678a",
+    "docs/presentation/social-square-en.jpg": "0416ed8a5be61805571715c15fc0713efa80afba1282b654eeb96e48ead7de2a",
+    "docs/presentation/social-square-es.jpg": "18d8c95a49ec8bb15293398928155fc7c040f20890c6468bd50102499fb1dae3",
+    "docs/presentation/social-story-en.jpg": "aeb75a2b795c061e425d8319dc26f051ba23d64beba712cab1f430d87ab449ba",
+    "docs/presentation/social-story-es.jpg": "876ac6e41e0891f58c86f7bb92317b488f95a989d783147027bb73b68dadcad1",
     "docs/presentation/hero-en.jpg": "b48c0cbfa839d5790e6eb705790e84afff3fc85e12e7d925ffaf1929b8ac7eeb",
     "docs/presentation/dark-en.jpg": "b5924730ad8125222831c7050c1f6c90d6e4a43e47b07b35e1fd83ca1ad4e84e",
     "docs/presentation/settings-en.jpg": "e5a7922e817f87b139005217e1525d8b1dfbcd36bfea4be6125dce915fa1a2d6",

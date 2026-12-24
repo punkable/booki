@@ -1,6 +1,62 @@
 {
  "en": [
   {
+   "version": "2.1.0",
+   "date": "Dec 24, 2026",
+   "headline": "A new face, and nothing but Rust underneath",
+   "sections": [
+    [
+     "sparkles",
+     "A new face",
+     [
+      "The capybara is drawn again: on her green tile as the icon, over the dock in the logo, and asleep where there is nothing.",
+      "She has a pond of her own, by day in the light theme and by night in the dark one. You will see it in the installer and in About."
+     ]
+    ],
+    [
+     "zap",
+     "Booki has moved to Rust",
+     [
+      "No web page and no framework is left in Booki: it draws the dock, the notch, Settings and every panel by itself.",
+      "One dock and nothing waiting in reserve. If the graphics card fails it draws without it, and if Booki falls, Windows opens it again.",
+      "The installer is 2.7 MB, before 4.2, and at rest it takes under 10 MB of memory."
+     ]
+    ],
+    [
+     "palette",
+     "Appearance",
+     [
+      "Styles change colour, material, shape and movement at once, over your own wallpaper. There are six, and you can keep yours.",
+      "The preview stays in sight while you go down, and resting on an option tries it."
+     ]
+    ],
+    [
+     "grid",
+     "Dock and groups",
+     [
+      "The first tip says how the dock is used, and Home begins with the first steps.",
+      "An icon dragged off the dock is taken off wherever you let it go, and what you bring from the desktop stays where you drop it.",
+      "A right click beside an icon opens the dock's menu."
+     ]
+    ],
+    [
+     "settings",
+     "Settings and dock",
+     [
+      "Notes have several lines, selection and undo, and are saved while you write.",
+      "Settings follow Windows' text size, touch and the screen reader."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "The buttons of a reminder have their words again, notices are not cut, and an icon on a network folder that is off no longer holds up the others."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.0.0",
    "date": "Dec 24, 2026",
    "headline": "The dock, redrawn in Rust: lighter, quieter, and it learns how you work",
@@ -151,49 +207,65 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "1.3.0",
-   "date": "Dec 22, 2026",
-   "headline": "A dock that tells you, reminds you and finds things",
+   "version": "2.1.0",
+   "date": "24 dic 2026",
+   "headline": "Cara nueva, y solo Rust por debajo",
    "sections": [
     [
-     "search",
-     "App search",
-     [
-      "The launcher does sums and conversions, finds your files and runs actions such as lock, mute or start focusing."
-     ]
-    ],
-    [
      "sparkles",
-     "Notch",
+     "Cara nueva",
      [
-      "The notch shows how a download is going and which app is using the microphone or camera, and lets you move through the song.",
-      "Drop files on the notch to keep them there for a while, then drag them into another app.",
-      "If you want, the notch shows notifications from the apps you choose and icons count the ones waiting. Off by default."
-     ]
-    ],
-    [
-     "settings",
-     "Every day",
-     [
-      "Write a task with a time, like “Call Ana 17:30”, and Booki reminds you. It can repeat too.",
-      "Open a whole group at once, and give any app, group or widget its own keyboard shortcut.",
-      "Clipboard history keeps the pictures you copy too."
+      "La capibara está dibujada de nuevo: sobre su ficha verde en el icono, asomada tras el dock en el logo y dormida donde no hay nada.",
+      "Tiene su propio estanque, de día en el tema claro y de noche en el oscuro. Lo verás en el instalador y en Acerca de."
      ]
     ],
     [
      "zap",
-     "Reliability",
+     "Booki se ha pasado a Rust",
      [
-      "Booki does less while idle: Windows tells it what changed, and it only measures what you can see.",
-      "Moving large folders no longer freezes the dock, you are told whenever something cannot be opened, and folders load to the end however fast you scroll."
+      "En Booki ya no queda ninguna página web ni ningún framework: dibuja por sí mismo el dock, el notch, Ajustes y todos los paneles.",
+      "Un solo dock, sin nada de reserva. Si falla la tarjeta gráfica, dibuja sin ella; y si Booki se cae, Windows lo vuelve a abrir.",
+      "El instalador ocupa 2,7 MB, antes 4,2, y en reposo usa menos de 10 MB de memoria."
+     ]
+    ],
+    [
+     "palette",
+     "Apariencia",
+     [
+      "Los estilos cambian color, material, forma y movimiento a la vez, sobre tu propio fondo. Hay seis y puedes guardar el tuyo.",
+      "La vista previa sigue a la vista mientras bajas, y al pasar por una opción la pruebas."
+     ]
+    ],
+    [
+     "grid",
+     "Dock y grupos",
+     [
+      "El primer consejo explica cómo se usa el dock, e Inicio empieza por los primeros pasos.",
+      "Un icono arrastrado fuera del dock se quita donde lo sueltes, y lo que traes del escritorio se queda donde lo dejas.",
+      "El clic derecho junto a un icono abre el menú del dock."
+     ]
+    ],
+    [
+     "settings",
+     "Ajustes y dock",
+     [
+      "Las notas tienen varias líneas, selección y deshacer, y se guardan mientras escribes.",
+      "Ajustes respeta el tamaño de texto de Windows, el táctil y el lector de pantalla."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilidad",
+     [
+      "Los botones de los recordatorios vuelven a tener texto, los avisos no se cortan y un icono en una carpeta de red apagada ya no retrasa a los demás."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "2.0.0",
    "date": "24 dic 2026",
@@ -345,49 +417,65 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "1.3.0",
-   "date": "22 dic 2026",
-   "headline": "Un dock que avisa, recuerda y encuentra",
+   "version": "2.1.0",
+   "date": "24 de dez. de 2026",
+   "headline": "Cara nova, e só Rust por baixo",
    "sections": [
     [
-     "search",
-     "Buscador de apps",
-     [
-      "El buscador hace cuentas y conversiones, encuentra tus archivos y ejecuta acciones como bloquear, silenciar o empezar un rato de concentración."
-     ]
-    ],
-    [
      "sparkles",
-     "Notch",
+     "Cara nova",
      [
-      "El notch muestra cómo va una descarga y qué app usa el micrófono o la cámara, y te deja avanzar por la canción.",
-      "Suelta archivos en el notch para guardarlos ahí un rato y arrástralos después a otra app.",
-      "Si quieres, el notch muestra las notificaciones de las apps que elijas y los iconos cuentan las pendientes. Viene apagado."
-     ]
-    ],
-    [
-     "settings",
-     "Día a día",
-     [
-      "Escribe una tarea con hora, como «Llamar a Ana 17:30», y Booki te avisa. También puede repetirse.",
-      "Abre un grupo entero de una vez y da un atajo de teclado propio a cualquier app, grupo o widget.",
-      "El historial del portapapeles guarda también las imágenes que copias."
+      "A capivara foi redesenhada: sobre a ficha verde no ícone, atrás do dock no logo e dormindo onde não há nada.",
+      "Ela tem seu próprio lago, de dia no tema claro e de noite no escuro. Você o verá no instalador e em Sobre."
      ]
     ],
     [
      "zap",
-     "Fiabilidad",
+     "O Booki passou para Rust",
      [
-      "Booki trabaja menos en reposo: Windows le avisa de los cambios y solo mide lo que tienes a la vista.",
-      "Mover carpetas grandes ya no congela el dock, siempre se avisa cuando algo no se puede abrir y las carpetas cargan enteras aunque bajes rápido."
+      "Não resta nenhuma página web nem framework no Booki: ele mesmo desenha o dock, o notch, as Configurações e todos os painéis.",
+      "Um só dock, sem nada de reserva. Se a placa de vídeo falhar, ele desenha sem ela; e se o Booki cair, o Windows o abre de novo.",
+      "O instalador tem 2,7 MB, antes 4,2, e em repouso usa menos de 10 MB de memória."
+     ]
+    ],
+    [
+     "palette",
+     "Aparência",
+     [
+      "Os estilos mudam cor, material, forma e movimento de uma vez, sobre o seu papel de parede. São seis, e você pode guardar o seu.",
+      "A prévia continua à vista enquanto você desce, e passar por uma opção já a experimenta."
+     ]
+    ],
+    [
+     "grid",
+     "Dock e grupos",
+     [
+      "A primeira dica explica como usar o dock, e o Início começa pelos primeiros passos.",
+      "Um ícone arrastado para fora do dock sai onde você o soltar, e o que vem da área de trabalho fica onde você deixar.",
+      "O clique direito ao lado de um ícone abre o menu do dock."
+     ]
+    ],
+    [
+     "settings",
+     "Ajustes e dock",
+     [
+      "As notas têm várias linhas, seleção e desfazer, e são salvas enquanto você escreve.",
+      "As Configurações seguem o tamanho de texto do Windows, o toque e o leitor de tela."
+     ]
+    ],
+    [
+     "check",
+     "Confiabilidade",
+     [
+      "Os botões dos lembretes têm texto de novo, os avisos não são cortados e um ícone em uma pasta de rede desligada não atrasa mais os outros."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "2.0.0",
    "date": "24 de dez. de 2026",
@@ -539,49 +627,65 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "1.3.0",
-   "date": "22 de dez. de 2026",
-   "headline": "Um dock que avisa, lembra e encontra",
+   "version": "2.1.0",
+   "date": "24 déc. 2026",
+   "headline": "Un nouveau visage, et rien que du Rust dessous",
    "sections": [
     [
-     "search",
-     "Busca de apps",
-     [
-      "O buscador faz contas e conversões, encontra seus arquivos e executa ações como bloquear, silenciar ou começar a se concentrar."
-     ]
-    ],
-    [
      "sparkles",
-     "Notch",
+     "Un nouveau visage",
      [
-      "O notch mostra o andamento de um download e qual app usa o microfone ou a câmera, e permite avançar na música.",
-      "Solte arquivos no notch para guardá-los ali por um tempo e depois arraste-os para outro app.",
-      "Se quiser, o notch mostra as notificações dos apps que você escolher e os ícones contam as pendentes. Vem desativado."
-     ]
-    ],
-    [
-     "settings",
-     "Dia a dia",
-     [
-      "Escreva uma tarefa com hora, como “Ligar para Ana 17:30”, e o Booki avisa você. Também pode se repetir.",
-      "Abra um grupo inteiro de uma vez e dê um atalho de teclado próprio a qualquer app, grupo ou widget.",
-      "O histórico da área de transferência também guarda as imagens que você copia."
+      "Le capybara est redessiné : sur sa tuile verte pour l'icône, derrière le dock pour le logo, et endormi là où il n'y a rien.",
+      "Il a son étang, de jour avec le thème clair et de nuit avec le sombre. Vous le verrez dans l'installateur et dans À propos."
      ]
     ],
     [
      "zap",
-     "Confiabilidade",
+     "Booki est passé à Rust",
      [
-      "O Booki trabalha menos em repouso: o Windows avisa o que mudou e ele só mede o que está à vista.",
-      "Mover pastas grandes não congela mais o dock, você é avisado quando algo não abre e as pastas carregam até o fim mesmo rolando rápido."
+      "Il ne reste ni page web ni framework dans Booki : il dessine lui-même le dock, le notch, les Réglages et tous les panneaux.",
+      "Un seul dock, rien en réserve. Si la carte graphique échoue, il dessine sans elle ; si Booki tombe, Windows le rouvre.",
+      "L'installateur pèse 2,7 Mo, contre 4,2 avant, et au repos il utilise moins de 10 Mo de mémoire."
+     ]
+    ],
+    [
+     "palette",
+     "Apparence",
+     [
+      "Les styles changent couleur, matière, forme et mouvement d'un coup, sur votre fond d'écran. Il y en a six, et vous pouvez garder le vôtre.",
+      "L'aperçu reste visible quand vous descendez, et survoler une option l'essaie."
+     ]
+    ],
+    [
+     "grid",
+     "Dock et groupes",
+     [
+      "Le premier conseil explique le dock, et l'Accueil commence par les premiers pas.",
+      "Une icône glissée hors du dock est retirée où que vous la lâchiez, et ce qui vient du bureau reste où vous le posez.",
+      "Le clic droit à côté d'une icône ouvre le menu du dock."
+     ]
+    ],
+    [
+     "settings",
+     "Paramètres et dock",
+     [
+      "Les notes ont plusieurs lignes, la sélection et l'annulation, et s'enregistrent pendant que vous écrivez.",
+      "Les Réglages suivent la taille du texte de Windows, le tactile et le lecteur d'écran."
+     ]
+    ],
+    [
+     "check",
+     "Fiabilité",
+     [
+      "Les boutons des rappels ont retrouvé leur texte, les avis ne sont plus coupés, et une icône sur un dossier réseau éteint ne retarde plus les autres."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "2.0.0",
    "date": "24 déc. 2026",
@@ -733,49 +837,65 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "1.3.0",
-   "date": "22 déc. 2026",
-   "headline": "Un dock qui prévient, rappelle et retrouve",
+   "version": "2.1.0",
+   "date": "24. Dez. 2026",
+   "headline": "Ein neues Gesicht, und darunter nur noch Rust",
    "sections": [
     [
-     "search",
-     "Recherche d’apps",
-     [
-      "Le lanceur fait des calculs et des conversions, trouve vos fichiers et lance des actions comme verrouiller, couper le son ou se concentrer."
-     ]
-    ],
-    [
      "sparkles",
-     "Notch",
+     "Ein neues Gesicht",
      [
-      "Le notch montre où en est un téléchargement et quelle app utilise le micro ou la caméra, et permet d’avancer dans le morceau.",
-      "Déposez des fichiers sur le notch pour les y garder un moment, puis glissez-les dans une autre app.",
-      "Si vous le souhaitez, le notch affiche les notifications des apps choisies et les icônes comptent celles en attente. Désactivé par défaut."
-     ]
-    ],
-    [
-     "settings",
-     "Au quotidien",
-     [
-      "Écrivez une tâche avec une heure, comme « Appeler Ana 17:30 », et Booki vous prévient. Elle peut aussi se répéter.",
-      "Ouvrez tout un groupe d’un coup et donnez son propre raccourci clavier à une app, un groupe ou un widget.",
-      "L’historique du presse-papiers garde aussi les images que vous copiez."
+      "Das Capybara ist neu gezeichnet: auf seiner grünen Kachel als Symbol, hinter dem Dock im Logo und schlafend, wo nichts ist.",
+      "Es hat einen eigenen Teich, bei Tag im hellen und bei Nacht im dunklen Design. Du siehst ihn im Installer und unter Über."
      ]
     ],
     [
      "zap",
-     "Fiabilité",
+     "Booki ist auf Rust umgezogen",
      [
-      "Booki en fait moins au repos : Windows lui signale les changements et il ne mesure que ce qui est visible.",
-      "Déplacer de gros dossiers ne fige plus le dock, vous êtes prévenu quand rien ne s’ouvre et les dossiers se chargent jusqu’au bout même en défilant vite."
+      "In Booki steckt keine Webseite und kein Framework mehr: Es zeichnet Dock, Notch, Einstellungen und alle Fenster selbst.",
+      "Ein Dock, nichts in Reserve. Fällt die Grafikkarte aus, zeichnet es ohne sie; stürzt Booki ab, öffnet Windows es wieder.",
+      "Der Installer ist 2,7 MB groß, vorher 4,2, und im Ruhezustand braucht es weniger als 10 MB Speicher."
+     ]
+    ],
+    [
+     "palette",
+     "Aussehen",
+     [
+      "Stile ändern Farbe, Material, Form und Bewegung auf einmal, auf deinem Hintergrund. Es gibt sechs, und du kannst deinen behalten.",
+      "Die Vorschau bleibt beim Scrollen sichtbar, und wer auf einer Option verweilt, probiert sie aus."
+     ]
+    ],
+    [
+     "grid",
+     "Dock und Gruppen",
+     [
+      "Der erste Tipp erklärt das Dock, und Start beginnt mit den ersten Schritten.",
+      "Ein Symbol, das du vom Dock ziehst, verschwindet, wo du es loslässt, und was vom Desktop kommt, bleibt, wo du es ablegst.",
+      "Ein Rechtsklick neben einem Symbol öffnet das Menü des Docks."
+     ]
+    ],
+    [
+     "settings",
+     "Einstellungen und Dock",
+     [
+      "Notizen haben mehrere Zeilen, Auswahl und Rückgängig und werden beim Schreiben gespeichert.",
+      "Die Einstellungen folgen der Textgröße von Windows, Touch und dem Screenreader."
+     ]
+    ],
+    [
+     "check",
+     "Zuverlässigkeit",
+     [
+      "Die Knöpfe der Erinnerungen haben wieder Text, Hinweise werden nicht abgeschnitten, und ein Symbol in einem ausgeschalteten Netzwerkordner hält die anderen nicht mehr auf."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "2.0.0",
    "date": "24. Dez. 2026",
@@ -924,46 +1044,6 @@
      "Zuverlässigkeit",
      [
       "Booki weiß, was auf jedem Bildschirm ist: Auf einem eine Serie zu sehen und auf dem anderen zu arbeiten, holt weder Dock noch Notch hervor. Es ist auch schlanker."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "1.3.0",
-   "date": "22. Dez. 2026",
-   "headline": "Ein Dock, das Bescheid gibt, erinnert und findet",
-   "sections": [
-    [
-     "search",
-     "App-Suche",
-     [
-      "Der Launcher rechnet und wandelt um, findet deine Dateien und führt Aktionen wie Sperren, Stummschalten oder Fokus starten aus."
-     ]
-    ],
-    [
-     "sparkles",
-     "Notch",
-     [
-      "Die Notch zeigt, wie weit ein Download ist und welche App Mikrofon oder Kamera nutzt, und lässt dich im Song springen.",
-      "Lege Dateien auf der Notch ab, um sie dort kurz zu behalten, und ziehe sie später in eine andere App.",
-      "Auf Wunsch zeigt die Notch Benachrichtigungen ausgewählter Apps und Symbole zählen die wartenden. Standardmäßig aus."
-     ]
-    ],
-    [
-     "settings",
-     "Im Alltag",
-     [
-      "Schreib eine Aufgabe mit Uhrzeit, etwa „Ana anrufen 17:30“, und Booki erinnert dich. Auch wiederholt.",
-      "Öffne eine ganze Gruppe auf einmal und gib jeder App, Gruppe oder jedem Widget ein eigenes Tastenkürzel.",
-      "Der Zwischenablageverlauf behält auch kopierte Bilder."
-     ]
-    ],
-    [
-     "zap",
-     "Zuverlässigkeit",
-     [
-      "Booki tut im Leerlauf weniger: Windows meldet Änderungen und gemessen wird nur, was du siehst.",
-      "Das Verschieben großer Ordner friert das Dock nicht mehr ein, du erfährst immer, wenn sich etwas nicht öffnen lässt, und Ordner laden auch bei schnellem Scrollen vollständig."
      ]
     ]
    ]

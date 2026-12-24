@@ -48,12 +48,25 @@ function desk() {
   </svg>${placed(part("group-light", [0, 0, 1920, 1080], 1100 / 1920, "day", "border-radius:6px"), 230, 90)}`;
 }
 const banner = (dark) => `${part(dark ? "hero-dark" : "hero-light", [0, 170, 1920, 876], 1600 / 1920, dark ? "night" : "day")}${placed(word(dark), 150, 92, "width:360px")}`;
+/* For the networks: her pond as tall as it is asked for, with the dock as large
+   as it is on a screen, going on out of the picture. */
+const SAYS = { en: "A light dock for Windows", es: "Un dock ligero para Windows" };
+const social = (lang, dark, tall) => {
+  const sky = tall - 1080, ink = dark ? "#f3e4cb" : "#302f35";
+  return `${placed(part(dark ? "hero-dark" : "hero-light", [206, 0, 1080, 1030], 1, dark ? "night" : "day"), 0, sky + 50)}
+    ${placed(word(dark), 76, 84, "width:430px")}
+    <p style="position:absolute;left:80px;top:${84 + 158}px;font:500 40px/1.25 Inter;letter-spacing:-.01em;color:${ink}">${SAYS[lang]}</p>`;
+};
 const looks = ["booki", "windows", "desk", "air", "ink", "candy"];
 const panel = (name, x, y, scale = 1.1) => placed(part(name, places[name], scale, null, `border-radius:${8 * scale}px`), x, y);
 
 const pictures = {
   "banner-light": [1600, 730, () => banner(false), "#f3e4cb"],
   "banner-dark": [1600, 730, () => banner(true), "#1f2a44"],
+  "social-square-en": [1080, 1080, () => social("en", false, 1080), "#f3e4cb"],
+  "social-square-es": [1080, 1080, () => social("es", false, 1080), "#f3e4cb"],
+  "social-story-en": [1080, 1350, () => social("en", true, 1350), "#1f2a44"],
+  "social-story-es": [1080, 1350, () => social("es", true, 1350), "#1f2a44"],
   "hero-en": [1600, 1000, desk, "#e9b98a"],
   // The same dock, the sun on one side and the moon on the other.
   "dark-en": [1600, 640, () => `${part("hero-light", [160, 400, 1600, 640], 1, "day")}${placed(part("hero-dark", [160, 400, 1600, 640], 1, "night"), 0, 0, "clip-path:polygon(870px 0,100% 0,100% 100%,730px 100%)")}`, "#1f2a44"],
@@ -67,7 +80,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 for (const [name, [width, height, make, ground]] of Object.entries(pictures)) {
   if (process.argv[3] && !process.argv[3].split(",").includes(name)) continue;
   const page = await browser.newPage({ viewport: { width, height } });
-  await page.setContent(`<style>*{margin:0;box-sizing:border-box}body{background:${ground};position:relative;overflow:hidden;width:${width}px;height:${height}px}.part{position:relative;overflow:hidden;flex:none}.part i{position:absolute}img,svg{display:block;width:100%}</style>${make()}`);
+  await page.setContent(`<style>@font-face{font-family:Inter;font-weight:100 900;src:url(${data(join(root, "tools/presentation/fonts/Inter.ttf"), "ttf").replace("image/ttf", "font/ttf")})}*{margin:0;box-sizing:border-box}body{background:${ground};position:relative;overflow:hidden;width:${width}px;height:${height}px}.part{position:relative;overflow:hidden;flex:none}.part i{position:absolute}img,svg{display:block;width:100%}</style>${make()}`);
   await page.waitForTimeout(150);
   await page.screenshot({ path: join(out, `${name}.jpg`), type: "jpeg", quality: 90 });
   await page.close();
