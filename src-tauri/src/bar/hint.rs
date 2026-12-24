@@ -6,7 +6,8 @@ use windows::core::{Interface, Result};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::WindowsAndMessaging::{
-    SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
+    SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SW_HIDE,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::SpriteVisual;
@@ -43,6 +44,14 @@ impl Hint {
 
     pub(super) fn shows(&self) -> bool {
         self.shown.is_some()
+    }
+
+    /// Over what was just put on top.
+    pub(super) fn raise(&self) {
+        if self.shows() {
+            let how = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+            let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), 0, 0, 0, 0, how) };
+        }
     }
 
     pub(super) fn hide(&mut self) {

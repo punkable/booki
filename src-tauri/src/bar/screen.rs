@@ -1119,6 +1119,7 @@ impl Stage {
         };
         self.hands.place(place, self.cfg.always_on_top);
         self.desk.raise();
+        self.hint.raise();
     }
 
     /// Where the tiles begin, once scrolled.
