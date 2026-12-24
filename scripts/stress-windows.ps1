@@ -3,7 +3,7 @@
 # whatever it likes. Booki Dev has to be there afterwards, with every pin, and
 # with about as many windows and pictures as before. Runs with its own data.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [int]$Wild = 0)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki Dev'
@@ -115,6 +115,7 @@ $pins = @(
   @{ id = 'folder'; kind = 'folder'; name = 'Things'; path = $things }, @{ id = 'line'; kind = 'separator' },
   @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' }, @{ id = 'clips'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'media'; kind = 'widget'; widget = 'media' })
 
+if (-not $Wild) {
 # Every edge, with each thing that opens there.
 foreach ($edge in 'bottom', 'top', 'left', 'right') {
   Use-Booki "edge-$edge" @{ edge = $edge } {
@@ -141,11 +142,13 @@ Use-Booki 'goes-around' @{ iconSize = 40 } {
     Assert-Inside "taken to $($to[0])"
   }
 }
+}
 # Far too many things.
 $long = 'A name that nobody would ever give to anything because it goes on and on and does not end'
 $many = 1..70 | ForEach-Object { & $app "many$_" $(if ($_ % 7) { "Item $_" } else { "$long $_" }) 'C:/Windows/explorer.exe' }
 $full = @{ id = 'full'; kind = 'group'; name = $long; children = $many[0..64] }
 $widgets = @(foreach ($kind in 'clock', 'calendar', 'weather', 'focus', 'notes', 'clipboard', 'media', 'volume', 'system', 'battery', 'devices', 'wifi', 'bluetooth', 'updates', 'ai', 'collector') { @{ id = "w$kind"; kind = 'widget'; widget = $kind } })
+if (-not $Wild) {
 foreach ($edge in 'bottom', 'left') {
   foreach ($mode in 'shrink', 'scroll') {
     Use-Booki "many-$edge-$mode" @{ edge = $edge; overflowMode = $mode; pinned = @($full) + $many[0..40] + $widgets } {
@@ -218,19 +221,23 @@ Use-Booki 'screen' @{} {
   Stop-Process -Name explorer -Force; Start-Sleep -Seconds 6; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 5 }
   Save-Picture 'screen-explorer-again'; $tile = Get-Tile 'Tools'; if ($tile) { Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 1; Save-Picture 'screen-explorer-group' }
 }
-# A hand that does whatever it likes, for three minutes.
-foreach ($edge in 'bottom', 'right') {
-  Use-Booki "wild-$edge" @{ edge = $edge; pinned = @($pins | Where-Object { $_.id -notin 'explorer', 'charmap' }) + $widgets } {
+}
+# A hand that does whatever it likes, a minute and a half each time.
+$edges = if ($Wild) { 1..$Wild | ForEach-Object { ('bottom', 'right', 'top', 'left')[$_ % 4] + "-$_" } } else { 'bottom', 'right' }
+$null = Get-Random -SetSeed (20261224 + $Wild)
+foreach ($round in $edges) {
+  $edge = ($round -split '-')[0]
+  Use-Booki "wild-$round" @{ edge = $edge; pinned = @($pins | Where-Object { $_.id -notin 'explorer', 'charmap' }) + $widgets } {
     $until = (Get-Date).AddSeconds(90); $did = 0; $start = Read-Health
     while ((Get-Date) -lt $until) {
-      if ($did % 25 -eq 0) { $places = @(Get-Tiles) + @(Get-Windows 'BookiPanel' | ForEach-Object { $at = $_.Current.BoundingRectangle; foreach ($k in 1..6) { [pscustomobject]@{ X = [int]($at.X + (Get-Random -Maximum 100) / 100 * $at.Width); Y = [int]($at.Y + (Get-Random -Maximum 100) / 100 * $at.Height) } } }); $running.Refresh(); if ($running.HasExited) { break } }
+      if ($did % 10 -eq 0) { $places = @(Get-Tiles) + @(Get-Windows 'BookiPanel' | ForEach-Object { $at = $_.Current.BoundingRectangle; foreach ($k in 1..6) { [pscustomobject]@{ X = [int]($at.X + (Get-Random -Maximum 100) / 100 * $at.Width); Y = [int]($at.Y + (Get-Random -Maximum 100) / 100 * $at.Height) } } }); $running.Refresh(); if ($running.HasExited) { Trouble "wild, ${round}: closed after $did things; the last ones: $($last -join ' ')"; Save-Picture "wild-$round-closed"; break } }
       if (-not $places.Count) { $did++; continue }
-      $to = $places | Get-Random; $null = [Booki.Hand]::SetCursorPos($to.X, $to.Y); $did++
-      switch (Get-Random -Maximum 12) { { $_ -le 3 } { Click } { $_ -in 4, 5 } { Click-Right } 6 { Do-Mouse 0x800 (Get-Random -InputObject 120, -120, 600, -600) } 7 { Send-Keys '{ESC}' } 8 { Do-Mouse 2; $on = $places | Get-Random; Point-At $on.X $on.Y 5; Do-Mouse 4 } 9 { Send-Keys (Get-Random -InputObject '{DOWN}', '{UP}', '{TAB}', '{RIGHT}', 'a', '{BACKSPACE}') } 10 { Click; Click } 11 { Do-Mouse 0x20; Do-Mouse 0x40 } }
+      $to = $places | Get-Random; $what = Get-Random -Maximum 12; $last = @($last) + "$what@$($to.X),$($to.Y)" | Select-Object -Last 30; $null = [Booki.Hand]::SetCursorPos($to.X, $to.Y); $did++
+      switch ($what) { { $_ -le 3 } { Click } { $_ -in 4, 5 } { Click-Right } 6 { Do-Mouse 0x800 (Get-Random -InputObject 120, -120, 600, -600) } 7 { Send-Keys '{ESC}' } 8 { Do-Mouse 2; $on = $places | Get-Random; Point-At $on.X $on.Y 5; Do-Mouse 4 } 9 { Send-Keys (Get-Random -InputObject '{DOWN}', '{UP}', '{TAB}', '{RIGHT}', 'a', '{BACKSPACE}') } 10 { Click; Click } 11 { Do-Mouse 0x20; Do-Mouse 0x40 } }
       Start-Sleep -Milliseconds (Get-Random -Minimum 5 -Maximum 90)
     }
-    Do-Mouse 4; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Seconds 3; Save-Picture "wild-$edge"; $end = Read-Health
-    if ($end) { Say "wild, ${edge}: $did things done, $(Show $start) -> $(Show $end)" }
+    Do-Mouse 4; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Seconds 3; Save-Picture "wild-$round"; $end = Read-Health
+    if ($end) { Say "wild, ${round}: $did things done, $(Show $start) -> $(Show $end)" }
   }
 }
 Get-ChildItem $Out -Filter *.log | ForEach-Object { Select-String -Path $_ -Pattern 'panicked|ERROR' | Select-Object -First 5 | ForEach-Object { Trouble $_.Line } }
