@@ -258,7 +258,15 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 how.align = Align::Center;
                 how.lines = 2;
                 let top = y + 17.0 + side;
-                let words = [x + 5.0, top, w - 10.0, y + h - top - 4.0];
+                // One line stays by its icon; two have the room.
+                let one = pen.wide(&cell.name, Type::new(12.0, 400)) <= w - 12.0;
+                let room = y + h - top - 4.0;
+                let words = [
+                    x + 5.0,
+                    top,
+                    w - 10.0,
+                    if one { 18.0_f32.min(room) } else { room },
+                ];
                 pen.words(&cell.name, words, how, mood.ink(1.0))?;
                 if *dots {
                     let dot = [x + w / 2.0 - 5.0, y + h - 4.0, 10.0, 3.0];

@@ -379,6 +379,15 @@ impl Hunt {
             let tie = if typed { names() } else { a.1.cmp(&b.1) };
             b.0.total_cmp(&a.0).then(tie)
         });
+        // What is on the dock is not offered again by another of its files.
+        let pinned: Vec<String> = all
+            .iter()
+            .filter(|(.., hit)| matches!(hit, Hit::App { pinned: true, .. }))
+            .map(|(.., hit)| plain(hit.name()))
+            .collect();
+        all.retain(|(.., hit)| {
+            !matches!(hit, Hit::App { pinned: false, .. }) || !pinned.contains(&plain(hit.name()))
+        });
         all.truncate(MOST);
         let mut hits: Vec<Hit> = all.into_iter().map(|(.., hit)| hit).collect();
         // One that is open carries its first window, to go to it.

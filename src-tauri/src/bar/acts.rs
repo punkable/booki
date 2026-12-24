@@ -1223,7 +1223,7 @@ impl Stage {
         // What opens a panel has its page ready by the time it is pressed.
         let opens = speaks.is_some_and(|at| {
             let pin = self.pin(&self.shown[at].tile.id);
-            pin.is_some_and(|pin| matches!(pin.kind.as_str(), "group" | "folder" | "widget"))
+            pin.is_some_and(|pin| pin.kind == "widget")
         });
         self.prepare_at = opens.then(|| now + Duration::from_millis(140));
         if speaks.is_none() || now >= self.warm {

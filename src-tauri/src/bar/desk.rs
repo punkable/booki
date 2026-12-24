@@ -588,6 +588,18 @@ impl Stage {
             other.hide();
         }
         self.present(slot, sheet, anchor, (!asks, asks && note.field.is_none()));
+        // Return on a question that cannot be undone does nothing by itself.
+        if note
+            .buttons
+            .first()
+            .is_some_and(|one| one.kind == Kind::Danger)
+        {
+            if let Some(panel) = &mut self.desk.ask {
+                let leaves = |cell: &super::sheet::Cell| cell.act == Some(Act::Close);
+                let at = panel.sheet.cells.iter().position(leaves);
+                panel.go(at.or(panel.focus));
+            }
+        }
         if note.field.is_some() {
             if let Some(panel) = &mut self.desk.ask {
                 panel.write_in(true);
