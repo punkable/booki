@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.2.3/Booki_2.2.3_x64-setup.exe"><b>Download for Windows v2.2.3 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.2.3/Booki_2.2.3_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.2.3.md">What's new v2.2.3</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.3.0/Booki_2.3.0_x64-setup.exe"><b>Download for Windows v2.3.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.3.0/Booki_2.3.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.3.0.md">What's new v2.3.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -68,8 +68,8 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 | **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
-| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. |
-| **Look** | Glass, acrylic, mica, clear, solid or nothing at all; light, dark, or the colours of your wallpaper. |
+| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. The Assistant makes one from a sentence. |
+| **Look** | Glass, acrylic, solid or nothing at all; light, dark, or the colours of your wallpaper. |
 | **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
 
 It learns what you open and when, and suggests it, without a word leaving your PC. It speaks English, Spanish, Portuguese, French and German.
@@ -86,7 +86,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 **With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
 
-**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
+**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* *"A work mode from 9 to 18."* *"Update my programs."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
 
 ## Light on purpose
 
@@ -179,7 +179,7 @@ Pin a specific headset to keep it separate from other devices.
 <details>
 <summary><b>Dark mode and materials</b></summary>
 
-<p align="center"><img src="docs/presentation/looks-en.jpg" width="1000" alt="Appearance in Settings: the dock on its wallpaper stays in sight above the styles, the themes and the materials" /></p>
+<p align="center"><img src="docs/presentation/looks-en.jpg" width="1000" alt="Appearance in Settings: the dock on its wallpaper stays in sight above the looks, the colours and the materials" /></p>
 
 <p align="center"><img src="docs/presentation/dark-en.jpg" width="1000" alt="The Booki dock in dark mode, alone and with a group open" /></p>
 
@@ -187,11 +187,9 @@ In **Appearance**, rest on a material to try it and click to keep it.
 
 | Material | What it is |
 |---|---|
-| Glass | Thin and polished, with vivid colours |
+| Glass | Clear in the middle and bright at its edge; you choose how clear |
 | Acrylic | Windows' own: matt, with its grain |
-| Mica | Opaque, with the tones of your wallpaper (Windows 11, build 22621 or newer) |
-| Clear | A tint with nothing blurred |
-| Solid | One colour |
+| Solid | Opaque: one colour, or the tones of your wallpaper |
 | No background | The icons alone |
 
 With transparency turned off in Windows, the dock is opaque.
@@ -210,23 +208,24 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.2.3 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.3.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.2.3
+## What's new in 2.3.0
 
-Yours, locked and easy to carry
+A new glass, and a dock that thinks with you
 
-- Your dock, notes, tasks, profiles and what Booki learns are encrypted on your disk, for your Windows user and with a key of Booki’s own. It happens by itself.
-- Take your Booki to another PC in a file of yours, with a password if you like: no account and no cloud. There she finds your apps and tells you which are missing. It is in Profiles.
-- To go back to an earlier version, turn on the automatic copy first: that version cannot read the encrypted settings, but it opens that copy.
-- Apps and widgets are one page, with your dock just as it is: click something and what you can do with it opens underneath. What you add goes to the group you are looking at.
-- Booki knows which apps are already in a group and no longer suggests them. She remembers where you put each one, and offers a new app its group.
-- The notch and its notices are one page, with no choice told twice. Home tells what the dock uses all day apart from what Settings uses while open.
-- What is unfolded in Settings has its arrow again.
+- The glass is new: clear in the middle and bright at its edge, where it gathers the light and colours around it. You choose how clear.
+- One list of looks in place of styles and themes, and four materials that are told apart. What was Clear or Mica changes by itself to its nearest.
+- You choose the movement: dynamic, simple or instant. Folders and panels open and shut as one piece, never as an empty box.
+- Ask the Assistant for “a work mode from 9 to 18” and she makes the profile and puts it on at those hours. Your dock of now is kept in its own.
+- The Assistant updates your programs when you ask, one or all of them. You accept first.
+- Ideas say on how many days you used something and know what is in your groups. Once a week, a short review: what is spare, what is missing and why.
+- The automatic copy is encrypted with a password of yours. If you already had one, give it a password in Profiles: until then it goes on without encryption.
+- The notch stays in its place. While a program is dictating beside it, the dock comes out above that program.
 
-[Full release notes](docs/releases/v2.2.3.md)
+[Full release notes](docs/releases/v2.3.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -234,9 +233,9 @@ Yours, locked and easy to carry
 
 | Version | What changed |
 |---|---|
+| [2.2.3](docs/releases/v2.2.3.md) | Yours, locked and easy to carry |
 | [2.2.2](docs/releases/v2.2.2.md) | One body, one glass |
 | [2.2.0](docs/releases/v2.2.0.md) | Booki comes to the talk |
-| [2.1.2](docs/releases/v2.1.2.md) | An Assistant that does things |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

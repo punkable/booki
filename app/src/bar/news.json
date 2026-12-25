@@ -1,6 +1,39 @@
 {
  "en": [
   {
+   "version": "2.3.0",
+   "date": "Dec 26, 2026",
+   "headline": "A new glass, and a dock that thinks with you",
+   "sections": [
+    [
+     "palette",
+     "Appearance",
+     [
+      "The glass is new: clear in the middle and bright at its edge, where it gathers the light and colours around it. You choose how clear.",
+      "One list of looks in place of styles and themes, and four materials that are told apart. What was Clear or Mica changes by itself to its nearest.",
+      "You choose the movement: dynamic, simple or instant. Folders and panels open and shut as one piece, never as an empty box."
+     ]
+    ],
+    [
+     "sparkles",
+     "Assistant",
+     [
+      "Ask the Assistant for “a work mode from 9 to 18” and she makes the profile and puts it on at those hours. Your dock of now is kept in its own.",
+      "The Assistant updates your programs when you ask, one or all of them. You accept first.",
+      "Ideas say on how many days you used something and know what is in your groups. Once a week, a short review: what is spare, what is missing and why."
+     ]
+    ],
+    [
+     "lock",
+     "Yours, and only yours",
+     [
+      "The automatic copy is encrypted with a password of yours. If you already had one, give it a password in Profiles: until then it goes on without encryption.",
+      "The notch stays in its place. While a program is dictating beside it, the dock comes out above that program."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.2.3",
    "date": "Dec 25, 2026",
    "headline": "Yours, locked and easy to carry",
@@ -91,32 +124,42 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.1.2",
-   "date": "Dec 24, 2026",
-   "headline": "An Assistant that does things",
-   "sections": [
-    [
-     "sparkles",
-     "Assistant",
-     [
-      "Tidy, group or fix your dock with one click: on your PC, at once and with no account. There is always Undo, and it asks before anything leaves your dock. Tidy and fix are in the dock's menu too, in Organize.",
-      "Connected to your OpenCode Go plan, it no longer only talks: it changes the dock and how it looks, adds widgets, leaves reminders and notes, starts a timer, opens apps and answers questions. You see its changes before you apply them."
-     ]
-    ],
-    [
-     "check",
-     "Reliability",
-     [
-      "Your key is encrypted twice, leaves the clipboard once connected, and is never sent if you write it in the conversation by mistake.",
-      "Apps from the Microsoft Store are no longer marked as not found."
-     ]
-    ]
-   ]
   }
  ],
  "es": [
+  {
+   "version": "2.3.0",
+   "date": "26 dic 2026",
+   "headline": "Un vidrio nuevo y un dock que piensa contigo",
+   "sections": [
+    [
+     "palette",
+     "Apariencia",
+     [
+      "El vidrio es nuevo: claro en el centro y con luz en el borde, donde recoge los colores de alrededor. Tú eliges cuánto.",
+      "Una sola lista de aspectos en vez de estilos y temas, y cuatro materiales que se distinguen. Si usabas Transparente o Mica, pasa solo al más parecido.",
+      "Tú eliges el movimiento: dinámico, sencillo o instantáneo. Carpetas y paneles se abren y cierran de una pieza, nunca como un recuadro vacío."
+     ]
+    ],
+    [
+     "sparkles",
+     "Asistente",
+     [
+      "Pídele al Asistente «un modo trabajo de 9 a 18»: crea el perfil y lo pone a esas horas. Tu dock de ahora se guarda en el suyo.",
+      "El Asistente actualiza tus programas cuando se lo pides, uno o todos. Antes lo aceptas tú.",
+      "Las ideas dicen cuántos días has usado algo y saben qué hay en tus grupos. Una vez por semana, un repaso corto: qué sobra, qué falta y por qué."
+     ]
+    ],
+    [
+     "lock",
+     "Tuyo, y solo tuyo",
+     [
+      "La copia automática va cifrada con una contraseña tuya. Si ya tenías una, ponle contraseña en Perfiles: hasta entonces sigue sin cifrar.",
+      "El notch se queda en su sitio. Mientras un programa dicta a su lado, el dock sale por encima de ese programa."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.2.3",
    "date": "25 dic 2026",
@@ -208,32 +251,42 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.1.2",
-   "date": "24 dic 2026",
-   "headline": "Un Asistente que hace cosas",
-   "sections": [
-    [
-     "sparkles",
-     "Asistente",
-     [
-      "Ordena, agrupa o arregla tu dock con un clic: en tu PC, al momento y sin cuenta. Siempre puedes deshacerlo, y pregunta antes de quitar algo. Ordenar y arreglar están también en el menú del dock, en Organizar.",
-      "Conectado a tu plan OpenCode Go ya no solo habla: cambia el dock y su aspecto, añade widgets, deja recordatorios y notas, empieza un temporizador, abre apps y responde dudas. Ves sus cambios antes de aplicarlos."
-     ]
-    ],
-    [
-     "check",
-     "Fiabilidad",
-     [
-      "Tu clave se cifra dos veces, se borra del portapapeles al conectar y nunca se envía si la escribes por error en la conversación.",
-      "Las apps de Microsoft Store ya no se marcan como no encontradas."
-     ]
-    ]
-   ]
   }
  ],
  "pt": [
+  {
+   "version": "2.3.0",
+   "date": "26 de dez. de 2026",
+   "headline": "Um vidro novo e um dock que pensa com você",
+   "sections": [
+    [
+     "palette",
+     "Aparência",
+     [
+      "O vidro é novo: claro no centro e com luz na borda, onde recolhe as cores em volta. Você escolhe quanto.",
+      "Uma só lista de aparências em vez de estilos e temas, e quatro materiais que se distinguem. Se você usava Transparente ou Mica, passa sozinho ao mais parecido.",
+      "Você escolhe o movimento: dinâmico, simples ou instantâneo. Pastas e painéis abrem e fecham como uma peça só, nunca como uma caixa vazia."
+     ]
+    ],
+    [
+     "sparkles",
+     "Assistente",
+     [
+      "Peça ao Assistente “um modo trabalho das 9 às 18”: ele cria o perfil e o ativa nesse horário. Seu dock de agora fica guardado no dele.",
+      "O Assistente atualiza seus programas quando você pede, um ou todos. Antes, você aceita.",
+      "As ideias dizem em quantos dias você usou algo e sabem o que há nos seus grupos. Uma vez por semana, uma revisão curta: o que sobra, o que falta e por quê."
+     ]
+    ],
+    [
+     "lock",
+     "Seu, e só seu",
+     [
+      "A cópia automática vai criptografada com uma senha sua. Se você já tinha uma, defina a senha em Perfis: até lá ela continua sem criptografia.",
+      "O notch fica no lugar. Enquanto um programa dita ao lado, o dock sai acima desse programa."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.2.3",
    "date": "25 de dez. de 2026",
@@ -325,32 +378,42 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.1.2",
-   "date": "24 de dez. de 2026",
-   "headline": "Um Assistente que faz coisas",
-   "sections": [
-    [
-     "sparkles",
-     "Assistente",
-     [
-      "Organize, agrupe ou conserte seu dock com um clique: no seu PC, na hora e sem conta. Sempre dá para desfazer, e ele pergunta antes de tirar algo. Organizar e consertar também estão no menu do dock, em Organizar.",
-      "Conectado ao seu plano OpenCode Go, ele não só fala: muda o dock e sua aparência, adiciona widgets, deixa lembretes e notas, inicia um temporizador, abre apps e responde dúvidas. Você vê as mudanças antes de aplicá-las."
-     ]
-    ],
-    [
-     "check",
-     "Confiabilidade",
-     [
-      "Sua chave é criptografada duas vezes, sai da área de transferência ao conectar e nunca é enviada se você a escrever por engano na conversa.",
-      "Os apps da Microsoft Store não são mais marcados como não encontrados."
-     ]
-    ]
-   ]
   }
  ],
  "fr": [
+  {
+   "version": "2.3.0",
+   "date": "26 déc. 2026",
+   "headline": "Un nouveau verre et un dock qui réfléchit avec vous",
+   "sections": [
+    [
+     "palette",
+     "Apparence",
+     [
+      "Le verre est nouveau : clair au centre et lumineux au bord, où il recueille les couleurs autour. À vous de choisir sa clarté.",
+      "Une seule liste de looks au lieu des styles et des thèmes, et quatre matières bien distinctes. Transparent et Mica passent seuls à la plus proche.",
+      "Vous choisissez le mouvement : dynamique, simple ou instantané. Dossiers et panneaux s’ouvrent et se ferment d’un seul tenant, jamais en cadre vide."
+     ]
+    ],
+    [
+     "sparkles",
+     "Assistant",
+     [
+      "Demandez à l’Assistant « un mode travail de 9 à 18 h » : il crée le profil et l’active à ces heures. Votre dock actuel est gardé dans le sien.",
+      "L’Assistant met à jour vos programmes quand vous le demandez, un seul ou tous. Vous acceptez d’abord.",
+      "Les idées disent combien de jours vous avez utilisé une app et connaissent vos groupes. Une fois par semaine, un court bilan : ce qui est en trop, ce qui manque et pourquoi."
+     ]
+    ],
+    [
+     "lock",
+     "À vous, et à vous seul",
+     [
+      "La copie automatique est chiffrée avec un mot de passe à vous. Si vous en aviez déjà une, donnez-lui un mot de passe dans Profils : d’ici là, elle reste non chiffrée.",
+      "Le notch reste à sa place. Pendant qu’un programme dicte à côté, le dock sort au-dessus de lui."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.2.3",
    "date": "25 déc. 2026",
@@ -442,32 +505,42 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.1.2",
-   "date": "24 déc. 2026",
-   "headline": "Un Assistant qui agit",
-   "sections": [
-    [
-     "sparkles",
-     "Assistant",
-     [
-      "Rangez, groupez ou réparez votre dock d’un clic : sur votre PC, aussitôt et sans compte. On peut toujours annuler, et il demande avant de retirer quoi que ce soit. Ranger et réparer sont aussi dans le menu du dock, sous Organiser.",
-      "Connecté à votre offre OpenCode Go, il ne se contente plus de parler : il change le dock et son apparence, ajoute des widgets, laisse des rappels et des notes, lance un minuteur, ouvre des apps et répond aux questions. Vous voyez ses changements avant de les appliquer."
-     ]
-    ],
-    [
-     "check",
-     "Fiabilité",
-     [
-      "Votre clé est chiffrée deux fois, quitte le presse-papiers une fois connectée et n’est jamais envoyée si vous l’écrivez par erreur dans la conversation.",
-      "Les apps du Microsoft Store ne sont plus marquées comme introuvables."
-     ]
-    ]
-   ]
   }
  ],
  "de": [
+  {
+   "version": "2.3.0",
+   "date": "26. Dez. 2026",
+   "headline": "Ein neues Glas und ein Dock, das mitdenkt",
+   "sections": [
+    [
+     "palette",
+     "Aussehen",
+     [
+      "Das Glas ist neu: in der Mitte klar und am Rand hell, wo es die Farben ringsum einfängt. Wie klar, bestimmst du.",
+      "Eine einzige Liste von Looks statt Stilen und Themen, und vier Materialien, die sich unterscheiden. Klar und Mica wechseln von selbst zum ähnlichsten.",
+      "Du wählst die Bewegung: dynamisch, einfach oder sofort. Ordner und Fenster öffnen und schließen sich als ein Stück, nie als leerer Kasten."
+     ]
+    ],
+    [
+     "sparkles",
+     "Assistent",
+     [
+      "Bitte den Assistenten um „einen Arbeitsmodus von 9 bis 18“: Er legt das Profil an und schaltet es zu diesen Zeiten ein. Dein jetziges Dock bleibt in seinem eigenen.",
+      "Der Assistent aktualisiert deine Programme, wenn du es sagst, eines oder alle. Zuerst stimmst du zu.",
+      "Ideen sagen, an wie vielen Tagen du etwas genutzt hast, und kennen deine Gruppen. Einmal pro Woche ein kurzer Rückblick: was überflüssig ist, was fehlt und warum."
+     ]
+    ],
+    [
+     "lock",
+     "Deins, und nur deins",
+     [
+      "Die automatische Kopie ist mit deinem Passwort verschlüsselt. Hattest du schon eine, gib ihr in Profile ein Passwort: Bis dahin bleibt sie unverschlüsselt.",
+      "Die Notch bleibt an ihrem Platz. Während daneben ein Programm diktiert, kommt das Dock über diesem Programm hervor."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.2.3",
    "date": "25. Dez. 2026",
@@ -556,29 +629,6 @@
      [
       "Das Dock bewegt sich nicht mehr wegen fremder Fenster. Die Notch steigt nur ein wenig, in ihrer Mitte, solange Hex oder ein anderes Programm dir zuhört, und kommt zurück.",
       "Dock und Notch blitzen und springen beim Erscheinen und Verschwinden nicht mehr. Was gerade getan wurde, wird kürzer gezeigt und geht mit dem Dock."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.1.2",
-   "date": "24. Dez. 2026",
-   "headline": "Ein Assistent, der anpackt",
-   "sections": [
-    [
-     "sparkles",
-     "Assistent",
-     [
-      "Dock mit einem Klick aufräumen, gruppieren oder reparieren: auf deinem PC, sofort und ohne Konto. Es lässt sich immer rückgängig machen, und bevor etwas verschwindet, wird gefragt. Aufräumen und Reparieren stehen auch im Dock-Menü unter Organisieren.",
-      "Mit deinem OpenCode-Go-Tarif verbunden redet er nicht nur: Er ändert das Dock und sein Aussehen, fügt Widgets hinzu, legt Erinnerungen und Notizen an, startet einen Timer, öffnet Apps und beantwortet Fragen. Du siehst die Änderungen, bevor du sie anwendest."
-     ]
-    ],
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Dein Schlüssel wird doppelt verschlüsselt, verschwindet nach dem Verbinden aus der Zwischenablage und wird nie gesendet, wenn du ihn versehentlich ins Gespräch schreibst.",
-      "Apps aus dem Microsoft Store werden nicht mehr als nicht gefunden markiert."
      ]
     ]
    ]
