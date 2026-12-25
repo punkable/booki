@@ -16,7 +16,7 @@ on:
       measure:
         description: Look at the bar drawn by Rust on a real Windows, or weigh Booki Dev too
         type: choice
-        options: ['no', bar, panels, prefs, stress, wild, readme, install]
+        options: ['no', bar, panels, prefs, stress, wild, readme, film, install]
         default: 'no'
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme' && inputs.measure != 'install'
+    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme' && inputs.measure != 'film' && inputs.measure != 'install'
     uses: ./.github/workflows/checks.yml
   build:
     name: Package Windows ${{ matrix.arch }} (not runtime verification)
@@ -82,12 +82,12 @@ jobs:
           if-no-files-found: error
   bar:
     name: The bar drawn by Rust, in pictures
-    if: inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'prefs' || inputs.measure == 'stress' || inputs.measure == 'wild' || inputs.measure == 'readme'
+    if: inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'prefs' || inputs.measure == 'stress' || inputs.measure == 'wild' || inputs.measure == 'readme' || inputs.measure == 'film'
     runs-on: windows-2025
     timeout-minutes: 40
     env:
       # The pictures show Booki itself, not its test edition.
-      BOOKI_EDITION: ${{ inputs.measure != 'readme' && 'dev' || '' }}
+      BOOKI_EDITION: ${{ inputs.measure != 'readme' && inputs.measure != 'film' && 'dev' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
@@ -100,7 +100,7 @@ jobs:
           save-if: true
       # Not a package: the program alone is enough to look at it, and sooner.
       - run: cargo build --locked --manifest-path app/Cargo.toml
-      - if: inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme'
+      - if: inputs.measure != 'prefs' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme' && inputs.measure != 'film'
         shell: pwsh
         run: ./scripts/bar-windows.ps1 -Program app/target/debug/booki-dock.exe -Only ${{ inputs.measure == 'panels' && 'panels' || 'all' }}
       - if: inputs.measure == 'prefs'
@@ -110,6 +110,12 @@ jobs:
       - if: inputs.measure == 'stress' || inputs.measure == 'wild'
         shell: pwsh
         run: ./scripts/stress-windows.ps1 -Program app/target/debug/booki-dock.exe -Wild ${{ inputs.measure == 'wild' && 12 || 0 }}
+      - if: inputs.measure == 'film'
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null; $env:Path += ';C:/ProgramData/chocolatey/bin' }
+          ./scripts/readme-windows.ps1 -Program app/target/debug/booki-dock.exe -Film
       - if: inputs.measure == 'readme'
         shell: pwsh
         timeout-minutes: 15

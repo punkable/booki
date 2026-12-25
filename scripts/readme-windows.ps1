@@ -1,7 +1,8 @@
 # The pictures of the README, taken of Booki itself on a real Windows, with
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar')
+# -Film: the same desktop, filmed for a video instead (needs ffmpeg).
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -136,6 +137,55 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
+if ($Film) {
+  # Smooth, as a hand goes: from where it is to there in so many ms.
+  function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
+    $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
+    do { $u = [Math]::Min(1.0, $watch.ElapsedMilliseconds / [double]$Ms); $e = $u * $u * (3 - 2 * $u); $null = [Booki.Desk]::SetCursorPos([int]($from.X + ($X - $from.X) * $e), [int]($from.Y + ($Y - $from.Y) * $e)); Start-Sleep -Milliseconds 6 } while ($u -lt 1.0)
+  }
+  function Find-In([string]$Class, [string]$Like) {
+    foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, $Class))) {
+      foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like $Like) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) } }
+    }
+  }
+  function Film-It([string]$Label, [scriptblock]$Do) {
+    $info = [Diagnostics.ProcessStartInfo]::new('ffmpeg', "-y -loglevel error -f gdigrab -framerate 60 -draw_mouse 1 -i desktop -c:v libx264 -preset ultrafast -crf 12 -pix_fmt yuv420p `"$(Join-Path $Out "$Label.mp4")`""); $info.RedirectStandardInput = $true; $info.UseShellExecute = $false
+    $camera = [Diagnostics.Process]::Start($info); Start-Sleep -Milliseconds 1500; $watch = [Diagnostics.Stopwatch]::StartNew(); $script:marks = @{}
+    try { & $Do $watch } catch { Say "$Label`: $_" }
+    Start-Sleep -Milliseconds 700; $camera.StandardInput.Write('q'); $null = $camera.WaitForExit(30000); Say "$Label`: $($watch.ElapsedMilliseconds) ms, $(($script:marks.GetEnumerator() | Sort-Object Value | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', ')"
+  }
+  function Mark([string]$What) { $script:marks[$What] = $watch.ElapsedMilliseconds }
+  $home2 = @(960, 620)
+  # The icons, a group and a folder of photos.
+  Use-Ground 'day'
+  Use-Booki 'film-dock' @{ theme = 'light' } '' {
+    $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1]); $chrome = Find-Tile 'Chrome*'; $tools = Find-Tile 'Tools*'; $photos = Find-Tile 'Holidays*'; $row = $chrome[1]
+    Film-It 'dock' { param($watch) Slide-To ($chrome[0] - 10) $row 700; Mark 'sweep'; Slide-To $photos[0] $row 1500; Slide-To $chrome[0] $row 1300; Slide-To $tools[0] $row 600; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1700
+      Slide-To $photos[0] $row 400; Mark 'folder'; Push-Button; Start-Sleep -Milliseconds 2600; Mark 'end' }
+  }
+  # The dock goes away, and the notch is what is left.
+  Use-Ground 'night'
+  $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }); $kept = $env:BOOKI_SAMPLE; $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
+  Use-Booki 'film-notch' @{ theme = 'dark'; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $true; notchLive = @{ hoverPreview = $true } } '' {
+    $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24; $null = [Booki.Desk]::SetCursorPos(760, 640)
+    Film-It 'notch' { param($watch) Start-Sleep -Milliseconds 500; Slide-To $half $low 800; Mark 'over'; Start-Sleep -Milliseconds 2600; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1800; Slide-To 900 600 700; Start-Sleep -Milliseconds 1800; Mark 'end' }
+  }
+  $env:BOOKI_SAMPLE = $kept
+  # A dock in a mess, and she puts it right.
+  Use-Ground 'day'
+  $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
+  '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"], "types": {"p1": "make", "p2": "tools", "p3": "web", "p4": "code"}}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
+  $by = { param($name, $says) $one = New-App $name; if ($says) { $one.name = $says }; $one }
+  $messy = @((& $by 'Paint'), (& $by 'Calculator'), (& $widget 'clock' @{}), (& $by 'Firefox'), (& $by 'Visual Studio'), (& $by 'Notepad'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $by 'Chrome'), (& $by 'Character Map'), (& $by 'PowerShell'), @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos }, (& $by 'Edge'), (& $by 'Remote Desktop'), (& $by 'Explorer'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' }) | Where-Object { $_.kind -ne 'app' -or $_.path }
+  Use-Booki 'film-magic' @{ theme = 'light'; pinned = $messy } '' {
+    $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1])
+    Film-It 'magic' { param($watch) $her = Find-In 'BookiHands' 'Assistant*'; Slide-To $her[0] $her[1] 700; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 700; Slide-To ($her[0] - 420) ($her[1] - 420) 500; Mark 'types'
+      foreach ($letter in 'Tidy up my dock, please'.ToCharArray()) { [System.Windows.Forms.SendKeys]::SendWait([string]$letter); Start-Sleep -Milliseconds 45 }; Start-Sleep -Milliseconds 250; Mark 'asks'; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+      $yes = $null; foreach ($try in 1..80) { $yes = Find-In 'BookiPanel' 'Apply'; if ($yes) { break }; Start-Sleep -Milliseconds 100 }; Mark 'proposes'; Start-Sleep -Milliseconds 500; Slide-To $yes[0] $yes[1] 700; Mark 'applies'; Push-Button; Start-Sleep -Milliseconds 600; Slide-To ($yes[0] - 380) ($yes[1] - 160) 700; Start-Sleep -Milliseconds 2200; Mark 'end' }
+  }
+  $env:BOOKI_ANSWERS = $null; $env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null
+  Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; return
+}
 foreach ($one in @(@('light', 'day'), @('dark', 'night'))) {
   $tone, $ground = $one; Use-Ground $ground
   Use-Booki "hero-$tone" @{ theme = $tone } '' { Save-Panel 'Tools*' "group-$tone"; Save-Panel 'Holidays*' "gallery-$tone" 8000 }
