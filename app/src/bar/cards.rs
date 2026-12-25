@@ -3,6 +3,7 @@
 use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
 use crate::config::PinnedApp;
+use crate::plugin_tools::AppUpdate;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -99,15 +100,6 @@ pub(crate) struct Coding {
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
-pub(crate) struct Update {
-    id: String,
-    name: String,
-    current: String,
-    available: String,
-}
-
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default)]
 pub(crate) struct Copied {
     count: u32,
     preview: Option<String>,
@@ -199,7 +191,9 @@ pub(crate) struct Readings {
     pub coding: Coding,
     /// "working" or "error", and since when in milliseconds.
     pub works: (String, i64),
-    pub updates: Option<Option<Vec<Update>>>,
+    pub updates: Option<Option<Vec<AppUpdate>>>,
+    /// Which of them is being updated, of how many, and how far it all is.
+    pub updating: Option<(usize, usize, f32)>,
     pub copied: Copied,
     pub wifi: Option<Wifi>,
     pub bluetooth: Option<Option<bool>>,
@@ -730,9 +724,17 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             }
         }
         "ai" => here = coding(&mut card, &style, own, on, &mut ring),
+        "updates" if on.seen.updating.is_some() => {
+            let (nth, many, part) = on.seen.updating.unwrap_or_default();
+            let of = on.words.with("up.of", "n", &nth.to_string());
+            let of = of.replace("{all}", &many.to_string());
+            let going = percent_ring(part * 100.0, "%", "download", own.unwrap_or(GREEN));
+            ring(&mut card, going, &of);
+            card.hint = format!("{} {of}", on.words.get("up.working"));
+        }
         "updates" => match &on.seen.updates {
             Some(Some(found)) => {
-                let offered: Vec<&Update> = found
+                let offered: Vec<&AppUpdate> = found
                     .iter()
                     .filter(|u| !on.ignored.contains(&format!("{}@{}", u.id, u.available)))
                     .collect();

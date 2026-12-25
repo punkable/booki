@@ -64,7 +64,6 @@ pub(crate) struct Gauge {
     pub clips: Clips,
     pub links: Links,
     pub sky: Sky,
-    pub fresh: Fresh,
     pub chores: Chores,
     pub scribbles: Scribbles,
     pub minds: Minds,
@@ -142,6 +141,7 @@ pub(crate) struct On<'a> {
     pub tallest: f32,
     /// How far a word goes in a button.
     pub measure: &'a dyn Fn(&str) -> f32,
+    pub fresh: &'a Fresh,
     /// Updates that were sent away, and the programs on the dock.
     pub ignored: &'a [String],
     pub on_dock: std::collections::HashSet<&'a str>,
@@ -280,7 +280,7 @@ impl Gauge {
                 Act::Mind(Mind::Look),
             )),
             "notes" => tools.push(("plus", words.get("notes.new"), Act::Scribble(Scribble::New))),
-            "updates" if self.fresh.queue.is_empty() => {
+            "updates" if on.fresh.queue.is_empty() => {
                 tools.push(("refresh", words.get("apps.refresh"), Act::New(New::Look)));
             }
             "devices" => {
@@ -338,7 +338,7 @@ impl Gauge {
             "winsettings" => pages(&mut cells, top, words),
             "lighting" => self.links.lights(&mut cells, top, words),
             "weather" => self.sky.cells(&mut cells, top, &Style::of(pin), words),
-            "updates" => self
+            "updates" => on
                 .fresh
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
             "collector" => self.form.cells(&mut cells, top, on.jobs, on.measure, words),
@@ -869,6 +869,7 @@ mod tests {
             week_start: 1,
             accent: [0, 120, 212],
             tallest: 640.0,
+            fresh: &Fresh::default(),
             ignored: &[],
             on_dock: Default::default(),
         };

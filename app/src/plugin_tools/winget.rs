@@ -8,6 +8,53 @@ pub(super) const WINGET_NO_PACKAGES: u32 = 0x8A15_0014;
 /// winget: it lists the update but can't apply it.
 pub(super) const WINGET_NOT_APPLICABLE: u32 = 0x8A15_002B;
 
+/// winget: the program is open, there is no internet, and it is done but for
+/// starting Windows again.
+const WINGET_IN_USE: u32 = 0x8A15_0101;
+const WINGET_NO_NETWORK: u32 = 0x8A15_0107;
+const WINGET_RESTART: u32 = 0x8A15_0109;
+
+/// How far a line of winget says that a download is: "12.0 MB / 48.2 MB", or
+/// "24%". It writes them one over another.
+pub(super) fn part_of(line: &str) -> Option<f32> {
+    let number = |text: &str| -> Option<f32> { text.replace(',', ".").parse().ok() };
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let size = |at: usize| -> Option<f32> {
+        let unit = match *words.get(at + 1)? {
+            "B" => 1.0 / 1024.0,
+            "KB" => 1.0,
+            "MB" => 1024.0,
+            "GB" => 1024.0 * 1024.0,
+            _ => return None,
+        };
+        Some(number(words.get(at)?)? * unit)
+    };
+    let slash = words.iter().position(|word| *word == "/");
+    let sizes = slash
+        .and_then(|at| at.checked_sub(2).zip(Some(at + 1)))
+        .and_then(|(from, to)| size(from).zip(size(to)));
+    if let Some((had, whole)) = sizes.filter(|(_, whole)| *whole > 0.0) {
+        return Some((had / whole).clamp(0.0, 1.0));
+    }
+    let percent = words.iter().rev().find_map(|word| word.strip_suffix('%'))?;
+    Some((number(percent)? / 100.0).clamp(0.0, 1.0))
+}
+
+/// The program that shows every package manager together, if it is here.
+pub(crate) fn unigetui() -> Option<String> {
+    let of = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    let all = [
+        dirs::data_local_dir().map(|folder| folder.join("Programs")),
+        of("ProgramFiles"),
+        of("ProgramFiles(x86)"),
+    ];
+    let mut all = all.into_iter().flatten().flat_map(|folder| {
+        ["UniGetUI/UniGetUI.exe", "WingetUI/UniGetUI.exe"].map(|file| folder.join(file))
+    });
+    let found = all.find(|file| file.is_file())?;
+    Some(found.to_string_lossy().replace('\\', "/"))
+}
+
 /// The App Installer alias belongs to Windows, not Booki's plugin folder.
 pub(super) fn winget() -> Result<PathBuf, String> {
     let path = dirs::data_local_dir()
@@ -21,7 +68,8 @@ pub(super) fn winget() -> Result<PathBuf, String> {
     }
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default)]
 pub struct AppUpdate {
     pub name: String,
     pub id: String,
@@ -274,7 +322,7 @@ pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
                         let note = crate::bar::Note::news(
                             "refresh",
                             says.replace("{n}", &count.to_string()),
-                            Vec::new(),
+                            crate::bar::for_updates(&cfg.pinned),
                         );
                         crate::bar::say(note.of("updates"));
                     }
@@ -301,35 +349,47 @@ pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
     });
 }
 
-/// Update one app by its winget id, or every app when `id` is None.
-pub async fn app_update(id: Option<String>) -> Result<(), String> {
-    if let Some(id) = &id {
-        if id.is_empty()
-            || id.len() > 128
-            || !id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "._-+".contains(c))
-        {
-            return Err("unknown package".into());
-        }
+/// Update one app by its winget id. `goes` hears how far its download is, and
+/// None once it is being put in its place. What went wrong is one of a few
+/// words that the person is told in theirs, or what winget said.
+pub(crate) async fn app_update(
+    id: String,
+    mut goes: impl FnMut(Option<f32>) + Send + 'static,
+) -> Result<(), String> {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._-+".contains(c);
+    if id.is_empty() || id.len() > 128 || !id.chars().all(plain) {
+        return Err("unknown package".into());
     }
     util::blocking(move || {
         static UPDATE_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _turn = UPDATE_TURN
-            .try_lock()
-            .map_err(|_| "another plugin operation is in progress")?;
-        let target: Vec<&str> = match &id {
-            Some(id) => vec!["upgrade", "--id", id, "--exact"],
-            None => vec!["upgrade", "--all"],
-        };
-        let mut args = winget_args(&target);
+        // One after another: a second one waits.
+        let _turn = UPDATE_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut args = winget_args(&["upgrade", "--id", &id, "--exact"]);
         args.extend(["--silent", "--accept-package-agreements"]);
-        capture(&winget()?, &args, 3600).map(|_| ()).map_err(|e| {
-            if failed_with(&e, WINGET_NOT_APPLICABLE) {
-                "not-applicable".to_string()
-            } else {
-                e
+        let mut whole = false;
+        let hears: LineSink = Box::new(move |line| {
+            if let Some(part) = part_of(line) {
+                whole = part >= 0.995;
+                goes((!whole).then_some(part));
+            } else if whole {
+                // It says something else: the download is behind.
+                whole = false;
+                goes(None);
             }
+        });
+        let done = capture_lines(&winget()?, &args, 3600, Some(hears));
+        done.map(|_| ()).map_err(|error| {
+            for (code, why) in [
+                (WINGET_NOT_APPLICABLE, "not-applicable"),
+                (WINGET_IN_USE, "in-use"),
+                (WINGET_NO_NETWORK, "offline"),
+                (WINGET_RESTART, "restart"),
+            ] {
+                if failed_with(&error, code) {
+                    return why.to_string();
+                }
+            }
+            error
         })
     })
     .await?
@@ -338,6 +398,26 @@ pub async fn app_update(id: Option<String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn how_far_a_download_is_comes_from_what_winget_writes() {
+        assert_eq!(
+            part_of("  \u{2588}\u{2588}\u{2592}\u{2592}  12.0 MB / 48.0 MB"),
+            Some(0.25)
+        );
+        assert_eq!(part_of("512 KB / 1.00 MB"), Some(0.5));
+        assert_eq!(part_of("  \u{2588}\u{2592}  1,50 GB / 3,00 GB"), Some(0.5));
+        assert_eq!(part_of("  \u{2588}\u{2592}  24%"), Some(0.24));
+        for other in [
+            "-",
+            "Found Firefox [Mozilla.Firefox] Version 131.0",
+            "a / b",
+            "https://x/y",
+            "/",
+        ] {
+            assert_eq!(part_of(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn a_real_list_is_split_into_apps_and_components() {

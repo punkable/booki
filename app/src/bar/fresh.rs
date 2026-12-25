@@ -11,24 +11,38 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub(crate) enum New {
     One(String),
     All,
+    /// The ones that wait do not begin; the one at work ends.
+    Stop,
     /// Not this version.
     Skip(String),
+    /// Those that were sent away, offered again.
+    Again,
     /// What nobody opens by hand, there or folded away.
     Parts,
     Look,
 }
 
+/// It goes on with its panel shut.
 #[derive(Default)]
 pub(crate) struct Fresh {
     /// None while winget looks; an error when it is not here.
     pub list: Option<Result<Vec<AppUpdate>, String>>,
     /// By their ids. The first one is at work.
     pub queue: VecDeque<String>,
+    /// How far the download of that one is; None while it is put in its place.
+    pub part: Option<f32>,
+    /// By their keys: a newer version of one is told again.
     pub done: HashSet<String>,
     pub failed: HashMap<String, String>,
     pub parts: bool,
-    /// What went wrong while they all were updated.
-    pub all: bool,
+    /// How many were asked for since nothing was going on.
+    pub many: usize,
+    /// Of those, the ones that went wrong, and whether Windows is to start
+    /// again for one of them.
+    pub bad: usize,
+    pub restart: bool,
+    /// UniGetUI, if this PC has it.
+    pub other: Option<String>,
 }
 
 pub(crate) fn key(update: &AppUpdate) -> String {
@@ -36,11 +50,46 @@ pub(crate) fn key(update: &AppUpdate) -> String {
 }
 
 impl Fresh {
+    pub(crate) fn named(&self, id: &str) -> Option<&AppUpdate> {
+        self.list
+            .iter()
+            .flatten()
+            .flatten()
+            .find(|one| one.id == id)
+    }
+
+    /// The update of an app of the dock, by what it starts or by its name.
+    pub(crate) fn of(&self, path: &str, name: &str, ignored: &[String]) -> Option<&AppUpdate> {
+        let slash = |path: &str| path.replace('\\', "/").to_lowercase();
+        let its = |one: &&AppUpdate| {
+            let same = one.path.as_deref().map(slash) == Some(slash(path)) && !path.is_empty();
+            same || one.name.eq_ignore_ascii_case(name.trim())
+        };
+        let mut all = self
+            .list
+            .iter()
+            .flatten()
+            .flatten()
+            .filter(|one| !one.component);
+        let left =
+            |one: &&AppUpdate| !ignored.contains(&key(one)) && !self.done.contains(&key(one));
+        all.find(|one| its(one) && left(one))
+    }
+
+    /// Which one is at work: its place among those that were asked for, how
+    /// many they are, and how far all of it is.
+    pub(crate) fn goes(&self) -> Option<(usize, usize, f32)> {
+        self.queue.front()?;
+        let many = self.many.max(self.queue.len());
+        let nth = many - self.queue.len();
+        let part = self.part.map_or(0.85, |part| part * 0.8);
+        Some((nth + 1, many, (nth as f32 + part) / many as f32))
+    }
     /// The ones to show: first those on the dock, last the components.
     pub(crate) fn shown(&self, ignored: &[String], on_dock: &HashSet<&str>) -> Vec<&AppUpdate> {
         let all = self.list.iter().flatten().flatten();
         let mut all: Vec<&AppUpdate> = all
-            .filter(|one| !ignored.contains(&key(one)) && !self.done.contains(&one.id))
+            .filter(|one| !ignored.contains(&key(one)) && !self.done.contains(&key(one)))
             .collect();
         let rank = |one: &AppUpdate| match &one.path {
             _ if one.component => 2,
@@ -76,20 +125,39 @@ impl Fresh {
         if shown.is_empty() {
             let mark = [PAD + INNER / 2.0 - 14.0, y + 6.0, 28.0, 28.0];
             cells.push(Cell::new(mark, Look::Mark("check", Kind::Primary), ""));
-            return nothing(cells, y + 34.0, words.get("up.none"));
+            y = nothing(cells, y + 34.0, words.get("up.none"));
+            return self.rest(cells, y, ignored, words);
         }
-        let many = words.with("up.some", "n", &shown.len().to_string());
-        let look = said(13.0, true, false, false);
-        cells.push(Cell::new([PAD, y, INNER - 130.0, 34.0], look, many));
-        let place = [PAD + INNER - 126.0, y + 1.0, 126.0, 32.0];
-        if self.all {
-            let look = said(12.5, false, true, true);
-            cells.push(Cell::new(place, look, words.get("up.working")));
+        if let Some((nth, many, part)) = self.goes() {
+            // All of it in one look, and the way to stop.
+            cells.push(Cell::new([PAD, y, INNER, 62.0], Look::Plate, ""));
+            let name = self.queue.front().and_then(|id| self.named(id));
+            let name = name.map_or("", |one| one.name.as_str());
+            let says = words.with("up.goes", "name", name);
+            let room = INNER - 116.0;
+            let place = [PAD + 14.0, y + 10.0, room, 18.0];
+            cells.push(Cell::new(place, said(13.0, true, false, false), says));
+            let of = words.with("up.of", "n", &nth.to_string());
+            let of = of.replace("{all}", &many.to_string());
+            let place = [PAD + 14.0, y + 28.0, room, 16.0];
+            cells.push(Cell::new(place, said(11.5, false, true, false), of));
+            if self.queue.len() > 1 {
+                let place = [PAD + INNER - 94.0, y + 11.0, 82.0, 30.0];
+                let stop = button(place, "", Kind::Plain, words.get("up.stop"));
+                cells.push(stop.does(Act::New(New::Stop)));
+            }
+            let place = [PAD + 14.0, y + 50.0, INNER - 28.0, 4.0];
+            cells.push(Cell::new(place, Look::Bar(part, None), ""));
+            y += 72.0;
         } else {
-            let all = button(place, "", Kind::Primary, words.get("up.all"));
+            let many = words.with("up.some", "n", &shown.len().to_string());
+            let look = said(15.0, true, false, false);
+            cells.push(Cell::new([PAD + 2.0, y, INNER - 140.0, 34.0], look, many));
+            let place = [PAD + INNER - 132.0, y + 1.0, 132.0, 32.0];
+            let all = button(place, "download", Kind::Primary, words.get("up.all"));
             cells.push(all.does(Act::New(New::All)));
+            y += 44.0;
         }
-        y += 42.0;
         let (parts, apps): (Vec<_>, Vec<_>) = shown.into_iter().partition(|one| one.component);
         for one in apps {
             y = self.row(cells, y, one, words);
@@ -107,6 +175,31 @@ impl Fresh {
             for one in parts.into_iter().filter(|_| self.parts) {
                 y = self.row(cells, y, one, words);
             }
+        }
+        self.rest(cells, y, ignored, words)
+    }
+
+    /// Those that were sent away, and the program that knows of more.
+    fn rest(&self, cells: &mut Vec<Cell>, mut y: f32, ignored: &[String], words: &Words) -> f32 {
+        let all = self.list.iter().flatten().flatten();
+        let away = all.filter(|one| ignored.contains(&key(one))).count();
+        let other = self.other.as_ref().map(|path| {
+            let opens = Act::Launch(path.clone(), Vec::new());
+            ("external", words.get("up.uniget").to_string(), opens)
+        });
+        let again = (away > 0).then(|| {
+            let says = words.with("up.again", "n", &away.to_string());
+            ("eye", says, Act::New(New::Again))
+        });
+        for (glyph, says, does) in [again, other].into_iter().flatten() {
+            let look = Look::Row {
+                glyph,
+                kind: Kind::Quiet,
+                next: false,
+            };
+            let place = [PAD - 4.0, y, INNER + 8.0, 34.0];
+            cells.push(Cell::new(place, look, says).does(does));
+            y += 36.0;
         }
         y
     }
@@ -129,12 +222,20 @@ impl Fresh {
         let at = self.queue.iter().position(|id| *id == one.id);
         let unknown = one.current.is_empty() || one.current.eq_ignore_ascii_case("unknown");
         let sub = match failed {
-            _ if at == Some(0) => words.get("up.working").to_string(),
-            Some(why) if at.is_none() => why.clone(),
+            _ if at == Some(0) => match self.part {
+                Some(part) => {
+                    let percent = format!("{:.0}", part * 100.0);
+                    words.with("up.downloads", "n", &percent)
+                }
+                None => words.get("up.installs").to_string(),
+            },
+            _ if at.is_some() => words.get("up.waits").to_string(),
+            Some(why) => why.clone(),
             _ if unknown => words.with("up.newVersion", "v", &one.available),
             _ => format!("{} → {}", one.current, one.available),
         };
-        let room = INNER - 48.0 - 126.0;
+        // At work, or waiting, it has no buttons.
+        let room = INNER - 48.0 - if at.is_some() { 14.0 } else { 126.0 };
         let name = [PAD + 48.0, y + 8.0, room, 18.0];
         cells.push(Cell::new(name, said(13.0, true, false, false), &*one.name));
         let look = said(11.5, false, true, false);
@@ -148,9 +249,10 @@ impl Fresh {
             let place = [PAD + INNER - 34.0, y + 11.0, 28.0, 30.0];
             let skip = Cell::new(place, Look::Icon("eye-off"), words.get("up.skip"));
             cells.push(skip.says(&*one.name).does(Act::New(New::Skip(key(one)))));
-        } else if at > Some(0) {
-            let place = [PAD + INNER - 40.0, y, 30.0, 52.0];
-            cells.push(Cell::new(place, Look::Side, "…"));
+        } else if at == Some(0) {
+            let bar = Look::Bar(self.part.unwrap_or(1.0), None);
+            let place = [PAD + 48.0, y + 45.0, INNER - 62.0, 3.0];
+            cells.push(Cell::new(place, bar, ""));
         }
         y + 58.0
     }
@@ -200,7 +302,7 @@ mod tests {
         assert!(!one(&drawn(&fresh, &ignored), "Lib"));
         fresh.parts = true;
         assert!(one(&drawn(&fresh, &ignored), "Lib"));
-        fresh.done.insert("Zed".into());
+        fresh.done.insert("Zed@2.0".into());
         assert_eq!(names(&fresh), ["App", "Lib"]);
     }
 
@@ -213,15 +315,60 @@ mod tests {
                 update("C", false, None),
             ])),
             queue: VecDeque::from(["A".to_string(), "B".to_string()]),
+            many: 2,
             failed: HashMap::from([("C".to_string(), "No network".to_string())]),
             ..Default::default()
         };
         let cells = drawn(&fresh, &[]);
         let says = |text: &str| cells.iter().filter(|cell| cell.name == text).count();
         assert_eq!(
-            (says("Updating…"), says("Update"), says("Retry")),
-            (1, 0, 1)
+            (
+                says("Installing…"),
+                says("Update"),
+                says("Retry"),
+                says("Waiting")
+            ),
+            (1, 0, 1, 1)
+        );
+        assert_eq!(
+            (says("Updating A"), says("1 of 2"), says("Stop")),
+            (1, 1, 1)
         );
         assert_eq!(says("No network"), 1);
+    }
+
+    #[test]
+    fn an_app_of_the_dock_finds_its_update_and_all_of_it_goes_forward() {
+        let mut fresh = Fresh {
+            list: Some(Ok(vec![
+                update("Zed", false, Some("C:\\Menu\\Zed.lnk")),
+                update("Runtime", true, None),
+            ])),
+            ..Default::default()
+        };
+        let id = |fresh: &Fresh, path: &str, name: &str, away: &[String]| {
+            fresh.of(path, name, away).map(|one| one.id.clone())
+        };
+        assert_eq!(
+            id(&fresh, "c:/menu/zed.lnk", "My editor", &[]).as_deref(),
+            Some("Zed")
+        );
+        assert_eq!(id(&fresh, "C:/zed.exe", "zed", &[]).as_deref(), Some("Zed"));
+        assert_eq!(id(&fresh, "", "Runtime", &[]), None, "nobody opens it");
+        assert_eq!(id(&fresh, "", "zed", &["Zed@2.0".into()]), None);
+        assert!(fresh.goes().is_none());
+        fresh.queue = VecDeque::from(["Zed".to_string(), "B".to_string(), "C".to_string()]);
+        fresh.many = 4;
+        let before = fresh.goes().unwrap();
+        fresh.part = Some(0.5);
+        let half = fresh.goes().unwrap();
+        fresh.queue.pop_front();
+        fresh.part = Some(0.0);
+        let next = fresh.goes().unwrap();
+        assert_eq!((before.0, before.1, next.0), (2, 4, 3));
+        assert!(
+            half.2 < before.2 && before.2 < next.2,
+            "installing is after downloading"
+        );
     }
 }

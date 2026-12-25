@@ -181,7 +181,7 @@ if ($Only -eq 'panels') {
     days = @(@(12, 410000, 2100), @(31, 1260000, 9400), @(0, 0, 0), @(22, 830000, 5200), @(44, 2140000, 15800), @(9, 260000, 1700), @(18, 940000, 6300) | ForEach-Object { @{ answers = $_[0]; tokens = $_[1]; cost = $_[2] } }) }
   $sample.minds = @('one'); $sample.agents = @(@{ provider = 'opencode'; state = 'working'; since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - 200000 })
   $sample.lights = @(@('Calm', ''), @('Games', ''))
-  $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
+  $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Paint.NET', '5.0 5.1', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
   $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
   # Where each one is, as a screen reader finds it.
   $places = @{}
@@ -206,6 +206,8 @@ if ($Only -eq 'panels') {
   }
   foreach ($who in 'rust') {
     foreach ($tone in 'dark', 'light') {
+      # In the dark ones, two of the updates are on their way.
+      $sample.updating = @(if ($tone -eq 'dark') { 'A program with a long name', 'Paint.NET' }); $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
       Use-Booki "more-$tone-$who" @{ theme = $tone; pinned = $more; iconSize = 48 } {
         if (-not $places.Count) { Find-Widgets }
         foreach ($one in $more) {

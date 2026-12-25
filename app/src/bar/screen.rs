@@ -679,7 +679,15 @@ impl Stage {
                 let whole = value.clone();
                 self.hear_agents(&whole);
             }
-            Topic::Updates => seen.updates = Some(read(value)),
+            Topic::Updates => {
+                let found: Option<Vec<crate::plugin_tools::AppUpdate>> = read(value);
+                match found {
+                    Some(all) if self.desk.fresh.queue.is_empty() => self.know_updates(Ok(all)),
+                    // The one that is made now is told by itself.
+                    Some(_) => {}
+                    None => seen.updates = Some(None),
+                }
+            }
             Topic::Copied => {
                 seen.copied = read(value).unwrap_or_default();
                 self.read_clips();
@@ -1121,6 +1129,9 @@ impl Stage {
         if let Some((blur, _)) = &self.ground.blur {
             offset(blur, around);
         }
+        // Hidden, it is left with nothing on it: Windows shows a window one
+        // frame before what is new on it, and the whole bar was seen there.
+        let _ = self.root.SetIsVisible(self.out && w > 0.0);
         if !self.out || w <= 0.0 {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
             self.hands.hide();

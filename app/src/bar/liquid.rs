@@ -220,9 +220,10 @@ impl Liquid {
                 on.row.SetOpacity(0.0)?;
                 on.row.SetScale(small)?;
             }
-            fades.InsertExpressionKeyFrame(0.3, h!("this.StartingValue"))?;
-            grows.InsertExpressionKeyFrame(0.3, h!("this.StartingValue"))?;
-            fades.InsertKeyFrame(0.72, 1.0)?;
+            // Not before its ends are deep enough: they were seen cut.
+            fades.InsertExpressionKeyFrame(0.46, h!("this.StartingValue"))?;
+            grows.InsertExpressionKeyFrame(0.4, h!("this.StartingValue"))?;
+            fades.InsertKeyFrame(0.8, 1.0)?;
             grows.InsertKeyFrameWithEasingFunction(1.0, whole, &ease)?;
         } else {
             fades.InsertKeyFrame(0.42, 0.0)?;

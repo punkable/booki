@@ -117,6 +117,8 @@ pub(super) struct Desk {
     pub clip_at: Option<Instant>,
     /// What the Collector saves, its panel open or not.
     pub fetches: super::fetches::Fetches,
+    /// The programs with an update, and the ones being updated.
+    pub fresh: super::fresh::Fresh,
     /// When the sensors are read again.
     pub warmth_at: Option<Instant>,
     /// Where the bar would go, while it is held.
@@ -170,6 +172,7 @@ impl Default for Desk {
             name_at: None,
             clip_at: None,
             fetches: super::fetches::Fetches::default(),
+            fresh: Default::default(),
             warmth_at: None,
             ghost: None,
             note_at: None,
@@ -475,6 +478,10 @@ impl Stage {
         let measure = |text: &str, size: f32, weight: i32| {
             self.paint.wide(text, super::paint::Type::new(size, weight))
         };
+        let newer = match which {
+            Menu::Pin(id) => self.newer(id),
+            _ => None,
+        };
         let around = Around {
             cfg: &self.cfg,
             world: &self.world,
@@ -493,6 +500,9 @@ impl Stage {
                 .as_ref()
                 .map(|flyout| (flyout.view, flyout.folder.then_some(flyout.order))),
             away: &away,
+            newer: newer
+                .as_ref()
+                .map(|(id, name, new)| (&**id, &**name, &**new)),
             guess,
             measure: &measure,
         };
@@ -1028,6 +1038,7 @@ impl Stage {
         let app = self.app;
         match act {
             Act::Clip(clip) => self.use_clip(clip),
+            Act::New(new) => self.use_fresh(new),
             Act::Focus(window) => {
                 self.comings.done(now);
                 win::focus_window(window);

@@ -2,7 +2,7 @@
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Wide)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -137,7 +137,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
-if ($Film -or $Flow -or $Wide) {
+if ($Film -or $Flow -or $Large) {
   # Smooth, as a hand goes: from where it is to there in so many ms.
   function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
     $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -169,7 +169,7 @@ if ($Film -or $Flow -or $Wide) {
     (& $widget 'notes' @{ color = '#e39a1c'; note = $keepsake; notes = @(@{ id = 'main'; text = $keepsake; at = 2 }); activeNote = 'main' }), (& $widget 'focus' @{ color = '#e67f45'; minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana' }) }))
   $messy = @((& $wears 'Paint'), (& $wears 'Games'), (& $widget 'clock' @{}), (& $wears 'Mail'), (& $wears 'Movies'), (& $wears 'Notes'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $wears 'Browser'), (& $wears 'Books'), (& $wears 'Music'), $album, (& $wears 'Chat'), (& $wears 'Camera'), (& $wears 'Code'), (& $wears 'Photos'), (& $wears 'Calendar'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' })
   # Settings in a window as large as the screen, and a conversation in it.
-  if ($Wide) {
+  if ($Large) {
     Use-Ground 'day'; $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
     $grow = { $null = [Booki.Desk]::SetCursorPos(4, 4); Send-Keys '^{ESC}'; Start-Sleep -Milliseconds 500; Send-Keys '{ESC}' }
     $own = { param($Name) foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiPanel'))) { if ($window.Current.Name -like '*Settings*') { return $window } } }
@@ -204,7 +204,12 @@ if ($Film -or $Flow -or $Wide) {
     # A window that wants the room.
     Use-Booki 'flow-smart' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'smart'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 300)
       Film-It 'flow-smart' { param($watch) $code = "Add-Type -A System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Work'; `$f.StartPosition = 'Manual'; `$f.Left = 460; `$f.Top = 420; `$f.Width = 1000; `$f.Height = 640; `$f.BackColor = 'White'; `$t = New-Object Windows.Forms.Timer; `$t.Interval = 3500; `$t.add_Tick({ `$f.Close() }); `$t.Start(); [Windows.Forms.Application]::Run(`$f)"
-        Mark 'opens'; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', $code; Start-Sleep -Milliseconds 8000; Mark 'end' } }
+        Mark 'opens'; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))); Start-Sleep -Milliseconds 8000; Mark 'end' } }
+    # With the animations of Windows off nothing flows: it is there, or it is not.
+    Add-Type -Namespace Booki -Name Calm -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint what, uint a, System.IntPtr b, uint keep);'
+    $null = [Booki.Calm]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 3)
+    Use-Booki 'flow-calm' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It 'flow-calm' $round }
+    $null = [Booki.Calm]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
     Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
   }
   # The icons, a group and a folder of photos.

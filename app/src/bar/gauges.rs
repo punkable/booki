@@ -11,19 +11,21 @@ use super::hands::Held;
 use super::hears::Topic;
 use super::links::Link;
 use super::minds::Mind;
+use super::notes::Button;
 use super::paint::Type;
 use super::panel::{Panel, Used};
 use super::parts::{NOTED, PAPER};
 use super::pins;
 use super::screen::{cover_of, tell, Stage, Tell};
 use super::scribbles::{self, Scribble};
-use super::sheet::{Act, Look, Sheet};
+use super::sheet::{Act, Kind, Look, Sheet};
 use super::sky::{Air, City, Forecast};
 use super::tiles::{name_of, player};
 use super::words::{days_of, words};
 use crate::clipboard::ClipEntry;
 use crate::config::PinnedApp;
 use crate::host::{block_on, spawn};
+use crate::plugin_tools::AppUpdate;
 use crate::{native_text, win};
 use serde_json::json;
 use std::time::{Duration, Instant};
@@ -92,7 +94,12 @@ pub(crate) enum Heard {
     Forecast(String, Result<Forecast, ()>),
     Cities(Result<Vec<City>, ()>),
     Updates(Result<Vec<crate::plugin_tools::AppUpdate>, String>),
+    /// How far the download of one is; None: it is being installed.
+    Updating(String, Option<f32>),
     Updated(String, Result<(), String>),
+    /// For the pictures: these are on their way.
+    #[cfg(debug_assertions)]
+    Going(Vec<String>),
     /// The windows of the AI tools, and the ones that call.
     /// The windows of OpenCode, and whether one asks for attention.
     Minds(Vec<isize>, bool),
@@ -186,6 +193,7 @@ fn sample_of(kind: &str) -> bool {
                 .collect())));
         }
         "updates" => {
+            let all_going = all["updating"].clone();
             let all = pairs("updates").map(|(name, versions, component)| {
                 let (current, available) = versions.split_once(' ').unwrap_or(("", ""));
                 crate::plugin_tools::AppUpdate {
@@ -198,6 +206,14 @@ fn sample_of(kind: &str) -> bool {
                 }
             });
             hears(Heard::Updates(Ok(all.collect())));
+            // And one of them on its way, with those that wait.
+            let going = all_going.as_array().into_iter().flatten();
+            let going: Vec<String> = going
+                .filter_map(|one| one.as_str().map(str::to_string))
+                .collect();
+            if !going.is_empty() {
+                hears(Heard::Going(going));
+            }
         }
         "weather" => return false,
         _ => {}
@@ -403,6 +419,7 @@ impl Stage {
             week_start: week_start(),
             accent: self.skin.as_ref()?.mark,
             tallest: self.tallest(),
+            fresh: &self.desk.fresh,
             ignored: &self.cfg.ignored_updates,
             on_dock: self
                 .cfg
@@ -861,9 +878,14 @@ impl Stage {
                 spawn(async { hears(Heard::Lights(crate::plugin_tools::rgb_profiles().await)) });
             }
             "updates" => {
-                spawn(async {
-                    hears(Heard::Updates(crate::plugin_tools::app_updates(None).await))
-                });
+                let there = self.desk.fresh.other.is_none();
+                if there {
+                    self.desk.fresh.other = crate::plugin_tools::unigetui();
+                }
+                // What is on its way is not asked about.
+                if self.desk.fresh.queue.is_empty() {
+                    read_updates(None);
+                }
             }
             "weather" => self.ask_forecast(),
             "system" => read_warmth(),
@@ -910,8 +932,28 @@ impl Stage {
         if let Heard::Fetched(id, done) = what {
             return self.fetched(id, done);
         }
-        if let Heard::Updated(id, result) = what {
-            return self.updated(id, result);
+        match what {
+            Heard::Updated(id, result) => return self.updated(id, result),
+            Heard::Updating(id, part) => {
+                let fresh = &mut self.desk.fresh;
+                if fresh.queue.front() == Some(&id) {
+                    fresh.part = part;
+                    self.tell_updates();
+                }
+                return;
+            }
+            #[cfg(debug_assertions)]
+            Heard::Going(all) => {
+                let fresh = &mut self.desk.fresh;
+                (fresh.many, fresh.part) = (all.len() + 1, Some(0.42));
+                fresh.queue = all.into();
+                return self.tell_updates();
+            }
+            Heard::Updates(found) => {
+                self.know_updates(found);
+                return self.tell_updates();
+            }
+            _ => {}
         }
         let Some(gauge) = &mut self.desk.gauge else {
             return;
@@ -936,7 +978,6 @@ impl Stage {
                 gauge.sky.looking = false;
                 gauge.sky.cities = Some(all);
             }
-            Heard::Updates(all) => gauge.fresh.list = Some(all),
             Heard::Minds(windows, calls) => {
                 gauge.minds.windows = windows;
                 gauge.minds.calls = calls;
@@ -962,7 +1003,8 @@ impl Stage {
                 }
             }
             Heard::Saves(there) => gauge.form.lacks = !there,
-            Heard::Updated(..) | Heard::Fetched(..) => {}
+            // Told before, with the panel open or not.
+            _ => return,
         }
         self.refresh();
         self.show_gauge(false);
@@ -1082,112 +1124,188 @@ impl Stage {
         self.show_gauge(false);
     }
 
-    fn use_fresh(&mut self, new: New) {
+    pub(super) fn use_fresh(&mut self, new: New) {
         let ignored = self.cfg.ignored_updates.clone();
-        let Some(gauge) = &mut self.desk.gauge else {
-            return;
-        };
-        let one = &mut gauge.fresh;
+        let one = &mut self.desk.fresh;
         match new {
             New::Parts => one.parts = !one.parts,
             New::Look => {
                 one.list = None;
                 one.failed.clear();
-                spawn(async {
-                    hears(Heard::Updates(
-                        crate::plugin_tools::app_updates(Some(true)).await,
-                    ));
-                });
+                read_updates(Some(true));
             }
-            New::Skip(key) => {
-                let saved = crate::config::update(|cfg| {
-                    cfg.ignored_updates.retain(|other| *other != key);
-                    cfg.ignored_updates.push(key.clone());
-                    let old = cfg.ignored_updates.len().saturating_sub(200);
-                    cfg.ignored_updates.drain(..old);
-                    Ok(())
-                });
-                if saved.is_err() {
-                    super::desk::fail("status.saveError");
-                }
-                let _ = self.app.emit("booki://config-changed", ());
-                self.refresh();
+            New::Skip(key) => self.skip_updates(|all| {
+                all.retain(|other| *other != key);
+                all.push(key);
+            }),
+            New::Again => {
+                let all = one.list.iter().flatten().flatten();
+                let there: Vec<String> = all.map(fresh::key).collect();
+                self.skip_updates(|all| all.retain(|key| !there.contains(key)));
             }
-            New::One(id) => {
-                one.failed.remove(&id);
-                self.queue_updates(vec![id]);
-            }
+            New::One(id) => self.queue_updates(vec![id]),
             New::All => {
-                one.all = true;
-                one.failed.clear();
-                let on_dock = std::collections::HashSet::new();
-                let shown = one.shown(&ignored, &on_dock);
+                let shown = one.shown(&ignored, &std::collections::HashSet::new());
                 let ids = shown.iter().map(|update| update.id.clone()).collect();
                 self.queue_updates(ids);
             }
+            New::Stop => {
+                one.many -= one.queue.len().saturating_sub(1).min(one.many);
+                one.queue.truncate(1);
+            }
         }
-        self.show_gauge(false);
+        self.tell_updates();
+    }
+
+    fn skip_updates(&mut self, how: impl FnOnce(&mut Vec<String>)) {
+        let saved = crate::config::update(|cfg| {
+            how(&mut cfg.ignored_updates);
+            let old = cfg.ignored_updates.len().saturating_sub(200);
+            cfg.ignored_updates.drain(..old);
+            Ok(())
+        });
+        if saved.is_err() {
+            super::desk::fail("status.saveError");
+        }
+        let _ = self.app.emit("booki://config-changed", ());
+    }
+
+    /// What winget found. Those that were just updated are not said again.
+    pub(super) fn know_updates(&mut self, found: Result<Vec<AppUpdate>, String>) {
+        let fresh = &mut self.desk.fresh;
+        let found = found.map(|mut all| {
+            all.retain(|one| !fresh.done.contains(&fresh::key(one)));
+            all
+        });
+        self.around.readings.updates = Some(found.clone().ok());
+        fresh.list = Some(found);
+    }
+
+    /// The card on the dock and the panel say how it goes.
+    fn tell_updates(&mut self) {
+        self.around.readings.updating = self.desk.fresh.goes();
+        self.refresh();
+        if self.gauge_kind() == "updates" {
+            self.show_gauge(false);
+        }
+    }
+
+    /// The update of an app of the dock: its id, its name and the version.
+    pub(super) fn newer(&self, id: &str) -> Option<(String, String, String)> {
+        let pin = pins::find(&self.cfg.pinned, id).filter(|pin| pin.kind == "app")?;
+        let fresh = &self.desk.fresh;
+        let name = name_of(pin, words(native_text::current()));
+        let one = fresh.of(&pin.path, &name, &self.cfg.ignored_updates)?;
+        let waits = fresh.queue.contains(&one.id);
+        (!waits).then(|| (one.id.clone(), one.name.clone(), one.available.clone()))
     }
 
     /// winget does one thing at a time: the others wait for their turn.
     fn queue_updates(&mut self, ids: Vec<String>) {
-        let Some(gauge) = &mut self.desk.gauge else {
-            return;
-        };
-        let idle = gauge.fresh.queue.is_empty();
+        let fresh = &mut self.desk.fresh;
+        let idle = fresh.queue.is_empty();
+        if idle {
+            (fresh.many, fresh.bad, fresh.restart) = (0, 0, false);
+        }
         for id in ids {
-            if !gauge.fresh.queue.contains(&id) {
-                gauge.fresh.queue.push_back(id);
+            fresh.failed.remove(&id);
+            if !fresh.queue.contains(&id) {
+                fresh.queue.push_back(id);
+                fresh.many += 1;
             }
         }
-        if idle {
-            if let Some(id) = gauge.fresh.queue.front().cloned() {
-                update(id);
-            }
+        let Some(first) = fresh.queue.front().cloned().filter(|_| idle) else {
+            return;
+        };
+        let name = fresh.named(&first).map(|one| one.name.clone());
+        fresh.part = Some(0.0);
+        update(first);
+        // Asked for from a menu there is no panel to say it.
+        if self.gauge_kind() != "updates" {
+            let words = words(native_text::current());
+            let says = words.with("up.goes", "name", &name.unwrap_or_default());
+            self.say(super::notes::Note::done("download", says));
         }
     }
 
     fn updated(&mut self, id: String, result: Result<(), String>) {
-        let Some(gauge) = &mut self.desk.gauge else {
-            // Closed meanwhile: what was being updated ends, the rest waits
-            // to be asked for again.
-            spawn(crate::plugin_tools::app_updates(Some(true)));
-            return;
-        };
-        let one = &mut gauge.fresh;
+        let seen = self.gauge_kind() == "updates";
+        let words = words(native_text::current());
+        let one = &mut self.desk.fresh;
         one.queue.retain(|other| *other != id);
+        let update_of = one.named(&id).cloned();
+        let name = update_of
+            .as_ref()
+            .map_or(id.clone(), |one| one.name.clone());
+        let key = update_of.as_ref().map(fresh::key);
         let mut skip = None;
+        let mut why = String::new();
         match result {
-            Ok(()) => drop(one.done.insert(id)),
-            // One that winget cannot apply leaves the list for good.
-            Err(error) if error.contains("not-applicable") => {
-                let list = one.list.iter().flatten().flatten();
-                skip = list
-                    .into_iter()
-                    .find(|update| update.id == id)
-                    .map(fresh::key);
+            Ok(()) => one.done.extend(key),
+            Err(error) if error == "restart" => {
+                one.restart = true;
+                one.done.extend(key);
             }
-            Err(error) => drop(one.failed.insert(id, plainly(&error))),
+            // One that winget cannot apply leaves the list for good.
+            Err(error) if error == "not-applicable" => skip = key,
+            Err(error) => {
+                one.bad += 1;
+                why = match error.as_str() {
+                    "in-use" => words.with("up.inUse", "name", &name),
+                    "offline" => words.get("up.offline").to_string(),
+                    other => plainly(other),
+                };
+                one.failed.insert(id.clone(), why.clone());
+            }
         }
         if let Some(next) = one.queue.front().cloned() {
+            one.part = Some(0.0);
             update(next);
         } else {
-            if std::mem::take(&mut one.all) {
-                let words = words(native_text::current());
-                let bad = one.failed.len();
-                let note = if bad == 0 {
-                    super::notes::Note::done("check", words.get("up.done"))
-                } else {
-                    let many = bad.to_string();
-                    super::notes::Note::failed(&*words.with("up.someFailed", "n", &many))
-                };
+            // All of them are told together at the end; one, by its name.
+            let (many, bad) = (one.many, one.bad);
+            let detail = if one.restart {
+                words.get("up.restart")
+            } else {
+                ""
+            };
+            let note = match (many, bad) {
+                _ if skip.is_some() && many == 1 => {
+                    super::notes::Note::failed(words.with("up.cannot", "name", &name))
+                }
+                (1, 0) => {
+                    super::notes::Note::done("check", words.with("up.oneDone", "name", &name))
+                }
+                (1, _) => {
+                    let again = Act::New(New::One(id));
+                    let again = Button::new("refresh", words.get("focus.retry"), again);
+                    let says = words.with("up.oneFailed", "name", &name);
+                    super::notes::Note::failed(says).says(why).with(again)
+                }
+                (_, 0) => super::notes::Note::done("check", words.get("up.done")),
+                (_, bad) => {
+                    let says = words.with("up.someFailed", "n", &bad.to_string());
+                    super::notes::Note::failed(says)
+                }
+            };
+            let note = if detail.is_empty() {
+                note
+            } else {
+                note.says(detail)
+            };
+            one.many = 0;
+            if !seen || many > 1 || !detail.is_empty() {
                 self.say(note);
             }
-            spawn(crate::plugin_tools::app_updates(Some(true)));
+            read_updates(Some(true));
+        }
+        // Gone from the card and from the panel at once.
+        if let Some(Ok(all)) = self.desk.fresh.list.clone() {
+            self.know_updates(Ok(all));
         }
         match skip {
             Some(key) => self.use_fresh(New::Skip(key)),
-            None => self.show_gauge(false),
+            None => self.tell_updates(),
         }
     }
 
@@ -1505,10 +1623,37 @@ impl Stage {
 }
 
 fn update(id: String) {
+    let its = id.clone();
+    let mut said = None;
+    let goes = move |part: Option<f32>| {
+        // winget writes many times a second.
+        let step = part.map(|part| (part * 50.0) as u32);
+        if said != Some(step) {
+            said = Some(step);
+            hears(Heard::Updating(its.clone(), part));
+        }
+    };
     spawn(async move {
-        let done = crate::plugin_tools::app_update(Some(id.clone())).await;
+        let done = crate::plugin_tools::app_update(id.clone(), goes).await;
         hears(Heard::Updated(id, done));
     });
+}
+
+fn read_updates(anew: Option<bool>) {
+    spawn(async move { hears(Heard::Updates(crate::plugin_tools::app_updates(anew).await)) });
+}
+
+/// What can be done of the updates that were found, from their notice.
+pub(super) fn for_updates(all: &[crate::config::PinnedApp]) -> Vec<Button> {
+    let words = words(native_text::current());
+    let card = all
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+        .find(|pin| pin.kind == "widget" && pin.widget.as_deref() == Some("updates"));
+    let sees =
+        card.map(|pin| Button::new("", words.get("plugins.review"), Act::Open(pin.id.clone())));
+    let all = Button::new("download", words.get("up.all"), Act::New(New::All)).kind(Kind::Primary);
+    std::iter::once(all).chain(sees).collect()
 }
 
 /// Asked again every few seconds while its panel is open.

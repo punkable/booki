@@ -227,6 +227,16 @@ pub(crate) fn pin_from_menu(app: &crate::host::AppHandle, path: String, group: O
     drops::pin_paths(app, vec![path], drops::Goes::Added(group));
 }
 
+/// What the notice of the updates that were found offers.
+#[cfg(windows)]
+pub(crate) fn for_updates(all: &[crate::config::PinnedApp]) -> Vec<Button> {
+    gauges::for_updates(all)
+}
+#[cfg(not(windows))]
+pub(crate) fn for_updates(_: &[crate::config::PinnedApp]) -> Vec<Button> {
+    Vec::new()
+}
+
 /// Something the person should know.
 pub(crate) fn say(note: Note) {
     #[cfg(windows)]

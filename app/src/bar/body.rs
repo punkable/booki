@@ -41,11 +41,12 @@ impl Body {
         // It swells first, then runs, and its ends fill at last.
         let runs = springs((part - 0.14) / 0.86, 0.55);
         let (left, right) = (mix(a0, 0.0, runs) - rim, mix(a1, self.long, runs) + rim);
-        let swell = (part * PI / 0.62).min(PI).sin() * 0.14;
-        let middle = mix(b1, deep, springs(part / 0.5, 0.9)) + deep * swell + rim;
-        let ends = mix(b1, deep, smooth((part - 0.22) / 0.78)) + rim;
+        // Never deeper than the bar: past it there is nothing to see, and its
+        // back would be cut flat.
+        let middle = mix(b1, deep, springs(part / 0.5, 0.0)) + rim;
+        let ends = mix(b1, deep, smooth((part - 0.2) / 0.62)) + rim;
         let foot = mix(b0, 0.0, smooth(part / 0.55)) - rim;
-        let neck = ((part - 0.12) * PI / 0.74)
+        let neck = ((part - 0.12) * PI / 0.68)
             .clamp(0.0, PI)
             .sin()
             .max(0.0)
@@ -131,6 +132,14 @@ mod tests {
         }
         let rim = box_of(&BODY.outline(1.0, 30.0));
         assert!(near(rim, [-30.0, 1030.0, -30.0, 96.0]), "{rim:?}");
+    }
+
+    #[test]
+    fn its_back_is_never_cut_by_the_end_of_the_bar() {
+        for step in 0..=50 {
+            let [.., deep] = box_of(&BODY.outline(step as f32 / 50.0, 0.0));
+            assert!(deep <= BODY.deep + 0.01, "{step}: {deep}");
+        }
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! with it, then how it sits on the dock, and leaving it last.
 use super::cards::Style;
 use super::clips::Clip;
+use super::fresh::New;
 use super::pins::{find, group_of};
 use super::prefs::Pref;
 use super::sheet::{Act, Cell, Kind, Look, Menu, Sheet};
@@ -29,6 +30,8 @@ pub(crate) struct Around<'a> {
     /// Lists that take a moment to read. None: they are on their way.
     pub recents: Option<&'a [(String, String, bool)]>,
     pub profiles: Option<&'a [String]>,
+    /// The update of the app this is of: its id, its name and the version.
+    pub newer: Option<(&'a str, &'a str, &'a str)>,
     /// Widgets that hid themselves as there is nothing to show.
     pub away: &'a [String],
     /// How the group or the folder that is open is seen: its view, and the
@@ -132,6 +135,10 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
             }
             if !pin.path.is_empty() {
                 all.push(row("shield", text("m.runAsAdmin"), Act::Admin(id())));
+            }
+            if let Some((id, _, new)) = on.newer {
+                let says = words.with("m.update", "v", new);
+                all.push(row("download", says, Act::New(New::One(id.into()))));
             }
         }
         "folder" | "group" | "widget" => {
@@ -707,6 +714,7 @@ mod tests {
             profiles: None,
             away: &[],
             seen: None,
+            newer: None,
             guess: None,
             measure: &measure,
         };

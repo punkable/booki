@@ -115,7 +115,7 @@ jobs:
         timeout-minutes: 15
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null; $env:Path += ';C:/ProgramData/chocolatey/bin' }
-          ./scripts/readme-windows.ps1 -Program app/target/debug/booki-dock.exe -Film:('${{ inputs.measure }}' -eq 'film') -Flow:('${{ inputs.measure }}' -eq 'flow') -Wide:('${{ inputs.measure }}' -eq 'wide')
+          ./scripts/readme-windows.ps1 -Program app/target/debug/booki-dock.exe -Film:('${{ inputs.measure }}' -eq 'film') -Flow:('${{ inputs.measure }}' -eq 'flow') -Large:('${{ inputs.measure }}' -eq 'wide')
       - if: inputs.measure == 'readme'
         shell: pwsh
         timeout-minutes: 15
