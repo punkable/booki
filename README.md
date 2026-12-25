@@ -104,7 +104,11 @@ Measured on a Windows Server 2025 with six pins on the dock, a minute and a half
 
 <p align="center"><img src="docs/presentation/privacy-en.jpg" width="1000" alt="What stays on your PC, and what goes out and when" /></p>
 
-Every detail, file by file, is in [Privacy and your data](docs/PRIVACY.md).
+- **No account, no telemetry, no cloud of ours.** There is nowhere for your things to go.
+- **Encrypted on your disk.** Your dock, your notes and what Booki learns are locked with AES-256 for your Windows user, and with a key of Booki's own.
+- **Yours to take.** Save your Booki in a file, with a password if you like, and open it on another PC. She finds your apps there and tells you which are missing.
+
+What that protects, and what it does not, is told file by file in [Privacy and your data](docs/PRIVACY.md).
 
 ## Get started
 

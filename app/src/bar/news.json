@@ -1,6 +1,38 @@
 {
  "en": [
   {
+   "version": "2.2.3",
+   "date": "Dec 25, 2026",
+   "headline": "Yours, locked and easy to carry",
+   "sections": [
+    [
+     "lock",
+     "Yours, and only yours",
+     [
+      "Your dock, notes, tasks, profiles and what Booki learns are encrypted on your disk, for your Windows user and with a key of Booki’s own. It happens by itself.",
+      "Take your Booki to another PC in a file of yours, with a password if you like: no account and no cloud. There she finds your apps and tells you which are missing. It is in Profiles.",
+      "To go back to an earlier version, turn on the automatic copy first: that version cannot read the encrypted settings, but it opens that copy."
+     ]
+    ],
+    [
+     "grid",
+     "Your dock, simpler",
+     [
+      "Apps and widgets are one page, with your dock just as it is: click something and what you can do with it opens underneath. What you add goes to the group you are looking at.",
+      "Booki knows which apps are already in a group and no longer suggests them. She remembers where you put each one, and offers a new app its group.",
+      "The notch and its notices are one page, with no choice told twice. Home tells what the dock uses all day apart from what Settings uses while open."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "What is unfolded in Settings has its arrow again."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.2.2",
    "date": "Dec 25, 2026",
    "headline": "One body, one glass",
@@ -82,32 +114,41 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.1.1",
-   "date": "Dec 24, 2026",
-   "headline": "Your apps on a board, not in a list",
+   "version": "2.2.3",
+   "date": "25 dic 2026",
+   "headline": "Tuyo, bien cerrado y fácil de llevar",
    "sections": [
     [
-     "settings",
-     "Settings and dock",
+     "lock",
+     "Tuyo, y solo tuyo",
      [
-      "Apps & folders is now a board of icons, like your dock: drag to arrange, drop one on another to group them, and click a group to see what is in it.",
-      "Everything that can be added is under the “+” at the end: a file, a folder, a group, a separator, Settings or the bin."
+      "Tu dock, tus notas, tareas y perfiles y lo que Booki aprende van cifrados en tu disco, para tu usuario de Windows y con una clave propia de Booki. Se hace solo.",
+      "Llévate tu Booki a otro PC en un archivo tuyo, con contraseña si quieres: sin cuenta y sin nube. Allí encuentra tus apps y te dice cuáles faltan. Está en Perfiles.",
+      "Para volver a una versión anterior, activa antes la copia automática: esa versión no lee los ajustes cifrados, pero sí abre esa copia."
+     ]
+    ],
+    [
+     "grid",
+     "Tu dock, más sencillo",
+     [
+      "Apps y widgets son una sola página, con tu dock tal como es: pulsa algo y debajo se abre lo que puedes hacer con ello. Lo que añades va al grupo que estás mirando.",
+      "Booki sabe qué apps ya están en un grupo y no te las vuelve a sugerir. Recuerda dónde pones cada una y propone su grupo a las nuevas.",
+      "El notch y sus avisos son una sola página, sin opciones repetidas. Inicio separa lo que gasta el dock todo el día de lo que gasta Ajustes abierto."
      ]
     ],
     [
      "check",
-     "Reliability",
+     "Fiabilidad",
      [
-      "The weather card no longer says “unavailable” when its panel knows the weather, and tries again after a minute when the network fails.",
-      "With large text the welcome is no longer cut, and where the dock is reads well over any wallpaper."
+      "Lo que está desplegado en Ajustes vuelve a tener su flecha."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "2.2.2",
    "date": "25 dic 2026",
@@ -190,32 +231,41 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.1.1",
-   "date": "24 dic 2026",
-   "headline": "Tus apps en un tablero, no en una lista",
+   "version": "2.2.3",
+   "date": "25 de dez. de 2026",
+   "headline": "Seu, bem fechado e fácil de levar",
    "sections": [
     [
-     "settings",
-     "Ajustes y dock",
+     "lock",
+     "Seu, e só seu",
      [
-      "Apps y carpetas es ahora un tablero de iconos, como tu dock: arrastra para ordenar, suelta uno sobre otro para agruparlos y haz clic en un grupo para ver lo que tiene.",
-      "Todo lo que se puede añadir está en el «+» del final: un archivo, una carpeta, un grupo, un separador, Ajustes o la papelera."
+      "Seu dock, suas notas, tarefas e perfis e o que a Booki aprende ficam cifrados no seu disco, para o seu usuário do Windows e com uma chave própria da Booki. Acontece sozinho.",
+      "Leve a sua Booki para outro PC em um arquivo seu, com senha se quiser: sem conta e sem nuvem. Lá ela encontra seus apps e diz quais faltam. Fica em Perfis.",
+      "Para voltar a uma versão anterior, ative antes a cópia automática: aquela versão não lê os ajustes cifrados, mas abre essa cópia."
+     ]
+    ],
+    [
+     "grid",
+     "Seu dock, mais simples",
+     [
+      "Apps e widgets são uma só página, com o seu dock como ele é: clique em algo e o que você pode fazer abre logo abaixo. O que você adiciona vai para o grupo que está vendo.",
+      "A Booki sabe quais apps já estão em um grupo e não os sugere de novo. Lembra onde você coloca cada um e propõe um grupo para os novos.",
+      "O notch e seus avisos são uma só página, sem opções repetidas. O Início separa o que o dock usa o dia todo do que os Ajustes usam abertos."
      ]
     ],
     [
      "check",
-     "Fiabilidad",
+     "Confiabilidade",
      [
-      "La tarjeta del clima ya no dice «no disponible» cuando su panel sí sabe el tiempo, y si falla la red lo intenta de nuevo al minuto.",
-      "Con texto grande la bienvenida ya no se corta, y la posición del dock se lee bien sobre cualquier fondo."
+      "O que está aberto nos Ajustes volta a ter a sua seta."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "2.2.2",
    "date": "25 de dez. de 2026",
@@ -298,32 +348,41 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.1.1",
-   "date": "24 de dez. de 2026",
-   "headline": "Seus apps em um quadro, não em uma lista",
+   "version": "2.2.3",
+   "date": "25 déc. 2026",
+   "headline": "À vous, bien fermé et facile à emporter",
    "sections": [
     [
-     "settings",
-     "Ajustes e dock",
+     "lock",
+     "À vous, et à vous seul",
      [
-      "Apps e pastas agora é um quadro de ícones, como o seu dock: arraste para ordenar, solte um sobre outro para agrupar e clique em um grupo para ver o que ele tem.",
-      "Tudo o que se pode adicionar está no “+” do final: um arquivo, uma pasta, um grupo, um separador, Configurações ou a lixeira."
+      "Votre dock, vos notes, tâches et profils et ce que Booki apprend sont chiffrés sur votre disque, pour votre utilisateur Windows et avec une clé propre à Booki. Cela se fait tout seul.",
+      "Emportez votre Booki sur un autre PC dans un fichier à vous, avec un mot de passe si vous voulez : sans compte ni cloud. Là-bas, elle retrouve vos apps et dit lesquelles manquent. C’est dans Profils.",
+      "Pour revenir à une version antérieure, activez d’abord la copie automatique : cette version ne lit pas les réglages chiffrés, mais ouvre cette copie."
+     ]
+    ],
+    [
+     "grid",
+     "Votre dock, plus simple",
+     [
+      "Apps et widgets ne font qu’une page, avec votre dock tel qu’il est : cliquez sur un élément et ce que vous pouvez en faire s’ouvre dessous. Ce que vous ajoutez va dans le groupe affiché.",
+      "Booki sait quelles apps sont déjà dans un groupe et ne les suggère plus. Elle retient où vous mettez chacune et propose un groupe aux nouvelles.",
+      "Le notch et ses avis ne font qu’une page, sans option en double. L’accueil sépare ce que le dock consomme toute la journée de ce que les Réglages consomment ouverts."
      ]
     ],
     [
      "check",
-     "Confiabilidade",
+     "Fiabilité",
      [
-      "O cartão do clima não diz mais “indisponível” quando o seu painel sabe o tempo, e tenta de novo após um minuto se a rede falhar.",
-      "Com texto grande, as boas-vindas não são mais cortadas, e a posição do dock se lê bem sobre qualquer papel de parede."
+      "Ce qui est déplié dans les Réglages retrouve sa flèche."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "2.2.2",
    "date": "25 déc. 2026",
@@ -406,32 +465,41 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.1.1",
-   "date": "24 déc. 2026",
-   "headline": "Vos apps sur un tableau, pas dans une liste",
+   "version": "2.2.3",
+   "date": "25. Dez. 2026",
+   "headline": "Deins, gut verschlossen und leicht mitzunehmen",
    "sections": [
     [
-     "settings",
-     "Paramètres et dock",
+     "lock",
+     "Deins, und nur deins",
      [
-      "Apps et dossiers est désormais un tableau d’icônes, comme votre dock : faites glisser pour ranger, déposez l’une sur l’autre pour les grouper et cliquez sur un groupe pour voir son contenu.",
-      "Tout ce qui peut s’ajouter est sous le « + » à la fin : un fichier, un dossier, un groupe, un séparateur, les Réglages ou la corbeille."
+      "Dein Dock, Notizen, Aufgaben, Profile und was Booki lernt sind auf deiner Festplatte verschlüsselt, für deinen Windows-Benutzer und mit einem eigenen Schlüssel von Booki. Das geschieht von selbst.",
+      "Nimm deine Booki in einer eigenen Datei auf einen anderen PC mit, auf Wunsch mit Passwort: ohne Konto und ohne Cloud. Dort findet sie deine Apps und sagt, welche fehlen. Zu finden unter Profile.",
+      "Um zu einer früheren Version zurückzukehren, schalte zuerst die automatische Kopie ein: Jene Version liest die verschlüsselten Einstellungen nicht, öffnet aber diese Kopie."
+     ]
+    ],
+    [
+     "grid",
+     "Dein Dock, einfacher",
+     [
+      "Apps und Widgets sind eine Seite, mit deinem Dock, wie es ist: Klick etwas an, und darunter öffnet sich, was du damit tun kannst. Was du hinzufügst, kommt in die Gruppe, die du gerade ansiehst.",
+      "Booki weiß, welche Apps schon in einer Gruppe sind, und schlägt sie nicht mehr vor. Sie merkt sich, wohin du jede legst, und schlägt neuen ihre Gruppe vor.",
+      "Der Notch und seine Hinweise sind eine Seite, ohne doppelte Optionen. Start trennt, was das Dock den ganzen Tag braucht, von dem, was die offenen Einstellungen brauchen."
      ]
     ],
     [
      "check",
-     "Fiabilité",
+     "Zuverlässigkeit",
      [
-      "La carte météo ne dit plus « indisponible » quand son panneau connaît la météo, et réessaie au bout d’une minute si le réseau échoue.",
-      "Avec un grand texte, l’accueil n’est plus coupé, et la position du dock se lit bien sur tout fond d’écran."
+      "Was in den Einstellungen aufgeklappt ist, hat wieder seinen Pfeil."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "2.2.2",
    "date": "25. Dez. 2026",
@@ -511,29 +579,6 @@
      [
       "Dein Schlüssel wird doppelt verschlüsselt, verschwindet nach dem Verbinden aus der Zwischenablage und wird nie gesendet, wenn du ihn versehentlich ins Gespräch schreibst.",
       "Apps aus dem Microsoft Store werden nicht mehr als nicht gefunden markiert."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.1.1",
-   "date": "24. Dez. 2026",
-   "headline": "Deine Apps auf einer Tafel statt in einer Liste",
-   "sections": [
-    [
-     "settings",
-     "Einstellungen und Dock",
-     [
-      "Apps & Ordner ist jetzt eine Tafel mit Symbolen, wie dein Dock: Ziehen ordnet, eins auf dem anderen ablegen gruppiert, und ein Klick auf eine Gruppe zeigt ihren Inhalt.",
-      "Alles, was hinzugefügt werden kann, steht unter dem „+“ am Ende: Datei, Ordner, Gruppe, Trennlinie, Einstellungen oder Papierkorb."
-     ]
-    ],
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Die Wetterkarte sagt nicht mehr „nicht verfügbar“, wenn ihr Fenster das Wetter kennt, und versucht es nach einer Minute erneut, wenn das Netz ausfällt.",
-      "Mit großem Text wird die Begrüßung nicht mehr abgeschnitten, und die Position des Docks ist auf jedem Hintergrund gut lesbar."
      ]
     ]
    ]

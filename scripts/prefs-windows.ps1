@@ -390,7 +390,7 @@ while (-not $seen -and ((Get-Date) - $since).TotalSeconds -lt 24) { Start-Sleep 
 Say "with the program busy for 25 s, Settings was there after $([Math]::Round(((Get-Date) - $since).TotalSeconds, 1)) s: $seen"; Start-Sleep -Seconds 2; Save-Screen 'slow'
 Stop-Settings 'prefs-slow'; $env:BOOKI_SLOW = $null
 # As Windows 10 writes it, without the font of Windows 11.
-$env:BOOKI_OLD_FONT = '1'; Start-Settings 'prefs-ten' 'light' 'home'; Save-Screen 'ten-home'; foreach ($page in 'dock', 'widgets') { Use-Named $titles[$page]; Save-Screen "ten-$page" }
+$env:BOOKI_OLD_FONT = '1'; Start-Settings 'prefs-ten' 'light' 'home'; Save-Screen 'ten-home'; foreach ($page in 'dock', 'widgets') { Open-Under $page; Use-Named $titles[$page]; Save-Screen "ten-$page" }
 Stop-Settings 'prefs-ten'; $env:BOOKI_OLD_FONT = $null
 # Anything, in any order, for a minute. Not what leaves Booki, downloads or asks for files.
 Start-Settings 'prefs-wild' 'dark' 'home'
