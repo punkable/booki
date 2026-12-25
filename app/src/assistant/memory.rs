@@ -71,8 +71,13 @@ pub(crate) fn read() -> Memory {
         .get_or_insert_with(|| {
             let kept = std::fs::read(file()).ok();
             let open = kept.and_then(|kept| win::unprotect_data(&kept));
-            open.and_then(|open| serde_json::from_slice(&open).ok())
-                .unwrap_or_default()
+            let kept: Option<Memory> = open.and_then(|open| serde_json::from_slice(&open).ok());
+            let mut kept = kept.unwrap_or_default();
+            let kinds = std::mem::take(&mut kept.kinds).into_iter();
+            kept.kinds = kinds
+                .map(|(key, kind)| (crate::app_shelf::key_now(&key), kind))
+                .collect();
+            kept
         })
         .clone()
 }

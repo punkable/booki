@@ -37,13 +37,42 @@ fn key_of(path: &str) -> String {
     if let Some(key) = known(&KEYS.lock().unwrap_or_else(|e| e.into_inner())) {
         return key;
     }
-    // Two shortcuts that only start in another folder are the same app.
-    let key = serde_json::json!(programs::launched(path)[..2]).to_string();
+    let key = find_key(path);
     KEYS.lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(HashMap::new)
         .insert(path.to_string(), key.clone());
     key
+}
+
+/// The same app is the same whatever opens it: a Store app by its id or by the
+/// file of its last version, a program by its file or by a shortcut to it.
+fn find_key(path: &str) -> String {
+    let program = programs::of(path).key;
+    if !path.to_lowercase().ends_with(".lnk") || !program.ends_with(".lnk") {
+        return program;
+    }
+    // A shortcut that says something to its program is told by both: a game is
+    // not Steam, and two that only start in another folder are the same.
+    serde_json::json!(programs::launched(path)[..2]).to_string()
+}
+
+/// What was kept under the key of before 2.2.3, under the one of now.
+pub(crate) fn key_now(kept: &str) -> String {
+    match serde_json::from_str::<Vec<String>>(kept).as_deref() {
+        Ok([target, said]) if said.is_empty() && !target.ends_with(".lnk") => {
+            programs::of(target).key
+        }
+        _ => kept.to_string(),
+    }
+}
+
+/// Booki does not go on its own dock.
+fn is_booki(key: &str) -> bool {
+    let target = serde_json::from_str::<Vec<String>>(key).ok();
+    let target = target.and_then(|parts| parts.into_iter().next());
+    let target = target.unwrap_or_else(|| key.to_lowercase());
+    matches!(file(&target), "booki" | "booki-dock")
 }
 
 fn file(path: &str) -> &str {
@@ -100,7 +129,9 @@ pub(crate) fn is_tool(key: &str, path: &str) -> bool {
             .strip_prefix("unins")
             .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         || target
-            .strip_prefix("shell:appsfolder/microsoft.")
+            .strip_prefix("shell:appsfolder/")
+            .unwrap_or(&target)
+            .strip_prefix("microsoft.")
             .is_some_and(|app| {
                 PACKAGES.iter().any(|name| {
                     app.strip_prefix(name)
@@ -190,6 +221,7 @@ fn arrange(
             place += 1;
         }
     }
+    apps.retain(|app| !is_booki(&app.key));
     apps.retain(|app| app.used.is_some() || app.open || !listed || at_catalog(app, &at, catalog));
     apps.sort_by_cached_key(|app| app.name.to_lowercase());
     apps
@@ -299,6 +331,45 @@ mod tests {
             .iter()
             .any(|app| app.name == "Removed"));
         assert_eq!(arrange(vec![], vec![], gone(), key)[0].used, Some(0));
+    }
+
+    #[test]
+    fn a_store_app_is_one_by_its_id_and_by_its_file_and_booki_is_none() {
+        let id = "shell:AppsFolder\\Maker.Talk_a1b2c3!App";
+        let exe = "C:\\Program Files\\WindowsApps\\Maker.Talk_1.4.0.0_x64__a1b2c3\\app\\Talk.exe";
+        assert_eq!(find_key(id), find_key(exe));
+        let (old, new) = (
+            "C:/Apps/Chat/app-1.2.3/chat.exe",
+            "C:/Apps/Chat/app-1.3.0/chat.exe",
+        );
+        assert_eq!(find_key(old), find_key(new), "after it was updated");
+        let apps = arrange(
+            vec![
+                pair("Talk", id),
+                pair("Booki", "C:\\Apps\\Booki\\booki-dock.exe"),
+            ],
+            vec![],
+            vec![
+                used("Talk", exe, true),
+                used("Booki", "C:/Apps/Booki/booki.exe", true),
+            ],
+            find_key,
+        );
+        let brief: Vec<_> = apps.iter().map(|app| (&*app.name, app.used)).collect();
+        assert_eq!(brief, [("Talk", Some(0))]);
+    }
+
+    #[test]
+    fn what_was_learned_of_an_app_is_kept_under_its_new_key() {
+        let kept = r#"["c:/program files/windowsapps/maker.talk_1.4_x64__a1b2c3/talk.exe",""]"#;
+        assert_eq!(key_now(kept), "maker.talk_a1b2c3");
+        assert_eq!(
+            key_now(r#"["shell:appsfolder/maker.talk_a1b2c3!app",""]"#),
+            "maker.talk_a1b2c3"
+        );
+        let game = r#"["c:/steam/steam.exe","-applaunch 10"]"#;
+        assert_eq!(key_now(game), game);
+        assert_eq!(key_now("maker.talk_a1b2c3"), "maker.talk_a1b2c3");
     }
 
     #[test]

@@ -404,8 +404,17 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
         all.sort_by_key(|one| (one.tool, !one.open, super::plain(&one.name)));
         all
     } else if learns {
+        // One that is there under the same name is not missed, whatever opens it.
+        let names: Vec<String> = pins
+            .iter()
+            .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+            .filter(|pin| pin.kind == "app")
+            .map(|pin| super::plain(&pin.name))
+            .collect();
         let known = |one: &&Offer| {
-            one.used.is_some() && !ignored.contains(&one.path.replace('\\', "/").to_lowercase())
+            one.used.is_some()
+                && !names.contains(&super::plain(&one.name))
+                && !ignored.contains(&one.path.replace('\\', "/").to_lowercase())
         };
         let mut used: Vec<&Offer> = shelf.apps.iter().filter(free).filter(known).collect();
         used.sort_by_key(|one| one.used);
