@@ -92,6 +92,8 @@ fn letters(cell: &Cell) -> Option<f32> {
 pub(crate) struct Was {
     pub cell: Cell,
     pub at: Box4,
+    /// How much of it was seen: it may have been on its way.
+    pub much: f32,
 }
 
 /// On its way from one size to another. Boxes are of the screen, in pixels.
@@ -102,8 +104,9 @@ pub(crate) struct Grow {
     pub round: [f32; 2],
     /// What there was that is not there any more.
     pub gone: Vec<Was>,
-    /// For each cell there is now, where it was; None for a new one.
-    pub was: Vec<Option<(Box4, f32)>>,
+    /// For each cell there is now, where it was, how large its letters were
+    /// and how much was seen of it; None for a new one.
+    pub was: Vec<Option<(Box4, f32, f32)>>,
     pub leaves: bool,
     /// It melts into another body, that is there already.
     pub melts: bool,
@@ -137,7 +140,8 @@ impl Grow {
                 let near = || had.iter().position(|old| counts(&old.cell, &new.cell));
                 let old = had.remove(at.or_else(near)?);
                 let size = letters(&old.cell).zip(letters(&new.cell));
-                Some((old.at, size.map_or(1.0, |(old, new)| old / new)))
+                let size = size.map_or(1.0, |(old, new)| old / new);
+                Some((old.at, size, old.much))
             })
             .collect();
         Self {
@@ -197,9 +201,9 @@ impl Grow {
     }
     fn cell_at(&self, nth: usize, to: Box4, time: f32) -> Seen {
         match self.was.get(nth).copied().flatten() {
-            Some((was, size)) => Seen {
+            Some((was, size, much)) => Seen {
                 at: between(was, to, spring(time)),
-                much: 1.0,
+                much: mix(much, 1.0, smooth(time / 0.62)),
                 size: mix(size, 1.0, spring(time)),
             },
             // The body makes room first, and it goes with its edges.
@@ -259,6 +263,7 @@ mod tests {
         Was {
             cell: Cell::new(at, Look::Head, name),
             at,
+            much: 1.0,
         }
     }
 
@@ -305,6 +310,7 @@ mod tests {
                 name,
             ),
             at,
+            much: 1.0,
         };
         let had = vec![words(12.0, "15:22", [140.0, 110.0, 30.0, 16.0])];
         let has = [words(24.0, "15:21", [10.0, 70.0, 80.0, 30.0])];
@@ -315,6 +321,17 @@ mod tests {
         );
         assert_eq!(grow.cell_at(0, has[0].at, 0.0).size, 0.5);
         assert_eq!(grow.cell_at(0, has[0].at, 1.0).size, 1.0);
+    }
+
+    #[test]
+    fn what_was_hardly_seen_goes_on_from_there() {
+        let (from, to) = ([100.0, 100.0, 100.0, 40.0], [0.0, 60.0, 300.0, 80.0]);
+        let mut half = cell("Good morning", from);
+        half.much = 0.25;
+        let has = [cell("Good morning", to)];
+        let grow = Grow::new((from, to), [8.0; 2], vec![half], &has, false);
+        assert_eq!(grow.cell_at(0, to, 0.0).much, 0.25);
+        assert_eq!(grow.cell_at(0, to, 1.0).much, 1.0);
     }
 
     #[test]

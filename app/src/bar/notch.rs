@@ -196,6 +196,7 @@ impl Notch {
             super::grow::Was {
                 cell: super::sheet::Cell::new(at, look, Self::said(one)),
                 at: place(at),
+                much: 1.0,
             }
         });
         Some(super::panel::Body {

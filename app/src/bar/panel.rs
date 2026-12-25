@@ -840,6 +840,7 @@ impl Panel {
         all.map(|cell| Was {
             cell: cell.clone(),
             at: there(cell),
+            much: 1.0,
         })
         .collect()
     }
@@ -849,12 +850,14 @@ impl Panel {
         let mut has = self.cells_there();
         if let Some(grows) = &self.grows {
             for (nth, one) in has.iter_mut().enumerate() {
-                one.at = grows.cell(nth, one.at).at;
+                let seen = grows.cell(nth, one.at);
+                (one.at, one.much) = (seen.at, seen.much);
             }
         }
         // What is scrolled away is not seen to go anywhere.
         let [_, top, _, tall] = at;
-        has.retain(|one| one.at[1] + one.at[3] > top && one.at[1] < top + tall);
+        // Nor is what had not come yet.
+        has.retain(|one| one.much > 0.02 && one.at[1] + one.at[3] > top && one.at[1] < top + tall);
         Body {
             at,
             round,
@@ -985,6 +988,7 @@ impl Panel {
             body.has = grows.gone.clone();
             for was in &mut body.has {
                 was.at = grows.going(was);
+                was.much *= grows.over();
             }
         }
         // It is there, still, until the other one is.
@@ -1951,7 +1955,10 @@ impl Panel {
                     pen.seen_so(whole, over, |pen| {
                         for was in &grows.gone {
                             let at = here(grows.going(was));
-                            parts::cell(pen, &was.cell, at, &mood(false, false, false))?;
+                            let mood = mood(false, false, false);
+                            pen.seen_so(whole, was.much, |pen| {
+                                parts::cell(pen, &was.cell, at, &mood)
+                            })?;
                         }
                         Ok(())
                     })?;
@@ -1978,15 +1985,18 @@ impl Panel {
                                     self.focus == Some(nth) && (self.keys || one.cell.writes());
                                 let writes = one.cell.writes();
                                 let mood = mood(self.over == Some(nth), focus, writes);
-                                if (seen.size - 1.0).abs() < 0.02 {
-                                    parts::cell(pen, &one.cell, at, &mood)?;
-                                    continue;
-                                }
                                 let [x, y, w, h] = at;
                                 let size = seen.size;
-                                pen.moved([x, y], size, |pen| {
-                                    let at = [0.0, 0.0, w / size, h / size];
-                                    parts::cell(pen, &one.cell, at, &mood)
+                                // What is new comes in all together.
+                                let much = if fresh { 1.0 } else { seen.much };
+                                pen.seen_so(whole, much, |pen| {
+                                    if (size - 1.0).abs() < 0.02 {
+                                        return parts::cell(pen, &one.cell, at, &mood);
+                                    }
+                                    pen.moved([x, y], size, |pen| {
+                                        let at = [0.0, 0.0, w / size, h / size];
+                                        parts::cell(pen, &one.cell, at, &mood)
+                                    })
                                 })?;
                             }
                             Ok(())
