@@ -10,7 +10,7 @@ use super::screen::Stage;
 use super::sheet::Act;
 use super::words::words;
 use crate::ai_usage::UsageWindow;
-use crate::assistant::Also;
+use crate::assistant::{care, Also};
 use crate::host::spawn;
 use crate::util::Secret;
 use crate::{assistant, native_text, win};
@@ -291,34 +291,35 @@ impl Stage {
             if !there {
                 self.open_prefs(Some("assistant"));
             }
+            self.desk.chat.talk.base = serde_json::to_value(&done.before).ok();
             self.desk.chat.talk.draft = serde_json::to_value(after)
                 .ok()
                 .map(|pins| (Some(pins), serde_json::Map::new()));
             return self.show_talk();
         }
-        let mut same = false;
+        // Somebody may have moved something meanwhile: theirs stays.
+        let mut before = Vec::new();
         self.enchant();
         let saved = self.change(|pins| {
-            // Somebody moved something meanwhile: theirs stays.
-            let now = serde_json::to_value(&*pins).ok();
-            same = now == serde_json::to_value(&done.before).ok();
-            if same {
-                *pins = after;
-            }
+            before.clone_from(pins);
+            *pins = care::rebase(&done.before, after, pins);
         });
-        if !saved || !same {
+        if !saved {
             self.say(super::notes::Note::failed(words.get("assist.failed")));
             return;
         }
+        care::keep(before.clone());
         if there {
-            self.desk.chat.talk.undo = Some(json!({ "pinned": done.before }));
+            let talk = &mut self.desk.chat.talk;
+            talk.undo = Some(json!({ "pinned": before }));
+            talk.after = Some(json!({ "pinned": self.cfg.pinned }));
             return self.show_talk();
         }
         let said = words.get(match what {
             "fix" => "assist.fixed",
             _ => "assist.done",
         });
-        self.offer_back("sparkles", said.into(), done.before);
+        self.offer_back("sparkles", said.into(), before);
     }
 
     pub(super) fn heard_talk(&mut self, said: Said) {
@@ -331,6 +332,10 @@ impl Stage {
                 talk.ready = Some(ready);
                 if ready {
                     ask_plan();
+                    if self.talks_on_dock() {
+                        // It was opened before this was known.
+                        self.write_in_gauge();
+                    }
                 }
             }
             Said::Live(turn, _) if turn != TURN.load(Ordering::Relaxed) => return,
@@ -379,7 +384,9 @@ impl Stage {
                 talk.next = answer.next;
                 // Opening something is all that was asked: it is just done.
                 let opens = |one: &Also| matches!(one, Also::Open(..));
-                let only = answer.pinned.is_none() && answer.settings.is_empty();
+                // More than a few at once are asked for first.
+                let few = answer.also.len() <= 3;
+                let only = few && answer.pinned.is_none() && answer.settings.is_empty();
                 let mut also = answer.also;
                 if only && talk.draft.is_none() && also.iter().all(opens) {
                     runs = std::mem::take(&mut also);
@@ -660,6 +667,10 @@ impl Stage {
             text: text.clone(),
         });
         let draft = talk.draft.as_ref().and_then(|(pins, _)| pins.clone());
+        if draft.is_none() {
+            // From here on, what changes is somebody else's.
+            talk.base = serde_json::to_value(&self.cfg.pinned).ok();
+        }
         let question = assistant::Question {
             session: chat.session.clone(),
             text: text.clone(),
@@ -742,6 +753,20 @@ impl Stage {
                     }
                 });
             }
+            "past-back" => {
+                let at: i64 = about.parse().unwrap_or_default();
+                let Some(past) = care::past().into_iter().find(|one| one.at == at) else {
+                    return;
+                };
+                let before = self.cfg.pinned.clone();
+                let pins = care::back_to(past.pins, &before);
+                talk.undo = Some(json!({ "pinned": before }));
+                talk.after = Some(json!({ "pinned": pins }));
+                care::keep(before);
+                let mut all = serde_json::Map::new();
+                all.insert("pinned".into(), json!(pins));
+                self.keep_all(all);
+            }
             "memory-drop" => {
                 assistant::memory::drop_like(about);
                 talk.learned.retain(|like| like != about);
@@ -768,6 +793,7 @@ impl Stage {
                     quota: std::mem::take(&mut talk.quota),
                     sends: talk.sends.take(),
                     memory: std::mem::take(&mut talk.memory),
+                    past: std::mem::take(&mut talk.past),
                     ..Default::default()
                 };
                 self.desk.chat.session = super::pins::new_id();
@@ -779,12 +805,17 @@ impl Stage {
                 let also = std::mem::take(&mut talk.also);
                 became(talk, "accepted");
                 if let Some(pins) = pins {
+                    let base = talk.base.take();
+                    let base = base.as_ref().unwrap_or(&now["pinned"]);
+                    let pins = care::rebased(base, pins, &now["pinned"]);
                     settings.insert("pinned".into(), pins);
+                    care::keep(self.cfg.pinned.clone());
                 }
                 let was = |key: &String| super::prefs::build::at(&now, key).clone();
                 let before = settings.keys().map(|key| (key.clone(), was(key)));
                 let before: serde_json::Map<String, Value> = before.collect();
                 talk.undo = (!before.is_empty()).then_some(Value::Object(before));
+                talk.after = Some(Value::Object(settings.clone()));
                 self.keep_all(settings);
                 let waits = |one: &Also| !matches!(one, Also::Task(_) | Also::Note(_));
                 if also.iter().any(waits) {
@@ -800,7 +831,18 @@ impl Stage {
                     return;
                 };
                 became(talk, "undone");
-                self.keep_all(before);
+                let after = talk.after.take().unwrap_or_default();
+                let mut back = serde_json::Map::new();
+                for (key, value) in before {
+                    let is = super::prefs::build::at(&now, &key);
+                    if key == "pinned" {
+                        // Only what was done here, and not what came later.
+                        back.insert(key, care::rebased(&after["pinned"], value, is));
+                    } else if after.get(&key).is_none_or(|own| own == is) {
+                        back.insert(key, value);
+                    }
+                }
+                self.keep_all(back);
             }
             "key-give" => {
                 if talk.busy {

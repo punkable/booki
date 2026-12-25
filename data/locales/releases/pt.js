@@ -1,4 +1,5 @@
 export default {
+  "release220.care": "Nada seu se perde: o que você faz enquanto ele pensa fica, e os cinco docks de antes das mudanças são guardados, cada um com a sua volta.",
   "release220.dock": "Ele tem um lugar no seu dock: escreva ali ou pelo buscador, e ele espera você ler a resposta. É uma só conversa, ali e nos Ajustes.",
   "release220.magic": "Quando ele arruma o seu dock, você vê acontecer: uma luz passa por ele e cada ícone voa para o seu lugar.",
   "release220.headline": "O Booki entra na conversa",

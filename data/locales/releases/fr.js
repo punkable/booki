@@ -1,4 +1,5 @@
 export default {
+  "release220.care": "Rien de ce qui est à vous n’est perdu : ce que vous faites pendant qu’il réfléchit reste, et les cinq docks d’avant ses changements sont gardés, chacun avec son retour.",
   "release220.dock": "Il a sa place sur votre dock : écrivez-lui là ou depuis le lanceur, il attend que vous ayez lu sa réponse. C’est une seule conversation, ici et dans les Réglages.",
   "release220.magic": "Quand il range votre dock, vous le voyez faire : une lumière le parcourt et chaque icône vole à sa place.",
   "release220.headline": "Booki rejoint la conversation",

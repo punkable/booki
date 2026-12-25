@@ -334,6 +334,27 @@ pub(super) struct Board {
     kinds: HashMap<String, &'static str>,
 }
 
+/// The most things an answer adds.
+const NEW: usize = 24;
+
+/// Lines part things: not two together, nor one where there is nothing before
+/// or after it, however many were written.
+/// The ones there were are the person's.
+fn few_lines(mut bar: Vec<PinnedApp>, there: &[(String, PinnedApp)]) -> Vec<PinnedApp> {
+    let line = |pin: &PinnedApp| pin.kind == "separator";
+    let fresh = |pin: &PinnedApp| line(pin) && !there.iter().any(|(_, own)| own.id == pin.id);
+    let mut last = true;
+    bar.retain(|pin| {
+        let spare = fresh(pin) && last;
+        last = line(pin);
+        !spare
+    });
+    while bar.last().is_some_and(&fresh) {
+        bar.pop();
+    }
+    bar
+}
+
 fn can_be_grouped(pin: &PinnedApp) -> bool {
     matches!(pin.kind.as_str(), "app" | "widget" | "folder" | "action")
 }
@@ -544,8 +565,13 @@ impl Board {
         Self::new(&[], &Shelf::default(), &[], &known, Reach::All)
     }
 
-    /// The real pin an id stands for, once.
+    /// The real pin an id stands for, once. No answer fills the dock with more
+    /// than a few new ones.
     fn take(&self, id: &str, taken: &mut HashSet<String>) -> Option<PinnedApp> {
+        let new = taken.iter().filter(|one| self.pin(one).is_none()).count();
+        if new >= NEW && self.pin(id).is_none() {
+            return None;
+        }
         let pin = match self.pin(id) {
             Some(pin) => pin.clone(),
             None if id.starts_with("w:") => PinnedApp {
@@ -675,7 +701,27 @@ impl Board {
                 before = Some(id);
             }
         }
-        bar.into_iter().map(|(_, pin)| pin).collect()
+        // Said to be in a place that is not one: nothing is lost for that.
+        let there: HashSet<String> = bar
+            .iter()
+            .flat_map(|(_, pin)| std::iter::once(pin).chain(&pin.children))
+            .map(|pin| pin.id.clone())
+            .collect();
+        for (id, pin) in &self.pins {
+            let group = self.inside.get(id);
+            let goes = removed.contains(id.as_str())
+                || group.is_some_and(|group| removed.contains(group.as_str()));
+            let kept = there.contains(&pin.id);
+            if goes || kept || matches!(pin.kind.as_str(), "group" | "separator") {
+                continue;
+            }
+            let home = group.and_then(|group| bar.iter_mut().find(|(known, _)| known == group));
+            match home {
+                Some((_, group)) => group.children.push(pin.clone()),
+                None => bar.push((id.clone(), pin.clone())),
+            }
+        }
+        few_lines(bar.into_iter().map(|(_, pin)| pin).collect(), &self.pins)
     }
 }
 
@@ -839,7 +885,7 @@ mod tests {
             after(
                 json!({ "dock": ["p2", { "name": "Mix", "items": [{ "id": "p1" }, "p6"] }, { "kind": "separator" }] })
             ),
-            "Steam Work(Word Excel) Mix(Chrome notes) |"
+            "Steam Work(Word Excel) Mix(Chrome notes)"
         );
         let thought = "<think>{maybe} so {\"id\": \"p1\"}</think> Here: {\"do\": \"tidy\", \"say\": \"ok\"} Done!";
         let reply = read(thought).unwrap();
@@ -878,6 +924,83 @@ mod tests {
         let now = board.build(&read(r#"{"dock": ["p1", "w:weather", "w:nothing"]}"#).unwrap());
         let kinds: Vec<_> = now.iter().map(|pin| pin.widget.as_deref()).collect();
         assert_eq!(kinds, [None, None, None, Some("notes"), Some("weather")]);
+    }
+
+    #[test]
+    fn no_answer_however_wild_loses_or_doubles_anything() {
+        let pins: Vec<PinnedApp> = serde_json::from_value(json!([
+            { "id": "1", "kind": "app", "name": "One", "path": "C:/1.exe" },
+            { "id": "2", "kind": "group", "name": "Two", "children": [
+                { "id": "3", "kind": "app", "name": "Three", "path": "C:/3.exe" },
+                { "id": "4", "kind": "widget", "name": "", "widget": "notes", "style": { "text": "mine" } }] },
+            { "id": "5", "kind": "separator", "name": "" },
+            { "id": "6", "kind": "folder", "name": "Six", "path": "C:/6" }
+        ]))
+        .unwrap();
+        let known = super::super::tidy::Known::default();
+        let board = Board::new(&pins, &Shelf::default(), &[], &known, Reach::All);
+        let ids = [
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7",
+            "new",
+            "separator",
+            "w:clock",
+            "w:none",
+            "a1",
+            "",
+            "p2",
+        ];
+        let mut seed = 11_u64;
+        let mut roll = |most: usize| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (seed >> 33) as usize % most
+        };
+        for turn in 0..4_000 {
+            let mut dock = Vec::new();
+            for _ in 0..roll(12) {
+                let id = ids[roll(ids.len())];
+                let mut place = json!({ "id": id });
+                if roll(2) == 0 {
+                    let many = roll(5);
+                    place["items"] = (0..many)
+                        .map(|_| Value::from(ids[roll(ids.len())]))
+                        .collect();
+                }
+                dock.push(place);
+            }
+            let gone = ids[roll(ids.len())];
+            let text = json!({ "say": "x", "dock": dock, "remove": [gone] }).to_string();
+            let built = board.build(&read(&text).unwrap());
+            let mut there = HashSet::new();
+            for pin in built
+                .iter()
+                .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+            {
+                assert!(
+                    there.insert(pin.id.clone()),
+                    "{turn}: {} twice in {text}",
+                    pin.id
+                );
+            }
+            for (id, pin) in &board.pins {
+                let may_go = id == gone || matches!(pin.kind.as_str(), "separator" | "group");
+                // What is in a group that is taken off goes with it, if it is said nowhere.
+                let with = board.inside.get(id).is_some_and(|group| group == gone);
+                assert!(
+                    may_go || with || there.contains(&pin.id),
+                    "{turn}: {id} lost in {text}"
+                );
+            }
+        }
+        // Hundreds of lines, and of new things.
+        let lines = vec![json!({ "id": "separator" }); 300];
+        let all = board.build(&read(&json!({ "dock": lines }).to_string()).unwrap());
+        assert!(all.iter().filter(|pin| pin.kind == "separator").count() <= 2);
     }
 
     #[test]

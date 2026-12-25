@@ -460,7 +460,10 @@ impl Stage {
                 self.desk.chat.news = false;
                 self.ask_ready();
                 self.ask_missing();
-                self.desk.chat.talk.memory = crate::assistant::memory::read().likes;
+                let talk = &mut self.desk.chat.talk;
+                talk.memory = crate::assistant::memory::read().likes;
+                let past = crate::assistant::care::past().into_iter();
+                talk.past = past.map(|one| (one.at, one.pins.len())).collect();
                 spawn(async {
                     let sends = crate::assistant::assistant_sends().await;
                     know(Fact::Talk(Said::Sends(sends.unwrap_or_default())));

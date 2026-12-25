@@ -4,7 +4,8 @@ use super::super::capy::State;
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::build::{words, Build};
 use super::Pref;
-use crate::assistant::Also;
+use crate::assistant::{care, Also};
+use crate::config::PinnedApp;
 use serde_json::{json, Map, Value};
 
 impl Talk {
@@ -52,8 +53,14 @@ pub(crate) struct Talk {
     pub wider: Option<(String, usize)>,
     pub models: Vec<Model>,
     pub quota: Vec<(String, f32, String)>,
-    /// What there was before the last proposal was accepted.
+    /// The pins there were when it was asked: what is done to them meanwhile
+    /// is not lost.
+    pub base: Option<Value>,
+    /// What there was before the last proposal was accepted, and after it.
     pub undo: Option<Value>,
+    pub after: Option<Value>,
+    /// The docks of before: when each one was, and how much it had.
+    pub past: Vec<(i64, usize)>,
     /// The answer changes nothing, though something was asked for.
     pub nothing: bool,
     /// What it says so far, while it is still being written.
@@ -96,7 +103,8 @@ pub(crate) const DEEDS: [(&str, &str, &str); 5] = [
     ("unused", "assist.ideaSmall", "trash"),
 ];
 /// All that this page does. One that is not here would do nothing.
-pub(crate) const DOES: [&str; 17] = [
+pub(crate) const DOES: [&str; 18] = [
+    "past-back",
     "helper-add",
     "memory-drop",
     "ask",
@@ -131,9 +139,11 @@ pub(super) fn page(to: &mut Build) {
                 deeds(to);
                 plan(to);
                 memory(to);
+                pasts(to);
             } else {
                 deeds(to);
                 connect(to);
+                pasts(to);
             }
             sends(to);
         }
@@ -731,6 +741,21 @@ fn memory(to: &mut Build) {
     }
 }
 
+/// How the dock was before each time it was changed for the person.
+fn pasts(to: &mut Build) {
+    let all = to.state.talk.past.clone();
+    if all.is_empty() || !to.fold("past", to.t("assist.past"), to.t("assist.pastHint")) {
+        return;
+    }
+    let now = to.eyes.now.ms;
+    for (at, many) in all.into_iter().rev() {
+        let when = to.words.ago(now, at);
+        let has = to.words.with("assist.pastHas", "n", &many.to_string());
+        let back = act("past-back", &at.to_string());
+        to.button((&when, &has), to.t("assist.pastBack"), Kind::Plain, back);
+    }
+}
+
 /// How it may go on: what it thinks comes next.
 fn follow(to: &mut Build, next: &[String]) {
     if next.is_empty() {
@@ -768,7 +793,8 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
         super::build::put(&mut next, key, value.clone());
     }
     if let Some(pins) = pins {
-        next["pinned"] = pins.clone();
+        let base = to.state.talk.base.as_ref().unwrap_or(&to.now["pinned"]);
+        next["pinned"] = care::rebased(base, pins.clone(), &to.now["pinned"]);
     }
     // By the dock, the dock itself is there to be seen.
     if to.wide >= SMALL {
@@ -786,6 +812,25 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     }
     all.extend(also.iter().map(|one| brings(to, one)));
     changes(to, all);
+    let pins = |all: &Value| serde_json::from_value::<Vec<PinnedApp>>(all.clone());
+    let takes = match (pins(&to.now["pinned"]), pins(&next["pinned"])) {
+        (Ok(before), Ok(after)) => care::takes(&before, &after),
+        _ => (0, 0),
+    };
+    let much = care::is_much(takes);
+    if much {
+        let many = takes.0.to_string();
+        let says = to.words.with("assist.much", "n", &many);
+        aside(
+            to,
+            "alert",
+            &says.replace("{all}", &takes.1.to_string()),
+            None,
+        );
+    }
+    let sure = to
+        .words
+        .with("assist.acceptMuch", "n", &takes.0.to_string());
     let [x, y, ..] = to.row_plain(54.0);
     let mut left = x + 14.0;
     let talks = talking(&to.state.talk);
@@ -797,7 +842,11 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
         if does == "ask-other" && !talks {
             continue; // Booki knows one way
         }
-        let says = to.t(key);
+        let says = if much && does == "ask-yes" {
+            sure.as_str()
+        } else {
+            to.t(key)
+        };
         let long = (to.measure)(says, 13.0, 600) + if glyph.is_empty() { 32.0 } else { 52.0 };
         let look = Look::Button { glyph, kind };
         to.push(Cell::new([left, y + 11.0, long, 32.0], look, says).does(act(does, "")));

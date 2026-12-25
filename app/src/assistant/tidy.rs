@@ -564,6 +564,90 @@ mod tests {
     }
 
     #[test]
+    fn no_deed_loses_or_doubles_anything_whatever_the_dock() {
+        const NAMES: [&str; 14] = [
+            "Chrome", "Spotify", "Stremio", "Hades", "Word", "Excel", "Slack", "Discord", "Cider",
+            "Paint", "What", "Blip", "OBS", "Steam",
+        ];
+        let mut seed = 3_u64;
+        let mut roll = |most: usize| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (seed >> 33) as usize % most
+        };
+        let ids = |pins: &[PinnedApp]| {
+            let each = pins
+                .iter()
+                .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+            let mut all: Vec<String> = each
+                .filter(|pin| !matches!(pin.kind.as_str(), "separator" | "group"))
+                .map(|pin| pin.id.clone())
+                .collect();
+            all.sort();
+            all
+        };
+        for turn in 0..250 {
+            let mut next = 0;
+            let mut one = |roll: &mut dyn FnMut(usize) -> usize| {
+                next += 1;
+                let id = format!("i{next}");
+                match roll(8) {
+                    0 => of("separator", &id, vec![]),
+                    1 => of("widget", &id, vec![]),
+                    2 => of("folder", &id, vec![]),
+                    _ => {
+                        let name = NAMES[roll(NAMES.len())];
+                        let mut pin = app(&id, &format!("C:/{name}{}.exe", roll(3)));
+                        pin.name = name.into();
+                        pin
+                    }
+                }
+            };
+            let mut bar = Vec::new();
+            for nth in 0..roll(26) {
+                if roll(7) == 0 {
+                    let inside = (0..roll(6)).map(|_| one(&mut roll));
+                    let inside: Vec<_> = inside.filter(|pin| pin.kind != "separator").collect();
+                    bar.push(of("group", &format!("g{nth}"), inside));
+                } else {
+                    bar.push(one(&mut roll));
+                }
+            }
+            let mut known = used(&["C:/Chrome0.exe", "C:/Slack1.exe", "C:/Hades2.exe"]);
+            if roll(2) == 0 {
+                known.missing = ids(&bar).into_iter().step_by(5).collect();
+            }
+            let was = ids(&bar);
+            for deed in [Deed::Tidy, Deed::Group, Deed::Fix, Deed::Unused, Deed::Used] {
+                let done = after(deed, &bar, &known, &str::to_string);
+                let is = ids(&done);
+                let mut once = is.clone();
+                once.dedup();
+                assert_eq!(once, is, "{turn} {deed:?}: something is twice");
+                match deed {
+                    Deed::Tidy | Deed::Group | Deed::Used => {
+                        // One that is there twice stays once.
+                        let same = twice(&bar, &known);
+                        let mut stays = was.iter().filter(|id| !same.contains(*id));
+                        let all = stays.all(|id| is.contains(id));
+                        assert!(
+                            all,
+                            "{turn} {deed:?} lost something: {} -> {}",
+                            shape(&bar),
+                            shape(&done)
+                        );
+                    }
+                    _ => assert!(is.iter().all(|id| was.contains(id)), "{turn} {deed:?}"),
+                }
+                let empty = |pin: &PinnedApp| pin.kind == "group" && pin.children.is_empty();
+                assert!(
+                    done.iter().filter(|pin| empty(pin)).count()
+                        <= bar.iter().filter(|pin| empty(pin)).count()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn tidying_puts_the_most_used_first_and_the_widgets_apart() {
         let pins = [
             of("widget", "clock", vec![]),

@@ -77,6 +77,11 @@ pub(super) fn cast(part: Part, t: f32) -> Cast {
     }
 }
 
+/// How much of its way to its new size the ground of the dock has gone.
+pub(super) fn ground(t: f32) -> f32 {
+    soft((t - 0.12) / (WAVE + FLIGHT - 0.24))
+}
+
 /// How far along the dock the light is, from 0 to 1, and how strong.
 pub(super) fn light(t: f32, loops: bool) -> (f32, f32) {
     if loops {
@@ -159,5 +164,6 @@ mod tests {
             }
         }
         assert_eq!(light(END, false).1, 0.0);
+        assert_eq!([ground(0.0), ground(END)], [0.0, 1.0]);
     }
 }

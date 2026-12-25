@@ -1,4 +1,5 @@
 export default {
+  "release220.care": "Nothing of yours is lost: what you do while she thinks stays, and the five docks of before her changes are kept, each with its way back.",
   "release220.dock": "She has a place on your dock: write to her there, or from the launcher, and she waits for you to read what she answers. It is one conversation, here and in Settings.",
   "release220.magic": "When she puts your dock right you see it happen: a light goes over it, and every icon flies to its place.",
   "release220.headline": "Booki comes to the talk",

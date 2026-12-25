@@ -1,4 +1,5 @@
 export default {
+  "release220.care": "Nichts von dir geht verloren: Was du tust, während es nachdenkt, bleibt, und die fünf Docks vor seinen Änderungen werden aufbewahrt, jedes mit einem Weg zurück.",
   "release220.dock": "Es hat einen Platz auf deinem Dock: Schreib ihm dort oder im Starter, und es wartet, bis du die Antwort gelesen hast. Es ist ein Gespräch, hier und in den Einstellungen.",
   "release220.magic": "Wenn es dein Dock in Ordnung bringt, siehst du es geschehen: Ein Licht zieht darüber, und jedes Symbol fliegt an seinen Platz.",
   "release220.headline": "Booki kommt ins Gespräch",

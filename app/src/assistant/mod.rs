@@ -5,6 +5,7 @@
 //! changes until the person accepts, and nothing is sent unless they ask
 //! something. What Booki can do by itself (tidy.rs) needs no model at all.
 mod acts;
+pub(crate) mod care;
 mod go;
 pub(crate) mod memory;
 mod plan;
@@ -36,6 +37,7 @@ pub(crate) async fn assistant_status() -> Status {
 pub(crate) fn forget() {
     go::forget_key();
     memory::clear();
+    care::clear();
 }
 
 /// Keep the key once OpenCode has recognised it. An empty one is forgotten.

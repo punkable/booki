@@ -2,7 +2,7 @@
 //! the tiles that fly, as spell.rs says where each of them is.
 use super::paint::Paint;
 use super::screen::Stage;
-use super::spell::{cast, light, spark, Cast, Part, FLIGHT, WAVE};
+use super::spell::{cast, ground, light, spark, Cast, Part, FLIGHT, WAVE};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use windows::core::Result;
@@ -23,6 +23,9 @@ pub(super) struct Spell {
     over: ContainerVisual,
     beam: SpriteVisual,
     sparks: Vec<SpriteVisual>,
+    /// How far along the bar its beginning was, and how long it was, in parts
+    /// of what it is now.
+    ground: Option<(f32, f32)>,
     /// What left the dock, on its way out.
     pub gone: Vec<SpriteVisual>,
 }
@@ -79,6 +82,7 @@ impl Spell {
             over,
             beam,
             sparks: all,
+            ground: None,
             gone: Vec::new(),
         })
     }
@@ -143,6 +147,14 @@ impl Stage {
             spell.parts.insert(shown.tile.id.clone(), part);
         }
         spell.gone = gone;
+        let along = usize::from(self.vertical());
+        let (was, now) = (self.bar_was, self.bar);
+        // One that was somewhere else does not come from there.
+        let same = (was[1 - along] - now[1 - along]).abs() < 2.0 && was[2 + along] > 0.0;
+        spell.ground = (same && was != now).then(|| {
+            let part = was[2 + along] / now[2 + along].max(1.0);
+            (was[along] - now[along], part)
+        });
         self.spell = Some(spell);
         self.wake();
     }
@@ -163,6 +175,9 @@ impl Stage {
             let _ = children.Remove(&spell.over);
         }
         self.drop_gone(spell.gone);
+        if spell.ground.is_some() {
+            self.stretch_ground(0.0, 1.0);
+        }
         for shown in &self.shown {
             let _ = shown.visual.SetOpacity(1.0);
             let _ = shown.visual.SetRotationAngleInDegrees(0.0);
@@ -228,6 +243,13 @@ impl Stage {
             let _ = visual.SetOpacity(left);
             let _ = visual.SetScale(Vector3::new(0.4 + 0.6 * left, 0.4 + 0.6 * left, 1.0));
         }
+        if let Some((left, part)) = spell.ground {
+            let still = 1.0 - ground(t);
+            self.stretch_ground(left * still, 1.0 + (part - 1.0) * still);
+        }
+        let Some(spell) = &self.spell else {
+            return true;
+        };
         if !spell.loops {
             for shown in &mut self.shown {
                 if let Some(cast) = spell.of(&shown.tile.id) {

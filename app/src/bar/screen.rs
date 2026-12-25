@@ -300,6 +300,8 @@ pub(super) struct Stage {
     /// change is taken for hers.
     pub(super) spell: Option<super::magic::Spell>,
     pub(super) casts: Option<Instant>,
+    /// Where the bar was before the last change.
+    pub(super) bar_was: [f32; 4],
     /// The window's corner on the screen.
     pub(super) corner: [f32; 2],
     pub(super) shown: Vec<Shown>,
@@ -429,6 +431,7 @@ impl Stage {
             goes: None,
             spell: None,
             casts: None,
+            bar_was: [0.0; 4],
             corner: [0.0; 2],
             shown: Vec::new(),
             pictures,
@@ -760,7 +763,7 @@ impl Stage {
         let was_at = [self.bar[0], self.bar[1]];
         self.skin = Some(skin);
         self.scale = scale;
-        self.bar = bar;
+        self.bar_was = std::mem::replace(&mut self.bar, bar);
         let before = std::mem::replace(&mut self.layout, layout);
         // Tiles that stay slide to where they go, once the bar is out.
         let shift = if vertical_of(&self.cfg) {
@@ -1074,6 +1077,33 @@ impl Stage {
     }
 
     /// The windows on the screen.
+    /// The ground of the bar as it was before, on its way to how it is: `left`
+    /// pixels from its place along the bar, and `part` as long.
+    pub(super) fn stretch_ground(&self, left: f32, part: f32) {
+        let around = (REACH * self.scale).ceil();
+        let vertical = self.vertical();
+        let put = |visual: &SpriteVisual, at: f32| {
+            let of = |along: f32, across: f32| {
+                if vertical {
+                    [across, along]
+                } else {
+                    [along, across]
+                }
+            };
+            // From the end of the bar itself, which has its shadow around.
+            let [x, y] = of(around - at, 0.0);
+            let _ = visual.SetCenterPoint(Vector3::new(x, y, 0.0));
+            let [x, y] = of(part, 1.0);
+            let _ = visual.SetScale(Vector3::new(x, y, 1.0));
+            let [x, y] = of(at + left, at);
+            let _ = visual.SetOffset(Vector3::new(x, y, 0.0));
+        };
+        put(&self.ground.fill, around - AROUND * self.scale);
+        if let Some((blur, _)) = &self.ground.blur {
+            put(blur, around);
+        }
+    }
+
     pub(super) fn settle_window(&mut self) {
         let around = (REACH * self.scale).ceil();
         let [x, y, w, h] = self.bar;
