@@ -8,7 +8,6 @@ pub(crate) type Box4 = [f32; 4];
 
 /// How long each takes, in seconds.
 const GROWS: f32 = 0.34;
-const OPENS: f32 = 0.28;
 const LEAVES: f32 = 0.2;
 /// However long a picture took to be painted, it goes no further at once: on a
 /// slow PC it takes a little more, and does not jump.
@@ -47,18 +46,29 @@ pub(crate) fn union(a: Box4, b: Box4) -> Box4 {
     );
     [x, y, right - x, low - y]
 }
-/// Where a body comes from when it opens: near what it was called from, and a
-/// part of its size.
-pub(crate) fn seed(to: Box4, [ox, oy]: [f32; 2]) -> Box4 {
-    const PART: [f32; 2] = [0.62, 0.38];
-    let [x, y, w, h] = to;
-    let (ox, oy) = (ox.clamp(x, x + w), oy.clamp(y, y + h));
-    [
-        ox + (x - ox) * PART[0],
-        oy + (y - oy) * PART[1],
-        w * PART[0],
-        h * PART[1],
-    ]
+/// A panel that opens or is shut is one picture, with all that is in it: it
+/// grows out of what it was called from, and goes back there. How long it takes.
+pub(crate) const UNFOLDS: f32 = 0.26;
+pub(crate) const FOLDS: f32 = 0.2;
+/// How small it is there; and when it was called from nowhere.
+pub(crate) const SMALL: f32 = 0.3;
+pub(crate) const NEAR: f32 = 0.92;
+
+/// How large it is and how much of it is seen, this part of its time after it
+/// was `from`. It is gone while it still gets smaller: there is never an empty
+/// box that waits, nor one that ends at once.
+pub(crate) fn fold(opens: bool, from: [f32; 2], small: f32, time: f32) -> [f32; 2] {
+    let time = time.clamp(0.0, 1.0);
+    match opens {
+        true => [
+            mix(from[0], 1.0, spring(time)),
+            mix(from[1], 1.0, smooth(time / 0.36)),
+        ],
+        false => [
+            mix(from[0], small, time.powf(1.7)),
+            mix(from[1], 0.0, smooth((time - 0.12) / 0.88)),
+        ],
+    }
 }
 
 /// The same thing, on one side and on the other.
@@ -131,7 +141,6 @@ impl Grow {
         round: [f32; 2],
         mut had: Vec<Was>,
         has: &[Was],
-        opens: bool,
     ) -> Self {
         let was = has
             .iter()
@@ -153,7 +162,7 @@ impl Grow {
             leaves: false,
             melts: false,
             lived: 0.0,
-            long: if opens { OPENS } else { GROWS },
+            long: GROWS,
         }
     }
 
@@ -167,7 +176,7 @@ impl Grow {
         Self {
             leaves: true,
             long: LEAVES,
-            ..Self::new((from, to), round, had, has, false)
+            ..Self::new((from, to), round, had, has)
         }
     }
 
@@ -209,7 +218,7 @@ impl Grow {
             // The body makes room first, and it goes with its edges.
             None => Seen {
                 at: follows(to, self.to, self.body_at(time).0),
-                much: smooth((time - 0.12) / 0.5),
+                much: smooth((time - 0.04) / 0.4),
                 size: 1.0,
             },
         }
@@ -238,18 +247,16 @@ impl Grow {
     }
     /// How much is still seen of what goes.
     pub(crate) fn over(&self) -> f32 {
-        1.0 - smooth(self.time() / if self.leaves { 0.55 } else { 0.32 })
+        1.0 - smooth(self.time() / if self.leaves { 0.7 } else { 0.4 })
     }
-    /// How much of the body itself is seen: it comes in at once, and goes when
-    /// it is small already.
-    pub(crate) fn there(&self, opens: bool) -> f32 {
+    /// How much of the body itself is seen: it goes when it is small already.
+    pub(crate) fn there(&self) -> f32 {
         if self.melts {
             return 1.0 - smooth(self.time() / 0.3);
         }
-        match (self.leaves, opens) {
-            (true, _) => 1.0 - smooth((self.time() - 0.82) / 0.18),
-            (_, true) => smooth(self.time() / 0.12),
-            _ => 1.0,
+        match self.leaves {
+            true => 1.0 - smooth((self.time() - 0.7) / 0.3),
+            false => 1.0,
         }
     }
 }
@@ -279,7 +286,7 @@ mod tests {
             cell("15:13", time),
             cell("Focus", [180.0, 160.0, 40.0, 16.0]),
         ];
-        let grow = Grow::new((from, to), [12.0, 24.0], had, &has, false);
+        let grow = Grow::new((from, to), [12.0, 24.0], had, &has);
         assert_eq!((grow.gone.len(), grow.was[1]), (1, None));
         assert_eq!(grow.body_at(0.0), (from, 12.0));
         let (end, round) = grow.body_at(1.0);
@@ -314,7 +321,7 @@ mod tests {
         };
         let had = vec![words(12.0, "15:22", [140.0, 110.0, 30.0, 16.0])];
         let has = [words(24.0, "15:21", [10.0, 70.0, 80.0, 30.0])];
-        let grow = Grow::new((from, to), [8.0; 2], had, &has, false);
+        let grow = Grow::new((from, to), [8.0; 2], had, &has);
         assert!(
             grow.gone.is_empty(),
             "a second went by, it is the same clock"
@@ -329,7 +336,7 @@ mod tests {
         let mut half = cell("Good morning", from);
         half.much = 0.25;
         let has = [cell("Good morning", to)];
-        let grow = Grow::new((from, to), [8.0; 2], vec![half], &has, false);
+        let grow = Grow::new((from, to), [8.0; 2], vec![half], &has);
         assert_eq!(grow.cell_at(0, to, 0.0).much, 0.25);
         assert_eq!(grow.cell_at(0, to, 1.0).much, 1.0);
     }
@@ -337,7 +344,7 @@ mod tests {
     #[test]
     fn it_never_leaves_its_room_nor_goes_back() {
         let (from, to) = ([10.0, 90.0, 300.0, 40.0], [60.0, 20.0, 180.0, 110.0]);
-        let grow = Grow::new((from, to), [8.0; 2], Vec::new(), &[], true);
+        let grow = Grow::new((from, to), [8.0; 2], Vec::new(), &[]);
         let [x, y, w, h] = grow.room();
         let mut before = from;
         for step in 0..=60 {
@@ -353,11 +360,43 @@ mod tests {
     }
 
     #[test]
-    fn it_opens_from_where_it_was_called() {
-        let to = [100.0, 100.0, 300.0, 400.0];
-        let [x, y, w, h] = seed(to, [250.0, 900.0]);
-        assert_eq!(y + h, 500.0, "its foot is on the bar's side");
-        assert_eq!(x + w / 2.0, 250.0);
-        assert_eq!(seed(to, [0.0, 0.0])[..2], [100.0, 100.0], "from its corner");
+    fn a_panel_opens_and_is_shut_with_no_jump_at_any_picture_of_the_screen() {
+        for (opens, long) in [(true, UNFOLDS), (false, FOLDS)] {
+            for from in [[1.0, 1.0], [SMALL, 0.0], [0.6, 0.5]] {
+                let pictures = (long * 60.0).ceil() as usize;
+                let at = |nth: usize| fold(opens, from, SMALL, nth as f32 / pictures as f32);
+                assert_eq!(at(0), from, "it goes on from where it was");
+                let end = if opens { [1.0, 1.0] } else { [SMALL, 0.0] };
+                let last = at(pictures);
+                assert!(
+                    (last[0] - end[0]).abs() < 0.001 && last[1] == end[1],
+                    "{last:?}"
+                );
+                for nth in 0..pictures {
+                    let (a, b) = (at(nth), at(nth + 1));
+                    assert!((a[0] - b[0]).abs() < 0.17, "{opens} {nth}: {a:?} {b:?}");
+                    assert!((a[1] - b[1]).abs() < 0.3, "{opens} {nth}: {a:?} {b:?}");
+                    if !opens {
+                        assert!(b[0] <= a[0] && b[1] <= a[1], "it only goes");
+                    }
+                }
+                if !opens {
+                    let before = at(pictures - 1);
+                    assert!(before[1] < 0.06, "nothing vanishes at once: {before:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn from_one_panel_to_another_it_is_never_an_empty_box() {
+        let (from, to) = ([100.0, 100.0, 100.0, 40.0], [0.0, 60.0, 300.0, 80.0]);
+        let had = vec![cell("old", from)];
+        let mut grow = Grow::new((from, to), [8.0; 2], had, &[cell("new", to)]);
+        while !grow.done() {
+            let seen = grow.over().max(grow.comes());
+            assert!(seen > 0.35, "{seen}");
+            grow.lives(1.0 / 60.0);
+        }
     }
 }

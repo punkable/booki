@@ -152,16 +152,15 @@ pub(crate) fn window_rect(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     Some((r.left, r.top, r.right, r.bottom))
 }
 
-/// The small windows other programs keep above everything, touching `zone`:
-/// a dictation pill, a floating player. Menus, tooltips and what belongs to
-/// Windows come and go and are left alone.
-pub(crate) fn small_windows_over(
+/// The small windows above everything, touching `zone`, of a program that is
+/// using the microphone: a dictation pill. Windows tells who listens; what is
+/// only left there, empty, is let be.
+pub(crate) fn listening_over(
     zone: (i32, i32, i32, i32),
     window: isize,
-) -> Vec<crate::make_room::Other> {
+) -> Vec<crate::make_room::Rect> {
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetLayeredWindowAttributes, GWL_STYLE, LWA_ALPHA, WS_CAPTION, WS_EX_LAYERED,
-        WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_THICKFRAME,
+        GetLayeredWindowAttributes, LWA_ALPHA, WS_EX_LAYERED, WS_EX_TOPMOST,
     };
     const PASSING: &[&str] = &["#32768", "tooltips_class32", "Xaml_WindowedPopupClass"];
     const WINDOWS_OWN: &[&str] = &["explorer.exe", "shellexperiencehost.exe", "searchhost.exe"];
@@ -202,15 +201,8 @@ pub(crate) fn small_windows_over(
         if WINDOWS_OWN.contains(&exe) {
             return true;
         }
-        // Without a frame nor a ground of its own, nobody knows what is seen
-        // of it; such windows stay there, empty, when their work is over. The
-        // one that listens is at work: Windows tells which it is.
-        let plain = unsafe { GetWindowLongW(hwnd, GWL_STYLE) as u32 };
-        let framed = plain & WS_THICKFRAME.0 != 0 || plain & WS_CAPTION.0 == WS_CAPTION.0;
-        let see_through = WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOREDIRECTIONBITMAP.0;
-        let airy = !framed && style & see_through != 0;
-        if !airy || super::capture::listens(&path) {
-            found.push(crate::make_room::Other { at: r, airy });
+        if super::capture::listens(&path) {
+            found.push(r);
         }
         true
     });

@@ -239,6 +239,8 @@ impl Stage {
         self.follow(next);
         self.due_notes(now);
         self.due_gauge(now);
+        self.due_flyout(now);
+        self.hint.due(now);
         self.tell_name(now);
         self.see_hint(now);
     }
@@ -254,6 +256,8 @@ impl Stage {
             self.notch.next(),
             self.desk.next(),
             self.gauge_due(),
+            self.desk.fly_waits.map(|(at, _)| at),
+            self.hint.gone_at,
             self.comings.next(),
         ]
         .into_iter()

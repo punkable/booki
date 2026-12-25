@@ -16,7 +16,7 @@ use crate::{directory, icon_cache, native_text};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_F, VK_F5, VK_Z};
 
 type Edit = Box<dyn FnOnce(&mut Vec<PinnedApp>)>;
@@ -67,6 +67,9 @@ fn drag_away(window: isize, paths: Vec<String>) -> bool {
     taken.load(Ordering::Acquire)
 }
 
+/// A folder is waited for no longer than this before it opens.
+const READS: Duration = Duration::from_millis(140);
+
 impl Stage {
     pub(super) fn at_pointer(&self) -> Anchor {
         let at = pointer_at().map(|at| at.map(|side| side as f32));
@@ -85,7 +88,19 @@ impl Stage {
             self.sum_folder();
         }
         self.follow_readings();
+        if folder && self.world.animations {
+            // What it has is there at once, nearly always: it opens with it,
+            // and not empty first.
+            self.desk.fly_waits = Some((Instant::now() + READS, keys));
+            return;
+        }
         self.show_flyout(keys);
+    }
+    /// It took too long: it opens, and says that it is reading.
+    pub(super) fn due_flyout(&mut self, now: Instant) {
+        if let Some((_, keys)) = self.desk.fly_waits.take_if(|(at, _)| now >= *at) {
+            self.show_flyout(keys);
+        }
     }
 
     fn show_flyout(&mut self, keys: bool) {
@@ -129,6 +144,12 @@ impl Stage {
 
     /// What it shows may be different.
     pub(super) fn renew_flyout(&mut self) {
+        let read = self.desk.flyout.as_ref();
+        if read.is_some_and(|flyout| !matches!(flyout.state, State::Loading)) {
+            if let Some((_, keys)) = self.desk.fly_waits.take() {
+                return self.show_flyout(keys);
+            }
+        }
         let shown = self.desk.fly.as_ref().is_some_and(|fly| fly.shown);
         if !shown || self.desk.flyout.is_none() || self.desk.carried.is_some() {
             return;
@@ -148,6 +169,7 @@ impl Stage {
         if self.desk.flyout.take().is_none() {
             return;
         }
+        self.desk.fly_waits = None;
         ASKED.fetch_add(1, Ordering::AcqRel);
         self.end_carry();
         if let Some(fly) = &mut self.desk.fly {

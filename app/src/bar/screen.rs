@@ -305,6 +305,8 @@ pub(super) struct Stage {
     pub(super) casts: Option<Instant>,
     /// Where the bar was before the last change.
     pub(super) bar_was: [f32; 4],
+    /// How far from its place it is, in pixels, over who dictates.
+    lift: i32,
     /// The window's corner on the screen.
     pub(super) corner: [f32; 2],
     pub(super) shown: Vec<Shown>,
@@ -366,7 +368,7 @@ pub(super) struct Stage {
     /// Something changed while a tile was being moved.
     stale: bool,
     /// How far the bar itself moved, when its tiles are to slide.
-    slides: Option<f32>,
+    pub(super) slides: Option<f32>,
     pub(super) dark: bool,
     turned_at: Instant,
 }
@@ -444,6 +446,7 @@ impl Stage {
             spell: None,
             casts: None,
             bar_was: [0.0; 4],
+            lift: 0,
             corner: [0.0; 2],
             shown: Vec::new(),
             pictures,
@@ -722,6 +725,7 @@ impl Stage {
             }
             Topic::World => {
                 self.world = read(value).unwrap_or_default();
+                self.hint.calm = !self.world.animations;
                 super::panel::read_at(self.world.text_scale);
             }
         }
@@ -778,7 +782,19 @@ impl Stage {
         let slot = self.cfg.notch_position.clone();
         let gap = self.cfg.edge_gap.min(96) as f32 * scale;
         let length = [layout.shown, layout.depth].map(|units| units * scale);
-        let bar = stand(area, &self.cfg.edge, &slot, length, gap);
+        let home = stand(area, &self.cfg.edge, &slot, length, gap);
+        let [x, y, w, h] = home.map(|side| side as i32);
+        crate::make_room::set_home((x, y, x + w, y + h));
+        // It does not run from the hand, nor from what is open beside it.
+        let used = self.out && (self.near || self.press.is_some() || self.desk.open());
+        let lift = if used {
+            self.lift
+        } else {
+            crate::make_room::lift()
+        };
+        let lifted = std::mem::replace(&mut self.lift, lift);
+        let (dx, dy) = crate::make_room::inward(&self.cfg.edge, lift);
+        let bar = [home[0] + dx as f32, home[1] + dy as f32, home[2], home[3]];
         let skin = skin(&self.cfg, &self.world, u32::from(self.said_at.hour));
 
         let anew = self.skin.as_ref() != Some(&skin)
@@ -814,6 +830,9 @@ impl Stage {
                 log::warn!("bar: {error}");
             }
             self.settle_window();
+        }
+        if lifted != lift && self.out {
+            self.glide();
         }
         self.place_row();
         self.describe();
@@ -916,10 +935,23 @@ impl Stage {
             };
             self.shown.push(shown);
         }
-        let old: Vec<SpriteVisual> = old.into_iter().flatten().map(|one| one.visual).collect();
-        let changes = anew || moved || !born.is_empty() || !old.is_empty();
+        // One that is there again with another size is not seen to go.
+        let still = |id: &str| self.shown.iter().any(|shown| shown.tile.id == id);
+        let (again, old): (Vec<Shown>, Vec<Shown>) = old
+            .into_iter()
+            .flatten()
+            .partition(|one| still(&one.tile.id));
+        let resized = !again.is_empty();
+        for one in again {
+            let _ = children.Remove(&one.visual);
+        }
+        let old: Vec<SpriteVisual> = old.into_iter().map(|one| one.visual).collect();
+        let others = !born.is_empty() || !old.is_empty();
+        let changes = anew || moved || resized || others;
         if self.enchanted(changes) {
-            self.begin_spell(&born, old);
+            self.begin_spell(&born, old, false);
+        } else if self.slides.is_some() && others && self.flows_until.is_none() {
+            self.begin_spell(&born, old, true);
         } else {
             if changes {
                 // Somebody else moves things now.
@@ -1133,7 +1165,9 @@ impl Stage {
     pub(super) fn settle_window(&mut self) {
         let around = (REACH * self.scale).ceil();
         let [x, y, w, h] = self.bar;
-        self.corner = [x - around, y - around];
+        // The window stays where it was: only what is in it rises.
+        let rise = self.rise();
+        self.corner = [x - around - rise.X, y - around - rise.Y];
         let offset = |visual: &SpriteVisual, at: f32| {
             let _ = visual.SetOffset(Vector3::new(at, at, 0.0));
         };
@@ -1533,7 +1567,7 @@ impl Stage {
         let made = || -> Result<Duration> {
             // Where a slide may have left it.
             self.root.StopAnimation(windows::core::h!("Offset"))?;
-            self.root.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
+            self.root.SetOffset(self.rise())?;
             let on = super::liquid::On {
                 compositor: &self.paint.compositor,
                 factory: &super::paint::Paint::shapes()?,
@@ -1565,6 +1599,31 @@ impl Stage {
         self.liquid.done(&self.root, &self.row);
     }
 
+    /// How far what is in the window is from where it usually is.
+    fn rise(&self) -> Vector3 {
+        let (x, y) = crate::make_room::inward(&self.cfg.edge, self.lift);
+        Vector3::new(x as f32, y as f32, 0.0)
+    }
+    /// Somebody began to dictate, or is done: it goes there and is not seen to
+    /// jump.
+    fn glide(&self) {
+        let moved = || -> Result<()> {
+            let what = windows::core::h!("Offset");
+            if !self.world.animations {
+                self.root.StopAnimation(what)?;
+                return self.root.SetOffset(self.rise());
+            }
+            let way = self.paint.compositor.CreateVector3KeyFrameAnimation()?;
+            way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
+            way.InsertKeyFrameWithEasingFunction(1.0, self.rise(), &self.ease[0])?;
+            way.SetDuration(Duration::from_millis(300).into())?;
+            self.root.StartAnimation(what, &way)
+        };
+        if let Err(error) = moved() {
+            log::debug!("bar: {error}");
+        }
+    }
+
     /// Into its edge, or out of it.
     pub(super) fn slide(&self, out: bool) {
         let moved = || -> Result<()> {
@@ -1572,7 +1631,7 @@ impl Stage {
             // With the animations of Windows off it is there, or it is not.
             if !self.world.animations {
                 self.root.StopAnimation(windows::core::h!("Offset"))?;
-                return self.root.SetOffset(Vector3::new(0.0, 0.0, 0.0));
+                return self.root.SetOffset(self.rise());
             }
             let depth = (self.layout.depth + 12.0) * self.scale;
             let hidden = match self.cfg.edge.as_str() {
@@ -1586,6 +1645,7 @@ impl Stage {
             } else {
                 [[0.0, 0.0], hidden]
             };
+            let rise = self.rise();
             let time = Duration::from_millis([167, 250][usize::from(out)]);
             let ease = &self.ease[usize::from(!out)];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
@@ -1598,10 +1658,14 @@ impl Stage {
             if half {
                 way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
             } else {
-                way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0))?;
+                way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0) + rise)?;
             }
             self.slides_until.set(Some(Instant::now() + time));
-            way.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(to[0], to[1], 0.0), ease)?;
+            way.InsertKeyFrameWithEasingFunction(
+                1.0,
+                Vector3::new(to[0], to[1], 0.0) + rise,
+                ease,
+            )?;
             way.SetDuration(time.into())?;
             self.root.StartAnimation(windows::core::h!("Offset"), &way)
         };

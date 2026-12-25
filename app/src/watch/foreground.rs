@@ -61,8 +61,11 @@ pub(super) fn run(handle: AppHandle) {
             && !capturing
             && !win::is_fullscreen_on(dock_hwnd)
         {
-            crate::bar::raise();
-            keep_on_top(&[notch_hwnd]);
+            // Nor over who listens: a pill in the notch's place is seen whole.
+            if crate::make_room::lift() == 0 {
+                crate::bar::raise();
+                keep_on_top(&[notch_hwnd]);
+            }
         }
         let before = scene;
         // The desktop clicked on another monitor is not this one's: whatever is
@@ -105,8 +108,8 @@ pub(super) fn run(handle: AppHandle) {
             let _ = handle.emit("booki://scene", scene);
         }
         let notch = win::window_visible(notch_hwnd);
-        if notch && !capturing && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-            neighbours.notch(notch_hwnd, &cfg.edge, near_last);
+        if !capturing && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+            neighbours.look(dock_hwnd, &cfg.edge);
         }
         // A video, a game or an editor in front: the title changes with every
         // page, so it is looked at once a second.

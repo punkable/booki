@@ -2,7 +2,8 @@
 use super::paint::{Corner, Paint, Pixels, Type};
 use super::screen::make_window;
 use super::skin::Skin;
-use windows::core::{Interface, Result};
+use std::time::{Duration, Instant};
+use windows::core::{h, Interface, Result};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -24,7 +25,13 @@ pub(super) struct Hint {
     visual: SpriteVisual,
     /// The name, the line under it and the place.
     shown: Option<(String, String, [i32; 4])>,
+    /// It fades, and is out of the way then.
+    pub gone_at: Option<Instant>,
+    /// Nothing moves on this PC.
+    pub calm: bool,
 }
+const COMES: Duration = Duration::from_millis(110);
+const GOES: Duration = Duration::from_millis(90);
 
 impl Hint {
     pub(super) fn new(paint: &Paint) -> Result<Self> {
@@ -38,6 +45,8 @@ impl Hint {
             _target: target,
             visual,
             shown: None,
+            gone_at: None,
+            calm: false,
         })
     }
 
@@ -58,9 +67,29 @@ impl Hint {
     }
 
     pub(super) fn hide(&mut self) {
-        if self.shown.take().is_some() {
+        if self.shown.take().is_none() {
+            return;
+        }
+        self.gone_at = Some(Instant::now() + GOES);
+        if self.calm || self.fade(0.0, GOES).is_err() {
+            self.due(Instant::now() + GOES);
+        }
+    }
+
+    /// It is not seen any more.
+    pub(super) fn due(&mut self, now: Instant) {
+        if self.gone_at.take_if(|at| now >= *at).is_some() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         }
+    }
+
+    /// From however much is seen of it now.
+    fn fade(&self, to: f32, long: Duration) -> Result<()> {
+        let way = self.visual.Compositor()?.CreateScalarKeyFrameAnimation()?;
+        way.InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))?;
+        way.InsertKeyFrame(1.0, to)?;
+        way.SetDuration(long.into())?;
+        self.visual.StartAnimation(h!("Opacity"), &way)
     }
 
     /// `beside` is the middle of what it speaks of, on the bar's inner side.
@@ -152,6 +181,19 @@ impl Hint {
         self.visual.SetSize(Vector2::new(w, h))?;
         let [x, y, w, h] = place;
         let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
+        // From one to the next it is the same one: only the first comes in.
+        if self.shown.is_none() {
+            if self.gone_at.take().is_none() {
+                self.visual.StopAnimation(h!("Opacity"))?;
+                self.visual.SetOpacity(0.0)?;
+            }
+            let long = if self.calm {
+                Duration::from_millis(1)
+            } else {
+                COMES
+            };
+            self.fade(1.0, long)?;
+        }
         let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
         self.shown = Some(next);
         Ok(())

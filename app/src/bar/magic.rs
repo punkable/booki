@@ -2,7 +2,7 @@
 //! the tiles that fly, as spell.rs says where each of them is.
 use super::paint::Paint;
 use super::screen::Stage;
-use super::spell::{cast, ground, light, spark, Cast, Part, FLIGHT, WAVE};
+use super::spell::{cast, ground, light, spark, step_aside, Cast, Part, FLIGHT, MOVES, WAVE};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use windows::core::Result;
@@ -19,6 +19,8 @@ pub(super) struct Spell {
     parts: HashMap<String, Part>,
     /// Only the light, for as long as it takes.
     loops: bool,
+    /// No light: somebody changed the dock by hand.
+    plain: bool,
     /// The light and the sparks, over the dock.
     over: ContainerVisual,
     beam: SpriteVisual,
@@ -79,6 +81,7 @@ impl Spell {
             began: Instant::now(),
             parts: HashMap::new(),
             loops: sparks == 0,
+            plain: false,
             over,
             beam,
             sparks: all,
@@ -88,7 +91,10 @@ impl Spell {
     }
 
     fn lasts(&self) -> f32 {
-        WAVE + FLIGHT + 0.25
+        match self.plain {
+            true => MOVES,
+            false => WAVE + FLIGHT + 0.25,
+        }
     }
 
     pub(super) fn only_light(&self) -> bool {
@@ -97,7 +103,11 @@ impl Spell {
 
     pub(super) fn of(&self, id: &str) -> Option<Cast> {
         let t = self.began.elapsed().as_secs_f32();
-        self.parts.get(id).map(|part| cast(*part, t))
+        let part = self.parts.get(id)?;
+        Some(match self.plain {
+            true => step_aside(*part, t),
+            false => cast(*part, t),
+        })
     }
 }
 
@@ -124,10 +134,11 @@ impl Stage {
 
     /// Every tile is where it goes; from here on it is seen to get there.
     /// `born`: the ones that were not on the dock.
-    pub(super) fn begin_spell(&mut self, born: &[String], gone: Vec<SpriteVisual>) {
+    /// `plain`: it was changed by hand, and nothing shines.
+    pub(super) fn begin_spell(&mut self, born: &[String], gone: Vec<SpriteVisual>, plain: bool) {
         self.end_spell();
         let many = self.shown.len();
-        let sparks = (many * 2).clamp(8, 28);
+        let sparks = if plain { 0 } else { (many * 2).clamp(8, 28) };
         let icon = self.layout.size * self.scale;
         let mut spell = match Spell::new(&self.paint, &self.root, icon, sparks) {
             Ok(spell) => spell,
@@ -137,6 +148,20 @@ impl Stage {
                 return;
             }
         };
+        (spell.plain, spell.loops) = (plain, false);
+        // The row went to its new place already: what leaves does not.
+        if let Some(moved) = self.slides {
+            let by = moved * self.scale;
+            for visual in &gone {
+                if let Ok(at) = visual.Offset() {
+                    let to = match self.vertical() {
+                        true => Vector3::new(at.X, at.Y + by, at.Z),
+                        false => Vector3::new(at.X + by, at.Y, at.Z),
+                    };
+                    let _ = visual.SetOffset(to);
+                }
+            }
+        }
         let last = many.saturating_sub(1).max(1) as f32;
         for (at, shown) in self.shown.iter().enumerate() {
             let part = Part {
@@ -225,9 +250,11 @@ impl Stage {
             let at = [middle[0] - size[0] / 2.0, middle[1] - size[1] / 2.0];
             let _ = visual.SetOffset(Vector3::new(at[0], at[1], 0.0));
         };
-        let (along, strong) = light(t, spell.loops);
-        put(&spell.beam, along, 0.0, [icon * 3.2, icon * 1.9]);
-        let _ = spell.beam.SetOpacity(strong);
+        if !spell.plain {
+            let (along, strong) = light(t, spell.loops);
+            put(&spell.beam, along, 0.0, [icon * 3.2, icon * 1.9]);
+            let _ = spell.beam.SetOpacity(strong);
+        }
         for (nth, visual) in spell.sparks.iter().enumerate() {
             let Some([along, up, size, turn]) = spark(nth, spell.sparks.len(), t) else {
                 let _ = visual.SetOpacity(0.0);
@@ -244,7 +271,11 @@ impl Stage {
             let _ = visual.SetScale(Vector3::new(0.4 + 0.6 * left, 0.4 + 0.6 * left, 1.0));
         }
         if let Some((left, part)) = spell.ground {
-            let still = 1.0 - ground(t);
+            let still = 1.0
+                - match spell.plain {
+                    true => super::body::spring(t / MOVES),
+                    false => ground(t),
+                };
             self.stretch_ground(left * still, 1.0 + (part - 1.0) * still);
         }
         let Some(spell) = &self.spell else {

@@ -82,8 +82,7 @@ pub(crate) fn frame(app: &AppHandle, edge: &str) -> Option<([i32; 4], f64)> {
         "right" => (ax + aw - ww - margin, along(ay, ah, wh)),
         _ => (along(ax, aw, ww), ay + ah - wh - margin),
     };
-    let (dx, dy) = crate::make_room::notch_step();
-    Some(([x + dx, y + dy, ww, wh], dpr))
+    Some(([x, y, ww, wh], dpr))
 }
 
 /// Only the attached tab sits flush with the edge; the floating pill and the

@@ -98,6 +98,8 @@ pub(super) struct Desk {
     pub card: Option<Panel>,
     /// The one that is seen to go in the place of one that was shut.
     leaver: Option<Panel>,
+    /// A folder that is being read opens then, and whether with the keyboard.
+    pub fly_waits: Option<(Instant, bool)>,
     pub card_open: Option<Card>,
     /// The launcher.
     pub hunt: Option<Hunt>,
@@ -160,6 +162,7 @@ impl Default for Desk {
             fly_anchor: Anchor::Bar(0.0),
             card: None,
             leaver: None,
+            fly_waits: None,
             card_open: None,
             hunt: None,
             hunt_panel: None,

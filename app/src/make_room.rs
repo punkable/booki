@@ -1,30 +1,35 @@
-//! Room for the small windows other programs put where Booki lives: a
-//! dictation pill, a recorder, a floating player. The notch rises over them
-//! and stays in line with its place; one that went to a side seemed to be
-//! broken. It goes back when the other one leaves, or is not used any more:
-//! many leave their window there, with nothing to be seen in it. The dock
-//! never moves: it is only there while somebody uses it.
+//! Room for who listens. A dictation pill lives where Booki does: at the
+//! middle of an edge, above everything. The notch has one place and does not
+//! leave it. The dock, when it is called while somebody dictates, comes out
+//! over that pill, and goes back to its own place once nobody listens. A
+//! window that is only there is not made room for: many leave theirs, with
+//! nothing to be seen in it.
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Mutex;
 
 /// left, top, right, bottom in physical pixels.
 pub(crate) type Rect = (i32, i32, i32, i32);
 
-/// How far the notch is from its own place.
-static NOTCH_STEP: Mutex<(i32, i32)> = Mutex::new((0, 0));
+/// Where the dock is when nobody listens; none while there is no dock.
+static HOME: Mutex<Option<Rect>> = Mutex::new(None);
+/// How far from its place it has to be now, towards the middle.
+static LIFT: AtomicI32 = AtomicI32::new(0);
 
-pub(crate) fn notch_step() -> (i32, i32) {
-    *NOTCH_STEP.lock().unwrap_or_else(|e| e.into_inner())
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn set_home(home: Rect) {
+    *HOME.lock().unwrap_or_else(|e| e.into_inner()) = Some(home);
 }
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn set_notch_step(step: (i32, i32)) {
-    *NOTCH_STEP.lock().unwrap_or_else(|e| e.into_inner()) = step;
+pub(crate) fn lift() -> i32 {
+    LIFT.load(Ordering::Relaxed)
 }
+
 fn overlaps(a: Rect, b: Rect) -> bool {
     a.0 < b.2 && b.0 < a.2 && a.1 < b.3 && b.1 < a.3
 }
 
-/// A box moved inward from `edge`.
-fn inward(edge: &str, step: i32) -> (i32, i32) {
+/// A step inward from `edge`.
+pub(crate) fn inward(edge: &str, step: i32) -> (i32, i32) {
     match edge {
         "top" => (0, step),
         "left" => (step, 0),
@@ -36,85 +41,17 @@ fn moved(r: Rect, (dx, dy): (i32, i32)) -> Rect {
     (r.0 + dx, r.1 + dy, r.2 + dx, r.3 + dy)
 }
 
-/// The shortest way along the edge that leaves `pill` clear of every window
-/// and inside `screen`. (0, 0) when it is already clear, or nothing would do.
+/// How far inward the dock goes to be over those windows. What is seen of a
+/// pill is far less than its window, and nobody tells how much: it never goes
+/// further than a pill needs.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn beside(
-    pill: Rect,
-    screen: Rect,
-    others: &[Rect],
-    edge: &str,
-    gap: i32,
-) -> (i32, i32) {
-    if !others.iter().any(|&other| overlaps(pill, other)) {
-        return (0, 0);
-    }
-    let vertical = edge == "left" || edge == "right";
-    let step = |by: i32| if vertical { (0, by) } else { (by, 0) };
-    others
-        .iter()
-        .flat_map(|other| {
-            if vertical {
-                [other.1 - gap - pill.3, other.3 + gap - pill.1]
-            } else {
-                [other.0 - gap - pill.2, other.2 + gap - pill.0]
-            }
-        })
-        .filter(|&by| {
-            let there = moved(pill, step(by));
-            there.0 >= screen.0
-                && there.1 >= screen.1
-                && there.2 <= screen.2
-                && there.3 <= screen.3
-                && !others.iter().any(|&other| overlaps(there, other))
-        })
-        .min_by_key(|by| by.abs())
-        .map_or((0, 0), step)
-}
-
-/// Another program's window: its box, and whether it may be empty for the eye.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct Other {
-    pub at: Rect,
-    /// It has no frame nor ground of its own: a pill somewhere in it, with air
-    /// around that nobody sees.
-    pub airy: bool,
-}
-
-/// Where the notch goes: over what is in its way, and along the edge only when
-/// that would leave it too far inside the screen. Over an airy one it rises no
-/// more than a pill needs, whatever its window measures.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn clear(
-    pill: Rect,
-    screen: Rect,
-    others: &[Other],
-    edge: &str,
-    (gap, little, most): (i32, i32, i32),
-) -> (i32, i32) {
-    let of = |airy: bool| -> Vec<Rect> {
-        let some = others.iter().filter(|other| other.airy == airy);
-        some.map(|other| other.at).collect()
-    };
-    let (solid, airy) = (of(false), of(true));
-    if solid.iter().any(|&other| overlaps(pill, other)) {
-        return match above(pill, &solid, edge, gap, most) {
-            0 => beside(pill, screen, &solid, edge, gap),
-            step => inward(edge, step),
-        };
-    }
-    let needs = above(pill, &airy, edge, gap, i32::MAX);
-    inward(edge, needs.min(little))
-}
-
-/// How far inward it goes to clear those windows; 0 past `most`.
-fn above(bar: Rect, others: &[Rect], edge: &str, gap: i32, most: i32) -> i32 {
+pub(crate) fn over(bar: Rect, others: &[Rect], edge: &str, gap: i32, most: i32) -> i32 {
     let mut step = 0;
     // Clearing one can run into the next one up.
     for _ in 0..=others.len() {
         let there = moved(bar, inward(edge, step));
         let Some(other) = others.iter().find(|&&other| overlaps(there, other)) else {
-            return if step <= most { step } else { 0 };
+            break;
         };
         step = match edge {
             "top" => other.3 + gap - bar.1,
@@ -123,7 +60,7 @@ fn above(bar: Rect, others: &[Rect], edge: &str, gap: i32, most: i32) -> i32 {
             _ => bar.3 - other.1 + gap,
         };
     }
-    0
+    step.clamp(0, most)
 }
 
 /// The place of the painted pill inside the notch's window, which is larger
@@ -151,110 +88,59 @@ mod watching {
     use crate::win;
 
     const GAP: f64 = 10.0;
-    /// What a dictation pill takes from the edge, and the most it may rise.
-    const LITTLE: f64 = 56.0;
-    const MOST: f64 = 150.0;
+    /// What a dictation pill takes from the edge, with the air under it.
+    const PILL: f64 = 64.0;
 
-    /// Looks for those windows and moves what is in their way.
+    /// Looks for who listens where the dock is.
     #[derive(Default)]
     pub(crate) struct Neighbours {
-        notch: Settled<(i32, i32)>,
+        lift: Settled<i32>,
     }
 
     impl Neighbours {
-        /// `busy`: the pointer is on the notch; it must not run from it.
-        pub fn notch(&mut self, hwnd: isize, edge: &str, busy: bool) {
-            let step = notch_step();
-            let Some(now) = win::window_rect(hwnd) else {
-                return;
-            };
-            if busy {
-                return;
-            }
-            let scale = win::window_scale(hwnd);
-            let pill = pill_in(moved(now, (-step.0, -step.1)), edge, scale);
+        pub fn look(&mut self, dock: isize, edge: &str) {
+            let home = *HOME.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(home) = home else { return };
+            let scale = win::window_scale(dock);
             let px = |css: f64| (css * scale).round() as i32;
-            let want = clear(
-                pill,
-                win::screen_rect(hwnd),
-                &win::small_windows_over(widened(pill), hwnd),
-                edge,
-                (px(GAP), px(LITTLE), px(MOST)),
-            );
-            if let Some(next) = self.notch.update(want) {
-                set_notch_step(next);
+            let others = win::listening_over(home, dock);
+            let want = over(home, &others, edge, px(GAP), px(PILL));
+            if let Some(next) = self.lift.update(want) {
+                LIFT.store(next, Ordering::Relaxed);
                 crate::bar::place_again();
             }
         }
-    }
-
-    /// Two small windows can sit side by side: the free place beside the first
-    /// one may be the second one's.
-    fn widened(pill: Rect) -> Rect {
-        let (w, h) = (pill.2 - pill.0, pill.3 - pill.1);
-        (
-            pill.0 - 4 * w,
-            pill.1 - 4 * h,
-            pill.2 + 4 * w,
-            pill.3 + 4 * h,
-        )
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SCREEN: Rect = (0, 0, 1920, 1040);
-    const PILL: Rect = (880, 996, 1040, 1040);
+    const BAR: Rect = (500, 960, 1420, 1026);
 
     #[test]
-    fn the_notch_slides_to_the_nearest_free_side_and_comes_back() {
-        // A dictation pill in the middle, just above the taskbar.
-        let pill = (874, 990, 1046, 1026);
-        assert_eq!(beside(PILL, SCREEN, &[pill], "bottom", 10), (-176, 0));
+    fn the_dock_comes_out_over_who_listens_and_no_further() {
+        let goes = |others: &[Rect]| over(BAR, others, "bottom", 10, 64);
+        assert_eq!(goes(&[]), 0, "and back");
+        assert_eq!(goes(&[(874, 1000, 1046, 1030)]), 36);
+        // The window of a pill may be far larger than what is seen of it.
+        assert_eq!(goes(&[(700, 640, 1220, 1040)]), 64);
+        assert_eq!(goes(&[(700, 0, 1220, 200)]), 0, "it is not in its way");
+        // Over the first one there is another.
+        assert_eq!(goes(&[(874, 1010, 1046, 1030), (900, 930, 1000, 999)]), 64);
+        assert_eq!(inward("bottom", 36), (0, -36));
         assert_eq!(
-            beside(PILL, SCREEN, &[(900, 990, 1100, 1026)], "bottom", 10),
-            (-150, 0)
+            over((0, 300, 66, 900), &[(20, 500, 40, 560)], "left", 10, 64),
+            50
         );
-        assert_eq!(beside(PILL, SCREEN, &[], "bottom", 10), (0, 0));
-        assert_eq!(
-            beside(PILL, SCREEN, &[(100, 100, 300, 200)], "bottom", 10),
-            (0, 0)
-        );
-        // The near side is taken by another one.
-        let second = (700, 990, 860, 1026);
-        assert_eq!(
-            beside(PILL, SCREEN, &[pill, second], "bottom", 10),
-            (176, 0)
-        );
-        // Nowhere to go: it stays instead of leaving the screen.
-        assert_eq!(
-            beside(PILL, SCREEN, &[(0, 980, 1920, 1040)], "bottom", 10),
-            (0, 0)
-        );
-        // On a side edge it moves up or down.
-        let side = pill_in((0, 440, 40, 596), "left", 1.0);
-        assert_eq!(beside(side, SCREEN, &[(0, 500, 60, 560)], "left", 10).0, 0);
-        assert_ne!(beside(side, SCREEN, &[(0, 500, 60, 560)], "left", 10).1, 0);
     }
 
     #[test]
-    fn the_notch_stays_in_line_over_a_dictation_pill() {
-        let goes = |others: &[Other], edge: &str| {
-            let sizes = (10, 56, 150);
-            clear(PILL, SCREEN, others, edge, sizes)
-        };
-        let solid = |at: Rect| Other { at, airy: false };
-        let airy = |at: Rect| Other { at, airy: true };
-        let pill = (874, 1000, 1046, 1030);
-        assert_eq!(goes(&[solid(pill)], "bottom"), (0, -50), "in the middle");
-        assert_eq!(goes(&[airy(pill)], "bottom"), (0, -50));
-        assert_eq!(goes(&[], "bottom"), (0, 0), "and back");
-        // The window of a pill may be far larger than what is seen of it.
-        let large = (700, 640, 1220, 1040);
-        assert_eq!(goes(&[airy(large)], "bottom"), (0, -56));
-        assert_eq!(goes(&[airy((700, 0, 1220, 200))], "bottom"), (0, 0));
-        // One that is seen whole and is tall: to a side.
-        assert_eq!(goes(&[solid((874, 700, 1046, 1026))], "bottom"), (-176, 0));
+    fn the_pill_is_found_in_its_larger_window() {
+        assert_eq!(pill_in((0, 440, 40, 596), "left", 1.0), (0, 438, 44, 598));
+        assert_eq!(
+            pill_in((800, 900, 1120, 1040), "bottom", 1.0),
+            (880, 996, 1040, 1040)
+        );
     }
 }

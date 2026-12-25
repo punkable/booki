@@ -77,6 +77,24 @@ pub(super) fn cast(part: Part, t: f32) -> Cast {
     }
 }
 
+/// Somebody took one off, or put one: no light and no turns, they all go to
+/// their place at once, and the bar with them.
+pub(super) const MOVES: f32 = 0.34;
+pub(super) fn step_aside(part: Part, t: f32) -> Cast {
+    let far = super::body::spring(t / MOVES);
+    if part.born {
+        return Cast {
+            scale: 0.4 + 0.6 * far,
+            alpha: soft(t / (MOVES * 0.5)),
+            ..STILL
+        };
+    }
+    Cast {
+        shift: part.from * (1.0 - far),
+        ..STILL
+    }
+}
+
 /// How much of its way to its new size the ground of the dock has gone.
 pub(super) fn ground(t: f32) -> f32 {
     soft((t - 0.12) / (WAVE + FLIGHT - 0.24))
@@ -115,6 +133,27 @@ mod tests {
     use super::*;
 
     const END: f32 = WAVE + FLIGHT;
+
+    #[test]
+    fn by_hand_they_go_to_their_place_and_never_past_it() {
+        let goes = Part {
+            from: 60.0,
+            turn: 0.7,
+            born: false,
+        };
+        assert_eq!(step_aside(goes, 0.0).shift, 60.0);
+        let mut before = 60.0;
+        for nth in 1..=24 {
+            let now = step_aside(goes, nth as f32 / 60.0);
+            assert!(now.shift <= before && now.shift >= -0.01, "{now:?}");
+            assert_eq!((now.lift, now.turn), (0.0, 0.0));
+            before = now.shift;
+        }
+        assert!(before.abs() < 0.01);
+        let new = Part { born: true, ..goes };
+        assert_eq!(step_aside(new, 0.0).alpha, 0.0);
+        assert_eq!(step_aside(new, MOVES), STILL);
+    }
 
     #[test]
     fn every_tile_begins_where_it_was_and_ends_in_its_place() {
