@@ -3,6 +3,7 @@
 use super::super::sheet::{Act, Cell, Kind, Look, Menu};
 use super::build::{at, words, Build, Choice};
 use super::Pref;
+use crate::keeper::How;
 use serde_json::{json, Value};
 
 #[derive(Clone, PartialEq, Debug)]
@@ -24,6 +25,8 @@ pub(crate) struct Review {
 pub(crate) enum From {
     Profile(String),
     File(String),
+    /// A copy that was shut, already open.
+    Copy,
 }
 
 const LABELS: [(&str, &str); 35] = [
@@ -342,10 +345,11 @@ fn hours(to: &mut Build) {
 fn copies(to: &mut Build) {
     to.section("cloud", to.t("prof.copies"));
     let folder = to.text("backupFolder", "").to_string();
-    let hint = if folder.is_empty() {
-        to.t("backup.hint").to_string()
-    } else {
-        to.words.with("backup.on", "folder", &folder)
+    let how = to.state.facts.copy.clone();
+    let hint = match how {
+        _ if folder.is_empty() => to.t("backup.hint").to_string(),
+        How::Waits => to.words.with("backup.waits", "folder", &folder),
+        _ => to.words.with("backup.on", "folder", &folder),
     };
     let says = to.t(if folder.is_empty() {
         "backup.choose"
@@ -358,14 +362,34 @@ fn copies(to: &mut Build) {
         Kind::Plain,
         act("backup-folder", ""),
     );
-    if !folder.is_empty() {
-        for (key, does) in [
-            ("backup.restore", "backup-read"),
-            ("backup.off", "backup-off"),
-        ] {
-            let place = to.row(42.0);
-            to.push(Cell::new(place, Look::Leads, to.t(key)).does(act(does, "")));
-        }
+    if folder.is_empty() {
+        return;
+    }
+    if how == How::Plain {
+        to.notice(2, to.t("backup.plain"), None);
+    }
+    let shut = matches!(how, How::Shut(_));
+    let label = to.t(if shut {
+        "backup.another"
+    } else {
+        "backup.word"
+    });
+    let place = to.line(label, to.t("backup.wordHint"), [250.0, 34.0]);
+    let [x, y, w, h] = place;
+    let dots = "•".repeat(to.state.copy_word.chars().count());
+    to.field("copy.word", [x, y, w - 90.0, h], label, &dots);
+    let look = Look::Button {
+        glyph: "",
+        kind: if shut { Kind::Plain } else { Kind::Primary },
+    };
+    let cell = Cell::new([x + w - 82.0, y, 82.0, h], look, to.t("backup.lock"));
+    to.push(cell.does(act("backup-lock", "")));
+    for (key, does) in [
+        ("backup.restore", "backup-read"),
+        ("backup.off", "backup-off"),
+    ] {
+        let place = to.row(42.0);
+        to.push(Cell::new(place, Look::Leads, to.t(key)).does(act(does, "")));
     }
 }
 

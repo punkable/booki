@@ -103,6 +103,7 @@ pub(crate) enum Fact {
     Ideas(Vec<home::Idea>),
     Weight(crate::metrics::AppUsage),
     Profiles(Vec<profiles::Profile>),
+    Copy(crate::keeper::How),
     Deleted(Vec<(String, String)>),
     Tools(Vec<tools::Tool>),
     /// One of them ended what it was doing, well or not.
@@ -573,6 +574,7 @@ impl Stage {
                 }
             }
             Fact::Profiles(all) => facts.profiles = Some(all),
+            Fact::Copy(how) => facts.copy = how,
             Fact::Deleted(all) => facts.deleted = all,
             Fact::Tools(all) => facts.tools = all,
             Fact::ToolDone(id, why) => {
@@ -597,6 +599,8 @@ impl Stage {
                 return;
             }
             Fact::Review(review) => {
+                open.state.carry.asks = None;
+                open.state.carry.word.clear();
                 open.state.review = Some(review);
                 open.panel.scroll_to(0.0);
             }
@@ -749,6 +753,7 @@ impl Stage {
                         match open.state.writing {
                             "pin.name" => self.name_pin(&written),
                             "carry.word" => open.state.carry.word.clone_from(&written),
+                            "copy.word" => open.state.copy_word.clone_from(&written),
                             // The key was refused, and is another one now.
                             "key" => self.desk.chat.talk.trouble = None,
                             path @ ("hours.from" | "hours.to") => {
@@ -787,6 +792,7 @@ impl Stage {
                         "city" => self.find_city(),
                         "ask" => self.do_pref("ask", String::new()),
                         "key" => self.do_pref("key-give", String::new()),
+                        "copy.word" => self.do_pref("backup-lock", String::new()),
                         "carry.word"
                             if open.is_some_and(|open| open.state.carry.asks.is_some()) =>
                         {
@@ -1503,6 +1509,9 @@ impl Stage {
                 if field == "carry.word" {
                     open.state.written.clone_from(&open.state.carry.word);
                 }
+                if field == "copy.word" {
+                    open.state.written.clone_from(&open.state.copy_word);
+                }
                 if field == "pin.name" {
                     let pin = open.state.subject();
                     let pin = pin.and_then(|id| super::pins::find(&self.cfg.pinned, id));
@@ -1672,8 +1681,8 @@ impl Stage {
             }
             "profile-use" | "profile-new" | "profile-gone" | "profile-back" | "profile-name"
             | "profile-copy" | "review-yes" | "review-no" | "rule-day" | "backup-folder"
-            | "backup-off" | "backup-read" | "carry-part" | "carry-out" | "carry-in"
-            | "carry-read" | "carry-yes" => {
+            | "backup-off" | "backup-lock" | "backup-read" | "carry-part" | "carry-out"
+            | "carry-in" | "carry-read" | "carry-yes" => {
                 return self.do_profile(what, about);
             }
             "tool-get" | "tool-gone" | "tool-pin" | "tool-see" | "tool-site" | "tool-page"

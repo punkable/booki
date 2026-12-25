@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 const KIND: &str = "booki-carry";
-const VERSION: u32 = 1;
+/// The second has whole copies too.
+const VERSION: u32 = 2;
 /// How much work a password is: 64 MB, three times over. A file asks for its
 /// own, within what a PC can do.
 const WORK: (u32, u32) = (64 * 1024, 3);
@@ -371,18 +372,33 @@ fn key_of(password: &str, salt: &[u8], (memory, times): (u32, u32)) -> Option<Ke
     Some(*Key::<Aes256Gcm>::from_slice(key.as_ref()))
 }
 
-/// The file: read by anybody without a password, and by nobody without it.
-/// `chance` is new each time.
-pub(crate) fn write(body: &Value, password: &str, chance: [u8; 28]) -> Result<Vec<u8>, String> {
-    let mut file = json!({ "kind": KIND, "version": VERSION, "made": env!("CARGO_PKG_VERSION") });
-    if password.is_empty() {
-        file["body"] = body.clone();
-        return serde_json::to_vec_pretty(&file).map_err(|e| e.to_string());
+/// A password already worked into its key, for what is written again and
+/// again: the password itself is kept nowhere.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Lock {
+    salt: Vec<u8>,
+    key: [u8; 32],
+}
+impl Lock {
+    pub(crate) fn new(password: &str, salt: [u8; 16]) -> Option<Self> {
+        let key = key_of(password, &salt, WORK).filter(|_| !password.is_empty())?;
+        let salt = salt.to_vec();
+        Some(Self {
+            salt,
+            key: key.into(),
+        })
     }
-    let (salt, once) = chance.split_at(16);
-    let key = key_of(password, salt, WORK).ok_or("the password could not be used")?;
+    /// Whether a file was shut with this very one.
+    pub(crate) fn shut(&self, file: &[u8]) -> bool {
+        let file: Value = serde_json::from_slice(file).unwrap_or_default();
+        let salt = file["lock"]["salt"].as_str();
+        salt.is_some_and(|salt| salt == STANDARD.encode(&self.salt))
+    }
+}
+
+fn shut(file: &mut Value, body: &Value, lock: &Lock, once: &[u8]) -> Result<(), String> {
     let open = serde_json::to_vec(body).map_err(|e| e.to_string())?;
-    let shut = Aes256Gcm::new(&key)
+    let shut = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&lock.key))
         .encrypt(
             Nonce::from_slice(once),
             Payload {
@@ -393,16 +409,61 @@ pub(crate) fn write(body: &Value, password: &str, chance: [u8; 28]) -> Result<Ve
         .map_err(|_| "it could not be encrypted")?;
     file["lock"] = json!({
         "how": "argon2id aes-256-gcm",
-        "salt": STANDARD.encode(salt),
+        "salt": STANDARD.encode(&lock.salt),
         "once": STANDARD.encode(once),
         "memory": WORK.0,
         "times": WORK.1,
     });
     file["shut"] = STANDARD.encode(shut).into();
+    Ok(())
+}
+fn blank(version: u32) -> Value {
+    json!({ "kind": KIND, "version": version, "made": env!("CARGO_PKG_VERSION") })
+}
+
+/// The file: read by anybody without a password, and by nobody without it.
+/// `chance` is new each time.
+pub(crate) fn write(body: &Value, password: &str, chance: [u8; 28]) -> Result<Vec<u8>, String> {
+    let mut file = blank(1);
+    if password.is_empty() {
+        file["body"] = body.clone();
+        return serde_json::to_vec_pretty(&file).map_err(|e| e.to_string());
+    }
+    let (salt, once) = chance.split_at(16);
+    let salt = salt.try_into().map_err(|_| "no chance")?;
+    let lock = Lock::new(password, salt).ok_or("the password could not be used")?;
+    shut(&mut file, body, &lock, once)?;
+    serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())
+}
+
+/// The automatic copy: every setting, always shut. `once` is new each time.
+pub(crate) fn copy(cfg: &Config, lock: &Lock, once: [u8; 12]) -> Result<Vec<u8>, String> {
+    let mut file = blank(2);
+    shut(&mut file, &json!({ "copy": cfg }), lock, &once)?;
     serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())
 }
 
 pub(crate) fn read(file: &[u8], password: &str) -> Result<Value, Why> {
+    open(file, |salt, work| {
+        if password.is_empty() {
+            return Err(Why::Password);
+        }
+        key_of(password, salt, work).ok_or(Why::NotOurs)
+    })
+}
+/// One of these copies, opened with what this PC keeps.
+pub(crate) fn read_kept(file: &[u8], lock: &Lock) -> Result<Value, Why> {
+    open(file, |salt, _| {
+        let ours = salt == lock.salt.as_slice();
+        let key = || *Key::<Aes256Gcm>::from_slice(&lock.key);
+        ours.then(key).ok_or(Why::Password)
+    })
+}
+
+fn open(
+    file: &[u8],
+    key: impl Fn(&[u8], (u32, u32)) -> Result<Key<Aes256Gcm>, Why>,
+) -> Result<Value, Why> {
     let file: Value = serde_json::from_slice(file).map_err(|_| Why::NotOurs)?;
     if file["kind"] != KIND {
         return Err(Why::NotOurs);
@@ -417,9 +478,6 @@ pub(crate) fn read(file: &[u8], password: &str) -> Result<Value, Why> {
     if lock.is_null() {
         let body = file["body"].as_object().cloned();
         return body.map(Value::Object).ok_or(Why::NotOurs);
-    }
-    if password.is_empty() {
-        return Err(Why::Password);
     }
     let bytes = |value: &Value| STANDARD.decode(value.as_str().unwrap_or_default()).ok();
     let number = |key: &str| lock[key].as_u64().and_then(|n| u32::try_from(n).ok());
@@ -438,8 +496,7 @@ pub(crate) fn read(file: &[u8], password: &str) -> Result<Value, Why> {
     if memory > MOST_WORK.0 || times > MOST_WORK.1 || once.len() != 12 || salt.len() < 8 {
         return Err(Why::NotOurs);
     }
-    let key = key_of(password, &salt, (memory, times)).ok_or(Why::NotOurs)?;
-    let open = Aes256Gcm::new(&key)
+    let open = Aes256Gcm::new(&key(&salt, (memory, times))?)
         .decrypt(
             Nonce::from_slice(&once),
             Payload {
@@ -645,5 +702,23 @@ mod tests {
         ] {
             assert_eq!(read(file, "x"), Err(why));
         }
+    }
+
+    #[test]
+    fn the_automatic_copy_is_always_shut_and_opens_here_and_elsewhere() {
+        let cfg = mine();
+        let lock = Lock::new("correct horse", [3; 16]).unwrap();
+        assert!(Lock::new("", [3; 16]).is_none());
+        let file = copy(&cfg, &lock, [5; 12]).unwrap();
+        let text = String::from_utf8_lossy(&file);
+        assert!(!text.contains("secret") && !text.contains("Chat"));
+        let whole = json!({ "copy": cfg });
+        assert_eq!(read_kept(&file, &lock).unwrap(), whole);
+        assert_eq!(read(&file, "correct horse").unwrap(), whole);
+        assert_eq!(read(&file, "wrong horse"), Err(Why::Wrong));
+        assert!(lock.shut(&file));
+        let other = Lock::new("correct horse", [4; 16]).unwrap();
+        assert!(!other.shut(&file), "of another PC");
+        assert_eq!(read_kept(&file, &other), Err(Why::Password));
     }
 }

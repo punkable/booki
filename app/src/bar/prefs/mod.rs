@@ -98,6 +98,7 @@ pub(crate) struct Facts {
     /// What it took before this window was open, in megabytes.
     pub rest: Option<u64>,
     pub profiles: Option<Vec<profiles::Profile>>,
+    pub copy: crate::keeper::How,
     /// Profiles that were deleted: what brings them back, and their name.
     pub deleted: Vec<(String, String)>,
     /// Programs of others, those at work, and what went wrong with one.
@@ -186,6 +187,8 @@ pub(crate) struct Prefs {
     pub asks: Option<String>,
     pub talk: ask::Talk,
     pub carry: carry::Carry,
+    /// The password of the automatic copy, while it is written.
+    pub copy_word: String,
 }
 
 impl Prefs {
@@ -238,6 +241,7 @@ impl Default for Prefs {
             asks: None,
             talk: ask::Talk::default(),
             carry: carry::Carry::default(),
+            copy_word: String::new(),
         }
     }
 }
@@ -522,7 +526,7 @@ impl Prefs {
             view: [head, h - head - foot],
             long,
             field: Some(match self.writing {
-                "key" | "carry.word" => Field::new(&self.written, 400).hidden(),
+                "key" | "carry.word" | "copy.word" => Field::new(&self.written, 400).hidden(),
                 "ask" => Field::new(&self.written, 2000),
                 _ => Field::new(&self.written, 200),
             }),

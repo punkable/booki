@@ -23,6 +23,9 @@ pub fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
 pub fn read(path: &Path) -> Result<Config, String> {
     let value: serde_json::Value =
         serde_json::from_slice(&read_bytes(path)?).map_err(|e| e.to_string())?;
+    take(value)
+}
+pub fn take(value: serde_json::Value) -> Result<Config, String> {
     if !value
         .as_object()
         .is_some_and(|value| value.contains_key("pinned"))

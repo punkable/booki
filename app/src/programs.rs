@@ -203,6 +203,15 @@ pub(crate) fn launched(path: &str) -> [String; 3] {
     }
 }
 
+/// The program a shortcut opens, as it is written, when the shortcut says no
+/// more than whose it is.
+pub(crate) fn starts(link: &str) -> Option<String> {
+    let link = shortcut(link)?;
+    let plain = link.args.trim().is_empty() || is_profile(&link.args);
+    let program = link.target.to_lowercase().ends_with(".exe");
+    (plain && program && std::path::Path::new(&link.target).is_file()).then_some(link.target)
+}
+
 /// What there is on the dock already, in a group or out of it. The same app may
 /// be there by a shortcut that says something to it (a profile of a browser),
 /// or by another file: then its program, or its name, tells.

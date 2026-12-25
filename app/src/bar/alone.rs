@@ -68,12 +68,38 @@ fn belongs(path: &str) -> bool {
     !path.is_empty() && !(program && not.iter().any(|name| file.contains(name)))
 }
 
-/// The apps that are used the most, a clock and the bin.
+/// What is pinned on Windows' taskbar, in the order it was pinned: nobody has
+/// said better what they want at hand.
+fn on_taskbar() -> Vec<(String, String)> {
+    let Some(folder) = dirs::config_dir() else {
+        return Vec::new();
+    };
+    let folder = folder.join("Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar");
+    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut links: Vec<_> = files
+        .map(|file| file.path())
+        .filter(|path| path.extension().is_some_and(|kind| kind == "lnk"))
+        .filter_map(|path| Some((std::fs::metadata(&path).ok()?.created().ok()?, path)))
+        .collect();
+    links.sort();
+    links
+        .into_iter()
+        .filter_map(|(_, path)| {
+            let name = path.file_stem()?.to_string_lossy().into_owned();
+            // The pin of the taskbar goes with it: the dock has the program.
+            let target = crate::programs::starts(&path.to_string_lossy())?;
+            Some((name, target))
+        })
+        .collect()
+}
+
+/// What is on the taskbar, then the apps that are used the most, a clock and
+/// the bin.
 fn first_dock(used: Vec<(String, String)>, words: &Words) -> Vec<PinnedApp> {
     let mut seen = std::collections::HashSet::new();
     let mut all = Vec::new();
     for (name, path) in used {
-        if all.len() < 6 && belongs(&path) && seen.insert(path.to_lowercase()) {
+        if all.len() < 8 && belongs(&path) && seen.insert(path.to_lowercase()) {
             pins::add(&mut all, None, &name, &path, "app");
         }
     }
@@ -110,8 +136,9 @@ fn welcome(app: &AppHandle) {
         let mut first = Vec::new();
         if bare && cfg.usage_recommendations_enabled {
             let used = block_on(crate::launch::frequent_apps(Some(24))).into_iter();
-            let used = used.map(|app| (app.name, app.path)).collect();
-            first = first_dock(used, words(native_text::current()));
+            let used = used.map(|app| (app.name, app.path)).take(8);
+            let all = on_taskbar().into_iter().chain(used).collect();
+            first = first_dock(all, words(native_text::current()));
         }
         save(app, |cfg| {
             if !first.is_empty() && cfg.pinned.iter().all(|pin| pin.kind == "separator") {

@@ -114,12 +114,26 @@ pub(crate) fn carry_out(
     snapshot::write_bytes(path, &file)
 }
 
-/// What a file has, as it would be with the programs of this PC.
-pub(crate) async fn carry_read(path: String, word: String) -> Result<carry::Came, carry::Why> {
+/// What a file has: some of it, as it would be with the programs of this PC,
+/// or a whole copy.
+pub(crate) enum Arrived {
+    Some(Box<carry::Came>),
+    Whole(Box<Config>),
+}
+pub(crate) async fn carry_read(path: String, word: String) -> Result<Arrived, carry::Why> {
     let shelf = app_shelf::app_shelf(None).await.unwrap_or_default();
     let read = util::blocking(move || {
         let bytes = config_document::read_bytes(std::path::Path::new(&path));
-        let body = carry::read(&bytes.map_err(|_| carry::Why::NotOurs)?, &word)?;
+        let bytes = bytes.map_err(|_| carry::Why::NotOurs)?;
+        let mut body = match keeper::open(&bytes) {
+            Some(body) => body,
+            None => carry::read(&bytes, &word)?,
+        };
+        if body["copy"].is_object() {
+            let whole = config_document::take(body["copy"].take());
+            let whole = whole.map_err(|_| carry::Why::NotOurs)?;
+            return Ok(Arrived::Whole(Box::new(whole)));
+        }
         let here: Vec<carry::Here> = shelf
             .apps
             .into_iter()
@@ -133,7 +147,8 @@ pub(crate) async fn carry_read(path: String, word: String) -> Result<carry::Came
             let (_, find) = FOLDERS.iter().find(|(known, _)| *known == name)?;
             Some(find()?.to_string_lossy().into_owned())
         };
-        Ok(carry::unpack(&body, &here, &folder))
+        let came = carry::unpack(&body, &here, &folder);
+        Ok(Arrived::Some(Box::new(came)))
     });
     read.await.unwrap_or(Err(carry::Why::NotOurs))
 }
@@ -169,7 +184,11 @@ pub(crate) async fn import_config(
 }
 
 fn import_now(app: &AppHandle, path: &str, expected: Option<&Config>) -> Result<Config, String> {
-    let mut cfg = read_reviewed_import(path, expected)?;
+    put_on(app, read_reviewed_import(path, expected)?)
+}
+
+/// Settings that were seen take the place of these.
+pub(crate) fn put_on(app: &AppHandle, mut cfg: Config) -> Result<Config, String> {
     cfg.monitor = -1;
     cfg.monitor_name.clear();
     // Automatic profile rules belong to this PC, as with profile_apply; an

@@ -9,7 +9,13 @@ use crate::host::spawn;
 use crate::{plugins, profiles, settings_file};
 use serde_json::{json, Value};
 
+/// How the automatic copy is made, for the page that has it.
+pub(super) fn ask_copy() {
+    std::thread::spawn(|| know(Fact::Copy(crate::keeper::how())));
+}
+
 pub(super) fn ask_profiles() {
+    ask_copy();
     spawn(async {
         let names = profiles::profile_list().await;
         let bare = |name: &String| Profile {
@@ -210,6 +216,10 @@ impl Stage {
                         match review.from {
                             From::Profile(name) => profiles::profile_apply(app, name, seen).await,
                             From::File(path) => settings_file::import_config(app, path, seen).await,
+                            From::Copy => match seen {
+                                Some(seen) => settings_file::put_on(&app, seen),
+                                None => Err("it could not be read".into()),
+                            },
                         }
                         .map(|_| ()),
                     );
@@ -237,14 +247,35 @@ impl Stage {
                 self.keep_prefs();
             }
             "backup-folder" => self.browse(true, |_, folder| {
+                if let Err(error) = crate::keeper::moved() {
+                    log::warn!("the automatic copy waits: {error}");
+                }
                 know(Fact::Chosen("backupFolder", folder.into()));
-                know(Fact::Told(1, "backup.saved"));
+                ask_copy();
             }),
+            "backup-lock" if state.copy_word.chars().count() < 8 => {
+                know(Fact::Told(2, "backup.short"));
+            }
+            "backup-lock" => {
+                let word = std::mem::take(&mut state.copy_word);
+                state.writing = "search";
+                state.written.clear();
+                std::thread::spawn(move || {
+                    know(match crate::keeper::lock(&word) {
+                        Ok(()) => Fact::Told(1, "backup.saved"),
+                        Err(error) => {
+                            log::warn!("the automatic copy: {error}");
+                            Fact::Told(3, "overhaul.failed")
+                        }
+                    });
+                    ask_copy();
+                });
+            }
             "backup-read" => {
                 let folder = self.cfg.backup_folder.clone();
                 spawn(async move {
                     match crate::keeper::backup_file(folder).await {
-                        Some(path) => review(path).await,
+                        Some(path) => arrives(path, String::new()).await,
                         None => know(Fact::Told(2, "backup.none")),
                     }
                 });
@@ -419,9 +450,19 @@ fn tested() -> Option<std::path::PathBuf> {
 /// A file of Booki, from here or from another PC; or settings of before.
 async fn arrives(path: String, word: String) {
     use crate::carry::Why;
+    use settings_file::Arrived;
     let file = path.clone();
     match settings_file::carry_read(file, word.clone()).await {
-        Ok(came) => know(Fact::Came(Box::new(came))),
+        Ok(Arrived::Some(came)) => know(Fact::Came(came)),
+        Ok(Arrived::Whole(cfg)) => {
+            let Ok(next) = serde_json::to_value(cfg) else {
+                return;
+            };
+            know(Fact::Review(Review {
+                from: From::Copy,
+                next,
+            }));
+        }
         Err(Why::Password) => know(Fact::Asks(path, false)),
         Err(Why::Wrong) => know(Fact::Asks(path, true)),
         Err(Why::Newer) => know(Fact::Told(3, "carry.newer")),
