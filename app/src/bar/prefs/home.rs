@@ -215,7 +215,8 @@ fn glance(to: &mut Build) {
 
 fn ideas(to: &mut Build) {
     let all = to.state.facts.ideas.clone();
-    if all.is_empty() || !to.on("usageRecommendationsEnabled", true) {
+    let thinks = to.state.talk.ready == Some(true);
+    if (all.is_empty() && !thinks) || !to.on("usageRecommendationsEnabled", true) {
         return;
     }
     to.section("lightbulb", to.t("ideas.title"));
@@ -280,6 +281,11 @@ fn ideas(to: &mut Build) {
         let place = [x + wide - 42.0, y + (high - 30.0) / 2.0, 30.0, 30.0];
         let never = Cell::new(place, Look::Icon("x"), to.t("ideas.dismiss"));
         to.push(never.says(&*title).does(act("idea-never", &nth)));
+    }
+    if thinks {
+        let label = (to.t("ideas.think"), to.t("ideas.thinkHint"));
+        let asks = act("ask-ideas", "");
+        to.button(label, to.t("ideas.thinkDo"), Kind::Plain, asks);
     }
     to.end("");
 }

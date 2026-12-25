@@ -463,6 +463,7 @@ impl Stage {
             "notch" => self.ask_senders(false),
             "learning" => ask_learned(),
             "home" => {
+                self.ask_ready();
                 std::thread::spawn(|| {
                     know(Fact::Autostart(crate::settings_file::get_autostart()));
                 });

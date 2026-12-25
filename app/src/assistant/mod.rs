@@ -208,6 +208,10 @@ unless they ask. When you place something for that reason, say the reason in a f
 the person sees the result and can change it.\n\
 - \"rank\" 1 is the most used app, \"unusedDays\" how long nobody opens it, \"missing\" that it is not on this \
 PC any more, \"twice\" that it is there already. You know what the apps are by their names.\n\
+- \"usedDays\" has [app, on how many of the last \"ofDays\" days it was used]: that is what this person really uses, \
+better than any rank. When you are asked for ideas, think of that first: what is used on many days and is buried or \
+missing, what is at hand and hardly used, what goes together. Propose the few changes that help, each with its \
+reason and its days in \"say\"; if the dock is well as it is, say so and change nothing.\n\
 - \"available\" has the apps used most and those the request names; \"otherApps\" is how many more are \
 installed. If more names are needed, set needApps to true, and still do now all that can be done.\n\
 - onlySays is true only for a question, or for something that none of this can do: then say it plainly.\n\
@@ -249,7 +253,12 @@ pub(crate) fn homes<'a>(
 }
 
 /// Everything about this PC that goes with a question.
-fn about(board: &plan::Board, settings: &Value, profiles: &[String]) -> Value {
+fn about(
+    board: &plan::Board,
+    settings: &Value,
+    profiles: &[String],
+    (used, days): &(Vec<(String, usize)>, usize),
+) -> Value {
     let memory = memory::read();
     let placed = |goes: bool| -> Vec<Value> {
         let some = memory.placed().filter(|(_, does)| *does == goes);
@@ -263,6 +272,8 @@ fn about(board: &plan::Board, settings: &Value, profiles: &[String]) -> Value {
         "apart": placed(false),
         "dock": board.describe(),
         "available": board.available(),
+        "usedDays": used,
+        "ofDays": days,
         "otherApps": board.others(),
         "widgets": board.widgets(),
         "settings": plan::settings_now(settings),
@@ -275,6 +286,33 @@ struct Scene {
     shelf: app_shelf::Shelf,
     unused: Vec<(String, u32)>,
     known: tidy::Known,
+    /// The apps that are used, on how many days, and out of how many.
+    used: (Vec<(String, usize)>, usize),
+}
+/// The names of what is used on several days, the most used first.
+fn used(pins: &[PinnedApp], shelf: &app_shelf::Shelf) -> (Vec<(String, usize)>, usize) {
+    let days = crate::foresight::days_used();
+    if !days.knows() {
+        return (Vec::new(), 0);
+    }
+    let there = pins
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+        .filter(|pin| pin.kind == "app")
+        .map(|pin| (&pin.name, &pin.path));
+    let others = shelf.apps.iter().filter(|app| !app.tool);
+    let all = there.chain(others.map(|app| (&app.name, &app.path)));
+    let mut seen = std::collections::HashSet::new();
+    let mut found: Vec<(String, usize)> = all
+        .filter_map(|(name, path)| {
+            let key = crate::programs::of(path).key;
+            let times = days.of(&key);
+            (times > 1 && seen.insert(key)).then(|| (name.clone(), times))
+        })
+        .collect();
+    found.sort_by_key(|(_, times)| std::cmp::Reverse(*times));
+    found.truncate(20);
+    (found, days.days)
 }
 async fn scene(draft: Option<Vec<PinnedApp>>) -> Result<Scene, String> {
     let shelf = app_shelf::app_shelf(None).await?;
@@ -296,8 +334,10 @@ async fn scene(draft: Option<Vec<PinnedApp>>) -> Result<Scene, String> {
                 .map(|(name, path, _)| (name, path))
                 .collect(),
         };
+        let used = used(&pins, &shelf);
         Scene {
             pins,
+            used,
             shelf,
             unused: ideas.unused,
             known,
@@ -349,7 +389,12 @@ pub(crate) async fn assistant_sends() -> Result<Value, String> {
     util::blocking(move || {
         let settings = serde_json::to_value(&*config::snapshot()).map_err(|e| e.to_string())?;
         let board = scene.board(plan::Reach::Near(""));
-        Ok(about(&board, &settings, &crate::profiles::names()))
+        Ok(about(
+            &board,
+            &settings,
+            &crate::profiles::names(),
+            &scene.used,
+        ))
     })
     .await?
 }
@@ -494,7 +539,7 @@ pub(crate) async fn assistant_ask(
         }
         let profiles = crate::profiles::names();
         let now = question.now;
-        let mut told = about(&board, &settings, &profiles);
+        let mut told = about(&board, &settings, &profiles, &scene.used);
         const DAYS: [&str; 7] = [
             "Sunday",
             "Monday",
@@ -564,6 +609,7 @@ mod tests {
         let app = |id: &str, name: &str| json!({ "id": id, "name": name, "path": format!("C:/{name}.exe") });
         let pins = json!([app("1", "Word"), app("2", "Chrome"), app("3", "Word")]);
         let scene = Scene {
+            used: (vec![("Editor".into(), 9)], 20),
             pins: serde_json::from_value(pins).unwrap(),
             shelf: app_shelf::Shelf::default(),
             unused: Vec::new(),
