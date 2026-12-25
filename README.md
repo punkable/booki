@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.2.2/Booki_2.2.2_x64-setup.exe"><b>Download for Windows v2.2.2 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.2.2/Booki_2.2.2_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.2.2.md">What's new v2.2.2</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.2.3/Booki_2.2.3_x64-setup.exe"><b>Download for Windows v2.2.3 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.2.3/Booki_2.2.3_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.2.3.md">What's new v2.2.3</a>
 </p>
 <!-- booki:download:end -->
 
@@ -210,24 +210,23 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.2.2 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.2.3 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.2.2
+## What's new in 2.2.3
 
-One body, one glass
+Yours, locked and easy to carry
 
-- The notch and the dock are one body: it grows and shrinks, and what is in it finds its new place. An open notch turns into the dock, and panels, groups and menus open and shut in the same way.
-- Settings make use of a large window: cards go in two columns, and the board and the library have all the room.
-- The conversation with the Assistant has a page for itself: you always see where to write, and what is proposed is right under the answer, with its buttons.
-- Updating programs goes on with its panel shut, shows how far it is and says in plain words why one failed. One app is updated from its own menu.
-- The AI widget is about OpenCode only, and in full: what is left of your plan, tokens, answers and cost of each day, and whether it is working. What Booki had put in the settings of other AI tools is taken out.
-- Two devices are seen at once, and one that is switched off keeps its name and its last level instead of a question mark.
-- The Assistant on the dock answers also with Settings shut. In 2.2.0 there was nowhere to write.
-- With a panel open, the first click on something else is no longer lost.
+- Your dock, notes, tasks, profiles and what Booki learns are encrypted on your disk, for your Windows user and with a key of Booki’s own. It happens by itself.
+- Take your Booki to another PC in a file of yours, with a password if you like: no account and no cloud. There she finds your apps and tells you which are missing. It is in Profiles.
+- To go back to an earlier version, turn on the automatic copy first: that version cannot read the encrypted settings, but it opens that copy.
+- Apps and widgets are one page, with your dock just as it is: click something and what you can do with it opens underneath. What you add goes to the group you are looking at.
+- Booki knows which apps are already in a group and no longer suggests them. She remembers where you put each one, and offers a new app its group.
+- The notch and its notices are one page, with no choice told twice. Home tells what the dock uses all day apart from what Settings uses while open.
+- What is unfolded in Settings has its arrow again.
 
-[Full release notes](docs/releases/v2.2.2.md)
+[Full release notes](docs/releases/v2.2.3.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -235,9 +234,9 @@ One body, one glass
 
 | Version | What changed |
 |---|---|
+| [2.2.2](docs/releases/v2.2.2.md) | One body, one glass |
 | [2.2.0](docs/releases/v2.2.0.md) | Booki comes to the talk |
 | [2.1.2](docs/releases/v2.1.2.md) | An Assistant that does things |
-| [2.1.1](docs/releases/v2.1.1.md) | Your apps on a board, not in a list |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
