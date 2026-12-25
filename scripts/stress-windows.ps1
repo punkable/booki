@@ -304,7 +304,9 @@ Use-Booki 'again' @{} {
 Use-Booki 'drags' @{} {
   $was = Read-Ids
   foreach ($n in 1..40) {
-    $all = @(Get-Tiles); if ($all.Count -lt 2) { Trouble "drags: $($all.Count) tiles at $n"; break }
+    # While what was dropped is put in its place there is a moment without them.
+    foreach ($wait in 1..10) { $all = @(Get-Tiles); if ($all.Count -ge 2) { break }; Start-Sleep -Milliseconds 300 }
+    if ($all.Count -lt 2) { Save-Picture "drags-none"; Say "drags: at $n the dock is $((Read-Config).edge), with $(@((Read-Config).pinned).Count) things"; Trouble "drags: $($all.Count) tiles at $n, 3 s long"; break }
     $a = $all | Get-Random; $b = $all | Get-Random; Point-At $a.X $a.Y 2; Do-Mouse 2; Point-At ($b.X + (Get-Random -Minimum -30 -Maximum 30)) $b.Y 10; Start-Sleep -Milliseconds (Get-Random -Minimum 20 -Maximum 260)
     switch ($n % 4) { 0 { Send-Keys '{ESC}'; Do-Mouse 4 } 1 { Click-Right; Do-Mouse 4 } default { Do-Mouse 4 } }
     Start-Sleep -Milliseconds 350; if ($n % 10 -eq 0) { Save-Picture "drags-$n" }

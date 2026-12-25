@@ -1180,6 +1180,25 @@ impl Stage {
             (strip[0], strip[1], strip[0] + strip[2], strip[1] + strip[3]);
     }
 
+    /// From the bar to the edge of the screen it stands on: a hand that goes
+    /// there without looking is on the tile over it, and need not aim.
+    fn rest(&self) -> f32 {
+        let [x, y, w, h] = self.bar;
+        let [left, top, wide, tall] = self.area;
+        let rest = match self.cfg.edge.as_str() {
+            "top" => y - top,
+            "left" => x - left,
+            "right" => left + wide - (x + w),
+            _ => top + tall - (y + h),
+        };
+        let near = (0.0..=48.0 * self.scale).contains(&rest);
+        if near {
+            rest
+        } else {
+            0.0
+        }
+    }
+
     /// What can be touched: the bar, and over it the icons that grow while the
     /// pointer is on them.
     pub(super) fn reach(&self) {
@@ -1197,20 +1216,7 @@ impl Stage {
         } else {
             0.0
         };
-        // Down to the edge of the screen: a hand that goes there without looking
-        // is on the tile over it, and need not aim.
-        let [left, top, wide, tall] = self.area;
-        let rest = match self.cfg.edge.as_str() {
-            "top" => y - top,
-            "left" => x - left,
-            "right" => left + wide - (x + w),
-            _ => top + tall - (y + h),
-        };
-        let rest = if (0.0..=48.0 * self.scale).contains(&rest) {
-            rest
-        } else {
-            0.0
-        };
+        let rest = self.rest();
         let more = grown + rest;
         let place = match self.cfg.edge.as_str() {
             "top" => [x, y - rest, w, h + more],
@@ -1281,7 +1287,16 @@ impl Stage {
         } else {
             0.0
         };
-        if px >= -reach && py >= -reach && px < w + reach && py < h + reach {
+        // And down to the edge of the screen, where the hands go too.
+        let rest = self.rest() / self.scale;
+        let mut room = [-reach, -reach, w + reach, h + reach];
+        match self.cfg.edge.as_str() {
+            "top" => room[1] = room[1].min(-rest),
+            "left" => room[0] = room[0].min(-rest),
+            "right" => room[2] = room[2].max(w + rest),
+            _ => room[3] = room[3].max(h + rest),
+        }
+        if px >= room[0] && py >= room[1] && px < room[2] && py < room[3] {
             return Some([px, py]);
         }
         if self.press.is_none() {
