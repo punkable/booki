@@ -1475,8 +1475,12 @@ mod tests {
         let now = serde_json::to_value(crate::config::Config::default()).unwrap();
         let mut prefs = at_ready(true);
         let values = [
-            ("surfaceStyle", json!("mica"), "Material: Mica"),
-            ("surfaceColor", json!("#112233"), "Dock color: #112233"),
+            ("surfaceStyle", json!("acrylic"), "Material: Acrylic"),
+            (
+                "surfaceColor",
+                json!("#112233"),
+                "Colour of the bar: #112233",
+            ),
             (
                 "colorSource",
                 json!("windows"),

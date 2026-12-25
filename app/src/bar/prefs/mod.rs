@@ -202,8 +202,6 @@ pub(crate) struct Eyes<'a> {
     pub world: &'a World,
     pub around: &'a Around,
     pub now: Now,
-    /// This Windows has Mica.
-    pub mica: bool,
 }
 
 impl Default for Prefs {
@@ -650,7 +648,6 @@ pub(crate) mod tests {
             world: &world,
             around: &around,
             now: super::super::words::tests::NOW,
-            mica: true,
         })
     }
 

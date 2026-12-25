@@ -11,9 +11,9 @@ use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
 use super::notch::Notch;
 use super::notes::Note;
-use super::paint::Paint;
+use super::paint::{Corner, Paint};
 use super::pictures::Pictures;
-use super::skin::{skin, Back, Skin, World};
+use super::skin::{skin, Back, Finish, Skin, World};
 use super::tiles::{pictures_of, tiles, Around, Face, Picture, Tile};
 use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
@@ -273,6 +273,12 @@ struct Ground {
     back: Back,
     fill: SpriteVisual,
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
+    /// The edge of the glass, and for which size and which tone.
+    rim: Option<Rim>,
+}
+struct Rim {
+    visual: SpriteVisual,
+    of: ([f32; 2], f32, bool),
 }
 
 pub(super) struct Stage {
@@ -424,6 +430,7 @@ impl Stage {
                 back: Back::Nothing,
                 fill,
                 surface: None,
+                rim: None,
             },
             row,
             ease,
@@ -1124,12 +1131,26 @@ impl Stage {
                 self.ground.back = back;
             }
             blur.SetIsVisible(back != Back::Nothing)?;
+            blur.SetOpacity(skin.veil)?;
             // Half a pixel in: the outline covers its edge.
             let edge = 0.5;
             blur.SetSize(Vector2::new(w, h))?;
             shape.SetOffset(Vector2::new(edge, edge))?;
             shape.SetSize(Vector2::new(w - edge * 2.0, h - edge * 2.0))?;
             shape.SetCornerRadius(Vector2::new(radius, radius))?;
+        }
+        let rim = back == Back::Vivid;
+        let of = ([w, h], radius, skin.dark);
+        if self.ground.rim.as_ref().map(|rim| rim.of) != rim.then_some(of) {
+            if let Some(old) = self.ground.rim.take() {
+                self.root.Children()?.Remove(&old.visual)?;
+            }
+            if rim {
+                match self.make_rim(of) {
+                    Ok(rim) => self.ground.rim = Some(rim),
+                    Err(error) => log::warn!("bar: the glass has no edge here: {error}"),
+                }
+            }
         }
         let around = AROUND * self.scale;
         let size = [w + around * 2.0, h + around * 2.0];
@@ -1147,12 +1168,12 @@ impl Stage {
         let box4 = [AROUND, AROUND, w / self.scale, h / self.scale];
         self.paint.draw(surface, self.scale, |pen| {
             if skin.fill.1 > 0.0 {
-                pen.shadow(
-                    box4,
-                    radius / self.scale,
-                    [pad / 3.0, pad * 2.0 / 3.0],
-                    ([0; 3], 0.16),
-                )?;
+                // A thick pane is further from what is under it.
+                let (falls, much) = match skin.finish {
+                    Finish::Polished => ([pad * 0.42, pad * 0.8], 0.2),
+                    _ => ([pad / 3.0, pad * 2.0 / 3.0], 0.16),
+                };
+                pen.shadow(box4, radius / self.scale, falls, ([0; 3], much))?;
             }
             pen.material(box4, radius / self.scale, skin.fill, skin)
         })
@@ -1184,6 +1205,38 @@ impl Stage {
         if let Some((blur, _)) = &self.ground.blur {
             put(blur, around);
         }
+        if let Some(rim) = &self.ground.rim {
+            put(&rim.visual, around);
+        }
+    }
+
+    /// The edge of the glass, for a bar of that size.
+    fn make_rim(&self, of: ([f32; 2], f32, bool)) -> Result<Rim> {
+        let (size, radius, dark) = of;
+        let compositor = &self.paint.compositor;
+        let mask = self.paint.surface(size)?;
+        let [w, h] = size.map(|side| side / self.scale);
+        let radius = radius / self.scale;
+        self.paint.draw(&mask, self.scale, |pen| {
+            for step in 0..15 {
+                let step = step as f32;
+                let ring = [step, step, w - step * 2.0, h - step * 2.0];
+                let corner = Corner::Round((radius - step).max(0.0));
+                pen.line(ring, corner, 1.4, ([255; 3], 0.85 * (-step / 4.2).exp()))?;
+            }
+            Ok(())
+        })?;
+        let brush = compositor.CreateSurfaceBrushWithSurface(&mask)?;
+        let visual = compositor.CreateSpriteVisual()?;
+        visual.SetBrush(&self.paint.rim(&brush, dark)?)?;
+        visual.SetSize(Vector2::new(size[0], size[1]))?;
+        let around = (REACH * self.scale).ceil();
+        visual.SetOffset(Vector3::new(around, around, 0.0))?;
+        // Over what is blurred, under what is painted.
+        self.root
+            .Children()?
+            .InsertBelow(&visual, &self.ground.fill)?;
+        Ok(Rim { visual, of })
     }
 
     pub(super) fn settle_window(&mut self) {
@@ -1199,6 +1252,9 @@ impl Stage {
         offset(&self.ground.fill, around - AROUND * self.scale);
         if let Some((blur, _)) = &self.ground.blur {
             offset(blur, around);
+        }
+        if let Some(rim) = &self.ground.rim {
+            offset(&rim.visual, around);
         }
         // Hidden, it is left with nothing on it: Windows shows a window one
         // frame before what is new on it, and the whole bar was seen there.

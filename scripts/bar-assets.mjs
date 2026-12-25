@@ -23,7 +23,7 @@ const GLYPHS = [
 ];
 const TEXTS = [
   "folder.gallery", "folder.icons", "folder.list", "folder.when.month", "folder.when.older", "folder.when.today", "folder.when.week", "folder.when.yesterday",
-  "refine.large", "refine.list", "refine.medium", "refine.small", "finish.acrylic", "finish.clear", "finish.glass", "finish.mica", "finish.none", "finish.solid", "hub.size.medium", "hub.size.small", "hub.size.wide",
+  "refine.large", "refine.list", "refine.medium", "refine.small", "finish.acrylic", "finish.glass", "finish.none", "finish.solid", "hub.size.medium", "hub.size.small", "hub.size.wide",
   "a11y.dock", "a11y.running", "a11y.runningWindows", "a11y.unread", "aw.notOpen", "aw.window", "aw.windows", "clip.empty", "clip.image",
   "conn.noAdapter", "conn.off", "conn.offline", "conn.on", "conn.open", "dev.charging", "dl.done", "dl.drop", "dl.failed",
   "dock.attention", "dock.emptyAdd", "drag.makeGroup", "drop.addTo", "focus.allDone", "focus.finished", "focus.noCity", "focus.weatherError",

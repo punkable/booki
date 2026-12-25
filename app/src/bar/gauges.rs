@@ -290,7 +290,6 @@ impl Stage {
             world: &self.world,
             around: &self.around,
             now: self.said_at,
-            mica: false,
         };
         let mut to = Build::new(
             [0.0, HEAD + 4.0, WIDE],

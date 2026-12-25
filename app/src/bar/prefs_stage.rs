@@ -352,7 +352,6 @@ impl Stage {
             world: &self.world,
             around: &self.around,
             now: self.said_at,
-            mica: super::skin::MICA.load(std::sync::atomic::Ordering::Relaxed),
         };
         let (sheet, place) = open.state.sheet(size, (&now, words, eyes), &measure);
         open.panel.calm = !self.world.animations;

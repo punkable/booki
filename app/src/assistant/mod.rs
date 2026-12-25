@@ -180,7 +180,7 @@ different with separators, without being asked. Example: \"junta mis juegos\" ->
 [\"p2\", \"p5\"]}]}.\n\
 - \"remove\" takes things off: only what the person wants gone.\n\
 - \"settings\" has only what changes, with the keys you are given in \"settings\". theme: system, light, dark, \
-auto. surfaceStyle (material): glass, acrylic, mica, clear, solid, none; materialStrength 0-100 is how opaque. \
+auto. surfaceStyle (material): glass (clear, bright at its edge), acrylic (matt), solid, none (only the icons); materialStrength 0-100 is how opaque glass and acrylic are. motion: fluid, simple, none (instant). \
 surfaceColor: auto, wallpaper, accent or #rrggbb. accent: #rrggbb. colorSource: custom, windows, wallpaper. \
 iconSize 28-80, spacing 0-20, cornerRadius 0-24. edge: bottom, top, left, right. notchPosition, the place along \
 the edge: start, center, end. edgeGap 0-72. autoHideMode: off never hides, smart hides under windows, edge \

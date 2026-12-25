@@ -8,7 +8,7 @@ use super::hands::{self, Hand, Held};
 use super::paint::{Corner, Paint};
 use super::parts::{self, Mood, NOTED, PAPER, WRITTEN};
 use super::sheet::{Act, Look, Menu, Sheet, Way};
-use super::skin::{Back, Skin};
+use super::skin::{Back, Finish, Skin};
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -2042,6 +2042,11 @@ impl Panel {
         let fill = (
             skin.fill.0,
             skin.fill.1.max(match skin.back != Back::Nothing {
+                // Glass is as thin as its words let it be.
+                true if skin.finish == Finish::Polished => {
+                    let read = 1.0 - (1.0 - skin.fill.1) * (1.0 - skin.under);
+                    read.max(0.72).min(self.dense())
+                }
                 true => self.dense(),
                 false => 0.98,
             }),
@@ -2110,10 +2115,13 @@ impl Panel {
                 true => 0.16,
                 false => 0.12,
             };
-            if !self.framed {
+            let glass = skin.finish == Finish::Polished;
+            if glass && !self.framed {
+                pen.polish(whole, radius, skin)?;
+            } else if !self.framed {
                 pen.line(whole, round, 1.0, (skin.ink, edge))?;
             }
-            if !skin.dark && !skin.strong() && !self.framed {
+            if !skin.dark && !skin.strong() && !self.framed && !glass {
                 // The light falls on its edge.
                 let inside = [1.0, 1.0, w - 2.0, h - 2.0];
                 let round = Corner::Round((radius - 1.0).max(0.0));
@@ -2272,6 +2280,9 @@ impl Panel {
                 true => 0.16,
                 false => 0.12,
             };
+            if skin.finish == Finish::Polished {
+                return pen.polish(whole, radius, skin);
+            }
             pen.line(whole, corner, 1.0, (skin.ink, edge))?;
             if !skin.dark && !skin.strong() {
                 let inside = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];

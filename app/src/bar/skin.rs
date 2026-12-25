@@ -79,22 +79,18 @@ pub(crate) enum Back {
     Blur,
     /// The same, with more colour than it has.
     Vivid,
-    /// Mica: only the desktop picture, very blurred, whatever is over it.
-    Wallpaper,
 }
 
 /// What the surface itself is like.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Finish {
     Plain,
-    /// Light runs along its edge, as on a real pane.
+    /// A thick pane: it is clear in the middle, and at its edge it gathers the
+    /// light and the colour of what is behind.
     Polished,
     /// The fine grain of Windows' acrylic.
     Grain,
 }
-
-/// Windows 11 has Mica; before it, it is the colour of the picture alone.
-pub(crate) static MICA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Skin {
@@ -111,6 +107,8 @@ pub(crate) struct Skin {
     pub line: Tint,
     /// What Windows puts behind the fill.
     pub back: Back,
+    /// How much of what is behind is blurred: the rest is seen as it is.
+    pub veil: f32,
     /// How much of the fill goes under what has words, when the bar itself is
     /// too thin for them to be read (0: nothing).
     pub under: f32,
@@ -127,18 +125,15 @@ impl Skin {
 }
 
 /// The styles, as they are offered.
-pub(crate) const STYLES: [&str; 6] = ["glass", "acrylic", "mica", "clear", "solid", "none"];
+pub(crate) const STYLES: [&str; 4] = ["glass", "acrylic", "solid", "none"];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
-    /// A thin, polished pane: what is behind is blurred and vivid.
+    /// A thick, polished pane, as clear as one likes.
     Glass,
     /// Windows' own: dense and matt, with its grain.
     Acrylic,
-    /// What is behind is seen as it is.
-    Clear,
-    /// Opaque, with the tones of the desktop picture.
-    Mica,
+    /// Opaque, plain or with the tones of the desktop picture.
     Solid,
     /// No bar: the icons alone.
     Bare,
@@ -147,9 +142,7 @@ enum Style {
 fn style(cfg: &Config) -> Style {
     match cfg.surface_style.to_lowercase().as_str() {
         "acrylic" => Style::Acrylic,
-        "clear" => Style::Clear,
-        "mica" => Style::Mica,
-        "solid" | "windows" => Style::Solid,
+        "solid" | "windows" | "mica" => Style::Solid,
         "none" => Style::Bare,
         _ => Style::Glass,
     }
@@ -251,6 +244,7 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             fill: (fill, 1.0),
             line: (ink, 1.0),
             back: Back::Nothing,
+            veil: 1.0,
             under: 0.0,
             finish: Finish::Plain,
             radius: cfg.corner_radius as f32 + 8.0,
@@ -288,11 +282,9 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         (_, "accent", _) => tinted(accent, dark),
         (_, "wallpaper", Some(wall)) if dark => mix(wall, [0x20; 3], 0.72),
         (_, "wallpaper", Some(wall)) => mix(wall, WHITE, 0.72),
-        (_, _, Some(wall)) if style == Style::Mica && dark => mix(wall, [0x20; 3], 0.84),
-        (_, _, Some(wall)) if style == Style::Mica => mix(wall, [0xf3; 3], 0.84),
         // The plain surfaces of the theme (tokens.css).
         _ if dark => [0x2c; 3],
-        _ if matches!(style, Style::Solid | Style::Mica) => [0xf3; 3],
+        _ if style == Style::Solid => [0xf3; 3],
         _ => [0xfc; 3],
     };
     let ink = if luminance(fill) > 0.179 {
@@ -305,31 +297,26 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
     let alpha = match style {
         _ if reduced => 1.0,
         Style::Solid => 1.0,
-        Style::Mica if MICA.load(std::sync::atomic::Ordering::Relaxed) => read.max(0.8),
-        Style::Mica => 1.0,
-        Style::Glass => 0.14 + strength * 0.42,
+        Style::Glass => 0.02 + strength * strength * 0.46,
         Style::Acrylic => (0.42 + strength * 0.4).max(read),
-        Style::Clear => 0.06 + strength * 0.4,
         Style::Bare => 0.0,
     };
     let under = match style {
         _ if reduced => 0.0,
-        Style::Clear | Style::Bare => read.max(0.62),
+        Style::Bare => read.max(0.62),
         // With the fill over it, as much as its words need.
         Style::Glass => (1.0 - (1.0 - read) / (1.0 - alpha)).max(0.0),
         _ => 0.0,
     };
     let line = match style {
         Style::Bare if !reduced => (ink, 0.0),
-        _ if reduced || matches!(style, Style::Solid | Style::Mica) => {
+        _ if reduced || style == Style::Solid => {
             if dark {
                 (WHITE, 0.059)
             } else {
                 (BLACK, 0.049)
             }
         }
-        // The edge is most of what there is to see.
-        Style::Clear => (WHITE, if dark { 0.22 } else { 0.5 }),
         _ if dark => (WHITE, 0.066),
         _ => (WHITE, 0.385),
     };
@@ -345,8 +332,11 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             _ if alpha >= 1.0 => Back::Nothing,
             Style::Glass if cfg.native_material => Back::Vivid,
             Style::Acrylic if cfg.native_material => Back::Blur,
-            Style::Mica => Back::Wallpaper,
             _ => Back::Nothing,
+        },
+        veil: match style {
+            Style::Glass => 0.4 + strength * 0.55,
+            _ => 1.0,
         },
         under,
         finish: match style {
@@ -479,15 +469,20 @@ mod tests {
     #[test]
     fn each_style_is_a_different_thing() {
         let of = |style: &str| look(|c| c.surface_style = style.into());
-        let [glass, acrylic, mica, clear, solid, none] = STYLES.map(of);
+        let [glass, acrylic, solid, none] = STYLES.map(of);
         assert_eq!((glass.back, glass.finish), (Back::Vivid, Finish::Polished));
         assert_eq!((acrylic.back, acrylic.finish), (Back::Blur, Finish::Grain));
         assert!(glass.fill.1 + 0.2 < acrylic.fill.1, "glass is thinner");
-        assert!(clear.back == Back::Nothing && clear.fill.1 < 0.5 && clear.under > 0.6);
+        assert!(glass.veil < 1.0 && acrylic.veil == 1.0, "and clearer");
         assert!(solid.back == Back::Nothing && solid.fill.1 == 1.0);
         assert!(none.fill.1 == 0.0 && none.line.1 == 0.0 && none.under > 0.6);
-        // Without Windows 11 it is the picture's colour, and nothing is seen through.
-        assert_eq!(mica.fill.1, 1.0);
+        let dense = |much| {
+            let look = look(|c| c.material_strength = much);
+            [look.fill.1, look.veil]
+        };
+        let (clear, usual, full) = (dense(0), dense(60), dense(100));
+        assert!((0..2).all(|at| clear[at] < usual[at] && usual[at] < full[at]));
+        assert!(clear[0] < 0.05, "at its clearest there is hardly a fill");
         let world = World {
             wallpaper: Some(Picture {
                 accent: Some("#336699".into()),
@@ -495,11 +490,13 @@ mod tests {
             }),
             ..Default::default()
         };
-        let tinted = skin(&cfg(|c| c.surface_style = "mica".into()), &world, 12);
-        assert_ne!(
-            tinted.fill.0, mica.fill.0,
-            "it takes the tones of the picture"
-        );
+        let tones = |c: &mut Config| {
+            c.surface_style = "solid".into();
+            c.surface_color = "wallpaper".into();
+        };
+        let tinted = skin(&cfg(tones), &world, 12);
+        assert_ne!(tinted.fill.0, solid.fill.0, "with the tones of the picture");
+        assert_eq!(tinted.fill.1, 1.0);
     }
 
     #[test]

@@ -7,54 +7,76 @@ use windows::Graphics::Effects::{
     IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectSource_Impl, IGraphicsEffect_Impl,
 };
 use windows::Win32::Foundation::{E_BOUNDS, E_INVALIDARG};
-use windows::Win32::Graphics::Direct2D::CLSID_D2D1ColorMatrix;
+use windows::Win32::Graphics::Direct2D::{CLSID_D2D1ColorMatrix, CLSID_D2D1Composite};
 use windows::Win32::System::WinRT::Graphics::Direct2D::{
     IGraphicsEffectD2D1Interop, IGraphicsEffectD2D1Interop_Impl, GRAPHICS_EFFECT_PROPERTY_MAPPING,
 };
 use windows::UI::Composition::{
-    CompositionBackdropBrush, CompositionEffectBrush, CompositionEffectSourceParameter, Compositor,
+    CompositionBackdropBrush, CompositionEffectBrush, CompositionEffectSourceParameter,
+    CompositionSurfaceBrush, Compositor,
 };
 
 /// How much more colour there is, and how much more light.
-const COLOUR: f32 = 1.75;
-const LIGHT: f32 = 1.04;
+const BODY: [f32; 2] = [1.6, 1.03];
 /// `D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED`.
 const PREMULTIPLIED: u32 = 1;
+/// `D2D1_COMPOSITE_MODE_DESTINATION_IN`: the first one where the second is.
+const INSIDE: u32 = 3;
 
-#[implement(IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop)]
-struct Vivid {
-    source: IGraphicsEffectSource,
+enum Value {
+    Many([f32; 20]),
+    One(u32),
+    Is(bool),
 }
 
-/// Every colour moved away from its own grey.
-fn matrix() -> [f32; 20] {
+/// An effect of Direct2D, told to Windows' compositor.
+#[implement(IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop)]
+struct Effect {
+    id: GUID,
+    values: Vec<Value>,
+    sources: Vec<IGraphicsEffectSource>,
+}
+
+/// Every colour moved away from its own grey, and lighter.
+fn matrix([colour, light]: [f32; 2]) -> [f32; 20] {
     let grey = [0.2126, 0.7152, 0.0722];
     let mut all = [0.0; 20];
     for from in 0..3 {
         for to in 0..3 {
-            let own = if from == to { COLOUR } else { 0.0 };
-            all[from * 4 + to] = (grey[from] * (1.0 - COLOUR) + own) * LIGHT;
+            let own = if from == to { colour } else { 0.0 };
+            all[from * 4 + to] = (grey[from] * (1.0 - colour) + own) * light;
         }
     }
     all[15] = 1.0;
     all
 }
+fn coloured(source: IGraphicsEffectSource, how: [f32; 2]) -> Effect {
+    Effect {
+        id: CLSID_D2D1ColorMatrix,
+        values: vec![
+            Value::Many(matrix(how)),
+            Value::One(PREMULTIPLIED),
+            Value::Is(true),
+        ],
+        sources: vec![source],
+    }
+}
 
-impl IGraphicsEffect_Impl for Vivid_Impl {
+impl IGraphicsEffect_Impl for Effect_Impl {
     fn Name(&self) -> Result<HSTRING> {
-        Ok(HSTRING::from("vivid"))
+        Ok(HSTRING::from("glass"))
     }
     fn SetName(&self, _: &HSTRING) -> Result<()> {
         Ok(())
     }
 }
 
-impl IGraphicsEffectSource_Impl for Vivid_Impl {}
+impl IGraphicsEffectSource_Impl for Effect_Impl {}
 
 #[allow(non_snake_case)]
-impl IGraphicsEffectD2D1Interop_Impl for Vivid_Impl {
+impl IGraphicsEffectD2D1Interop_Impl for Effect_Impl {
     fn GetEffectId(&self) -> Result<GUID> {
-        Ok(CLSID_D2D1ColorMatrix)
+        Ok(self.id)
     }
     fn GetNamedPropertyMapping(
         &self,
@@ -66,23 +88,49 @@ impl IGraphicsEffectD2D1Interop_Impl for Vivid_Impl {
         Err(E_INVALIDARG.into())
     }
     fn GetPropertyCount(&self) -> Result<u32> {
-        Ok(3)
+        Ok(self.values.len() as u32)
     }
     fn GetProperty(&self, index: u32) -> Result<IPropertyValue> {
-        match index {
-            0 => PropertyValue::CreateSingleArray(&matrix()),
-            1 => PropertyValue::CreateUInt32(PREMULTIPLIED),
-            2 => PropertyValue::CreateBoolean(true),
-            _ => return Err(E_BOUNDS.into()),
+        match self.values.get(index as usize).ok_or(E_BOUNDS)? {
+            Value::Many(all) => PropertyValue::CreateSingleArray(all),
+            Value::One(one) => PropertyValue::CreateUInt32(*one),
+            Value::Is(is) => PropertyValue::CreateBoolean(*is),
         }?
         .cast()
     }
-    fn GetSource(&self, _: u32) -> Result<IGraphicsEffectSource> {
-        Ok(self.source.clone())
+    fn GetSource(&self, index: u32) -> Result<IGraphicsEffectSource> {
+        let source = self.sources.get(index as usize).ok_or(E_BOUNDS)?;
+        Ok(source.clone())
     }
     fn GetSourceCount(&self) -> Result<u32> {
-        Ok(1)
+        Ok(self.sources.len() as u32)
     }
+}
+
+/// What is behind at the edge of the glass, where the mask is.
+pub(super) fn rim(
+    compositor: &Compositor,
+    behind: &CompositionBackdropBrush,
+    mask: &CompositionSurfaceBrush,
+    dark: bool,
+) -> Result<CompositionEffectBrush> {
+    let [ground, edge] = ["behind", "edge"].map(HSTRING::from);
+    let source = CompositionEffectSourceParameter::Create(&ground)?.cast()?;
+    let bright: IGraphicsEffectSource =
+        coloured(source, [1.9, if dark { 1.7 } else { 1.22 }]).into();
+    let effect: IGraphicsEffect = Effect {
+        id: CLSID_D2D1Composite,
+        values: vec![Value::One(INSIDE)],
+        sources: vec![
+            bright,
+            CompositionEffectSourceParameter::Create(&edge)?.cast()?,
+        ],
+    }
+    .into();
+    let brush = compositor.CreateEffectFactory(&effect)?.CreateBrush()?;
+    brush.SetSourceParameter(&ground, behind)?;
+    brush.SetSourceParameter(&edge, mask)?;
+    Ok(brush)
 }
 
 pub(super) fn vivid(
@@ -91,7 +139,7 @@ pub(super) fn vivid(
 ) -> Result<CompositionEffectBrush> {
     let name = HSTRING::from("behind");
     let source = CompositionEffectSourceParameter::Create(&name)?.cast()?;
-    let effect: IGraphicsEffect = Vivid { source }.into();
+    let effect: IGraphicsEffect = coloured(source, BODY).into();
     let brush = compositor.CreateEffectFactory(&effect)?.CreateBrush()?;
     brush.SetSourceParameter(&name, behind)?;
     Ok(brush)

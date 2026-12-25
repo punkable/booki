@@ -126,7 +126,7 @@ fn default_notch_mode() -> String {
     "smart".into()
 }
 fn default_surface_style() -> String {
-    // One finish for dock + notch: "glass", "mica" or "solid".
+    // One finish for dock + notch.
     "glass".into()
 }
 fn default_motion() -> String {
@@ -320,7 +320,8 @@ pub struct Config {
     #[serde(default = "default_notch_mode")]
     pub notch_mode: String,
     /// Unified dock + notch style: "taskbar" (the Windows taskbar's look),
-    /// "glass" (a light frost) or "solid". A saved "clear" becomes glass.
+    /// "glass", "acrylic", "solid" or "none". A saved "clear" is a thin glass
+    /// and "mica" a solid with the tones of the desktop picture.
     #[serde(default = "default_surface_style")]
     pub surface_style: String,
     #[serde(default)]
@@ -660,13 +661,13 @@ mod tests {
             assert!(std::sync::Arc::ptr_eq(&first, &super::snapshot()));
             cfg.theme = "light".into();
             cfg.surface_style = "glass".into();
-            cfg.surface_style = "mica".into();
+            cfg.surface_style = "acrylic".into();
             super::save(&cfg).unwrap();
             assert!(!std::sync::Arc::ptr_eq(&first, &super::snapshot()));
-            assert_eq!(super::snapshot().surface_style, "mica");
+            assert_eq!(super::snapshot().surface_style, "acrylic");
             assert_eq!(first.surface_style, "glass");
             super::invalidate_cache();
-            assert_eq!(super::snapshot().surface_style, "mica");
+            assert_eq!(super::snapshot().surface_style, "acrylic");
             assert_eq!(
                 serde_json::to_value(super::load().pinned).unwrap(),
                 original
@@ -805,8 +806,10 @@ mod migration_tests {
     #[test]
     fn the_material_apart_becomes_the_style_at_rev_13() {
         for (style, effect, want) in [
-            ("glass", "translucent", "clear"),
-            ("glass", "mica", "mica"),
+            ("glass", "translucent", "glass"),
+            ("glass", "mica", "solid"),
+            ("clear", "", "glass"),
+            ("mica", "", "solid"),
             ("glass", "acrylic", "acrylic"),
             ("glass", "", "glass"),
             ("solid", "mica", "solid"),
@@ -833,15 +836,16 @@ mod migration_tests {
         canonical_look(&mut cfg);
         assert_eq!(
             (cfg.surface_style.as_str(), cfg.surface_color.as_str()),
-            ("mica", "auto")
+            ("solid", "wallpaper")
         );
         cfg.surface_style = "CLEAR".into();
         cfg.surface_color = "#AABBCC".into();
         canonical_look(&mut cfg);
         assert_eq!(
             (cfg.surface_style.as_str(), cfg.surface_color.as_str()),
-            ("clear", "#aabbcc")
+            ("glass", "#aabbcc")
         );
+        assert_eq!(cfg.material_strength, 12, "the clearest");
     }
 
     #[test]

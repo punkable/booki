@@ -1,6 +1,6 @@
 //! Pictures: Direct2D and DirectWrite draw each one once, and Windows'
 //! compositor moves, grows and blends them on the graphics card.
-use super::skin::{Back, Finish, Skin, Tint, MICA};
+use super::skin::{Back, Finish, Skin, Tint};
 use std::cell::RefCell;
 use std::mem::ManuallyDrop;
 use windows::core::{Interface, Result, HSTRING};
@@ -26,7 +26,8 @@ use windows::Win32::System::WinRT::Composition::{
 };
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::UI::Composition::{
-    CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice, Compositor,
+    CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice,
+    CompositionSurfaceBrush, Compositor,
 };
 use windows_numerics::{Matrix3x2, Vector2};
 
@@ -89,8 +90,6 @@ impl Paint {
         let interop: ICompositorInterop = compositor.cast()?;
         let card = device(soft)?;
         // Windows 10 does not know of Mica.
-        let mica = compositor.TryCreateBlurredWallpaperBackdropBrush().is_ok();
-        MICA.store(mica, std::sync::atomic::Ordering::Relaxed);
         unsafe {
             Ok(Self {
                 graphics: interop.CreateGraphicsDevice(&drawing_device(&card)?)?,
@@ -139,12 +138,6 @@ impl Paint {
 
     /// What Windows draws behind a surface.
     pub(super) fn behind(&self, back: Back) -> Result<CompositionBrush> {
-        if back == Back::Wallpaper {
-            return self
-                .compositor
-                .TryCreateBlurredWallpaperBackdropBrush()?
-                .cast();
-        }
         let blur = self.compositor.CreateHostBackdropBrush()?;
         if back == Back::Vivid {
             match super::vivid::vivid(&self.compositor, &blur) {
@@ -153,6 +146,17 @@ impl Paint {
             }
         }
         blur.cast()
+    }
+
+    /// What is behind, brighter and with more colour, only at the edge of a
+    /// surface: `mask` says how much at each point.
+    pub(super) fn rim(
+        &self,
+        mask: &CompositionSurfaceBrush,
+        dark: bool,
+    ) -> Result<CompositionBrush> {
+        let behind = self.compositor.CreateHostBackdropBrush()?;
+        super::vivid::rim(&self.compositor, &behind, mask, dark)?.cast()
     }
 
     /// A new picture of that many pixels.
@@ -553,25 +557,49 @@ impl Pen<'_> {
         match skin.finish {
             Finish::Plain => {}
             Finish::Grain => self.grain(at, round)?,
-            Finish::Polished => {
-                let bright = if skin.dark { 1.0 } else { 1.8 };
-                let light = |alpha: f32| ([255; 3], (alpha * bright).min(1.0));
-                // Light falls on it from above and leaves by the far edge.
-                let sheen = [(0.0, light(0.1)), (0.5, light(0.0)), (1.0, light(0.045))];
-                self.poured(at, round, &sheen, None)?;
-                let edge = [
-                    (0.0, light(0.5)),
-                    (0.35, light(0.12)),
-                    (0.7, light(0.08)),
-                    (1.0, light(0.3)),
-                ];
-                self.poured(at, round, &edge, Some(1.0))?;
-            }
+            Finish::Polished => self.polish(at, radius, skin)?,
         }
         if skin.finish != Finish::Polished {
             self.line(at, round, 1.0, skin.line)?;
         }
         Ok(())
+    }
+
+    /// The light in a pane of glass: it gathers at the edge, that is thick and
+    /// round, and shines on two corners, the one it comes in by and the one it
+    /// leaves by.
+    pub(super) fn polish(&self, at: Box4, radius: f32, skin: &Skin) -> Result<()> {
+        let [x, y, w, h] = at;
+        let round = Corner::Round(radius);
+        let much = if skin.dark { 0.5 } else { 1.0 };
+        let light = |alpha: f32| ([255; 3], (alpha * much).min(1.0));
+        let sheen = [(0.0, light(0.2)), (0.42, light(0.02)), (1.0, light(0.09))];
+        self.poured(at, round, &sheen, None)?;
+        // Deeper in there is less of it.
+        let deep = (w.min(h) / 2.0).min(13.0) as usize;
+        for step in 0..deep {
+            let step = step as f32;
+            let ring = inset(at, step);
+            let corner = Corner::Round((radius - step).max(0.0));
+            self.line(ring, corner, 1.3, light(0.36 * (-step / 3.4).exp()))?;
+        }
+        // So that it has an edge on white too.
+        self.line(
+            at,
+            round,
+            1.0,
+            ([0; 3], if skin.dark { 0.22 } else { 0.07 }),
+        )?;
+        let shine = [
+            (0.0, light(1.0)),
+            (0.16, light(0.55)),
+            (0.42, light(0.16)),
+            (0.66, light(0.12)),
+            (0.88, light(0.5)),
+            (1.0, light(0.9)),
+        ];
+        let ways = [[x, y], [x + w, y + h]];
+        self.poured_along(at, round, &shine, Some(1.4), ways)
     }
 
     /// Colours from the top to the bottom of a shape, or along its outline.
@@ -582,6 +610,18 @@ impl Pen<'_> {
         colours: &[(f32, Tint)],
         line: Option<f32>,
     ) -> Result<()> {
+        let [x, y, _, h] = at;
+        self.poured_along(at, corner, colours, line, [[x, y], [x, y + h]])
+    }
+    /// The same, from one point to another.
+    fn poured_along(
+        &self,
+        at: Box4,
+        corner: Corner,
+        colours: &[(f32, Tint)],
+        line: Option<f32>,
+        [from, to]: [[f32; 2]; 2],
+    ) -> Result<()> {
         let stops: Vec<_> = colours
             .iter()
             .map(|(position, tint)| D2D1_GRADIENT_STOP {
@@ -590,8 +630,8 @@ impl Pen<'_> {
             })
             .collect();
         let how = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-            startPoint: Vector2::new(at[0], at[1]),
-            endPoint: Vector2::new(at[0], at[1] + at[3]),
+            startPoint: Vector2::new(from[0], from[1]),
+            endPoint: Vector2::new(to[0], to[1]),
         };
         unsafe {
             let on: &ID2D1RenderTarget = self.on;

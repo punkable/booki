@@ -332,8 +332,6 @@ pub(crate) enum Look {
     /// A place for one more, and what takes one away.
     New,
     Off,
-    /// A colour of one's own.
-    Mine(Option<Rgb>),
     /// What the dock can be made of.
     Stuff(Box<Sample>),
     /// A pin in a list, and an app that could be one; `true` while it is open.

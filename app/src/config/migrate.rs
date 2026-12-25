@@ -2,7 +2,7 @@
 use super::*;
 
 /// Latest config schema revision written by this build.
-pub const SETTINGS_REV: u32 = 13;
+pub const SETTINGS_REV: u32 = 14;
 
 /// Bring a config from any older build up to `SETTINGS_REV`. Pure, so the
 /// same steps run on load and on restored profiles and backups. Returns
@@ -60,7 +60,8 @@ pub fn migrate(cfg: &mut Config) -> bool {
     }
     // rev 13: the style is the material itself. "Like the taskbar" was the
     // glass at its densest, and the material apart was a second style.
-    if cfg.settings_rev < 13 {
+    // rev 14: four materials that are told apart at a glance.
+    if cfg.settings_rev < 14 {
         canonical_look(cfg);
     }
     cfg.legacy = Legacy::default();
@@ -112,21 +113,52 @@ pub(super) fn migrate_look_v11(cfg: &mut Config) {
     canonical_look(cfg);
 }
 
+/// How dense a glass is that lets all be seen.
+const CLEAR: u32 = 12;
+
 /// Only known styles and fills reach disk, whatever an older version wrote.
 pub fn canonical_look(cfg: &mut Config) {
     let style = cfg.surface_style.trim().to_ascii_lowercase();
     match (style.as_str(), cfg.glass_effect.as_str()) {
-        ("glass", "translucent") => cfg.surface_style = "clear".into(),
-        ("glass", "mica") => cfg.surface_style = "mica".into(),
+        // What was behind it was seen as it is: the clearest glass.
+        ("glass", "translucent") | ("clear", _) => {
+            cfg.surface_style = "glass".into();
+            cfg.material_strength = cfg.material_strength.min(CLEAR);
+        }
+        // Opaque, with the tones of the desktop picture.
+        ("glass" | "mica", "mica") | ("mica", _) => {
+            cfg.surface_style = "solid".into();
+            if !cfg.surface_color.trim().starts_with('#') && cfg.surface_color != "accent" {
+                cfg.surface_color = "wallpaper".into();
+            }
+        }
         ("glass", "acrylic") => cfg.surface_style = "acrylic".into(),
         ("taskbar", _) => {
             cfg.surface_style = "acrylic".into();
             cfg.material_strength = 100;
         }
-        ("glass" | "acrylic" | "clear" | "mica" | "solid" | "none", _) => cfg.surface_style = style,
+        ("glass" | "acrylic" | "solid" | "none", _) => cfg.surface_style = style,
         _ => migrate_surface_v9(cfg),
     }
     cfg.glass_effect.clear();
+    // The looks that were kept, by their own old names.
+    for look in &mut cfg.looks {
+        let look = &mut look["look"];
+        match look["surfaceStyle"].as_str() {
+            Some("clear") => {
+                let dense = look["materialStrength"].as_u64().unwrap_or(0);
+                look["surfaceStyle"] = "glass".into();
+                look["materialStrength"] = dense.min(CLEAR.into()).into();
+            }
+            Some("mica") => {
+                look["surfaceStyle"] = "solid".into();
+                if look["surfaceColor"] == "auto" {
+                    look["surfaceColor"] = "wallpaper".into();
+                }
+            }
+            _ => {}
+        }
+    }
     let color = cfg.surface_color.trim().to_ascii_lowercase();
     let hex = color.len() == 7
         && color.starts_with('#')

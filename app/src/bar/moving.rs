@@ -85,7 +85,6 @@ impl Stage {
             world: &self.world,
             around: &self.around,
             now: self.said_at,
-            mica: false,
         };
         let sample = sample_of(&cfg, tiles, &eyes);
         let bar = [sample.long * scale, sample.depth * scale];

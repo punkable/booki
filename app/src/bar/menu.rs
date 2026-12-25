@@ -645,13 +645,13 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
             }
             Item::Samples => {
                 const ROOM: f32 = 74.0;
-                let each = (inner - 12.0) / 3.0;
+                let each = (inner - 6.0) / 2.0;
                 let now = on.cfg.surface_style.to_lowercase();
                 for (at, style) in STYLES.into_iter().enumerate() {
                     let mut cfg = on.cfg.clone();
                     cfg.surface_style = style.into();
                     let look = skin(&cfg, on.world, 12);
-                    let (column, row) = ((at % 3) as f32, (at / 3) as f32);
+                    let (column, row) = ((at % 2) as f32, (at / 2) as f32);
                     let from = [PAD + column * (each + 6.0), y + 2.0 + row * ROOM];
                     let place = [from[0], from[1], each, ROOM - 6.0];
                     let name = on.words.get(&format!("finish.{style}"));
@@ -663,7 +663,7 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
                     let sample = Cell::new(place, shown, name).does(Act::Finish(style));
                     cells.push(sample.chosen(now == style));
                 }
-                ROOM * STYLES.len().div_ceil(3) as f32
+                ROOM * STYLES.len().div_ceil(2) as f32
             }
             Item::Line => {
                 cells.push(Cell::new([0.0, y + 2.0, wide, 1.0], Look::Line, ""));
@@ -822,7 +822,7 @@ mod tests {
         let cfg = cfg(json!([]));
         let style = sheet(Menu::DockStyle, &cfg, json!({}), None).unwrap();
         let on: Vec<_> = style.cells.iter().filter_map(|cell| cell.on).collect();
-        assert_eq!(on.len(), 6);
+        assert_eq!(on.len(), STYLES.len());
         assert_eq!(on.iter().filter(|on| **on).count(), 1);
         let dock = sheet(Menu::Dock, &cfg, json!({}), None).unwrap();
         assert_eq!(says(&dock).last(), Some(&"Settings…"));

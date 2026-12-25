@@ -193,7 +193,7 @@ fn styles() -> [(&'static str, Value); 6] {
         (
             "desk",
             of(
-                ["mica", "wallpaper", "wallpaper", "#dfaa75", "system"],
+                ["solid", "wallpaper", "wallpaper", "#dfaa75", "system"],
                 [48, 8, 18],
                 1.25,
             ),
@@ -217,7 +217,7 @@ fn styles() -> [(&'static str, Value); 6] {
         (
             "candy",
             of(
-                ["clear", "accent", "custom", "#e8639b", "light"],
+                ["glass", "accent", "custom", "#e8639b", "light"],
                 [52, 8, 24],
                 1.35,
             ),
@@ -349,79 +349,34 @@ pub(super) fn page(to: &mut Build) {
         "themes.hint"
     };
     to.section_that("palette", to.t("themes.title"), to.t(hint));
-    let [x, y, ..] = to.row(12_usize.div_ceil(many) as f32 * 108.0 + 18.0);
-    for at in 0..12 {
-        let theme = all.get(at);
-        let place = grid(at, [x, y], 98.0);
-        let name = themes::name(theme, to.words);
-        let cell = match theme {
-            Some(theme) => {
-                let look = Look::Theme(to.worn(&base, &theme.patch), theme.desk);
-                let act = Act::Pref(Pref::Wear(theme.patch.clone(), name.into()));
-                let on = worn == Some(at) && !making;
-                Cell::new(place, look, name).does(act).chosen(on)
-            }
-            None => {
-                let mine = if making {
-                    parse(to.text("accent", ""))
-                } else {
-                    parse(&to.state.mine)
-                };
-                let act = Act::Pref(Pref::Do("own", String::new()));
-                let cell = Cell::new(place, Look::Mine(mine), name);
-                cell.does(act).chosen(making)
-            }
-        };
-        to.push(cell);
-    }
+    colours_row(to, &all, worn.filter(|_| !making));
     if making {
         own(to);
     }
-
-    to.section_that("material", to.t("finish.title"), to.t("finish.desc"));
-    materials(to, &style, &base);
-    let reduced = to.on("reduceTransparency", false) || !to.eyes.world.transparency;
-    if style == "mica" && !to.eyes.mica {
-        to.notice(0, to.t("finish.micaOld"), None);
-    }
-    if reduced && style != "solid" {
-        to.notice(0, to.t("finish.reduced"), None);
-    }
-    if ["glass", "acrylic", "clear"].contains(&style.as_str()) {
-        let now = to.number("materialStrength", 60.0);
-        let says = format!("{now:.0}%");
-        let texts = (to.t("dock.intensity"), to.t("finish.densityHint"), says);
-        to.slider("materialStrength", (now, [0.0, 100.0, 1.0]), texts);
-    }
-    if style != "none" {
-        let now = to.text("surfaceColor", "auto").to_string();
-        let mut options = vec![
-            ("auto", to.t("surface.auto")),
-            ("accent", to.t("surface.accent")),
-            ("wallpaper", to.t("surface.wallpaper")),
-        ];
-        // One that was written by hand in an older build.
-        let upper = now.to_uppercase();
-        let mut chosen = now.as_str();
-        if now.starts_with('#') {
-            options.push(("#", &upper));
-            chosen = "#";
-        }
-        to.segments(
-            "surfaceColor",
-            chosen,
-            (to.t("surface.color"), ""),
-            &options,
-        );
-    }
-    let now = to.text("theme", "system");
+    let now = to.text("theme", "system").to_string();
     let options = [
         ("system", to.t("theme.system")),
         ("light", to.t("theme.light")),
         ("dark", to.t("theme.dark")),
         ("auto", to.t("theme.auto")),
     ];
-    to.segments("theme", now, (to.t("ap.theme"), ""), &options);
+    to.segments("theme", &now, (to.t("ap.theme"), ""), &options);
+    if style != "none" {
+        fill(to);
+    }
+
+    to.section_that("material", to.t("finish.title"), to.t("finish.desc"));
+    materials(to, &style, &base);
+    let reduced = to.on("reduceTransparency", false) || !to.eyes.world.transparency;
+    if reduced && style != "solid" {
+        to.notice(0, to.t("finish.reduced"), None);
+    }
+    if ["glass", "acrylic"].contains(&style.as_str()) {
+        let now = to.number("materialStrength", 60.0);
+        let says = format!("{now:.0}%");
+        let texts = (to.t("dock.intensity"), to.t("finish.densityHint"), says);
+        to.slider("materialStrength", (now, [0.0, 100.0, 1.0]), texts);
+    }
 
     to.section("grid", to.t("look.shape"));
     for (path, key, usual, range) in [
@@ -433,7 +388,6 @@ pub(super) fn page(to: &mut Build) {
         to.slider(path, (now, range), (to.t(key), "", format!("{now:.0} px")));
     }
 
-    to.section("sliders", to.t("look.moves"));
     let now = to.text("motion", "fluid").to_string();
     let options = [
         ("fluid", to.t("motion.fluid")),
@@ -480,6 +434,72 @@ pub(super) fn page(to: &mut Build) {
         let texts = (to.t("ap.nativeMaterial"), to.t("ap.nativeMaterialHint"));
         to.toggle("nativeMaterial", true, texts.0, texts.1);
     }
+}
+
+/// How much of the colour the bar takes.
+fn fill(to: &mut Build) {
+    let now = to.text("surfaceColor", "auto").to_string();
+    let mut options = vec![
+        ("auto", to.t("surface.auto")),
+        ("accent", to.t("surface.accent")),
+        ("wallpaper", to.t("surface.wallpaper")),
+    ];
+    // One that was written by hand in an older build.
+    let upper = now.to_uppercase();
+    let mut chosen = now.as_str();
+    if now.starts_with('#') {
+        options.push(("#", &upper));
+        chosen = "#";
+    }
+    to.segments(
+        "surfaceColor",
+        chosen,
+        (to.t("surface.color"), ""),
+        &options,
+    );
+}
+
+/// The colours, one beside another, and one's own at the end. The one that is
+/// worn says its name.
+fn colours_row(to: &mut Build, all: &[themes::Theme], worn: Option<usize>) {
+    const SIDE: f32 = 34.0;
+    let step = SIDE + 10.0;
+    let many = ((to.wide - 32.0 + 10.0) / step).floor().max(4.0) as usize;
+    let rows = (all.len() + 1).div_ceil(many) as f32;
+    let [x, y, wide, _] = to.row(rows * step + 44.0);
+    let place = |nth: usize| {
+        let (column, row) = ((nth % many) as f32, (nth / many) as f32);
+        [x + 16.0 + column * step, y + 14.0 + row * step, SIDE, SIDE]
+    };
+    let world = to.eyes.world;
+    let picture = world.wallpaper.as_ref();
+    let picture = picture.and_then(|one| parse(one.accent.as_deref()?));
+    let windows = world.accent.as_deref().and_then(parse);
+    for (nth, theme) in all.iter().enumerate() {
+        let colour = match theme.patch["colorSource"].as_str() {
+            Some("wallpaper") => picture,
+            Some("windows") => windows,
+            _ => theme.patch["accent"].as_str().and_then(parse),
+        };
+        let name = themes::name(Some(theme), to.words);
+        let look = Look::Swatch(colour.unwrap_or([0x80; 3]));
+        let act = Act::Pref(Pref::Wear(theme.patch.clone(), name.into()));
+        let cell = Cell::new(place(nth), look, name).does(act);
+        to.push(cell.chosen(worn == Some(nth)));
+    }
+    // One's own, as it is or to be made.
+    let last = place(all.len());
+    let act = Act::Pref(Pref::Do("own", String::new()));
+    let says = to.t("themes.own");
+    let mine = match worn {
+        None => parse(to.text("accent", "")),
+        Some(_) => parse(&to.state.mine),
+    };
+    let look = mine.map_or(Look::Icon("dropper"), Look::Swatch);
+    to.push(Cell::new(last, look, says).does(act).chosen(worn.is_none()));
+    let name = themes::name(worn.map(|at| &all[at]), to.words);
+    let under = [x + 18.0, y + 14.0 + rows * step - 2.0, wide - 36.0, 20.0];
+    to.push(Cell::new(under, words(12.5, false, true), name));
 }
 
 /// What the controls of a colour are called, for each colour there is to make.
@@ -553,7 +573,7 @@ pub(super) fn colour(to: &mut Build, hand: &Hand, now: crate::colour::Rgb) {
 }
 
 fn materials(to: &mut Build, now: &str, base: &(Config, Vec<Tile>)) {
-    let many = if to.wide < 480.0 { 2 } else { 3 };
+    let many = if to.wide < 640.0 { 2 } else { 4 };
     let side = (to.wide - 32.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
     let hints = STYLES.map(|style| {
         let hint = to.words.get(&format!("finish.{style}Hint"));

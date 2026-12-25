@@ -2,7 +2,7 @@
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large, [switch]$Moves)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large, [switch]$Moves, [switch]$Looks)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -137,7 +137,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
-if ($Film -or $Flow -or $Large -or $Moves) {
+if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
   # Smooth, as a hand goes: from where it is to there in so many ms.
   function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
     $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -187,6 +187,20 @@ if ($Film -or $Flow -or $Large -or $Moves) {
       }
     }
     $env:BOOKI_ANSWERS = $null; $env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null; return
+  }
+  # Each material over what people have behind, and the page where it is chosen.
+  if ($Looks) {
+    $few = $nice | Select-Object -First 9; $few = @($few) + @((& $widget 'clock' @{}), (& $widget 'system' @{ metrics = @('cpu', 'ram') }))
+    foreach ($ground in 'day', 'night', 'bloom') {
+      if ($ground -eq 'bloom') { $null = Set-Ground 'C:/Windows/Web/Wallpaper/Windows/img0.jpg' } else { Use-Ground $ground }
+      $theme = if ($ground -eq 'night') { 'dark' } else { 'light' }
+      foreach ($one in @('glass', 60), @('glass', 0), @('glass', 100), @('acrylic', 60), @('solid', 60)) {
+        $look = @{ theme = $theme; pinned = $few; surfaceStyle = $one[0]; materialStrength = $one[1]; surfaceColor = $(if ($one[0] -eq 'solid') { 'wallpaper' } else { 'auto' }); cornerRadius = 16; iconSize = 50; spacing = 8 }
+        Use-Booki "look-$ground-$($one[0])-$($one[1])" $look '' $(if ($one[0] -eq 'glass' -and $one[1] -eq 60) { { $tile = Find-Tile 'Studio*'; Move-Hand $tile[0] $tile[1]; Push-Button; Start-Sleep -Milliseconds 1500; Save-Picture "look-$ground-group"; $app = Find-Tile 'Mail*'; Move-Hand $app[0] $app[1]; Push-Button 8 16; Start-Sleep -Milliseconds 1200; Save-Picture "look-$ground-menu"; Send-Keys '{ESC}' } }) }
+    }
+    Use-Ground 'day'
+    foreach ($theme in 'light', 'dark') { Use-Booki "page-$theme" @{ theme = $theme; pinned = $few } 'appearance' { Move-Hand 1100 620; foreach ($n in 1..3) { foreach ($k in 1..5) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }; Start-Sleep -Milliseconds 700; Save-Picture "page-$theme-$n" } } }
+    $env:BOOKI_SAMPLE = $null; return
   }
   # Everything that moves, one after another, to be looked at picture by picture.
   if ($Moves) {

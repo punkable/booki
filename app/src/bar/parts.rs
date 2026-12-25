@@ -61,12 +61,11 @@ thread_local! {
     pub(super) static DESK: RefCell<Option<Picture>> = const { RefCell::new(None) };
 }
 /// The same picture made small, for cards, and what is seen of it through a
-/// frosted surface and through Mica.
+/// frosted surface.
 struct Small {
     of: *const Pixels,
     small: Rc<Pixels>,
     frosted: Rc<Pixels>,
-    mica: Rc<Pixels>,
 }
 thread_local! {
     static SMALL: RefCell<Option<Small>> = const { RefCell::new(None) };
@@ -83,7 +82,6 @@ enum Seen {
     Sharp,
     Small,
     Frosted,
-    Mica,
 }
 /// The person's own desktop, if it has a picture and it was read.
 fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
@@ -99,14 +97,12 @@ fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
             *kept = Some(Small {
                 of,
                 frosted: Rc::new(small.smaller(2).blurred(4)),
-                mica: Rc::new(small.smaller(4).blurred(9)),
                 small: Rc::new(small),
             });
         }
         let kept = kept.as_ref()?;
         Some(match how {
             Seen::Frosted => &kept.frosted,
-            Seen::Mica => &kept.mica,
             _ => &kept.small,
         })
         .cloned()
@@ -157,7 +153,7 @@ fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4)
     }
     let bar = [x + 7.0, y + box4[3] - 22.0, w - 14.0, 16.0];
     let corner = Corner::Round(4.0);
-    if ["glass", "acrylic"].contains(&style) {
+    if style == "acrylic" {
         // Both, blurred into one another.
         pen.plate(bar, corner, (sky, 1.0))?;
         for step in 0..6 {
@@ -168,12 +164,20 @@ fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4)
     }
     if fill.1 > 0.0 {
         pen.plate(bar, corner, fill)?;
-        let rim = if style == "glass" {
-            ([255; 3], 0.55)
+        if style == "glass" {
+            for (step, light) in [0.95, 0.4, 0.18].into_iter().enumerate() {
+                let off = step as f32;
+                let ring = [
+                    bar[0] + off,
+                    bar[1] + off,
+                    bar[2] - off * 2.0,
+                    bar[3] - off * 2.0,
+                ];
+                pen.line(ring, Corner::Round(4.0 - off), 1.0, ([255; 3], light))?;
+            }
         } else {
-            line
-        };
-        pen.line(bar, corner, 1.0, rim)?;
+            pen.line(bar, corner, 1.0, line)?;
+        }
     }
     let icons: [crate::colour::Rgb; 3] =
         [[0xf2, 0x70, 0x5f], [0xe3, 0xab, 0x3a], [0x2b, 0xb6, 0xa3]];
@@ -232,31 +236,34 @@ fn stage(pen: &Pen, sample: &Sample, at: Box4, page: bool, mood: &Mood) -> Resul
     let radius = sample.skin.radius.min(sample.depth / 2.0) * part;
     let behind = match sample.skin.back {
         Back::Nothing => None,
-        Back::Wallpaper => Some(Seen::Mica),
         _ => Some(Seen::Frosted),
     };
     if let Some(how) = behind {
         let round = Corner::Round(radius);
-        match wall(mood, how) {
-            Some(picture) => pen.through(&picture, at, bar, round)?,
-            None => pen.plate(bar, round, (dusk(mood), 1.0))?,
-        }
-        if page && how == Seen::Frosted {
-            // The page too, with no edge to it.
-            let [left, _, wide, _] = leaf(at);
-            let edge = 9.0;
-            for step in 0..6 {
-                let off = edge * (step as f32 / 5.0 * 2.0 - 1.0);
-                let (from, to) = (
-                    (left + off).max(bar[0]),
-                    (left + wide - off).min(bar[0] + bar[2]),
-                );
-                if to > from {
-                    let part = [from, bar[1], to - from, bar[3]];
-                    pen.plate(part, Corner::Round(2.0), ([0xe4; 3], 0.27))?;
+        // Of a clear glass, only a part is blurred.
+        pen.seen_so(bar, sample.skin.veil, |pen| {
+            match wall(mood, how) {
+                Some(picture) => pen.through(&picture, at, bar, round)?,
+                None => pen.plate(bar, round, (dusk(mood), 1.0))?,
+            }
+            if page && how == Seen::Frosted {
+                // The page too, with no edge to it.
+                let [left, _, wide, _] = leaf(at);
+                let edge = 9.0;
+                for step in 0..6 {
+                    let off = edge * (step as f32 / 5.0 * 2.0 - 1.0);
+                    let (from, to) = (
+                        (left + off).max(bar[0]),
+                        (left + wide - off).min(bar[0] + bar[2]),
+                    );
+                    if to > from {
+                        let part = [from, bar[1], to - from, bar[3]];
+                        pen.plate(part, Corner::Round(2.0), ([0xe4; 3], 0.27))?;
+                    }
                 }
             }
-        }
+            Ok(())
+        })?;
     }
     pen.moved(from, part, |pen| rank(pen, sample, mood))
 }
@@ -1078,24 +1085,6 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let part = if mood.over || mood.focus { 0.85 } else { 0.55 };
             pen.plate(at, Corner::Round(h / 2.0), ([20; 3], part))?;
             pen.glyph("x", centered(at, 10.0), ([255; 3], 1.0))?;
-        }
-        Look::Mine(colour) => {
-            let art = [x, y, w, h - 22.0];
-            let round = Corner::Round(8.0);
-            let ink = match colour {
-                Some(colour) => {
-                    pen.plate(art, round, (*colour, 1.0))?;
-                    (super::skin::text_on(*colour), 1.0)
-                }
-                None => {
-                    pen.plate(art, round, mood.ink(0.05))?;
-                    pen.dashes(art, 8.0, 1.0, mood.ink(0.35))?;
-                    mood.ink(0.8)
-                }
-            };
-            light(pen, art, 8.0, mood)?;
-            pen.glyph("dropper", centered(art, 18.0), ink)?;
-            chosen_one(pen, cell, art, mood)?;
         }
         Look::Stuff(sample) => {
             let round = Corner::Round(8.0);
