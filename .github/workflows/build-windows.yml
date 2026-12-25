@@ -85,6 +85,9 @@ jobs:
     if: inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'prefs' || inputs.measure == 'stress' || inputs.measure == 'wild' || inputs.measure == 'readme' || (inputs.measure == 'film' || inputs.measure == 'flow' || inputs.measure == 'wide')
     runs-on: windows-2025
     timeout-minutes: 40
+    # Asked for by hand, to look at: what it finds is read in its results, and
+    # is no news for a mail.
+    continue-on-error: true
     env:
       # The pictures show Booki itself, not its test edition.
       BOOKI_EDITION: ${{ inputs.measure != 'readme' && inputs.measure != 'film' && inputs.measure != 'flow' && inputs.measure != 'wide' && 'dev' || '' }}

@@ -18,10 +18,15 @@ updates:
     directory: /app
     schedule:
       interval: weekly
+    # The crates of Windows only work all on the same release, and a new one
+    # changes what Booki calls: they are raised together, by hand. Proposed one
+    # by one they never built, and each try sent a mail. `glib` comes with the
+    # Linux side of `drag`, that Booki is never built for.
+    ignore:
+      - dependency-name: "windows"
+      - dependency-name: "windows-*"
+      - dependency-name: "glib"
     groups:
-      # `windows` and `windows-core` must stay on the same release.
-      windows-rs:
-        patterns: [windows, windows-core]
       cargo-all:
         patterns: ["*"]
         update-types: [minor, patch]
