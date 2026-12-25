@@ -164,6 +164,8 @@ pub(crate) enum Hit {
     },
     Deed(Deed),
     File(FileHit),
+    /// What is written, asked to the Assistant.
+    Ask(String),
 }
 
 impl Hit {
@@ -175,6 +177,7 @@ impl Hit {
             Self::App { path, .. } => path_key(path),
             Self::Deed(deed) => format!("a:{}", deed.id),
             Self::File(file) => path_key(&file.path),
+            Self::Ask(_) => String::new(),
         }
     }
     fn name(&self) -> &str {
@@ -183,6 +186,7 @@ impl Hit {
             Self::Window { name, .. } | Self::App { name, .. } => name,
             Self::Deed(deed) => &deed.name,
             Self::File(file) => &file.name,
+            Self::Ask(text) => text,
         }
     }
 }
@@ -241,6 +245,8 @@ pub(crate) struct Hunt {
     pub hits: Vec<Hit>,
     /// The answer was copied.
     pub copied: bool,
+    /// The Assistant can be asked.
+    pub asks: bool,
 }
 
 impl Hunt {
@@ -253,7 +259,7 @@ impl Hunt {
     pub(crate) fn learn(&mut self, hit: &Hit) {
         let query = plain(self.query.trim());
         if let Some(picks) = &mut self.picks {
-            if !matches!(hit, Hit::Answer(_) | Hit::File(_)) {
+            if !matches!(hit, Hit::Answer(_) | Hit::File(_) | Hit::Ask(_)) {
                 picks.remember(&query, &hit.key());
             }
         }
@@ -272,6 +278,14 @@ impl Hunt {
             hits.extend(files);
         } else {
             hits.extend(known);
+        }
+        // Several words are a request; one that finds nothing may be another.
+        let many = query.split_whitespace().count();
+        let letters = query.chars().count();
+        let sum = matches!(hits.first(), Some(Hit::Answer(_)));
+        let asks = many > 2 || (letters > 3 && hits.is_empty() && self.things.loaded);
+        if self.asks && asks && !sum {
+            hits.push(Hit::Ask(query.into()));
         }
         self.hits = hits;
     }
@@ -510,10 +524,12 @@ impl Hunt {
                             };
                             (Some((picture, stand)), says)
                         }
+                        Hit::Ask(_) => (None, "launcher.ask"),
                         _ => (None, "refine.actions"),
                     };
                     let glyph = match hit {
                         Hit::Deed(deed) => Some(deed.glyph),
+                        Hit::Ask(_) => Some("sparkles"),
                         _ => None,
                     };
                     let look = Look::Hit {
@@ -637,6 +653,24 @@ mod tests {
         );
         assert_eq!(names(&mut hunt("bloq"), &pins()), ["Lock the PC"]);
         assert!(names(&mut hunt("2+2"), &pins())[0] == "4");
+    }
+
+    #[test]
+    fn several_words_can_be_asked_and_go_last() {
+        let asked = |query: &str, asks: bool| {
+            let mut one = hunt(query);
+            (one.asks, one.things.loaded) = (asks, true);
+            names(&mut one, &pins());
+            matches!(one.hits.last(), Some(Hit::Ask(text)) if text == query)
+        };
+        assert!(asked("put my games together", true));
+        assert!(!asked("put my games together", false), "with no key");
+        assert!(asked("zzzqqq", true), "nothing else is called that");
+        assert!(!asked("firefox", true) && !asked("2 + 2 + 3", true));
+        let mut one = hunt("firefox in the dark");
+        one.asks = true;
+        names(&mut one, &pins());
+        assert!(matches!(one.hits.last(), Some(Hit::Ask(_))));
     }
 
     #[test]

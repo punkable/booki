@@ -198,6 +198,17 @@ pub(crate) struct Readings {
     pub weather: HashMap<String, Result<Weather, ()>>,
     pub quiet: bool,
     pub told: HashMap<String, Told>,
+    /// What the Assistant is doing.
+    pub helper: Helper,
+}
+
+/// The Assistant as her card shows her: what she does, what she said last, and
+/// whether nobody has read it yet.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct Helper {
+    pub state: super::capy::State,
+    pub said: String,
+    pub news: bool,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -233,6 +244,8 @@ pub(crate) enum Body {
         picture: Option<String>,
         action: &'static str,
     },
+    /// The Assistant herself, a title and a line.
+    Helper(super::capy::State, Box<[String; 2]>),
     Player {
         title: String,
         artist: String,
@@ -272,6 +285,7 @@ pub(crate) fn glyph_of(widget: &str) -> &'static str {
         "devices" => "headphones",
         "media" => "music",
         "volume" => "volume",
+        "assistant" => "sparkles",
         "notes" => "note",
         "clipboard" => "clipboard",
         "focus" => "timer",
@@ -296,6 +310,7 @@ pub(crate) fn accent(widget: &str) -> Rgb {
         "updates" => "#30a46c",
         "calendar" | "media" | "lighting" => "#e3008c",
         "notes" => "#ffb900",
+        "assistant" => "#dfaa75",
         _ => "#6b6b75",
     };
     parse(hex).unwrap_or(GREY)
@@ -754,6 +769,28 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 picture: copied.image.clone(),
                 action: "chevron-right",
             };
+        }
+        "assistant" => {
+            use super::capy::State;
+            let helper = &on.seen.helper;
+            let does = on.words.get(match helper.state {
+                State::Listens => "assist.is.listens",
+                State::Thinks => "assist.is.thinks",
+                State::Talks => "assist.is.talks",
+                State::Writes => "assist.is.writes",
+                State::Unsure => "assist.is.unsure",
+                _ if helper.news => "assist.answered",
+                _ => "assist.greet.ask",
+            });
+            let idle = matches!(helper.state, State::Calm | State::Pleased);
+            let line = match helper.said.lines().next() {
+                Some(said) if idle && !said.is_empty() => said,
+                _ => does,
+            };
+            card.hint = format!("{} · {does}", card.hint);
+            card.mark = helper.news.then_some("sparkles");
+            let title = on.words.get("w.assistant");
+            card.body = Body::Helper(helper.state, Box::new([title.into(), line.into()]));
         }
         "notes" => {
             let (first, count) = note(&style);
@@ -1406,6 +1443,7 @@ mod tests {
                 title, line, count, ..
             } => format!("{title}: {line} ({count})"),
             Body::Player { title, artist, .. } => format!("{title} by {artist}"),
+            Body::Helper(state, says) => format!("{state:?} {}: {}", says[0], says[1]),
         }
     }
     fn of<T: serde::de::DeserializeOwned>(value: Value) -> T {

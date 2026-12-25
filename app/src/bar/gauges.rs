@@ -6,7 +6,7 @@ use super::clips::Clip;
 use super::desk::{Anchor, Known};
 use super::fetches::{self, Fetch, COLLECTOR};
 use super::fresh::{self, New};
-use super::gauge::{self, Gauge, On, Sound, Trace, AUDIO};
+use super::gauge::{self, Gauge, On, Sound, Trace, ASSISTANT, ASSISTANT_ALONE, AUDIO};
 use super::hands::Held;
 use super::hears::Topic;
 use super::links::Link;
@@ -226,11 +226,132 @@ impl Stage {
         self.listen_to_apps();
         self.read_clips();
         self.look_up();
+        if self.talks_on_dock() {
+            return self.open_talk();
+        }
         self.show_gauge(keys);
         true
     }
 
+    /// Hers opens ready to be written in, with what was left there.
+    fn open_talk(&mut self) -> bool {
+        let chat = &mut self.desk.chat;
+        chat.news = false;
+        chat.tended();
+        let kept = std::mem::take(&mut chat.kept);
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.written = kept;
+        }
+        self.ask_ready();
+        self.look_for_partners();
+        self.show_gauge(true);
+        self.show_talk();
+        if self.desk.chat.talk.ready == Some(true) {
+            self.write_in_gauge();
+        }
+        true
+    }
+
+    /// The talk, with her name over it and where to write under it.
+    fn talk_sheet(&self) -> Option<Sheet> {
+        use super::prefs::{ask, build::Build, Eyes, Prefs};
+        const WIDE: f32 = 372.0;
+        const HEAD: f32 = 52.0;
+        const FOOT: f32 = 62.0;
+        const MOST: f32 = 430.0;
+        let words = words(native_text::current());
+        let open = self.desk.gauge.as_ref()?;
+        let now = self.prefs_now();
+        let talk = self.desk.chat.talk.clone();
+        let state = Prefs {
+            written: open.written.clone(),
+            talk,
+            ..Default::default()
+        };
+        let paint = &self.paint;
+        let measure =
+            |text: &str, size: f32, weight: i32| paint.wide(text, Type::new(size, weight));
+        let eyes = Eyes {
+            world: &self.world,
+            around: &self.around,
+            now: self.said_at,
+            mica: false,
+        };
+        let mut to = Build::new(
+            [0.0, HEAD + 4.0, WIDE],
+            (words, &now, &state),
+            (&measure, eyes),
+        );
+        ask::small(&mut to);
+        let long = to.y - HEAD - 18.0;
+        let foot = if state.talk.ready == Some(true) {
+            FOOT
+        } else {
+            0.0
+        };
+        let room = (self.tallest() - HEAD - foot).min(MOST);
+        let seen = long.min(room).max(60.0).ceil();
+        if foot > 0.0 {
+            let line = [0.0, HEAD + seen, WIDE, 1.0];
+            to.push(super::sheet::Cell::new(line, Look::Line, "").stays());
+            ask::asks(&mut to, HEAD + seen, self.desk.hex.is_some());
+        }
+        let mut cells = std::mem::take(&mut to.cells);
+        let mut end = WIDE - 8.0;
+        let mut tools = vec![
+            ("x", "stack.close", Act::Close),
+            (
+                "settings",
+                "m.settings",
+                Act::Pref(super::prefs::Pref::Go("assistant")),
+            ),
+        ];
+        if !state.talk.said.is_empty() {
+            let new = super::prefs::Pref::Do("ask-new", String::new());
+            tools.push(("plus", "assist.begin", Act::Pref(new)));
+        }
+        for (glyph, says, act) in tools {
+            end -= 34.0;
+            let place = [end, 10.0, 32.0, 32.0];
+            let cell = super::sheet::Cell::new(place, Look::Icon(glyph), words.get(says));
+            cells.push(cell.does(act).stays());
+        }
+        let title = words.widget(ASSISTANT);
+        let long_title = measure(title, 14.0, 600) + 4.0;
+        let place = [16.0, 12.0, long_title, 28.0];
+        let name = super::sheet::Cell::new(place, gauge::said(14.0, true, false, false), title);
+        cells.push(name.stays());
+        let does = words.get(ask::does(state.talk.state(&open.written)));
+        let from = 16.0 + long_title + 8.0;
+        let place = [from, 13.0, end - from - 6.0, 28.0];
+        let does = super::sheet::Cell::new(place, gauge::said(12.0, false, true, false), does);
+        cells.push(does.stays());
+        cells.push(super::sheet::Cell::new([0.0, HEAD, WIDE, 1.0], Look::Line, "").stays());
+        let hint = cells.iter().find(|cell| cell.writes());
+        let hint = hint.map(|cell| cell.name.clone());
+        Some(Sheet {
+            title: title.into(),
+            size: [WIDE, HEAD + seen + foot],
+            field: hint
+                .as_ref()
+                .map(|_| super::field::Field::new(&open.written, 1_000)),
+            hint: hint.unwrap_or_default(),
+            cells,
+            view: [HEAD + 1.0, seen - 1.0],
+            long,
+            ..Default::default()
+        })
+    }
+
     fn gauge_pin(&self, id: &str) -> Option<PinnedApp> {
+        if id == ASSISTANT_ALONE {
+            return Some(PinnedApp {
+                id: id.into(),
+                kind: "widget".into(),
+                widget: Some(ASSISTANT.into()),
+                ..Default::default()
+            });
+        }
         if id == COLLECTOR {
             return Some(PinnedApp {
                 id: COLLECTOR.into(),
@@ -251,6 +372,9 @@ impl Stage {
     }
 
     fn gauge_sheet(&self) -> Option<Sheet> {
+        if self.talks_on_dock() {
+            return self.talk_sheet();
+        }
         let open = self.desk.gauge.as_ref()?;
         let pin = self.gauge_pin(&open.id)?;
         let words = words(native_text::current());
@@ -293,7 +417,7 @@ impl Stage {
         Some(open.sheet(&pin, &on))
     }
 
-    fn show_gauge(&mut self, keys: bool) {
+    pub(super) fn show_gauge(&mut self, keys: bool) {
         let links = self.gauge_kind() == "collector";
         if let Some(gauge) = &mut self.desk.gauge {
             if links || gauge.clips.editing.is_some() || !gauge.scribbles.id.is_empty() {
@@ -330,6 +454,13 @@ impl Stage {
 
     pub(super) fn close_gauge(&mut self) {
         self.keep_note();
+        if self.talks_on_dock() {
+            // What was being written is there the next time.
+            if let Some(gauge) = &mut self.desk.gauge {
+                self.desk.chat.kept = std::mem::take(&mut gauge.written);
+            }
+            self.desk.chat.tended();
+        }
         if self.desk.gauge.take().is_none() {
             return;
         }
@@ -507,7 +638,11 @@ impl Stage {
         let Some(panel) = &mut self.desk.gauge_panel else {
             return;
         };
-        for used in panel.hear(&self.paint) {
+        let all = panel.hear(&self.paint);
+        if all.iter().any(|used| !matches!(used, Used::Away)) {
+            self.desk.chat.tended();
+        }
+        for used in all {
             match used {
                 Used::Act(at, act, held) => {
                     let part = self
@@ -548,6 +683,7 @@ impl Stage {
                     }
                     self.show_gauge(false);
                 }
+                Used::Entered(_) if self.talks_on_dock() => self.do_talk("ask", ""),
                 Used::Entered(_) if self.gauge_kind() == "collector" => self.use_fetch(Fetch::Add),
                 Used::Entered(_) if self.gauge_kind() == "weather" => self.use_sky(Air::Find),
                 Used::Entered(_) if self.gauge_kind() == "focus" => {
@@ -574,6 +710,10 @@ impl Stage {
                 }
                 Used::Close if self.edits_clip() => self.use_clip(Clip::Written(false)),
                 Used::Close => self.close_gauge(),
+                // She is at it: her answer is waited for, and then read.
+                Used::Away if self.talks_on_dock() && self.desk.chat.at_it() => {
+                    self.desk.chat.left = true;
+                }
                 // Its own menu is not somewhere else.
                 Used::Away if !self.desk.menu.as_ref().is_some_and(|menu| menu.shown) => {
                     self.close_gauge();
@@ -591,6 +731,16 @@ impl Stage {
     fn use_gauge(&mut self, part: Option<f32>, act: Act, held: Held) {
         let still = self.desk.gauge_panel.as_ref().is_some_and(Panel::pressed);
         match act {
+            Act::Pref(super::prefs::Pref::Do(what, about)) => self.do_talk(what, &about),
+            Act::Pref(super::prefs::Pref::Go(page)) => {
+                self.close_gauge();
+                self.open_prefs(Some(page));
+            }
+            Act::Dictate if self.talks_on_dock() => {
+                // It is written where the caret is.
+                self.write_in_gauge();
+                super::desk::dictate_here();
+            }
             Act::Seek => {
                 let to = part.and_then(|part| self.notch.sight.seek(part, Instant::now()));
                 if let Some(to) = to.filter(|_| !still) {
@@ -688,7 +838,7 @@ impl Stage {
     }
 
     /// The widget whose panel is open.
-    fn gauge_kind(&self) -> String {
+    pub(super) fn gauge_kind(&self) -> String {
         let pin = self.desk.gauge.as_ref();
         let pin = pin.and_then(|gauge| self.gauge_pin(&gauge.id));
         pin.map_or(String::new(), |pin| widget_of(&pin).into())
@@ -1344,7 +1494,7 @@ impl Stage {
         found.unwrap_or_default()
     }
 
-    fn write_in_gauge(&mut self) {
+    pub(super) fn write_in_gauge(&mut self) {
         self.show_gauge(true);
         if let Some(panel) = &mut self.desk.gauge_panel {
             panel.write_in(true);

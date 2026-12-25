@@ -29,6 +29,7 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     (
         "design.utilityWidgets",
         &[
+            "assistant",
             "ai",
             "notes",
             "clipboard",
@@ -40,8 +41,9 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     ),
 ];
 /// Words people look for that are not in a widget's name.
-const ALSO: [(&str, &str); 2] = [
+const ALSO: [(&str, &str); 3] = [
     ("ai", "chatgpt claude codex opencode hermes cursor"),
+    ("assistant", "booki chat ai opencode capybara"),
     ("devices", "usb bluetooth"),
 ];
 
@@ -502,6 +504,7 @@ fn content(to: &mut Build, widget: &str) {
             note(to, to.t("refine.deviceNote"));
         }
         "ai" => agents(to),
+        "assistant" => to.leads(to.t("assist.title"), to.t("assist.hint"), "assistant"),
         "media" => {
             let texts = (to.t("w.mediaScrollVolume"), to.t("w.mediaScrollVolumeHint"));
             to.toggle("pin.scrollVolume", false, texts.0, texts.1);
@@ -805,7 +808,7 @@ mod tests {
                 .map(|cell| cell.name.clone())
                 .collect()
         };
-        assert_eq!(names(&prefs).len(), 18);
+        assert_eq!(names(&prefs).len(), 19);
         prefs.written = "chatgpt".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();

@@ -23,6 +23,9 @@ pub(crate) const INNER: f32 = WIDE - PAD * 2.0;
 /// Points of the trace of a reading: a couple of minutes.
 const KEPT: usize = 48;
 pub(crate) const AUDIO: &str = "__audio";
+/// The talk with the Assistant, and the same without a card on the dock.
+pub(crate) const ASSISTANT: &str = "assistant";
+pub(crate) const ASSISTANT_ALONE: &str = "__assistant";
 
 pub(crate) fn button(at: super::sheet::Box4, glyph: &'static str, kind: Kind, says: &str) -> Cell {
     Cell::new(at, Look::Button { glyph, kind }, says)
@@ -115,6 +118,7 @@ pub(crate) fn has(widget: &str) -> bool {
             | "notes"
             | "ai"
             | "collector"
+            | ASSISTANT
     )
 }
 

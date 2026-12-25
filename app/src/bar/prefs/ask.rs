@@ -96,7 +96,8 @@ pub(crate) const DEEDS: [(&str, &str, &str); 5] = [
     ("unused", "assist.ideaSmall", "trash"),
 ];
 /// All that this page does. One that is not here would do nothing.
-pub(crate) const DOES: [&str; 16] = [
+pub(crate) const DOES: [&str; 17] = [
+    "helper-add",
     "memory-drop",
     "ask",
     "ask-stop",
@@ -138,6 +139,15 @@ pub(super) fn page(to: &mut Build) {
         }
     }
     to.end("");
+    let hers = |pin: &Value| pin["widget"] == "assistant";
+    let mut pins = to.now["pinned"].as_array().into_iter().flatten();
+    if !pins.any(hers) {
+        to.open();
+        let says = (to.t("assist.onDock"), to.t("assist.onDockHint"));
+        let add = to.t("overhaul.addWidget");
+        to.button(says, add, Kind::Plain, act("helper-add", ""));
+        to.end("");
+    }
     to.open();
     to.leads(to.t("learn.title"), to.t("learn.hint"), "learning");
 }
@@ -335,6 +345,65 @@ fn talk(to: &mut Build) {
     to.end("");
 }
 
+/// The same talk by the dock: only what is said and what comes of it. Where it
+/// is asked stays under it, and is told by `asks`.
+pub(crate) fn small(to: &mut Build) {
+    let talk = to.state.talk.clone();
+    to.open();
+    let state = talk.state(&to.state.written);
+    if talk.said.is_empty() {
+        welcome(to, state);
+    } else {
+        said(to, &talk, state);
+    }
+    if !talk.busy && talk.typed.is_none() {
+        if let Some(why) = talk.trouble.as_ref().filter(|_| talk.said.is_empty()) {
+            let says = to.words.get(&format!("assist.err.{why}"));
+            aside(to, "alert", says, None);
+        }
+        if talking(&talk) {
+            after(to, &talk);
+            follow(to, &talk.next);
+        } else {
+            came(to, &talk);
+        }
+    }
+    to.end("");
+    // It is on its panel, not on a card of a page.
+    to.cells.retain(|cell| cell.look != Look::Card);
+}
+
+/// Where it is asked, by the dock: from `y` on, as wide as it is.
+pub(crate) fn asks(to: &mut Build, y: f32, dictates: bool) {
+    let talk = &to.state.talk;
+    let side = 38.0;
+    let mut end = to.x + to.wide - 14.0 - side;
+    let (says, does) = if talk.busy {
+        ("clip.cancel", "ask-stop")
+    } else {
+        ("assist.send", "ask")
+    };
+    let look = Look::Send(talk.busy);
+    let hint = to.t(if talk.draft.is_some() && talk.typed.is_none() {
+        "assist.more"
+    } else {
+        "assist.placeholder"
+    });
+    let send = Cell::new([end, y + 12.0, side, side], look, to.t(says));
+    to.push(send.does(act(does, "")).stays());
+    if dictates {
+        end -= side + 2.0;
+        let place = [end, y + 12.0, side, side];
+        let mic = Cell::new(place, Look::Icon("mic"), to.t("hex.dictate"));
+        to.push(mic.does(Act::Dictate).stays());
+    }
+    let place = [to.x + 14.0, y + 12.0, end - to.x - 24.0, side];
+    to.push(Cell::new(place, Look::Field, hint).stays());
+}
+
+/// By the dock there is less room.
+const SMALL: f32 = 400.0;
+
 /// She, in the middle, with something to begin with.
 fn welcome(to: &mut Build, state: State) {
     let hour = to.eyes.now.hour;
@@ -343,8 +412,11 @@ fn welcome(to: &mut Build, state: State) {
         12..20 => "assist.greet.afternoon",
         _ => "assist.greet.evening",
     });
-    let [x, y, wide, _] = to.row_plain(196.0);
-    let side = 104.0;
+    let small = to.wide < SMALL;
+    let side = if small { 84.0 } else { 104.0 };
+    let less = 104.0 - side;
+    let [x, y, wide, _] = to.row_plain(196.0 - less);
+    let less = y - less;
     let place = [x + (wide - side) / 2.0, y + 20.0, side, side];
     to.push(Cell::new(place, Look::Capy(state), ""));
     let middle = |size, bold, quiet| Look::Words {
@@ -353,15 +425,18 @@ fn welcome(to: &mut Build, state: State) {
         quiet,
         middle: true,
     };
-    let place = [x + 14.0, y + 134.0, wide - 28.0, 28.0];
+    let place = [x + 14.0, less + 134.0, wide - 28.0, 28.0];
     to.push(Cell::new(place, middle(20.0, true, false), greets));
-    let place = [x + 14.0, y + 164.0, wide - 28.0, 20.0];
+    let place = [x + 14.0, less + 164.0, wide - 28.0, 20.0];
     to.push(Cell::new(
         place,
         middle(13.0, false, true),
         to.t("assist.greet.ask"),
     ));
-    let all = ideas(to);
+    let mut all = ideas(to);
+    if small && to.state.talk.ready == Some(true) {
+        all.truncate(3);
+    }
     let many = if to.wide < 480.0 { 1 } else { 2 };
     let part = (wide - 28.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
     let [x, y, ..] = to.row_plain(all.len().div_ceil(many) as f32 * 58.0 + 8.0);
@@ -378,6 +453,17 @@ fn welcome(to: &mut Build, state: State) {
 
 /// What this dock could do with now, before what anyone may wish.
 fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
+    if to.state.talk.ready != Some(true) {
+        // What she does with no account, and how to talk with her.
+        let deeds = DEEDS.into_iter().take(4);
+        let deeds = deeds.map(|(deed, key, glyph)| (glyph, to.t(key).into(), act("deed", deed)));
+        let mut all: Vec<_> = deeds.collect();
+        if to.state.talk.ready == Some(false) {
+            let goes = Act::Pref(Pref::Go("assistant"));
+            all.push(("lock", to.t("assist.connectFirst").into(), goes));
+        }
+        return all;
+    }
     let pins = to.now["pinned"].as_array();
     let pins = || pins.into_iter().flatten();
     let inside = |pin: &'_ Value| pin["children"].as_array().cloned().unwrap_or_default();
@@ -420,13 +506,9 @@ fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
     all
 }
 
-/// Who one speaks with, and what she is doing.
-fn head(to: &mut Build, state: State) {
-    let [x, y, wide, _] = to.row_plain(54.0);
-    let long = (to.measure)("Booki", 14.0, 600) + 4.0;
-    let name = [x + 16.0, y + 17.0, long, 20.0];
-    to.push(Cell::new(name, words(14.0, true, false), "Booki"));
-    let does = to.t(match state {
+/// What she is doing, in words.
+pub(crate) const fn does(state: State) -> &'static str {
+    match state {
         State::Calm | State::Pleased => "assist.is.ready",
         State::Listens => "assist.is.listens",
         State::Thinks => "assist.is.thinks",
@@ -434,7 +516,16 @@ fn head(to: &mut Build, state: State) {
         State::Writes => "assist.is.writes",
         State::Unsure => "assist.is.unsure",
         State::Asleep => "assist.is.asleep",
-    });
+    }
+}
+
+/// Who one speaks with, and what she is doing.
+fn head(to: &mut Build, state: State) {
+    let [x, y, wide, _] = to.row_plain(54.0);
+    let long = (to.measure)("Booki", 14.0, 600) + 4.0;
+    let name = [x + 16.0, y + 17.0, long, 20.0];
+    to.push(Cell::new(name, words(14.0, true, false), "Booki"));
+    let does = to.t(does(state));
     let place = [x + long + 24.0, y + 18.0, wide - long - 210.0, 18.0];
     to.push(Cell::new(place, words(12.5, false, true), does));
     let says = to.t("assist.begin");
@@ -679,10 +770,13 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     if let Some(pins) = pins {
         next["pinned"] = pins.clone();
     }
-    let [x, y, wide, _] = to.row(150.0);
-    if let Some(sample) = to.sample(&next) {
-        let place = [x + 12.0, y + 12.0, wide - 24.0, 126.0];
-        to.push(Cell::new(place, Look::Stage(sample), ""));
+    // By the dock, the dock itself is there to be seen.
+    if to.wide >= SMALL {
+        let [x, y, wide, _] = to.row(150.0);
+        if let Some(sample) = to.sample(&next) {
+            let place = [x + 12.0, y + 12.0, wide - 24.0, 126.0];
+            to.push(Cell::new(place, Look::Stage(sample), ""));
+        }
     }
     let mut all = pin_changes(&to.now["pinned"], &next["pinned"], to);
     for (key, value) in settings {
@@ -1085,7 +1179,8 @@ fn sends(to: &mut Build) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::drawn;
+    use super::super::super::words::words as words_of;
+    use super::super::tests::{drawn, see};
     use super::super::Prefs;
     use super::*;
 
@@ -1258,6 +1353,48 @@ mod tests {
         prefs.talk.typed = None;
         let sheet = drawn(&prefs, &now, 900.0, "en");
         assert!(sheet.cells.iter().any(|cell| cell.name == "Now a note"));
+    }
+
+    /// What is by the dock, as its panel has it.
+    fn by_the_dock(prefs: &Prefs, now: &Value, lang: &str) -> Vec<Cell> {
+        let measure = |text: &str, size: f32, _: i32| text.chars().count() as f32 * size * 0.55;
+        let cells = see(|eyes| {
+            let words = (words_of(lang), now, prefs);
+            let mut to = Build::new([0.0, 56.0, 372.0], words, (&measure, eyes));
+            small(&mut to);
+            let end = to.y;
+            asks(&mut to, end, true);
+            to.cells
+        });
+        for cell in &cells {
+            let [x, _, w, h] = cell.at;
+            let inside = x >= 0.0 && x + w <= 372.5 && w > 0.0 && h > 0.0;
+            assert!(inside, "{lang} {:?} {}", cell.at, cell.name);
+        }
+        cells
+    }
+
+    #[test]
+    fn by_the_dock_it_is_the_same_talk_and_fits() {
+        let now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            for ready in [None, Some(false), Some(true)] {
+                let mut prefs = at_ready(true);
+                prefs.talk.ready = ready;
+                let cells = by_the_dock(&prefs, &now, lang);
+                let does = |cell: &Cell| cell.act.is_some();
+                assert!(cells.iter().filter(|cell| does(cell)).count() > 4);
+                prefs.talk.said = vec![(false, "Hi".into()), (true, "Hello there".into())];
+                prefs.talk.learned = vec!["Likes green".into()];
+                prefs.talk.draft = Some((None, Map::from_iter([("iconSize".into(), json!(40))])));
+                prefs.talk.next = vec!["And now a note, please".into()];
+                let cells = by_the_dock(&prefs, &now, lang);
+                let picture = |cell: &Cell| matches!(cell.look, Look::Stage(_) | Look::Card);
+                assert!(!cells.iter().any(picture), "the dock itself is there");
+                let yes = |cell: &Cell| cell.act == Some(act("ask-yes", ""));
+                assert!(cells.iter().any(yes), "{lang} {ready:?}");
+            }
+        }
     }
 
     #[test]

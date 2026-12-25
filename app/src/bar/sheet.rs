@@ -115,6 +115,8 @@ pub(crate) enum Act {
     /// Turn the sensors on.
     Warm,
     Fetch(Fetch),
+    /// The panel of the Assistant by the dock, and what is asked there.
+    Talk(String),
     /// Of Settings.
     Pref(Pref),
     /// A result of the launcher.

@@ -82,8 +82,8 @@ pub(crate) enum Known {
 }
 
 pub(super) struct Desk {
-    /// What was talked about with the Assistant, while Settings is shut.
-    pub talk: Option<(String, super::prefs::ask::Talk)>,
+    /// What is talked about with the Assistant, here or in Settings.
+    pub chat: super::prefs_talk::Chat,
     pub menu: Option<Panel>,
     which: Option<Menu>,
     anchor: Anchor,
@@ -145,7 +145,7 @@ pub(super) const HUB: &str = "__widgets";
 impl Default for Desk {
     fn default() -> Self {
         Self {
-            talk: None,
+            chat: super::prefs_talk::Chat::default(),
             menu: None,
             which: None,
             anchor: Anchor::Bar(0.0),
@@ -254,8 +254,21 @@ impl Desk {
             .chain(copied)
             .chain(self.name_at)
             .chain(self.prefs.as_ref().and_then(|prefs| prefs.next()))
+            .chain(self.chat.next())
             .min()
     }
+}
+
+/// Start to dictate, or end it: the text goes where the caret is.
+pub(super) fn dictate_here() {
+    spawn(async {
+        if let Err(error) = crate::partners::dictate().await {
+            log::warn!("dictate: {error}");
+            let opens = Button::new("", text("hex.open"), Act::OpenPartner("hex"));
+            let note = Note::failed(text("hex.failed")).with(opens);
+            tell(Tell::Note(Box::new(note)));
+        }
+    });
 }
 
 fn key_of(pins: &[PinnedApp]) -> String {
@@ -1188,6 +1201,7 @@ impl Stage {
                     Err(_) => fail("status.saveError"),
                 }
             }
+            Act::Talk(text) => self.talk_here(text),
             Act::Undo => {
                 self.undo();
             }
@@ -1208,14 +1222,7 @@ impl Stage {
     pub(super) fn dictate(&mut self) {
         // The text goes to the window behind.
         self.comings.done(Instant::now());
-        spawn(async {
-            if let Err(error) = crate::partners::dictate().await {
-                log::warn!("dictate: {error}");
-                let opens = Button::new("", text("hex.open"), Act::OpenPartner("hex"));
-                let note = Note::failed(text("hex.failed")).with(opens);
-                tell(Tell::Note(Box::new(note)));
-            }
-        });
+        dictate_here();
     }
 
     fn ask_name(&mut self, id: String) {

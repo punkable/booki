@@ -514,6 +514,13 @@ fn group(
     Ok(())
 }
 
+/// The Assistant, doing what she does.
+fn helper(pen: &Pen, state: super::capy::State, at: Box4, look: &Look) -> Result<()> {
+    let grounds = super::parts::grounds(look.skin.dark);
+    super::parts::pond(pen, at, state, grounds)?;
+    pen.line(at, Corner::Round(at[2] / 2.0), 1.0, look.ink(0.16))
+}
+
 /// The inks of a card, which can be a solid one.
 struct Wear {
     ink: Rgb,
@@ -530,6 +537,20 @@ impl Wear {
 
 fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
     let size = look.size;
+    let small = at[2].min(at[3]) * 1.5 > at[2].max(at[3]);
+    if let (Body::Helper(state, _), true) = (&card.body, small) {
+        // In the place of an icon she is one.
+        let face = centered(at, size * 0.94);
+        helper(pen, *state, face, look)?;
+        if card.mark.is_some() {
+            let side = size * 0.26;
+            let dot = [face[0] + face[2] - side, face[1], side, side];
+            let round = Corner::Round(side / 2.0);
+            pen.plate(dot, round, (look.skin.mark, 1.0))?;
+            pen.line(dot, round, 1.5, (look.skin.fill.0, 1.0))?;
+        }
+        return Ok(());
+    }
     let corner = Corner::Soft(size * 0.4);
     let solid = card.variant == "solid";
     let wear = if solid {
@@ -675,6 +696,21 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                     (RED, WHITE),
                     look.skin.fill.0,
                 )?;
+            }
+        }
+        Body::Helper(state, says) => {
+            let face = face_box(at, size, vertical);
+            helper(pen, *state, face, look)?;
+            if !vertical {
+                let [title, line] = &**says;
+                let x = face[0] + face[2] + size * 0.18;
+                let wide = at[0] + at[2] - size * 0.14 - x;
+                let (first, second) = (size * 0.36, size * 0.3);
+                let top = at[1] + (size - first - second - 1.0) / 2.0;
+                let how = Type::new(size * 0.27, 600);
+                pen.words(title, [x, top, wide, first], how, (wear.ink, 1.0))?;
+                let how = Type::new(size * 0.22, 400);
+                pen.words(line, [x, top + first + 1.0, wide, second], how, wear.quiet)?;
             }
         }
         Body::Player {

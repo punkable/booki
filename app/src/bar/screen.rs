@@ -296,6 +296,10 @@ pub(super) struct Stage {
     pub(super) bar: [f32; 4],
     /// Where the bar would go, while the hand has it.
     pub(super) goes: Option<super::moving::Goes>,
+    /// The Assistant puts the dock right before the eyes, and until when a
+    /// change is taken for hers.
+    pub(super) spell: Option<super::magic::Spell>,
+    pub(super) casts: Option<Instant>,
     /// The window's corner on the screen.
     pub(super) corner: [f32; 2],
     pub(super) shown: Vec<Shown>,
@@ -349,14 +353,14 @@ pub(super) struct Stage {
     stale: bool,
     /// How far the bar itself moved, when its tiles are to slide.
     slides: Option<f32>,
-    dark: bool,
+    pub(super) dark: bool,
     turned_at: Instant,
 }
 
 /// Around the bar: for icons that grow, counts that stick out and the shadow.
 pub(super) const AROUND: f32 = 34.0;
 /// The window has more room than that: a tile can be taken out of the bar.
-const REACH: f32 = 170.0;
+pub(super) const REACH: f32 = 170.0;
 
 impl Stage {
     fn new(app: AppHandle, queue: DispatcherQueueController, soft: bool) -> Result<Self> {
@@ -423,6 +427,8 @@ impl Stage {
             scale_now: 1.0,
             bar: [0.0; 4],
             goes: None,
+            spell: None,
+            casts: None,
             corner: [0.0; 2],
             shown: Vec::new(),
             pictures,
@@ -842,6 +848,7 @@ impl Stage {
             .collect();
         let children = self.row.Children()?;
         let mut touched = Vec::new();
+        let mut born = Vec::new();
         for (at, tile) in tiles.into_iter().enumerate() {
             let place = self.layout.places[at];
             let kept = old
@@ -870,13 +877,28 @@ impl Stage {
                 }
                 None => {
                     touched.push(at);
+                    // One that only got another size was there already.
+                    let was = |shown: &Shown| shown.tile.id == tile.id;
+                    if !old.iter().flatten().any(was) {
+                        born.push(tile.id.clone());
+                    }
                     self.make(tile, place)?
                 }
             };
             self.shown.push(shown);
         }
-        for gone in old.into_iter().flatten() {
-            let _ = children.Remove(&gone.visual);
+        let old: Vec<SpriteVisual> = old.into_iter().flatten().map(|one| one.visual).collect();
+        let changes = anew || moved || !born.is_empty() || !old.is_empty();
+        if self.enchanted(changes) {
+            self.begin_spell(&born, old);
+        } else {
+            if changes {
+                // Somebody else moves things now.
+                self.end_spell();
+            }
+            for gone in old {
+                let _ = children.Remove(&gone);
+            }
         }
         if anew || moved {
             self.new_wave();
@@ -1235,7 +1257,15 @@ impl Stage {
             return;
         }
         let mut rests = self.wave.step(along.filter(|_| grows), how, dt);
-        rests &= notch & self.settle_tiles(dt);
+        rests &= notch & self.step_spell();
+        // While it lasts, the spell has them.
+        if self
+            .spell
+            .as_ref()
+            .is_none_or(super::magic::Spell::only_light)
+        {
+            rests &= self.settle_tiles(dt);
+        }
         let close = 1.0 - (-dt / 0.07).exp();
         if (self.scroll_wanted - self.scroll).abs() > 0.3 && self.world.animations {
             self.scroll += (self.scroll_wanted - self.scroll) * close;
@@ -1322,6 +1352,18 @@ impl Stage {
                 lift,
                 push,
             } = pose;
+            let cast = self
+                .spell
+                .as_ref()
+                .and_then(|spell| spell.of(&shown.tile.id));
+            let (grown, lift) = match &cast {
+                Some(cast) => (grown * cast.scale, lift + cast.lift * size),
+                None => (grown, lift),
+            };
+            if let Some(cast) = &cast {
+                let _ = shown.visual.SetOpacity(cast.alpha);
+                let _ = shown.visual.SetRotationAngleInDegrees(cast.turn);
+            }
             let rests = grown == 1.0 && lift == 0.0 && push == 0.0 && shown.shift == 0.0;
             let mut along = shown.place.at - ROOM + push + shown.shift;
             let mut across = pad[1] - ROOM + away * lift;
@@ -1356,7 +1398,7 @@ impl Stage {
                 .visual
                 .SetCenterPoint(Vector3::new(from[0], from[1], 0.0));
             let _ = shown.visual.SetScale(Vector3::new(grown, grown, 1.0));
-            let face = usize::from(grown > 1.01).min(shown.faces.len() - 1);
+            let face = usize::from(cast.is_none() && grown > 1.01).min(shown.faces.len() - 1);
             if face != shown.face {
                 shown.face = face;
                 let _ = shown.visual.SetBrush(&shown.faces[face].2);

@@ -299,18 +299,35 @@ fn rank(pen: &Pen, sample: &Sample, mood: &Mood) -> Result<()> {
 }
 
 /// What a desktop without a picture is told by.
+/// She in her pond, by day or by night, in a circle.
+pub(super) fn pond(
+    pen: &Pen,
+    at: super::sheet::Box4,
+    state: capy::State,
+    (sky, water): (crate::colour::Rgb, crate::colour::Rgb),
+) -> Result<()> {
+    let [x, y, w, h] = at;
+    let (t, since) = capy::moment(state);
+    pen.inside(at, Corner::Round(w.min(h) / 2.0), |pen| {
+        pen.plate(at, Corner::Round(0.0), (sky, 1.0))?;
+        let under = [x, y + h * 0.58, w, h * 0.42];
+        pen.plate(under, Corner::Round(0.0), (water, 1.0))?;
+        pen.svg(&capy::drawing(state, t, since), at, 1.0)
+    })
+}
+
 fn dusk(mood: &Mood) -> crate::colour::Rgb {
-    if mood.skin.dark {
-        [0x1f, 0x3f, 0x52]
-    } else {
-        [0x86, 0xb2, 0xa7]
-    }
+    grounds(mood.skin.dark).1
 }
 fn sky(mood: &Mood) -> crate::colour::Rgb {
-    if mood.skin.dark {
-        [0x1f, 0x2a, 0x44]
+    grounds(mood.skin.dark).0
+}
+/// The sky and the water of her pond.
+pub(super) const fn grounds(dark: bool) -> (crate::colour::Rgb, crate::colour::Rgb) {
+    if dark {
+        ([0x1f, 0x2a, 0x44], [0x1f, 0x3f, 0x52])
     } else {
-        [0xf3, 0xe4, 0xcb]
+        ([0xf3, 0xe4, 0xcb], [0x86, 0xb2, 0xa7])
     }
 }
 
@@ -1133,16 +1150,9 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.plate(at, Corner::Round(16.0), fill)?;
         }
         Look::Capy(state) => {
-            let round = Corner::Round(w.min(h) / 2.0);
-            let (t, since) = capy::moment(*state);
-            // In her pond, by day or by night.
-            pen.inside(at, round, |pen| {
-                pen.plate(at, Corner::Round(0.0), (sky(mood), 1.0))?;
-                let water = [x, y + h * 0.58, w, h * 0.42];
-                pen.plate(water, Corner::Round(0.0), (dusk(mood), 1.0))?;
-                pen.svg(&capy::drawing(*state, t, since), at, 1.0)
-            })?;
-            pen.line(at, round, 1.0, mood.ink(0.1))?;
+            let grounds = (sky(mood), dusk(mood));
+            pond(pen, at, *state, grounds)?;
+            pen.line(at, Corner::Round(w.min(h) / 2.0), 1.0, mood.ink(0.1))?;
         }
         Look::Dots => {
             let (t, _) = capy::moment(capy::State::Thinks);

@@ -66,6 +66,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Al
     @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
   $pins += @($script:more | Where-Object { $_ })
   @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  if ($script:keeps) { $whole = Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json -AsHashtable; foreach ($key in $script:keeps.Keys) { $whole[$key] = $script:keeps[$key] }; $whole | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM }
   $env:BOOKI_PREFS = $Page
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   if ($Alone) { return }
@@ -242,6 +243,32 @@ Use-Named $asks; Send-Keys 'be still{ENTER}'; Start-Sleep 6; Save-Window 'still'
 $told = @((Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })
 if ('All of it, at once.' -notin $told -or 'Apply' -notin $told) { Fail 'still: without animations the answer is not there' } else { Say 'still: the answer is there without animations' }
 $null = [Booki.Win]::SetFlag(0x1043, 0, [IntPtr]1, 3); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-still'
+# The Assistant by the dock: asked there, waited for while one is somewhere else, and seen to put the dock right.
+function Find-On([string]$Class, [string]$Like) {
+  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, $Class))) {
+    if ($window.Current.Name -like '*Settings*') { continue }
+    foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like $Like) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) } }
+  }
+}
+function Push-At($At) { if (-not $At) { return $false }; foreach ($n in 6..0) { $null = [Booki.Win]::SetCursorPos($At[0] - 4 * $n, $At[1]); Start-Sleep -Milliseconds 20 }; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); $true }
+function Save-Burst([string]$Label, [int]$Many) {
+  $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $all = @(); $watch = [Diagnostics.Stopwatch]::StartNew()
+  foreach ($n in 0..($Many - 1)) { $image = [System.Drawing.Bitmap]::new($area.Width, 190); $on = [System.Drawing.Graphics]::FromImage($image); $on.CopyFromScreen(0, $area.Height - 230, 0, 0, $image.Size); $on.Dispose(); $all += $image; $rest = 45 * ($n + 1) - $watch.ElapsedMilliseconds; if ($rest -gt 0) { Start-Sleep -Milliseconds $rest } }
+  foreach ($n in 0..($Many - 1)) { $all[$n].Save((Join-Path $Out ('{0}-{1:d2}.png' -f $Label, $n))); $all[$n].Dispose() }
+}
+$env:BOOKI_ANSWERS = $answers; $chats = '{"say": "Your chats go together, and the biggest things first.", "do": ["tidy"], "next": ["Now make it dark"]}'
+@($chats, '{"say": "I am here, and I waited for you."}', '{"say": "From the launcher too."}') | Set-Content $answers -Encoding utf8NoBOM
+$script:more = @(@{ id = 'her'; kind = 'widget'; widget = 'assistant' }) + (& $mess); $script:keeps = @{ autoHideMode = 'off' }; Start-Settings 'prefs-helper' 'light' '' $true; Start-Sleep 10
+Save-Screen 'helper-dock'; $was = Read-Board
+if (-not (Push-At (Find-On 'BookiHands' 'Assistant*'))) { Fail 'helper: she is not on the dock' }
+Start-Sleep 2; Save-Screen 'helper-open'; Send-Keys 'put my chats together'; Start-Sleep -Milliseconds 400; Save-Screen 'helper-listens'; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Screen 'helper-thinks'
+Start-Sleep 5; Save-Screen 'helper-proposal'; if (-not (Push-At (Find-On 'BookiPanel' 'Apply'))) { Fail 'helper: there is nothing to apply' }
+Save-Burst 'magic' 34; Start-Sleep 1; Save-Screen 'helper-done'; $now = Read-Board; Say "helper: it was $was"; Say "helper: it is $now"; if ($now -eq $was) { Fail 'helper: the dock is the same' }
+$null = Push-At (Find-On 'BookiPanel' 'Ask or say*'); Send-Keys 'are you there my friend{ENTER}'; Start-Sleep -Milliseconds 300; $null = Push-At @(30, 300); Start-Sleep -Milliseconds 2600; Save-Screen 'helper-away'
+if (-not (Find-On 'BookiPanel' 'I am here*')) { Fail 'helper: her answer was not waited for' }
+Start-Sleep 12; if (Find-On 'BookiPanel' 'I am here*') { Fail 'helper: it did not go by itself' } else { Say 'helper: it stayed to be read, and went by itself' }
+Send-Keys '^% '; Start-Sleep 2; Send-Keys 'put my games together'; Start-Sleep 1; Save-Screen 'helper-launcher'; if (Push-At (Find-On 'BookiPanel' 'put my games*')) { Start-Sleep 5; Save-Screen 'helper-asked'; if (-not (Find-On 'BookiPanel' 'From the launcher*')) { Fail 'helper: the launcher did not ask her' } } else { Fail 'helper: the launcher does not offer her' }
+$script:keeps = $null; $script:more = @(); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-helper'
 # A window of others where the notch is: one with nothing to be seen, as a dictation leaves it, and one that is seen.
 Start-Settings 'prefs-beside' 'dark' '' $true; Start-Sleep 9
 function Get-Notch { $one = [IntPtr]::Zero; while (($one = [Booki.Win]::FindWindowExW([IntPtr]::Zero, $one, 'BookiHands', [NullString]::Value)) -ne [IntPtr]::Zero) { if ([Booki.Win]::IsWindowVisible($one)) { $box = [System.Drawing.Rectangle]::Empty; $null = [Booki.Win]::GetWindowRect($one, [ref]$box); return "$([int](($box.X + $box.Width) / 2)),$($box.Y)" } }; 'none' }

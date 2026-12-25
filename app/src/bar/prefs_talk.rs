@@ -24,6 +24,53 @@ const TROUBLE: [&str; 9] = [
     "shape", "key", "plan", "region", "limit", "offline", "answer", "text", "secret",
 ];
 
+/// The conversation, one for the dock and for Settings: what is said in one is
+/// there in the other. It lasts while Booki runs and is never on the disk.
+#[derive(Default)]
+pub(super) struct Chat {
+    session: String,
+    pub talk: ask::Talk,
+    /// When she has to look different, when she did last, and what for.
+    beat_at: Option<Instant>,
+    beaten: Option<Instant>,
+    beat_for: Option<(capy::State, bool)>,
+    /// What was being written when its place was shut.
+    pub kept: String,
+    /// Something was answered while nobody looked.
+    pub news: bool,
+    /// The person went to another window while she was at it: her panel stays
+    /// until it can be read, and shuts by itself.
+    pub left: bool,
+    /// A deed of the dock is being thought out.
+    deed: bool,
+    leaves_at: Option<Instant>,
+}
+
+impl Chat {
+    pub(super) fn next(&self) -> Option<Instant> {
+        self.beat_at.into_iter().chain(self.leaves_at).min()
+    }
+    /// The dock is being put right, or what will change of it is written.
+    pub(super) fn works(&self) -> bool {
+        self.deed || (self.talk.busy && self.talk.state("") == capy::State::Writes)
+    }
+    /// Somebody is at it again.
+    pub(super) fn tended(&mut self) {
+        (self.left, self.leaves_at) = (false, None);
+        self.talk.sleeps = false;
+    }
+    /// She is thinking of it, or has not finished saying it.
+    pub(super) fn at_it(&self) -> bool {
+        self.talk.busy || self.talk.typed.is_some()
+    }
+}
+
+/// How long it takes to read, before what says it goes.
+fn reading(text: &str) -> Duration {
+    let letters = text.chars().count() as u64;
+    Duration::from_millis((5_000 + letters * 45).min(20_000))
+}
+
 fn trouble(error: &str) -> String {
     let known = TROUBLE.into_iter().find(|one| *one == error);
     known.unwrap_or("offline").into()
@@ -78,15 +125,139 @@ fn kind_name(kind: &str) -> String {
 }
 
 impl Stage {
+    fn talks_in_settings(&self) -> bool {
+        let open = self.desk.prefs.as_ref();
+        open.is_some_and(|open| open.state.page == "assistant")
+    }
+    pub(super) fn talks_on_dock(&self) -> bool {
+        self.gauge_kind() == super::gauge::ASSISTANT
+    }
+
+    /// What the person is writing to her.
+    fn asked(&self) -> String {
+        if self.talks_on_dock() {
+            let gauge = self.desk.gauge.as_ref();
+            return gauge.map_or(String::new(), |gauge| gauge.written.clone());
+        }
+        let open = self.desk.prefs.as_ref();
+        let open = open.filter(|open| open.state.writing == "ask");
+        open.map_or(String::new(), |open| open.state.written.clone())
+    }
+
+    /// Have this written where it is asked, to go on from it.
+    fn write_ask(&mut self, text: String) {
+        if self.talks_on_dock() {
+            if let Some(gauge) = &mut self.desk.gauge {
+                gauge.written = text;
+            }
+        } else if let Some(open) = &mut self.desk.prefs {
+            open.state.writing = "ask";
+            open.state.written = text;
+        } else {
+            self.desk.chat.kept = text;
+        }
+    }
+
+    /// Wherever it is seen.
+    pub(super) fn show_talk(&mut self) {
+        self.show_prefs(None);
+        if self.talks_on_dock() {
+            self.show_gauge(false);
+        }
+        self.see_talk();
+        self.tell_tile();
+    }
+
+    /// Her card on the dock is told what she does.
+    fn tell_tile(&mut self) {
+        let chat = &self.desk.chat;
+        let state = match chat.talk.state(&self.asked()) {
+            // Asleep she would never keep still.
+            capy::State::Asleep => capy::State::Calm,
+            state => state,
+        };
+        let said = chat.talk.last().unwrap_or("").trim();
+        let said: String = said.chars().take(80).collect();
+        let now = super::cards::Helper {
+            state,
+            said,
+            news: chat.news,
+        };
+        if self.around.readings.helper != now {
+            self.around.readings.helper = now;
+            self.refresh();
+        }
+    }
+
+    /// Ask whether there is a key, once.
+    pub(super) fn ask_ready(&mut self) {
+        if self.desk.chat.talk.ready.is_none() {
+            spawn(async {
+                let ready = assistant::assistant_status().await.has_key;
+                know(Fact::Talk(Said::Ready(ready)));
+            });
+        }
+    }
+
+    /// Her panel by the dock; `text`: and ask her that.
+    pub(super) fn talk_here(&mut self, text: String) {
+        let own =
+            |pin: &crate::config::PinnedApp| pin.widget.as_deref() == Some(super::gauge::ASSISTANT);
+        let pin = self.cfg.pinned.iter().find(|pin| own(pin));
+        let id = pin.map(|pin| pin.id.clone());
+        if !self.talks_on_dock() {
+            let id = id.unwrap_or_else(|| super::gauge::ASSISTANT_ALONE.into());
+            let at = self.shown.iter().position(|shown| shown.tile.id == id);
+            let anchor = self.beside_tile(at);
+            self.open_gauge(&id, anchor, true);
+        }
+        if !text.is_empty() {
+            self.put_question(text, false);
+        }
+    }
+
+    /// What was accepted, on the disk; with Settings open or without.
+    fn keep_all(&mut self, all: serde_json::Map<String, Value>) {
+        // What is not of the dock itself changes with no show.
+        if !all.is_empty() {
+            self.enchant();
+        }
+        if self.desk.prefs.is_some() {
+            for (key, value) in all {
+                self.set_pref(&key, value);
+            }
+            return self.keep_prefs();
+        }
+        let app = self.app;
+        spawn(async move {
+            let mut patch = serde_json::Map::new();
+            let mut now = serde_json::to_value(&*crate::config::snapshot()).unwrap_or_default();
+            for (path, value) in all {
+                // "notchLive.media" is kept with the rest of its own.
+                let whole = path.split('.').next().unwrap_or(&path).to_string();
+                super::prefs::build::put(&mut now, &path, value);
+                patch.insert(whole.clone(), now[&whole].clone());
+            }
+            let patch = Some(Value::Object(patch));
+            let saved = crate::settings_file::save_config(app, None, patch, None, None).await;
+            if let Err(error) = saved {
+                log::warn!("assistant: a change was not saved: {error}");
+                super::desk::fail("status.saveError");
+            }
+            let _ = app.emit("booki://config-changed", ());
+            super::screen::tell(super::screen::Tell::Settings);
+        });
+    }
+
     /// Have the dock put right, on this PC and at once.
     pub(super) fn put_right(&mut self, what: &'static str) {
         self.close_menu();
         self.keep_prefs();
-        if let Some(open) = &mut self.desk.prefs {
-            let talk = &mut open.state.talk;
-            (talk.trouble, talk.well, talk.undo, talk.draft) = (None, None, None, None);
-            talk.nothing = false;
-        }
+        let talk = &mut self.desk.chat.talk;
+        (talk.trouble, talk.well, talk.undo, talk.draft) = (None, None, None, None);
+        talk.nothing = false;
+        self.desk.chat.deed = true;
+        self.wake();
         spawn(async move {
             let done = assistant::assistant_deed(what, kind_name).await;
             know(Fact::Talk(Said::Did(what, done)));
@@ -94,12 +265,9 @@ impl Stage {
     }
 
     pub(super) fn did(&mut self, what: &'static str, done: Result<assistant::Done, String>) {
+        self.desk.chat.deed = false;
         let words = words(native_text::current());
-        let there = self
-            .desk
-            .prefs
-            .as_ref()
-            .is_some_and(|open| open.state.page == "assistant");
+        let there = self.talks_in_settings() || self.talks_on_dock();
         let (done, says) = match done {
             Ok(done) if done.after.is_some() => (Some(done), ""),
             Ok(_) => (None, "assist.well"),
@@ -111,9 +279,9 @@ impl Stage {
             let after = done.after.take()?;
             Some((done, after))
         }) else {
-            if let Some(open) = self.desk.prefs.as_mut().filter(|_| there) {
-                open.state.talk.well = Some(says);
-                return self.show_prefs(None);
+            if there {
+                self.desk.chat.talk.well = Some(says);
+                return self.show_talk();
             }
             self.say(super::notes::Note::done("info", words.get(says)));
             return;
@@ -123,14 +291,13 @@ impl Stage {
             if !there {
                 self.open_prefs(Some("assistant"));
             }
-            if let Some(open) = &mut self.desk.prefs {
-                open.state.talk.draft = serde_json::to_value(after)
-                    .ok()
-                    .map(|pins| (Some(pins), serde_json::Map::new()));
-            }
-            return self.show_prefs(None);
+            self.desk.chat.talk.draft = serde_json::to_value(after)
+                .ok()
+                .map(|pins| (Some(pins), serde_json::Map::new()));
+            return self.show_talk();
         }
         let mut same = false;
+        self.enchant();
         let saved = self.change(|pins| {
             // Somebody moved something meanwhile: theirs stays.
             let now = serde_json::to_value(&*pins).ok();
@@ -144,10 +311,8 @@ impl Stage {
             return;
         }
         if there {
-            if let Some(open) = &mut self.desk.prefs {
-                open.state.talk.undo = Some(json!({ "pinned": done.before }));
-            }
-            return self.show_prefs(None);
+            self.desk.chat.talk.undo = Some(json!({ "pinned": done.before }));
+            return self.show_talk();
         }
         let said = words.get(match what {
             "fix" => "assist.fixed",
@@ -157,17 +322,10 @@ impl Stage {
     }
 
     pub(super) fn heard_talk(&mut self, said: Said) {
-        // An answer that comes with the window shut waits for it.
-        let mut nobody = ("", String::new());
         let mut runs = Vec::new();
-        let (talk, writing, written) = match (&mut self.desk.prefs, &mut self.desk.talk) {
-            (Some(open), _) => {
-                let state = &mut open.state;
-                (&mut state.talk, &mut state.writing, &mut state.written)
-            }
-            (None, Some((_, talk))) => (talk, &mut nobody.0, &mut nobody.1),
-            (None, None) => return,
-        };
+        let mut back = None;
+        let mut answered = false;
+        let talk = &mut self.desk.chat.talk;
         match said {
             Said::Ready(ready) => {
                 talk.ready = Some(ready);
@@ -202,6 +360,7 @@ impl Stage {
             Said::Answer(turn, _) if turn != TURN.load(Ordering::Relaxed) => return,
             Said::Answer(_, Ok(answer)) => {
                 talk.busy = false;
+                answered = true;
                 let asked = talk.said.last().map(|(_, text)| text.clone());
                 if talk.said.is_empty() {
                     return; // it was stopped
@@ -244,16 +403,39 @@ impl Stage {
                 talk.typed = None;
                 talk.live.clear();
                 talk.trouble = Some(trouble(&why));
+                answered = true;
                 // The question goes back to where it can be sent again.
-                if let Some((_, text)) = talk.said.pop() {
-                    *writing = "ask";
-                    *written = text;
-                }
+                back = talk.said.pop().map(|(_, text)| text);
             }
         }
-        self.show_prefs(None);
-        self.see_talk();
+        if let Some(text) = back {
+            self.write_ask(text);
+        }
+        if answered && !self.talks_in_settings() && !self.talks_on_dock() {
+            self.tell_answer();
+        }
+        self.show_talk();
         self.bring_about(runs);
+    }
+
+    /// Nobody was looking when it came: it is said beside the dock, and her
+    /// card keeps a mark until it is seen.
+    fn tell_answer(&mut self) {
+        let words = words(native_text::current());
+        let chat = &mut self.desk.chat;
+        chat.news = true;
+        chat.talk.typed = None;
+        let says = match (&chat.talk.trouble, chat.talk.last()) {
+            (Some(why), _) => words.get(&format!("assist.err.{why}")).to_string(),
+            (None, Some(says)) => says.lines().next().unwrap_or("").to_string(),
+            (None, None) => return,
+        };
+        let short: String = says.chars().take(110).collect();
+        let more = if short.len() < says.len() { "…" } else { "" };
+        let opens =
+            super::notes::Button::new("", words.get("assist.see"), Act::Talk(String::new()));
+        let note = super::notes::Note::done("sparkles", words.get("assist.answered"));
+        self.say(note.says(format!("{short}{more}")).with(opens));
     }
 
     /// What was accepted beyond where things are.
@@ -294,32 +476,32 @@ impl Stage {
     }
 
     /// She lives: what she says is written a little more, and she moves. Only
-    /// while her page is open, and no more often than she needs.
+    /// where she is seen, and no more often than she needs.
     pub(super) fn beat_talk(&mut self) {
         const REST: Duration = Duration::from_secs(90);
         let now = Instant::now();
         let calm = !self.world.animations;
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        if open.state.page != "assistant" || open.state.talk.ready != Some(true) {
-            open.beat_at = None;
+        let ready = self.desk.chat.talk.ready == Some(true);
+        let near = (self.talks_in_settings() && ready) || self.talks_on_dock();
+        let tile = self.her_tile().filter(|_| self.out && !self.dark);
+        self.leave_talk(now);
+        let written = self.asked();
+        let chat = &mut self.desk.chat;
+        let does = (chat.talk.state(&written), chat.talk.typed.is_some());
+        // On the dock alone she keeps still until somebody comes near.
+        let rests = !near && does.0 == capy::State::Calm && !self.near;
+        if (!near && tile.is_none()) || rests {
+            chat.beat_at = None;
             return;
         }
-        let written = match open.state.writing {
-            "ask" => open.state.written.clone(),
-            _ => String::new(),
-        };
-        let does = |talk: &super::prefs::ask::Talk| (talk.state(&written), talk.typed.is_some());
         // What she has to do now does not wait for the end of a rest.
-        let same = open.beat_for == Some(does(&open.state.talk));
-        if same && open.beat_at.is_some_and(|at| at > now) {
+        if chat.beat_for == Some(does) && chat.beat_at.is_some_and(|at| at > now) {
             return;
         }
         capy::STILL.set(calm);
-        let past = open.beaten.map_or(0.034, |at| (now - at).as_secs_f32());
-        open.beaten = Some(now);
-        let talk = &mut open.state.talk;
+        let past = chat.beaten.map_or(0.034, |at| (now - at).as_secs_f32());
+        chat.beaten = Some(now);
+        let talk = &mut chat.talk;
         let mut written_more = false;
         if let Some(typed) = talk.typed {
             let long = talk.last().map_or(0, |text| text.chars().count());
@@ -333,53 +515,129 @@ impl Stage {
         }
         let state = talk.state(&written);
         let (t, since) = capy::moment(state);
-        if state == capy::State::Calm && !talk.sleeps && since > REST.as_secs_f32() {
+        if near && state == capy::State::Calm && !talk.sleeps && since > REST.as_secs_f32() {
             talk.sleeps = true;
             written_more = true;
         }
         let typing = talk.typed.is_some();
-        open.beat_for = Some((state, typing));
-        let wait = if typing {
-            0.034
-        } else {
-            capy::next(state, t, since)
+        chat.beat_for = Some((state, typing));
+        let wait = match () {
+            () if typing => 0.034,
+            // A card is small: half the pictures are enough.
+            () if !near => capy::next(state, t, since).max(0.066),
+            () => capy::next(state, t, since),
         };
         // With nothing that moves, there is only somebody's hand to wait for.
         let still = calm && !typing;
-        open.beat_at = Some(now + Duration::from_secs_f32(if still { 60.0 } else { wait }));
-        open.panel.touch();
-        if written_more {
-            self.show_prefs(None);
-            self.see_talk();
+        chat.beat_at = Some(now + Duration::from_secs_f32(if still { 60.0 } else { wait }));
+        if self.talks_in_settings() {
+            if let Some(open) = &mut self.desk.prefs {
+                open.panel.touch();
+            }
         }
+        if self.talks_on_dock() {
+            if let Some(panel) = &mut self.desk.gauge_panel {
+                panel.touch();
+            }
+        }
+        if written_more {
+            self.show_talk();
+        } else {
+            self.tell_tile();
+        }
+        if let Some(at) = self.her_tile().filter(|_| tile.is_some()) {
+            self.paint_tile(at);
+        }
+        self.wake();
+    }
+
+    /// Her card on the dock, if she has one there.
+    fn her_tile(&self) -> Option<usize> {
+        use super::cards::Body;
+        use super::tiles::Face;
+        let hers =
+            |face: &Face| matches!(face, Face::Card(card) if matches!(card.body, Body::Helper(..)));
+        self.shown.iter().position(|shown| hers(&shown.tile.face))
+    }
+
+    /// The person went to another window while she was at it. Once she is done,
+    /// it stays as long as it takes to read.
+    fn leave_talk(&mut self, now: Instant) {
+        let chat = &mut self.desk.chat;
+        if !chat.left || chat.at_it() {
+            return;
+        }
+        let Some(at) = chat.leaves_at else {
+            let says = chat.talk.last().unwrap_or("");
+            chat.leaves_at = Some(now + reading(says));
+            return;
+        };
+        if now < at {
+            return;
+        }
+        let over = |panel: &super::panel::Panel| panel.shown && panel.over.is_some();
+        if self.desk.gauge_panel.as_ref().is_some_and(over) {
+            self.desk.chat.leaves_at = Some(now + Duration::from_secs(2));
+            return;
+        }
+        // What waits for an answer is not forgotten.
+        self.desk.chat.news = self.desk.chat.talk.draft.is_some();
+        self.desk.chat.tended();
+        if self.talks_on_dock() {
+            self.close_gauge();
+        }
+        self.tell_tile();
     }
 
     /// What was said last is in sight, and where to go on.
     fn see_talk(&mut self) {
+        let chat = &self.desk.chat;
+        if chat.talk.said.is_empty() {
+            return;
+        }
+        if self.talks_on_dock() {
+            let typing = chat.at_it();
+            if let Some(panel) = &mut self.desk.gauge_panel {
+                let hers = |cell: &&super::sheet::Cell| {
+                    matches!(cell.look, super::sheet::Look::Capy(_)) && !cell.fixed
+                };
+                let her = panel.sheet.cells.iter().find(hers).map(|cell| cell.at[1]);
+                let end = panel.sheet.beyond();
+                // While she speaks, from its beginning; then, what comes of it.
+                let from = her.map_or(end, |y| y - panel.sheet.view[0] - 6.0);
+                panel.scroll_to(if typing { from.min(end) } else { end });
+            }
+        }
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
-        let talks = open.state.page == "assistant" && !open.state.talk.said.is_empty();
-        if talks && open.state.writing == "ask" {
+        if open.state.page == "assistant" && open.state.writing == "ask" {
             open.panel.see_writing();
         }
     }
 
     fn put_question(&mut self, text: String, wide: bool) {
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        let state = &mut open.state;
-        let talk = &mut state.talk;
+        let chat = &mut self.desk.chat;
+        if chat.session.is_empty() {
+            chat.session = super::pins::new_id();
+        }
+        chat.tended();
+        chat.news = false;
+        let talk = &mut chat.talk;
         if text.trim().is_empty() || talk.busy {
             return;
         }
         if assistant::tells_a_secret(&text) {
             // It is not even kept in the talk.
             zeroize::Zeroize::zeroize(&mut { text });
-            zeroize::Zeroize::zeroize(&mut state.written);
             talk.trouble = Some("secret".into());
-            return self.show_prefs(None);
+            if let Some(open) = &mut self.desk.prefs {
+                zeroize::Zeroize::zeroize(&mut open.state.written);
+            }
+            if let Some(gauge) = &mut self.desk.gauge {
+                zeroize::Zeroize::zeroize(&mut gauge.written);
+            }
+            return self.show_talk();
         }
         (talk.typed, talk.sleeps) = (None, false);
         talk.learned.clear();
@@ -389,10 +647,8 @@ impl Stage {
             let says = words(native_text::current()).get(key);
             talk.said.push((true, says.into()));
             (talk.typed, talk.trouble, talk.nothing) = (Some(0), None, false);
-            state.writing = "ask";
-            state.written.clear();
-            self.show_prefs(None);
-            return self.see_talk();
+            self.write_ask(String::new());
+            return self.show_talk();
         }
         // The same request again, now with the names it lacked.
         if wide {
@@ -405,7 +661,7 @@ impl Stage {
         });
         let draft = talk.draft.as_ref().and_then(|(pins, _)| pins.clone());
         let question = assistant::Question {
-            session: open.session.clone(),
+            session: chat.session.clone(),
             text: text.clone(),
             before: before.collect(),
             draft: draft.and_then(|pins| serde_json::from_value(pins).ok()),
@@ -419,8 +675,7 @@ impl Stage {
         (talk.nothing, talk.well, talk.page) = (false, None, None);
         talk.next.clear();
         talk.live.clear();
-        state.writing = "ask";
-        state.written.clear();
+        self.write_ask(String::new());
         let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
         spawn(async move {
             let hears = move |text: &str| {
@@ -433,24 +688,26 @@ impl Stage {
             let answer = assistant::assistant_ask(question, kind_name, hears).await;
             know(Fact::Talk(Said::Answer(turn, answer.map(Box::new))));
         });
+        self.show_talk();
     }
 
     pub(super) fn do_talk(&mut self, what: &'static str, about: &str) {
         self.keep_prefs();
         let now = self.prefs_now();
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        let state = &mut open.state;
-        let talk = &mut state.talk;
+        let asked = self.asked();
+        self.desk.chat.tended();
+        let talk = &mut self.desk.chat.talk;
         match what {
             "ask" => {
                 let text = if about.is_empty() {
-                    state.written.clone()
+                    asked
                 } else {
                     about.into()
                 };
                 if text.trim().is_empty() {
+                    if self.talks_on_dock() {
+                        return self.write_in_gauge();
+                    }
                     return self.use_pref(super::prefs::Pref::Write("ask"), None);
                 }
                 self.put_question(text, false);
@@ -471,9 +728,19 @@ impl Stage {
                 TURN.fetch_add(1, Ordering::Relaxed);
                 talk.busy = false;
                 if let Some((_, text)) = talk.said.pop() {
-                    state.writing = "ask";
-                    state.written = text;
+                    self.write_ask(text);
                 }
+            }
+            "helper-add" => {
+                let pin = super::prefs_stage::new_widget(super::gauge::ASSISTANT);
+                self.change(|pins| {
+                    let has = |pin: &crate::config::PinnedApp| {
+                        pin.widget.as_deref() == Some(super::gauge::ASSISTANT)
+                    };
+                    if !pins.iter().any(has) {
+                        pins.push(pin);
+                    }
+                });
             }
             "memory-drop" => {
                 assistant::memory::drop_like(about);
@@ -503,7 +770,7 @@ impl Stage {
                     memory: std::mem::take(&mut talk.memory),
                     ..Default::default()
                 };
-                open.session = super::pins::new_id();
+                self.desk.chat.session = super::pins::new_id();
             }
             "ask-yes" => {
                 let Some((pins, mut settings)) = talk.draft.take() else {
@@ -518,10 +785,7 @@ impl Stage {
                 let before = settings.keys().map(|key| (key.clone(), was(key)));
                 let before: serde_json::Map<String, Value> = before.collect();
                 talk.undo = (!before.is_empty()).then_some(Value::Object(before));
-                for (key, value) in settings {
-                    self.set_pref(&key, value);
-                }
-                self.keep_prefs();
+                self.keep_all(settings);
                 let waits = |one: &Also| !matches!(one, Also::Task(_) | Also::Note(_));
                 if also.iter().any(waits) {
                     // Once the pins are on the disk: some of it counts on them.
@@ -536,17 +800,17 @@ impl Stage {
                     return;
                 };
                 became(talk, "undone");
-                for (key, value) in before {
-                    self.set_pref(&key, value);
-                }
-                self.keep_prefs();
+                self.keep_all(before);
             }
             "key-give" => {
                 if talk.busy {
                     return;
                 }
-                let key = Secret::new(std::mem::take(&mut state.written));
-                state.writing = "search";
+                let Some(open) = &mut self.desk.prefs else {
+                    return;
+                };
+                let key = Secret::new(std::mem::take(&mut open.state.written));
+                open.state.writing = "search";
                 if !ask::is_key(key.trim()) {
                     talk.trouble = Some("shape".into());
                     return self.show_prefs(None);
@@ -566,7 +830,7 @@ impl Stage {
                     sends: talk.sends.take(),
                     ..Default::default()
                 };
-                open.session = super::pins::new_id();
+                self.desk.chat.session = super::pins::new_id();
                 spawn(assistant::assistant_key(Secret::new(String::new())));
             }
             "far" if now["assistantGlobal"] == true => {
@@ -581,21 +845,32 @@ impl Stage {
                 }
                 self.keep_prefs();
             }
-            "far" => state.asks = Some("far".into()),
+            "far" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.asks = Some("far".into());
+                }
+            }
             "far-yes" => {
-                state.asks = None;
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.asks = None;
+                }
                 self.set_pref("assistantGlobal", true.into());
                 self.keep_prefs();
             }
             // Seen here, and copied to be read somewhere else.
-            "sends-copy" if !state.open.remove("sends-raw") => {
-                state.open.insert("sends-raw");
-                let text = talk.sends.as_ref();
-                let text = text.and_then(|all| serde_json::to_string_pretty(all).ok());
-                win::set_clipboard_text(&text.unwrap_or_default());
+            "sends-copy" => {
+                let Some(open) = &mut self.desk.prefs else {
+                    return;
+                };
+                if !open.state.open.remove("sends-raw") {
+                    open.state.open.insert("sends-raw");
+                    let text = talk.sends.as_ref();
+                    let text = text.and_then(|all| serde_json::to_string_pretty(all).ok());
+                    win::set_clipboard_text(&text.unwrap_or_default());
+                }
             }
             _ => {}
         }
-        self.show_prefs(None);
+        self.show_talk();
     }
 }

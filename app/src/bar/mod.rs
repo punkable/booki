@@ -60,6 +60,8 @@ mod hunt;
 mod layout;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod links;
+#[cfg(windows)]
+mod magic;
 mod menu;
 mod minds;
 #[cfg(windows)]
@@ -98,6 +100,8 @@ mod sheet;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sky;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod spell;
 mod sums;
 pub(crate) mod tiles;
 #[cfg(windows)]

@@ -59,6 +59,7 @@ impl Stage {
         let next = self.comings.summon(Instant::now());
         self.follow(next);
         self.look_for_partners();
+        self.ask_ready();
         let learns = self.cfg.usage_recommendations_enabled;
         let picks = || {
             let kept = std::fs::read(file()).ok();
@@ -194,6 +195,7 @@ impl Stage {
             return;
         };
         hunt.things.deeds = deeds;
+        hunt.asks = self.desk.chat.talk.ready == Some(true);
         hunt.look(&self.cfg.pinned, words);
         let sheet = hunt.sheet(words, self.cfg.focus_if_running, tallest);
         let anchor = self.middle_of_bar();
@@ -281,6 +283,10 @@ impl Stage {
             self.desk.copied_at = Some(Instant::now());
             return self.look_for_hits();
         }
+        if let Hit::Ask(text) = hit {
+            self.close_hunt();
+            return self.talk_here(text);
+        }
         hunt.learn(&hit);
         if let Some(bytes) = hunt
             .picks
@@ -294,7 +300,7 @@ impl Stage {
         self.close_hunt();
         self.comings.done(Instant::now());
         match hit {
-            Hit::Answer(_) => {}
+            Hit::Answer(_) | Hit::Ask(_) => {}
             Hit::Deed(deed) => self.do_deed(&deed.id),
             Hit::Window { path, .. } | Hit::App { path, .. } | Hit::File(FileHit { path, .. })
                 if held.ctrl =>

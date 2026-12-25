@@ -42,13 +42,7 @@ pub(super) struct Open {
     keep_at: Option<Instant>,
     disarm_at: Option<Instant>,
     /// When she of the Assistant moves again, and when she did last.
-    pub beat_at: Option<Instant>,
-    pub beaten: Option<Instant>,
-    /// What she did then, and whether it was being written.
-    pub beat_for: Option<(super::capy::State, bool)>,
     cities: Vec<Value>,
-    /// Of the talk with the assistant.
-    pub session: String,
     /// The pin that is in the hand.
     carried: Option<String>,
     /// What was changed of a pin and is not kept yet: its style and its name.
@@ -66,7 +60,7 @@ struct Edited {
 impl Open {
     pub(super) fn next(&self) -> Option<Instant> {
         let caret = self.panel.next();
-        let all = [caret, self.keep_at, self.disarm_at, self.beat_at];
+        let all = [caret, self.keep_at, self.disarm_at];
         all.into_iter().flatten().min()
     }
 
@@ -200,9 +194,6 @@ impl Stage {
         state.facts.version = env!("CARGO_PKG_VERSION").into();
         state.facts.taken = crate::hotkeys::hotkeys_refused();
         (state.mine, state.setup_seen) = (kept.mine, kept.setup_seen);
-        // What was being talked about goes on where it was.
-        let (session, talk) = self.desk.talk.take().unwrap_or_default();
-        state.talk = talk;
         if page.is_none() {
             state.page = prefs::page_of(&kept.page).unwrap_or("home");
         }
@@ -217,15 +208,7 @@ impl Stage {
             waits: Map::new(),
             keep_at: None,
             disarm_at: None,
-            beat_at: None,
-            beaten: None,
-            beat_for: None,
             cities: Vec::new(),
-            session: if session.is_empty() {
-                super::pins::new_id()
-            } else {
-                session
-            },
             carried: None,
             edited: None,
         }));
@@ -240,8 +223,9 @@ impl Stage {
     pub(super) fn shut_prefs(&mut self) {
         self.keep_prefs();
         if let Some(mut open) = self.desk.prefs.take() {
-            let talk = std::mem::take(&mut open.state.talk);
-            self.desk.talk = Some((std::mem::take(&mut open.session), talk));
+            if open.state.writing == "ask" {
+                self.desk.chat.kept = std::mem::take(&mut open.state.written);
+            }
             Kept {
                 mine: open.state.mine.clone(),
                 page: open.state.page.into(),
@@ -317,6 +301,8 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
+        // One conversation, wherever it is seen.
+        open.state.talk = self.desk.chat.talk.clone();
         if open.state.page == "appearance" && open.state.before.is_none() {
             // How it was when the page was opened, to come back to it.
             open.state.before = Some(look::look_of(&now));
@@ -465,16 +451,16 @@ impl Stage {
             "profiles" => ask_profiles(),
             "plugins" => ask_tools(),
             "assistant" => {
-                if open.state.talk.ready.is_none() {
-                    spawn(async {
-                        let ready = crate::assistant::assistant_status().await.has_key;
-                        know(Fact::Talk(Said::Ready(ready)));
-                    });
-                }
-                self.ask_missing();
                 if let Some(open) = &mut self.desk.prefs {
-                    open.state.talk.memory = crate::assistant::memory::read().likes;
+                    if open.state.written.is_empty() && !self.desk.chat.kept.is_empty() {
+                        open.state.writing = "ask";
+                        open.state.written = std::mem::take(&mut self.desk.chat.kept);
+                    }
                 }
+                self.desk.chat.news = false;
+                self.ask_ready();
+                self.ask_missing();
+                self.desk.chat.talk.memory = crate::assistant::memory::read().likes;
                 spawn(async {
                     let sends = crate::assistant::assistant_sends().await;
                     know(Fact::Talk(Said::Sends(sends.unwrap_or_default())));
@@ -630,9 +616,7 @@ impl Stage {
             self.try_on();
         }
         for used in all {
-            if let Some(open) = &mut self.desk.prefs {
-                open.state.talk.sleeps = false;
-            }
+            self.desk.chat.talk.sleeps = false;
             match used {
                 // Several at once, as in Explorer.
                 Used::Act(_, Act::Pref(Pref::Do("pin-open" | "pin-fold", id)), held)
@@ -708,7 +692,7 @@ impl Stage {
                         match open.state.writing {
                             "pin.name" => self.name_pin(&written),
                             // The key was refused, and is another one now.
-                            "key" => open.state.talk.trouble = None,
+                            "key" => self.desk.chat.talk.trouble = None,
                             path @ ("hours.from" | "hours.to") => {
                                 if let Some(at) = super::chores::time_of(&written) {
                                     let path = match path {
