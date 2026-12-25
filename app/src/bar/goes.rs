@@ -107,12 +107,20 @@ impl Stage {
         self.refresh();
         // On its way before it is on the screen: the other way round it was
         // seen in its place for an instant, and then coming to it.
-        if self.flow(true).is_none() {
+        let flows = self.flow(true).is_some();
+        if !flows {
             self.settle_body();
             self.slide(true);
         }
         self.settle_window();
-        self.hide_notch();
+        if flows {
+            // Windows shows what is new a moment later: until then the notch
+            // it comes out of is still there, or there would be nothing.
+            self.close_card();
+            self.notch_goes_at = Some(Instant::now() + Duration::from_millis(60));
+        } else {
+            self.hide_notch();
+        }
         self.move_note();
         // The pointer may already be where it comes out.
         self.wake();
@@ -121,10 +129,14 @@ impl Stage {
     pub(super) fn tuck(&mut self) {
         self.hint.hide();
         self.hands.hide();
+        self.notch_goes_at = None;
         let leaves = self.flow(false).unwrap_or_else(|| {
             self.settle_body();
             self.slide(false);
-            LEAVES
+            match self.world.animations {
+                true => LEAVES,
+                false => Duration::ZERO,
+            }
         });
         self.leaves_at = Some(Instant::now() + leaves);
         self.over = None;
@@ -145,6 +157,9 @@ impl Stage {
     /// What was due by now. False when nothing was.
     pub(super) fn due(&mut self) {
         let now = Instant::now();
+        if self.notch_goes_at.take_if(|at| now >= *at).is_some() && self.out {
+            self.hide_notch();
+        }
         if self.leaves_at.is_some_and(|at| now >= at) {
             // What it flowed into is there before it goes: nothing blinks.
             let flowed = self.flows_until.is_some();
@@ -179,6 +194,7 @@ impl Stage {
     pub(super) fn next_due(&self) -> Option<Instant> {
         [
             self.leaves_at,
+            self.notch_goes_at,
             self.flows_until,
             self.starting.as_ref().map(|(_, at)| *at),
             self.hint_at,

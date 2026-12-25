@@ -303,10 +303,10 @@ fn tip(to: &mut Build, [_, widgets, groups]: [usize; 3]) {
     let button = (to.measure)(label, 13.0, 600) + 30.0;
     let room = to.wide - 78.0 - button - 88.0;
     let tall = to.tall(says, 13.0, room);
-    let high = (tall + 28.0).max(64.0);
+    let high = (tall + 28.0).max(70.0);
     let [x, y, wide, _] = to.row(high);
-    let logo = [x + 16.0, y + (high - 38.0) / 2.0, 38.0, 38.0];
-    to.push(Cell::new(logo, Look::Logo("brand:front"), ""));
+    let logo = [x + 4.0, y + (high - 62.0) / 2.0, 62.0, 62.0];
+    to.push(Cell::new(logo, Look::Logo("brand:points"), ""));
     let place = [x + 70.0, y + (high - tall) / 2.0, room, tall];
     to.push(Cell::new(place, words(13.0, false, false), says));
     let mut end = x + wide - 10.0;

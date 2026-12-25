@@ -477,6 +477,21 @@ impl Panel {
         there.then_some([area.right as f32 / scale, area.bottom as f32 / scale])
     }
 
+    /// Where its inside ends on the screen, in pixels, and its scale. Only as
+    /// large as the screen: a smaller one can be moved.
+    pub(super) fn ends(&self) -> Option<(f32, f32)> {
+        if !unsafe { IsZoomed(self.window) }.as_bool() {
+            return None;
+        }
+        let mut area = RECT::default();
+        let mut corner = POINT::default();
+        unsafe {
+            GetClientRect(self.window, &mut area).ok()?;
+            ClientToScreen(self.window, &mut corner).ok().ok()?;
+        }
+        Some(((corner.y + area.bottom) as f32, self.scale.max(0.1)))
+    }
+
     /// The same, when that size was chosen: not a whole screen, nor none.
     pub(super) fn usual_size(&mut self) -> Option<[f32; 2]> {
         let (whole, away) = unsafe { (IsZoomed(self.window), IsIconic(self.window)) };

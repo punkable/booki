@@ -91,6 +91,7 @@ pub(super) fn page(to: &mut Build) {
         if some.is_empty() {
             continue;
         }
+        to.level();
         head(to, to.t(title), 0, None);
         for (id, name, glyph, hue) in some {
             let tool = of(id).unwrap_or_else(|| Tool {

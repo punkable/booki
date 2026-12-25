@@ -123,9 +123,9 @@ impl Fresh {
         }
         let shown = self.shown(ignored, on_dock);
         if shown.is_empty() {
-            let mark = [PAD + INNER / 2.0 - 14.0, y + 6.0, 28.0, 28.0];
-            cells.push(Cell::new(mark, Look::Mark("check", Kind::Primary), ""));
-            y = nothing(cells, y + 34.0, words.get("up.none"));
+            let bed = [PAD + INNER / 2.0 - 56.0, y, 112.0, 112.0];
+            cells.push(Cell::new(bed, Look::Logo("brand:thumb"), ""));
+            y = nothing(cells, y + 106.0, words.get("up.none"));
             return self.rest(cells, y, ignored, words);
         }
         if let Some((nth, many, part)) = self.goes() {

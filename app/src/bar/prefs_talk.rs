@@ -336,6 +336,17 @@ impl Stage {
                         // It was opened before this was known.
                         self.write_in_gauge();
                     }
+                    let open = self.desk.prefs.as_mut();
+                    let open = open.filter(|open| {
+                        open.state.page == "assistant"
+                            && open.state.writing == "search"
+                            && open.state.written.is_empty()
+                            && open.state.sought.is_none()
+                    });
+                    if let Some(open) = open {
+                        open.state.writing = "ask";
+                        open.state.written = std::mem::take(&mut self.desk.chat.kept);
+                    }
                 }
             }
             Said::Live(turn, _) if turn != TURN.load(Ordering::Relaxed) => return,

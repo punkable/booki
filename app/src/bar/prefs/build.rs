@@ -40,7 +40,8 @@ pub(crate) struct Build<'a> {
     /// In a wide window the parts go in two columns, each this wide.
     pub column: Option<f32>,
     /// Where each part begins: its first cell, and how far down.
-    blocks: Vec<(usize, f32)>,
+    /// True for one under all that came before, in both columns.
+    blocks: Vec<(usize, f32, bool)>,
     /// A part has just begun, and this card is its own.
     begun: bool,
     /// What stays at the bottom takes this much.
@@ -211,10 +212,18 @@ impl<'a> Build<'a> {
 
     /// Another part begins here.
     fn block(&mut self) {
+        self.begins(false);
+    }
+    /// What comes now is another matter: it begins under both columns.
+    pub(crate) fn level(&mut self) {
+        self.end("");
+        self.begins(true);
+    }
+    fn begins(&mut self, level: bool) {
         let Some(column) = self.column else { return };
         // What was over the parts had all the room.
         self.wide = column;
-        self.blocks.push((self.cells.len(), self.y));
+        self.blocks.push((self.cells.len(), self.y, level));
     }
 
     /// The parts in two columns, each one where there is more room, in the
@@ -227,8 +236,12 @@ impl<'a> Build<'a> {
         let last = (self.cells.len(), self.y);
         let mut tops = [begins[0].1; 2];
         let mut moved = Vec::new();
-        for (nth, (from, y)) in begins.iter().copied().enumerate() {
-            let (until, end) = begins.get(nth + 1).copied().unwrap_or(last);
+        for (nth, (from, y, level)) in begins.iter().copied().enumerate() {
+            let next = begins.get(nth + 1).map(|(cell, y, _)| (*cell, *y));
+            let (until, end) = next.unwrap_or(last);
+            if level {
+                tops = [tops[0].max(tops[1]); 2];
+            }
             let side = usize::from(tops[1] < tops[0]);
             let by = [side as f32 * (column + GAP), tops[side] - y];
             for cell in &mut self.cells[from..until] {
@@ -243,6 +256,10 @@ impl<'a> Build<'a> {
             }
             moved.push((y, end, by[1]));
             tops[side] += end - y;
+            if level {
+                // Its name is over what both columns have of it.
+                tops[1] = tops[0];
+            }
         }
         for (_, at) in &mut self.places {
             let its = moved.iter().find(|(y, end, _)| *at >= *y && *at < *end);

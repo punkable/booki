@@ -130,6 +130,8 @@ pub(crate) enum Update {
 }
 
 pub(crate) struct Prefs {
+    /// How much of the window is under the dock, at its end.
+    pub under: f32,
     pub page: &'static str,
     /// The parts that are not folded away.
     pub open: HashSet<&'static str>,
@@ -188,6 +190,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             page: "home",
+            under: 0.0,
             open: HashSet::new(),
             writing: "search",
             written: String::new(),
@@ -419,7 +422,8 @@ impl Prefs {
         (now, words, eyes): (&Value, &Words, Eyes),
         measure: Measure,
     ) -> (Sheet, Option<f32>) {
-        let [w, h] = size;
+        // The dock may be over the end of it.
+        let [w, h] = [size[0], size[1] - self.under];
         let room = w - SIDE;
         // A line longer than this is lost by the eye: with more room there are
         // two columns, or more things beside each other.
@@ -427,7 +431,7 @@ impl Prefs {
         let two = all >= 1040.0 && COLUMNS.contains(&self.page) && self.pin.is_none();
         let wide = match self.page {
             _ if two => all,
-            "apps" | "widgets" | "assistant" if self.pin.is_none() => all.min(1040.0),
+            "apps" | "widgets" | "assistant" if self.pin.is_none() => all,
             _ => all.min(760.0),
         };
         let x = SIDE + ((room - all) / 2.0).max(20.0);

@@ -330,6 +330,8 @@ pub(super) struct Stage {
     pub(super) begun: bool,
     /// When it is out of sight, once it leaves.
     pub(super) leaves_at: Option<Instant>,
+    /// When the notch it came out of is taken away.
+    pub(super) notch_goes_at: Option<Instant>,
     /// The bar is on its way until then.
     slides_until: std::cell::Cell<Option<Instant>>,
     /// The bar and the notch as one body, and when it is all one of them.
@@ -456,6 +458,7 @@ impl Stage {
             comings: Comings::default(),
             begun: false,
             leaves_at: None,
+            notch_goes_at: None,
             slides_until: Default::default(),
             liquid: Default::default(),
             flows_until: None,
@@ -1525,6 +1528,11 @@ impl Stage {
     pub(super) fn slide(&self, out: bool) {
         let moved = || -> Result<()> {
             let compositor = &self.paint.compositor;
+            // With the animations of Windows off it is there, or it is not.
+            if !self.world.animations {
+                self.root.StopAnimation(windows::core::h!("Offset"))?;
+                return self.root.SetOffset(Vector3::new(0.0, 0.0, 0.0));
+            }
             let depth = (self.layout.depth + 12.0) * self.scale;
             let hidden = match self.cfg.edge.as_str() {
                 "top" => [0.0, -depth],
@@ -1537,12 +1545,7 @@ impl Stage {
             } else {
                 [[0.0, 0.0], hidden]
             };
-            let calm = !self.world.animations;
-            let time = Duration::from_millis(if calm {
-                1
-            } else {
-                [167, 250][usize::from(out)]
-            });
+            let time = Duration::from_millis([167, 250][usize::from(out)]);
             let ease = &self.ease[usize::from(!out)];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
             // Turned round half way, it goes on from where it is: from the
