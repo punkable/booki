@@ -402,7 +402,8 @@ fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
         (glyph, says, does)
     };
     let hour = to.eyes.now.hour;
-    if !(7..20).contains(&hour) && to.text("theme", "system") != "dark" {
+    let night = !(7..20).contains(&hour) && to.text("theme", "system") != "dark";
+    if night {
         all.push(wish("moon", "assist.idea.night"));
     }
     if !has("weather") {
@@ -410,7 +411,10 @@ fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
     }
     all.push(wish("bell", "assist.wish2"));
     all.push(wish("folder", "assist.wish1"));
-    all.push(wish("sliders", "assist.wish3"));
+    if !night {
+        // The other one is much the same.
+        all.push(wish("sliders", "assist.wish3"));
+    }
     all.push(wish("timer", "assist.idea.focus"));
     all.truncate(4);
     all

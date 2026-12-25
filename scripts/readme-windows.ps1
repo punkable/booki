@@ -174,11 +174,11 @@ $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
 '{"say": "Night it is. I make it dark and a little smaller, and it goes away while a window needs the room.", "settings": {"theme": "dark", "iconSize": 40, "autoHideMode": "smart"}, "remember": ["Likes a dark, small dock"], "next": ["Bring it back by day"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
 Use-Booki 'assistant' @{ theme = 'light' } 'assistant' {
   $box = Save-Place 'assistant'; $ask = Find-Named "Ask or say what you want to change$([char]0x2026)"; if (-not $ask) { throw 'there is nowhere to ask' }
-  $null = [Booki.Desk]::SetCursorPos($ask[0], $ask[1]); Push-Button; $null = [Booki.Desk]::SetCursorPos(4, 4)
+  Move-Hand $ask[0] $ask[1]; Push-Button; Start-Sleep -Milliseconds 300; $null = [Booki.Desk]::SetCursorPos(4, 4)
   $says = 'Dark, smaller, and out of my way'; $script:yes = $null
   Save-Clip 'clip-assistant' @($box.Left, $box.Top, ($box.Right - $box.Left), ($box.Bottom - $box.Top)) 250 { param($n)
     if ($n -ge 14 -and $n -lt 14 + 2 * $says.Length) { if ($n % 2 -eq 0) { [System.Windows.Forms.SendKeys]::SendWait([string]$says[($n - 14) / 2]) } } elseif ($n -eq 84) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
-    elseif ($n -ge 190 -and -not $script:yes) { $script:yes = Find-Named 'Apply'; if ($script:yes) { $null = [Booki.Desk]::SetCursorPos($script:yes[0], $script:yes[1]); Push-Button } } }
+    elseif ($n -ge 190 -and -not $script:yes) { $script:yes = Find-Named 'Apply'; if ($script:yes) { Move-Hand $script:yes[0] $script:yes[1]; Push-Button } } }
   Say "assistant: it was applied: $([bool]$script:yes)"; Save-Picture 'assistant-done'
 }
 Remove-Item Env:BOOKI_ANSWERS

@@ -3,7 +3,7 @@
 //! is just as large as what can be touched.
 use crate::host::AppHandle;
 use crate::win::link_drop;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use windows::core::{w, Result};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -14,13 +14,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, LoadCursorW, RegisterClassW, SetForegroundWindow,
-    SetLayeredWindowAttributes, SetWindowPos, ShowWindow, CS_DBLCLKS, HWND_NOTOPMOST, HWND_TOPMOST,
-    IDC_ARROW, LWA_ALPHA, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-    WM_CAPTURECHANGED, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_RBUTTONUP, WM_SETFOCUS, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, GetMessagePos, LoadCursorW, RegisterClassW,
+    SetForegroundWindow, SetLayeredWindowAttributes, SetWindowPos, ShowWindow, CS_DBLCLKS,
+    HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, MA_NOACTIVATE, SWP_NOACTIVATE,
+    SWP_SHOWWINDOW, SW_HIDE, WM_CAPTURECHANGED, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETFOCUS, WM_SYSKEYDOWN, WNDCLASSW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 /// The keys that were held.
@@ -61,17 +61,41 @@ pub(super) enum Hand {
 }
 
 thread_local! {
-    static DONE: RefCell<Vec<(isize, Hand)>> = const { RefCell::new(Vec::new()) };
+    static DONE: RefCell<Vec<(isize, Hand, Where)>> = const { RefCell::new(Vec::new()) };
+    static AT: Cell<Where> = const { Cell::new(None) };
 }
-/// What was done to a window since the last time.
-pub(super) fn done(window: HWND) -> Vec<Hand> {
-    let is_mine = |(own, _): &mut (isize, Hand)| *own == window.0 as isize;
-    DONE.with_borrow_mut(|done| done.extract_if(.., is_mine).map(|(_, hand)| hand).collect())
+type Where = Option<[i32; 2]>;
+
+/// What was done to a window since the last time. While a click is seen to,
+/// the pointer is where it was then: it may be somewhere else by now.
+pub(super) fn done(window: HWND) -> Done {
+    let is_mine = |one: &mut (isize, Hand, Where)| one.0 == window.0 as isize;
+    let all = DONE.with_borrow_mut(|done| done.extract_if(.., is_mine).collect::<Vec<_>>());
+    Done(all.into_iter())
+}
+pub(super) struct Done(std::vec::IntoIter<(isize, Hand, Where)>);
+
+impl Iterator for Done {
+    type Item = Hand;
+    fn next(&mut self) -> Option<Hand> {
+        let next = self.0.next();
+        AT.set(next.and_then(|(_, _, at)| at));
+        next.map(|(_, hand, _)| hand)
+    }
+}
+impl Drop for Done {
+    fn drop(&mut self) {
+        AT.set(None);
+    }
+}
+/// Where the click that is being seen to was.
+pub(super) fn clicked_at() -> Where {
+    AT.get()
 }
 
 /// Files came over a window.
 pub(super) fn files_over(window: isize, over: bool) {
-    DONE.with_borrow_mut(|done| done.push((window, Hand::Files(over))));
+    DONE.with_borrow_mut(|done| done.push((window, Hand::Files(over), None)));
 }
 
 pub(super) fn held() -> Held {
@@ -85,7 +109,15 @@ pub(super) fn held() -> Held {
 
 /// What a window hears that the bar and a panel hear alike.
 pub(super) fn put(window: HWND, hand: Hand) {
-    DONE.with_borrow_mut(|done| done.push((window.0 as isize, hand)));
+    let clicks = matches!(
+        hand,
+        Hand::Down | Hand::Up(_) | Hand::Twice | Hand::Middle(_) | Hand::Menu
+    );
+    let at = clicks.then(|| {
+        let at = unsafe { GetMessagePos() };
+        [at as u16 as i16, (at >> 16) as u16 as i16].map(i32::from)
+    });
+    DONE.with_borrow_mut(|done| done.push((window.0 as isize, hand, at)));
 }
 
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -114,7 +146,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         }
         WM_LBUTTONUP => {
             // Before the capture goes, or it would read as taken away.
-            DONE.with_borrow_mut(|done| done.push((window.0 as isize, Hand::Up(held()))));
+            put(window, Hand::Up(held()));
             let _ = ReleaseCapture();
             return LRESULT(0);
         }
@@ -129,7 +161,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         WM_KILLFOCUS => Hand::Keys(false),
         _ => return DefWindowProcW(window, kind, w, l),
     };
-    DONE.with_borrow_mut(|done| done.push((window.0 as isize, hand)));
+    put(window, hand);
     if kind == WM_SYSKEYDOWN {
         return DefWindowProcW(window, kind, w, l);
     }

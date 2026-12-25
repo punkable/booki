@@ -43,8 +43,11 @@ pub(super) struct Press {
     pub beside: bool,
 }
 
-/// Where the pointer is on the screen.
+/// Where the pointer is on the screen, or was in the click being seen to.
 pub(super) fn pointer_at() -> Option<[i32; 2]> {
+    if let Some(at) = hands::clicked_at() {
+        return Some(at);
+    }
     let mut at = POINT::default();
     unsafe { GetCursorPos(&mut at).ok()? };
     Some([at.x, at.y])
