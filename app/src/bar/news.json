@@ -1,6 +1,39 @@
 {
  "en": [
   {
+   "version": "2.2.2",
+   "date": "Dec 25, 2026",
+   "headline": "One body, one glass",
+   "sections": [
+    [
+     "sparkles",
+     "Smoother and more comfortable",
+     [
+      "The dock comes out of the notch and goes back into it as one capsule of glass, on the four edges of the screen.",
+      "Settings make use of a large window: cards go in two columns, and the board and the library have all the room.",
+      "The conversation with the Assistant has a page for itself: you always see where to write, and what is proposed is right under the answer, with its buttons.",
+      "Updating programs goes on with its panel shut, shows how far it is and says in plain words why one failed. One app is updated from its own menu."
+     ]
+    ],
+    [
+     "widgets",
+     "Widgets",
+     [
+      "The AI widget is about OpenCode only, and in full: what is left of your plan, tokens, answers and cost of each day, and whether it is working. What Booki had put in the settings of other AI tools is taken out.",
+      "Two devices are seen at once, and one that is switched off keeps its name and its last level instead of a question mark."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "The Assistant on the dock answers also with Settings shut. In 2.2.0 there was nowhere to write.",
+      "With a panel open, the first click on something else is no longer lost."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.2.0",
    "date": "Dec 25, 2026",
    "headline": "Booki comes to the talk",
@@ -72,65 +105,42 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.1.0",
-   "date": "Dec 24, 2026",
-   "headline": "A new face, and nothing but Rust underneath",
+   "version": "2.2.2",
+   "date": "25 dic 2026",
+   "headline": "Un solo cuerpo, un solo cristal",
    "sections": [
     [
      "sparkles",
-     "A new face",
+     "Más suave y más cómodo",
      [
-      "The capybara is drawn again: on her green tile as the icon, over the dock in the logo, and asleep where there is nothing.",
-      "She has a pond of her own, by day in the light theme and by night in the dark one. You will see it in the installer and in About."
+      "El dock sale del notch y vuelve a él como una sola cápsula de cristal, en los cuatro bordes de la pantalla.",
+      "Ajustes aprovecha una ventana grande: las tarjetas van en dos columnas, y el tablero y la biblioteca usan todo el ancho.",
+      "La conversación con el Asistente tiene su propia página: siempre ves dónde escribir, y lo que propone está justo bajo su respuesta, con sus botones.",
+      "Actualizar programas sigue aunque cierres el panel, enseña cuánto lleva y dice con palabras claras por qué falló uno. Cada app se actualiza también desde su menú."
      ]
     ],
     [
-     "zap",
-     "Booki has moved to Rust",
+     "widgets",
+     "Widgets",
      [
-      "No web page and no framework is left in Booki: it draws the dock, the notch, Settings and every panel by itself.",
-      "One dock and nothing waiting in reserve. If the graphics card fails it draws without it, and if Booki falls, Windows opens it again.",
-      "The installer is 2.7 MB, before 4.2, and at rest it takes under 10 MB of memory."
-     ]
-    ],
-    [
-     "palette",
-     "Appearance",
-     [
-      "Styles change colour, material, shape and movement at once, over your own wallpaper. There are six, and you can keep yours.",
-      "The preview stays in sight while you go down, and resting on an option tries it."
-     ]
-    ],
-    [
-     "grid",
-     "Dock and groups",
-     [
-      "The first tip says how the dock is used, and Home begins with the first steps.",
-      "An icon dragged off the dock is taken off wherever you let it go, and what you bring from the desktop stays where you drop it.",
-      "A right click beside an icon opens the dock's menu."
-     ]
-    ],
-    [
-     "settings",
-     "Settings and dock",
-     [
-      "Notes have several lines, selection and undo, and are saved while you write.",
-      "Settings follow Windows' text size, touch and the screen reader."
+      "El widget de IA es solo de OpenCode, y completo: lo que queda de tu plan, tokens, respuestas y coste de cada día, y si está trabajando. Lo que Booki había puesto en los ajustes de otras IA se quita.",
+      "Se ven dos dispositivos a la vez, y el que está apagado conserva su nombre y su último nivel en vez de una interrogación."
      ]
     ],
     [
      "check",
-     "Reliability",
+     "Fiabilidad",
      [
-      "The buttons of a reminder have their words again, notices are not cut, and an icon on a network folder that is off no longer holds up the others."
+      "El Asistente del dock responde también con Ajustes cerrado. En la 2.2.0 no había dónde escribirle.",
+      "Con un panel abierto, el primer clic en otra cosa ya no se pierde."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "2.2.0",
    "date": "25 dic 2026",
@@ -203,65 +213,42 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.1.0",
-   "date": "24 dic 2026",
-   "headline": "Cara nueva, y solo Rust por debajo",
+   "version": "2.2.2",
+   "date": "25 de dez. de 2026",
+   "headline": "Um só corpo, um só vidro",
    "sections": [
     [
      "sparkles",
-     "Cara nueva",
+     "Mais suave e mais cômodo",
      [
-      "La capibara está dibujada de nuevo: sobre su ficha verde en el icono, asomada tras el dock en el logo y dormida donde no hay nada.",
-      "Tiene su propio estanque, de día en el tema claro y de noche en el oscuro. Lo verás en el instalador y en Acerca de."
+      "O dock sai do notch e volta a ele como uma só cápsula de vidro, nas quatro bordas da tela.",
+      "As Configurações aproveitam uma janela grande: os cartões vão em duas colunas, e o quadro e a biblioteca usam toda a largura.",
+      "A conversa com o Assistente tem uma página própria: você sempre vê onde escrever, e o que ele propõe fica logo abaixo da resposta, com seus botões.",
+      "A atualização de programas continua com o painel fechado, mostra o andamento e diz com palavras claras por que uma falhou. Cada app também se atualiza pelo seu menu."
      ]
     ],
     [
-     "zap",
-     "Booki se ha pasado a Rust",
+     "widgets",
+     "Widgets",
      [
-      "En Booki ya no queda ninguna página web ni ningún framework: dibuja por sí mismo el dock, el notch, Ajustes y todos los paneles.",
-      "Un solo dock, sin nada de reserva. Si falla la tarjeta gráfica, dibuja sin ella; y si Booki se cae, Windows lo vuelve a abrir.",
-      "El instalador ocupa 2,7 MB, antes 4,2, y en reposo usa menos de 10 MB de memoria."
-     ]
-    ],
-    [
-     "palette",
-     "Apariencia",
-     [
-      "Los estilos cambian color, material, forma y movimiento a la vez, sobre tu propio fondo. Hay seis y puedes guardar el tuyo.",
-      "La vista previa sigue a la vista mientras bajas, y al pasar por una opción la pruebas."
-     ]
-    ],
-    [
-     "grid",
-     "Dock y grupos",
-     [
-      "El primer consejo explica cómo se usa el dock, e Inicio empieza por los primeros pasos.",
-      "Un icono arrastrado fuera del dock se quita donde lo sueltes, y lo que traes del escritorio se queda donde lo dejas.",
-      "El clic derecho junto a un icono abre el menú del dock."
-     ]
-    ],
-    [
-     "settings",
-     "Ajustes y dock",
-     [
-      "Las notas tienen varias líneas, selección y deshacer, y se guardan mientras escribes.",
-      "Ajustes respeta el tamaño de texto de Windows, el táctil y el lector de pantalla."
+      "O widget de IA é só do OpenCode, e completo: o que resta do seu plano, tokens, respostas e custo de cada dia, e se está trabalhando. O que o Booki tinha posto nas configurações de outras IAs é retirado.",
+      "Dois dispositivos aparecem ao mesmo tempo, e o que está desligado mantém o nome e o último nível em vez de uma interrogação."
      ]
     ],
     [
      "check",
-     "Fiabilidad",
+     "Confiabilidade",
      [
-      "Los botones de los recordatorios vuelven a tener texto, los avisos no se cortan y un icono en una carpeta de red apagada ya no retrasa a los demás."
+      "O Assistente do dock responde também com as Configurações fechadas. Na 2.2.0 não havia onde escrever.",
+      "Com um painel aberto, o primeiro clique em outra coisa não se perde mais."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "2.2.0",
    "date": "25 de dez. de 2026",
@@ -334,65 +321,42 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.1.0",
-   "date": "24 de dez. de 2026",
-   "headline": "Cara nova, e só Rust por baixo",
+   "version": "2.2.2",
+   "date": "25 déc. 2026",
+   "headline": "Un seul corps, un seul verre",
    "sections": [
     [
      "sparkles",
-     "Cara nova",
+     "Plus fluide et plus confortable",
      [
-      "A capivara foi redesenhada: sobre a ficha verde no ícone, atrás do dock no logo e dormindo onde não há nada.",
-      "Ela tem seu próprio lago, de dia no tema claro e de noite no escuro. Você o verá no instalador e em Sobre."
+      "Le dock sort de l’encoche et y retourne comme une seule capsule de verre, sur les quatre bords de l’écran.",
+      "Les Paramètres profitent d’une grande fenêtre : les cartes vont sur deux colonnes, et le tableau et la bibliothèque prennent toute la largeur.",
+      "La conversation avec l’Assistant a sa propre page : vous voyez toujours où écrire, et ce qu’il propose est juste sous sa réponse, avec ses boutons.",
+      "La mise à jour des programmes continue panneau fermé, montre sa progression et dit clairement pourquoi l’une a échoué. Chaque application se met aussi à jour depuis son menu."
      ]
     ],
     [
-     "zap",
-     "O Booki passou para Rust",
+     "widgets",
+     "Widgets",
      [
-      "Não resta nenhuma página web nem framework no Booki: ele mesmo desenha o dock, o notch, as Configurações e todos os painéis.",
-      "Um só dock, sem nada de reserva. Se a placa de vídeo falhar, ele desenha sem ela; e se o Booki cair, o Windows o abre de novo.",
-      "O instalador tem 2,7 MB, antes 4,2, e em repouso usa menos de 10 MB de memória."
-     ]
-    ],
-    [
-     "palette",
-     "Aparência",
-     [
-      "Os estilos mudam cor, material, forma e movimento de uma vez, sobre o seu papel de parede. São seis, e você pode guardar o seu.",
-      "A prévia continua à vista enquanto você desce, e passar por uma opção já a experimenta."
-     ]
-    ],
-    [
-     "grid",
-     "Dock e grupos",
-     [
-      "A primeira dica explica como usar o dock, e o Início começa pelos primeiros passos.",
-      "Um ícone arrastado para fora do dock sai onde você o soltar, e o que vem da área de trabalho fica onde você deixar.",
-      "O clique direito ao lado de um ícone abre o menu do dock."
-     ]
-    ],
-    [
-     "settings",
-     "Ajustes e dock",
-     [
-      "As notas têm várias linhas, seleção e desfazer, e são salvas enquanto você escreve.",
-      "As Configurações seguem o tamanho de texto do Windows, o toque e o leitor de tela."
+      "Le widget d’IA ne concerne plus qu’OpenCode, mais en entier : ce qui reste de votre forfait, jetons, réponses et coût de chaque jour, et s’il travaille. Ce que Booki avait mis dans les réglages d’autres outils d’IA est retiré.",
+      "Deux appareils sont visibles à la fois, et celui qui est éteint garde son nom et son dernier niveau au lieu d’un point d’interrogation."
      ]
     ],
     [
      "check",
-     "Confiabilidade",
+     "Fiabilité",
      [
-      "Os botões dos lembretes têm texto de novo, os avisos não são cortados e um ícone em uma pasta de rede desligada não atrasa mais os outros."
+      "L’Assistant du dock répond aussi quand les Paramètres sont fermés. Dans la 2.2.0, il n’y avait nulle part où écrire.",
+      "Avec un panneau ouvert, le premier clic ailleurs n’est plus perdu."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "2.2.0",
    "date": "25 déc. 2026",
@@ -465,65 +429,42 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.1.0",
-   "date": "24 déc. 2026",
-   "headline": "Un nouveau visage, et rien que du Rust dessous",
+   "version": "2.2.2",
+   "date": "25. Dez. 2026",
+   "headline": "Ein Körper, ein Glas",
    "sections": [
     [
      "sparkles",
-     "Un nouveau visage",
+     "Weicher und bequemer",
      [
-      "Le capybara est redessiné : sur sa tuile verte pour l'icône, derrière le dock pour le logo, et endormi là où il n'y a rien.",
-      "Il a son étang, de jour avec le thème clair et de nuit avec le sombre. Vous le verrez dans l'installateur et dans À propos."
+      "Das Dock kommt als eine einzige Glaskapsel aus der Notch und kehrt dorthin zurück, an allen vier Bildschirmrändern.",
+      "Die Einstellungen nutzen ein großes Fenster: Karten stehen in zwei Spalten, Tafel und Bibliothek haben die ganze Breite.",
+      "Das Gespräch mit dem Assistenten hat eine eigene Seite: Das Schreibfeld ist immer sichtbar, und der Vorschlag steht direkt unter der Antwort, mit seinen Knöpfen.",
+      "Programme werden auch bei geschlossenem Fenster weiter aktualisiert, mit Fortschritt und klaren Worten, warum etwas fehlschlug. Eine einzelne App aktualisierst du über ihr Menü."
      ]
     ],
     [
-     "zap",
-     "Booki est passé à Rust",
+     "widgets",
+     "Widgets",
      [
-      "Il ne reste ni page web ni framework dans Booki : il dessine lui-même le dock, le notch, les Réglages et tous les panneaux.",
-      "Un seul dock, rien en réserve. Si la carte graphique échoue, il dessine sans elle ; si Booki tombe, Windows le rouvre.",
-      "L'installateur pèse 2,7 Mo, contre 4,2 avant, et au repos il utilise moins de 10 Mo de mémoire."
-     ]
-    ],
-    [
-     "palette",
-     "Apparence",
-     [
-      "Les styles changent couleur, matière, forme et mouvement d'un coup, sur votre fond d'écran. Il y en a six, et vous pouvez garder le vôtre.",
-      "L'aperçu reste visible quand vous descendez, et survoler une option l'essaie."
-     ]
-    ],
-    [
-     "grid",
-     "Dock et groupes",
-     [
-      "Le premier conseil explique le dock, et l'Accueil commence par les premiers pas.",
-      "Une icône glissée hors du dock est retirée où que vous la lâchiez, et ce qui vient du bureau reste où vous le posez.",
-      "Le clic droit à côté d'une icône ouvre le menu du dock."
-     ]
-    ],
-    [
-     "settings",
-     "Paramètres et dock",
-     [
-      "Les notes ont plusieurs lignes, la sélection et l'annulation, et s'enregistrent pendant que vous écrivez.",
-      "Les Réglages suivent la taille du texte de Windows, le tactile et le lecteur d'écran."
+      "Das KI-Widget dreht sich nur um OpenCode, dafür ganz: Rest deines Plans, Tokens, Antworten und Kosten je Tag, und ob es arbeitet. Was Booki in die Einstellungen anderer KI-Werkzeuge geschrieben hatte, wird entfernt.",
+      "Zwei Geräte sind gleichzeitig zu sehen, und ein ausgeschaltetes behält Namen und letzten Stand statt eines Fragezeichens."
      ]
     ],
     [
      "check",
-     "Fiabilité",
+     "Zuverlässigkeit",
      [
-      "Les boutons des rappels ont retrouvé leur texte, les avis ne sont plus coupés, et une icône sur un dossier réseau éteint ne retarde plus les autres."
+      "Der Assistent am Dock antwortet auch bei geschlossenen Einstellungen. In 2.2.0 gab es kein Feld zum Schreiben.",
+      "Bei offenem Fenster geht der erste Klick auf etwas anderes nicht mehr verloren."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "2.2.0",
    "date": "25. Dez. 2026",
@@ -593,62 +534,6 @@
      [
       "Die Wetterkarte sagt nicht mehr „nicht verfügbar“, wenn ihr Fenster das Wetter kennt, und versucht es nach einer Minute erneut, wenn das Netz ausfällt.",
       "Mit großem Text wird die Begrüßung nicht mehr abgeschnitten, und die Position des Docks ist auf jedem Hintergrund gut lesbar."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.1.0",
-   "date": "24. Dez. 2026",
-   "headline": "Ein neues Gesicht, und darunter nur noch Rust",
-   "sections": [
-    [
-     "sparkles",
-     "Ein neues Gesicht",
-     [
-      "Das Capybara ist neu gezeichnet: auf seiner grünen Kachel als Symbol, hinter dem Dock im Logo und schlafend, wo nichts ist.",
-      "Es hat einen eigenen Teich, bei Tag im hellen und bei Nacht im dunklen Design. Du siehst ihn im Installer und unter Über."
-     ]
-    ],
-    [
-     "zap",
-     "Booki ist auf Rust umgezogen",
-     [
-      "In Booki steckt keine Webseite und kein Framework mehr: Es zeichnet Dock, Notch, Einstellungen und alle Fenster selbst.",
-      "Ein Dock, nichts in Reserve. Fällt die Grafikkarte aus, zeichnet es ohne sie; stürzt Booki ab, öffnet Windows es wieder.",
-      "Der Installer ist 2,7 MB groß, vorher 4,2, und im Ruhezustand braucht es weniger als 10 MB Speicher."
-     ]
-    ],
-    [
-     "palette",
-     "Aussehen",
-     [
-      "Stile ändern Farbe, Material, Form und Bewegung auf einmal, auf deinem Hintergrund. Es gibt sechs, und du kannst deinen behalten.",
-      "Die Vorschau bleibt beim Scrollen sichtbar, und wer auf einer Option verweilt, probiert sie aus."
-     ]
-    ],
-    [
-     "grid",
-     "Dock und Gruppen",
-     [
-      "Der erste Tipp erklärt das Dock, und Start beginnt mit den ersten Schritten.",
-      "Ein Symbol, das du vom Dock ziehst, verschwindet, wo du es loslässt, und was vom Desktop kommt, bleibt, wo du es ablegst.",
-      "Ein Rechtsklick neben einem Symbol öffnet das Menü des Docks."
-     ]
-    ],
-    [
-     "settings",
-     "Einstellungen und Dock",
-     [
-      "Notizen haben mehrere Zeilen, Auswahl und Rückgängig und werden beim Schreiben gespeichert.",
-      "Die Einstellungen folgen der Textgröße von Windows, Touch und dem Screenreader."
-     ]
-    ],
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Die Knöpfe der Erinnerungen haben wieder Text, Hinweise werden nicht abgeschnitten, und ein Symbol in einem ausgeschalteten Netzwerkordner hält die anderen nicht mehr auf."
      ]
     ]
    ]

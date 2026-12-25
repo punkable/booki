@@ -18,9 +18,16 @@ export function formatReleaseDate(text, lang = curLang()) {
 }
 
 /** From 1.0 on. Before that, docs/releases in the repository. */
-export function previousReleases() { return [release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
+export function previousReleases() { return [release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
 export function currentRelease() {
+  return { version: "2.2.2", date: "2026-12-25", headline: t("release222.headline"), sections: [
+    { icon: "sparkles", title: t("release222.title"), notes: [t("release222.flow"), t("release222.settings"), t("release222.chat"), t("release222.updates")] },
+    { icon: "widgets", title: t("tab.widgets"), notes: [t("release222.opencode"), t("release222.devices")] },
+    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release222.talk"), t("release222.click")] },
+  ] };
+}
+function release220() {
   return { version: "2.2.0", date: "2026-12-25", headline: t("release220.headline"), sections: [
     { icon: "sparkles", title: t("assist.title"), notes: [t("release220.here"), t("release220.dock"), t("release220.magic"), t("release220.soul"), t("release220.care"), t("release220.tidy")] },
     { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release220.hex"), t("release220.flash")] },

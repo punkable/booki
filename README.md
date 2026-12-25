@@ -30,7 +30,7 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 Booki is a capybara, and the dock is her pond. Capybaras get on with everybody and are never in a hurry: that is how a dock should be. She looks over the bar, tells you things when they matter, helps when you ask, and sleeps where there is nothing to do.
 
-<p align="center"><img src="docs/presentation/faces.webp" width="1000" alt="Booki's faces, moving: here, listening, thinking, writing to you, preparing it, done with an orange on her head, not sure, and asleep" /></p>
+<p align="center"><img src="docs/presentation/moves.webp" width="1000" alt="Booki, whole and moving: she waves, puts on her sunglasses, dances, sits with an orange on her head, gives a thumb up and leans on the dock" /></p>
 
 <p align="center">
   <a href="#see-it-run">See it run</a> ·
@@ -65,7 +65,7 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
 | **Folders** | Look inside, search, sort, preview photos and drag files out, without opening Explorer. |
-| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, AI usage and the Assistant. |
+| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
 | **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. |
@@ -81,6 +81,8 @@ It learns what you open and when, and suggests it, without a word leaving your P
 ## Ask Booki
 
 <p align="center"><img src="docs/presentation/clip-assistant.webp" width="900" alt="The Assistant in Settings: Booki listens to &quot;Dark, smaller, and out of my way&quot;, thinks, writes her answer, shows how the dock would be, and does it when Apply is pressed" /></p>
+
+<p align="center"><img src="docs/presentation/faces.webp" width="1000" alt="Booki's faces, moving: here, listening, thinking, writing to you, preparing it, done with an orange on her head, not sure, and asleep" /></p>
 
 **With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
 

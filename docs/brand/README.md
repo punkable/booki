@@ -25,9 +25,10 @@ She is drawn once, in `data/marks.js`, and `node scripts/brand.mjs` makes everyt
 | **Small** (`marks/small.svg`) | By the clock and wherever there are 24 px or fewer |
 | **Asleep** (`marks/asleep.svg`) | Where there is nothing: an empty folder or group, nothing copied, nothing found. Never for an error |
 
+- **Whole** she is `data/rig.js`: body, arms, legs, brows, eyelids, mouth and ears apart, ten poses and what she does with them (waves, points, puts on sunglasses, dances, thinks, bathes). She is friendly and a bit of a joker, never in a hurry and never mocking. She points at a tip and gives a thumb up when all is done; she does not appear in an error.
 - `logo.svg` on light, `logowhite.svg` on dark; `logoonlytextblack.svg` and `logoonlytextwhite.svg` are the word alone.
 - Four colours: tan `#dfaa75`, brown `#b9875f`, ink `#302f35` and pond green `#2f5548` for the tile. Booki Dev has a blue tile.
-- Do not redraw, outline, tilt or shade her, and do not turn her round. Leave clear space of one ear.
+- Do not redraw, outline, tilt or shade the marks, and do not turn them round: to move her there is the rig. Leave clear space of one ear.
 - **The pond** is her place: flat bands of water, a sun or a moon, reeds and oranges, by day in the light theme and by night in the dark one. It is on the welcome, in About, in the installer and under every picture of the README. Flat colour only: no gradients, glows or glass drawn by hand.
 
 ### On things

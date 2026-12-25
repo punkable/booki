@@ -96,7 +96,12 @@ impl Fresh {
             Some(path) if on_dock.contains(path.as_str()) => 0,
             _ => 1,
         };
-        all.sort_by_key(|one| (rank(one), one.name.to_lowercase()));
+        // The one at work and those that wait, in their turn, before the rest.
+        let turn = |one: &AppUpdate| self.queue.iter().position(|id| *id == one.id);
+        all.sort_by_key(|one| {
+            let turn = turn(one).unwrap_or(usize::MAX);
+            (turn, rank(one), one.name.to_lowercase())
+        });
         all
     }
 
