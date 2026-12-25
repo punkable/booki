@@ -4,7 +4,7 @@
 //! or a time. It stays in one file on this PC, only while recommendations are
 //! on, and "Clear history" deletes it.
 use crate::config::{self, PinnedApp};
-use crate::{programs, snapshot, usage, util, win};
+use crate::{programs, usage, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -142,8 +142,7 @@ fn file() -> PathBuf {
 }
 
 fn load() -> Habits {
-    std::fs::read(file())
-        .ok()
+    crate::sealed::read(&file())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }
@@ -193,7 +192,7 @@ pub(crate) fn start() {
                 .collect();
             if habits.note(&mut session, open, &loose, today()) {
                 if let Ok(bytes) = serde_json::to_vec(&habits) {
-                    let _ = snapshot::write_bytes(&file(), &bytes);
+                    let _ = crate::sealed::write(&file(), &bytes);
                 }
             }
         }

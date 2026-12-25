@@ -295,8 +295,11 @@ Section Uninstall
     RMDir /r "$LOCALAPPDATA\${ID}"
   ${EndIf}
   ${If} $Data = 1
-    ; The assistant's key is with Windows, in its Credential Manager.
+    ; The assistant's key is with Windows, in its Credential Manager, and so is
+    ; the one of Booki's own files, that go with it.
     nsExec::Exec '"$SYSDIR\cmdkey.exe" /delete:${KEYS}/OpenCodeGo'
+    Pop $0
+    nsExec::Exec '"$SYSDIR\cmdkey.exe" /delete:${KEYS}/Files'
     Pop $0
     RMDir /r "$APPDATA\${NAME}"
     RMDir /r "$LOCALAPPDATA\${NAME}"

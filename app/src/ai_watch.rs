@@ -3,7 +3,7 @@
 //! once when a plan someone had nearly used up starts over.
 use crate::host::AppHandle;
 use crate::opencode::{self, Usage, UsageWindow};
-use crate::{config, snapshot, util, win};
+use crate::{config, util, win};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::mpsc::RecvTimeoutError;
@@ -107,8 +107,7 @@ pub(crate) fn start(app: &AppHandle) {
     let app = *app;
     let changes = config::changes();
     crate::util::quietly(move || {
-        let mut plan: Plan = std::fs::read(file())
-            .ok()
+        let mut plan: Plan = crate::sealed::read(&file())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         let mut told: Option<Usage> = None;
@@ -133,7 +132,7 @@ pub(crate) fn start(app: &AppHandle) {
                 waits |= plan.see(&now.windows, crate::clock::now_ms() / 1000);
                 told = Some(now);
                 if let Ok(bytes) = serde_json::to_vec(&plan) {
-                    let _ = snapshot::write_bytes(&file(), &bytes);
+                    let _ = crate::sealed::write(&file(), &bytes);
                 }
                 due = Instant::now() + EVERY * slowdown;
             }

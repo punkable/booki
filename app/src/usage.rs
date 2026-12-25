@@ -52,8 +52,7 @@ pub fn record_launch(path: &str) {
         return;
     };
     let file = crate::config::config_dir().join("app-usage.json");
-    let mut entries: Vec<UsedApp> = std::fs::read(&file)
-        .ok()
+    let mut entries: Vec<UsedApp> = crate::sealed::read(&file)
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
     if let Some(entry) = entries
@@ -73,7 +72,7 @@ pub fn record_launch(path: &str) {
     }
     let entries = rank(entries, 200);
     if let Ok(bytes) = serde_json::to_vec(&entries) {
-        if let Err(error) = crate::snapshot::write_bytes(&file, &bytes) {
+        if let Err(error) = crate::sealed::write(&file, &bytes) {
             log::warn!("Could not save local app usage: {error}");
         }
     }
@@ -81,7 +80,7 @@ pub fn record_launch(path: &str) {
 pub fn suggestions(limit: usize) -> Vec<UsedApp> {
     let mut entries = frequent_apps(50);
     let file = crate::config::config_dir().join("app-usage.json");
-    if let Ok(bytes) = std::fs::read(file) {
+    if let Some(bytes) = crate::sealed::read(&file) {
         if let Ok(local) = serde_json::from_slice::<Vec<UsedApp>>(&bytes) {
             for entry in local {
                 if !is_noise(&entry.path)

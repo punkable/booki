@@ -362,7 +362,7 @@ fn path() -> std::path::PathBuf {
 fn with_book<T>(act: impl FnOnce(&mut Book) -> T) -> T {
     let mut book = BOOK.lock().unwrap_or_else(|e| e.into_inner());
     act(book.get_or_insert_with(|| {
-        let bytes = std::fs::read(path()).unwrap_or_default();
+        let bytes = crate::sealed::read(&path()).unwrap_or_default();
         let kept: Vec<Kept> = serde_json::from_slice(&bytes).unwrap_or_default();
         let kept = kept.into_iter().filter(|one| !one.name.trim().is_empty());
         Book {
@@ -390,7 +390,7 @@ fn keep(all: Vec<Kept>) {
         return;
     }
     let bytes = serde_json::to_vec(&all).unwrap_or_default();
-    match crate::snapshot::write_bytes(&path(), &bytes) {
+    match crate::sealed::write(&path(), &bytes) {
         Ok(()) => *last = all,
         Err(error) => log::warn!("devices: they were not kept: {error}"),
     }

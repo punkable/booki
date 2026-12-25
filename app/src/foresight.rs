@@ -6,7 +6,7 @@
 //! file on this PC: never a title, a document or an address. "Clear history"
 //! deletes it, and with recommendations off nothing is noted.
 use crate::host::AppHandle;
-use crate::{app_catalog, app_shelf, clock, config, programs, snapshot, util, win};
+use crate::{app_catalog, app_shelf, clock, config, programs, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -184,8 +184,7 @@ static NOW: Mutex<Option<Suggestion>> = Mutex::new(None);
 fn memory<T>(act: impl FnOnce(&mut Memory) -> T) -> T {
     let mut memory = MEMORY.lock().unwrap_or_else(|e| e.into_inner());
     act(memory.get_or_insert_with(|| {
-        std::fs::read(file())
-            .ok()
+        crate::sealed::read(&file())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     }))
@@ -193,7 +192,7 @@ fn memory<T>(act: impl FnOnce(&mut Memory) -> T) -> T {
 
 fn keep() {
     if let Ok(bytes) = memory(|memory| serde_json::to_vec(memory)) {
-        let _ = snapshot::write_bytes(&file(), &bytes);
+        let _ = crate::sealed::write(&file(), &bytes);
     }
 }
 

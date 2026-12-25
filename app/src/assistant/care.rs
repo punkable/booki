@@ -1,8 +1,8 @@
 //! What keeps the dock safe from its Assistant. What the person did while she
 //! was thinking is never lost, what the dock was before each change is kept,
 //! and an answer that would take off a great deal says so.
+use crate::config;
 use crate::config::PinnedApp;
-use crate::{config, snapshot};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -188,7 +188,7 @@ fn path() -> std::path::PathBuf {
 
 /// The oldest first.
 pub(crate) fn past() -> Vec<Past> {
-    let bytes = std::fs::read(path()).unwrap_or_default();
+    let bytes = crate::sealed::read(&path()).unwrap_or_default();
     serde_json::from_slice(&bytes).unwrap_or_default()
 }
 
@@ -200,7 +200,7 @@ pub(crate) fn keep(pins: Vec<PinnedApp>) {
         let mut all = past();
         add(&mut all, pins, at);
         let bytes = serde_json::to_vec(&all).unwrap_or_default();
-        if let Err(error) = snapshot::write_bytes(&path(), &bytes) {
+        if let Err(error) = crate::sealed::write(&path(), &bytes) {
             log::warn!("assistant: the dock of before was not kept: {error}");
         }
     });

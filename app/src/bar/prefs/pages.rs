@@ -629,6 +629,7 @@ fn system(to: &mut Build) {
     } else {
         "%APPDATA%\\Booki"
     };
+    to.line(to.t("system.sealed"), to.t("system.sealedHint"), [0.0, 0.0]);
     let open = to.t("system.open");
     let label = (to.t("faq.link.data"), data);
     to.button(label, open, Kind::Plain, act("open-data"));

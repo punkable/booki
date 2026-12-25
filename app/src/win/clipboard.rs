@@ -252,12 +252,50 @@ pub(crate) fn take_off_clipboard(secret: &str) {
     }
 }
 
+/// What is encrypted with Booki's own key too begins so.
+const OWN: &[u8] = b"booki2:";
+
+/// Encrypted for this Windows user, and with a key that only Booki asks for:
+/// another program of the same user does not open it by asking Windows.
 pub(crate) fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
-    windows_dpapi::encrypt_data(data, windows_dpapi::Scope::User, None).ok()
+    let user = windows_dpapi::Scope::User;
+    match super::secret::own_key() {
+        Some(key) => {
+            let shut = windows_dpapi::encrypt_data(data, user, Some(key.as_bytes())).ok()?;
+            Some([OWN, &shut].concat())
+        }
+        None => windows_dpapi::encrypt_data(data, user, None).ok(),
+    }
 }
 
 pub(crate) fn unprotect_data(data: &[u8]) -> Option<Vec<u8>> {
-    windows_dpapi::decrypt_data(data, windows_dpapi::Scope::User, None).ok()
+    let user = windows_dpapi::Scope::User;
+    match data.strip_prefix(OWN) {
+        Some(shut) => {
+            let key = super::secret::own_key()?;
+            windows_dpapi::decrypt_data(shut, user, Some(key.as_bytes())).ok()
+        }
+        None => windows_dpapi::decrypt_data(data, user, None).ok(),
+    }
+}
+
+#[cfg(test)]
+mod shut {
+    #[test]
+    fn what_is_shut_opens_with_the_key_of_booki_and_not_without() {
+        let shut = super::protect_data(b"a private thing").unwrap();
+        let body = shut.strip_prefix(super::OWN).expect("with its own key");
+        assert!(!shut.windows(7).any(|part| part == b"private"));
+        let user = windows_dpapi::Scope::User;
+        assert!(windows_dpapi::decrypt_data(body, user, None).is_err());
+        assert_eq!(super::unprotect_data(&shut).unwrap(), b"a private thing");
+        // What was shut before there was a key is read all the same.
+        let old = windows_dpapi::encrypt_data(b"old", user, None).unwrap();
+        assert_eq!(super::unprotect_data(&old).unwrap(), b"old");
+        // Windows does it with AES of 256 bits (CALG_AES_256).
+        let aes = 0x6610_u32.to_le_bytes();
+        assert!(body.windows(4).any(|part| part == aes));
+    }
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! The notch's tray: files left on it for a while, to drag out again later.
 //! Only their paths are kept; the files stay where they are.
 use crate::host::AppHandle;
-use crate::{config, snapshot, util};
+use crate::{config, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -51,8 +51,7 @@ fn merged(old: &[String], new: Vec<String>) -> Vec<String> {
 fn change(app: Option<&AppHandle>, edit: impl FnOnce(Vec<String>) -> Vec<String>) -> Vec<TrayFile> {
     let mut slot = TRAY.lock().unwrap_or_else(|e| e.into_inner());
     let before = slot.clone().unwrap_or_else(|| {
-        std::fs::read(store())
-            .ok()
+        crate::sealed::read(&store())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     });
@@ -63,9 +62,9 @@ fn change(app: Option<&AppHandle>, edit: impl FnOnce(Vec<String>) -> Vec<String>
             let _ = std::fs::remove_file(store());
             Ok(())
         } else {
-            serde_json::to_string(&now)
+            serde_json::to_vec(&now)
                 .map_err(|e| e.to_string())
-                .and_then(|text| snapshot::write(&store(), &text))
+                .and_then(|bytes| crate::sealed::write(&store(), &bytes))
         };
         if let Err(error) = saved {
             log::warn!("The notch tray could not be saved: {error}");

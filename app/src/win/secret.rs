@@ -5,10 +5,12 @@
 //! and the tools that list credentials find no key to read.
 use crate::util::Secret;
 use windows::core::{HSTRING, PWSTR};
+use windows::Win32::Foundation::ERROR_NOT_FOUND;
 use windows::Win32::Security::Credentials::{
     CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
     CRED_TYPE_GENERIC,
 };
+use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
 
 /// What is written this way begins so; before 2.1.2 it was the secret itself.
 const MARK: &[u8] = b"booki1:";
@@ -65,6 +67,44 @@ pub(crate) fn read(name: &str) -> Option<Secret> {
         log::warn!("a kept secret could not be locked again: {error}");
     }
     Some(secret)
+}
+
+/// The key of Booki's own files: made by chance the first time, and never
+/// again while Windows cannot say that there is none. A new one would leave
+/// all that was encrypted shut for good.
+pub(crate) fn own_key() -> Option<&'static Secret> {
+    static KEY: std::sync::Mutex<Option<&'static Secret>> = std::sync::Mutex::new(None);
+    let mut known = KEY.lock().unwrap_or_else(|e| e.into_inner());
+    if known.is_none() {
+        let name = format!("{}/Files", crate::host::NAME.replace(' ', ""));
+        if is_missing(&name) {
+            let mut chance = [0_u8; 32];
+            let how = BCRYPT_USE_SYSTEM_PREFERRED_RNG;
+            unsafe { BCryptGenRandom(None, &mut chance, how) }
+                .ok()
+                .ok()?;
+            let written: String = chance.iter().map(|byte| format!("{byte:02x}")).collect();
+            if let Err(error) = save(&name, &written) {
+                log::warn!("Booki's own key was not kept: {error}");
+                return None;
+            }
+        }
+        // As it was kept: what cannot be read again is not used.
+        *known = read(&name).map(|key| &*Box::leak(Box::new(key)));
+    }
+    *known
+}
+
+fn is_missing(name: &str) -> bool {
+    let mut found: *mut CREDENTIALW = std::ptr::null_mut();
+    let asked = unsafe { CredReadW(&HSTRING::from(name), CRED_TYPE_GENERIC, None, &mut found) };
+    match asked {
+        Ok(()) => {
+            unsafe { CredFree(found as *const _) };
+            false
+        }
+        Err(error) => error.code() == ERROR_NOT_FOUND.to_hresult(),
+    }
 }
 
 pub(crate) fn forget(name: &str) {

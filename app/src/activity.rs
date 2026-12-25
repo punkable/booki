@@ -3,7 +3,7 @@
 //! while someone was busy. None of it is worth an interruption; all of it can
 //! be read later in Settings, and undone when that makes sense.
 use crate::host::AppHandle;
-use crate::{clock, config, snapshot, util};
+use crate::{clock, config, util};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -53,15 +53,14 @@ static LIST: Mutex<Option<Vec<Entry>>> = Mutex::new(None);
 fn with<T>(app: Option<&AppHandle>, act: impl FnOnce(&mut Vec<Entry>) -> T) -> T {
     let mut slot = LIST.lock().unwrap_or_else(|e| e.into_inner());
     let list = slot.get_or_insert_with(|| {
-        std::fs::read(file())
-            .ok()
+        crate::sealed::read(&file())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     });
     let out = act(list);
     if app.is_some() {
         if let Ok(bytes) = serde_json::to_vec(list) {
-            let _ = snapshot::write_bytes(&file(), &bytes);
+            let _ = crate::sealed::write(&file(), &bytes);
         }
     }
     out

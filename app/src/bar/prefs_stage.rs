@@ -1501,6 +1501,10 @@ impl Stage {
         let app = self.app;
         match what {
             "quit" => {
+                // It ends all of Booki, and not only this window.
+                if !self.arm("quit", ARMED) {
+                    return self.show_prefs(None);
+                }
                 self.shut_prefs();
                 log::info!("Booki was closed from its Settings");
                 app.exit();
@@ -2042,6 +2046,7 @@ impl Stage {
                     crate::habits::forget();
                     crate::foresight::forget();
                     crate::notch_manners::notch_forget();
+                    crate::assistant::memory::forget_places();
                     std::thread::spawn(|| {
                         know(match crate::usage::clear_local() {
                             Ok(()) => Fact::Told(1, "premium.historyCleared"),

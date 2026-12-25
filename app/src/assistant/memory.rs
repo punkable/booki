@@ -5,7 +5,7 @@
 //! in Settings.
 use crate::bar::tiles::unnamed;
 use crate::config::PinnedApp;
-use crate::{config, snapshot, win};
+use crate::{config, sealed, win};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -187,8 +187,13 @@ pub(crate) fn read() -> Memory {
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     known
         .get_or_insert_with(|| {
-            let kept = std::fs::read(file()).ok();
-            let open = kept.and_then(|kept| win::unprotect_data(&kept));
+            // Before 2.2.3 it was encrypted without a mark of its own.
+            let kept = std::fs::read(file()).unwrap_or_default();
+            let open = if sealed::is_sealed(&kept) {
+                sealed::read(&file())
+            } else {
+                win::unprotect_data(&kept)
+            };
             let kept: Option<Memory> = open.and_then(|open| serde_json::from_slice(&open).ok());
             let mut kept = kept.unwrap_or_default();
             let kinds = std::mem::take(&mut kept.kinds).into_iter();
@@ -205,10 +210,8 @@ fn change(edit: impl FnOnce(&mut Memory) -> bool) {
     if !edit(&mut now) {
         return;
     }
-    let shut = serde_json::to_vec(&now).ok();
-    let shut = shut.and_then(|open| win::protect_data(&open));
-    let kept = shut.ok_or("it could not be encrypted".to_string());
-    if let Err(error) = kept.and_then(|shut| snapshot::write_bytes(&file(), &shut)) {
+    let bytes = serde_json::to_vec(&now).unwrap_or_default();
+    if let Err(error) = sealed::write(&file(), &bytes) {
         log::warn!("the Assistant's memory was not kept: {error}");
     }
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
@@ -234,6 +237,14 @@ pub(crate) fn see(before: Vec<PinnedApp>, after: Vec<PinnedApp>) {
     }
     std::thread::spawn(move || {
         change(|all| all.see(&before, &after, crate::app_shelf::key_of));
+    });
+}
+pub(crate) fn forget_places() {
+    change(|all| {
+        let had = !all.homes.is_empty() || !all.apart.is_empty();
+        all.homes.clear();
+        all.apart.clear();
+        had
     });
 }
 /// Where an app goes, or not, taken out by the person.

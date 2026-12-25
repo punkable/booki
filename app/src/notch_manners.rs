@@ -3,7 +3,7 @@
 //! (coding, a maximized window, the desktop…) and decides how long the pointer
 //! has to rest before it opens there again, or that it does not. Two numbers
 //! per situation, on this PC only.
-use crate::{config, snapshot};
+use crate::config;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -88,8 +88,7 @@ fn situation(name: &str) -> String {
 fn with<R>(work: impl FnOnce(&mut Habits) -> R) -> R {
     let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
     work(known.get_or_insert_with(|| {
-        std::fs::read(file())
-            .ok()
+        crate::sealed::read(&file())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     }))
@@ -135,7 +134,7 @@ pub(crate) fn notch_manner(situation_name: String, wanted: Option<bool>) -> Mann
             habits.entry(name.clone()).or_default().note(wanted, day);
             if let Ok(bytes) = serde_json::to_vec(habits) {
                 // A few bytes, but not on the thread that draws.
-                std::thread::spawn(move || snapshot::write_bytes(&file(), &bytes));
+                std::thread::spawn(move || crate::sealed::write(&file(), &bytes));
             }
         }
         habits.get(&name).cloned().unwrap_or_default().manner(day)

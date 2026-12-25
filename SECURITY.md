@@ -38,7 +38,10 @@ By itself it only checks for updates on GitHub and fetches the favicon of a
 website you pin. Features you turn on add Open-Meteo (weather), the official
 release pages of plugins and, with your own key, `opencode.ai` (Assistant).
 That key is kept in Windows Credential Manager and never in Booki's files or
-logs. Reports about any behaviour beyond that are especially welcome.
+logs. What Booki learns of the person is encrypted on disk for their Windows
+user and with a key of Booki's own; what that covers and what it does not is in
+[the privacy page](docs/PRIVACY.md). Updates are only installed when signed with
+Booki's key. Reports about any behaviour beyond that are especially welcome.
 
 Because this beta isn't signed with a commercial certificate yet, Windows
 SmartScreen may warn on first run — that's expected and not a vulnerability.

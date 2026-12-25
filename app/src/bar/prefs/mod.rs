@@ -621,7 +621,9 @@ impl Prefs {
         };
         let place = [x, h - 44.0, wide, 34.0];
         let act = Act::Pref(Pref::Do("quit", String::new()));
-        all.push(Cell::new(place, quit, words.get("act.quit")).does(act));
+        let sure = self.armed == Some("quit");
+        let says = words.get(if sure { "act.quitSure" } else { "act.quit" });
+        all.push(Cell::new(place, quit, says).does(act));
         cells.extend(all.into_iter().map(Cell::stays));
     }
 }

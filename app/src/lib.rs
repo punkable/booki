@@ -74,6 +74,7 @@ mod recent_files;
 mod recovery;
 mod reminders;
 mod running;
+mod sealed;
 mod sensors;
 mod settings_file;
 mod settings_window;
@@ -222,6 +223,7 @@ fn begin(app: &AppHandle) {
     }
     startup::repair_autostart();
     std::thread::spawn(move || {
+        sealed::seal_all();
         icon_cache::tidy();
         leftovers::tidy(host::NAME);
         leftovers::no_browser();

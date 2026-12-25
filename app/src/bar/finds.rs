@@ -62,7 +62,7 @@ impl Stage {
         self.ask_ready();
         let learns = self.cfg.usage_recommendations_enabled;
         let picks = || {
-            let kept = std::fs::read(file()).ok();
+            let kept = crate::sealed::read(&file());
             kept.and_then(|bytes| serde_json::from_slice::<Picks>(&bytes).ok())
                 .unwrap_or_default()
         };
@@ -294,7 +294,7 @@ impl Stage {
             .and_then(|all| serde_json::to_vec(all).ok())
         {
             std::thread::spawn(move || {
-                let _ = crate::snapshot::write_bytes(&file(), &bytes);
+                let _ = crate::sealed::write(&file(), &bytes);
             });
         }
         self.close_hunt();

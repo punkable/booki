@@ -96,11 +96,16 @@ function Turn-Wheel([int]$Notches) {
 function Stop-Settings([string]$Label) {
   if ($running.HasExited) { Fail "$Label closed by itself: exit code $($running.ExitCode)" }
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
+  # What is learned of the person is not on the disk to be read.
+  foreach ($name in 'activity', 'app-usage', 'assistant-before', 'devices', 'file-tray', 'foresight', 'habits', 'launcher-picks', 'notch-manners', 'opencode-plan') {
+    $kept = Join-Path $data "$name.json"; if (Test-Path $kept) { $script:shut++; if (-not (Get-Content $kept -TotalCount 1).StartsWith('booki-dpapi')) { Fail "${Label}: $name.json is there to be read" } }
+  }
   Get-ChildItem $data -Recurse -File -Filter *.log | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out "$Label-$($_.Name)") }
   Start-Sleep -Seconds 1
 }
 
 $titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; notices = 'Notifications'; learning = 'Learning'; plugins = 'Plugins'; system = 'System'; about = 'About' }
+$script:shut = 0
 $names = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
 $text = $names['en']['text']
 $keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; notices = 'notices.title'; learning = 'learn.title'; plugins = 'plugins.title'; system = 'overhaul.system'; about = 'ab.title' }
@@ -208,7 +213,7 @@ foreach ($tone in 'dark', 'light') {
   }
   Stop-Settings "prefs-strip-$tone"
 }
-Start-Settings 'prefs-strip-used' 'dark' 'apps'; $all = Read-Board
+Start-Settings 'prefs-strip-used' 'dark' 'apps'; $all = Read-Board; Use-Named $text['act.quit']; Start-Sleep -Milliseconds 500; if ($running.HasExited) { Fail 'strip: it was closed without being asked again' }; Save-Window 'strip-sure'; Start-Sleep -Seconds 5
 Move-Tile 'Slack' 'IA' 0.5 'strip-in'; Expect-Board '*IA(Claude+ChatGPT+Slack)*'
 Use-Named $text['act.undo']; Start-Sleep -Milliseconds 700; Say "strip, undone: $((Read-Board) -eq $all) (True is right)"; Expect-Board $all
 Use-Named 'IA'; Move-Tile 'Claude' 'Slack' 0.95 'strip-out'; Expect-Board '*IA(ChatGPT)*Slack, Claude*'
