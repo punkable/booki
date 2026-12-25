@@ -379,8 +379,8 @@ function Wait-Alone { foreach ($try in 1..80) { if ([Booki.Win]::FindWindowW([Nu
 & $beside $true; Start-Sleep 3; $seen = Get-Notch; Save-Screen 'beside-seen'; Wait-Alone; $back = Get-Notch
 Say "beside: the notch at $home1; with an empty window over it $airy; with one that is seen $seen; after it $back"
 if ($airy -ne $home1 -or $back -ne $home1) { Fail 'beside: the notch did not stay, or did not come back' }
-if ([int]$seen.Split(',')[1] -ge [int]$home1.Split(',')[1]) { Fail 'beside: the notch did not rise over a window that is seen' }
-if ($seen.Split(',')[0] -ne $home1.Split(',')[0]) { Fail 'beside: the notch went to a side' }
+# It has one place, whoever is over it.
+if ($seen -ne $home1) { Fail 'beside: the notch moved for a window that is seen' }
 Stop-Settings 'prefs-beside'
 # The rest of the program busy: what is drawn does not wait for it.
 $env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true

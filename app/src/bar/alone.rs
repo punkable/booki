@@ -2,6 +2,7 @@
 //! an update brought, whether there is a newer Booki or plugin, and the entries
 //! of Explorer's menu. All of it waits for a calm moment after it begins.
 use super::notes::{Button, Note};
+use super::prefs::home;
 use super::screen::{here, tell, Tell};
 use super::sheet::{Act, Kind};
 use super::words::{words, Words};
@@ -40,6 +41,7 @@ pub(super) fn begin(app: &AppHandle) {
             wait(80, 80);
             plugins();
             loop {
+                review();
                 std::thread::sleep(AGAIN);
                 look();
             }
@@ -172,6 +174,63 @@ fn welcome(app: &AppHandle) {
             vec![button],
         ))));
     }
+}
+
+/// Once a week, what is spare on the dock and what is missing, and why: only
+/// when there is something, and not the same twice.
+fn review() {
+    const WEEK: u64 = 7 * 86_400;
+    let cfg = config::snapshot();
+    if !cfg.weekly_review || !cfg.usage_recommendations_enabled || !here() {
+        return;
+    }
+    let kept = config::config_dir().join("review.json");
+    let read = crate::sealed::read(&kept);
+    let (last, before): (u64, String) = read
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    let now = (crate::clock::now_ms() / 1000).max(0) as u64;
+    let keep = |said: &str| {
+        let bytes = serde_json::to_vec(&(now, said)).unwrap_or_default();
+        if let Err(error) = crate::sealed::write(&kept, &bytes) {
+            log::warn!("the review was not noted: {error}");
+        }
+    };
+    if last == 0 {
+        // The first one is told once there is a week to tell of.
+        return keep("");
+    }
+    if now.saturating_sub(last) < WEEK {
+        return;
+    }
+    let settings = serde_json::to_value(&*cfg).unwrap_or_default();
+    let found = block_on(crate::habits::dock_ideas());
+    let ideas = home::worth(&settings, found);
+    let words = words(native_text::current());
+    let all: Vec<String> = ideas.iter().map(|one| home::told(one, words).0).collect();
+    let whole = ideas.iter().flat_map(|one| {
+        let apps = one.apps.iter().map(|(_, path, _)| path.as_str());
+        std::iter::once(one.kind).chain(apps)
+    });
+    let whole = whole.collect::<Vec<_>>().join("|");
+    let Some(first) = all.first().filter(|_| whole != before) else {
+        return;
+    };
+    let says = match all.len() {
+        1 => first.clone(),
+        many => {
+            let more = words.with("review.more", "n", &(many - 1).to_string());
+            format!("{first} {more}")
+        }
+    };
+    keep(&whole);
+    let sees = Button::new(
+        "lightbulb",
+        words.get("review.see"),
+        Act::Settings(Some("home".into())),
+    );
+    let note = Note::news("lightbulb", words.get("review.title"), vec![sees]);
+    tell(Tell::Note(Box::new(note.says(says))));
 }
 
 fn look() {

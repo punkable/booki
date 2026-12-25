@@ -12,7 +12,7 @@ export const SEARCH_INDEX = [
   ["dock.more", "dock"], ["motion.title", "appearance"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
-  ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
+  ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.week", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["guide.title", "learning"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "profiles"], ["sc.positions", "system"], ["faq.link.data", "system"],
   ["ab.updates", "system"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
@@ -30,7 +30,7 @@ export const SEARCH_PARENT = {
   "dock.intensity": "finish.title", "surface.color": "finish.title",
   // Shown once a plan is connected.
   "assist.model": "assist.title", "assist.global": "assist.title", "assist.quota": "assist.title",
-  "learn.next": "learn.on", "learn.known": "learn.on",
+  "learn.next": "learn.on", "learn.week": "learn.on", "learn.known": "learn.on",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
 
@@ -55,6 +55,7 @@ export const SEARCH_ALIASES = {
   "assist.global": "deepseek longcat flash pro global region modelos models",
   "assist.quota": "cuota limite uso opencode go quota limit usage",
   "learn.on": "aprender inteligencia ideas recomendaciones sugerencias learn smart suggestions recommendations",
+  "learn.week": "revision semanal repaso semana weekly review week",
   "learn.next": "sugerir siguiente app prediccion suggest next predict",
   "learn.forget": "borrar historial olvidar privacidad clear history forget privacy",
   "beh.liveCapture": "microfono camara microphone camera mic privacidad privacy notch",

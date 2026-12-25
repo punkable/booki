@@ -248,6 +248,9 @@ pub struct Config {
     /// Offer on the dock the app that usually comes next (foresight.rs).
     #[serde(default = "default_true")]
     pub suggest_next: bool,
+    /// Once a week, what is spare on the dock and what is missing.
+    #[serde(default = "default_true")]
+    pub weekly_review: bool,
     /// Which of Booki's own notices may show: {downloads, devices, updates, ai}.
     #[serde(default)]
     pub notices: serde_json::Map<String, serde_json::Value>,
@@ -545,6 +548,7 @@ impl Default for Config {
             revision: 0,
             usage_recommendations_enabled: true,
             suggest_next: true,
+            weekly_review: true,
             assistant_model: String::new(),
             assistant_global: false,
             notices: serde_json::Map::new(),

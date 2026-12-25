@@ -201,6 +201,8 @@ pub(super) fn learning(to: &mut Build) {
             to.t("learn.next"),
             to.t("learn.nextHint"),
         );
+        let texts = (to.t("learn.week"), to.t("learn.weekHint"));
+        to.toggle("weeklyReview", true, texts.0, texts.1);
     }
     let hint = to.t("notchPage.learnHint");
     to.toggle("notchLive.learn", true, to.t("notchPage.learn"), hint);

@@ -29,9 +29,10 @@ pub(crate) enum From {
     Copy,
 }
 
-const LABELS: [(&str, &str); 35] = [
+const LABELS: [(&str, &str); 36] = [
     ("pinned", "workspace.pinned"),
     ("suggestNext", "learn.title"),
+    ("weeklyReview", "learn.title"),
     ("assistantModel", "assist.title"),
     ("assistantGlobal", "assist.title"),
     ("notices", "notices.title"),

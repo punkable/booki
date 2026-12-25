@@ -2,6 +2,7 @@
 //! what Booki weighs. And what each version brought.
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::super::tiles::{stand, Picture};
+use super::super::words::Words;
 use super::build::{at, words, Build};
 use super::widgets::head;
 use super::Pref;
@@ -213,6 +214,26 @@ fn glance(to: &mut Build) {
     to.y += (6.0 / many).ceil() * 66.0 + 14.0;
 }
 
+/// An idea with its reason, and what does it.
+pub(crate) fn told(idea: &Idea, words: &Words) -> (String, &'static str) {
+    let names: Vec<&str> = idea.apps.iter().map(|(name, ..)| name.as_str()).collect();
+    let names = names.join(", ");
+    match idea.kind {
+        "add" => {
+            let says = words.with("ideas.add", "name", &names);
+            let [times, all] = idea.days.map(|days| days.to_string());
+            let says = says.replace("{n}", &times).replace("{all}", &all);
+            (says, "ideas.addDo")
+        }
+        "group" => (words.with("ideas.group", "names", &names), "ideas.groupDo"),
+        _ => {
+            let says = words.with("ideas.unused", "names", &names);
+            let says = says.replace("{n}", &idea.weeks.to_string());
+            (says, "ideas.unusedDo")
+        }
+    }
+}
+
 fn ideas(to: &mut Build) {
     let all = to.state.facts.ideas.clone();
     let thinks = to.state.talk.ready == Some(true);
@@ -221,27 +242,7 @@ fn ideas(to: &mut Build) {
     }
     to.section("lightbulb", to.t("ideas.title"));
     for (nth, idea) in all.iter().enumerate() {
-        let names: Vec<&str> = idea.apps.iter().map(|(name, ..)| name.as_str()).collect();
-        let names = names.join(", ");
-        let (title, does) = match idea.kind {
-            "add" => {
-                let says = to.words.with("ideas.add", "name", &names);
-                let [times, all] = idea.days.map(|days| days.to_string());
-                let says = says.replace("{n}", &times).replace("{all}", &all);
-                (says, "ideas.addDo")
-            }
-            "group" => (
-                to.words.with("ideas.group", "names", &names),
-                "ideas.groupDo",
-            ),
-            _ => {
-                let says = to.words.with("ideas.unused", "names", &names);
-                (
-                    says.replace("{n}", &idea.weeks.to_string()),
-                    "ideas.unusedDo",
-                )
-            }
-        };
+        let (title, does) = told(idea, to.words);
         let says = to.t(does);
         let button = (to.measure)(says, 13.0, 600) + 30.0;
         let faces = idea.apps.len().min(3) as f32;

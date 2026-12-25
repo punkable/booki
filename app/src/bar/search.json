@@ -296,6 +296,11 @@
    "sugerir siguiente app prediccion suggest next predict"
   ],
   [
+   "learn.week",
+   "learning",
+   "revision semanal repaso semana weekly review week"
+  ],
+  [
    "learn.known",
    "learning",
    ""
@@ -426,6 +431,7 @@
   "assist.global": "assist.title",
   "assist.quota": "assist.title",
   "learn.next": "learn.on",
+  "learn.week": "learn.on",
   "learn.known": "learn.on",
   "be.zoom": "be.magnify",
   "be.anim": "be.magnify"
