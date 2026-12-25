@@ -431,7 +431,15 @@ impl Stage {
                 }
             }
         }
+        // One was just shut, and this is the same body with other things in it.
+        let fresh = !quiet && !panel.as_ref().is_some_and(|panel| panel.shown);
+        let before = self.desk.leaver.as_mut().filter(|_| fresh);
+        let before = before.and_then(Panel::taken);
+        let panel = slot(&mut self.desk);
         if let Some(panel) = panel {
+            if fresh && panel.born.is_none() {
+                panel.born = before;
+            }
             panel.calm = !self.world.animations;
             panel.origin = origin;
             panel.round(if card { super::peek::RADIUS } else { 8.0 });

@@ -211,6 +211,9 @@ pub(super) struct Panel {
     /// It was shut and is still seen to go: how many pictures of the screen
     /// are left when another window does it for it.
     leaving: Option<u8>,
+    /// It is painted as it was for this many pictures of the screen: until the
+    /// one it stands for is gone.
+    stands: u8,
     /// How dense it is, when it is the picture of another.
     thick: Option<f32>,
     pub sheet: Sheet,
@@ -444,6 +447,7 @@ impl Panel {
                 born: None,
                 back_to: None,
                 leaving: None,
+                stands: 0,
                 thick: None,
                 sheet: Sheet::default(),
                 at: [0.0; 2],
@@ -967,6 +971,21 @@ impl Panel {
             dense: self.dense(),
         })
     }
+    /// As it is seen while it goes, for another one that takes its place now.
+    pub(super) fn taken(&mut self) -> Option<Body> {
+        self.leaving?;
+        let mut body = self.seen_body();
+        if let Some(grows) = &self.grows {
+            body.has = grows.gone.clone();
+            for was in &mut body.has {
+                was.at = grows.going(was);
+            }
+        }
+        // It is there, still, until the other one is.
+        self.leaving = Some(3);
+        Some(body)
+    }
+
     /// It is the one that is seen to go, in the place of another.
     pub(super) fn go_for(&mut self, one: Leave, paint: &Paint, skin: &Skin) -> Result<()> {
         self.gone();
@@ -976,6 +995,7 @@ impl Panel {
         self.thick = Some(one.dense);
         self.grows = Some(one.grow);
         self.leaving = Some(u8::MAX);
+        self.stands = 3;
         self.ground(paint, skin)?;
         self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
         Ok(())
@@ -1599,7 +1619,9 @@ impl Panel {
                 self.goes = true;
             }
             let seen = self.paint(paint, skin, find).and_then(|()| self.arrive());
-            if let Some(grows) = &mut self.grows {
+            if self.stands > 0 {
+                self.stands -= 1;
+            } else if let Some(grows) = &mut self.grows {
                 grows.lives(dt.max(0.008));
             }
             if let Err(error) = seen {

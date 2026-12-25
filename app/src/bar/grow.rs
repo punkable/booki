@@ -240,11 +240,11 @@ impl Grow {
     /// it is small already.
     pub(crate) fn there(&self, opens: bool) -> f32 {
         if self.melts {
-            return 1.0 - smooth(self.time() / 0.5);
+            return 1.0 - smooth(self.time() / 0.3);
         }
         match (self.leaves, opens) {
-            (true, _) => 1.0 - smooth((self.time() - 0.6) / 0.4),
-            (_, true) => smooth(self.time() / 0.18),
+            (true, _) => 1.0 - smooth((self.time() - 0.82) / 0.18),
+            (_, true) => smooth(self.time() / 0.12),
             _ => 1.0,
         }
     }

@@ -129,7 +129,7 @@ impl Stage {
             card.hide();
         }
         // The notch is there again when the card is as small as it.
-        let after = Duration::from_millis(if calm { 0 } else { 130 });
+        let after = Duration::from_millis(if calm { 0 } else { 170 });
         self.uncover_at = Some(Instant::now() + after);
         self.wake();
     }
