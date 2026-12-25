@@ -16,6 +16,16 @@ pub async fn blocking<T: Send + 'static>(
         .map_err(|error| error.to_string())
 }
 
+/// A thread for what nobody waits for: Windows gives it the cores that spend
+/// least, and it never takes time from what is on the screen.
+pub(crate) fn quietly(does: impl FnOnce() + Send + 'static) {
+    std::thread::spawn(move || {
+        #[cfg(windows)]
+        crate::win::platform::spend_little();
+        does();
+    });
+}
+
 /// Check a path before it goes into a shell file operation. SHFileOperationW
 /// takes a list of NUL-separated paths that ends at an empty one, so an empty
 /// path or one containing NUL would silently cut the list. A relative path is

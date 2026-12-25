@@ -46,7 +46,7 @@ static NOW: Mutex<CaptureUse> = Mutex::new(CaptureUse {
 pub(crate) fn start(app: &crate::host::AppHandle) {
     use crate::{config, win};
     let app = *app;
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let Some(watch) = win::capture::Watch::open() else {
             log::warn!("Microphone and camera use cannot be read on this PC");
             return;

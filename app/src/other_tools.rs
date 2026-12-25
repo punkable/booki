@@ -27,7 +27,7 @@ fn kept() -> Option<PathBuf> {
 
 /// Once: afterwards there is nothing of it to look for.
 pub(crate) fn once() {
-    std::thread::spawn(|| {
+    crate::util::quietly(|| {
         let there = |folder: &PathBuf| folder.is_dir();
         if let Some(folder) = kept().filter(there) {
             clean();

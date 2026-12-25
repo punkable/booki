@@ -106,7 +106,7 @@ fn in_use() -> (bool, u32) {
 pub(crate) fn start(app: &AppHandle) {
     let app = *app;
     let changes = config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let mut plan: Plan = std::fs::read(file())
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())

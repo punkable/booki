@@ -279,7 +279,7 @@ pub(crate) fn start(app: &AppHandle) {
     let (sender, fronts) = channel::<Option<isize>>();
     *FRONT.lock().unwrap_or_else(|e| e.into_inner()) = Some(sender);
     let changes = config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         // Only what a suggestion depends on, not every step of a slider.
         let facts = || {
             let cfg = config::snapshot();
@@ -296,7 +296,7 @@ pub(crate) fn start(app: &AppHandle) {
         }
     });
     let app = *app;
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let mut last: Option<(String, Instant)> = None;
         loop {
             // Once an hour even if nothing moves: the hour itself is a reason.

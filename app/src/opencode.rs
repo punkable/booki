@@ -272,7 +272,7 @@ pub(crate) fn start(app: &AppHandle) {
     const BUSY: Duration = Duration::from_millis(1500);
     const IDLE: Duration = Duration::from_secs(15);
     let app = *app;
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         use notify::Watcher;
         let folders = folders();
         let (tx, rx) = std::sync::mpsc::channel::<()>();

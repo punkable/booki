@@ -186,7 +186,7 @@ pub(crate) fn app_unread() -> BTreeMap<String, usize> {
 pub(crate) fn start(app: &AppHandle) {
     let app = *app;
     let changes = config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let mut feed = Feed::default();
         // Reading a shortcut is a disk visit; its id does not change.
         let mut known: HashMap<String, Vec<String>> = HashMap::new();

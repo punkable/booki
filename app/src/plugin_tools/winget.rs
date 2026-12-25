@@ -297,7 +297,7 @@ struct Updates {
 pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
     let app = *app;
     let changes = crate::config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let mut before: Option<usize> = None;
         let mut told: Option<Found> = None;
         // At sign-in Windows is starting everything at once.

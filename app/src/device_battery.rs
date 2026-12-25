@@ -417,7 +417,7 @@ pub(crate) fn look_soon(app: &AppHandle) {
         return;
     }
     let app = *app;
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let before = with_book(|book| book.read.then(|| book.list()));
         let now = look();
         QUEUED.store(false, Ordering::Release);

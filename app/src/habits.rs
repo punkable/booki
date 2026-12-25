@@ -160,7 +160,7 @@ fn apps(pins: &[PinnedApp]) -> impl Iterator<Item = &PinnedApp> {
 }
 
 pub(crate) fn start() {
-    std::thread::spawn(|| {
+    crate::util::quietly(|| {
         let mut habits = load();
         let mut session = Session::default();
         let mut programs: HashMap<String, String> = HashMap::new();

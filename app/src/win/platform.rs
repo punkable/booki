@@ -193,6 +193,32 @@ pub fn win_is_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_RWIN};
     is_down(VK_LWIN) || is_down(VK_RWIN)
 }
+/// This thread is for the efficient cores and a low clock (EcoQoS). Before
+/// Windows 11 it is only a hint; without it the thread works as any other.
+pub(crate) fn spend_little() {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, SetThreadInformation, ThreadPowerThrottling,
+        THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        THREAD_POWER_THROTTLING_STATE,
+    };
+    let state = THREAD_POWER_THROTTLING_STATE {
+        Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+    };
+    let done = unsafe {
+        SetThreadInformation(
+            GetCurrentThread(),
+            ThreadPowerThrottling,
+            std::ptr::from_ref(&state).cast(),
+            size_of_val(&state) as u32,
+        )
+    };
+    if let Err(error) = done {
+        log::debug!("This thread spends as any other: {error}");
+    }
+}
+
 /// What was only needed to begin, or for something large that was closed, is
 /// left to Windows: it takes the room when another program wants it. Once each
 /// time, never by the clock.

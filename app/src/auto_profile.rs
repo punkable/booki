@@ -55,7 +55,7 @@ fn wanted(rules: &ProfileRules, now: &Moment, monitors: usize, known: &[String])
 pub(crate) fn start(app: &AppHandle) {
     let app = *app;
     let changes = config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let mut last: Option<String> = None;
         loop {
             let live = config::snapshot();

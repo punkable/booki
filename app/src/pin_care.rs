@@ -376,7 +376,7 @@ pub(crate) fn catalog_moved() {
 pub(crate) fn start(app: &AppHandle) {
     let app = *app;
     let changes = config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let pins = || -> Vec<(String, String)> {
             app_pins(&config::snapshot().pinned)
                 .into_iter()

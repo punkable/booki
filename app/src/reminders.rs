@@ -107,7 +107,7 @@ fn told_path() -> PathBuf {
 pub(crate) fn start(app: &AppHandle) {
     let app = *app;
     let changes = config::changes();
-    std::thread::spawn(move || {
+    crate::util::quietly(move || {
         let mut told: BTreeMap<String, String> = std::fs::read(told_path())
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
