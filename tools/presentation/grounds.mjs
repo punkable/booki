@@ -25,7 +25,7 @@ const reeds = (c, from, all) => all.map(([dx, top, lean, head]) => {
 const fruit = (c, x, y, r) => `<ellipse cx="${x}" cy="${y + r * 0.55}" rx="${r * 2.1}" ry="${r * 0.42}" fill="${c.shine}" opacity=".55"/><clipPath id="f${x}"><rect x="${x - 2 * r}" y="${y - 3 * r}" width="${4 * r}" height="${3.55 * r}"/></clipPath><g clip-path="url(#f${x})"><circle cx="${x}" cy="${y}" r="${r}" fill="${c.fruit}"/><path d="M${x} ${y - r * 0.9} q${r * 0.2} ${-r * 0.8} ${r * 1.1} ${-r * 0.7} q${-r * 0.2} ${r * 0.8} ${-r * 1.1} ${r * 0.7}" fill="${c.leaf}"/></g>`;
 const glints = (c, all) => all.map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="5" rx="2.5" fill="${c.shine}" opacity=".7"/>`).join("");
 
-export function pond(tone, { alone = false } = {}) {
+export function pond(tone, { alone = false, empty = false } = {}) {
   const c = tones[tone];
   const line = 706; // of the water on the capybara
   const land = alone ? `<rect width="1920" height="1080" fill="${c.water}"/>` : `
@@ -36,7 +36,7 @@ export function pond(tone, { alone = false } = {}) {
     <path d="M-20 560 C90 560 200 590 330 622 S700 650 960 640 S1500 640 1660 600 S1850 560 1960 566 V760 H-20Z" fill="${c.near}"/>
     <path d="${wave(648, 5, 260, 0)}" fill="${c.water}"/>`;
   const water = [[alone ? 190 : 770, 12, 520, 60], [alone ? 500 : 872, 14, 640, -120], [alone ? 800 : 985, 12, 560, 40]].map(([y, t, l, s], n) => `<path d="${wave(y, t, l, s)}" fill="${c.deep[n]}"/>`).join("");
-  const bather = alone ? "" : `
+  const bather = alone || empty ? "" : `
     <clipPath id="above"><path d="M700 200 H1300 V${line} q-75 9 -150 0 t-150 0 t-150 0 t-150 0Z"/></clipPath>
     <ellipse cx="985" cy="${line + 6}" rx="262" ry="25" fill="${c.shine}" opacity=".5"/>
     <g clip-path="url(#above)"><svg x="790" y="352" width="400" height="400" viewBox="0 0 320 320">${marks.side}</svg></g>
@@ -55,7 +55,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(join(here, "grounds"), { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  for (const [name, art] of [["day", pond("day")], ["night", pond("night")], ["water-day", pond("day", { alone: true })], ["water-night", pond("night", { alone: true })]]) {
+  for (const [name, art] of [["day", pond("day")], ["night", pond("night")], ["pond-day", pond("day", { empty: true })], ["pond-night", pond("night", { empty: true })], ["water-day", pond("day", { alone: true })], ["water-night", pond("night", { alone: true })]]) {
     await page.setContent(`<style>*{margin:0}svg{display:block}</style>${art}`);
     await page.screenshot({ path: join(here, "grounds", `${name}.png`) });
   }

@@ -212,21 +212,22 @@ if ($Film -or $Flow -or $Large) {
     $null = [Booki.Calm]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
     Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
   }
+  # She is not in her pond: in the film she is drawn over it, and moves.
   # The icons, a group and a folder of photos.
-  Use-Ground 'day'
+  Use-Ground 'pond-day'
   Use-Booki 'film-dock' (@{ theme = 'light'; pinned = $nice } + $mica) '' {
     $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1]); $first = Find-Tile 'Browser*'; $studio = Find-Tile 'Studio*'; $album = Find-Tile 'Holidays*'; $row = $first[1]
     Film-It 'dock' { param($watch) Slide-To ($first[0] - 10) $row 700; Mark 'sweep'; Slide-To $album[0] $row 1500; Slide-To $first[0] $row 1300; Slide-To $studio[0] $row 600; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1700
       Slide-To $album[0] $row 400; Mark 'folder'; Push-Button; Start-Sleep -Milliseconds 2600; Mark 'end' }
   }
   # The dock goes away, and the notch is what is left.
-  Use-Ground 'night'
+  Use-Ground 'pond-night'
   Use-Booki 'film-notch' (@{ theme = 'dark'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $false; notchLive = @{ hoverPreview = $true } } + $mica) '' {
     $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24; $null = [Booki.Desk]::SetCursorPos(760, 640)
     Film-It 'notch' { param($watch) Start-Sleep -Milliseconds 500; Slide-To $half $low 800; Mark 'over'; Start-Sleep -Milliseconds 2600; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1800; Slide-To 900 600 700; Mark 'leaves'; Start-Sleep -Milliseconds 1800; Mark 'end' }
   }
   # A dock in a mess, and she puts it right.
-  Use-Ground 'day'
+  Use-Ground 'pond-day'
   $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
   '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
   $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
