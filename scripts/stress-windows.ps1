@@ -379,7 +379,7 @@ foreach ($round in $edges) {
     while ((Get-Date) -lt $until) {
       if ($did % 10 -eq 0) { $places = @(Get-Tiles) + @(Get-Windows 'BookiPanel' | ForEach-Object { $at = $_.Current.BoundingRectangle; foreach ($k in 1..6) { [pscustomobject]@{ X = [int]($at.X + (Get-Random -Maximum 100) / 100 * $at.Width); Y = [int]($at.Y + (Get-Random -Maximum 100) / 100 * $at.Height) } } }); $running.Refresh(); if ($running.HasExited) {
           # The hand may well press Quit in Settings: then it ends as it should.
-          $asked = Get-ChildItem $data -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-String -SimpleMatch 'Booki was closed from its Settings' -Quiet
+          $asked = Select-String -Path (Join-Path $Out "wild-$round.log") -SimpleMatch 'Booki was closed from its Settings' -Quiet
           if ($asked) { Say "wild, ${round}: after $did things the hand pressed Quit" } else { Trouble "wild, ${round}: closed after $did things; the last ones: $($last -join ' ')"; Save-Picture "wild-$round-closed" }
           break
         } }
