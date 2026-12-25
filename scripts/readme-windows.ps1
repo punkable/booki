@@ -2,7 +2,7 @@
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large, [switch]$Moves)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -137,7 +137,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
-if ($Film -or $Flow -or $Large) {
+if ($Film -or $Flow -or $Large -or $Moves) {
   # Smooth, as a hand goes: from where it is to there in so many ms.
   function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
     $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -187,6 +187,29 @@ if ($Film -or $Flow -or $Large) {
       }
     }
     $env:BOOKI_ANSWERS = $null; $env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null; return
+  }
+  # Everything that moves, one after another, to be looked at picture by picture.
+  if ($Moves) {
+    Use-Ground 'day'; $away = { $null = [Booki.Desk]::SetCursorPos(960, 420) }
+    $press = { param($Name, $What, $Wait = 1100) Slide-To $What[0] $What[1] 200; Start-Sleep -Milliseconds 700; Mark $Name; Push-Button; Start-Sleep -Milliseconds $Wait }
+    Use-Booki 'moves-panels' (@{ theme = 'light'; pinned = $nice; magnification = $false } + $mica) '' { & $away
+      $folder = Find-Tile 'Holidays*'; $group = Find-Tile 'Studio*'; $app = Find-Tile 'Mail*'; $clock = Find-Tile 'Clock*'
+      Film-It 'moves-panels' { param($watch)
+        & $press 'folder' $folder; & $press 'folderShuts' $folder; & $press 'group' $group; Slide-To 960 420 200; Mark 'groupShuts'; Push-Button; Start-Sleep -Milliseconds 1000
+        Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; Mark 'menuShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
+        & $press 'clock' $clock; Mark 'clockShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Slide-To 960 420 200
+        Mark 'finds'; [System.Windows.Forms.SendKeys]::SendWait('^% '); Start-Sleep -Milliseconds 1100; Mark 'findsShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
+    Use-Booki 'moves-tiles' (@{ theme = 'light'; pinned = $nice } + $mica) '' { & $away
+      $mail = Find-Tile 'Mail*'; $code = Find-Tile 'Code*'; $chat = Find-Tile 'Chat*'
+      Film-It 'moves-tiles' { param($watch)
+        Mark 'name'; Slide-To $mail[0] $mail[1] 300; Start-Sleep -Milliseconds 1000; Mark 'nextName'; Slide-To $chat[0] $chat[1] 200; Start-Sleep -Milliseconds 700; Mark 'noName'; Slide-To 960 420 200; Start-Sleep -Milliseconds 700
+        Slide-To $mail[0] $mail[1] 200; $null = [Booki.Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Mark 'drags'; Slide-To ($code[0] + 14) $code[1] 700; Mark 'drops'; [Booki.Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900
+        $chat = Find-Tile 'Chat*'; Slide-To $chat[0] $chat[1] 200; [Booki.Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Slide-To $chat[0] ($chat[1] - 260) 500; Mark 'leaves'; [Booki.Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1300
+        $undo = Find-In 'BookiPanel' 'Undo*'; if ($undo) { Slide-To $undo[0] $undo[1] 200; Mark 'undo'; Push-Button; Start-Sleep -Milliseconds 1200 } else { Say 'moves: there is no Undo' }; Mark 'end' } }
+    Use-Booki 'moves-prefs' (@{ theme = 'light'; pinned = $nice } + $mica) 'notch' { & $away
+      $in = { param($Name) $one = Find-In 'BookiPanel' $Name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $Name; Push-Button; Start-Sleep -Milliseconds 700 } else { Say "moves: there is no $Name" } }
+      Film-It 'moves-prefs' { param($watch) & $in 'Focus timer'; & $in 'Floating notch'; & $in 'Hide and place'; & $in 'Hide in fullscreen'; & $in 'Never'; & $in 'Appearance'; & $in 'Home'; Mark 'end' } }
+    Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
   }
   # The dock out of the notch and into it, wherever they are and whatever hides it.
   if ($Flow) {
