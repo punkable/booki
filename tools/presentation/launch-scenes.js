@@ -80,22 +80,23 @@ const star = (world, tall, edge) => {
 
 /* The top of the dock in the footage: she leans on it, or stands behind. */
 const DOCK = 948;
-const host = star(day.world, 430), guard = star(night.world, 450, TALL ? 0 : DOCK + 4), helper = star(magic.world, 470, DOCK + 2);
+const host = star(day.world, 430), guard = star(night.world, pick(450, 330), TALL ? 0 : DOCK + 4), helper = star(magic.world, 470, DOCK + 2);
 const ripples = svg(`<ellipse cx="0" cy="0" rx="190" ry="17" fill="#7fa3a6" opacity=".5"/>`); night.world.insertBefore(ripples, guard);
 /* A tag tells what a thing of the footage is: it grows out of it on a stem. */
-const tag = (world, glyph, says, [x, foot], up, colour, size) => {
+const tag = (world, glyph, says, [x, foot], up, colour, size, lies = -50) => {
   const s = el(`<div style="position:absolute;left:${x}px;top:${foot}px;width:0;height:0"><i style="position:absolute;left:-1.5px;bottom:0;width:3px;background:${colour};border-radius:2px;transform-origin:50% 100%"></i><i style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:9px;background:${colour}"></i>
     <div style="position:absolute;left:0;bottom:${up}px;transform-origin:50% 100%;display:flex;align-items:center;gap:${size * 0.4}px;background:${INK};color:${SAND};border-radius:99px;padding:${size * 0.3}px ${size * 0.72}px ${size * 0.3}px ${size * 0.3}px;font-size:${size}px;font-weight:650;letter-spacing:-.015em;white-space:nowrap;box-shadow:0 8px 20px #0004"><span style="display:grid;place-items:center;width:${size * 1.45}px;height:${size * 1.45}px;border-radius:99px;background:${colour};color:#fff">${ART.glyphs[glyph].replace("<svg ", `<svg width="${size}" height="${size}" `)}</span>${says}</div></div>`);
   world.append(s); const [stem, dot, chip] = s.children;
-  s.at = (t, from, gone) => { const u = lin(t, from, from + 0.3), g = 1 - ease(lin(t, gone, gone + 0.16)); stem.style.height = up * out3(u) * g + "px"; dot.style.scale = back(u) * g; chip.style.transform = `translate(-50%, ${(1 - out3(u)) * up}px) scale(${Math.max(0, back(lin(t, from + 0.06, from + 0.36))) * g})`; chip.style.opacity = g; };
+  s.at = (t, from, gone) => { const u = lin(t, from, from + 0.3), g = 1 - ease(lin(t, gone, gone + 0.16)); stem.style.height = up * out3(u) * g + "px"; dot.style.scale = back(u) * g; chip.style.transform = `translate(${lies}%, ${(1 - out3(u)) * up}px) scale(${Math.max(0, back(lin(t, from + 0.06, from + 0.36))) * g})`; chip.style.opacity = g; };
   return s;
 };
-const things = [["clock", "Time", 732, 58, "#5b8def"], ["cloud", "Weather", 840, 122, "#4aa3c7"], ["cpu", "Your PC", 1030, 58, "#8764b8"], ["music", "Music", 1245, 122, "#e3008c"], ["note", "Notes", 1460, 58, "#c98a00"], ["timer", "Focus", 1595, 122, "#e67f45"]]
+const things = [["clock", "Time", 800, 58, "#5b8def"], ["cloud", "Weather", 912, 122, "#4aa3c7"], ["cpu", "Your PC", 1064, 58, "#8764b8"], ["music", "Music", 1236, 122, "#e3008c"], ["note", "Notes", 1416, 58, "#c98a00"], ["timer", "Focus", 1548, 122, "#e67f45"]]
   .map(([g, n, x, up, c]) => tag(day.world, ART.glyphs[g] ? g : "clock", n, [x, 950], up, c, 25));
-const tells = [["timer", "Focus timer", 800, 60, "#e67f45"], ["music", "Music", 900, 122, "#e3008c"], ["bell", "Reminders", 975, 60, "#5b8def"], ["download", "Downloads", 1055, 122, "#2f9e6b"], ["battery", "Battery", 1125, 60, "#c98a00"]]
-  .map(([g, n, x, up, c]) => tag(night.world, ART.glyphs[g] ? g : "clock", n, [x, 966], up, c, 17));
+/* They come out of the notch as a fan. */
+const tells = [["timer", "Focus timer", 884, 40, "#e67f45", -86], ["music", "Music", 922, 86, "#e3008c", -84], ["bell", "Reminders", 960, 132, "#5b8def", -50], ["download", "Downloads", 998, 86, "#2f9e6b", -16], ["battery", "Battery", 1036, 40, "#c98a00", -14]]
+  .map(([g, n, x, up, c, lies]) => tag(night.world, ART.glyphs[g] ? g : "clock", n, [x, 966], up, c, 17, lies));
 /* Somebody's work, that wants the room. */
-const work = el(`<div style="position:absolute;left:${pick(500, 560)}px;top:470px;width:800px;border-radius:16px;background:#fbf6ea;overflow:hidden;box-shadow:0 30px 70px #0009;transform-origin:50% 100%"><div style="height:44px;background:#efe5cf;display:flex;align-items:center;gap:8px;padding:0 18px"><i style="width:12px;height:12px;border-radius:9px;background:${SUN}"></i><i style="width:12px;height:12px;border-radius:9px;background:#f2b035"></i><i style="width:12px;height:12px;border-radius:9px;background:#94a67d"></i></div><div class="lines" style="padding:26px 34px"></div></div>`);
+const work = el(`<div style="position:absolute;left:${pick(500, 560)}px;top:${pick(470, 572)}px;width:800px;border-radius:16px;background:#fbf6ea;overflow:hidden;box-shadow:0 30px 70px #0009;transform-origin:50% 100%"><div style="height:44px;background:#efe5cf;display:flex;align-items:center;gap:8px;padding:0 18px"><i style="width:12px;height:12px;border-radius:9px;background:${SUN}"></i><i style="width:12px;height:12px;border-radius:9px;background:#f2b035"></i><i style="width:12px;height:12px;border-radius:9px;background:#94a67d"></i></div><div class="lines" style="padding:26px 34px"></div></div>`);
 const lines = [...Array(11)].map((_, n) => { const l = el(`<i style="display:block;height:${n ? 12 : 26}px;margin-bottom:${n ? 17 : 26}px;border-radius:9px;background:${n ? (n % 4 === 3 ? "#e8b48c" : "#d8ccb2") : REED}"></i>`); work.querySelector(".lines").append(l); return { l, w: n ? [92, 78, 86, 44, 90, 70, 82, 50, 88, 64][n - 1] : 46 }; });
 night.world.append(work);
 
@@ -177,7 +178,7 @@ window.seek = async (now) => {
     day.style.clipPath = "none"; day.style.opacity = lin(t, 3.12, 3.3);
     const m = MARKS.dock, o = m.off;
     shot(day.shot, "dock", keys(t, [[3.1, o + m.sweep - 0.75], [3.95, o + m.sweep + 0.95], [4.0, o + m.group - 0.12], [5.1, o + m.group + 0.98], [7.1, o + m.group + 1.5]], flat)[0]);
-    const [x, y, z] = keys(t, pick([[3.1, 960, 540, 1], [3.8, 700, 800, 1.62], [4.7, 700, 790, 1.62], [5.35, 1230, 800, 1.62], [7.1, 1270, 800, 1.68]], [[3.1, 985, 540, 1.25], [3.8, 560, 740, 1.72], [4.7, 560, 735, 1.72], [5.4, 1080, 740, 1.72], [7.1, 1390, 740, 1.72]]));
+    const [x, y, z] = keys(t, pick([[3.1, 960, 540, 1], [3.8, 700, 800, 1.62], [4.7, 700, 790, 1.62], [5.35, 1230, 800, 1.62], [7.1, 1270, 800, 1.68]], [[3.1, 985, 540, 1.25], [3.8, 625, 740, 1.5], [4.7, 625, 735, 1.5], [5.4, 1080, 740, 1.72], [7.1, 1390, 740, 1.72]]));
     look(day.world, x, y, z);
     hang(apps, pick(96, 130), pick(110)); hang(folders, pick(96, 130), pick(110)); hang(live, pick(96, 130), pick(1010));
     { const up = back(lin(t, 3.2, 3.6)), here = lin(t, 3.2, 3.6) > 0.6 ? 2 : 1, seen = keys(t, [[3.6, -0.9], [4.3, -0.9], [4.7, 0.9], [7, 0.9]])[0], p = RIG.doing("leans", t);
@@ -194,12 +195,12 @@ window.seek = async (now) => {
     const [x, y, z] = keys(t, pick([[6.6, 960, 760, 1.35], [8.0, 960, 800, 1.55], [8.9, 960, 860, 2.3], [10.5, 960, 860, 2.4]], [[6.6, 960, 610, 1.3], [8.0, 960, 660, 1.5], [8.9, 960, 780, 2.3], [10.5, 960, 780, 2.4]]));
     look(night.world, x, y, z);
     hang(aside, pick(96, 130), pick(110)); hang(posted, pick(96, 130));
-    if (TALL) guard.at({ ...RIG.doing("leans", t), bar: 2, y: 78 + 420 * (1 - back(lin(t, 7.2, 7.6))) + 500 * ease(lin(t, 8.3, 8.55)), overL: t > 7.4 && t < 8.35 ? 2 : 1, overR: t > 7.4 && t < 8.35 ? 2 : 1, gladL: 1, gladR: 1, shades: out3(lin(t, 7.5, 7.85)) }, 960, 470 + 62 * 450 / 528);
+    if (TALL) guard.at({ ...RIG.doing("leans", t), bar: 2, y: 78 + 420 * (1 - back(lin(t, 7.2, 7.6))) + 500 * ease(lin(t, 8.3, 8.55)), overL: t > 7.4 && t < 8.35 ? 2 : 1, overR: t > 7.4 && t < 8.35 ? 2 : 1, gladL: 1, gladR: 1, shades: out3(lin(t, 7.5, 7.85)) }, 960, 572 + 62 * 330 / 528);
     else { const aside = ease(lin(t, 6.98, 7.42)), hops = Math.abs(Math.sin(aside * Math.PI * 2)) * 34; guard.at({ ...blendAct("startled", "cool", t - 6.85, t - 7.35, lin(t, 7.4, 7.6)), lean: Math.sin(aside * Math.PI) * -9 }, mix(985, 1442, aside), DOCK + 96 - hops); }
     ripples.style.display = TALL ? "none" : ""; ripples.style.transform = `translate(${mix(985, 1442, ease(lin(t, 6.98, 7.42)))}px, ${DOCK + 2}px)`;
     tells.forEach((one, n) => one.at(t, 8.98 + n * 0.12, 10.3));
     const w = back(lin(t, 6.95, 7.35)), g = ease(lin(t, 8.35, 8.65)), grows = ease(lin(t, 7.35, 7.85));
-    work.style.height = mix(440, 500, grows) + "px"; work.style.opacity = Math.min(lin(t, 6.95, 7.05), 1 - g); work.style.transform = `translateY(${(1 - w) * 120 + g * 200}px) scale(${0.7 + 0.3 * w - 0.2 * g})`;
+    work.style.height = mix(pick(440, 320), pick(500, 376), grows) + "px"; work.style.opacity = Math.min(lin(t, 6.95, 7.05), 1 - g); work.style.transform = `translateY(${(1 - w) * 120 + g * 200}px) scale(${0.7 + 0.3 * w - 0.2 * g})`;
     lines.forEach(({ l, w }, n) => { l.style.width = w * out3(lin(t, 7.15 + n * 0.09, 7.4 + n * 0.09)) + "%"; });
     sign(aside, t, [6.88, 7.12], 8.3); sign(posted, t, [8.96, 9.2, 9.6], 10.1);
   }
@@ -214,7 +215,7 @@ window.seek = async (now) => {
     look(magic.world, x, y, z);
     hang(mess, pick(96, 110), pick(110)); hang(ask, pick(96, 110), pick(110)); hang(right, pick(96, 110), pick(110));
 { const up = back(lin(t, 10.2, 10.5)), done = lin(t, 13.72, 13.86), jumps = RIG.doing("jumps", t - 13.8), p = done > 0 ? RIG.blend(RIG.doing("thinks", t - 11.1), jumps, done) : blendAct("startled", "thinks", t - 10.3, t - 11.1, lin(t, 11.1, 11.2));
-      helper.at({ ...p, y: p.y + 460 * (1 - up) }, pick(740, 760), DOCK + 104); }
+      helper.at({ ...p, y: p.y + 460 * (1 - up) }, keys(t, pick([[11, 740], [11.6, 872], [13.4, 872], [13.8, 750]], [[11.05, 935], [11.6, 800], [13.35, 800], [13.7, 760]]))[0], DOCK + 104); }
     sign(mess, t, [10.16, 10.48, 10.72], 11.0); sign(ask, t, [11.2, 11.52], 13.2); sign(right, t, [13.9], 14.9);
   }
   /* 5 */

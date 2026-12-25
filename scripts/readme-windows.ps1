@@ -162,7 +162,7 @@ if ($Film -or $Flow -or $Large) {
   $wears = { param($name) $icon, $file = $own[$name].Split(' '); $path = Join-Path $made "$file.exe"; if (-not (Test-Path $path)) { $null = New-Item -ItemType File $path }; @{ id = "o-$name"; kind = 'app'; name = $name; path = $path; icon = (Join-Path $art "$icon.png") } }
   $inside = { param($id, $name, $colour, $names) @{ id = $id; kind = 'group'; name = $name; style = @{ color = $colour }; children = @($names | ForEach-Object { $one = & $wears $_; $one.id = "$id-$_"; $one }) } }
   $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
-  $mica = @{ surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; cornerRadius = 20; iconSize = 50; spacing = 8 }
+  $mica = @{ surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'custom'; accent = '#dfaa75'; cornerRadius = 20; iconSize = 50; spacing = 8 }
   $keepsake = "Trip to Lisbon`nTickets, charger, umbrella"
   $nice = @((& $wears 'Browser'), (& $wears 'Mail'), (& $wears 'Chat'), (& $wears 'Code'), (& $inside 'studio' 'Studio' '#e67f45' @('Paint', 'Photos', 'Camera', 'Movies', 'Music', 'Notes', 'Books', 'Maps')), (& $inside 'play' 'Play' '#3f7f78' @('Games', 'Movies', 'Music', 'Store')), $album, @{ id = 'line'; kind = 'separator' },
     (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk') }), (& $widget 'media' @{ color = '#7d4470' }),
