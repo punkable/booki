@@ -42,8 +42,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
     SystemParametersInfoW, CS_DBLCLKS, GWL_EXSTYLE, GWL_STYLE, HTCLIENT, HWND_NOTOPMOST,
     HWND_TOPMOST, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO,
-    SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
+    SET_WINDOW_POS_FLAGS, SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR,
     WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_GETOBJECT,
     WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE,
@@ -54,7 +54,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionDrawingSurface, CompositionRoundedRectangleGeometry, ContainerVisual, SpriteVisual,
+    CompositionDrawingSurface, CompositionRoundedRectangleGeometry, CompositionSurfaceBrush,
+    ContainerVisual, SpriteVisual,
 };
 use windows_numerics::{Vector2, Vector3};
 
@@ -153,6 +154,11 @@ pub(super) struct Panel {
     back: Back,
     page: SpriteVisual,
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
+    /// The page in its new size, that is seen once it is painted; until then
+    /// what there was stays, where it was.
+    fresh: Option<CompositionSurfaceBrush>,
+    /// The window is to go where the sheet is now.
+    goes: bool,
     pub sheet: Sheet,
     pub at: [f32; 2],
     scale: f32,
@@ -373,6 +379,8 @@ impl Panel {
                 back: Back::Nothing,
                 page,
                 surface: None,
+                fresh: None,
+                goes: false,
                 sheet: Sheet::default(),
                 at: [0.0; 2],
                 scale: 1.0,
@@ -605,24 +613,12 @@ impl Panel {
             if !again {
                 let _ = unsafe { ShowWindow(self.window, SW_SHOWNORMAL) };
             }
+        } else if again {
+            // Moved now, it would be seen empty, or out of its place, until
+            // what is new in it is painted.
+            self.goes = true;
         } else {
-            let [x, y, w, h] = self.frame().map(|side| side as i32);
-            let _ = unsafe {
-                SetWindowPos(
-                    self.window,
-                    Some(HWND_TOPMOST),
-                    x,
-                    y,
-                    w,
-                    h,
-                    // Once shown it keeps its place: a menu or a name may be over it.
-                    if again {
-                        SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER
-                    } else {
-                        SWP_NOACTIVATE | SWP_SHOWWINDOW
-                    },
-                )
-            };
+            self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         self.shown = true;
         if again {
@@ -636,6 +632,48 @@ impl Panel {
             if !self.quiet {
                 let _ = unsafe { SetForegroundWindow(self.window) };
             }
+        }
+        Ok(())
+    }
+
+    fn put(&mut self, how: SET_WINDOW_POS_FLAGS) {
+        self.goes = false;
+        let [x, y, w, h] = self.frame().map(|side| side as i32);
+        let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
+    }
+
+    /// What was painted is seen, and the window goes with it.
+    fn arrive(&mut self) -> Result<()> {
+        let [w, h] = self.surface.as_ref().map_or([0.0; 2], |(_, size)| *size);
+        if let Some(brush) = self.fresh.take() {
+            self.page.SetBrush(&brush)?;
+            self.page.SetSize(Vector2::new(w, h))?;
+        }
+        if let Some((blur, shape)) = &self.blur {
+            let round = (self.radius * self.scale).min(h / 2.0);
+            blur.SetSize(Vector2::new(w, h))?;
+            shape.SetSize(Vector2::new(w, h))?;
+            shape.SetCornerRadius(Vector2::new(round, round))?;
+        }
+        if self.goes {
+            // Once shown it keeps its place: a menu or a name may be over it.
+            self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER);
+        }
+        Ok(())
+    }
+
+    /// Over a bar at the bottom it grows upwards: its end stays where it is
+    /// while the window and what is in it change, each in its frame.
+    fn hangs(&self) -> Result<()> {
+        let end = f32::from(u8::from(!self.framed && self.from == [0.0, 1.0]));
+        let one = Vector2::new(1.0, 1.0);
+        self.root.SetRelativeSizeAdjustment(one)?;
+        let at = Vector3::new(0.0, end, 0.0);
+        self.page.SetAnchorPoint(Vector2::new(0.0, end))?;
+        self.page.SetRelativeOffsetAdjustment(at)?;
+        if let Some((blur, _)) = &self.blur {
+            blur.SetAnchorPoint(Vector2::new(0.0, end))?;
+            blur.SetRelativeOffsetAdjustment(at)?;
         }
         Ok(())
     }
@@ -674,26 +712,20 @@ impl Panel {
             self.root.Children()?.InsertAtBottom(&blur)?;
             self.blur = Some((blur, shape));
         }
-        if let Some((blur, shape)) = &self.blur {
+        if let Some((blur, _)) = &self.blur {
             if back != Back::Nothing && self.back != back {
                 blur.SetBrush(&paint.behind(back)?)?;
                 self.back = back;
             }
-            let round = (self.radius * self.scale).min(h / 2.0);
             blur.SetIsVisible(back != Back::Nothing)?;
-            blur.SetSize(Vector2::new(w, h))?;
-            shape.SetSize(Vector2::new(w, h))?;
-            shape.SetCornerRadius(Vector2::new(round, round))?;
         }
         if self.surface.as_ref().map(|(_, had)| *had) != Some([w, h]) {
             let surface = paint.surface([w, h])?;
             let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;
-            self.page.SetBrush(&brush)?;
-            self.page.SetSize(Vector2::new(w, h))?;
-            self.page.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
+            self.fresh = Some(brush);
             self.surface = Some((surface, [w, h]));
         }
-        Ok(())
+        self.hangs()
     }
 
     pub(super) fn hide(&mut self) {
@@ -704,7 +736,7 @@ impl Panel {
             self.keys = false;
             self.sheet = Sheet::default();
             // Nothing is kept for what is not seen.
-            self.surface = None;
+            (self.surface, self.fresh, self.goes) = (None, None, false);
             let _ = self
                 .page
                 .SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
@@ -1339,6 +1371,9 @@ impl Panel {
         if std::mem::take(&mut self.dirty) {
             self.tell();
             if let Err(error) = self.paint(paint, skin, find) {
+                log::debug!("panel: {error}");
+            }
+            if let Err(error) = self.arrive() {
                 log::debug!("panel: {error}");
             }
         }

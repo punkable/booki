@@ -96,6 +96,9 @@ pub(super) struct Desk {
     pub fly_anchor: Anchor,
     /// The notch's card.
     pub card: Option<Panel>,
+    /// The one it grew out of, under it until it is all there, and until when.
+    pub card_before: Option<Panel>,
+    pub card_goes_at: Option<Instant>,
     pub card_open: Option<Card>,
     /// The launcher.
     pub hunt: Option<Hunt>,
@@ -157,6 +160,8 @@ impl Default for Desk {
             flyout: None,
             fly_anchor: Anchor::Bar(0.0),
             card: None,
+            card_before: None,
+            card_goes_at: None,
             card_open: None,
             hunt: None,
             hunt_panel: None,
@@ -199,6 +204,7 @@ impl Desk {
             &self.menu,
             &self.note,
             &self.ask,
+            &self.card_before,
             &self.card,
             &self.hunt_panel,
             &self.gauge_panel,
@@ -213,6 +219,7 @@ impl Desk {
             &mut self.menu,
             &mut self.note,
             &mut self.ask,
+            &mut self.card_before,
             &mut self.card,
             &mut self.hunt_panel,
             &mut self.gauge_panel,

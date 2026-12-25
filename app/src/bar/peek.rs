@@ -23,6 +23,8 @@ const GOES: Duration = Duration::from_millis(180);
 /// Files that stay over the dock's side bring it out.
 const TO_DOCK: Duration = Duration::from_millis(350);
 const TICK: Duration = Duration::from_millis(500);
+/// A card is all there in this long.
+const COMES: Duration = Duration::from_millis(200);
 
 pub(super) struct Card {
     small: bool,
@@ -74,6 +76,17 @@ impl Stage {
             .as_ref()
             .is_some_and(|card| card.shown && card.sheet == sheet);
         if !same {
+            let desk = &mut self.desk;
+            let grows = desk.card.as_ref().filter(|card| card.shown && !card.calm);
+            if grows.is_some_and(|card| card.sheet.size != sheet.size) {
+                // Another card comes over this one, that leaves when it is
+                // there: one that changes its size was seen to jump.
+                std::mem::swap(&mut desk.card, &mut desk.card_before);
+                if let Some(card) = &mut desk.card {
+                    card.hide();
+                }
+                desk.card_goes_at = Some(Instant::now() + COMES);
+            }
             let anchor = self.card_place(sheet.size);
             self.present(|desk| &mut desk.card, sheet, anchor, (true, false));
         }
@@ -91,7 +104,8 @@ impl Stage {
                 files: None,
                 ticked: now,
             });
-            self.notch.covered(true);
+            // Under its card until that is there.
+            self.notch_goes_at = Some(now + Duration::from_millis(90));
         }
         self.show_card();
     }
@@ -114,7 +128,11 @@ impl Stage {
                 crate::notch_manners::learnt(&sight.place, sight.screen, welcome);
             }
         }
-        if let Some(card) = &mut self.desk.card {
+        self.desk.card_goes_at = None;
+        for card in [&mut self.desk.card, &mut self.desk.card_before]
+            .into_iter()
+            .flatten()
+        {
             card.hide();
         }
         self.pictures.forget_thumbs();
