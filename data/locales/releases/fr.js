@@ -1,4 +1,10 @@
 export default {
+  "release220.headline": "Booki rejoint la conversation",
+  "release220.here": "Le voilà : il écoute, réfléchit, vous écrit sous vos yeux et reçoit une orange sur la tête quand c’est fait. Ce qu’il propose arrive une fois qu’il l’a dit.",
+  "release220.soul": "Il sait qui il est et ce qui lui revient. Il s’en tient à votre dock, répond à un bonjour sans entamer votre offre et retient ce que vous aimez, chiffré sur votre PC et effaçable.",
+  "release220.tidy": "Le rangement sépare apps, groupes et widgets par des lignes, donne un titre aux groupes et connaît bien plus d’apps. Les films vont avec les jeux s’il y en a peu, et ce que l’Assistant apprend d’une app reste appris.",
+  "release220.hex": "Le dock ne bouge plus pour les fenêtres des autres programmes. L’encoche monte un peu, en son milieu, seulement pendant que Hex ou un autre vous écoute, puis revient.",
+  "release220.flash": "Le dock et l’encoche ne clignotent plus et ne sautent plus en apparaissant ou en partant. Ce qui vient d’être fait s’affiche moins longtemps et part avec le dock.",
   "release212.headline": "Un Assistant qui agit",
   "release212.deeds": "Rangez, groupez ou réparez votre dock d’un clic : sur votre PC, aussitôt et sans compte. On peut toujours annuler, et il demande avant de retirer quoi que ce soit. Ranger et réparer sont aussi dans le menu du dock, sous Organiser.",
   "release212.talk": "Connecté à votre offre OpenCode Go, il ne se contente plus de parler : il change le dock et son apparence, ajoute des widgets, laisse des rappels et des notes, lance un minuteur, ouvre des apps et répond aux questions. Vous voyez ses changements avant de les appliquer.",

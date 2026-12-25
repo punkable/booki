@@ -1,4 +1,10 @@
 export default {
+  "release220.headline": "Booki comes to the talk",
+  "release220.here": "She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.",
+  "release220.soul": "She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.",
+  "release220.tidy": "Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned.",
+  "release220.hex": "The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.",
+  "release220.flash": "The dock and the notch no longer flash or jump when they come and go. What was just done is said for less time, and goes with the dock.",
   "release212.headline": "An Assistant that does things",
   "release212.deeds": "Tidy, group or fix your dock with one click: on your PC, at once and with no account. There is always Undo, and it asks before anything leaves your dock. Tidy and fix are in the dock's menu too, in Organize.",
   "release212.talk": "Connected to your OpenCode Go plan, it no longer only talks: it changes the dock and how it looks, adds widgets, leaves reminders and notes, starts a timer, opens apps and answers questions. You see its changes before you apply them.",

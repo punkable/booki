@@ -213,7 +213,7 @@ export default {
   "assist.sendsAsk": "Ce que vous écrivez",
   "assist.sendsDock": "Les noms de ce qu’il y a dans votre dock",
   "assist.sendsHint": "Avec vos vraies données, pour le voir avant. Rien ne part tant que vous ne demandez rien.",
-  "assist.sendsLook": "Les réglages du dock, les noms de vos profils, la date et l’heure",
+  "assist.sendsLook": "Les réglages du dock, les noms de vos profils, ce qu’il retient de vous, la date et l’heure",
   "assist.sendsMore": "S’il faut regarder parmi vos {n} autres applis, il vous le demande d’abord.",
   "assist.sendsNever": "Jamais de chemins, fichiers, notes, presse-papiers ni ce que vous faites dans vos applis",
   "assist.sendsRaw": "Voir le texte exact",

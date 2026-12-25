@@ -1,4 +1,10 @@
 export default {
+  "release220.headline": "Booki kommt ins Gespräch",
+  "release220.here": "Jetzt ist es da: Es hört zu, denkt nach, schreibt dir vor deinen Augen und bekommt eine Orange auf den Kopf, wenn es fertig ist. Vorschläge kommen, sobald es ausgeredet hat.",
+  "release220.soul": "Es weiß, wer es ist und was seine Aufgabe ist. Es bleibt bei deinem Dock, beantwortet ein Hallo ohne deinen Tarif und merkt sich, was du magst, verschlüsselt auf deinem PC und jederzeit löschbar.",
+  "release220.tidy": "Beim Aufräumen trennen Linien Apps, Gruppen und Widgets, Gruppen bekommen einen Titel, und viel mehr Apps sind bekannt. Filme kommen zu den Spielen, wenn es wenige sind, und was der Assistent über eine App lernt, bleibt gelernt.",
+  "release220.hex": "Das Dock bewegt sich nicht mehr wegen fremder Fenster. Die Notch steigt nur ein wenig, in ihrer Mitte, solange Hex oder ein anderes Programm dir zuhört, und kommt zurück.",
+  "release220.flash": "Dock und Notch blitzen und springen beim Erscheinen und Verschwinden nicht mehr. Was gerade getan wurde, wird kürzer gezeigt und geht mit dem Dock.",
   "release212.headline": "Ein Assistent, der anpackt",
   "release212.deeds": "Dock mit einem Klick aufräumen, gruppieren oder reparieren: auf deinem PC, sofort und ohne Konto. Es lässt sich immer rückgängig machen, und bevor etwas verschwindet, wird gefragt. Aufräumen und Reparieren stehen auch im Dock-Menü unter Organisieren.",
   "release212.talk": "Mit deinem OpenCode-Go-Tarif verbunden redet er nicht nur: Er ändert das Dock und sein Aussehen, fügt Widgets hinzu, legt Erinnerungen und Notizen an, startet einen Timer, öffnet Apps und beantwortet Fragen. Du siehst die Änderungen, bevor du sie anwendest.",

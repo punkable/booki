@@ -296,6 +296,24 @@ mod tests {
         }
     }
 
+    /// `BOOKI_CAPY_FILM=folder`: three seconds of each, for the README
+    /// (tools/presentation/faces.mjs).
+    #[test]
+    fn she_can_be_filmed() {
+        let Ok(folder) = std::env::var("BOOKI_CAPY_FILM") else {
+            return;
+        };
+        for (nth, state) in ALL.into_iter().enumerate() {
+            for frame in 0..72 {
+                let at = frame as f32 / 24.0;
+                // What takes a moment to begin has begun, but for the orange.
+                let since = if state == State::Pleased { at } else { at + 1.0 };
+                let svg = drawing(state, 1.2 + at, since);
+                std::fs::write(format!("{folder}/{nth}-{frame}.svg"), svg).unwrap();
+            }
+        }
+    }
+
     #[test]
     fn at_rest_she_asks_for_little() {
         let mut t = 1.0;

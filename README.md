@@ -1,73 +1,94 @@
-<p align="center">
+<h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/banner-dark.jpg" />
-    <img src="docs/presentation/banner-light.jpg" width="1000" alt="Booki, a light dock for Windows, made in Rust, with its bar of apps, a group, a folder and live widgets" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/png/logowhite.png" />
+    <img src="docs/brand/png/logo.png" width="300" alt="Booki" />
   </picture>
-</p>
+</h1>
 
-<h1 align="center">Booki</h1>
-
-<p align="center"><strong>A light dock for Windows, made in Rust.</strong><br/>
-Your apps, folders and live widgets in one bar, on any edge of any screen, for under 10 MB of memory at rest.<br/>
-Free, open source, no account. For Windows 10 and 11.</p>
+<p align="center"><strong>The calm dock for Windows.</strong><br/>
+Your apps, folders and live widgets in one bar that steps aside when you work.<br/>
+Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.1.2/Booki_2.1.2_x64-setup.exe"><b>Download for Windows v2.1.2 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.1.2/Booki_2.1.2_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.1.2.md">What's new v2.1.2</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.2.0/Booki_2.2.0_x64-setup.exe"><b>Download for Windows v2.2.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.2.0/Booki_2.2.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.2.0.md">What's new v2.2.0</a>
 </p>
 <!-- booki:download:end -->
 
 <p align="center">
   <a href="https://github.com/punkable/booki/releases/latest"><img src="https://img.shields.io/github/v/release/punkable/booki?label=latest&style=flat-square&color=dfaa75" alt="Latest release" /></a>
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=flat-square" alt="Windows 10 and 11" />
-  <a href="#a-light-dock-made-in-rust"><img src="https://img.shields.io/badge/dock%20and%20engine-Rust-b7410e?style=flat-square&logo=rust&logoColor=white" alt="Dock and engine in Rust" /></a>
+  <img src="https://img.shields.io/badge/100%25-Rust-b7410e?style=flat-square&logo=rust&logoColor=white" alt="All of it in Rust" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license" /></a>
 </p>
 
+## Meet Booki
+
+<p align="center"><img src="docs/presentation/brand.jpg" width="1000" alt="Booki's capybara on a poster of her pond on an ochre wall, an enamel pin, a mug beside an orange and six stickers on a laptop" /></p>
+
+Booki is a capybara, and the dock is her pond. Capybaras get on with everybody and are never in a hurry: that is how a dock should be. She looks over the bar, tells you things when they matter, helps when you ask, and sleeps where there is nothing to do.
+
+<p align="center"><img src="docs/presentation/faces.webp" width="1000" alt="Booki's faces, moving: here, listening, thinking, writing to you, preparing it, done with an orange on her head, not sure, and asleep" /></p>
+
 <p align="center">
-  <a href="#what-booki-includes">Features</a> ·
-  <a href="#a-light-dock-made-in-rust">Made in Rust</a> ·
+  <a href="#see-it-run">See it run</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#ask-booki">Ask Booki</a> ·
+  <a href="#light-on-purpose">Light on purpose</a> ·
+  <a href="#yours-and-on-your-pc">Privacy</a> ·
   <a href="#get-started">Get started</a> ·
-  <a href="#everyday-controls">Controls</a> ·
-  <a href="#privacy-and-your-data">Privacy</a> ·
-  <a href="#development">Build from source</a>
+  <a href="#support-booki">Support</a>
 </p>
+
+## See it run
 
 <p align="center"><img src="docs/presentation/hero-en.jpg" width="1000" alt="The Booki dock on Windows with apps, a group, a folder, clock, weather, system, music, devices, a note and a focus timer" /></p>
 
-## What Booki includes
+<p align="center"><img src="docs/presentation/clip-magnify.webp" width="900" alt="The pointer moves along the Booki dock and the icons grow and settle under it" /></p>
+
+<p align="center"><sub>Icons grow under the pointer and settle when it leaves.</sub></p>
+
+<p align="center"><img src="docs/presentation/clip-folders.webp" width="900" alt="A group opens from the dock, then Downloads sorted by date, then a folder of photos as a gallery" /></p>
+
+<p align="center"><sub>Groups and folders open from their icon: as icons, a list or a gallery.</sub></p>
+
+<p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The pointer passes by the notch and nothing happens; when it stops there the notch opens one line, then the song and two agents at work" /></p>
+
+<p align="center"><sub>With the dock away, the notch stays: your song, a timer, a download. It ignores a pointer that only passes by.</sub></p>
+
+## What it does
 
 | | |
 |---|---|
-| **Dock** | Pin apps, folders, files, websites and widgets. Icons grow under the pointer, open apps show dots and waiting notifications can show a number. It hides when a window needs the space, or never. |
-| **Groups** | Drop one app on another. Give the group a colour and an icon, open everything in it at once, or give it a shortcut. |
-| **Folders** | Open in the dock as icons, a list with dates and sizes, or a gallery. Search, look inside subfolders and drag files out. |
-| **Widgets** | Clock, calendar, weather, media, volume, system, battery, devices, Wi-Fi, Bluetooth, app updates, focus timer and tasks, notes, clipboard history, collector and AI usage. |
-| **Notch** | While the dock is hidden: the song, a timer, volume, battery, downloads, the microphone or camera in use, files you left on it and AI agents at work. |
-| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums and conversions, and actions such as lock, mute or start focusing. |
-| **Profiles** | A dock for work and another for play, switched by hand, by the hour or when you connect a monitor. |
-| **Look** | Glass, acrylic, mica, clear, solid or no background. Light or dark. Themes made of your wallpaper's colours, Booki's own, or any colour on the screen. |
-| **Plugins** | Optional: video and audio downloads, app updates, temperatures and fans, USB headset battery and RGB lighting. Sends files with Blip and dictates with Hex if you have them. Nothing is installed until you ask. |
+| **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
+| **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
+| **Folders** | Look inside, search, sort, preview photos and drag files out, without opening Explorer. |
+| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads and AI usage. |
+| **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
+| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
+| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. |
+| **Look** | Glass, acrylic, mica, clear, solid or nothing at all; light, dark, or the colours of your wallpaper. |
+| **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
 
-Booki speaks English, Spanish, Portuguese, French and German.
+It learns what you open and when, and suggests it, without a word leaving your PC. It speaks English, Spanish, Portuguese, French and German.
 
-### It learns, and it stays on your PC
+<p align="center"><img src="docs/presentation/looks-en.jpg" width="1000" alt="The same dock in six styles, one over another on the pond: Booki, like Windows, your wallpaper, air, ink and candy" /></p>
 
-- The launcher puts first what you usually open with those letters.
-- The notch opens sooner where you use it and stops insisting where you close it.
-- Home suggests apps you use a lot, ones you no longer open and ones you always open together.
-- Apps you uninstall leave the dock, with an undo, and apps that an update moved are found again.
+<p align="center"><sub>One dock, six ways to begin. Then make it yours.</sub></p>
 
-None of it leaves your computer. Suggestions and the notch each have a switch in Settings, and their history can be cleared there.
+## Ask Booki
 
-## A light dock, made in Rust
+<p align="center"><img src="docs/presentation/assistant-en.jpg" width="1000" alt="The Assistant in Settings: Booki greets and offers what this dock could do with, and after being asked proposes a reminder, a note and a timer, ready to apply" /></p>
 
-- **Rust does the watching.** Open windows, music, volume, batteries, Do not disturb, profiles, reminders, updates and what Booki learns are followed by one Rust process. It wakes up when Windows says something changed, not on a timer.
-- **Rust draws everything.** The dock, the notch, menus, notices, groups, folders, the launcher, the panels of the widgets and Settings are painted by Booki itself with Direct2D and Windows' own compositor. There is no web page, no browser and no framework inside.
-- **One process, one dock.** Nothing waits in reserve. If the graphics driver restarts, Booki draws again; if the card itself is the problem, it draws without it; and if Booki ever falls, Windows opens it again.
-- **Small to install.** One installer, for you only, with nothing else to add.
+**With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
+
+**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* You see each change before it is made. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
+
+## Light on purpose
+
+Rust draws all of it straight on Windows: no web page, no browser, no framework inside. It wakes up when Windows says that something changed, not on a timer, and if the graphics card fails it goes on without it.
 
 | | |
 |---|---|
@@ -77,43 +98,51 @@ None of it leaves your computer. Suggestions and the notch each have a switch in
 
 Measured on a Windows Server 2025 with six pins on the dock, a minute and a half after it began; memory is what Task Manager shows. Right after starting, or with Settings open, it is around 25 MB, and about twice that in Appearance.
 
-## See it move
+## Yours, and on your PC
 
-<p align="center"><img src="docs/presentation/clip-folders.webp" width="900" alt="A group opens from the dock, then Downloads sorted by date, then a folder of photos as a gallery" /></p>
+<p align="center"><img src="docs/presentation/privacy-en.jpg" width="1000" alt="What stays on your PC, and what goes out and when" /></p>
 
-<p align="center"><sub>Groups and folders open from their icon.</sub></p>
-
-<p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The pointer passes by the notch and nothing happens; when it stops there the notch opens one line, then the song and two agents at work" /></p>
-
-<p align="center"><sub>The notch ignores a passing pointer. Stop on it and it opens, one line first.</sub></p>
-
-<p align="center"><img src="docs/presentation/clip-magnify.webp" width="900" alt="The pointer moves along the Booki dock and the icons grow and settle under it" /></p>
-
-<p align="center"><sub>Icons grow in place as you move along the bar.</sub></p>
-
-<!-- booki:news:start -->
-## What's new in 2.1.2
-
-An Assistant that does things
-
-- Tidy, group or fix your dock with one click: on your PC, at once and with no account. There is always Undo, and it asks before anything leaves your dock. Tidy and fix are in the dock's menu too, in Organize.
-- Connected to your OpenCode Go plan, it no longer only talks: it changes the dock and how it looks, adds widgets, leaves reminders and notes, starts a timer, opens apps and answers questions. You see its changes before you apply them.
-- Your key is encrypted twice, leaves the clipboard once connected, and is never sent if you write it in the conversation by mistake.
-- Apps from the Microsoft Store are no longer marked as not found.
-
-[Full release notes](docs/releases/v2.1.2.md)
-<!-- booki:news:end -->
+Every detail, file by file, is in [Privacy and your data](docs/PRIVACY.md).
 
 ## Get started
 
-1. Install the **x64** build for an Intel or AMD PC, or **ARM64** for Windows on Arm. The installer is per user and needs nothing else.
-2. Drag apps and folders from the desktop or Explorer onto the bar, or open **Settings → Apps & folders → Add apps**.
-3. Drop one app on another to make a group. Hover over the end of the bar to add a widget.
-4. Right-click the bar for everything else.
+1. [Download it](https://github.com/punkable/booki/releases/latest): **x64** for an Intel or AMD PC, **ARM64** for Windows on Arm. It installs for you only and needs nothing else.
+2. Drag apps and folders onto the bar. Drop one on another to group them.
+3. Right-click the bar for everything else, or open **Settings › Assistant** and let Booki tidy it.
 
-Windows may show a SmartScreen warning because the installers do not have Authenticode signatures. Booki verifies updater signatures before applying an update. Your pins and settings carry over.
+Windows may show a SmartScreen warning, because the installers are not signed with a Microsoft certificate. Booki checks the signature of each update by itself.
 
-## A closer look
+<details>
+<summary><b>Everyday controls</b></summary>
+
+| Action | Result |
+|---|---|
+| Click a pin | Launch it or focus its window |
+| Drag desktop → dock | Pin an app, folder, file or image; ordinary pinning preserves the original |
+| Drag a pin off the dock | Unpin it, with Undo |
+| Drop an app that is already pinned | Moves it instead of adding it twice |
+| Right-click the dock | Add items, choose a profile or open Settings |
+| Middle-click a pin | Reveal its location in Explorer |
+| Click a widget | Open its details or controls |
+| Right-click a widget, or its gear | Open the settings of that copy |
+| Open all, in a group | Start everything in it; right-click → **Open all with one click** makes it the click (`Shift` looks inside) |
+| Right-click a group → Customize | Edit name, icon and color; expand a picker only when needed, then Apply or Cancel |
+| `Ctrl` + wheel over a widget | Change its look |
+| Drop files on the notch | Keep them there and drag them out later, or hold them over **To the dock** |
+| Write a task ending in a time (`Call Ana 17:30`) | Get a reminder; click its bell to repeat it on some days |
+| Drag the song's progress bar | Move through the song, in the notch card or the Media panel, if the player allows it |
+| `Ctrl` + wheel inside a group | Switch between list and icon sizes |
+| Drag from a group | See the shortcut and destination; `Escape` cancels |
+| `Ctrl` + `Alt` + `Space` | Search apps, windows and files; do a sum or a conversion (`15% of 80`, `10 km to miles`); lock, sleep, mute, Do not disturb, switch profile or start focusing by name |
+| `Alt` + `1…9` | Launch the corresponding pin; the modifier is configurable |
+| Your own shortcut | Open any group, widget or app from anywhere; record it in its Settings page |
+| Push the cursor to the edge | Reveal a hidden dock when edge/hover behavior is enabled |
+| Wheel over Media, if enabled | Change system volume |
+| Hover a widget | Its hint lists the details (every device's battery, every AI usage window and when it resets) |
+
+Collector supports video, audio, files and galleries: paste one link per line to queue several. Its gear opens folder, format and quality preferences, also available in Widgets and Plugins. The queue and results last until Booki closes.
+
+</details>
 
 <details>
 <summary><b>Settings</b></summary>
@@ -173,73 +202,40 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.1.2 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.2.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
-## Everyday controls
+<!-- booki:news:start -->
+## What's new in 2.2.0
 
-| Action | Result |
-|---|---|
-| Click a pin | Launch it or focus its window |
-| Drag desktop → dock | Pin an app, folder, file or image; ordinary pinning preserves the original |
-| Drag a pin off the dock | Unpin it, with Undo |
-| Drop an app that is already pinned | Moves it instead of adding it twice |
-| Right-click the dock | Add items, choose a profile or open Settings |
-| Middle-click a pin | Reveal its location in Explorer |
-| Click a widget | Open its details or controls |
-| Right-click a widget, or its gear | Open the settings of that copy |
-| Open all, in a group | Start everything in it; right-click → **Open all with one click** makes it the click (`Shift` looks inside) |
-| Right-click a group → Customize | Edit name, icon and color; expand a picker only when needed, then Apply or Cancel |
-| `Ctrl` + wheel over a widget | Change its look |
-| Drop files on the notch | Keep them there and drag them out later, or hold them over **To the dock** |
-| Write a task ending in a time (`Call Ana 17:30`) | Get a reminder; click its bell to repeat it on some days |
-| Drag the song's progress bar | Move through the song, in the notch card or the Media panel, if the player allows it |
-| `Ctrl` + wheel inside a group | Switch between list and icon sizes |
-| Drag from a group | See the shortcut and destination; `Escape` cancels |
-| `Ctrl` + `Alt` + `Space` | Search apps, windows and files; do a sum or a conversion (`15% of 80`, `10 km to miles`); lock, sleep, mute, Do not disturb, switch profile or start focusing by name |
-| `Alt` + `1…9` | Launch the corresponding pin; the modifier is configurable |
-| Your own shortcut | Open any group, widget or app from anywhere; record it in its Settings page |
-| Push the cursor to the edge | Reveal a hidden dock when edge/hover behavior is enabled |
-| Wheel over Media, if enabled | Change system volume |
-| Hover a widget | Its hint lists the details (every device's battery, every AI usage window and when it resets) |
+Booki comes to the talk
 
-Collector supports video, audio, files and galleries: paste one link per line to queue several. Its gear opens folder, format and quality preferences, also available in Widgets and Plugins. The queue and results last until Booki closes.
+- She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.
+- She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.
+- Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned.
+- The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.
+- The dock and the notch no longer flash or jump when they come and go. What was just done is said for less time, and goes with the dock.
 
-## Privacy and your data
-
-- No telemetry, accounts or cloud synchronization. Configuration lives at `%APPDATA%\Booki\config.json`, with a safety backup.
-- Network requests are limited to update checks/downloads and website favicons, plus features you explicitly enable: Open-Meteo weather after choosing a city (never your device location), plugin downloads from their official release pages (each checked against a SHA-256 checksum pinned in Booki's source), and the Assistant with your own OpenCode Go plan. The AI usage widget makes no network requests of its own; it shows your OpenCode Go quota only if you connected the Assistant.
-- The AI usage widget only reads, read-only, the local session logs of Claude Code (`~/.claude/projects`) and Codex (`~/.codex/sessions` and `archived_sessions`, or `CODEX_HOME`), and asks OpenCode's local database for times and token counts, nothing else. For Cursor it only checks that its folder exists. Booki never reads, uses, stores or sends sign-ins, tokens or credential files, keeps no message content and makes no network request for it. Claude's logs hold no plan limits, so the widget shows tokens used; Codex's logs include its plan percentages; a missing allowance is shown as unknown, never estimated.
-- Optional, off by default: **Real Claude plan usage** lets Claude Code pass its 5-hour and 7-day percentages to Booki through its status line (your own status line keeps running), and **Exact agent states** adds a Booki hook to Claude Code, Codex, Gemini CLI or Cursor so the notch knows when an agent is working, waiting for permission or done. Booki only writes those percentages and event kinds to `%LOCALAPPDATA%\Booki\agents`, backs up each agent's config once and removes only its own entries when you turn it off. No credentials, no network.
-- The **Assistant** tidies, groups and fixes your dock on your PC, with no AI and no account. Optional, off until you connect it: with your own OpenCode Go plan it also answers in a conversation: it arranges, changes how the dock looks, adds widgets, leaves reminders and notes, starts a timer or opens an app. Only when you ask in words, OpenCode and the model's provider receive that request, the names of what is on your dock and of the apps you use most, how the dock looks, the names of your profiles and the time; it asks you before sending the names of the others, and never sends paths, files, notes or what you do in your apps. Settings shows it with your real data, before you connect too. Nothing changes until you accept. Your key is encrypted for your user, kept in Windows Credential Manager, taken off the clipboard and sent only to `opencode.ai`. Models processed outside Europe and the United States, such as DeepSeek, stay off until you accept a warning. Details in the [terms of use](TERMS.md#4-optional-connections-to-other-services).
-- **Learning** notes which app you use and at what hour, for four weeks, in one file on your PC, to suggest the next one. Never titles, files or websites. Settings › Learning shows what it knows, turns it off and erases it.
-- Optional, off by default: **Windows notifications on the notch** reads the notification centre while it is on, and shows only the apps you choose. Booki keeps the text in memory only: it is not saved, logged or sent.
-- The launcher finds files by asking the index Windows already keeps on your PC. Booki builds no index and saves no searches; sums and conversions are worked out on your PC.
-- The notch can say which app is using the microphone or the camera. Windows keeps that list in its privacy settings; Booki reads only the app's name, never sound or image. The notch's file tray keeps the location of the files you drop on it, not copies.
-- Device batteries come from Windows itself, from Logitech receivers over USB, and, if you installed it, from HeadsetControl running on your PC. Nothing leaves your computer.
-- Plugins live in `%LOCALAPPDATA%\Booki\plugins`; removing one in Settings deletes its folder. Booki tells you when a newer pinned version is available, and updating keeps your widgets as they are. They are independent third-party tools under their own licenses, installed only when you choose to; you are responsible for using them lawfully. See the [terms of use](TERMS.md).
-- App recommendations read Windows' local usage record and local successful Booki launches (`app-usage.json`). Usage is not uploaded.
-- Clipboard history is local, including the pictures you copy (up to 96 MB; **Keep images** turns them off). Restart persistence is off by default; when enabled, it is protected for your Windows user and can expire.
-- Compatible captures hide the dock by default. Enable **Visible in captures** in Settings when recording it.
-- Uninstall preserves settings unless you select **Delete app data**. Normal uninstall removes the startup entry and Explorer shell actions.
+[Full release notes](docs/releases/v2.2.0.md)
+<!-- booki:news:end -->
 
 <!-- booki:history:start -->
 ## Recent updates
 
 | Version | What changed |
 |---|---|
+| [2.1.2](docs/releases/v2.1.2.md) | An Assistant that does things |
 | [2.1.1](docs/releases/v2.1.1.md) | Your apps on a board, not in a list |
 | [2.1.0](docs/releases/v2.1.0.md) | A new face, and nothing but Rust underneath |
-| [2.0.0](docs/releases/v2.0.0.md) | The dock, redrawn in Rust: lighter, quieter, and it learns how you work |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
 
-## Support
+## Support Booki
 
-Booki is free and open source (MIT), by **[Punkable](https://github.com/punkable)** ([@0xPunki](https://x.com/0xPunki)).
+Booki is free and will stay so. If she makes your day a little calmer, you can buy her an orange: it pays for the time that goes into her. A star helps too.
 
-Donations are optional:
+Made by **[Punkable](https://github.com/punkable)** ([@0xPunki](https://x.com/0xPunki)).
 
 | | Network | Address |
 |---|---------|---------|
@@ -248,43 +244,9 @@ Donations are optional:
 
 Questions or bugs: **[punkable@protonmail.com](mailto:punkable@protonmail.com)** or open an issue. See [SECURITY.md](SECURITY.md) for vulnerabilities.
 
-## Development
+## Build it
 
-Booki is Rust: Win32, Direct2D, DirectWrite and Windows' compositor. What it draws is in `app/src/bar/`, Settings in `app/src/bar/prefs/`, and what follows the PC beside them. Its icon by the clock, shortcuts, log and updates are in `app/src/host/`, its installer in `app/installer/booki.nsi`. There is no framework under it. The texts of the five languages and the drawings of the icons live in `data/`; `npm run bar:assets` writes the copy Rust reads.
-
-```bash
-npm ci
-npm run check:all    # texts, drawings, versions and scripts
-cargo test --manifest-path app/Cargo.toml --lib   # also on Linux
-cargo run --manifest-path app/Cargo.toml                # Booki, on Windows (BOOKI_EDITION=dev: beside the installed one)
-node scripts/package.mjs --target x86_64-pc-windows-msvc # its installer, with NSIS
-```
-
-What is drawn is looked at on a real Windows: `scripts/bar-windows.ps1`, `prefs-windows.ps1` and `stress-windows.ps1` open Booki, use it with the mouse, the keyboard and a screen reader's eyes, and keep pictures.
-
-UI changes follow the [visual identity and design system](docs/brand/README.md).
-
-README images and clips are photographs of Booki on a real Windows, with made-up notes, tasks and readings: `scripts/readme-windows.ps1` takes them and [tools/presentation](tools/presentation/pictures.mjs) cuts them. The icons of other programs belong to their owners and do not imply endorsement.
-
-To audit the current public release without running its installers:
-
-```bash
-node scripts/audit-release.mjs /absolute/path/to/release-audit
-```
-
-This downloads the public assets, checks GitHub hashes, verifies updater signatures using Booki's configured public key, and validates the manifest and installer containers. It does not verify Windows runtime behavior or Authenticode.
-
-Releases are built from version tags through [release.yml](.github/workflows/release.yml). Publishing requires the complete signed updater asset set and matching versions. The workflow uploads and re-downloads the draft assets for integrity checks before publication. The two previous versions stay public so you can go back: uninstall the current one first, your settings are kept.
-
-## Meet Booki
-
-<p align="center"><img src="docs/brand/png/shapes.png" width="1000" alt="Booki's capybara in six shapes: from the side, blocky, from the front, looking over the dock, asleep on it, and on her green tile" /></p>
-
-Booki is a capybara who lives in a pond, by day in the light theme and by night in the dark one. She looks over the dock in the logo, tells you things in Settings, and sleeps where there is nothing.
-
-<p align="center"><img src="docs/presentation/brand.jpg" width="1000" alt="Mockups with Booki's capybara: a poster of her pond on an ochre wall, an enamel pin, a mug and six stickers on a laptop" /></p>
-
-These four are mockups made with AI from the drawings; the things in them are not for sale. The rest is in the [brand guide](docs/brand/README.md).
+Rust, Win32, Direct2D and DirectWrite, and nothing under it. How it is laid out, built, tested and released is in [Building Booki](docs/DEVELOPMENT.md); how she looks, in the [brand guide](docs/brand/README.md).
 
 ## License and credits
 

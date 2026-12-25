@@ -215,6 +215,7 @@ nothing here can do it, answer with \"onlySays\": true. Only the JSON object.";
 fn about(board: &plan::Board, settings: &Value, profiles: &[String]) -> Value {
     json!({
         "profiles": profiles,
+        "memory": memory::read().likes,
         "dock": board.describe(),
         "available": board.available(),
         "otherApps": board.others(),
@@ -459,7 +460,6 @@ pub(crate) async fn assistant_ask(
             "Saturday",
         ];
         let day = DAYS[usize::from(now.weekday) % 7];
-        told["memory"] = json!(memory::read().likes);
         if !question.lately.is_empty() {
             told["lately"] = json!(question.lately);
         }

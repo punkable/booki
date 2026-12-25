@@ -1,6 +1,30 @@
 {
  "en": [
   {
+   "version": "2.2.0",
+   "date": "Dec 25, 2026",
+   "headline": "Booki comes to the talk",
+   "sections": [
+    [
+     "sparkles",
+     "Assistant",
+     [
+      "She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.",
+      "She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.",
+      "Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned."
+     ]
+    ],
+    [
+     "check",
+     "Reliability",
+     [
+      "The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.",
+      "The dock and the notch no longer flash or jump when they come and go. What was just done is said for less time, and goes with the dock."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.1.2",
    "date": "Dec 24, 2026",
    "headline": "An Assistant that does things",
@@ -101,80 +125,33 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.0.0",
-   "date": "Dec 24, 2026",
-   "headline": "The dock, redrawn in Rust: lighter, quieter, and it learns how you work",
+   "version": "2.2.0",
+   "date": "25 dic 2026",
+   "headline": "Booki viene a la conversación",
    "sections": [
     [
-     "zap",
-     "Booki has moved to Rust",
-     [
-      "About two thirds of Booki’s code is Rust now: the engine, the dock, the notch and almost everything they open. Settings and the larger panels (notes, weather, focus, AI usage, updates and the Collector) are still web pages, loaded only while you use them. The earlier web dock stays as a spare, in case the new one does not draw well on a PC.",
-      "Rust now draws the dock, the notch and almost everything they open, with Windows’ own compositor: menus, notices, groups and folders, the notch’s card, the launcher and the panels of music, volume, clipboard, battery, devices, system and clock. At rest Booki is a single process, and opening them no longer changes that. If it does not look right on your PC, Settings → System goes back to the earlier one.",
-      "Rust follows by itself the windows, the pinned apps, AI usage, updates and when the dock steps aside. The interface only paints what changes.",
-      "An open app is recognised by its program and not by the title of its window: a song playing or an open file no longer make it look closed, or open twice.",
-      "When the dock hides, it gives back the memory it does not need."
-     ]
-    ],
-    [
-     "palette",
-     "Appearance",
-     [
-      "Appearance is new: themes made from the colours of your wallpaper, tried on by hovering, your own colour with a strip or a dropper, and what people change most in plain sight."
-     ]
-    ],
-    [
-     "bell",
-     "Notices",
-     [
-      "If an app is uninstalled or moves, Booki sorts it out without interrupting you and writes it down in Settings › Notices, with a button to bring it back. You also choose there what may notify you."
-     ]
-    ],
-    [
      "sparkles",
-     "Learning",
+     "Asistente",
      [
-      "Booki learns which app you use at each hour and which one you open next, and offers it at the end of the dock. It stays on your PC: see it, turn it off or erase it in Settings › Learning."
-     ]
-    ],
-    [
-     "headphones",
-     "Device batteries",
-     [
-      "The battery of AirPods and Beats, each side and the case, and headphones connect from the volume panel."
-     ]
-    ],
-    [
-     "settings",
-     "Settings and dock",
-     [
-      "Settings is arranged in categories, each page with its colour. Apps & folders and Widgets are new.",
-      "Profiles and backups have a page of their own, and Home, Dock and Notch show with pictures what each choice changes.",
-      "Updates for your apps show their icon, with the parts of Windows apart."
-     ]
-    ],
-    [
-     "agent-working",
-     "Assistant",
-     [
-      "Optional: with your own OpenCode Go plan, ask Booki in your own words to arrange the dock. You see the changes before accepting them and can undo them.",
-      "The AI usage widget reads Codex again, and now OpenCode too."
+      "Ahora está ahí: te escucha, piensa, te escribe delante de ti y le cae una naranja en la cabeza cuando termina. Lo que propone llega cuando ha acabado de decirlo.",
+      "Sabe quién es y qué le toca. Se ciñe a tu dock, responde a un hola sin gastar tu plan y recuerda lo que te gusta, cifrado en tu PC y con salida cuando quieras.",
+      "Al ordenar separa apps, grupos y widgets con líneas, pone título a los grupos y conoce muchas más apps. Las películas van con los juegos si hay pocas, y lo que el Asistente aprende de una app se queda aprendido."
      ]
     ],
     [
      "check",
-     "Reliability",
+     "Fiabilidad",
      [
-      "Blip also works if you installed it from the Microsoft Store, and an app you decide to keep no longer disappears again.",
-      "What hides from screen captures no longer leaves its glass behind, a crowded dock shrinks until everything fits, and screen readers read and press the dock, its menus and its panels."
+      "El dock ya no se mueve por las ventanas de otros programas. El notch sube un poco, en su centro, solo mientras Hex u otro te escucha, y vuelve.",
+      "El dock y el notch ya no parpadean ni saltan al aparecer y esconderse. Lo que se acaba de hacer se dice menos tiempo y se va con el dock."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "2.1.2",
    "date": "24 dic 2026",
@@ -276,80 +253,33 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.0.0",
-   "date": "24 dic 2026",
-   "headline": "El dock, redibujado en Rust: más ligero, más discreto y que aprende cómo trabajas",
+   "version": "2.2.0",
+   "date": "25 de dez. de 2026",
+   "headline": "O Booki entra na conversa",
    "sections": [
     [
-     "zap",
-     "Booki se ha pasado a Rust",
-     [
-      "Unos dos tercios del código de Booki son ya Rust: el motor, el dock, el notch y casi todo lo que abren. Ajustes y los paneles más grandes (notas, tiempo, enfoque, uso de IA, actualizaciones y Collector) siguen siendo páginas web, que solo se cargan mientras las usas. El dock web de antes se queda de repuesto, por si el nuevo no se dibuja bien en algún PC.",
-      "El dock, el notch y casi todo lo que abren los dibuja ahora Rust, con las herramientas del propio Windows: los menús, los avisos, los grupos y carpetas, la tarjeta del notch, el buscador y los paneles de música, volumen, portapapeles, batería, dispositivos, sistema y reloj. En reposo Booki es un único proceso, y eso ya no cambia al abrirlos. Si en tu PC no se viera bien, Ajustes → Sistema vuelve al de antes.",
-      "Rust sigue por su cuenta las ventanas, las apps ancladas, el uso de las IA, las actualizaciones y cuándo se aparta el dock. La interfaz solo pinta lo que cambia.",
-      "Una app abierta se reconoce por su programa y no por el título de su ventana: una canción sonando o un archivo abierto ya no hacen que parezca cerrada ni que se abra dos veces.",
-      "Cuando el dock se esconde, devuelve la memoria que no necesita."
-     ]
-    ],
-    [
-     "palette",
-     "Apariencia",
-     [
-      "Apariencia es nueva: temas sacados de los colores de tu fondo de pantalla, que pruebas al pasar el ratón, tu propio color con una tira o con el cuentagotas, y lo que más se cambia a la vista."
-     ]
-    ],
-    [
-     "bell",
-     "Avisos",
-     [
-      "Si una app se desinstala o cambia de sitio, Booki lo arregla sin interrumpirte y lo apunta en Ajustes › Avisos, con un botón para devolverla. Ahí eliges también qué puede avisarte."
-     ]
-    ],
-    [
      "sparkles",
-     "Aprendizaje",
+     "Assistente",
      [
-      "Booki aprende qué app usas a cada hora y cuál abres después, y te la ofrece al final del dock. Se queda en tu PC: en Ajustes › Aprendizaje lo ves, lo apagas y lo borras."
-     ]
-    ],
-    [
-     "headphones",
-     "Batería de los dispositivos",
-     [
-      "La batería de los AirPods y de los Beats, de cada lado y del estuche, y los auriculares se conectan desde el panel de volumen."
-     ]
-    ],
-    [
-     "settings",
-     "Ajustes y dock",
-     [
-      "Ajustes está ordenado por categorías, cada página con su color. Las de Apps y carpetas y de Widgets son nuevas.",
-      "Perfiles y copias tienen página propia, y las de Inicio, Dock y Notch muestran con imágenes lo que cambia cada opción.",
-      "Las actualizaciones de tus apps se ven con su icono, y las piezas de Windows van aparte."
-     ]
-    ],
-    [
-     "agent-working",
-     "Asistente",
-     [
-      "Opcional: con tu propio plan de OpenCode Go, pide con tus palabras que Booki te ordene el dock. Ves los cambios antes de aceptarlos y puedes deshacerlos.",
-      "El widget de uso de IA vuelve a leer Codex y ahora también OpenCode."
+      "Agora ele está lá: ouve, pensa, escreve diante de você e ganha uma laranja na cabeça quando termina. O que propõe vem depois de dizê-lo.",
+      "Sabe quem é e o que lhe cabe. Cuida só do seu dock, responde a um oi sem gastar seu plano e lembra do que você gosta, criptografado no seu PC e fácil de apagar.",
+      "Ao organizar, separa apps, grupos e widgets com linhas, dá título aos grupos e conhece muito mais apps. Filmes vão com jogos quando são poucos, e o que o Assistente aprende de um app fica aprendido."
      ]
     ],
     [
      "check",
-     "Fiabilidad",
+     "Confiabilidade",
      [
-      "Blip funciona también si lo instalaste desde Microsoft Store, y una app que decides conservar ya no vuelve a desaparecer.",
-      "Lo que se oculta de las capturas ya no deja su cristal a la vista, un dock muy lleno se encoge hasta que cabe todo, y los lectores de pantalla leen y pulsan el dock, sus menús y sus paneles."
+      "O dock não se move mais por causa das janelas de outros programas. O notch sobe um pouco, no centro, só enquanto o Hex ou outro ouve você, e volta.",
+      "O dock e o notch não piscam nem saltam mais ao aparecer e sumir. O que acabou de ser feito é dito por menos tempo e some com o dock."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "2.1.2",
    "date": "24 de dez. de 2026",
@@ -451,80 +381,33 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.0.0",
-   "date": "24 de dez. de 2026",
-   "headline": "O dock, redesenhado em Rust: mais leve, mais discreto e que aprende como você trabalha",
+   "version": "2.2.0",
+   "date": "25 déc. 2026",
+   "headline": "Booki rejoint la conversation",
    "sections": [
     [
-     "zap",
-     "O Booki passou para Rust",
-     [
-      "Cerca de dois terços do código do Booki já são Rust: o motor, o dock, o notch e quase tudo o que eles abrem. As Configurações e os painéis maiores (notas, clima, foco, uso de IA, atualizações e o Collector) continuam sendo páginas web, carregadas só enquanto você as usa. O dock web anterior fica de reserva, caso o novo não apareça bem em algum PC.",
-      "O dock, o notch e quase tudo o que eles abrem agora são desenhados em Rust, com o compositor do Windows: os menus, os avisos, os grupos e pastas, o cartão do notch, a busca e os painéis de música, volume, área de transferência, bateria, dispositivos, sistema e relógio. Em repouso o Booki é um único processo, e abri-los já não muda isso. Se não aparecer bem no seu PC, Ajustes → Sistema volta ao anterior.",
-      "O Rust acompanha sozinho as janelas, os apps fixados, o uso das IAs, as atualizações e quando o dock se afasta. A interface só desenha o que muda.",
-      "Um app aberto é reconhecido pelo seu programa e não pelo título da janela: uma música tocando ou um arquivo aberto já não fazem com que pareça fechado nem que abra duas vezes.",
-      "Quando o dock se esconde, devolve a memória de que não precisa."
-     ]
-    ],
-    [
-     "palette",
-     "Aparência",
-     [
-      "A Aparência é nova: temas feitos com as cores do seu papel de parede, que você testa ao passar o mouse, a sua própria cor com uma faixa ou o conta-gotas, e o que mais se muda à vista."
-     ]
-    ],
-    [
-     "bell",
-     "Avisos",
-     [
-      "Se um app é desinstalado ou muda de lugar, o Booki resolve sem interromper e anota em Configurações › Avisos, com um botão para trazê-lo de volta. Ali você também escolhe o que pode avisar."
-     ]
-    ],
-    [
      "sparkles",
-     "Aprendizado",
+     "Assistant",
      [
-      "O Booki aprende qual app você usa a cada hora e qual abre em seguida, e o oferece no fim do dock. Fica no seu PC: em Configurações › Aprendizado você vê, desliga e apaga."
-     ]
-    ],
-    [
-     "headphones",
-     "Bateria dos dispositivos",
-     [
-      "A bateria dos AirPods e dos Beats, de cada lado e do estojo, e os fones se conectam pelo painel de volume."
-     ]
-    ],
-    [
-     "settings",
-     "Ajustes e dock",
-     [
-      "As Configurações estão organizadas por categorias, cada página com a sua cor. Apps e pastas e Widgets são novas.",
-      "Perfis e cópias têm página própria, e Início, Dock e Notch mostram com imagens o que cada opção muda.",
-      "As atualizações dos seus apps aparecem com o ícone, e as peças do Windows ficam à parte."
-     ]
-    ],
-    [
-     "agent-working",
-     "Assistente",
-     [
-      "Opcional: com o seu próprio plano OpenCode Go, peça ao Booki com as suas palavras que organize o dock. Você vê as mudanças antes de aceitar e pode desfazê-las.",
-      "O widget de uso de IA volta a ler o Codex e agora também o OpenCode."
+      "Le voilà : il écoute, réfléchit, vous écrit sous vos yeux et reçoit une orange sur la tête quand c’est fait. Ce qu’il propose arrive une fois qu’il l’a dit.",
+      "Il sait qui il est et ce qui lui revient. Il s’en tient à votre dock, répond à un bonjour sans entamer votre offre et retient ce que vous aimez, chiffré sur votre PC et effaçable.",
+      "Le rangement sépare apps, groupes et widgets par des lignes, donne un titre aux groupes et connaît bien plus d’apps. Les films vont avec les jeux s’il y en a peu, et ce que l’Assistant apprend d’une app reste appris."
      ]
     ],
     [
      "check",
-     "Confiabilidade",
+     "Fiabilité",
      [
-      "O Blip também funciona se você o instalou pela Microsoft Store, e um app que você decide manter não volta a desaparecer.",
-      "O que fica fora das capturas já não deixa o vidro à vista, um dock muito cheio encolhe até caber tudo, e os leitores de tela leem e acionam o dock, seus menus e seus painéis."
+      "Le dock ne bouge plus pour les fenêtres des autres programmes. L’encoche monte un peu, en son milieu, seulement pendant que Hex ou un autre vous écoute, puis revient.",
+      "Le dock et l’encoche ne clignotent plus et ne sautent plus en apparaissant ou en partant. Ce qui vient d’être fait s’affiche moins longtemps et part avec le dock."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "2.1.2",
    "date": "24 déc. 2026",
@@ -626,80 +509,33 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.0.0",
-   "date": "24 déc. 2026",
-   "headline": "Le dock, redessiné en Rust : plus léger, plus discret, et il apprend votre façon de travailler",
+   "version": "2.2.0",
+   "date": "25. Dez. 2026",
+   "headline": "Booki kommt ins Gespräch",
    "sections": [
     [
-     "zap",
-     "Booki est passé à Rust",
-     [
-      "Environ deux tiers du code de Booki sont désormais en Rust : le moteur, le dock, le notch et presque tout ce qu’ils ouvrent. Les Paramètres et les plus grands panneaux (notes, météo, concentration, usage de l’IA, mises à jour et Collector) restent des pages web, chargées seulement quand vous les utilisez. L’ancien dock web reste en réserve, si le nouveau s’affiche mal sur un PC.",
-      "Le dock, le notch et presque tout ce qu’ils ouvrent sont désormais dessinés par Rust, avec le compositeur de Windows : les menus, les avis, les groupes et dossiers, la carte du notch, la recherche et les panneaux de musique, volume, presse-papiers, batterie, appareils, système et horloge. Au repos, Booki n’est qu’un seul processus, et les ouvrir n’y change plus rien. S’il s’affiche mal sur votre PC, Réglages → Système revient à l’ancien.",
-      "Rust suit tout seul les fenêtres, les applis épinglées, l’usage des IA, les mises à jour et le moment où le dock s’efface. L’interface ne dessine que ce qui change.",
-      "Une appli ouverte est reconnue par son programme et non par le titre de sa fenêtre : un morceau en cours ou un fichier ouvert ne la font plus paraître fermée ni s’ouvrir deux fois.",
-      "Quand le dock se cache, il rend la mémoire dont il n’a pas besoin."
-     ]
-    ],
-    [
-     "palette",
-     "Apparence",
-     [
-      "L’Apparence est nouvelle : des thèmes tirés des couleurs de votre fond d’écran, à essayer au survol, votre propre couleur avec un curseur ou la pipette, et ce que l’on change le plus à portée de main."
-     ]
-    ],
-    [
-     "bell",
-     "Avis",
-     [
-      "Si une appli est désinstallée ou déplacée, Booki s’en charge sans vous interrompre et le note dans Paramètres › Avis, avec un bouton pour la remettre. Vous y choisissez aussi ce qui peut vous avertir."
-     ]
-    ],
-    [
      "sparkles",
-     "Apprentissage",
+     "Assistent",
      [
-      "Booki apprend quelle appli vous utilisez à chaque heure et laquelle vous ouvrez ensuite, et la propose au bout du dock. Tout reste sur votre PC : Paramètres › Apprentissage permet de le voir, de l’arrêter et de l’effacer."
-     ]
-    ],
-    [
-     "headphones",
-     "Batterie des appareils",
-     [
-      "La batterie des AirPods et des Beats, de chaque côté et du boîtier, et le casque se connecte depuis le panneau du volume."
-     ]
-    ],
-    [
-     "settings",
-     "Paramètres et dock",
-     [
-      "Les Paramètres sont rangés par catégories, chaque page avec sa couleur. Applis et dossiers et Widgets sont nouvelles.",
-      "Les profils et les sauvegardes ont leur propre page, et Accueil, Dock et Notch montrent en images ce que change chaque choix.",
-      "Les mises à jour de vos applis s’affichent avec leur icône, et les composants de Windows sont à part."
-     ]
-    ],
-    [
-     "agent-working",
-     "Assistant",
-     [
-      "En option : avec votre propre abonnement OpenCode Go, demandez à Booki avec vos mots de ranger le dock. Vous voyez les changements avant de les accepter et pouvez les annuler.",
-      "Le widget d’usage de l’IA lit de nouveau Codex, et désormais OpenCode."
+      "Jetzt ist es da: Es hört zu, denkt nach, schreibt dir vor deinen Augen und bekommt eine Orange auf den Kopf, wenn es fertig ist. Vorschläge kommen, sobald es ausgeredet hat.",
+      "Es weiß, wer es ist und was seine Aufgabe ist. Es bleibt bei deinem Dock, beantwortet ein Hallo ohne deinen Tarif und merkt sich, was du magst, verschlüsselt auf deinem PC und jederzeit löschbar.",
+      "Beim Aufräumen trennen Linien Apps, Gruppen und Widgets, Gruppen bekommen einen Titel, und viel mehr Apps sind bekannt. Filme kommen zu den Spielen, wenn es wenige sind, und was der Assistent über eine App lernt, bleibt gelernt."
      ]
     ],
     [
      "check",
-     "Fiabilité",
+     "Zuverlässigkeit",
      [
-      "Blip fonctionne aussi s’il vient du Microsoft Store, et une appli que vous décidez de garder ne disparaît plus.",
-      "Ce qui se cache des captures ne laisse plus son verre visible, un dock très rempli rétrécit jusqu’à ce que tout tienne, et les lecteurs d’écran lisent et actionnent le dock, ses menus et ses panneaux."
+      "Das Dock bewegt sich nicht mehr wegen fremder Fenster. Die Notch steigt nur ein wenig, in ihrer Mitte, solange Hex oder ein anderes Programm dir zuhört, und kommt zurück.",
+      "Dock und Notch blitzen und springen beim Erscheinen und Verschwinden nicht mehr. Was gerade getan wurde, wird kürzer gezeigt und geht mit dem Dock."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "2.1.2",
    "date": "24. Dez. 2026",
@@ -798,77 +634,6 @@
      "Zuverlässigkeit",
      [
       "Die Knöpfe der Erinnerungen haben wieder Text, Hinweise werden nicht abgeschnitten, und ein Symbol in einem ausgeschalteten Netzwerkordner hält die anderen nicht mehr auf."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.0.0",
-   "date": "24. Dez. 2026",
-   "headline": "Das Dock, in Rust neu gezeichnet: leichter, ruhiger und es lernt, wie du arbeitest",
-   "sections": [
-    [
-     "zap",
-     "Booki ist auf Rust umgezogen",
-     [
-      "Rund zwei Drittel des Codes von Booki sind jetzt Rust: der Motor, das Dock, das Notch und fast alles, was sie öffnen. Die Einstellungen und die größeren Panels (Notizen, Wetter, Fokus, KI-Nutzung, Updates und der Collector) sind weiterhin Webseiten, die nur geladen werden, während du sie nutzt. Das frühere Web-Dock bleibt als Reserve, falls das neue auf einem PC nicht richtig erscheint.",
-      "Das Dock, das Notch und fast alles, was sie öffnen, zeichnet jetzt Rust, mit dem Compositor von Windows: Menüs, Hinweise, Gruppen und Ordner, die Karte des Notch, die Suche und die Panels für Musik, Lautstärke, Zwischenablage, Akku, Geräte, System und Uhr. In Ruhe ist Booki ein einziger Prozess, und das bleibt beim Öffnen so. Sieht es auf deinem PC nicht richtig aus, bringt Einstellungen → System das bisherige zurück.",
-      "Rust verfolgt selbst die Fenster, die angehefteten Apps, die KI-Nutzung, die Updates und wann das Dock Platz macht. Die Oberfläche zeichnet nur, was sich ändert.",
-      "Eine offene App wird an ihrem Programm erkannt und nicht am Titel ihres Fensters: Ein laufendes Lied oder eine offene Datei lassen sie nicht mehr geschlossen wirken oder doppelt öffnen.",
-      "Wenn sich das Dock versteckt, gibt es den Speicher zurück, den es nicht braucht."
-     ]
-    ],
-    [
-     "palette",
-     "Aussehen",
-     [
-      "Darstellung ist neu: Designs aus den Farben deines Hintergrundbilds, die du beim Darüberfahren ausprobierst, deine eigene Farbe per Regler oder Pipette, und das, was man am meisten ändert, gleich zur Hand."
-     ]
-    ],
-    [
-     "bell",
-     "Hinweise",
-     [
-      "Wird eine App deinstalliert oder verschoben, regelt Booki das, ohne dich zu stören, und notiert es unter Einstellungen › Hinweise, mit einer Schaltfläche zum Zurückholen. Dort wählst du auch, was sich melden darf."
-     ]
-    ],
-    [
-     "sparkles",
-     "Lernen",
-     [
-      "Booki lernt, welche App du zu welcher Stunde nutzt und welche du danach öffnest, und bietet sie am Ende des Docks an. Alles bleibt auf deinem PC: Unter Einstellungen › Lernen siehst, stoppst und löschst du es."
-     ]
-    ],
-    [
-     "headphones",
-     "Akkus der Geräte",
-     [
-      "Der Akku von AirPods und Beats, je Seite und für das Etui, und Kopfhörer lassen sich im Lautstärkebereich verbinden."
-     ]
-    ],
-    [
-     "settings",
-     "Einstellungen und Dock",
-     [
-      "Die Einstellungen sind nach Kategorien geordnet, jede Seite mit ihrer Farbe. Apps und Ordner sowie Widgets sind neu.",
-      "Profile und Sicherungen haben eine eigene Seite, und Start, Dock und Notch zeigen mit Bildern, was jede Auswahl ändert.",
-      "Updates deiner Apps zeigen ihr Symbol, Teile von Windows stehen getrennt."
-     ]
-    ],
-    [
-     "agent-working",
-     "Assistent",
-     [
-      "Optional: Mit deinem eigenen OpenCode-Go-Abo bittest du Booki in eigenen Worten, das Dock zu ordnen. Du siehst die Änderungen, bevor du sie annimmst, und kannst sie rückgängig machen.",
-      "Das KI-Widget liest wieder Codex und jetzt auch OpenCode."
-     ]
-    ],
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Blip funktioniert auch aus dem Microsoft Store, und eine App, die du behalten willst, verschwindet nicht wieder.",
-      "Was sich vor Aufnahmen verbirgt, lässt sein Glas nicht mehr zurück, ein volles Dock schrumpft, bis alles passt, und Bildschirmleser lesen und bedienen das Dock, seine Menüs und Panels."
      ]
     ]
    ]

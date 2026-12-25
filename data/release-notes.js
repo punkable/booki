@@ -18,9 +18,15 @@ export function formatReleaseDate(text, lang = curLang()) {
 }
 
 /** From 1.0 on. Before that, docs/releases in the repository. */
-export function previousReleases() { return [release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
+export function previousReleases() { return [release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
 export function currentRelease() {
+  return { version: "2.2.0", date: "2026-12-25", headline: t("release220.headline"), sections: [
+    { icon: "sparkles", title: t("assist.title"), notes: [t("release220.here"), t("release220.soul"), t("release220.tidy")] },
+    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release220.hex"), t("release220.flash")] },
+  ] };
+}
+function release212() {
   return { version: "2.1.2", date: "2026-12-24", headline: t("release212.headline"), sections: [
     { icon: "sparkles", title: t("assist.title"), notes: [t("release212.deeds"), t("release212.talk")] },
     { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release212.key"), t("release212.store")] },

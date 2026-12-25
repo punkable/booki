@@ -37,7 +37,7 @@ She is drawn once, in `data/marks.js`, and `node scripts/brand.mjs` makes everyt
 | ![Poster](mockups/poster.jpg) | ![Pin](mockups/pin.jpg) |
 | ![Mug](mockups/mug.jpg) | ![Stickers](mockups/stickers.jpg) |
 
-Mockups made with AI from the drawings above, to see her on paper, metal, clay and vinyl. Say so wherever they are shown, and never use one to show the program: its interface is always photographed.
+Mockups made with AI from the drawings above, to see her on paper, metal, clay and vinyl. They open the README. Never use one to show the program: its interface is always photographed on a real Windows.
 
 ## 3. Colour
 

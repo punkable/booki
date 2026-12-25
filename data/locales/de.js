@@ -213,7 +213,7 @@ export default {
   "assist.sendsAsk": "Was du schreibst",
   "assist.sendsDock": "Die Namen von dem, was in deinem Dock ist",
   "assist.sendsHint": "Mit deinen echten Daten, damit du es vorher siehst. Nichts geht hinaus, bis du etwas fragst.",
-  "assist.sendsLook": "Wie das Dock eingestellt ist, die Namen deiner Profile sowie Datum und Uhrzeit",
+  "assist.sendsLook": "Wie das Dock eingestellt ist, die Namen deiner Profile, was er sich über dich merkt, sowie Datum und Uhrzeit",
   "assist.sendsMore": "Muss er unter deinen {n} anderen Apps suchen, fragt er vorher.",
   "assist.sendsNever": "Nie Pfade, Dateien, Notizen, Zwischenablage oder was du in deinen Apps tust",
   "assist.sendsRaw": "Den genauen Text ansehen",
