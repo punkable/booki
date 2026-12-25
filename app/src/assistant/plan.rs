@@ -349,7 +349,7 @@ fn few_lines(mut bar: Vec<PinnedApp>, there: &[(String, PinnedApp)]) -> Vec<Pinn
         last = line(pin);
         !spare
     });
-    while bar.last().is_some_and(&fresh) {
+    while bar.last().is_some_and(fresh) {
         bar.pop();
     }
     bar
