@@ -32,13 +32,27 @@ pub(crate) struct World {
     pub accent: Option<String>,
     pub apps_light: bool,
     pub transparency: bool,
+    /// Things move: Windows lets them and the person wants them to.
     pub animations: bool,
+    /// What Windows says of it, whatever the person wants here.
+    #[serde(skip)]
+    pub animates: bool,
+    /// They fade, and nothing grows or changes its shape.
+    #[serde(skip)]
+    pub simple: bool,
     pub high_contrast: bool,
     pub text_scale: f32,
     pub wallpaper: Option<Picture>,
     /// The picture of the desktop, for the previews of Settings: its file and
     /// when it was written.
     pub desktop: Option<String>,
+}
+impl World {
+    /// As the person chose in Appearance; Windows' own switch goes first.
+    pub(crate) fn follow(&mut self, motion: &str) {
+        self.animations = self.animates && motion != "none";
+        self.simple = motion == "simple";
+    }
 }
 impl Default for World {
     fn default() -> Self {
@@ -47,6 +61,8 @@ impl Default for World {
             apps_light: false,
             transparency: true,
             animations: true,
+            animates: true,
+            simple: false,
             high_contrast: false,
             text_scale: 100.0,
             wallpaper: None,

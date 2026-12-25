@@ -385,6 +385,52 @@ pub(crate) struct Learned {
     dismissed: usize,
 }
 
+/// How many of the last days each program was used on, as Booki saw it: in
+/// front and for a while, not only opened. It is what "used a lot" means here:
+/// Windows adds up years, and one that was opened today seemed the first.
+#[derive(Default, Debug, Clone)]
+pub(crate) struct Used {
+    /// The days that are known, out of the last ones.
+    pub(crate) days: usize,
+    /// Program → on how many of them, and the last one.
+    pub(crate) by: HashMap<String, (usize, u32)>,
+}
+/// With fewer days than these nobody knows what somebody uses.
+const KNOWN: usize = 5;
+impl Used {
+    pub(crate) fn knows(&self) -> bool {
+        self.days >= KNOWN
+    }
+    pub(crate) fn of(&self, program: &str) -> usize {
+        self.by.get(program).map_or(0, |(days, _)| *days)
+    }
+    /// One day in four, and never less than three.
+    pub(crate) fn often(&self, program: &str) -> bool {
+        self.knows() && self.of(program) >= (self.days.div_ceil(4)).max(3)
+    }
+}
+impl Memory {
+    fn days_used(&self) -> Used {
+        let days: Days = self
+            .used
+            .values()
+            .flat_map(BTreeMap::keys)
+            .copied()
+            .collect();
+        let by = self.used.iter().filter_map(|(program, days)| {
+            let last = *days.keys().next_back()?;
+            Some((program.clone(), (days.len(), last)))
+        });
+        Used {
+            days: days.len(),
+            by: by.collect(),
+        }
+    }
+}
+pub(crate) fn days_used() -> Used {
+    memory(|memory| memory.days_used())
+}
+
 /// What it knows, told plainly, for Settings.
 pub(crate) async fn learned() -> Learned {
     util::blocking(|| {
@@ -438,6 +484,22 @@ mod tests {
 
     /// 5 January 1970 was a Monday.
     const MONDAY: u32 = 4;
+
+    #[test]
+    fn used_a_lot_is_on_many_days_and_not_only_today() {
+        let mut memory = Memory::default();
+        for day in 100..104 {
+            memory.note("editor", None, day, 10);
+        }
+        assert!(!memory.days_used().often("editor"), "four days are few");
+        for day in 104..120 {
+            memory.note("editor", None, day, 10);
+        }
+        memory.note("once", None, 119, 9);
+        let used = memory.days_used();
+        assert_eq!((used.days, used.of("editor"), used.of("once")), (20, 20, 1));
+        assert!(used.often("editor") && !used.often("once") && !used.often("never"));
+    }
     fn none() -> BTreeSet<String> {
         BTreeSet::new()
     }

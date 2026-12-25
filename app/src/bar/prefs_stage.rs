@@ -471,8 +471,7 @@ impl Stage {
                 let now = self.prefs_now();
                 spawn(async move {
                     let found = crate::habits::dock_ideas().await;
-                    let add = found.add.into_iter().map(|app| (app.name, app.path));
-                    let all = home::worth(&now, add.collect(), found.unused, found.group);
+                    let all = home::worth(&now, found);
                     know(Fact::Ideas(all));
                 });
             }
@@ -2301,6 +2300,7 @@ fn ask_shelf(again: bool) {
         match crate::app_shelf::app_shelf(Some(again)).await {
             Ok(shelf) => know(Fact::Shelf(prefs::Shelf {
                 keys: shelf.keys.into_iter().collect(),
+                known: shelf.known,
                 apps: shelf
                     .apps
                     .into_iter()
@@ -2310,6 +2310,7 @@ fn ask_shelf(again: bool) {
                         key: one.key,
                         open: one.open,
                         used: one.used,
+                        days: one.days,
                         tool: one.tool,
                     })
                     .collect(),

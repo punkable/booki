@@ -293,7 +293,7 @@ async fn scene(draft: Option<Vec<PinnedApp>>) -> Result<Scene, String> {
             add: ideas
                 .add
                 .into_iter()
-                .map(|app| (app.name, app.path))
+                .map(|(name, path, _)| (name, path))
                 .collect(),
         };
         Scene {

@@ -129,6 +129,9 @@ fn default_surface_style() -> String {
     // One finish for dock + notch: "glass", "mica" or "solid".
     "glass".into()
 }
+fn default_motion() -> String {
+    "fluid".into()
+}
 fn default_anim() -> String {
     "smooth".into()
 }
@@ -328,6 +331,10 @@ pub struct Config {
     pub native_material: bool,
     #[serde(default = "default_true")]
     pub always_on_top: bool,
+    /// How things open, are shut and move: "fluid" (each grows out of what
+    /// called it), "simple" (they fade, quickly) or "none" (at once).
+    #[serde(default = "default_motion")]
+    pub motion: String,
     /// Magnify animation style: "spring" | "smooth" | "off".
     #[serde(default = "default_anim")]
     pub magnify_style: String,
@@ -564,6 +571,7 @@ impl Default for Config {
             glass_effect: String::new(),
             native_material: true,
             always_on_top: true,
+            motion: default_motion(),
             magnify_style: default_anim(),
             hotkey: String::new(),
             launcher_hotkey: default_launcher_hotkey(),

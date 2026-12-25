@@ -18,6 +18,8 @@ pub(crate) struct ShelfApp {
     /// Its place among the most used, the first being 0.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) used: Option<usize>,
+    /// On how many of the last days it was used, when that is known.
+    pub(crate) days: usize,
 }
 
 #[derive(Serialize, Default)]
@@ -25,6 +27,8 @@ pub(crate) struct Shelf {
     pub(crate) apps: Vec<ShelfApp>,
     /// The key of each path on the dock, to tell what is there already.
     pub(crate) keys: HashMap<String, String>,
+    /// The days Booki has seen; 0 when they are too few to say anything.
+    pub(crate) known: usize,
 }
 
 /// Reading a shortcut opens its file: once is enough while nothing changes.
@@ -163,6 +167,7 @@ struct Used {
     path: String,
     /// Used enough for a utility to be worth offering.
     often: bool,
+    days: usize,
 }
 
 /// `installed` and `open` are (name, path); the first name for a key stays.
@@ -185,6 +190,7 @@ fn arrange(
                 tool,
                 open: false,
                 used: None,
+                days: 0,
             });
             apps.len() - 1
         })
@@ -218,6 +224,7 @@ fn arrange(
         let gone = packaged && listed && index >= catalog && !apps[index].open;
         if apps[index].used.is_none() && !gone && (entry.often || !apps[index].tool) {
             apps[index].used = Some(place);
+            apps[index].days = entry.days;
             place += 1;
         }
     }
@@ -260,14 +267,27 @@ pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
         } else {
             Vec::new()
         };
-        let used = used
+        // With days enough, only what is used on many of them; before that,
+        // what Windows has, without saying how much it is used.
+        let days = crate::foresight::days_used();
+        let there = programs::There::on(&cfg.pinned);
+        let mut used: Vec<Used> = used
             .into_iter()
-            .map(|app| Used {
-                often: app.runs >= 5 || app.focus_ms >= 600_000,
-                name: app.name,
-                path: app.path,
+            .filter(|app| !there.has(&app.path, &app.name))
+            .filter_map(|app| {
+                let key = programs::of(&app.path).key;
+                if days.knows() && !days.often(&key) {
+                    return None;
+                }
+                Some(Used {
+                    often: days.knows() || app.runs >= 5 || app.focus_ms >= 600_000,
+                    days: if days.knows() { days.of(&key) } else { 0 },
+                    name: app.name,
+                    path: app.path,
+                })
             })
             .collect();
+        used.sort_by_key(|app| std::cmp::Reverse(app.days));
         let mut on_dock = Vec::new();
         paths(&cfg.pinned, &mut on_dock);
         Shelf {
@@ -279,6 +299,7 @@ pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
                     (path, key)
                 })
                 .collect(),
+            known: if days.knows() { days.days } else { 0 },
         }
     })
     .await
@@ -296,6 +317,7 @@ mod tests {
             name: name.into(),
             path: path.into(),
             often,
+            days: 0,
         }
     }
     /// Shortcuts named after their program, as Windows resolves them.

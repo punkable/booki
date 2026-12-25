@@ -116,6 +116,8 @@ pub(crate) struct Facts {
 pub(crate) struct Shelf {
     pub apps: Vec<apps::Offer>,
     pub keys: std::collections::HashMap<String, String>,
+    /// How many days Booki has seen; 0: too few.
+    pub known: usize,
 }
 
 #[derive(Clone, Default, PartialEq, Debug)]

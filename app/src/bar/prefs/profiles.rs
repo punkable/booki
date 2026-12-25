@@ -26,7 +26,7 @@ pub(crate) enum From {
     File(String),
 }
 
-const LABELS: [(&str, &str); 34] = [
+const LABELS: [(&str, &str); 35] = [
     ("pinned", "workspace.pinned"),
     ("suggestNext", "learn.title"),
     ("assistantModel", "assist.title"),
@@ -59,6 +59,7 @@ const LABELS: [(&str, &str); 34] = [
     ("positionHotkeys", "sc.positions"),
     ("clipboardPersist", "clip.memory"),
     ("usageRecommendationsEnabled", "learn.on"),
+    ("motion", "motion.title"),
     ("reduceTransparency", "overhaul.reduceTransparency"),
     ("captureVisible", "gen.captureVisible"),
 ];

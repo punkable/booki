@@ -203,9 +203,74 @@ pub(crate) fn launched(path: &str) -> [String; 3] {
     }
 }
 
+/// What there is on the dock already, in a group or out of it. The same app may
+/// be there by a shortcut that says something to it (a profile of a browser),
+/// or by another file: then its program, or its name, tells.
+pub(crate) struct There {
+    keys: std::collections::HashSet<String>,
+    names: std::collections::HashSet<String>,
+}
+fn plain_name(name: &str) -> String {
+    let letters = name.chars().filter(|c| c.is_alphanumeric());
+    letters.flat_map(char::to_lowercase).collect()
+}
+impl There {
+    pub(crate) fn on(pins: &[crate::config::PinnedApp]) -> Self {
+        let all = pins
+            .iter()
+            .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+            .filter(|pin| pin.kind == "app" && !pin.path.is_empty());
+        let mut there = Self {
+            keys: Default::default(),
+            names: Default::default(),
+        };
+        for pin in all {
+            there.keys.insert(of(&pin.path).key);
+            let [target, args, _] = launched(&pin.path);
+            if is_profile(&args) {
+                there.keys.insert(of(&target).key);
+            }
+            there.names.insert(plain_name(&pin.name));
+        }
+        there.names.remove("");
+        there
+    }
+    pub(crate) fn has(&self, path: &str, name: &str) -> bool {
+        self.keys.contains(&of(path).key) || self.names.contains(&plain_name(name))
+    }
+}
+/// It only says whose the browser is: it is the browser all the same.
+fn is_profile(args: &str) -> bool {
+    let args = args.to_lowercase();
+    args.contains("--profile-directory") && !args.contains("--app")
+        || args.trim_start().starts_with("-p ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_that_is_in_a_group_is_on_the_dock() {
+        let app = |name: &str, path: &str| crate::config::PinnedApp {
+            kind: "app".into(),
+            name: name.into(),
+            path: path.into(),
+            ..Default::default()
+        };
+        let group = crate::config::PinnedApp {
+            kind: "group".into(),
+            name: "Private".into(),
+            children: vec![app("Helium", "C:/Links/Helium.lnk")],
+            ..Default::default()
+        };
+        let there = There::on(&[group, app("Mail", "C:/mail/mail.exe")]);
+        assert!(there.has("C:/Users/a/Helium/chrome.exe", "helium"));
+        assert!(there.has("c:\\mail\\MAIL.exe", "Another name"));
+        assert!(!there.has("C:/chrome/chrome.exe", "Chrome") && !there.has("C:/x.exe", ""));
+        assert!(is_profile("--profile-directory=\"Default\"") && !is_profile("-applaunch 40"));
+        assert!(!is_profile("--profile-directory=Default --app-id=abc"));
+    }
 
     fn link(target: &str, args: &str) -> Shortcut {
         Shortcut {

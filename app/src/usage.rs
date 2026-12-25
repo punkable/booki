@@ -203,13 +203,15 @@ pub fn rank(mut apps: Vec<UsedApp>, limit: usize) -> Vec<UsedApp> {
     // apps that were launched but never measured.
     let score = |app: &UsedApp| {
         let age_days = now_seconds().saturating_sub(app.last_used) / 86400;
-        let recent = if app.last_used > 0 {
-            30.0 / (1.0 + age_days as f64)
-        } else {
-            0.0
+        // Three weeks without it are half of it. To have been opened today is
+        // worth nothing by itself.
+        let fresh = match app.last_used {
+            0 => 0.4,
+            _ => 0.5_f64.powf(age_days as f64 / 21.0),
         };
         // Compress lifetime counts so one old app cannot dominate forever.
-        (app.focus_ms as f64 / 60000.0).ln_1p() * 5.0 + (app.runs as f64).ln_1p() * 3.0 + recent
+        let much = (app.focus_ms as f64 / 60000.0).ln_1p() * 5.0 + (app.runs as f64).ln_1p() * 3.0;
+        much * fresh
     };
     apps.sort_by(|a, b| score(b).total_cmp(&score(a)).then(a.name.cmp(&b.name)));
     let mut seen = std::collections::HashSet::new();

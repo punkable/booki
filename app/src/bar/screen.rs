@@ -307,6 +307,12 @@ pub(super) struct Stage {
     pub(super) bar_was: [f32; 4],
     /// How far from its place it is, in pixels, over who dictates.
     lift: i32,
+    /// It is on its way to another height.
+    glides: bool,
+    /// Where what moves the bar leaves it.
+    based: std::cell::Cell<[f32; 2]>,
+    /// One that was thrown off the dock: it is not seen back on it.
+    pub(super) flung: Option<String>,
     /// The window's corner on the screen.
     pub(super) corner: [f32; 2],
     pub(super) shown: Vec<Shown>,
@@ -447,6 +453,9 @@ impl Stage {
             casts: None,
             bar_was: [0.0; 4],
             lift: 0,
+            glides: false,
+            based: Default::default(),
+            flung: None,
             corner: [0.0; 2],
             shown: Vec::new(),
             pictures,
@@ -725,6 +734,8 @@ impl Stage {
             }
             Topic::World => {
                 self.world = read(value).unwrap_or_default();
+                self.world.animates = self.world.animations;
+                self.world.follow(&self.cfg.motion);
                 self.hint.calm = !self.world.animations;
                 super::panel::read_at(self.world.text_scale);
             }
@@ -767,6 +778,8 @@ impl Stage {
         }
         self.stale = false;
         self.cfg = config::snapshot().as_ref().clone();
+        self.world.follow(&self.cfg.motion);
+        self.hint.calm = !self.world.animations;
         self.notch.sight.follow(&self.cfg);
         self.notch.touch();
         let Some((area, scale)) = self.screen() else {
@@ -829,10 +842,9 @@ impl Stage {
             if let Err(error) = self.lay_ground() {
                 log::warn!("bar: {error}");
             }
+            self.glides = lifted != lift && self.out;
             self.settle_window();
-        }
-        if lifted != lift && self.out {
-            self.glide();
+            self.glides = false;
         }
         self.place_row();
         self.describe();
@@ -945,12 +957,24 @@ impl Stage {
         for one in again {
             let _ = children.Remove(&one.visual);
         }
+        let flung = self.flung.take();
+        let (flung, old): (Vec<Shown>, Vec<Shown>) = old
+            .into_iter()
+            .partition(|one| flung.as_deref() == Some(&one.tile.id));
+        let left = !flung.is_empty();
+        for one in flung {
+            let _ = children.Remove(&one.visual);
+        }
         let old: Vec<SpriteVisual> = old.into_iter().map(|one| one.visual).collect();
-        let others = !born.is_empty() || !old.is_empty();
+        let others = left || !born.is_empty() || !old.is_empty();
         let changes = anew || moved || resized || others;
         if self.enchanted(changes) {
             self.begin_spell(&born, old, false);
-        } else if self.slides.is_some() && others && self.flows_until.is_none() {
+        } else if self.slides.is_some()
+            && others
+            && self.flows_until.is_none()
+            && !self.world.simple
+        {
             self.begin_spell(&born, old, true);
         } else {
             if changes {
@@ -1165,9 +1189,10 @@ impl Stage {
     pub(super) fn settle_window(&mut self) {
         let around = (REACH * self.scale).ceil();
         let [x, y, w, h] = self.bar;
-        // The window stays where it was: only what is in it rises.
-        let rise = self.rise();
-        self.corner = [x - around - rise.X, y - around - rise.Y];
+        // Windows moves a window one picture of the screen before what is in
+        // it: this one is as long as the screen, and only what is in it moves.
+        let [left, top, wide, tall] = self.stage();
+        self.corner = [left, top];
         let offset = |visual: &SpriteVisual, at: f32| {
             let _ = visual.SetOffset(Vector3::new(at, at, 0.0));
         };
@@ -1194,11 +1219,12 @@ impl Stage {
                 Some(above),
                 self.corner[0] as i32,
                 self.corner[1] as i32,
-                (w + around * 2.0) as i32,
-                (h + around * 2.0) as i32,
+                wide as i32,
+                tall as i32,
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
+        self.stand_there();
         self.reach();
         // What smart hiding looks at: the bar's strip of the screen.
         let [left, top, wide, tall] = self.area;
@@ -1533,7 +1559,7 @@ impl Stage {
     /// there is no notch for it, or nothing is to move.
     pub(super) fn flow(&mut self, out: bool) -> Option<Duration> {
         let [x, y, w, h] = self.bar;
-        if !self.world.animations || w <= 0.0 {
+        if !self.world.animations || self.world.simple || w <= 0.0 {
             return None;
         }
         let line = self.skin.as_ref()?.line;
@@ -1567,7 +1593,7 @@ impl Stage {
         let made = || -> Result<Duration> {
             // Where a slide may have left it.
             self.root.StopAnimation(windows::core::h!("Offset"))?;
-            self.root.SetOffset(self.rise())?;
+            self.root.SetOffset(self.base())?;
             let on = super::liquid::On {
                 compositor: &self.paint.compositor,
                 factory: &super::paint::Paint::shapes()?,
@@ -1599,10 +1625,37 @@ impl Stage {
         self.liquid.done(&self.root, &self.row);
     }
 
-    /// How far what is in the window is from where it usually is.
-    fn rise(&self) -> Vector3 {
-        let (x, y) = crate::make_room::inward(&self.cfg.edge, self.lift);
-        Vector3::new(x as f32, y as f32, 0.0)
+    /// The window of the bar: all along its edge of the screen.
+    fn stage(&self) -> [f32; 4] {
+        let around = (REACH * self.scale).ceil();
+        let [ax, ay, aw, ah] = self.area;
+        let [x, y, w, h] = self.bar;
+        let (dx, dy) = crate::make_room::inward(&self.cfg.edge, self.lift);
+        match self.vertical() {
+            true => [x - dx as f32 - around, ay, w + around * 2.0, ah],
+            false => [ax, y - dy as f32 - around, aw, h + around * 2.0],
+        }
+    }
+    /// Where the bar and what is around it begin in that window.
+    fn base(&self) -> Vector3 {
+        let around = (REACH * self.scale).ceil();
+        let [left, top, ..] = self.stage();
+        Vector3::new(self.bar[0] - around - left, self.bar[1] - around - top, 0.0)
+    }
+    /// It is there, unless something is taking it there.
+    fn stand_there(&self) {
+        let base = self.base();
+        let same = self.based.get() == [base.X, base.Y];
+        let slides = self.slides_until.get();
+        let slides = slides.is_some_and(|end| Instant::now() < end);
+        if self.glides || (slides && !same) {
+            return self.glide();
+        }
+        if !slides {
+            let _ = self.root.StopAnimation(windows::core::h!("Offset"));
+            let _ = self.root.SetOffset(base);
+            self.based.set([base.X, base.Y]);
+        }
     }
     /// Somebody began to dictate, or is done: it goes there and is not seen to
     /// jump.
@@ -1611,12 +1664,15 @@ impl Stage {
             let what = windows::core::h!("Offset");
             if !self.world.animations {
                 self.root.StopAnimation(what)?;
-                return self.root.SetOffset(self.rise());
+                return self.root.SetOffset(self.base());
             }
             let way = self.paint.compositor.CreateVector3KeyFrameAnimation()?;
             way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
-            way.InsertKeyFrameWithEasingFunction(1.0, self.rise(), &self.ease[0])?;
-            way.SetDuration(Duration::from_millis(300).into())?;
+            way.InsertKeyFrameWithEasingFunction(1.0, self.base(), &self.ease[0])?;
+            let long = Duration::from_millis(300);
+            way.SetDuration(long.into())?;
+            self.slides_until.set(Some(Instant::now() + long));
+            self.based.set([self.base().X, self.base().Y]);
             self.root.StartAnimation(what, &way)
         };
         if let Err(error) = moved() {
@@ -1631,7 +1687,7 @@ impl Stage {
             // With the animations of Windows off it is there, or it is not.
             if !self.world.animations {
                 self.root.StopAnimation(windows::core::h!("Offset"))?;
-                return self.root.SetOffset(self.rise());
+                return self.root.SetOffset(self.base());
             }
             let depth = (self.layout.depth + 12.0) * self.scale;
             let hidden = match self.cfg.edge.as_str() {
@@ -1645,7 +1701,7 @@ impl Stage {
             } else {
                 [[0.0, 0.0], hidden]
             };
-            let rise = self.rise();
+            let rise = self.base();
             let time = Duration::from_millis([167, 250][usize::from(out)]);
             let ease = &self.ease[usize::from(!out)];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
@@ -1661,6 +1717,7 @@ impl Stage {
                 way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0) + rise)?;
             }
             self.slides_until.set(Some(Instant::now() + time));
+            self.based.set([rise.X, rise.Y]);
             way.InsertKeyFrameWithEasingFunction(
                 1.0,
                 Vector3::new(to[0], to[1], 0.0) + rise,

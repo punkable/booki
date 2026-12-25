@@ -26,6 +26,8 @@ pub(crate) struct Offer {
     pub open: bool,
     /// Its place among the most used.
     pub used: Option<usize>,
+    /// On how many of the last days it was used.
+    pub days: usize,
     /// A part of Windows, or something people seldom look for.
     pub tool: bool,
 }
@@ -475,15 +477,26 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
         let says = match (two, one.open, one.used) {
             (false, ..) => "",
             (_, true, _) => "strip.openNow",
-            (_, _, Some(0..=4)) => "strip.most",
-            (_, _, Some(_)) => "strip.often",
+            (_, _, Some(_)) => "strip.lately",
             _ => "library.kind.app",
         };
-        let says = if says.is_empty() { "" } else { to.t(says) };
+        // What it is told by, and not only that it is.
+        let says = match (says, shelf.known) {
+            ("", _) => String::new(),
+            (_, 1..) if two && one.days > 0 => {
+                let says = to.words.with("strip.days", "n", &one.days.to_string());
+                says.replace("{all}", &shelf.known.to_string())
+            }
+            (says, _) => to.t(says).to_string(),
+        };
         let mut cell = Cell::new(place, Look::Offer(one.open), &*one.name).says(says);
         if two {
-            let goes = group.as_deref().unwrap_or(to.t("strip.toDock"));
-            let most = wide * 0.45;
+            let goes = match &group {
+                Some(group) => to.words.with("strip.toGroup", "group", group),
+                None => to.t("strip.toDock").to_string(),
+            };
+            let goes = goes.as_str();
+            let most = wide * 0.56;
             let long = ((to.measure)(goes, 12.5, 600) + 40.0).min(most);
             let chip = [
                 place[0] + wide - long - 10.0,
@@ -954,6 +967,7 @@ mod tests {
             ..Default::default()
         };
         prefs.facts.shelf = Some(super::super::Shelf {
+            known: 0,
             apps: vec![offer("Zed"), offer("Zeta")],
             keys: Default::default(),
         });

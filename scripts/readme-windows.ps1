@@ -199,6 +199,11 @@ if ($Film -or $Flow -or $Large -or $Moves) {
         Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; Mark 'menuShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
         & $press 'clock' $clock; Mark 'clockShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Slide-To 960 420 200
         Mark 'finds'; [System.Windows.Forms.SendKeys]::SendWait('^% '); Start-Sleep -Milliseconds 1100; Mark 'findsShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
+    # The other two ways: they fade, or are there at once.
+    foreach ($how in 'simple', 'none') {
+      Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; motion = $how; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { & $away
+        Film-It "moves-$how" { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Slide-To $pill[0] $pill[1] 250; Mark 'dock'; Push-Button; Start-Sleep -Milliseconds 900; $folder = Find-Tile 'Holidays*'; & $press 'folder' $folder; & $press 'folderShuts' $folder; Mark 'leaves'; Slide-To 960 420 200; Start-Sleep -Milliseconds 1500; Mark 'end' } }
+    }
     Use-Booki 'moves-tiles' (@{ theme = 'light'; pinned = $nice } + $mica) '' { & $away
       $mail = Find-Tile 'Mail*'; $code = Find-Tile 'Code*'; $chat = Find-Tile 'Chat*'
       Film-It 'moves-tiles' { param($watch)

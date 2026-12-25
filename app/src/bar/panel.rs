@@ -285,6 +285,8 @@ pub(super) struct Panel {
     radius: f32,
     /// Nothing moves on this PC, and which way the bar is.
     pub calm: bool,
+    /// It fades where it is, and does not grow nor turn into another.
+    pub simple: bool,
     pub from: [f32; 2],
     pub shown: bool,
     /// It does not take the keyboard: a notice.
@@ -513,6 +515,7 @@ impl Panel {
                 mark: None,
                 radius: 8.0,
                 calm: false,
+                simple: false,
                 from: [0.0, 1.0],
                 shown: false,
                 quiet,
@@ -669,7 +672,7 @@ impl Panel {
         // One that was being folded opens again from there.
         let folded = self.leaving.is_some() && self.folds.is_some();
         let there = !plain && (again || self.leaving.is_some()) && !folded;
-        let there = there.then(|| self.seen_body());
+        let there = (there && !self.simple).then(|| self.seen_body());
         let was_to = again.then(|| self.frame());
         let old: Vec<super::sheet::Cell> = match again && self.grows.is_some() {
             true => self.sheet.cells.clone(),
@@ -730,7 +733,11 @@ impl Panel {
             self.at = at.map(f32::round);
         }
         let to = self.frame();
-        if plain {
+        if self.simple {
+            self.born = None;
+            LAST.set(None);
+        }
+        if plain || (self.simple && again) {
             self.grows = None;
         } else if there.is_none() && self.born.is_none() && !Self::follows_another(self.quiet) {
             // All that it is comes at once, and grows out of what called it.
@@ -816,6 +823,7 @@ impl Panel {
         let near = [x + w * (side[0] + 1.0) / 2.0, y + h * (side[1] + 1.0) / 2.0];
         let [ox, oy] = self.origin.unwrap_or(near);
         let small = match self.origin {
+            _ if self.simple => 1.0,
             Some(_) => grow::SMALL,
             None => grow::NEAR,
         };
@@ -834,6 +842,8 @@ impl Panel {
         const PICTURES: usize = 16;
         let compositor = &paint.compositor;
         let long = if opens { grow::UNFOLDS } else { grow::FOLDS };
+        // A fade is over sooner than a way.
+        let long = if small < 1.0 { long } else { long * 0.5 };
         let long = Duration::from_secs_f32(long);
         let even = compositor.CreateLinearEasingFunction()?;
         let sizes = compositor.CreateVector3KeyFrameAnimation()?;
@@ -1070,7 +1080,7 @@ impl Panel {
         if !self.shown {
             return;
         }
-        let back = self.back_to.take();
+        let back = self.back_to.take().filter(|_| !self.simple);
         let dense = self.dense();
         let plain = self.framed || self.calm || self.seen.is_none() || self.opens;
         let now = (!plain).then(|| self.seen_body());

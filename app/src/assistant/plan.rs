@@ -763,8 +763,10 @@ mod tests {
             tool: false,
             open: false,
             used,
+            days: 0,
         };
         let shelf = Shelf {
+            known: 0,
             apps: vec![
                 app("Zoom", "C:/secret/zoom.exe", None),
                 app("Chrome", "C:/secret/chrome.exe", Some(1)),

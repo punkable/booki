@@ -434,6 +434,20 @@ pub(super) fn page(to: &mut Build) {
     }
 
     to.section("sliders", to.t("look.moves"));
+    let now = to.text("motion", "fluid").to_string();
+    let options = [
+        ("fluid", to.t("motion.fluid")),
+        ("simple", to.t("motion.simple")),
+        ("none", to.t("motion.none")),
+    ];
+    let hint = match now.as_str() {
+        _ if !to.eyes.world.animates => "motion.windows",
+        "simple" => "motion.simpleHint",
+        "none" => "motion.noneHint",
+        _ => "motion.fluidHint",
+    };
+    let texts = (to.t("motion.title"), to.t(hint));
+    to.segments("motion", &now, texts, &options);
     to.toggle("magnification", true, to.t("be.magnify"), "");
     if to.on("magnification", true) {
         let now = (to.number("zoom", 1.25) * 100.0)

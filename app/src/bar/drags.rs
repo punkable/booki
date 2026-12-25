@@ -247,6 +247,11 @@ impl Stage {
         }
         if drag.leaves {
             self.put_back();
+            // It went from the hand: it is not seen back in its place.
+            if let Some(shown) = self.shown.iter().find(|shown| shown.tile.id == id) {
+                let _ = shown.visual.SetOpacity(0.0);
+            }
+            self.flung = Some(id.clone());
             let link = self
                 .cfg
                 .pinned

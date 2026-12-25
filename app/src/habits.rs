@@ -201,18 +201,41 @@ pub(crate) fn start() {
 
 #[derive(Serialize, Default)]
 pub(crate) struct Ideas {
-    /// Used a lot lately and not on the dock.
-    pub(crate) add: Vec<usage::UsedApp>,
+    /// Used a lot lately and not on the dock: its name, its path, and on how
+    /// many days.
+    pub(crate) add: Vec<(String, String, usize)>,
+    /// Out of how many.
+    pub(crate) days: usize,
     /// Pin id → days without opening it.
     pub(crate) unused: Vec<(String, u32)>,
     /// Pin ids that are always opened together.
     pub(crate) group: Vec<String>,
 }
 
-fn worth_adding(app: &usage::UsedApp, now: u64) -> bool {
-    let recent = app.last_used > 0 && now.saturating_sub(app.last_used) < 14 * 86_400;
-    recent && (app.runs >= 8 || app.focus_ms >= 2 * 3_600_000)
+/// What is used on many days, this week too, and is nowhere on the dock.
+fn missed(
+    used: &[usage::UsedApp],
+    there: &programs::There,
+    days: &crate::foresight::Used,
+    today: u32,
+) -> Vec<(String, String, usize)> {
+    let mut found: Vec<_> = used
+        .iter()
+        .filter_map(|app| {
+            let key = programs::of(&app.path).key;
+            let (times, last) = *days.by.get(&key)?;
+            let lately = today.saturating_sub(last) <= 7;
+            let tool = crate::app_shelf::is_tool(&app.path, &app.path);
+            let misses = days.often(&key) && lately && !tool && !there.has(&app.path, &app.name);
+            misses.then(|| (key, (app.name.clone(), app.path.clone(), times)))
+        })
+        .collect();
+    found.sort_by_key(|(_, (.., times))| std::cmp::Reverse(*times));
+    let mut seen = BTreeSet::new();
+    found.retain(|(key, _)| seen.insert(key.clone()));
+    found.into_iter().map(|(_, app)| app).take(6).collect()
 }
+
 pub(crate) async fn dock_ideas() -> Ideas {
     util::blocking(|| {
         let cfg = config::snapshot();
@@ -232,25 +255,13 @@ pub(crate) async fn dock_ideas() -> Ideas {
         let loose: Vec<(&PinnedApp, String)> = apps(&cfg.pinned)
             .map(|pin| (pin, programs::of(&pin.path).key))
             .collect();
-        let mut pinned: BTreeSet<String> =
-            loose.iter().map(|(_, program)| program.clone()).collect();
-        for group in cfg.pinned.iter().filter(|pin| pin.kind == "group") {
-            pinned.extend(apps(&group.children).map(|pin| programs::of(&pin.path).key));
-        }
+        let there = programs::There::on(&cfg.pinned);
+        let days = crate::foresight::days_used();
         let names: Vec<String> = loose.iter().map(|(_, program)| program.clone()).collect();
         let group = habits.group(&names);
-        let now = u64::from(day) * 86_400;
         Ideas {
-            add: used
-                .iter()
-                .filter(|app| {
-                    worth_adding(app, now)
-                        && !crate::app_shelf::is_tool(&app.path, &app.path)
-                        && !pinned.contains(&programs::of(&app.path).key)
-                })
-                .take(6)
-                .cloned()
-                .collect(),
+            add: missed(&used, &there, &days, day),
+            days: days.days,
             unused: loose
                 .iter()
                 .filter_map(|(pin, program)| {

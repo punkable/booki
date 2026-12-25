@@ -18,6 +18,8 @@ pub(crate) struct Idea {
     /// The apps it is about: their name, their path and their pin.
     pub apps: Vec<(String, String, String)>,
     pub weeks: u32,
+    /// On how many days it was used, out of how many.
+    pub days: [usize; 2],
 }
 
 #[derive(serde::Deserialize)]
@@ -221,7 +223,12 @@ fn ideas(to: &mut Build) {
         let names: Vec<&str> = idea.apps.iter().map(|(name, ..)| name.as_str()).collect();
         let names = names.join(", ");
         let (title, does) = match idea.kind {
-            "add" => (to.words.with("ideas.add", "name", &names), "ideas.addDo"),
+            "add" => {
+                let says = to.words.with("ideas.add", "name", &names);
+                let [times, all] = idea.days.map(|days| days.to_string());
+                let says = says.replace("{n}", &times).replace("{all}", &all);
+                (says, "ideas.addDo")
+            }
             "group" => (
                 to.words.with("ideas.group", "names", &names),
                 "ideas.groupDo",
@@ -419,12 +426,13 @@ pub(super) fn news(to: &mut Build) {
 
 /// The ideas worth showing: three, and none that was sent away.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn worth(
-    now: &Value,
-    add: Vec<(String, String)>,
-    unused: Vec<(String, u32)>,
-    group: Vec<String>,
-) -> Vec<Idea> {
+pub(crate) fn worth(now: &Value, found: crate::habits::Ideas) -> Vec<Idea> {
+    let crate::habits::Ideas {
+        add,
+        days,
+        unused,
+        group,
+    } = found;
     let pins: Vec<PinnedApp> = serde_json::from_value(now["pinned"].clone()).unwrap_or_default();
     let plain = |path: &str| path.replace('\\', "/").to_lowercase();
     let ignored: Vec<String> = at(now, "ignoredAppSuggestions")
@@ -445,6 +453,7 @@ pub(crate) fn worth(
             kind: "group",
             apps: together,
             weeks: 0,
+            days: [0; 2],
         });
     }
     let there = |path: &str| {
@@ -453,11 +462,13 @@ pub(crate) fn worth(
             .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
         all.any(|pin| plain(&pin.path) == plain(path))
     };
-    for (name, path) in add.into_iter().filter(|(_, path)| !there(path)).take(2) {
+    let add = add.into_iter().filter(|(_, path, _)| !there(path));
+    for (name, path, times) in add.take(2) {
         all.push(Idea {
             kind: "add",
             apps: vec![(name, path, String::new())],
             weeks: 0,
+            days: [times, days],
         });
     }
     let old: Vec<_> = unused
@@ -471,6 +482,7 @@ pub(crate) fn worth(
             kind: "unused",
             apps: old.into_iter().map(|(app, _)| app).collect(),
             weeks: days / 7,
+            days: [0; 2],
         });
     }
     all.retain(|idea| {
@@ -515,12 +527,15 @@ mod tests {
         let some = |now: &Value| {
             worth(
                 now,
-                vec![
-                    ("C".into(), "C:\\c.exe".into()),
-                    ("A".into(), "c:\\A.exe".into()),
-                ],
-                vec![("a".into(), 40)],
-                vec!["b".into(), "a".into()],
+                crate::habits::Ideas {
+                    add: vec![
+                        ("C".into(), "C:\\c.exe".into(), 12),
+                        ("A".into(), "c:\\A.exe".into(), 11),
+                    ],
+                    days: 20,
+                    unused: vec![("a".into(), 40)],
+                    group: vec!["b".into(), "a".into()],
+                },
             )
         };
         let all = some(&now);
@@ -529,6 +544,7 @@ mod tests {
             ["group", "add", "unused"]
         );
         assert_eq!(all[1].apps[0].0, "C", "A is there already");
+        assert_eq!(all[1].days, [12, 20]);
         assert_eq!(all[2].weeks, 5);
         for (nth, idea) in all.iter().enumerate() {
             now["ignoredAppSuggestions"] = json!(never(idea));
