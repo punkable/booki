@@ -202,6 +202,7 @@ impl Notch {
             at: place([x, y, w, h]),
             round: w.min(h) / 2.0 * self.scale,
             has: has.into_iter().collect(),
+            melts: false,
         })
     }
 

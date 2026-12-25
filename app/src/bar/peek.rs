@@ -120,6 +120,7 @@ impl Stage {
                 at,
                 round: at[2].min(at[3]) / 2.0,
                 has: Vec::new(),
+                melts: true,
             }),
             None => self.notch.as_body(&self.paint),
         };
@@ -131,6 +132,19 @@ impl Stage {
         let after = Duration::from_millis(if calm { 0 } else { 130 });
         self.uncover_at = Some(Instant::now() + after);
         self.wake();
+    }
+
+    /// The hand is on the dock that is out, or between it and the card.
+    fn uses_dock(&self, card: &Panel) -> bool {
+        let Some([px, py]) = pointer_at().filter(|_| self.out) else {
+            return false;
+        };
+        let near = super::grow::union(self.bar, card.frame());
+        let on = |[x, y, w, h]: [f32; 4]| {
+            let (px, py) = (px as f32, py as f32);
+            px >= x && px < x + w && py >= y && py < y + h
+        };
+        on(near) || self.near
     }
 
     /// In its other place: beside the dock, or on the notch.
@@ -216,7 +230,7 @@ impl Stage {
             return true;
         };
         // The dot that was opened stays while the dock beside it is used.
-        let over = panel.over_it() || (self.out && self.near);
+        let over = panel.over_it() || self.uses_dock(panel);
         let seeking = panel.pressed();
         let Some(open) = &mut self.desk.card_open else {
             return true;

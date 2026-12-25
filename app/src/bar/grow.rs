@@ -3,13 +3,16 @@
 //! fades. Here is where everything is at each moment; panel.rs paints it.
 use super::body::{mix, spring};
 use super::sheet::Cell;
-use std::time::{Duration, Instant};
 
 pub(crate) type Box4 = [f32; 4];
 
-const GROWS: Duration = Duration::from_millis(340);
-const OPENS: Duration = Duration::from_millis(280);
-const LEAVES: Duration = Duration::from_millis(190);
+/// How long each takes, in seconds.
+const GROWS: f32 = 0.34;
+const OPENS: f32 = 0.28;
+const LEAVES: f32 = 0.2;
+/// However long a picture took to be painted, it goes no further at once: on a
+/// slow PC it takes a little more, and does not jump.
+const STEP: f32 = 0.034;
 
 fn smooth(part: f32) -> f32 {
     let part = part.clamp(0.0, 1.0);
@@ -17,6 +20,23 @@ fn smooth(part: f32) -> f32 {
 }
 pub(crate) fn between(a: Box4, b: Box4, part: f32) -> Box4 {
     std::array::from_fn(|side| mix(a[side], b[side], part))
+}
+/// Where a thing of a body is when that body has another size: what is by an
+/// edge stays by it, and what is in the middle, in the middle.
+fn follows(at: Box4, of: Box4, body: Box4) -> Box4 {
+    let side = |low: usize| {
+        let free = of[low + 2] - at[low + 2];
+        let part = match free > 1.0 {
+            true => ((at[low] - of[low]) / free).clamp(0.0, 1.0),
+            false => 0.5,
+        };
+        let ends = [
+            body[low] - of[low],
+            body[low] + body[low + 2] - of[low] - of[low + 2],
+        ];
+        at[low] + mix(ends[0], ends[1], part)
+    };
+    [side(0), side(1), at[2], at[3]]
 }
 /// The smallest box with both in it.
 pub(crate) fn union(a: Box4, b: Box4) -> Box4 {
@@ -49,6 +69,24 @@ fn same(a: &Cell, b: &Cell) -> bool {
     field || (alike && called && a.name == b.name && a.id == b.id && a.act == b.act)
 }
 
+/// A figure that goes on: the time that is left, before and after a second.
+fn counts(a: &Cell, b: &Cell) -> bool {
+    let figure = |cell: &Cell| {
+        let some = cell.name.chars().any(|one| one.is_ascii_digit());
+        let only = |one: char| one.is_ascii_digit() || ":.% ".contains(one);
+        some && cell.act.is_none() && cell.name.chars().all(only)
+    };
+    let alike = std::mem::discriminant(&a.look) == std::mem::discriminant(&b.look);
+    alike && figure(a) && figure(b)
+}
+/// How large its letters are, beside those of the other.
+fn letters(cell: &Cell) -> Option<f32> {
+    match cell.look {
+        super::sheet::Look::Words { size, .. } => Some(size),
+        _ => None,
+    }
+}
+
 /// What a cell was on the other side, and where on the screen.
 #[derive(Clone, Debug)]
 pub(crate) struct Was {
@@ -65,10 +103,13 @@ pub(crate) struct Grow {
     /// What there was that is not there any more.
     pub gone: Vec<Was>,
     /// For each cell there is now, where it was; None for a new one.
-    pub was: Vec<Option<Box4>>,
+    pub was: Vec<Option<(Box4, f32)>>,
     pub leaves: bool,
-    since: Instant,
-    long: Duration,
+    /// It melts into another body, that is there already.
+    pub melts: bool,
+    /// Seconds of it that were seen, and all it takes.
+    lived: f32,
+    long: f32,
 }
 
 /// How a cell is seen now: where, and how much.
@@ -76,6 +117,8 @@ pub(crate) struct Grow {
 pub(crate) struct Seen {
     pub at: Box4,
     pub much: f32,
+    /// Its letters grow with it: how large they are now.
+    pub size: f32,
 }
 
 impl Grow {
@@ -90,8 +133,11 @@ impl Grow {
         let was = has
             .iter()
             .map(|new| {
-                let at = had.iter().position(|old| same(&old.cell, &new.cell))?;
-                Some(had.remove(at).at)
+                let at = had.iter().position(|old| same(&old.cell, &new.cell));
+                let near = || had.iter().position(|old| counts(&old.cell, &new.cell));
+                let old = had.remove(at.or_else(near)?);
+                let size = letters(&old.cell).zip(letters(&new.cell));
+                Some((old.at, size.map_or(1.0, |(old, new)| old / new)))
             })
             .collect();
         Self {
@@ -101,25 +147,35 @@ impl Grow {
             gone: had,
             was,
             leaves: false,
-            since: Instant::now(),
+            melts: false,
+            lived: 0.0,
             long: if opens { OPENS } else { GROWS },
         }
     }
 
     /// Back to where it came from, or into something else.
-    pub(crate) fn leaving(from: Box4, to: Box4, round: [f32; 2], had: Vec<Was>) -> Self {
+    pub(crate) fn leaving(
+        (from, to): (Box4, Box4),
+        round: [f32; 2],
+        had: Vec<Was>,
+        has: &[Was],
+    ) -> Self {
         Self {
             leaves: true,
             long: LEAVES,
-            ..Self::new((from, to), round, had, &[], false)
+            ..Self::new((from, to), round, had, has, false)
         }
     }
 
     fn time(&self) -> f32 {
-        (self.since.elapsed().as_secs_f32() / self.long.as_secs_f32()).min(1.0)
+        (self.lived / self.long).min(1.0)
+    }
+    /// Another picture of it is painted.
+    pub(crate) fn lives(&mut self, dt: f32) {
+        self.lived += dt.min(STEP);
     }
     pub(crate) fn done(&self) -> bool {
-        self.since.elapsed() >= self.long
+        self.lived >= self.long
     }
     /// All that it goes through.
     pub(crate) fn room(&self) -> Box4 {
@@ -141,14 +197,16 @@ impl Grow {
     }
     fn cell_at(&self, nth: usize, to: Box4, time: f32) -> Seen {
         match self.was.get(nth).copied().flatten() {
-            Some(was) => Seen {
+            Some((was, size)) => Seen {
                 at: between(was, to, spring(time)),
                 much: 1.0,
+                size: mix(size, 1.0, spring(time)),
             },
-            // The body makes room first.
+            // The body makes room first, and it goes with its edges.
             None => Seen {
-                at: to,
+                at: follows(to, self.to, self.body_at(time).0),
                 much: smooth((time - 0.12) / 0.5),
+                size: 1.0,
             },
         }
     }
@@ -163,10 +221,16 @@ impl Grow {
         self.was = new
             .iter()
             .map(|new| {
-                let at = had.iter().position(|(_, old)| same(old, new))?;
+                let at = had.iter().position(|(_, old)| same(old, new));
+                let near = || had.iter().position(|(_, old)| counts(old, new));
+                let at = at.or_else(near)?;
                 was.get(had.remove(at).0).copied().flatten()
             })
             .collect();
+    }
+    /// Where what goes is now: inside, as the body closes on it.
+    pub(crate) fn going(&self, was: &Was) -> Box4 {
+        follows(was.at, self.from, self.body().0)
     }
     /// How much is still seen of what goes.
     pub(crate) fn over(&self) -> f32 {
@@ -175,6 +239,9 @@ impl Grow {
     /// How much of the body itself is seen: it comes in at once, and goes when
     /// it is small already.
     pub(crate) fn there(&self, opens: bool) -> f32 {
+        if self.melts {
+            return 1.0 - smooth(self.time() / 0.5);
+        }
         match (self.leaves, opens) {
             (true, _) => 1.0 - smooth((self.time() - 0.6) / 0.4),
             (_, true) => smooth(self.time() / 0.18),
@@ -217,6 +284,37 @@ mod tests {
         assert_eq!(grow.cell_at(1, has[1].at, 0.0).much, 0.0);
         assert_eq!(grow.cell_at(1, has[1].at, 0.9).much, 1.0);
         assert_eq!(grow.room(), [40.0, 150.0, 200.0, 74.0]);
+    }
+
+    #[test]
+    fn what_is_by_an_edge_stays_by_it_and_a_figure_goes_on() {
+        let (from, to) = ([100.0, 100.0, 100.0, 40.0], [0.0, 60.0, 300.0, 80.0]);
+        let right = [260.0, 70.0, 30.0, 16.0];
+        assert_eq!(follows(right, to, to), right);
+        let [x, _, w, _] = follows(right, to, from);
+        assert!(x > 160.0 && x + w <= 200.0, "{x}");
+        let words = |size: f32, name: &str, at: Box4| Was {
+            cell: Cell::new(
+                at,
+                Look::Words {
+                    size,
+                    bold: true,
+                    quiet: false,
+                    middle: false,
+                },
+                name,
+            ),
+            at,
+        };
+        let had = vec![words(12.0, "15:22", [140.0, 110.0, 30.0, 16.0])];
+        let has = [words(24.0, "15:21", [10.0, 70.0, 80.0, 30.0])];
+        let grow = Grow::new((from, to), [8.0; 2], had, &has, false);
+        assert!(
+            grow.gone.is_empty(),
+            "a second went by, it is the same clock"
+        );
+        assert_eq!(grow.cell_at(0, has[0].at, 0.0).size, 0.5);
+        assert_eq!(grow.cell_at(0, has[0].at, 1.0).size, 1.0);
     }
 
     #[test]
