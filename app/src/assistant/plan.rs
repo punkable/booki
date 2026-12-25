@@ -47,6 +47,10 @@ pub(super) struct Reply {
     only_says: bool,
     deeds: Vec<Deed>,
     pub(super) acts: Vec<Value>,
+    types: Vec<(String, String)>,
+    /// What the person likes, to be kept, and what is not so any more.
+    pub(super) remember: Vec<String>,
+    pub(super) forget: Vec<String>,
     /// The page of Settings where this is.
     pub(super) page: Option<String>,
     /// What the person may want to say next.
@@ -60,6 +64,11 @@ fn id_of(value: &Value) -> Option<String> {
 fn ids(value: &Value) -> Vec<String> {
     let all = value.as_array().into_iter().flatten();
     all.filter_map(id_of).collect()
+}
+fn texts(value: &Value) -> Vec<String> {
+    let all = value.as_array().into_iter().flatten();
+    all.filter_map(|one| Some(one.as_str()?.trim().to_string()))
+        .collect()
 }
 fn place(value: &Value) -> Option<Place> {
     let items = value["items"].is_array().then(|| ids(&value["items"]));
@@ -98,13 +107,16 @@ pub(super) fn read(text: &str) -> Option<Reply> {
         only_says: object["onlySays"] == true,
         deeds: deeds.iter().filter_map(|name| Deed::of(name)).collect(),
         acts: object["acts"].as_array().cloned().unwrap_or_default(),
-        page: object["page"].as_str().map(str::to_string),
-        next: object["next"]
-            .as_array()
+        types: object["types"]
+            .as_object()
             .into_iter()
             .flatten()
-            .filter_map(|one| Some(one.as_str()?.trim().to_string()))
+            .filter_map(|(id, kind)| Some((id.clone(), kind.as_str()?.to_string())))
             .collect(),
+        remember: texts(&object["remember"]),
+        forget: texts(&object["forget"]),
+        page: object["page"].as_str().map(str::to_string),
+        next: texts(&object["next"]),
     })
 }
 
@@ -317,6 +329,8 @@ pub(super) struct Board {
     /// Ids of what is not there any more, and of what is on the dock twice.
     missing: HashSet<String>,
     twice: HashSet<String>,
+    /// Id → what the app is for, where Booki knows.
+    kinds: HashMap<String, &'static str>,
 }
 
 fn can_be_grouped(pin: &PinnedApp) -> bool {
@@ -328,9 +342,10 @@ impl Board {
         pins: &[PinnedApp],
         shelf: &Shelf,
         unused: &[(String, u32)],
-        (missing, twice): (&HashSet<String>, &HashSet<String>),
+        known: &super::tidy::Known,
         reach: Reach,
     ) -> Self {
+        let (missing, twice) = (&known.missing, &super::tidy::twice(pins, known));
         let used: HashMap<&str, usize> = shelf
             .apps
             .iter()
@@ -345,6 +360,7 @@ impl Board {
             unused: HashMap::new(),
             missing: HashSet::new(),
             twice: HashSet::new(),
+            kinds: HashMap::new(),
         };
         for pin in pins {
             let id = board.keep(pin, shelf, &used);
@@ -359,6 +375,9 @@ impl Board {
             }
             if missing.contains(&pin.id) {
                 board.missing.insert(id.clone());
+            }
+            if let Some(kind) = known.kind(pin) {
+                board.kinds.insert(id.clone(), kind);
             }
             if twice.contains(&pin.id) {
                 board.twice.insert(id.clone());
@@ -442,6 +461,9 @@ impl Board {
         if let Some(days) = self.unused.get(id) {
             told["unusedDays"] = (*days).into();
         }
+        if let Some(kind) = self.kinds.get(id) {
+            told["type"] = (*kind).into();
+        }
         if self.missing.contains(id) {
             told["missing"] = true.into();
         }
@@ -488,6 +510,17 @@ impl Board {
             .collect()
     }
 
+    /// What a model says that some apps are, by their real pins.
+    pub(super) fn sorted<'a>(
+        &'a self,
+        reply: &'a Reply,
+    ) -> impl Iterator<Item = (&'a PinnedApp, &'static str)> + 'a {
+        reply.types.iter().filter_map(|(id, kind)| {
+            let pin = self.pin(id).filter(|pin| pin.kind == "app")?;
+            Some((pin, super::tidy::kind_named(kind)?))
+        })
+    }
+
     /// "w:weather"… for the widgets that are not on the dock.
     pub(super) fn widgets(&self) -> Value {
         let there = |kind: &str| {
@@ -506,8 +539,8 @@ impl Board {
 
     #[cfg(test)]
     pub(super) fn empty() -> Self {
-        let none = HashSet::new();
-        Self::new(&[], &Shelf::default(), &[], (&none, &none), Reach::All)
+        let known = super::tidy::Known::default();
+        Self::new(&[], &Shelf::default(), &[], &known, Reach::All)
     }
 
     /// The real pin an id stands for, once.
@@ -692,8 +725,11 @@ mod tests {
             ],
             keys: HashMap::from([("C:/secret/chrome.exe".into(), "C:/secret/chrome.exe".into())]),
         };
-        let marks = (&HashSet::from(["5".into()]), &HashSet::new());
-        Board::new(&pins(), &shelf, &[("2".into(), 40)], marks, reach)
+        let known = super::super::tidy::Known {
+            missing: HashSet::from(["5".into()]),
+            ..Default::default()
+        };
+        Board::new(&pins(), &shelf, &[("2".into(), 40)], &known, reach)
     }
     /// "Chrome Work(Word Excel) notes"
     fn shape(pins: &[PinnedApp]) -> String {
@@ -724,7 +760,7 @@ mod tests {
         assert!(!told.contains("secret") && !told.contains(".exe"), "{told}");
         assert_eq!(
             board.describe()[0],
-            json!({ "id": "p1", "kind": "app", "name": "Chrome", "rank": 2 })
+            json!({ "id": "p1", "kind": "app", "name": "Chrome", "rank": 2, "type": "web" })
         );
         assert_eq!(board.describe()[1]["unusedDays"], 40);
         assert_eq!(

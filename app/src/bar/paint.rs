@@ -720,9 +720,22 @@ impl Pen<'_> {
         } else {
             "brand:pond"
         };
+        self.inside(at, Corner::Round(radius), |pen| {
+            let place = [x + w - wide, y + h - tall, wide, tall];
+            pen.svg(super::words::glyph(name).unwrap_or(""), place, 1.0)
+        })
+    }
+
+    /// Paint only inside a shape.
+    pub(super) fn inside(
+        &self,
+        at: Box4,
+        corner: Corner,
+        with: impl FnOnce(&Self) -> Result<()>,
+    ) -> Result<()> {
         let how = D2D1_LAYER_PARAMETERS1 {
             contentBounds: rect(at),
-            geometricMask: ManuallyDrop::new(Some(self.shape(at, Corner::Round(radius))?.cast()?)),
+            geometricMask: ManuallyDrop::new(Some(self.shape(at, corner)?.cast()?)),
             maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
             maskTransform: Matrix3x2::identity(),
             opacity: 1.0,
@@ -731,8 +744,7 @@ impl Pen<'_> {
         };
         unsafe {
             self.on.PushLayer(&how, None);
-            let place = [x + w - wide, y + h - tall, wide, tall];
-            let done = self.svg(super::words::glyph(name).unwrap_or(""), place, 1.0);
+            let done = with(self);
             self.on.PopLayer();
             drop(ManuallyDrop::into_inner(how.geometricMask));
             done

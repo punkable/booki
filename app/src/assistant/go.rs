@@ -318,7 +318,8 @@ pub(super) fn chat(
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let next = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let text = all.get(next).cloned().ok_or("offline")?;
-        // Some letters at a time, as the real ones come.
+        // Some thought first, and some letters at a time, as the real ones come.
+        std::thread::sleep(Duration::from_millis(1_200));
         let ends = text.char_indices().map(|(at, _)| at).step_by(6);
         for end in ends.chain([text.len()]) {
             if !hears(&text[..end]) {
@@ -330,7 +331,12 @@ pub(super) fn chat(
     }
     let models = models()?;
     let model = pick(&models, chosen, global).ok_or("answer")?;
-    let plain = json!({ "model": model.id, "messages": messages, "stream": false });
+    // An answer has a use here and no more than that: a model that rambles is
+    // cut short, and not paid for by the person. Thinking counts too.
+    let most = if hard { 8_000 } else { 4_000 };
+    let plain = json!({
+        "model": model.id, "messages": messages, "stream": false, "max_tokens": most,
+    });
     let mut body = plain.clone();
     body["stream"] = true.into();
     body["response_format"] = json!({ "type": "json_object" });

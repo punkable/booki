@@ -339,6 +339,15 @@ pub(crate) enum Look {
     /// when it was the person.
     Quick(&'static str),
     Bubble(bool),
+    /// Booki herself, doing something.
+    Capy(super::capy::State),
+    /// Three points that wait for an answer.
+    Dots,
+    /// The round button that sends what was written, or stops the answer.
+    Send(bool),
+    /// Something that could be asked: its mark and its words, which may take
+    /// two lines.
+    Idea(&'static str),
     /// A plate that stands on a page, lighter than it.
     Leaf,
     /// Where a note is written, in as many lines as it takes.

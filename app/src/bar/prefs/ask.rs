@@ -1,10 +1,38 @@
 //! The page of the assistant: ask in your own words and see it before it
 //! happens. The key is only handed over here: it is kept elsewhere.
+use super::super::capy::State;
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::build::{words, Build};
 use super::Pref;
 use crate::assistant::Also;
 use serde_json::{json, Map, Value};
+
+impl Talk {
+    /// What it says last, whole or as far as it has come.
+    pub(crate) fn last(&self) -> Option<&str> {
+        if self.busy {
+            return Some(self.live.as_str()).filter(|live| !live.is_empty());
+        }
+        let (its, text) = self.said.last()?;
+        its.then_some(text.as_str())
+    }
+
+    /// What she is seen to be doing. `written`: what the person is writing.
+    pub(crate) fn state(&self, written: &str) -> State {
+        let long = self.last().map_or(0, |text| text.chars().count());
+        let speaks = self.typed.is_some_and(|typed| typed < long);
+        match () {
+            () if speaks => State::Talks,
+            () if self.busy && long > 0 => State::Writes,
+            () if self.busy => State::Thinks,
+            () if self.trouble.is_some() || self.nothing => State::Unsure,
+            () if !written.trim().is_empty() => State::Listens,
+            () if self.undo.is_some() || self.well.is_some() => State::Pleased,
+            () if self.sleeps => State::Asleep,
+            () => State::Calm,
+        }
+    }
+}
 
 /// The conversation. It lasts while Booki runs, also with the window shut, and
 /// is never written on the disk.
@@ -30,6 +58,16 @@ pub(crate) struct Talk {
     pub nothing: bool,
     /// What it says so far, while it is still being written.
     pub live: String,
+    /// How many letters of what it says last are to be seen: it is written
+    /// before the person's eyes. None once all of it is.
+    pub typed: Option<usize>,
+    /// Nobody has done anything for a while.
+    pub sleeps: bool,
+    /// What it has just learned of the person, and all that it knows.
+    pub learned: Vec<String>,
+    pub memory: Vec<String>,
+    /// What became of what it proposed.
+    pub lately: Vec<&'static str>,
     /// What the proposal brings beyond where things are.
     pub also: Vec<Also>,
     /// The page of Settings it speaks of.
@@ -57,11 +95,9 @@ pub(crate) const DEEDS: [(&str, &str, &str); 5] = [
     ("used", "assist.ideaUsed", "pin"),
     ("unused", "assist.ideaSmall", "trash"),
 ];
-/// And what takes a model: wishes in somebody's own words.
-const WISHES: [&str; 3] = ["assist.wish1", "assist.wish2", "assist.wish3"];
-
 /// All that this page does. One that is not here would do nothing.
-pub(crate) const DOES: [&str; 15] = [
+pub(crate) const DOES: [&str; 16] = [
+    "memory-drop",
     "ask",
     "ask-stop",
     "ask-wide",
@@ -93,6 +129,7 @@ pub(super) fn page(to: &mut Build) {
                 talk(to);
                 deeds(to);
                 plan(to);
+                memory(to);
             } else {
                 deeds(to);
                 connect(to);
@@ -192,16 +229,6 @@ fn changes(to: &mut Build, all: Vec<(&'static str, String)>) {
     }
 }
 
-/// Some wishes, for who does not know what to write.
-fn wishes(to: &mut Build) {
-    for key in WISHES {
-        let says = to.t(key);
-        let place = to.row(42.0);
-        let cell = Cell::new(place, Look::Leads, format!("“{says}”"));
-        to.push(cell.does(act("ask", says)));
-    }
-}
-
 /// What it is for, where the key stays and how it ends, before asking for it.
 fn connect(to: &mut Build) {
     let talk = to.state.talk.clone();
@@ -275,59 +302,233 @@ pub(crate) fn is_key(text: &str) -> bool {
 
 fn talk(to: &mut Build) {
     let talk = to.state.talk.clone();
-    if let Some(why) = &talk.trouble {
-        to.notice(3, to.words.get(&format!("assist.err.{why}")), None);
+    to.open();
+    let written = if to.state.writing == "ask" {
+        to.state.written.as_str()
+    } else {
+        ""
+    };
+    let state = talk.state(written);
+    if talk.said.is_empty() {
+        welcome(to, state);
+    } else {
+        head(to, state);
+        said(to, &talk);
     }
-    to.section_that("agent-working", to.t("assist.own"), to.t("assist.ownHint"));
+    // First she speaks, and then there is what she proposes.
+    let done = !talk.busy && talk.typed.is_none();
+    if let Some(why) = talk.trouble.as_ref().filter(|_| done) {
+        let says = to.words.get(&format!("assist.err.{why}"));
+        aside(to, "alert", says, None);
+    }
+    if done {
+        after(to, &talk);
+    }
+    compose(to, &talk);
+    if done && !talk.said.is_empty() {
+        follow(to, &talk.next);
+    }
+    to.end("");
+}
+
+/// She, in the middle, with something to begin with.
+fn welcome(to: &mut Build, state: State) {
+    let hour = to.eyes.now.hour;
+    let greets = to.t(match hour {
+        5..12 => "assist.greet.morning",
+        12..20 => "assist.greet.afternoon",
+        _ => "assist.greet.evening",
+    });
+    let [x, y, wide, _] = to.row_plain(196.0);
+    let side = 104.0;
+    let place = [x + (wide - side) / 2.0, y + 20.0, side, side];
+    to.push(Cell::new(place, Look::Capy(state), ""));
+    let middle = |size, bold, quiet| Look::Words {
+        size,
+        bold,
+        quiet,
+        middle: true,
+    };
+    let place = [x + 14.0, y + 134.0, wide - 28.0, 28.0];
+    to.push(Cell::new(place, middle(20.0, true, false), greets));
+    let place = [x + 14.0, y + 164.0, wide - 28.0, 20.0];
+    to.push(Cell::new(
+        place,
+        middle(13.0, false, true),
+        to.t("assist.greet.ask"),
+    ));
+    let all = ideas(to);
+    let many = if to.wide < 480.0 { 1 } else { 2 };
+    let part = (wide - 28.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
+    let [x, y, ..] = to.row_plain(all.len().div_ceil(many) as f32 * 58.0 + 8.0);
+    for (nth, (glyph, says, does)) in all.into_iter().enumerate() {
+        let place = [
+            x + 14.0 + (nth % many) as f32 * (part + 10.0),
+            y + 6.0 + (nth / many) as f32 * 58.0,
+            part,
+            50.0,
+        ];
+        to.push(Cell::new(place, Look::Idea(glyph), says).does(does));
+    }
+}
+
+/// What this dock could do with now, before what anyone may wish.
+fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
+    let pins = to.now["pinned"].as_array();
+    let pins = || pins.into_iter().flatten();
+    let inside = |pin: &'_ Value| pin["children"].as_array().cloned().unwrap_or_default();
+    let has = |widget: &str| {
+        let is = |pin: &Value| pin["widget"] == widget;
+        pins().any(|pin| is(pin) || inside(pin).iter().any(is))
+    };
+    let mut all = Vec::new();
+    let gone = to.state.facts.missing.len();
+    if gone > 0 {
+        let says = to.words.with("assist.idea.gone", "n", &gone.to_string());
+        all.push(("check", says, act("deed", "fix")));
+    }
+    let loose = pins().filter(|pin| pin["kind"] == "app").count();
+    if loose > 8 {
+        let says = to.words.with("assist.idea.loose", "n", &loose.to_string());
+        all.push(("sparkles", says, act("deed", "tidy")));
+    }
+    let wish = |glyph, key: &str| {
+        let says = to.words.get(key).to_string();
+        let does = act("ask", &says);
+        (glyph, says, does)
+    };
+    let hour = to.eyes.now.hour;
+    if !(7..20).contains(&hour) && to.text("theme", "system") != "dark" {
+        all.push(wish("moon", "assist.idea.night"));
+    }
+    if !has("weather") {
+        all.push(wish("widgets", "assist.idea.weather"));
+    }
+    all.push(wish("bell", "assist.wish2"));
+    all.push(wish("folder", "assist.wish1"));
+    all.push(wish("sliders", "assist.wish3"));
+    all.push(wish("timer", "assist.idea.focus"));
+    all.truncate(4);
+    all
+}
+
+/// Who one speaks with, and what she is doing.
+fn head(to: &mut Build, state: State) {
+    let [x, y, wide, _] = to.row_plain(88.0);
+    to.push(Cell::new(
+        [x + 14.0, y + 14.0, 62.0, 62.0],
+        Look::Capy(state),
+        "",
+    ));
+    let name = [x + 90.0, y + 24.0, wide - 250.0, 22.0];
+    to.push(Cell::new(name, words(16.0, true, false), "Booki"));
+    let does = to.t(match state {
+        State::Calm | State::Pleased => "assist.is.ready",
+        State::Listens => "assist.is.listens",
+        State::Thinks => "assist.is.thinks",
+        State::Talks => "assist.is.talks",
+        State::Writes => "assist.is.writes",
+        State::Unsure => "assist.is.unsure",
+        State::Asleep => "assist.is.asleep",
+    });
+    let place = [x + 90.0, y + 46.0, wide - 250.0, 18.0];
+    to.push(Cell::new(place, words(12.5, false, true), does));
+    let says = to.t("assist.begin");
+    let long = (to.measure)(says, 13.0, 600) + 28.0;
+    let look = Look::Button {
+        glyph: "",
+        kind: Kind::Quiet,
+    };
+    let place = [x + wide - long - 10.0, y + 28.0, long, 32.0];
+    to.push(Cell::new(place, look, says).does(act("ask-new", "")));
+    let line = [x + 14.0, y + 87.0, wide - 28.0, 1.0];
+    to.push(Cell::new(line, Look::Line, ""));
+}
+
+fn said(to: &mut Build, talk: &Talk) {
+    let last = talk.said.len() - 1;
     let live = (talk.busy && !talk.live.is_empty()).then(|| (true, talk.live.clone()));
-    for (its, says) in talk.said.iter().chain(&live) {
-        // The person's at the right, the assistant's at the left.
-        let most = to.wide * 0.8;
-        let parts: Vec<&str> = says
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .collect();
-        let widest = parts.iter().map(|part| (to.measure)(part, 13.0, 400));
-        let long = (widest.fold(0.0, f32::max) + 30.0).min(most);
-        let talls: Vec<f32> = parts
-            .iter()
-            .map(|part| to.tall(part, 13.0, long - 29.0))
-            .collect();
-        let gaps = parts.len().saturating_sub(1) as f32 * 6.0;
-        let tall = talls.iter().sum::<f32>() + gaps;
-        let [x, y, wide, _] = to.row_plain(tall + 28.0);
-        let left = if *its {
-            x + 14.0
-        } else {
-            x + wide - long - 14.0
-        };
-        to.push(Cell::new(
-            [left, y + 8.0, long, tall + 18.0],
-            Look::Bubble(!its),
-            "",
-        ));
-        let mut down = y + 16.0;
-        for (part, tall) in parts.iter().zip(talls) {
-            let place = [left + 14.0, down, long - 28.0, tall + 2.0];
-            to.push(Cell::new(place, words(13.0, false, false), *part));
-            down += tall + 6.0;
+    let all = talk.said.iter().chain(&live).enumerate();
+    for (nth, (its, says)) in all {
+        let new = *its && if talk.busy { nth > last } else { nth == last };
+        match talk.typed.filter(|_| new) {
+            // The bubble has the room it will need: only the words come.
+            Some(typed) => bubble(to, *its, says, typed),
+            None => bubble(to, *its, says, usize::MAX),
         }
     }
-    if talk.busy {
-        let [x, y, wide, _] = to.row_plain(46.0);
-        let place = [x + 18.0, y, wide - 140.0, 46.0];
-        to.push(Cell::new(
-            place,
-            words(13.0, false, true),
-            to.t("assist.thinking"),
-        ));
+    if talk.busy && talk.live.is_empty() {
+        let [x, y, ..] = to.row_plain(50.0);
+        let place = [x + 14.0, y + 8.0, 66.0, 36.0];
+        to.push(Cell::new(place, Look::Bubble(false), ""));
+        to.push(Cell::new(place, Look::Dots, to.t("assist.is.thinks")));
+    }
+    to.row_plain(8.0);
+}
+
+/// What one of them said: the person at the right, she at the left.
+fn bubble(to: &mut Build, its: bool, says: &str, typed: usize) {
+    let most = to.wide * 0.8;
+    let parts: Vec<&str> = says
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let widest = parts.iter().map(|part| (to.measure)(part, 13.0, 400));
+    let long = (widest.fold(0.0, f32::max) + 34.0).min(most);
+    let room = long - 32.0;
+    let talls: Vec<f32> = parts
+        .iter()
+        .map(|part| to.tall(part, 13.0, room - 1.0))
+        .collect();
+    let gaps = parts.len().saturating_sub(1) as f32 * 6.0;
+    let tall = talls.iter().sum::<f32>() + gaps;
+    let [x, y, wide, _] = to.row_plain(tall + 30.0);
+    let left = if its {
+        x + 14.0
+    } else {
+        x + wide - long - 14.0
+    };
+    let place = [left, y + 8.0, long, tall + 20.0];
+    to.push(Cell::new(place, Look::Bubble(!its), ""));
+    let mut down = y + 17.0;
+    let mut left_to_see = typed;
+    for (part, tall) in parts.iter().zip(talls) {
+        let seen: String = part.chars().take(left_to_see).collect();
+        left_to_see = left_to_see.saturating_sub(part.chars().count() + 1);
+        if seen.is_empty() {
+            break;
+        }
+        let place = [left + 16.0, down, room, tall + 2.0];
+        to.push(Cell::new(place, words(13.0, false, false), seen));
+        down += tall + 6.0;
+    }
+}
+
+/// Something Booki says of the talk, with what can be done about it.
+fn aside(to: &mut Build, glyph: &'static str, says: &str, does: Option<(&str, Act)>) {
+    let long = does
+        .as_ref()
+        .map_or(0.0, |(label, _)| (to.measure)(label, 13.0, 600) + 40.0);
+    let room = to.wide - 64.0 - long;
+    let tall = to.tall(says, 13.0, room);
+    let [x, y, wide, _] = to.row((tall + 26.0).max(if long > 0.0 { 50.0 } else { 0.0 }));
+    let high = (tall + 26.0).max(if long > 0.0 { 50.0 } else { 0.0 });
+    let mark = [x + 18.0, y + (high - 15.0) / 2.0, 15.0, 15.0];
+    to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
+    let place = [x + 46.0, y + (high - tall) / 2.0 - 1.0, room, tall + 2.0];
+    to.push(Cell::new(place, words(13.0, false, false), says));
+    if let Some((label, does)) = does {
         let look = Look::Button {
             glyph: "",
             kind: Kind::Plain,
         };
-        let place = [x + wide - 110.0, y + 7.0, 96.0, 32.0];
-        to.push(Cell::new(place, look, to.t("clip.cancel")).does(act("ask-stop", "")));
+        let place = [x + wide - long, y + (high - 32.0) / 2.0, long - 14.0, 32.0];
+        to.push(Cell::new(place, look, label).does(does));
     }
+}
+
+/// What comes of what she said.
+fn after(to: &mut Build, talk: &Talk) {
     if let Some((_, many)) = &talk.wider {
         let says = to.words.with("assist.widerHint", "n", &many.to_string());
         let label = (to.t("assist.wider"), says.as_str());
@@ -340,7 +541,7 @@ fn talk(to: &mut Build) {
         let place = to.row(40.0);
         to.push(Cell::new(place, Look::Leads, to.t("assist.widerNo")).does(act("ask-narrow", "")));
     }
-    if let Some(page) = talk.page.filter(|_| !talk.busy) {
+    if let Some(page) = talk.page {
         // The place it speaks of, a click away.
         let name = super::title_of(page).map_or("", |key| to.t(key));
         let place = to.row(42.0);
@@ -348,60 +549,78 @@ fn talk(to: &mut Build) {
         let cell = Cell::new(place, Look::Leads, says);
         to.push(cell.does(Act::Pref(Pref::Go(page))));
     }
-    if talk.nothing && !talk.busy {
+    for like in &talk.learned {
+        let says = to.words.with("assist.learned", "what", like);
+        let forget = Some((to.t("assist.forget"), act("memory-drop", like)));
+        aside(to, "sparkles", &says, forget);
+    }
+    if talk.nothing {
         // It may say otherwise: this is what Booki knows.
-        let says = to.t("assist.nothing");
-        let tall = to.tall(says, 13.0, to.wide - 64.0);
-        let [x, y, wide, _] = to.row(tall + 26.0);
-        let mark = [x + 18.0, y + 13.0, 15.0, 15.0];
-        to.push(Cell::new(mark, Look::Mark("info", Kind::Primary), ""));
-        let place = [x + 46.0, y + 12.0, wide - 64.0, tall + 2.0];
-        to.push(Cell::new(place, words(13.0, false, false), says));
+        aside(to, "info", to.t("assist.nothing"), None);
     }
-    if talking(&talk) {
-        came(to, &talk);
+    if talking(talk) {
+        came(to, talk);
     }
-    // Where it is asked.
-    let [x, y, wide, _] = to.row(62.0);
-    let says = to.t("assist.send");
-    let long = (to.measure)(says, 13.0, 600) + 34.0;
-    let hint = to.t(if talk.draft.is_some() {
+}
+
+/// Where it is asked.
+fn compose(to: &mut Build, talk: &Talk) {
+    let [x, y, wide, _] = to.row(66.0);
+    let hint = to.t(if talk.draft.is_some() && talk.typed.is_none() {
         "assist.more"
     } else {
         "assist.placeholder"
     });
+    let side = 38.0;
     to.field(
         "ask",
-        [x + 14.0, y + 14.0, wide - long - 38.0, 34.0],
+        [x + 14.0, y + 14.0, wide - side - 38.0, side],
         hint,
         "",
     );
-    let look = Look::Button {
-        glyph: "",
-        kind: Kind::Primary,
-    };
-    let cell = Cell::new([x + wide - long - 14.0, y + 14.0, long, 34.0], look, says);
-    to.push(if talk.busy {
-        cell
+    let place = [x + wide - side - 14.0, y + 14.0, side, side];
+    let (says, does) = if talk.busy {
+        ("clip.cancel", "ask-stop")
     } else {
-        cell.does(act("ask", ""))
-    });
-    if talk.said.is_empty() {
-        wishes(to);
-    } else if !talk.busy {
-        follow(to, &talk.next);
-    }
-    to.end("");
+        ("assist.send", "ask")
+    };
+    let cell = Cell::new(place, Look::Send(talk.busy), to.t(says));
+    to.push(cell.does(act(does, "")));
 }
 
-/// How it may go on: what it thinks comes next, and from the beginning.
+/// What it knows of the person, each line with its way out.
+fn memory(to: &mut Build) {
+    let all = to.state.talk.memory.clone();
+    let hint = to.t(if all.is_empty() {
+        "assist.memoryNone"
+    } else {
+        "assist.memoryHint"
+    });
+    if !to.fold("memory", to.t("assist.memory"), hint) {
+        return;
+    }
+    for like in &all {
+        to.button(
+            (like, ""),
+            to.t("assist.forget"),
+            Kind::Plain,
+            act("memory-drop", like),
+        );
+    }
+    if all.is_empty() {
+        super::told::empty(to, to.t("assist.memoryHow"));
+    }
+}
+
+/// How it may go on: what it thinks comes next.
 fn follow(to: &mut Build, next: &[String]) {
-    let begin = to.t("assist.begin").to_string();
-    let mut all: Vec<(String, Kind, Act)> = next
+    if next.is_empty() {
+        return;
+    }
+    let all: Vec<(String, Kind, Act)> = next
         .iter()
         .map(|says| (says.clone(), Kind::Plain, act("ask", says)))
         .collect();
-    all.push((begin, Kind::Quiet, act("ask-new", "")));
     let room = to.wide - 28.0;
     let long: Vec<f32> = all
         .iter()
@@ -998,5 +1217,61 @@ mod tests {
         let sheet = drawn(&prefs, &now, 900.0, "en");
         let has = |text: &str| sheet.cells.iter().any(|cell| cell.name == text);
         assert!(has("One") && has("two so"), "each on its line");
+        // It comes little by little, and what it proposes waits for the end.
+        prefs.talk.busy = false;
+        prefs.talk.live.clear();
+        prefs.talk.said.push((true, "One\ntwo so".into()));
+        prefs.talk.next = vec!["Now a note".into()];
+        prefs.talk.typed = Some(6);
+        let sheet = drawn(&prefs, &now, 900.0, "en");
+        let has = |text: &str| sheet.cells.iter().any(|cell| cell.name == text);
+        assert!(has("One") && has("tw") && !has("two so") && !has("Now a note"));
+        assert_eq!(prefs.talk.state(""), State::Talks);
+        prefs.talk.typed = None;
+        let sheet = drawn(&prefs, &now, 900.0, "en");
+        assert!(sheet.cells.iter().any(|cell| cell.name == "Now a note"));
+    }
+
+    #[test]
+    fn she_does_what_is_going_on() {
+        let mut talk = Talk::default();
+        assert_eq!(talk.state(""), State::Calm);
+        assert_eq!(talk.state("ti"), State::Listens);
+        talk.busy = true;
+        assert_eq!(talk.state(""), State::Thinks);
+        (talk.live, talk.typed) = ("Done".into(), Some(1));
+        assert_eq!(talk.state(""), State::Talks);
+        talk.typed = Some(4);
+        assert_eq!(talk.state(""), State::Writes, "said, and not over");
+        talk = Talk {
+            undo: Some(json!({})),
+            ..Default::default()
+        };
+        assert_eq!(talk.state(""), State::Pleased);
+        talk.nothing = true;
+        assert_eq!(talk.state(""), State::Unsure);
+    }
+
+    #[test]
+    fn what_is_offered_is_about_this_dock() {
+        let mut now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        let app = |nth: usize| json!({ "id": format!("{nth}"), "kind": "app", "name": "x" });
+        now["pinned"] = (0..12).map(app).collect();
+        let mut prefs = at_ready(true);
+        prefs.facts.missing = ["3".to_string(), "4".to_string()].into();
+        let sheet = drawn(&prefs, &now, 900.0, "en");
+        let offers = sheet
+            .cells
+            .iter()
+            .filter(|cell| matches!(cell.look, Look::Idea(_)));
+        let offers: Vec<&str> = offers.map(|cell| cell.name.as_str()).collect();
+        assert_eq!(offers.len(), 4, "{offers:?}");
+        assert_eq!(offers[0], "Take off 2 that open nothing any more");
+        assert_eq!(offers[1], "Put my 12 loose apps in order");
+        for lang in ["es", "fr", "de", "pt"] {
+            for wide in [420.0, 700.0] {
+                drawn(&prefs, &now, wide, lang);
+            }
+        }
     }
 }

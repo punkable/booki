@@ -1,6 +1,7 @@
 //! What the page of the assistant does: it asks, and nothing changes until
 //! the person says so. The key goes straight to where Windows keeps secrets
 //! and is forgotten here.
+use super::capy;
 use super::chores;
 use super::hands::Held;
 use super::prefs::ask;
@@ -15,6 +16,7 @@ use crate::util::Secret;
 use crate::{assistant, native_text, win};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 /// Which question is being answered: an answer to an older one is not heard.
 static TURN: AtomicU32 = AtomicU32::new(0);
@@ -59,6 +61,14 @@ fn ask_plan() {
         });
         know(Fact::Talk(Said::Models(all.collect())));
     });
+}
+
+/// What became of the last thing it proposed. A few are enough to go on.
+fn became(talk: &mut ask::Talk, how: &'static str) {
+    if talk.lately.len() >= 6 {
+        talk.lately.remove(0);
+    }
+    talk.lately.push(how);
 }
 
 /// What a kind of app is called, for the group it goes to.
@@ -167,10 +177,12 @@ impl Stage {
             }
             Said::Live(turn, _) if turn != TURN.load(Ordering::Relaxed) => return,
             Said::Live(_, text) => {
-                if !talk.busy || talk.live == text {
-                    return;
+                if talk.busy {
+                    // It is written on the screen at its own pace.
+                    talk.typed.get_or_insert(0);
+                    talk.live = text;
                 }
-                talk.live = text;
+                return;
             }
             Said::Did(..) => return,
             Said::Begins(also) => return self.bring_about(also),
@@ -194,9 +206,14 @@ impl Stage {
                 if talk.said.is_empty() {
                     return; // it was stopped
                 }
-                if !answer.say.is_empty() {
+                if answer.say.is_empty() {
+                    talk.typed = None;
+                } else {
+                    talk.typed.get_or_insert(0);
                     talk.said.push((true, answer.say));
                 }
+                talk.learned = answer.remember;
+                talk.memory = assistant::memory::read().likes;
                 talk.nothing = answer.nothing;
                 talk.live.clear();
                 talk.page = answer.page.as_deref().and_then(super::prefs::page_of);
@@ -224,6 +241,7 @@ impl Stage {
             }
             Said::Answer(_, Err(why)) => {
                 talk.busy = false;
+                talk.typed = None;
                 talk.live.clear();
                 talk.trouble = Some(trouble(&why));
                 // The question goes back to where it can be sent again.
@@ -275,6 +293,63 @@ impl Stage {
         }
     }
 
+    /// She lives: what she says is written a little more, and she moves. Only
+    /// while her page is open, and no more often than she needs.
+    pub(super) fn beat_talk(&mut self) {
+        const REST: Duration = Duration::from_secs(90);
+        let now = Instant::now();
+        let calm = !self.world.animations;
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if open.state.page != "assistant" || open.state.talk.ready != Some(true) {
+            open.beat_at = None;
+            return;
+        }
+        if open.beat_at.is_some_and(|at| at > now) {
+            return;
+        }
+        capy::STILL.set(calm);
+        let past = open.beaten.map_or(0.034, |at| (now - at).as_secs_f32());
+        open.beaten = Some(now);
+        let written = match open.state.writing {
+            "ask" => open.state.written.clone(),
+            _ => String::new(),
+        };
+        let talk = &mut open.state.talk;
+        let mut written_more = false;
+        if let Some(typed) = talk.typed {
+            let long = talk.last().map_or(0, |text| text.chars().count());
+            let left = long.saturating_sub(typed);
+            // Quicker the more there is: nobody waits for a long answer.
+            let pace = 45.0 + left as f32 * 2.6;
+            let more = (pace * past.min(0.12)).ceil() as usize;
+            let next = if calm { long } else { (typed + more).min(long) };
+            written_more = next != typed || (next == long && !talk.busy);
+            talk.typed = (next < long || talk.busy).then_some(next);
+        }
+        let state = talk.state(&written);
+        let (t, since) = capy::moment(state);
+        if state == capy::State::Calm && !talk.sleeps && since > REST.as_secs_f32() {
+            talk.sleeps = true;
+            written_more = true;
+        }
+        let typing = talk.typed.is_some();
+        let wait = if typing {
+            0.034
+        } else {
+            capy::next(state, t, since)
+        };
+        // With nothing that moves, there is only somebody's hand to wait for.
+        let still = calm && !typing;
+        open.beat_at = Some(now + Duration::from_secs_f32(if still { 60.0 } else { wait }));
+        open.panel.touch();
+        if written_more {
+            self.show_prefs(None);
+            self.see_talk();
+        }
+    }
+
     /// What was said last is in sight, and where to go on.
     fn see_talk(&mut self) {
         let Some(open) = &mut self.desk.prefs else {
@@ -302,6 +377,19 @@ impl Stage {
             talk.trouble = Some("secret".into());
             return self.show_prefs(None);
         }
+        (talk.typed, talk.sleeps) = (None, false);
+        talk.learned.clear();
+        if let Some(key) = assistant::small_talk(&text) {
+            // Nobody has to be paid to say good morning.
+            talk.said.push((false, text));
+            let says = words(native_text::current()).get(key);
+            talk.said.push((true, says.into()));
+            (talk.typed, talk.trouble, talk.nothing) = (Some(0), None, false);
+            state.writing = "ask";
+            state.written.clear();
+            self.show_prefs(None);
+            return self.see_talk();
+        }
         // The same request again, now with the names it lacked.
         if wide {
             let asked = talk.said.iter().rposition(|(its, _)| !its);
@@ -320,6 +408,7 @@ impl Stage {
             language: native_text::current().into(),
             wide,
             now: super::screen::now(),
+            lately: talk.lately.clone(),
         };
         talk.said.push((false, text));
         (talk.busy, talk.trouble, talk.undo, talk.wider) = (true, None, None, None);
@@ -338,7 +427,7 @@ impl Stage {
                 waits
             };
             let answer = assistant::assistant_ask(question, kind_name, hears).await;
-            know(Fact::Talk(Said::Answer(turn, answer)));
+            know(Fact::Talk(Said::Answer(turn, answer.map(Box::new))));
         });
     }
 
@@ -382,12 +471,19 @@ impl Stage {
                     state.written = text;
                 }
             }
+            "memory-drop" => {
+                assistant::memory::drop_like(about);
+                talk.learned.retain(|like| like != about);
+                talk.memory = assistant::memory::read().likes;
+            }
             "ask-no" => {
+                became(talk, "refused");
                 talk.draft = None;
                 talk.also.clear();
             }
             "ask-other" => {
                 // From how the dock is, and not from what was not liked.
+                became(talk, "refused");
                 talk.draft = None;
                 talk.also.clear();
                 let text = words(native_text::current()).get("assist.otherAsk");
@@ -400,6 +496,7 @@ impl Stage {
                     models: std::mem::take(&mut talk.models),
                     quota: std::mem::take(&mut talk.quota),
                     sends: talk.sends.take(),
+                    memory: std::mem::take(&mut talk.memory),
                     ..Default::default()
                 };
                 open.session = super::pins::new_id();
@@ -409,6 +506,7 @@ impl Stage {
                     return;
                 };
                 let also = std::mem::take(&mut talk.also);
+                became(talk, "accepted");
                 if let Some(pins) = pins {
                     settings.insert("pinned".into(), pins);
                 }
@@ -424,7 +522,7 @@ impl Stage {
                 if also.iter().any(waits) {
                     // Once the pins are on the disk: some of it counts on them.
                     spawn(async move {
-                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        std::thread::sleep(Duration::from_millis(500));
                         know(Fact::Talk(Said::Begins(also)));
                     });
                 }
@@ -433,6 +531,7 @@ impl Stage {
                 let Some(Value::Object(before)) = talk.undo.take() else {
                     return;
                 };
+                became(talk, "undone");
                 for (key, value) in before {
                     self.set_pref(&key, value);
                 }

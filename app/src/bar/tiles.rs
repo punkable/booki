@@ -245,7 +245,7 @@ fn action_glyph(pin: &PinnedApp) -> &'static str {
 }
 
 /// "Group" is what Booki writes when nobody named it: it says what it holds.
-fn unnamed(name: &str) -> bool {
+pub(crate) fn unnamed(name: &str) -> bool {
     let name = name.trim().to_lowercase();
     ["", "grupo", "group", "groupe", "gruppe"].contains(&name.as_str())
 }

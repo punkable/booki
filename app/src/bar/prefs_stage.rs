@@ -41,6 +41,9 @@ pub(super) struct Open {
     waits: Map<String, Value>,
     keep_at: Option<Instant>,
     disarm_at: Option<Instant>,
+    /// When she of the Assistant moves again, and when she did last.
+    pub beat_at: Option<Instant>,
+    pub beaten: Option<Instant>,
     cities: Vec<Value>,
     /// Of the talk with the assistant.
     pub session: String,
@@ -61,7 +64,7 @@ struct Edited {
 impl Open {
     pub(super) fn next(&self) -> Option<Instant> {
         let caret = self.panel.next();
-        let all = [caret, self.keep_at, self.disarm_at];
+        let all = [caret, self.keep_at, self.disarm_at, self.beat_at];
         all.into_iter().flatten().min()
     }
 
@@ -125,7 +128,7 @@ pub(crate) enum Said {
     /// What is being answered to the question of this number, so far.
     Live(u32, String),
     /// To the question of this number.
-    Answer(u32, Result<crate::assistant::Answer, String>),
+    Answer(u32, Result<Box<crate::assistant::Answer>, String>),
     /// What was accepted, now that the dock is as it was accepted.
     Begins(Vec<crate::assistant::Also>),
     /// What Booki did by itself, and which of its deeds it was.
@@ -212,6 +215,8 @@ impl Stage {
             waits: Map::new(),
             keep_at: None,
             disarm_at: None,
+            beat_at: None,
+            beaten: None,
             cities: Vec::new(),
             session: if session.is_empty() {
                 super::pins::new_id()
@@ -410,6 +415,15 @@ impl Stage {
         self.ask_facts();
     }
 
+    /// Which things of the dock open nothing any more.
+    fn ask_missing(&self) {
+        let pins = self.cfg.pinned.clone();
+        std::thread::spawn(move || {
+            let gone = crate::pin_care::missing(&pins);
+            know(Fact::Missing(gone.into_iter().collect()));
+        });
+    }
+
     /// What the page that is open needs to know.
     fn ask_facts(&mut self) {
         let Some(open) = &self.desk.prefs else { return };
@@ -454,6 +468,10 @@ impl Stage {
                         know(Fact::Talk(Said::Ready(ready)));
                     });
                 }
+                self.ask_missing();
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.talk.memory = crate::assistant::memory::read().likes;
+                }
                 spawn(async {
                     let sends = crate::assistant::assistant_sends().await;
                     know(Fact::Talk(Said::Sends(sends.unwrap_or_default())));
@@ -461,11 +479,7 @@ impl Stage {
             }
             "apps" => {
                 ask_shelf(false);
-                let pins = self.cfg.pinned.clone();
-                std::thread::spawn(move || {
-                    let gone = crate::pin_care::missing(&pins);
-                    know(Fact::Missing(gone.into_iter().collect()));
-                });
+                self.ask_missing();
             }
             _ => {}
         }
@@ -589,6 +603,7 @@ impl Stage {
     }
 
     pub(super) fn prefs_hands(&mut self) {
+        self.beat_talk();
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
@@ -613,6 +628,9 @@ impl Stage {
             self.try_on();
         }
         for used in all {
+            if let Some(open) = &mut self.desk.prefs {
+                open.state.talk.sleeps = false;
+            }
             match used {
                 // Several at once, as in Explorer.
                 Used::Act(_, Act::Pref(Pref::Do("pin-open" | "pin-fold", id)), held)

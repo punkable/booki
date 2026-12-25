@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 const MANY: usize = 8;
 /// And these stay at hand.
 const AT_HAND: usize = 5;
+const ALWAYS: usize = 3;
 const NEW: usize = 4;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -33,7 +34,7 @@ impl Deed {
 }
 
 /// What is known of this PC and of how it is used.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Known {
     /// What each path of the dock starts.
     pub keys: HashMap<String, String>,
@@ -43,13 +44,21 @@ pub(super) struct Known {
     pub missing: HashSet<String>,
     /// Pins nobody opens.
     pub unused: HashSet<String>,
+    /// What a model said that some of them are, by what they start.
+    pub kinds: HashMap<String, String>,
     /// Apps used a lot that are not on the dock: name and path.
     pub add: Vec<(String, String)>,
 }
 impl Known {
-    fn key(&self, pin: &PinnedApp) -> String {
+    pub(super) fn key(&self, pin: &PinnedApp) -> String {
         let known = self.keys.get(&pin.path).cloned();
         known.unwrap_or_else(|| pin.path.replace('/', "\\").to_lowercase())
+    }
+    /// What an app is for: as it was learned, or by its name.
+    pub(super) fn kind(&self, pin: &PinnedApp) -> Option<&'static str> {
+        let learned = self.kinds.get(&self.key(pin)).filter(|_| pin.kind == "app");
+        let learned = learned.and_then(|kind| kind_named(kind));
+        learned.or_else(|| told_by_name(pin))
     }
     fn rank(&self, pin: &PinnedApp) -> usize {
         let key = self.key(pin);
@@ -57,254 +66,103 @@ impl Known {
     }
 }
 
-/// What an app is for, by the words of its name and of its file.
-const KINDS: [(&str, &[&str]); 9] = [
+/// What an app is for, by the words of its name and of its file. The first
+/// that fits counts.
+const KINDS: [(&str, &str); 9] = [
     (
         "games",
-        &[
-            "steam",
-            "epic games",
-            "epicgameslauncher",
-            "ea app",
-            "ubisoft connect",
-            "battle net",
-            "riot client",
-            "gog galaxy",
-            "playnite",
-            "minecraft",
-            "roblox",
-            "xbox",
-            "heroic",
-            "geforce now",
-            "league of legends",
-            "valorant",
-            "itch",
-        ],
+        "steam|epic games|epicgameslauncher|ea app|ea desktop|ubisoft connect|\
+         battle net|riot client|gog galaxy|playnite|minecraft|roblox|xbox|heroic|\
+         geforce now|league of legends|valorant|itch|fortnite|rockstar games launcher|\
+         genshin impact|prism launcher|curseforge|modrinth|moonlight|parsec|retroarch|\
+         dolphin emulator|ryujinx|pcsx2|osu|hydra launcher|lively gaming",
     ),
     (
         "ai",
-        &[
-            "claude",
-            "chatgpt",
-            "codex",
-            "opencode",
-            "hermes",
-            "copilot",
-            "perplexity",
-            "gemini",
-            "lm studio",
-            "ollama",
-            "grok",
-            "jan",
-        ],
+        "claude|chatgpt|codex|opencode|hermes|copilot|perplexity|gemini|lm studio|\
+         ollama|grok|jan|mistral|le chat|deepseek|msty|cherry studio|chatbox|comfyui|\
+         open webui|antigravity|manus|poe",
     ),
     (
         "code",
-        &[
-            "code",
-            "visual studio",
-            "devenv",
-            "cursor",
-            "windsurf",
-            "zed",
-            "intellij",
-            "idea64",
-            "pycharm",
-            "webstorm",
-            "rider",
-            "goland",
-            "clion",
-            "phpstorm",
-            "android studio",
-            "sublime text",
-            "notepad++",
-            "github desktop",
-            "githubdesktop",
-            "gitkraken",
-            "docker",
-            "postman",
-            "insomnia",
-            "dbeaver",
-            "tableplus",
-            "terminal",
-            "windowsterminal",
-            "wezterm",
-            "alacritty",
-            "warp",
-            "powershell",
-            "godot",
-            "fork",
-        ],
+        "code|visual studio|devenv|cursor|windsurf|zed|intellij|idea64|pycharm|\
+         webstorm|rider|goland|clion|phpstorm|datagrip|rustrover|android studio|\
+         sublime text|notepad++|github desktop|githubdesktop|gitkraken|sourcetree|\
+         docker|podman|postman|insomnia|bruno|dbeaver|tableplus|terminal|\
+         windowsterminal|wezterm|alacritty|warp|tabby|powershell|godot|fork|filezilla|\
+         winscp|putty|termius|wsl|ubuntu|arduino|neovim|vim|mobaxterm|kiro|trae",
     ),
     (
         "chat",
-        &[
-            "whatsapp",
-            "telegram",
-            "discord",
-            "slack",
-            "teams",
-            "signal",
-            "zoom",
-            "skype",
-            "messenger",
-            "thunderbird",
-            "outlook",
-            "olk",
-            "mail",
-            "correo",
-            "beeper",
-            "element",
-            "viber",
-            "wechat",
-        ],
+        "whatsapp|telegram|discord|slack|teams|signal|zoom|skype|messenger|thunderbird|\
+         outlook|olk|mail|correo|beeper|element|viber|wechat|line|spark|mailbird|\
+         google meet|webex|guilded|vesktop|ferdium|rambox|superhuman|proton mail|franz",
     ),
     (
         "web",
-        &[
-            "chrome",
-            "edge",
-            "msedge",
-            "firefox",
-            "brave",
-            "opera",
-            "vivaldi",
-            "zen",
-            "arc",
-            "librewolf",
-            "floorp",
-            "helium",
-            "thorium",
-            "chromium",
-            "tor browser",
-        ],
+        "chrome|edge|msedge|firefox|brave|opera|vivaldi|zen|arc|librewolf|floorp|\
+         helium|thorium|chromium|tor browser|duckduckgo|waterfox|comet|dia|navegador",
     ),
     (
         "make",
-        &[
-            "photoshop",
-            "illustrator",
-            "indesign",
-            "lightroom",
-            "premiere",
-            "after effects",
-            "afterfx",
-            "figma",
-            "canva",
-            "blender",
-            "gimp",
-            "krita",
-            "inkscape",
-            "affinity",
-            "davinci resolve",
-            "resolve",
-            "obs",
-            "obs64",
-            "obs studio",
-            "capcut",
-            "audacity",
-            "ableton",
-            "fl studio",
-            "fl64",
-            "reaper",
-            "paint",
-            "mspaint",
-            "unity",
-            "unreal",
-            "sketchup",
-            "autocad",
-            "clipchamp",
-        ],
+        "photoshop|illustrator|indesign|lightroom|premiere|premiere pro|after effects|\
+         afterfx|media encoder|audition|adobe express|figma|canva|blender|gimp|krita|\
+         inkscape|affinity|affinity designer|affinity photo|davinci resolve|resolve|\
+         obs|obs64|obs studio|streamlabs|capcut|audacity|ableton|ableton live|\
+         fl studio|fl64|reaper|cubase|bitwig|paint|mspaint|unity|unity hub|unreal|\
+         unreal engine|sketchup|autocad|fusion|freecad|solidworks|cinema 4d|maya|\
+         zbrush|houdini|substance|clipchamp|handbrake|shotcut|kdenlive|pixelmator|\
+         procreate|aseprite|bambu studio|prusaslicer|cura|screen studio|camtasia|\
+         photos|fotos",
     ),
     (
         "media",
-        &[
-            "spotify",
-            "vlc",
-            "apple music",
-            "applemusic",
-            "itunes",
-            "cider",
-            "tidal",
-            "deezer",
-            "foobar2000",
-            "musicbee",
-            "winamp",
-            "mpv",
-            "plex",
-            "jellyfin",
-            "stremio",
-            "netflix",
-            "prime video",
-            "primevideo",
-            "youtube",
-            "youtube music",
-            "kodi",
-            "twitch",
-        ],
+        "spotify|vlc|apple music|applemusic|itunes|cider|tidal|deezer|qobuz|foobar2000|\
+         musicbee|winamp|aimp|mpv|mpc hc|potplayer|plex|plexamp|jellyfin|emby|stremio|\
+         netflix|prime video|primevideo|disney|hbo max|max|crunchyroll|youtube|\
+         youtube music|kodi|twitch|soundcloud|amazon music|audible|pocket casts|\
+         media player|reproductor multimedia|movies tv|peliculas y tv|mubi|nuclear|\
+         feishin|strawberry|iina",
     ),
     (
         "work",
-        &[
-            "word",
-            "winword",
-            "excel",
-            "powerpoint",
-            "powerpnt",
-            "onenote",
-            "notion",
-            "obsidian",
-            "evernote",
-            "todoist",
-            "acrobat",
-            "sumatrapdf",
-            "libreoffice",
-            "soffice",
-            "trello",
-            "asana",
-            "linear",
-            "clickup",
-            "anytype",
-            "logseq",
-            "onedrive",
-            "calendar",
-        ],
+        "word|winword|excel|powerpoint|powerpnt|onenote|access|publisher|visio|project|\
+         notion|notion calendar|obsidian|evernote|todoist|ticktick|acrobat|\
+         adobe acrobat|foxit|sumatrapdf|pdf24|libreoffice|soffice|onlyoffice|\
+         wps office|trello|asana|linear|clickup|monday|jira|anytype|logseq|craft|\
+         joplin|standard notes|onedrive|dropbox|google drive|calendar|calendario|\
+         microsoft to do|sticky notes|notas rapidas|grammarly|deepl|zotero|calibre|\
+         kindle",
     ),
     (
         "tools",
-        &[
-            "notepad",
-            "calculator",
-            "calc",
-            "taskmgr",
-            "task manager",
-            "regedit",
-            "registry editor",
-            "control",
-            "character map",
-            "charmap",
-            "everything",
-            "7zfm",
-            "7 zip",
-            "winrar",
-            "powertoys",
-            "sharex",
-            "snippingtool",
-            "hwinfo64",
-            "cpu z",
-            "msiafterburner",
-            "bitwarden",
-            "1password",
-            "keepass",
-            "keepassxc",
-            "nordvpn",
-            "protonvpn",
-            "mstsc",
-            "remote desktop connection",
-            "cleanmgr",
-            "eventvwr",
-        ],
+        "notepad|bloc de notas|calculator|calculadora|calc|taskmgr|task manager|\
+         administrador de tareas|regedit|registry editor|control|control panel|\
+         panel de control|settings|configuracion|character map|charmap|everything|7zfm|\
+         7 zip|winrar|nanazip|peazip|bandizip|powertoys|sharex|snippingtool|recortes|\
+         lightshot|greenshot|hwinfo64|hwinfo|cpu z|gpu z|hwmonitor|crystaldiskinfo|\
+         crystaldiskmark|msiafterburner|msi afterburner|fan control|openrgb|signalrgb|\
+         bitwarden|1password|keepass|keepassxc|lastpass|proton pass|dashlane|nordvpn|\
+         protonvpn|proton vpn|expressvpn|surfshark|mullvad|tailscale|wireguard|\
+         cloudflare warp|mstsc|remote desktop connection|anydesk|teamviewer|rustdesk|\
+         cleanmgr|eventvwr|nvidia|nvidia app|nvidia broadcast|nvidia control panel|\
+         geforce experience|amd software|radeon software|intel graphics|armoury crate|\
+         dragon center|msi center|icue|razer synapse|logi options|logi options plus|\
+         logitech g hub|lghub|steelseries gg|elgato|stream deck|wave link|voicemeeter|\
+         equalizer apo|peace|sonar|realtek|blip|localsend|quick share|phone link|\
+         enlace movil|intel unison|syncthing|qbittorrent|utorrent|transmission|\
+         jdownloader|free download manager|internet download manager|ccleaner|\
+         revo uninstaller|wiztree|treesize|windirstat|rufus|balenaetcher|ventoy|\
+         virtualbox|vmware|wallpaper engine|lively wallpaper|rainmeter|windhawk|\
+         translucenttb|flow launcher|raycast|autohotkey|ditto|hex|handy|wispr flow|\
+         superwhisper|voicemod|malwarebytes|winget|unigetui|microsoft store",
     ),
+];
+/// What goes together when there is too little of each, and what both are.
+const KIN: [(&str, &str, &str); 3] = [
+    ("media", "games", "fun"),
+    ("ai", "code", "code"),
+    ("chat", "work", "work"),
 ];
 /// Where the shops keep their games.
 const GAMES: [&str; 6] = [
@@ -324,8 +182,14 @@ fn spaced(text: &str) -> String {
     format!(" {} ", words.join(" "))
 }
 
+/// One of the kinds there are, by its name.
+pub(super) fn kind_named(name: &str) -> Option<&'static str> {
+    let kind = KINDS.iter().find(|(kind, _)| *kind == name)?;
+    Some(kind.0)
+}
+
 /// None when it cannot be told.
-pub(super) fn kind_of(pin: &PinnedApp) -> Option<&'static str> {
+fn told_by_name(pin: &PinnedApp) -> Option<&'static str> {
     if pin.kind != "app" {
         return None;
     }
@@ -338,20 +202,59 @@ pub(super) fn kind_of(pin: &PinnedApp) -> Option<&'static str> {
         let word = format!(" {word} ");
         name.contains(&word) || file.contains(&word)
     };
-    let kind = KINDS.iter().find(|(_, words)| words.iter().any(says));
+    let kind = KINDS
+        .iter()
+        .find(|(_, words)| words.split('|').any(|word| says(&word)));
     kind.map(|(kind, _)| *kind)
 }
 
 /// What a group is about, when most of it is the same.
-fn about(group: &PinnedApp) -> Option<&'static str> {
-    let mut count: HashMap<&str, usize> = HashMap::new();
-    for kind in group.children.iter().filter_map(kind_of) {
+fn about(group: &PinnedApp, known: &Known) -> Option<&'static str> {
+    let mut count: HashMap<&'static str, usize> = HashMap::new();
+    for kind in group.children.iter().filter_map(|pin| known.kind(pin)) {
         *count.entry(kind).or_default() += 1;
     }
-    let (kind, many) = count.into_iter().max_by_key(|(_, many)| *many)?;
-    let apps = group.children.iter().filter(|pin| pin.kind == "app");
-    let known = KINDS.iter().find(|(name, _)| *name == kind)?.0;
-    (many * 2 > apps.count()).then_some(known)
+    let apps = group
+        .children
+        .iter()
+        .filter(|pin| pin.kind == "app")
+        .count();
+    let most = count.iter().max_by_key(|(_, many)| **many)?;
+    if most.1 * 2 > apps {
+        return Some(most.0);
+    }
+    // Films and games are a thing of their own.
+    let both = |a: &str, b: &str| {
+        let of = |kind: &str| count.get(kind).copied().unwrap_or(0);
+        of(a) > 0 && of(b) > 0 && (of(a) + of(b)) * 2 > apps
+    };
+    KIN.iter()
+        .find(|(a, b, _)| both(a, b))
+        .map(|(_, _, whole)| *whole)
+}
+
+/// Give a title to the groups that have none, or one Booki gave when they
+/// held something else. A name somebody wrote stays.
+fn title(pins: &mut [PinnedApp], known: &Known, name: &dyn Fn(&str) -> String) {
+    let ours: HashSet<String> = KINDS
+        .iter()
+        .map(|(kind, _)| name(kind))
+        .chain([name("fun")])
+        .collect();
+    let mut taken: HashSet<String> = pins.iter().map(|pin| pin.name.clone()).collect();
+    for pin in pins.iter_mut().filter(|pin| pin.kind == "group") {
+        let nameless = crate::bar::tiles::unnamed(&pin.name);
+        if !nameless && !ours.contains(&pin.name) {
+            continue;
+        }
+        let Some(says) = about(pin, known).map(name) else {
+            continue;
+        };
+        if says != pin.name && !taken.contains(&says) {
+            taken.insert(says.clone());
+            pin.name = says;
+        }
+    }
 }
 
 /// No line at an end nor beside another one.
@@ -388,52 +291,82 @@ fn without(pins: &mut Vec<PinnedApp>, gone: &HashSet<String>) {
     });
 }
 
-/// Put the apps that are loose with others of their kind.
-fn group(pins: &mut Vec<PinnedApp>, stay: &HashSet<String>, name: &dyn Fn(&str) -> String) {
-    let loose = |pin: &PinnedApp| kind_of(pin).filter(|_| !stay.contains(&pin.id));
-    for (kind, _) in KINDS {
-        let some: Vec<usize> = (0..pins.len())
-            .filter(|at| loose(&pins[*at]) == Some(kind))
-            .collect();
-        let home = pins
-            .iter()
-            .position(|pin| pin.kind == "group" && about(pin) == Some(kind));
-        let Some(&first) = some.first().filter(|_| home.is_some() || some.len() > 1) else {
-            continue;
-        };
-        let ids: HashSet<String> = some.iter().map(|at| pins[*at].id.clone()).collect();
-        let (mut apps, mut rest) = (Vec::new(), Vec::new());
-        for pin in pins.drain(..) {
-            if ids.contains(&pin.id) {
-                apps.push(pin);
-            } else {
-                rest.push(pin);
-            }
-        }
-        *pins = rest;
-        let home = pins
-            .iter_mut()
-            .find(|pin| pin.kind == "group" && about(pin) == Some(kind));
-        if let Some(home) = home {
-            home.children.extend(apps);
-        } else {
+/// Take these out of the bar and put them in a group: one there is, or a new
+/// one where the first of them was.
+fn gather(
+    pins: &mut Vec<PinnedApp>,
+    ids: &HashSet<String>,
+    home: Option<String>,
+    name: impl FnOnce() -> String,
+) {
+    let first = pins.iter().position(|pin| ids.contains(&pin.id));
+    let (apps, mut rest): (Vec<_>, Vec<_>) = pins.drain(..).partition(|pin| ids.contains(&pin.id));
+    match rest.iter_mut().find(|pin| Some(&pin.id) == home.as_ref()) {
+        Some(home) => home.children.extend(apps),
+        None => {
             let new = PinnedApp {
                 id: super::plan::fresh(),
                 kind: "group".into(),
-                name: name(kind),
+                name: name(),
                 children: apps,
                 ..Default::default()
             };
-            pins.insert(first.min(pins.len()), new);
+            rest.insert(first.unwrap_or(0).min(rest.len()), new);
         }
     }
+    *pins = rest;
+}
+
+/// Put the apps that are loose with others of their kind, and those that are
+/// left alone with their kin.
+fn group(
+    pins: &mut Vec<PinnedApp>,
+    stay: &HashSet<String>,
+    known: &Known,
+    name: &dyn Fn(&str) -> String,
+) {
+    let loose = |pins: &[PinnedApp], kind: &str| -> HashSet<String> {
+        let some = pins.iter().filter(|pin| !stay.contains(&pin.id));
+        some.filter(|pin| known.kind(pin) == Some(kind))
+            .map(|pin| pin.id.clone())
+            .collect()
+    };
+    let home = |pins: &[PinnedApp], kind: &str| -> Option<String> {
+        let mut groups = pins.iter().filter(|pin| pin.kind == "group");
+        groups
+            .find(|pin| about(pin, known) == Some(kind))
+            .map(|pin| pin.id.clone())
+    };
+    for (kind, _) in KINDS {
+        let (ids, there) = (loose(pins, kind), home(pins, kind));
+        if ids.len() > 1 || (there.is_some() && !ids.is_empty()) {
+            gather(pins, &ids, there, || name(kind));
+        }
+    }
+    for (a, b, whole) in KIN {
+        let mut ids = loose(pins, a);
+        ids.extend(loose(pins, b));
+        if ids.is_empty() {
+            continue;
+        }
+        let there = home(pins, whole)
+            .or_else(|| home(pins, a))
+            .or_else(|| home(pins, b));
+        if ids.len() > 1 || there.is_some() {
+            gather(pins, &ids, there, || name(whole));
+        }
+    }
+    title(pins, known, name);
 }
 
 fn tidy(pins: &mut Vec<PinnedApp>, known: &Known, name: &dyn Fn(&str) -> String) {
     let gone = twice(pins, known);
     without(pins, &gone);
-    // The line there was is the line there will be: a dock in order stays.
-    let line = pins.iter().find(|pin| pin.kind == "separator").cloned();
+    // The lines there were are the lines there will be: a dock that is in
+    // order stays as it is.
+    let mut lines = pins.iter().filter(|pin| pin.kind == "separator").cloned();
+    let mut lines: Vec<PinnedApp> = lines.by_ref().take(2).collect();
+    lines.reverse();
     pins.retain(|pin| pin.kind != "separator");
     let mut apps: Vec<PinnedApp> = Vec::new();
     let (mut groups, mut folders, mut rest, mut last) = (vec![], vec![], vec![], vec![]);
@@ -447,7 +380,7 @@ fn tidy(pins: &mut Vec<PinnedApp>, known: &Known, name: &dyn Fn(&str) -> String)
         }
     }
     let place = |pin: &PinnedApp| {
-        let kind = kind_of(pin);
+        let kind = known.kind(pin);
         KINDS.iter().position(|(name, _)| kind == Some(*name))
     };
     if apps.iter().any(|pin| known.rank(pin) < usize::MAX) {
@@ -457,29 +390,42 @@ fn tidy(pins: &mut Vec<PinnedApp>, known: &Known, name: &dyn Fn(&str) -> String)
         apps.sort_by_key(|pin| place(pin).unwrap_or(KINDS.len()));
     }
     let stay: HashSet<String> = if apps.len() > MANY {
-        let first = apps.iter().take(AT_HAND);
-        first.map(|pin| pin.id.clone()).collect()
+        // The first ones are always at hand; the next, unless something of
+        // theirs would be left alone without them.
+        let mate = |at: usize| {
+            let kind = known.kind(&apps[at]);
+            let beyond = apps.iter().skip(AT_HAND);
+            kind.is_some() && beyond.filter(|pin| known.kind(pin) == kind).count() == 1
+        };
+        let first = (0..AT_HAND).filter(|at| *at < ALWAYS || !mate(*at));
+        first.map(|at| apps[at].id.clone()).collect()
     } else {
         apps.iter().map(|pin| pin.id.clone()).collect()
     };
     apps.extend(groups);
-    group(&mut apps, &stay, name);
-    // The apps, and after them the groups.
-    apps.sort_by_key(|pin| pin.kind == "group");
-    apps.extend(folders);
-    if !apps.is_empty() && !rest.is_empty() {
-        apps.push(line.unwrap_or_else(|| PinnedApp {
+    group(&mut apps, &stay, known, name);
+    // The apps, a line, the groups and folders, a line, and the widgets.
+    let (mut held, loose): (Vec<_>, Vec<_>) = apps.into_iter().partition(|pin| pin.kind == "group");
+    held.extend(folders);
+    let mut line = || {
+        lines.pop().unwrap_or_else(|| PinnedApp {
             id: super::plan::fresh(),
             kind: "separator".into(),
             ..Default::default()
-        }));
+        })
+    };
+    let mut all: Vec<PinnedApp> = Vec::new();
+    for part in [loose, held, rest] {
+        if !all.is_empty() && !part.is_empty() {
+            all.push(line());
+        }
+        all.extend(part);
     }
-    apps.extend(rest);
-    apps.extend(last);
-    *pins = apps;
+    all.extend(last);
+    *pins = all;
 }
 
-fn fix(pins: &mut Vec<PinnedApp>, known: &Known) {
+fn fix(pins: &mut Vec<PinnedApp>, known: &Known, name: &dyn Fn(&str) -> String) {
     let mut gone = twice(pins, known);
     gone.extend(known.missing.iter().cloned());
     without(pins, &gone);
@@ -490,6 +436,7 @@ fn fix(pins: &mut Vec<PinnedApp>, known: &Known) {
         }
     }
     mend_lines(pins);
+    title(pins, known, name);
 }
 
 /// The dock as it would be after this.
@@ -503,10 +450,10 @@ pub(super) fn after(
     match deed {
         Deed::Tidy => tidy(&mut pins, known, name),
         Deed::Group => {
-            group(&mut pins, &HashSet::new(), name);
+            group(&mut pins, &HashSet::new(), known, name);
             mend_lines(&mut pins);
         }
-        Deed::Fix => fix(&mut pins, known),
+        Deed::Fix => fix(&mut pins, known, name),
         Deed::Used => {
             let all = pins
                 .iter()
@@ -601,11 +548,18 @@ mod tests {
                 "shell:AppsFolder\\SpotifyAB.SpotifyMusic_zpd!Spotify",
                 Some("media"),
             ),
+            ("Stremio", "C:\\x\\stremio-shell-ng.exe", Some("media")),
+            (
+                "NVIDIA Broadcast",
+                "C:\\x\\NVIDIA Broadcast.exe",
+                Some("tools"),
+            ),
+            ("Blip", "C:\\x\\Blip.exe", Some("tools")),
             ("Arcade", "C:\\x\\arcade.exe", None),
         ] {
             let mut pin = app("1", path);
             pin.name = name.into();
-            assert_eq!(kind_of(&pin), kind, "{name}");
+            assert_eq!(Known::default().kind(&pin), kind, "{name}");
         }
     }
 
@@ -623,7 +577,7 @@ mod tests {
         let known = used(&["chrome.exe", "word.exe"]);
         assert_eq!(
             done(Deed::Tidy, &pins, &known),
-            "Chrome Word Docs | clock bin"
+            "Chrome Word | Docs | clock bin"
         );
         let once = after(Deed::Tidy, &pins, &known, &str::to_string);
         assert_eq!(
@@ -647,7 +601,16 @@ mod tests {
         let pins: Vec<PinnedApp> = names.iter().map(|name| app(name, name)).collect();
         assert_eq!(
             done(Deed::Tidy, &pins, &used(&names)),
-            "Chrome Word Discord Spotify Code Foo work(Excel Notion) chat(Slack Telegram)"
+            "Chrome Word Discord Spotify Code Foo | work(Excel Notion) chat(Slack Telegram)"
+        );
+        // One alone beyond the first takes its mate with it.
+        let names = [
+            "Chrome", "Word", "Code", "Cider", "Foo", "Excel", "Notion", "Stremio", "Bar",
+        ];
+        let pins: Vec<PinnedApp> = names.iter().map(|name| app(name, name)).collect();
+        assert_eq!(
+            done(Deed::Tidy, &pins, &used(&names)),
+            "Chrome Word Code Foo Bar | media(Cider Stremio) work(Excel Notion)"
         );
     }
 
@@ -665,6 +628,32 @@ mod tests {
             done(Deed::Group, &pins, &Known::default()),
             "Chrome Foo Friends(Discord Slack) work(Word Excel)"
         );
+    }
+
+    #[test]
+    fn those_left_alone_go_with_their_kin_and_groups_get_a_title() {
+        let pins = [
+            app("Stremio", "stremio.exe"),
+            app("Steam", "steam.exe"),
+            app("Zzz", "zzz.exe"),
+        ];
+        let known = Known::default();
+        assert_eq!(done(Deed::Group, &pins, &known), "fun(Stremio Steam) Zzz");
+        // What a model said of it counts.
+        let known = Known {
+            kinds: [("zzz.exe".to_string(), "games".to_string())].into(),
+            ..Default::default()
+        };
+        assert_eq!(done(Deed::Group, &pins, &known), "games(Steam Zzz Stremio)");
+        let two = |id| vec![app(id, "word.exe"), app("Excel", "excel.exe")];
+        let mut groups = [
+            of("group", "media", two("a")),
+            of("group", "Mine", two("b")),
+            of("group", "", two("c")),
+        ];
+        title(&mut groups, &Known::default(), &str::to_string);
+        let names: Vec<&str> = groups.iter().map(|pin| pin.name.as_str()).collect();
+        assert_eq!(names, ["work", "Mine", ""], "not two with the same one");
     }
 
     #[test]

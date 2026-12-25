@@ -10,6 +10,7 @@ $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFro
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Booki -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr within, IntPtr after, string kind, string title);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint how);
@@ -208,27 +209,43 @@ Use-Named 'Tidy my dock'; Start-Sleep 2; Expect-Board $tidy; Save-Window 'deeds-
 $answers = Join-Path $env:TEMP 'answers.txt'; $env:BOOKI_ANSWERS = $answers
 @('{"say": "I have tidied your dock for you!"}', '<think>{well}</think> {"dock": [{"name": "Talk", "items": [{"id": "p14"}, "p15"]}, "w:weather"], "settings": {"iconSize": 48}, "remove": [], "say": "Your chats are together, with the weather."}', '{"say": "Of course, it is all tidy now."}', '{"say": "Of course, it is all tidy now."}', '{"do": ["fix", "tidy"], "say": "What was broken goes, and the rest is in order."}') | Set-Content $answers -Encoding utf8NoBOM
 Start-Settings 'prefs-asks' 'dark' 'assistant'; Turn-Wheel 3; Save-Window 'asks'
-Use-Named "$([char]0x201C)Put my games in a group$([char]0x201D)"; Start-Sleep 2; Save-Window 'asks-proposal'; Expect-Board $began
+$asks = "Ask or say what you want to change$([char]0x2026)"
+Use-Named $asks; Send-Keys 'put my chats together{ENTER}'; Start-Sleep 5; Save-Window 'asks-proposal'; Expect-Board $began
 Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, applied: $(Read-Board), icons of $((Read-Config).iconSize)"; Expect-Board '*Talk(Discord+Slack)*'; if ((Read-Config).iconSize -ne 48) { Fail 'asks: the size did not change' }
-Send-Keys 'make it nice{ENTER}'; Start-Sleep 2; Save-Window 'asks-nothing'
-Send-Keys 'now really{ENTER}'; Start-Sleep 2; Save-Window 'asks-again'; Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, at last: $(Read-Board)"
+Send-Keys 'make it nice{ENTER}'; Start-Sleep 6; Save-Window 'asks-nothing'
+Send-Keys 'now really{ENTER}'; Start-Sleep 5; Save-Window 'asks-again'; Use-Named 'Apply'; Start-Sleep -Milliseconds 900; Say "asks, at last: $(Read-Board)"
 if ((Read-Board) -like '*Lost*') { Fail 'asks: it was not mended' }
 Stop-Settings 'prefs-asks'
 # A conversation that does more: a reminder, a note, a timer, a look, a page, and what may come next. It is seen while it is written, and stays when the window is shut.
 $long = 'I have put a reminder and a note, and a while to focus begins. The notch now shows as a small dot, out of the way until something happens. If you would like it to open by itself when the pointer comes near, that is in its page.'
-@("{`"say`": `"$long`", `"acts`": [{`"act`": `"task`", `"text`": `"Call Ana`", `"at`": `"9:30`"}, {`"act`": `"note`", `"text`": `"Shopping`"}, {`"act`": `"timer`", `"minutes`": 25}], `"settings`": {`"notchMode`": `"smart`", `"accent`": `"#3a8a4d`", `"captureVisible`": false}, `"page`": `"notch`", `"next`": [`"Make it open on hover`", `"Tidy my dock too`"]}",
+@("{`"say`": `"$long`", `"acts`": [{`"act`": `"task`", `"text`": `"Call Ana`", `"at`": `"9:30`"}, {`"act`": `"note`", `"text`": `"Shopping`"}, {`"act`": `"timer`", `"minutes`": 25}], `"settings`": {`"notchMode`": `"smart`", `"accent`": `"#3a8a4d`", `"captureVisible`": false}, `"page`": `"notch`", `"remember`": [`"Prefers green`"], `"next`": [`"Make it open on hover`", `"Tidy my dock too`"]}",
   '{"say": "Paint is opening.", "acts": [{"act": "open", "id": "p3"}]}') | Set-Content $answers -Encoding utf8NoBOM
 $script:more = @(); Start-Settings 'prefs-talk' 'light' 'assistant'
-$one = Find-Named "$([char]0x201C)Put my games in a group$([char]0x201D)"; $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; Save-Window 'talk-live'
-Start-Sleep 3; Save-Window 'talk-proposal'; Use-Named 'Apply'; Start-Sleep 2; Save-Window 'talk-applied'
+Save-Window 'talk-welcome'; Use-Named $asks; Send-Keys 'remind me to call Ana'; Start-Sleep -Milliseconds 500; Save-Window 'talk-listens'
+Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Window 'talk-thinks'; Start-Sleep -Milliseconds 1500; Save-Window 'talk-live'
+Start-Sleep 5; Save-Window 'talk-proposal'; Use-Named 'Apply'; Start-Sleep 2; Save-Window 'talk-applied'
 $now = Read-Config; $focus = ($now.pinned | Where-Object widget -eq 'focus').style; $notes = ($now.pinned | Where-Object widget -eq 'notes').style
 Say "talk: task '$($focus.tasks[0].text)' at $($focus.tasks[0].remind.at), note '$($notes.notes[-1].text)', focus until $($focus.endsAt), notch $($now.notchMode), accent $($now.accent) of $($now.colorSource)"
 if ($focus.tasks[0].remind.at -ne '09:30' -or $notes.notes[-1].text -ne 'Shopping' -or -not $focus.endsAt -or $now.notchMode -ne 'smart' -or $now.accent -ne '#3a8a4d' -or -not $now.captureVisible) { Fail 'talk: not all of it was done, or too much was' }
 Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
-Send-Keys 'open Paint{ENTER}'; Start-Sleep 4; Say "talk: Paint is open: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue)) (True is right)"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+Send-Keys 'open Paint{ENTER}'; Start-Sleep 6; Say "talk: Paint is open: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue)) (True is right)"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
 Save-Window 'talk-opened'; Send-Keys 'my key is oc_sk_not0a0real0one0123456789{ENTER}'; Start-Sleep 1; Save-Window 'talk-secret'
 $told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }; if (-not ($told -like 'That looks like a key*') -or ($told -like '*oc_sk_not*')) { Fail 'talk: a key was taken for words' }
+Send-Keys '^a{BACKSPACE}thanks!{ENTER}'; Start-Sleep 3; Save-Window 'talk-thanks'
+$told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }; if (-not ($told -like "You're welcome*")) { Fail 'talk: nobody said you are welcome' }
+$kept = Join-Path $data 'assistant.dat'; Say "talk: what it learned is kept: $(Test-Path $kept) (True is right), and to be read by others: $((Get-Content $kept -Raw) -like '*green*') (False is right)"
 Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-talk'
+# A window of others where the notch is: one with nothing to be seen, as a dictation leaves it, and one that is seen.
+Start-Settings 'prefs-beside' 'dark' '' $true; Start-Sleep 9
+function Get-Notch { $one = [IntPtr]::Zero; while (($one = [Booki.Win]::FindWindowExW([IntPtr]::Zero, $one, 'BookiHands', [NullString]::Value)) -ne [IntPtr]::Zero) { if ([Booki.Win]::IsWindowVisible($one)) { $box = [System.Drawing.Rectangle]::Empty; $null = [Booki.Win]::GetWindowRect($one, [ref]$box); return "$([int](($box.X + $box.Width) / 2)),$($box.Y)" } }; 'none' }
+$home1 = Get-Notch
+$beside = { param($Seen) $code = "Add-Type -A System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.TopMost = 1; `$f.ShowInTaskbar = 0; `$f.StartPosition = 'Manual'; `$a = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; `$f.SetBounds(`$a.Width / 2 - 130, `$a.Bottom - 60, 260, 60); " + $(if ($Seen) { "`$f.FormBorderStyle = 'SizableToolWindow'; `$f.ControlBox = 0; `$f.Text = ''" } else { "`$f.FormBorderStyle = 'None'; `$f.BackColor = 'Lime'; `$f.TransparencyKey = 'Lime'" }) + "; `$t = New-Object Windows.Forms.Timer; `$t.Interval = 9000; `$t.add_Tick({ `$f.Close() }); `$t.Start(); [Windows.Forms.Application]::Run(`$f)"; Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-Command', $code }
+& $beside $false; Start-Sleep 6; $airy = Get-Notch; Save-Screen 'beside-airy'; Start-Sleep 7
+& $beside $true; Start-Sleep 6; $seen = Get-Notch; Save-Screen 'beside-seen'; Start-Sleep 8; $back = Get-Notch
+Say "beside: the notch at $home1; with an empty window over it $airy; with one that is seen $seen; after it $back"
+if ($airy -ne $home1 -or $back -ne $home1) { Fail 'beside: the notch did not stay, or did not come back' }
+if ($seen.Split(',')[0] -ne $home1.Split(',')[0]) { Fail 'beside: the notch went to a side' }
+Stop-Settings 'prefs-beside'
 # The rest of the program busy: what is drawn does not wait for it.
 $env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true
 # A screen reader asks every window of the program, and the busy one too: this is asked to Windows alone.

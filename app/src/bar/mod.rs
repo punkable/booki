@@ -17,6 +17,8 @@ mod alone;
 mod aloud;
 #[cfg(windows)]
 mod begin;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod capy;
 mod card;
 mod cards;
 pub(crate) mod chores;
@@ -97,7 +99,7 @@ mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sky;
 mod sums;
-mod tiles;
+pub(crate) mod tiles;
 #[cfg(windows)]
 mod vivid;
 mod warmth;

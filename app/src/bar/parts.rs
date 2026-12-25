@@ -1,4 +1,5 @@
 //! How each cell of a sheet is painted.
+use super::capy;
 use super::draw::{self, centered, Find};
 use super::field::Field;
 use super::paint::{Align, Corner, Pen, Pixels, Type};
@@ -1129,7 +1130,68 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             } else {
                 mood.ink(0.07)
             };
-            pen.plate(at, Corner::Round(12.0), fill)?;
+            pen.plate(at, Corner::Round(16.0), fill)?;
+        }
+        Look::Capy(state) => {
+            let round = Corner::Round(w.min(h) / 2.0);
+            let (t, since) = capy::moment(*state);
+            // In her pond, by day or by night.
+            pen.inside(at, round, |pen| {
+                pen.plate(at, Corner::Round(0.0), (sky(mood), 1.0))?;
+                let water = [x, y + h * 0.58, w, h * 0.42];
+                pen.plate(water, Corner::Round(0.0), (dusk(mood), 1.0))?;
+                pen.svg(&capy::drawing(*state, t, since), at, 1.0)
+            })?;
+            pen.line(at, round, 1.0, mood.ink(0.1))?;
+        }
+        Look::Dots => {
+            let (t, _) = capy::moment(capy::State::Thinks);
+            for nth in 0..3 {
+                let beat = (t * 5.2 - nth as f32 * 0.85).sin().max(0.0);
+                let side = 7.0;
+                let left = x + w / 2.0 - side * 1.5 - 5.0 + nth as f32 * (side + 5.0);
+                let dot = [left, y + h / 2.0 - side / 2.0 - beat * 4.0, side, side];
+                let ink = mood.ink(0.32 + 0.45 * beat);
+                pen.plate(dot, Corner::Round(side / 2.0), ink)?;
+            }
+        }
+        Look::Send(stops) => {
+            let round = Corner::Round(w.min(h) / 2.0);
+            let lit = cell.act.is_some();
+            let fill = if lit {
+                (mood.skin.accent, 1.0)
+            } else {
+                mood.ink(0.08)
+            };
+            pen.plate(at, round, fill)?;
+            if lit && (mood.over || mood.pressed) {
+                pen.plate(at, round, ([0; 3], if mood.pressed { 0.18 } else { 0.1 }))?;
+            }
+            if mood.focus {
+                pen.line(at, round, 2.0, mood.ink(1.0))?;
+            }
+            let ink = if lit {
+                (mood.skin.on_accent, 1.0)
+            } else {
+                mood.ink(0.45)
+            };
+            if *stops {
+                pen.plate(centered(at, 12.0), Corner::Round(3.0), ink)?;
+            } else {
+                pen.glyph("send", centered(at, 16.0), ink)?;
+            }
+        }
+        Look::Idea(glyph) => {
+            let round = Corner::Round(12.0);
+            pen.plate(at, round, mood.ink(0.045))?;
+            light(pen, at, 12.0, mood)?;
+            pen.line(at, round, 1.0, mood.ink(0.08))?;
+            let mark = [x + 14.0, y + (h - 16.0) / 2.0, 16.0, 16.0];
+            pen.glyph(glyph, mark, (mood.skin.mark, 1.0))?;
+            let mut how = Type::new(13.0, 500);
+            how.lines = 2;
+            let place = [x + 42.0, y + 4.0, w - 54.0, h - 8.0];
+            pen.words(&cell.name, place, how, mood.ink(0.95))?;
         }
         Look::Leaf => {
             let round = Corner::Round(8.0);
