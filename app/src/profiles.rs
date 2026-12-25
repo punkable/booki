@@ -97,11 +97,11 @@ fn profile_save_now(app: &AppHandle, name: String, overwrite: Option<bool>) -> R
         .and_then(|value| serde_json::to_string_pretty(&value).ok());
     // A corrupt snapshot must never replace a valid recovery copy.
     if let Some(previous) = previous {
-        snapshot::write(&backup, &previous)?;
+        profile_store::keep_shut(&backup, &previous)?;
     } else if !backup.exists() {
-        snapshot::write(&backup, &text)?;
+        profile_store::keep_shut(&backup, &text)?;
     }
-    snapshot::write(&path, &text)?;
+    profile_store::keep_shut(&path, &text)?;
     config::patch(serde_json::json!({ "lastProfile": cfg.last_profile }))?;
     let _ = app.emit("booki://config-changed", ());
     Ok(())

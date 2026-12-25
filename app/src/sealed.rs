@@ -4,8 +4,8 @@
 use crate::{clipboard_storage, config, snapshot, win};
 use std::path::Path;
 
-/// The files that tell something of the person. Not the settings themselves,
-/// that they can carry to another PC.
+/// The files that tell something of the person. The settings, with the dock,
+/// the notes and the tasks, are sealed by who writes them.
 const PERSONAL: [&str; 10] = [
     "activity.json",
     "app-usage.json",
@@ -26,11 +26,43 @@ pub(crate) fn is_sealed(bytes: &[u8]) -> bool {
 
 /// None when it is not there, is damaged or belongs to another user.
 pub(crate) fn read(path: &Path) -> Option<Vec<u8>> {
-    let kept = std::fs::read(path).ok()?;
+    open(std::fs::read(path).ok()?)
+}
+
+/// The bytes of a file as they were before they were sealed, or as they are.
+pub(crate) fn open(kept: Vec<u8>) -> Option<Vec<u8>> {
     if is_sealed(&kept) {
         clipboard_storage::open(&kept, win::unprotect_data)
     } else {
         Some(kept)
+    }
+}
+
+/// The settings, sealed. They are always saved: if Windows cannot encrypt, or
+/// what it gives does not open again, they are kept as they are, for a dock
+/// that is lost is worse than one that can be read.
+pub(crate) fn shut(open: &[u8]) -> Vec<u8> {
+    let shut = clipboard_storage::payload(open, win::protect_data(open), cfg!(windows));
+    let sure = shut.ok().filter(|shut| {
+        let again = clipboard_storage::open(shut, win::unprotect_data);
+        again.as_deref() == Some(open)
+    });
+    sure.unwrap_or_else(|| {
+        log::warn!("the settings could not be encrypted: they are kept open");
+        open.to_vec()
+    })
+}
+
+/// Seal one that a version before this left open. Who else writes it waits.
+pub(crate) fn seal(path: &Path) {
+    let Ok(kept) = std::fs::read(path) else {
+        return;
+    };
+    if kept.is_empty() || is_sealed(&kept) {
+        return;
+    }
+    if let Err(error) = snapshot::write_bytes(path, &shut(&kept)) {
+        log::warn!("{} was not encrypted: {error}", path.display());
     }
 }
 
@@ -60,11 +92,57 @@ pub(crate) fn seal_all() {
             log::warn!("{name} was not encrypted: {error}");
         }
     }
+    config::seal();
+    crate::profile_store::seal(&folder.join("profiles"));
+    // The copies of before each update, and those of a file that was damaged.
+    let copies = std::fs::read_dir(folder.join("update-backups"));
+    for copy in copies.into_iter().flatten().flatten() {
+        seal_folder(&copy.path());
+        seal_folder(&copy.path().join("profiles"));
+    }
+    for one in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        if one.file_name().to_string_lossy().contains(".corrupt-") {
+            seal(&one.path());
+        }
+    }
+}
+
+/// Every settings file right in a folder.
+pub(crate) fn seal_folder(folder: &Path) {
+    for one in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = one.path();
+        let known = path
+            .extension()
+            .is_some_and(|end| end == "json" || end == "bak");
+        if known && path.is_file() {
+            seal(&path);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_of_settings_is_sealed_and_says_the_same() {
+        let folder = std::env::temp_dir().join(format!("booki-seals-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in ["work.json", "work.bak", "notes.txt"] {
+            std::fs::write(folder.join(name), r#"{"pinned":[]}"#).unwrap();
+        }
+        for _ in 0..2 {
+            seal_folder(&folder);
+            for name in ["work.json", "work.bak"] {
+                let path = folder.join(name);
+                assert!(is_sealed(&std::fs::read(&path).unwrap()), "{name}");
+                assert_eq!(read(&path).unwrap(), br#"{"pinned":[]}"#);
+            }
+        }
+        let other = std::fs::read(folder.join("notes.txt")).unwrap();
+        assert!(!is_sealed(&other), "only what is ours");
+        let _ = std::fs::remove_dir_all(folder);
+    }
 
     #[test]
     fn what_was_open_is_read_and_what_is_written_is_shut() {

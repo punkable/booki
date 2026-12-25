@@ -52,6 +52,7 @@ export default {
   "ap.backup": "Sauvegarde",
   "ap.backupError": "Impossible de terminer la sauvegarde.",
   "ap.backupExported": "Sauvegarde exportée.",
+  "ap.backupSealed": "Ce fichier est chiffré pour un autre PC ou un autre utilisateur Windows. Exportez-le là-bas et ouvrez ici ce qu’il donne.",
   "ap.compact": "Mode compact",
   "ap.compactHint": "Moins de padding et d'espaces sur la barre",
   "ap.export": "Exporter…",

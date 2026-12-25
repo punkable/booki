@@ -380,6 +380,12 @@ impl Stage {
 /// Settings of a file, to be seen before they take the place of these.
 async fn review(path: String) {
     let found = settings_file::preview_config_import(path.clone()).await;
+    if found
+        .as_ref()
+        .is_err_and(|why| why == "BOOKI_IMPORT_SEALED")
+    {
+        return know(Fact::Told(3, "ap.backupSealed"));
+    }
     match found.ok().and_then(|cfg| serde_json::to_value(cfg).ok()) {
         Some(next) => know(Fact::Review(Review {
             from: From::File(path),

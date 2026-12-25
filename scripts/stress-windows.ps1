@@ -4,6 +4,7 @@
 # with about as many windows and pictures as before. Runs with its own data.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [int]$Wild = 0)
+. (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki Dev'
@@ -64,7 +65,7 @@ function Click-Named([string]$Name) {
   foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Children', $everything)) { if ($one.Current.Name -like $Name) { $at = $one.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; return } } }
   Trouble "nothing is called $Name"
 }
-function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
+function Read-Config { Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json }
 function Read-Ids { (Read-Config).pinned | ForEach-Object { $_.id; $_.children | ForEach-Object id } | Where-Object { $_ } | Sort-Object }
 function Read-Health {
   $one = Get-Process -Id $running.Id -ErrorAction SilentlyContinue

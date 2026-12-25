@@ -16,7 +16,8 @@ pub fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     if bytes.len() as u64 > LIMIT {
         return Err("BOOKI_IMPORT_TOO_LARGE".into());
     }
-    Ok(bytes)
+    // One that was copied from the folder of another PC, or of another user.
+    crate::sealed::open(bytes).ok_or("BOOKI_IMPORT_SEALED".into())
 }
 
 pub fn read(path: &Path) -> Result<Config, String> {

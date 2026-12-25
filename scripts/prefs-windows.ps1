@@ -2,6 +2,7 @@
 # controls used as a hand, a keyboard and a screen reader do. Runs Booki Dev.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'activity', 'learning', 'plugins', 'system', 'about'))
+. (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).Path
@@ -26,7 +27,7 @@ Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Persona
 
 function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
 function Fail([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
-function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
+function Read-Config { Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json }
 function Send-Keys([string]$Keys) { [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds 220 }
 # The one of its panels that has a frame.
 function Get-Settings {
@@ -66,7 +67,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Al
     @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
   $pins += @($script:more | Where-Object { $_ })
   @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
-  if ($script:keeps) { $whole = Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json -AsHashtable; foreach ($key in $script:keeps.Keys) { $whole[$key] = $script:keeps[$key] }; $whole | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM }
+  if ($script:keeps) { $whole = Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json -AsHashtable; foreach ($key in $script:keeps.Keys) { $whole[$key] = $script:keeps[$key] }; $whole | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM }
   # Empty is still there, and would open Settings: what is tested alone is tested with it shut.
   if ($Page) { $env:BOOKI_PREFS = $Page } else { Remove-Item Env:BOOKI_PREFS -ErrorAction SilentlyContinue }
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
@@ -100,6 +101,7 @@ function Stop-Settings([string]$Label) {
   foreach ($name in 'activity', 'app-usage', 'assistant-before', 'devices', 'file-tray', 'foresight', 'habits', 'launcher-picks', 'notch-manners', 'opencode-plan') {
     $kept = Join-Path $data "$name.json"; if (Test-Path $kept) { $script:shut++; if (-not (Get-Content $kept -TotalCount 1).StartsWith('booki-dpapi')) { Fail "${Label}: $name.json is there to be read" } }
   }
+  foreach ($kept in @(Get-ChildItem $data -Recurse -File -Include config*.json, *.bak) + @(Get-ChildItem (Join-Path $data 'profiles') -File -Filter *.json -ErrorAction SilentlyContinue)) { if (-not (Test-Sealed $kept.FullName)) { Fail "${Label}: $($kept.Name) is there to be read" } }
   Get-ChildItem $data -Recurse -File -Filter *.log | ForEach-Object { Copy-Item $_.FullName (Join-Path $Out "$Label-$($_.Name)") }
   Start-Sleep -Seconds 1
 }

@@ -52,6 +52,7 @@ export default {
   "ap.backup": "Sicherung",
   "ap.backupError": "Die Sicherung konnte nicht abgeschlossen werden.",
   "ap.backupExported": "Sicherung exportiert.",
+  "ap.backupSealed": "Diese Datei ist für einen anderen PC oder Windows-Benutzer verschlüsselt. Exportiere sie dort und öffne hier das Ergebnis.",
   "ap.compact": "Kompaktmodus",
   "ap.compactHint": "Weniger Abstand auf der Leiste",
   "ap.export": "Exportieren…",

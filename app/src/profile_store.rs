@@ -1,5 +1,5 @@
 //! Profile documents, protected copies and reversible deletion, independent of windows.
-use crate::{config::Config, config_document, snapshot};
+use crate::{config::Config, config_document, sealed, snapshot};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -8,6 +8,26 @@ use std::{
 };
 
 pub static LOCK: Mutex<()> = Mutex::new(());
+
+/// A profile has a dock, its notes and its tasks: it is kept encrypted.
+pub(crate) fn keep_shut(path: &Path, text: &str) -> Result<(), String> {
+    snapshot::write_bytes(path, &sealed::shut(text.as_bytes()))
+}
+
+/// The ones of a version before 2.2.3, and those that were deleted.
+pub(crate) fn seal(root: &Path) {
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    sealed::seal_folder(root);
+    for one in fs::read_dir(root.join("deleted"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        for name in ["profile.json", "profile.bak"] {
+            sealed::seal(&one.path().join(name));
+        }
+    }
+}
 
 pub fn path(root: &Path, name: &str) -> Result<PathBuf, String> {
     let name = name.trim();
@@ -66,8 +86,8 @@ pub fn copy(root: &Path, source: &str, destination: &str) -> Result<(), String> 
     let mut document = preview(root, source)?.config;
     document.last_profile = destination.trim().into();
     let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;
-    snapshot::write(&target.with_extension("bak"), &text)?;
-    if let Err(error) = snapshot::write(&target, &text) {
+    keep_shut(&target.with_extension("bak"), &text)?;
+    if let Err(error) = keep_shut(&target, &text) {
         let _ = fs::remove_file(target.with_extension("bak"));
         return Err(error);
     }
@@ -105,9 +125,9 @@ pub fn keep(root: &Path, live: &Config) -> Result<(), String> {
         }
         // The last good version, should this write be cut short.
         let previous = serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?;
-        snapshot::write(&target.with_extension("bak"), &previous)?;
+        keep_shut(&target.with_extension("bak"), &previous)?;
     }
-    snapshot::write(&target, &text)
+    keep_shut(&target, &text)
 }
 
 /// Rename that only changes letter case ("work" → "Work"). Windows file
@@ -161,12 +181,12 @@ fn archive(root: &Path, name: &str, source: &Path) -> Result<String, String> {
     fs::create_dir_all(&destination).map_err(|e| e.to_string())?;
     let result = (|| {
         let bytes = config_document::read_bytes(source).map_err(|e| e.to_string())?;
-        snapshot::write_bytes(&destination.join("profile.json"), &bytes)?;
+        snapshot::write_bytes(&destination.join("profile.json"), &sealed::shut(&bytes))?;
         let backup = source.with_extension("bak");
         if backup.exists() {
             snapshot::write_bytes(
                 &destination.join("profile.bak"),
-                &config_document::read_bytes(&backup).map_err(|e| e.to_string())?,
+                &sealed::shut(&config_document::read_bytes(&backup)?),
             )?;
         }
         let metadata = Deleted {
@@ -264,8 +284,8 @@ pub fn restore(root: &Path, token: &str) -> Result<String, String> {
     // Validate before restoring; unreadable archives stay available for recovery.
     let config = config_document::read(&primary).or_else(|_| config_document::read(&backup))?;
     let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
-    snapshot::write(&destination.with_extension("bak"), &text)?;
-    if let Err(error) = snapshot::write(&destination, &text) {
+    keep_shut(&destination.with_extension("bak"), &text)?;
+    if let Err(error) = keep_shut(&destination, &text) {
         let _ = fs::remove_file(destination.with_extension("bak"));
         return Err(error);
     }

@@ -77,6 +77,15 @@ pub(crate) fn own_key() -> Option<&'static Secret> {
     let mut known = KEY.lock().unwrap_or_else(|e| e.into_inner());
     if known.is_none() {
         let name = format!("{}/Files", crate::host::NAME.replace(' ', ""));
+        let copy = crate::config::config_dir().join("files.key");
+        // A tool that cleans the Credential Manager would shut the settings for
+        // good: beside them there is a copy, locked in the same way.
+        if is_missing(&name) {
+            let there = std::fs::read(&copy).ok();
+            if let Some(key) = there.and_then(|shut| unlock(&name, &shut)) {
+                let _ = save(&name, &key);
+            }
+        }
         if is_missing(&name) {
             let mut chance = [0_u8; 32];
             let how = BCRYPT_USE_SYSTEM_PREFERRED_RNG;
@@ -90,7 +99,18 @@ pub(crate) fn own_key() -> Option<&'static Secret> {
             }
         }
         // As it was kept: what cannot be read again is not used.
-        *known = read(&name).map(|key| &*Box::leak(Box::new(key)));
+        let key = read(&name)?;
+        let same = std::fs::read(&copy)
+            .ok()
+            .and_then(|shut| unlock(&name, &shut))
+            .is_some_and(|copy| *copy == *key);
+        if !same {
+            let kept = lock(&name, &key).ok_or("it could not be encrypted".to_string());
+            if let Err(error) = kept.and_then(|shut| crate::snapshot::write_bytes(&copy, &shut)) {
+                log::warn!("the copy of Booki's own key was not kept: {error}");
+            }
+        }
+        *known = Some(&*Box::leak(Box::new(key)));
     }
     *known
 }
@@ -128,5 +148,16 @@ mod tests {
         assert!(super::unlock("another name", &kept).is_none());
         super::forget(&name);
         assert_eq!(read(), None);
+    }
+
+    #[test]
+    fn the_key_of_the_files_comes_back_from_its_copy() {
+        let key = super::own_key().expect("there is one").to_string();
+        assert_eq!(key.len(), 64);
+        let name = format!("{}/Files", crate::host::NAME.replace(' ', ""));
+        let copy = crate::config::config_dir().join("files.key");
+        let shut = std::fs::read(&copy).expect("and its copy");
+        assert!(!String::from_utf8_lossy(&shut).contains(&key));
+        assert_eq!(super::unlock(&name, &shut).unwrap().to_string(), key);
     }
 }

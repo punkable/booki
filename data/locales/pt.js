@@ -52,6 +52,7 @@ export default {
   "ap.backup": "Backup",
   "ap.backupError": "Não foi possível concluir o backup.",
   "ap.backupExported": "Backup exportado.",
+  "ap.backupSealed": "Este arquivo está cifrado para outro PC ou outro usuário do Windows. Exporte-o lá e abra aqui o que ele der.",
   "ap.compact": "Modo compacto",
   "ap.compactHint": "Menos padding e espaços na barra",
   "ap.export": "Exportar…",

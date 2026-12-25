@@ -2,6 +2,7 @@
 # Dev, whose data is its own.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '')
+. (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).Path
@@ -85,7 +86,7 @@ $long = 910
 $first = [int](($area.Width - $long) / 2) + 11 + 24
 $row = $area.Bottom - 12 - 33
 function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
-function Read-Pins { (Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).pinned }
+function Read-Pins { (Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json).pinned }
 function Send-Keys([string[]]$Keys) { foreach ($key in $Keys) { [System.Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 160 } }
 function Open-Menu([int]$X, [string]$Label) { Move-Hand $X $row; Push-Button 8 16; Start-Sleep -Milliseconds 900; if ($Label) { Save-Picture $Label 720 } }
 
@@ -225,7 +226,7 @@ if ($Only -eq 'panels') {
           }
           Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
           if ($one.widget -eq 'notes') {
-            $kept = ((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).pinned | Where-Object widget -eq 'notes').style.note
+            $kept = ((Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json).pinned | Where-Object widget -eq 'notes').style.note
             Say "note after writing ($who): $($kept -replace "`n", ' / ')"
           }
         }
@@ -339,7 +340,7 @@ foreach ($who in 'rust') {
 function Move-Slowly([int]$X, [int]$Y, [int]$ToX, [int]$ToY) {
   foreach ($step in 1..14) { $null = [Booki.Hand]::SetCursorPos($X + ($ToX - $X) * $step / 14, $Y + ($ToY - $Y) * $step / 14); Start-Sleep -Milliseconds 30 }
 }
-function Read-Order { ((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).pinned | ForEach-Object id) -join ' ' }
+function Read-Order { ((Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json).pinned | ForEach-Object id) -join ' ' }
 Use-Booki 'acts' @{} {
   # The third goes before the first.
   Move-Hand ($first + 108) $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly ($first + 108) $row ($first - 18) $row
@@ -379,7 +380,7 @@ Use-Booki 'keys' @{ autoHideMode = 'edge' } {
 Use-Booki 'edge' @{} {
   $end = $first - 32; Move-Hand $end $row; [Booki.Hand]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Move-Slowly $end $row 200 300; Start-Sleep -Milliseconds 700; Move-Slowly 200 300 30 330
   Start-Sleep -Milliseconds 400; Save-Picture 'edge-moving' $screen.Bounds.Height; [Booki.Hand]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 3
-  Say "after taking it to the left: $((Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json).edge)"; Save-Picture 'edge-moved' $screen.Bounds.Height
+  Say "after taking it to the left: $((Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json).edge)"; Save-Picture 'edge-moved' $screen.Bounds.Height
 }
 # Held down, as a finger does: the menu of what is under it.
 Use-Booki 'held' @{} {

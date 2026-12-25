@@ -12,9 +12,7 @@ pub struct RecoveryReport {
 
 pub fn read<T: DeserializeOwned + Default>(primary: &Path, backup: &Path) -> (T, RecoveryReport) {
     let parse = |path: &Path| {
-        fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<T>(&bytes).ok())
+        crate::sealed::read(path).and_then(|bytes| serde_json::from_slice::<T>(&bytes).ok())
     };
     if let Some(value) = parse(primary) {
         return (value, RecoveryReport::default());

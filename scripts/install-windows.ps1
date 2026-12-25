@@ -3,6 +3,7 @@
 # off. Leaves what it saw in bar/did.txt.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar')
+. (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path; $Setup = (Resolve-Path $Setup).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -24,7 +25,7 @@ $listed = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Booki'
 $menu = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Booki.lnk'; $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Booki.lnk'
 function Get-Booki { @(Get-Process booki-dock -ErrorAction SilentlyContinue) }
 function Wait-For([scriptblock]$What, [int]$Seconds = 30) { $since = Get-Date; while (((Get-Date) - $since).TotalSeconds -lt $Seconds) { if (& $What) { return $true }; Start-Sleep -Milliseconds 300 }; $false }
-function Read-Config { Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json }
+function Read-Config { Read-Sealed (Join-Path $data 'config.json') 'Booki/Files' | ConvertFrom-Json }
 
 # The published one, as anybody has it.
 $last = (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v'); Say "the last one published is $last"
@@ -43,7 +44,7 @@ $since = Get-Date; Start-Process $Setup "/S /UPDATE /R /ARGS  /D=$home1"; Start-
 Check 'the new one opened by itself' (Wait-For { (Get-Booki).Count -eq 1 -and (Get-FileHash $program).Hash -ne $was } 60) "after $([int]((Get-Date) - $since).TotalSeconds) s"
 Start-Sleep -Seconds 10; Save-Picture 'new'
 Check 'it is the only one' ((Get-Booki).Count -eq 1); Check 'no browser' (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Parent.Id -in (Get-Booki).Id }))
-$now = Read-Config; Check 'the settings are the same' ($now.iconSize -eq 44 -and $now.pinned.Count -eq 6) "icons $($now.iconSize), $($now.pinned.Count) pins"
+Check 'the settings are encrypted' (Wait-For { Test-Sealed (Join-Path $data 'config.json') } 10); $now = Read-Config; Check 'the settings are the same' ($now.iconSize -eq 44 -and $now.pinned.Count -eq 6) "icons $($now.iconSize), $($now.pinned.Count) pins"
 Check 'its shortcuts are there' ((Test-Path $menu) -and (Test-Path $desktop)); Check 'Windows lists it once' ((Get-ItemProperty $listed).DisplayName -eq 'Booki') "as $((Get-ItemProperty $listed).DisplayVersion), in $((Get-ItemProperty $listed).InstallLocation)"
 Check 'what the browser kept is gone' (Wait-For { -not (Test-Path (Join-Path $webWas 'EBWebView')) } 40)
 Check 'it has an icon, a version and a manifest' ((Get-Item $program).VersionInfo.ProductName -eq 'Booki') "$((Get-Item $program).VersionInfo.FileVersion), $([int]((Get-Item $program).Length / 1KB)) KB; the installer $([int]((Get-Item $Setup).Length / 1KB)) KB, before $([int]((Get-Item $old).Length / 1KB)) KB"

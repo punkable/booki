@@ -41,9 +41,18 @@ pub(super) fn backup_path() -> PathBuf {
 }
 
 /// Parse a config file if it exists and is valid JSON.
-pub(super) fn read_config(path: &PathBuf) -> Option<Config> {
-    let text = fs::read_to_string(path).ok()?;
-    serde_json::from_str(&text).ok()
+pub(super) fn read_config(path: &std::path::Path) -> Option<Config> {
+    serde_json::from_slice(&crate::sealed::read(path)?).ok()
+}
+
+/// What a version before 2.2.3 left open is sealed, with nobody writing it.
+pub(crate) fn seal() {
+    let Ok(_guard) = WRITE_LOCK.lock() else {
+        return;
+    };
+    for path in [config_path(), backup_path()] {
+        crate::sealed::seal(&path);
+    }
 }
 
 /// Load config from disk. Self-healing: if the main file is corrupt, recover from
@@ -265,7 +274,8 @@ pub(super) fn save_locked(config: &Config) -> Result<(), String> {
             to_write.seen_version.clone_from(&existing.seen_version);
         }
     }
-    let text = serde_json::to_string_pretty(&to_write).map_err(|e| e.to_string())?;
+    let text = serde_json::to_vec(&to_write).map_err(|e| e.to_string())?;
+    let shut = crate::sealed::shut(&text);
     let final_path = config_path();
     // WRITE_LOCK serializes the complete read/modify/write transaction in this
     // process. The pid also isolates its temporary file from another process.
@@ -275,7 +285,7 @@ pub(super) fn save_locked(config: &Config) -> Result<(), String> {
     {
         use std::io::Write;
         let mut f = fs::File::create(&tmp_path).map_err(|e| e.to_string())?;
-        f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        f.write_all(&shut).map_err(|e| e.to_string())?;
         f.sync_all().map_err(|e| e.to_string())?;
     }
     crate::snapshot::replace(&tmp_path, &final_path).map_err(|e| e.to_string())?;
@@ -288,7 +298,7 @@ pub(super) fn save_locked(config: &Config) -> Result<(), String> {
     }
     // Keep a redundant last-good copy so a later corruption of config.json can be
     // healed on the next load without losing the user's setup. Best-effort.
-    if let Err(error) = crate::snapshot::write(&backup_path(), &text) {
+    if let Err(error) = crate::snapshot::write_bytes(&backup_path(), &shut) {
         log::warn!("Configuration saved; recovery snapshot could not be refreshed: {error}");
     }
     announce_change();
