@@ -153,15 +153,20 @@ impl Paint {
     #[cfg(debug_assertions)]
     fn stand_in(&self) -> Option<Result<CompositionBrush>> {
         let file = std::env::var("BOOKI_BEHIND").ok()?;
-        let picture = Pixels::read(&std::fs::read(file).ok()?)?;
-        let picture = picture.smaller(4).blurred(6);
+        // A large one takes seconds without optimizing: it is read once.
+        static READ: std::sync::OnceLock<Option<Pixels>> = std::sync::OnceLock::new();
+        let picture = READ.get_or_init(|| {
+            let picture = Pixels::read(&std::fs::read(file).ok()?)?;
+            Some(picture.smaller(4).blurred(6))
+        });
+        let picture = picture.as_ref()?;
         let [x, y, w, h] = *STANDS.lock().ok()?;
         Some((|| {
             let surface = self.surface([w, h])?;
             self.draw(&surface, 1.0, |pen| {
                 let screen = [-x, -y, 1920.0, 1080.0];
                 let part = [0.0, 0.0, w, h];
-                pen.through(&picture, screen, part, Corner::Round(0.0))
+                pen.through(picture, screen, part, Corner::Round(0.0))
             })?;
             self.compositor
                 .CreateSurfaceBrushWithSurface(&surface)?
