@@ -60,6 +60,8 @@ impl Heard {
             charging: self.charging,
             settled: true,
             parts: Some([self.left, self.right, self.case]),
+            away: false,
+            mute: false,
         })
     }
 }

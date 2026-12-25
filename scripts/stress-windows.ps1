@@ -265,6 +265,19 @@ foreach ($stuff in 'glass', 'acrylic', 'mica', 'clear', 'solid', 'none') {
 }
 Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
 
+# From what is open to the next thing, with one click and not two.
+Use-Booki 'onward' @{} {
+  $names = 'Tools', 'Things', 'Clock', 'Tools', 'System', 'Things'; $wrong = 0
+  foreach ($held in 15, 90, 300) {
+    foreach ($name in $names) {
+      $tile = Get-Tile $name; Point-At $tile.X $tile.Y; Do-Mouse 2; Start-Sleep -Milliseconds $held; Do-Mouse 4; Start-Sleep -Milliseconds 900
+      $says = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen } | ForEach-Object { $_.FindAll('Descendants', $everything) } | ForEach-Object { $_.Current.Name })
+      if ($says.Count -eq 0) { $wrong++; Save-Picture "onward-$held-$name"; Trouble "onward: a click of $held ms on $name, with another thing open, opened nothing" }
+    }
+    Point-At 640 200; Click; Start-Sleep -Milliseconds 600
+  }
+  Say "onward: $($names.Count * 3) clicks from one thing to the next, $wrong lost"
+}
 # The same, over and over: nothing may pile up.
 Use-Booki 'again' @{} {
   $tiles = @(Get-Tiles); $tools = Get-Tile 'Tools'; $folder = Get-Tile 'Things'; $clock = Get-Tile 'Clock'; $system = Get-Tile 'System'

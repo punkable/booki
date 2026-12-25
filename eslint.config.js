@@ -15,4 +15,10 @@ export default [
       "no-unused-vars": ["error", { args: "after-used", argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "all", caughtErrorsIgnorePattern: "^_" }],
     },
   },
+  {
+    // What is drawn in the page of the film, with what launch.mjs puts there.
+    files: ["tools/presentation/launch*"],
+    languageOptions: { ecmaVersion: 2022, globals: { ...globals.node, ...globals.browser } },
+    rules: { "no-undef": "off", "no-unused-vars": "off" },
+  },
 ];

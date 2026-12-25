@@ -1506,8 +1506,11 @@ impl Stage {
     /// Whether a card has several things to show.
     fn takes_turns(&self) -> bool {
         let seen = &self.around.readings;
-        let several =
-            seen.plans.len() > 1 || seen.devices.as_ref().is_some_and(|all| all.len() > 1);
+        let several = seen.plans.len() > 1
+            || seen
+                .devices
+                .as_ref()
+                .is_some_and(|all| all.iter().filter(|one| !one.away).count() > 1);
         several
             && self.cfg.pinned.iter().any(|pin| {
                 pin.kind == "widget" && matches!(cards::widget_of(pin), "devices" | "ai")

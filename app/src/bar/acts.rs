@@ -43,6 +43,12 @@ pub(super) struct Press {
     pub beside: bool,
 }
 
+impl Press {
+    fn begins(&self) -> bool {
+        self.drag.is_none() && !self.edge && self.since.elapsed() < Duration::from_millis(400)
+    }
+}
+
 /// Where the pointer is on the screen, or was in the click being seen to.
 pub(super) fn pointer_at() -> Option<[i32; 2]> {
     if let Some(at) = hands::clicked_at() {
@@ -97,6 +103,12 @@ impl Stage {
                     self.wake();
                 }
                 Hand::Left => {
+                    // A click that lost its hand ends where nobody hears of it.
+                    let ended = |press: &Press| press.drag.is_none() && !press.edge;
+                    if self.press.as_ref().is_some_and(ended) && !hands::pressed() {
+                        self.press = None;
+                        self.see_busy();
+                    }
                     if self.press.is_none() {
                         self.pointer_left();
                     }
@@ -123,6 +135,10 @@ impl Stage {
                 }
                 Hand::Menu => self.menu(self.touched(), false),
                 Hand::Wheel(turned, held) => self.wheel(turned, held),
+                // What was open went away with this very press.
+                Hand::Lost if self.press.as_ref().is_some_and(Press::begins) => {
+                    self.hands.hold();
+                }
                 Hand::Lost => {
                     if self.press.as_ref().is_some_and(|press| press.edge) {
                         self.press = None;
@@ -196,7 +212,11 @@ impl Stage {
         let flyout = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
         let gauge = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone());
         self.desk.closed = flyout.or(gauge);
+        let open = self.desk.open();
         self.close_panels();
+        if open {
+            self.hands.hold();
+        }
         let Some(from) = self.on_bar() else { return };
         self.hint.hide();
         self.hint_at = None;

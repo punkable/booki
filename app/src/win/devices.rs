@@ -4,10 +4,11 @@
 //! receivers (win/logitech.rs) and wireless headsets through HeadsetControl
 //! join the same list.
 
-use crate::device_battery::{DeviceBattery, Look};
+use crate::device_battery::{DeviceBattery, Look, Paired};
 use std::sync::atomic::{AtomicBool, Ordering};
 use windows::core::{Interface, HSTRING};
 use windows::Devices::Enumeration::Pnp::{PnpObject, PnpObjectType};
+use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
 use windows::Foundation::IReference;
 
 /// DEVPKEY_Bluetooth_Battery: the battery percentage (a byte).
@@ -91,6 +92,78 @@ pub fn kind_from_name(name: &str) -> &'static str {
     }
 }
 
+/// The kind from what a Bluetooth LE device says that it looks like: 15 is what
+/// is handled, 33 and 37 are heard.
+pub fn kind_from_look(look: u16) -> Option<&'static str> {
+    match (look >> 6, look & 0x3f) {
+        (15, 1) => Some("keyboard"),
+        (15, 2) => Some("mouse"),
+        (15, 3 | 4) => Some("gamepad"),
+        (33 | 34 | 37, _) => Some("headset"),
+        _ => None,
+    }
+}
+
+/// Everything paired with this PC over Bluetooth, in either of its two ways,
+/// here or not. Windows only tells the battery of some, and only while here.
+fn paired() -> windows::core::Result<Vec<Paired>> {
+    const CLASSIC: &str = "{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}";
+    const LE: &str = "{bb7bb05e-5972-42b5-94fc-76eaa7084d49}";
+    const HERE: &str = "System.Devices.Aep.IsConnected";
+    const MAJOR: &str = "System.Devices.Aep.Bluetooth.Cod.Major";
+    const MINOR: &str = "System.Devices.Aep.Bluetooth.Cod.Minor";
+    const LOOKS: &str = "System.Devices.Aep.Bluetooth.Le.Appearance";
+    let mut out: Vec<Paired> = Vec::new();
+    for way in [CLASSIC, LE] {
+        let asks = format!(
+            "System.Devices.Aep.ProtocolId:=\"{way}\" AND \
+             System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True"
+        );
+        let wanted: windows_collections::IIterable<HSTRING> = [HERE, MAJOR, MINOR, LOOKS]
+            .map(HSTRING::from)
+            .to_vec()
+            .into();
+        let found = DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
+            &HSTRING::from(asks),
+            &wanted,
+            DeviceInformationKind::AssociationEndpoint,
+        )?
+        .join()?;
+        for i in 0..found.Size()? {
+            let Ok(device) = found.GetAt(i) else { continue };
+            let (Ok(name), Ok(props)) = (device.Name(), device.Properties()) else {
+                continue;
+            };
+            let name = own_name(&name.to_string_lossy());
+            if name.is_empty() {
+                continue;
+            }
+            let read = |key: &str| props.Lookup(&HSTRING::from(key)).ok();
+            let number =
+                |key: &str| read(key).and_then(|v| v.cast::<IReference<u16>>().ok()?.Value().ok());
+            let connected = read(HERE)
+                .and_then(|v| v.cast::<IReference<bool>>().ok()?.Value().ok())
+                .unwrap_or(false);
+            let class = number(MAJOR).zip(number(MINOR));
+            let class = class
+                .map(|(major, minor)| u32::from(major & 0x1f) << 8 | u32::from(minor & 0x3f) << 2);
+            let kind = class
+                .and_then(kind_from_class)
+                .or_else(|| number(LOOKS).and_then(kind_from_look))
+                .unwrap_or_else(|| kind_from_name(&name));
+            match out.iter_mut().find(|one| one.name == name) {
+                Some(one) => one.connected |= connected,
+                None => out.push(Paired {
+                    name,
+                    kind,
+                    connected,
+                }),
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Ask every source once. Slow (seconds when nothing answers) and never twice
 /// at a time: see `device_battery`.
 pub fn device_batteries() -> Look {
@@ -103,6 +176,10 @@ pub fn device_batteries() -> Look {
             log::debug!("bluetooth batteries: {error}");
             look.silent.push("bluetooth");
         }
+    }
+    match paired() {
+        Ok(all) => look.paired = Some(all),
+        Err(error) => log::debug!("paired devices: {error}"),
     }
     match headsetcontrol() {
         Some(found) => look.found.extend(found),
@@ -168,6 +245,8 @@ fn parse_headsetcontrol(text: &str) -> Vec<DeviceBattery> {
                 charging: status == "BATTERY_CHARGING",
                 settled: true,
                 parts: None,
+                away: false,
+                mute: false,
             })
         })
         .collect()
@@ -248,6 +327,8 @@ fn query() -> windows::core::Result<Vec<DeviceBattery>> {
             charging: false,
             settled: true,
             parts: None,
+            away: false,
+            mute: false,
         });
     }
     Ok(out)

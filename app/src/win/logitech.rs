@@ -161,6 +161,8 @@ fn read_device(device: &HidDevice, slot: u8, known: Option<Identity>) -> Result<
         charging,
         settled: true,
         parts: None,
+        away: false,
+        mute: false,
     });
     Ok((identity, battery))
 }

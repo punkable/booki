@@ -39,6 +39,10 @@ pub(crate) struct Device {
     pub parts: Vec<Option<f32>>,
     /// Who read it: "airpods" for what is only heard nearby.
     pub source: String,
+    /// Off or out of reach: what is told of it is the last that was heard.
+    pub away: bool,
+    /// It is here and says nothing of its battery.
+    pub mute: bool,
 }
 
 impl Device {
@@ -396,6 +400,9 @@ fn metrics(style: &Style) -> Vec<&'static str> {
     }
 }
 
+/// How many devices are seen at once unless something else is said.
+const SOME_DEVICES: u8 = 2;
+
 /// How many icons wide a widget is.
 pub(crate) fn cells(pin: &PinnedApp) -> u8 {
     let style = Style::of(pin);
@@ -409,6 +416,8 @@ pub(crate) fn cells(pin: &PinnedApp) -> u8 {
         _ => match widget {
             "media" | "notes" | "clipboard" => 3,
             "clock" | "focus" | "calendar" | "weather" | "wifi" | "bluetooth" | "winsettings" => 2,
+            // One of its own is one ring; all of them, two side by side.
+            "devices" if style.text("device").is_empty() => SOME_DEVICES,
             _ => 1,
         },
     }
@@ -500,7 +509,7 @@ pub(crate) fn short_name(name: &str, most: usize) -> String {
 }
 
 /// The device a card was made for, however its name is written now.
-fn own_device<'a>(all: &'a [Device], name: &str, kind: &str) -> Option<&'a Device> {
+pub(crate) fn own_device<'a>(all: &'a [Device], name: &str, kind: &str) -> Option<&'a Device> {
     let model = |name: &str| -> String {
         short_name(name, 200)
             .to_lowercase()
@@ -1047,6 +1056,19 @@ fn system(card: &mut Card, style: &Style, on: &Sight) {
 
 type Fill<'a> = &'a mut dyn FnMut(&mut Card, Ring, &str);
 
+/// What a device says of itself in a line: its battery, that it is charging, or
+/// that it is off and what it had.
+pub(crate) fn told_of(device: &Device, words: &Words) -> String {
+    let level = format!("{:.0}%", device.level);
+    match (device.away, device.mute) {
+        (true, true) => words.get("dev.off").into(),
+        (true, false) => words.with("dev.offLevel", "level", &level),
+        (false, true) => words.get("dev.on").into(),
+        _ if device.charging => format!("{level} · {}", words.get("dev.charging")),
+        _ => level,
+    }
+}
+
 fn devices(
     card: &mut Card,
     style: &Style,
@@ -1056,66 +1078,102 @@ fn devices(
     ring: Fill,
 ) -> bool {
     let name = style.text("device");
-    let mine: Vec<&Device> = if name.is_empty() {
-        all.iter().collect()
-    } else {
-        own_device(all, name, style.text("deviceKind"))
-            .into_iter()
-            .collect()
-    };
-    let charging = on.words.get("dev.charging");
-    let Some(first) = mine.first() else {
-        let (label, hint) = if name.is_empty() {
-            (
-                on.words.get("w.devices").to_string(),
-                on.words.get("w.devicesNone").to_string(),
-            )
+    let ring_of = |device: &Device| {
+        let glyph = if device.charging {
+            "zap"
         } else {
-            let away = on.words.get("dev.disconnected");
-            (short_name(name, 14), format!("{name} · {away}"))
+            device.glyph()
         };
-        ring(
-            card,
-            word_ring("?", "headphones", own.unwrap_or(GREY)),
-            &label,
+        if device.mute {
+            return word_ring(
+                "",
+                glyph,
+                own.unwrap_or(if device.away { GREY } else { GREEN }),
+            );
+        }
+        let tint = if device.away {
+            GREY
+        } else {
+            battery_colour(device.level, device.charging)
+        };
+        percent_ring(device.level, "", glyph, own.unwrap_or(tint))
+    };
+    if !name.is_empty() {
+        let glyph = match style.text("deviceKind") {
+            "mouse" => "mouse",
+            "keyboard" => "device-keyboard",
+            "gamepad" => "gamepad",
+            _ => "headphones",
+        };
+        let label = short_name(name, 14);
+        let Some(mine) = own_device(all, name, style.text("deviceKind")) else {
+            ring(card, word_ring("", glyph, own.unwrap_or(GREY)), &label);
+            card.hint = format!("{name} · {}", on.words.get("dev.off"));
+            card.dim = true;
+            return false;
+        };
+        let label = match mine.charging {
+            true => format!(
+                "{} · {}",
+                short_name(&mine.name, 14),
+                on.words.get("dev.charging")
+            ),
+            false => short_name(&mine.name, 14),
+        };
+        ring(card, ring_of(mine), &label);
+        card.hint = format!("{} · {}", mine.name, told_of(mine, on.words));
+        card.dim = mine.away;
+        card.alarm = empty(mine);
+        return !mine.away;
+    }
+    let here: Vec<&Device> = all.iter().filter(|one| !one.away).collect();
+    let Some(first) = here.first() else {
+        // Nothing is on: the one that was here last, asleep.
+        let last = all.first();
+        let glyph = last.map_or("headphones", Device::glyph);
+        let label = on.words.get("w.devices");
+        ring(card, word_ring("", glyph, own.unwrap_or(GREY)), label);
+        let last = last.map(|one| format!("\n{} · {}", one.name, told_of(one, on.words)));
+        card.hint = format!(
+            "{}{}",
+            on.words.get("w.devicesNone"),
+            last.unwrap_or_default()
         );
-        card.hint = hint;
+        card.dim = true;
         return false;
     };
-    let shown = if name.is_empty() && style.not_off("rotate") {
-        mine[on.turn % mine.len()]
+    // As many at once as fit; a card of one goes from one to another.
+    let fits =
+        usize::from(style.number("span").map_or(SOME_DEVICES, |span| span as u8)).clamp(1, 3);
+    if fits > 1 && here.len() > 1 {
+        card.body = Body::Rings {
+            rings: here.iter().take(fits).map(|one| ring_of(one)).collect(),
+            rates: None,
+            name: None,
+        };
     } else {
-        first
-    };
-    let glyph = if shown.charging { "zap" } else { shown.glyph() };
-    let label = if name.is_empty() {
-        shown.name.clone()
-    } else {
-        short_name(&shown.name, 14)
-    };
-    let label = if shown.charging {
-        format!("{label} · {charging}")
-    } else {
-        label
-    };
-    let tint = own.unwrap_or_else(|| battery_colour(shown.level, shown.charging));
-    ring(card, percent_ring(shown.level, "", glyph, tint), &label);
-    card.hint = mine
+        let shown = match style.not_off("rotate") {
+            true => here[on.turn % here.len()],
+            false => first,
+        };
+        let label = match shown.charging {
+            true => format!("{} · {}", shown.name, on.words.get("dev.charging")),
+            false => shown.name.clone(),
+        };
+        ring(card, ring_of(shown), &label);
+    }
+    let lines = here
         .iter()
-        .map(|d| {
-            let more = if d.charging {
-                format!(" · {charging}")
-            } else {
-                String::new()
-            };
-            format!("{} · {}%{more}", d.name, d.level.round())
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    card.alarm = mine
-        .iter()
-        .any(|d| !d.charging && d.level <= 10.0 && d.settled != Some(false));
+        .map(|one| format!("{} · {}", one.name, told_of(one, on.words)));
+    card.hint = lines.collect::<Vec<_>>().join("\n");
+    card.alarm = here.iter().any(|one| empty(one));
     true
+}
+
+/// Nearly without battery, and not by one stray reading.
+fn empty(device: &Device) -> bool {
+    let told = !device.away && !device.mute && !device.charging;
+    told && device.level <= 10.0 && device.settled != Some(false)
 }
 
 pub(crate) fn agent_glyph(id: &str) -> &'static str {
@@ -1561,7 +1619,9 @@ mod tests {
             ..Default::default()
         };
         let all = shown("devices", json!({ "span": 2 }), &seen);
-        assert_eq!(brief(&all), "9 mouse, Logitech G502 X");
+        assert_eq!(brief(&all), "9 mouse, 80 zap", "both, side by side");
+        let first = shown("devices", json!({ "span": 1 }), &seen);
+        assert_eq!(brief(&first), "9 mouse");
         assert!(all.alarm && all.hint.lines().count() == 2);
         let one = json!({ "device": "Arctis Nova 7 Wireless", "deviceKind": "headset", "span": 2 });
         assert_eq!(
@@ -1569,7 +1629,44 @@ mod tests {
             "80 zap, Arctis Nova 7 · Charging"
         );
         let gone = shown("devices", json!({ "device": "Keychron K2" }), &seen);
-        assert_eq!(brief(&gone), "? headphones");
+        assert_eq!(brief(&gone), " headphones");
+        assert!(gone.dim);
+    }
+
+    #[test]
+    fn a_device_that_is_off_says_so_and_what_it_had() {
+        let mut seen = Readings {
+            devices: Some(of(json!([
+                { "name": "MX Keys", "level": 0, "kind": "keyboard", "mute": true },
+                { "name": "WH-1000XM5", "level": 62, "kind": "headset", "away": true } ]))),
+            ..Default::default()
+        };
+        let off = shown(
+            "devices",
+            json!({ "device": "WH-1000XM5", "span": 2 }),
+            &seen,
+        );
+        assert_eq!(brief(&off), "62 headphones, WH-1000XM5");
+        assert!(
+            off.dim && !off.alarm && off.hint.contains("Off · it had 62%"),
+            "{}",
+            off.hint
+        );
+        // Of all of them, the one that is here.
+        let all = shown("devices", json!({}), &seen);
+        assert!(
+            all.hint == "MX Keys · Connected" && !all.dim,
+            "{}",
+            all.hint
+        );
+        let rest = seen.devices.as_mut().map(|all| all.remove(0));
+        assert!(rest.is_some());
+        let none = shown("devices", json!({}), &seen);
+        assert!(
+            none.dim && none.hint.contains("WH-1000XM5"),
+            "{}",
+            none.hint
+        );
     }
 
     #[test]

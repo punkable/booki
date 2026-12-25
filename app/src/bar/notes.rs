@@ -352,7 +352,7 @@ impl Devices {
         // AirPods are heard when they are near, whatever they are connected to.
         let now: HashMap<String, &'static str> = all
             .iter()
-            .filter(|device| device.source != "airpods")
+            .filter(|device| device.source != "airpods" && !device.away)
             .map(|device| (device.name.clone(), device.glyph()))
             .collect();
         if let Some(known) = &self.known {
@@ -364,7 +364,7 @@ impl Devices {
             };
             for device in all.iter().filter(|one| now.contains_key(&one.name)) {
                 if !known.contains_key(&device.name) {
-                    let level = Some(device.level).filter(|level| *level >= 0.0);
+                    let level = (!device.mute).then_some(device.level);
                     say(&device.name, device.glyph(), "dev.connectedNotice", level);
                 }
             }
@@ -377,7 +377,7 @@ impl Devices {
         self.known = Some(now);
         for device in all {
             // One stray reading is no alarm.
-            if device.settled == Some(false) {
+            if device.settled == Some(false) || device.away || device.mute {
                 continue;
             }
             if !device.charging && (0.0..=10.0).contains(&device.level) {

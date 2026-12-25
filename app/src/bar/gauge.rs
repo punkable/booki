@@ -1,6 +1,6 @@
 //! The panels of the widgets that are looked at most: the song, the volume of
 //! each app, batteries, how loaded the PC is, and the clock with its month.
-use super::cards::{widget_of, Device, Load, Media, Readings, Style};
+use super::cards::{own_device, widget_of, Device, Load, Media, Readings, Style};
 use super::chores::Chores;
 use super::clips::{Clip, Clips};
 use super::fetches::{Form, Job, COLLECTOR};
@@ -15,6 +15,7 @@ use super::tiles::{stand, Picture};
 use super::words::{civil, days_of, Now, Words};
 use crate::colour::Rgb;
 use crate::config::PinnedApp;
+use crate::connectivity::AudioDevice;
 use crate::reminders::Coming;
 
 const WIDE: f32 = 320.0;
@@ -320,7 +321,8 @@ impl Gauge {
             }
             "battery" => battery(&mut cells, top, on),
             "devices" => {
-                let end = devices(&mut cells, top, pin, on, &self.id);
+                let heard = self.links.audio.as_deref().unwrap_or(&[]);
+                let end = devices(&mut cells, top, pin, on, (&self.id, heard));
                 if Style::of(pin).text("device").is_empty() {
                     self.links.headphones(&mut cells, end, words)
                 } else {
@@ -684,21 +686,41 @@ fn battery(cells: &mut Vec<Cell>, y: f32, on: &On) -> f32 {
     card(cells, y, row)
 }
 
-fn devices(cells: &mut Vec<Cell>, mut y: f32, pin: &PinnedApp, on: &On, id: &str) -> f32 {
+/// `heard`: headphones that have a button of their own to connect them.
+fn devices(
+    cells: &mut Vec<Cell>,
+    mut y: f32,
+    pin: &PinnedApp,
+    on: &On,
+    (id, heard): (&str, &[AudioDevice]),
+) -> f32 {
     let words = on.words;
-    let own = Style::of(pin).text("device");
+    let style = Style::of(pin);
+    let own = style.text("device");
     let all: &[Device] = on.seen.devices.as_deref().unwrap_or(&[]);
-    let shown: Vec<&Device> = all
-        .iter()
-        .filter(|device| own.is_empty() || device.name == own)
-        .collect();
-    if shown.is_empty() {
+    let mine: Vec<&Device> = match own {
+        "" => all.iter().collect(),
+        own => own_device(all, own, style.text("deviceKind"))
+            .into_iter()
+            .collect(),
+    };
+    let (away, here): (Vec<&Device>, Vec<&Device>) =
+        mine.into_iter().partition(|device| device.away);
+    if here.is_empty() && (own.is_empty() || away.is_empty()) {
         let look = said(12.5, false, true, true);
         let says = words.get("w.devicesNone");
         cells.push(Cell::new([PAD, y, INNER, 52.0], look, says));
         y += 56.0;
     }
-    for device in shown {
+    // With its own row to connect it, it is not told of twice.
+    let quiet =
+        |device: &&&Device| !own.is_empty() || !heard.iter().any(|one| one.name == device.name);
+    let away: Vec<&Device> = away.iter().filter(quiet).copied().take(6).collect();
+    let first = here.len();
+    for (at, device) in here.into_iter().chain(away).enumerate() {
+        if at == first && own.is_empty() {
+            y = label(cells, y + 2.0, words.get("dev.notHere"));
+        }
         // Earbuds say each one apart.
         let sides = ["dev.left", "dev.right", "dev.case"];
         let parts: Vec<String> = sides
@@ -706,7 +728,10 @@ fn devices(cells: &mut Vec<Cell>, mut y: f32, pin: &PinnedApp, on: &On, id: &str
             .zip(&device.parts)
             .filter_map(|(side, level)| Some(format!("{} {:.0}", words.get(side), (*level)?)))
             .collect();
-        let sub = if !parts.is_empty() {
+        let told = !device.away && !device.mute;
+        let sub = if !told {
+            super::cards::told_of(device, words)
+        } else if !parts.is_empty() {
             parts.join(" · ")
         } else if device.charging {
             words.get("dev.charging").into()
@@ -727,8 +752,11 @@ fn devices(cells: &mut Vec<Cell>, mut y: f32, pin: &PinnedApp, on: &On, id: &str
             glyph: device.glyph(),
             name: &device.name,
             sub,
-            value: format!("{:.0}%", device.level),
-            meter: Some((device.level, battery_tone(device.level, device.charging))),
+            value: match told {
+                true => format!("{:.0}%", device.level),
+                false => String::new(),
+            },
+            meter: told.then(|| (device.level, battery_tone(device.level, device.charging))),
             trace: None,
             act: own
                 .is_empty()

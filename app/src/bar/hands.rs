@@ -10,8 +10,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::RegisterDragDrop;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
-    VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
+    GetAsyncKeyState, GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE,
+    TRACKMOUSEEVENT, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MENU, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetMessagePos, LoadCursorW, RegisterClassW,
@@ -168,6 +168,17 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
     LRESULT(0)
 }
 
+/// The main button is down right now, also where they are the other way round.
+pub(super) fn pressed() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::VK_RBUTTON;
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+    let main = match unsafe { GetSystemMetrics(SM_SWAPBUTTON) } {
+        0 => VK_LBUTTON,
+        _ => VK_RBUTTON,
+    };
+    unsafe { GetAsyncKeyState(main.0.into()) < 0 }
+}
+
 pub(super) struct Hands {
     pub window: HWND,
 }
@@ -220,6 +231,20 @@ impl Hands {
 
     pub(super) fn hide(&self) {
         let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+    }
+
+    /// Another window went away in the middle of a click, and Windows took the
+    /// pointer from this one with it: the click goes on. True while the button
+    /// is still down.
+    pub(super) fn hold(&self) -> bool {
+        let lost =
+            |one: &mut (isize, Hand, Where)| one.0 == self.window.0 as isize && one.1 == Hand::Lost;
+        DONE.with_borrow_mut(|done| done.retain_mut(|one| !lost(one)));
+        let down = pressed();
+        if down {
+            unsafe { SetCapture(self.window) };
+        }
+        down
     }
 
     pub(super) fn let_go(&self) {
