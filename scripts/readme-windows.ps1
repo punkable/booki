@@ -155,7 +155,7 @@ if ($Film) {
     Start-Sleep -Milliseconds 700; $camera.StandardInput.Write('q'); $null = $camera.WaitForExit(30000); Say "$Label`: $($watch.ElapsedMilliseconds) ms, $(($script:marks.GetEnumerator() | Sort-Object Value | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', ')"
   }
   function Mark([string]$What) { $script:marks[$What] = $watch.ElapsedMilliseconds }
-  $home2 = @(960, 620)
+  $half = [int]($wide / 2); $home2 = @(960, 620)
   # The icons, a group and a folder of photos.
   Use-Ground 'day'
   Use-Booki 'film-dock' @{ theme = 'light' } '' {
@@ -174,7 +174,7 @@ if ($Film) {
   # A dock in a mess, and she puts it right.
   Use-Ground 'day'
   $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
-  '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"], "types": {"p1": "make", "p2": "tools", "p3": "web", "p4": "code"}}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
+  '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
   $by = { param($name, $says) $one = New-App $name; if ($says) { $one.name = $says }; $one }
   $messy = @((& $by 'Paint'), (& $by 'Calculator'), (& $widget 'clock' @{}), (& $by 'Firefox'), (& $by 'Visual Studio'), (& $by 'Notepad'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $by 'Chrome'), (& $by 'Character Map'), (& $by 'PowerShell'), @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos }, (& $by 'Edge'), (& $by 'Remote Desktop'), (& $by 'Explorer'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' }) | Where-Object { $_.kind -ne 'app' -or $_.path }
   Use-Booki 'film-magic' @{ theme = 'light'; pinned = $messy } '' {
