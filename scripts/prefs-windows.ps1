@@ -98,7 +98,7 @@ function Stop-Settings([string]$Label) {
   if ($running.HasExited) { Fail "$Label closed by itself: exit code $($running.ExitCode)" }
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
   # What is learned of the person is not on the disk to be read.
-  foreach ($name in 'activity', 'app-usage', 'assistant-before', 'devices', 'file-tray', 'foresight', 'habits', 'launcher-picks', 'notch-manners', 'opencode-plan') {
+  foreach ($name in 'activity', 'app-usage', 'assistant-before', 'devices', 'file-tray', 'foresight', 'habits', 'launcher-picks', 'notch-manners', 'opencode-plan', 'review', 'backup-lock') {
     $kept = Join-Path $data "$name.json"; if (Test-Path $kept) { $script:shut++; if (-not (Get-Content $kept -TotalCount 1).StartsWith('booki-dpapi')) { Fail "${Label}: $name.json is there to be read" } }
   }
   foreach ($kept in @(Get-ChildItem $data -Recurse -File -Include config*.json, *.bak) + @(Get-ChildItem (Join-Path $data 'profiles') -File -Filter *.json -ErrorAction SilentlyContinue)) { if (-not (Test-Sealed $kept.FullName)) { Fail "${Label}: $($kept.Name) is there to be read" } }
@@ -159,6 +159,38 @@ function Test-Strip {
   Save-Window 'strip-end'; Use-Named $titles['assistant']; Turn-Wheel 3; Save-Window 'strip-remembers'; Stop-Settings 'prefs-strip-used'
   $script:keeps = $null
 }
+# The copy in a folder: one of before could be read by anybody, and with a password it is another that cannot.
+function Test-Copy {
+  $folder = Join-Path $env:TEMP 'a cloud'; Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory $folder
+  $open = Join-Path $folder 'Booki backup.json'; $shut = Join-Path $folder 'Booki backup.booki'; '{ "pinned": [] }' | Set-Content $open
+  $script:keeps = @{ backupFolder = $folder; iconSize = 52; pinned = @(@{ id = 'n'; kind = 'widget'; widget = 'notes'; style = @{ notes = @(@{ id = 'x'; text = 'A secret of mine' }) } }) }
+  Start-Settings 'prefs-copy' 'light' 'profiles'; Turn-Wheel 30; Save-Window 'copy-open'
+  Use-Named $text['backup.word']; Send-Keys 'short{ENTER}'; Start-Sleep -Seconds 1; if (Test-Path $shut) { Fail 'copy: a password of five letters was taken' }
+  Use-Named $text['backup.word']; Send-Keys '^acorrect horse{ENTER}'; Start-Sleep -Seconds 4; Save-Window 'copy-shut'
+  if (-not (Test-Path $shut)) { Fail 'copy: there is no copy'; Stop-Settings 'prefs-copy'; $script:keeps = $null; return }
+  if (Test-Path $open) { Fail 'copy: the one that can be read is still there' }
+  foreach ($never in 'secret', 'notes', 'correct horse') { if ((Get-Content $shut -Raw) -match $never) { Fail "copy: it can be read: $never" } }
+  $was = (Get-Item $shut).LastWriteTimeUtc; Use-Named $titles['appearance']; Use-Named $text['theme.dark']; Start-Sleep -Seconds 7; if ((Get-Item $shut).LastWriteTimeUtc -le $was) { Fail 'copy: it does not follow a change' }
+  Use-Named $titles['profiles']; Turn-Wheel 30; Use-Named $text['backup.restore']; Start-Sleep -Seconds 3; Save-Window 'copy-back'; if (-not (Find-Named $text['integral.currentDock'])) { Fail 'copy: it does not open on the PC that made it' }
+  Stop-Settings 'prefs-copy'
+  # Another PC, that does not have what this one keeps.
+  $script:keeps.iconSize = 40; Start-Settings 'prefs-copy-there' 'light' 'profiles'; Turn-Wheel 30; Use-Named $text['backup.restore']; Start-Sleep -Seconds 3; Save-Window 'copy-asks'
+  Send-Keys 'correct horse{ENTER}'; Start-Sleep -Seconds 4; Save-Window 'copy-there'; if (-not (Find-Named $text['integral.currentDock'])) { Fail 'copy: its password does not open it' }
+  Stop-Settings 'prefs-copy-there'; $script:keeps = $null; Remove-Item $folder -Recurse -Force
+}
+# A way of working asked for in words: its dock is another, and the one there was is kept.
+function Test-Modes {
+  $answers = Join-Path $env:TEMP 'modes.txt'; $env:BOOKI_ANSWERS = $answers; $hour = (Get-Date).Hour
+  $from = '{0:00}:00' -f (($hour + 23) % 24); $to = '{0:00}:59' -f (($hour + 1) % 24)
+  "{`"say`": `"A dock for work.`", `"remove`": [`"paint`"], `"settings`": {`"iconSize`": 40}, `"acts`": [{`"act`": `"newProfile`", `"name`": `"Work`", `"from`": `"$from`", `"to`": `"$to`", `"days`": [0,1,2,3,4,5,6]}]}" | Set-Content $answers -Encoding utf8NoBOM
+  Start-Settings 'prefs-modes' 'dark' 'assistant'; $was = Read-Board; Use-Named $text['assist.placeholder']; Send-Keys 'a work mode{ENTER}'; Start-Sleep -Seconds 5; Save-Window 'modes-asked'
+  Use-Named $text['assist.accept']; Start-Sleep -Seconds 6; Save-Window 'modes-made'; $now = Read-Config
+  Say "modes: $(Read-Board); in $($now.lastProfile), from $($now.profileRules.scheduleFrom) to $($now.profileRules.scheduleTo), otherwise $($now.profileRules.otherProfile)"
+  if ($now.lastProfile -ne 'Work' -or $now.profileRules.scheduleProfile -ne 'Work' -or $now.profileRules.otherProfile -ne $text['prof.first']) { Fail 'modes: the profile and its hours are not there' }
+  $first = Join-Path $data "profiles/$($text['prof.first']).json"; if (-not (Test-Path $first)) { Fail 'modes: the dock there was is not kept' } elseif (-not ((Read-Sealed $first | ConvertFrom-Json).pinned.id -contains 'paint')) { Fail 'modes: the dock there was lost something' }
+  if ((Read-Config).pinned.id -contains 'paint' -or $now.iconSize -ne 40) { Fail 'modes: the new one is not as it was proposed' }
+  Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-modes'
+}
 # Booki in a file, shut with a password, and open on a PC that has other programs.
 function Test-Carry {
   $file = Join-Path $env:TEMP 'test.booki'; Remove-Item $file -ErrorAction SilentlyContinue; $env:BOOKI_FILE = $file
@@ -185,7 +217,7 @@ function Test-Carry {
 }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
-  Test-Strip; Test-Carry; return
+  Test-Strip; Test-Carry; Test-Copy; Test-Modes; return
 }
 
 foreach ($tone in 'dark', 'light') {
