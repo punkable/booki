@@ -35,7 +35,7 @@ $null = New-Item -ItemType Directory -Force $data
 # Up to 2.0 there was a browser in it, that left its things: who comes from there has them still.
 $null = New-Item -ItemType Directory -Force (Join-Path $webWas 'EBWebView/Default')
 @{ pinned = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' }, @{ id = 'line'; kind = 'separator' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' })
-  theme = 'dark'; iconSize = 44; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $last; settingsRev = 13; language = 'en'; dockEngine = 'rust' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  theme = 'dark'; iconSize = 44; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $last; settingsRev = 14; language = 'en'; dockEngine = 'rust' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
 Start-Process $program; Start-Sleep -Seconds 12; Check "$last is open" ((Get-Booki).Count -eq 1); Save-Picture 'old'
 Say "what its browser keeps: $(Test-Path (Join-Path $webWas 'EBWebView'))"
 

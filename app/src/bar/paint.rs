@@ -77,6 +77,10 @@ fn drawing_device(card: &ID3D11Device) -> Result<ID2D1Device> {
     }
 }
 
+/// Where the bar is on the screen, for the pictures.
+#[cfg(debug_assertions)]
+pub(super) static STANDS: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([0.0, 0.0, 1.0, 1.0]);
+
 impl Paint {
     /// To make shapes with, that Windows moves by itself.
     pub(super) fn shapes() -> Result<ID2D1Factory> {
@@ -89,7 +93,6 @@ impl Paint {
         let compositor = Compositor::new()?;
         let interop: ICompositorInterop = compositor.cast()?;
         let card = device(soft)?;
-        // Windows 10 does not know of Mica.
         unsafe {
             Ok(Self {
                 graphics: interop.CreateGraphicsDevice(&drawing_device(&card)?)?,
@@ -136,16 +139,46 @@ impl Paint {
         unsafe { self.card.borrow().GetDeviceRemovedReason() }.is_err()
     }
 
+    /// What there is behind, blurred by Windows.
+    fn host(&self) -> Result<CompositionBrush> {
+        #[cfg(debug_assertions)]
+        if let Some(brush) = self.stand_in() {
+            return brush;
+        }
+        self.compositor.CreateHostBackdropBrush()?.cast()
+    }
+
+    /// A PC with no graphics card, as the ones that take the pictures, has
+    /// nothing to blur with: its own desktop picture, blurred, in its place.
+    #[cfg(debug_assertions)]
+    fn stand_in(&self) -> Option<Result<CompositionBrush>> {
+        let file = std::env::var("BOOKI_BEHIND").ok()?;
+        let picture = Pixels::read(&std::fs::read(file).ok()?)?;
+        let picture = picture.smaller(4).blurred(6);
+        let [x, y, w, h] = *STANDS.lock().ok()?;
+        Some((|| {
+            let surface = self.surface([w, h])?;
+            self.draw(&surface, 1.0, |pen| {
+                let screen = [-x, -y, 1920.0, 1080.0];
+                let part = [0.0, 0.0, w, h];
+                pen.through(&picture, screen, part, Corner::Round(0.0))
+            })?;
+            self.compositor
+                .CreateSurfaceBrushWithSurface(&surface)?
+                .cast()
+        })())
+    }
+
     /// What Windows draws behind a surface.
     pub(super) fn behind(&self, back: Back) -> Result<CompositionBrush> {
-        let blur = self.compositor.CreateHostBackdropBrush()?;
+        let blur = self.host()?;
         if back == Back::Vivid {
             match super::vivid::vivid(&self.compositor, &blur) {
                 Ok(brush) => return brush.cast(),
                 Err(error) => log::warn!("bar: the glass is not vivid here: {error}"),
             }
         }
-        blur.cast()
+        Ok(blur)
     }
 
     /// What is behind, brighter and with more colour, only at the edge of a
@@ -155,7 +188,7 @@ impl Paint {
         mask: &CompositionSurfaceBrush,
         dark: bool,
     ) -> Result<CompositionBrush> {
-        let behind = self.compositor.CreateHostBackdropBrush()?;
+        let behind = self.host()?;
         super::vivid::rim(&self.compositor, &behind, mask, dark)?.cast()
     }
 

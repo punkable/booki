@@ -1118,6 +1118,13 @@ impl Stage {
         let [w, h] = [self.bar[2], self.bar[3]];
         let radius = (skin.radius * self.scale).min(w.min(h) / 2.0);
         let back = skin.back;
+        #[cfg(debug_assertions)]
+        if let Ok(mut stands) = super::paint::STANDS.lock() {
+            if *stands != self.bar {
+                *stands = self.bar;
+                self.ground.back = Back::Nothing;
+            }
+        }
         if back != Back::Nothing && self.ground.blur.is_none() {
             let blur = compositor.CreateSpriteVisual()?;
             let shape = compositor.CreateRoundedRectangleGeometry()?;

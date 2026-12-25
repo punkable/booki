@@ -12,7 +12,7 @@ use windows::Win32::System::WinRT::Graphics::Direct2D::{
     IGraphicsEffectD2D1Interop, IGraphicsEffectD2D1Interop_Impl, GRAPHICS_EFFECT_PROPERTY_MAPPING,
 };
 use windows::UI::Composition::{
-    CompositionBackdropBrush, CompositionEffectBrush, CompositionEffectSourceParameter,
+    CompositionBrush, CompositionEffectBrush, CompositionEffectSourceParameter,
     CompositionSurfaceBrush, Compositor,
 };
 
@@ -32,6 +32,8 @@ enum Value {
 /// An effect of Direct2D, told to Windows' compositor.
 #[implement(IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop)]
 struct Effect {
+    /// Two of a kind in one brush are told apart by it.
+    name: &'static str,
     id: GUID,
     values: Vec<Value>,
     sources: Vec<IGraphicsEffectSource>,
@@ -52,6 +54,7 @@ fn matrix([colour, light]: [f32; 2]) -> [f32; 20] {
 }
 fn coloured(source: IGraphicsEffectSource, how: [f32; 2]) -> Effect {
     Effect {
+        name: "colour",
         id: CLSID_D2D1ColorMatrix,
         values: vec![
             Value::Many(matrix(how)),
@@ -64,7 +67,7 @@ fn coloured(source: IGraphicsEffectSource, how: [f32; 2]) -> Effect {
 
 impl IGraphicsEffect_Impl for Effect_Impl {
     fn Name(&self) -> Result<HSTRING> {
-        Ok(HSTRING::from("glass"))
+        Ok(HSTRING::from(self.name))
     }
     fn SetName(&self, _: &HSTRING) -> Result<()> {
         Ok(())
@@ -110,7 +113,7 @@ impl IGraphicsEffectD2D1Interop_Impl for Effect_Impl {
 /// What is behind at the edge of the glass, where the mask is.
 pub(super) fn rim(
     compositor: &Compositor,
-    behind: &CompositionBackdropBrush,
+    behind: &CompositionBrush,
     mask: &CompositionSurfaceBrush,
     dark: bool,
 ) -> Result<CompositionEffectBrush> {
@@ -119,6 +122,7 @@ pub(super) fn rim(
     let bright: IGraphicsEffectSource =
         coloured(source, [1.9, if dark { 1.7 } else { 1.22 }]).into();
     let effect: IGraphicsEffect = Effect {
+        name: "edge",
         id: CLSID_D2D1Composite,
         values: vec![Value::One(INSIDE)],
         sources: vec![
@@ -135,7 +139,7 @@ pub(super) fn rim(
 
 pub(super) fn vivid(
     compositor: &Compositor,
-    behind: &CompositionBackdropBrush,
+    behind: &CompositionBrush,
 ) -> Result<CompositionEffectBrush> {
     let name = HSTRING::from("behind");
     let source = CompositionEffectSourceParameter::Create(&name)?.cast()?;

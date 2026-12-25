@@ -66,7 +66,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Al
     @{ id = 'tools'; kind = 'group'; name = 'Tools'; children = @((& $app 'regedit' 'Registry Editor' 'regedit.exe'), (& $app 'taskmgr' 'Task Manager' 'System32/Taskmgr.exe')) },
     @{ id = 'folder'; kind = 'folder'; name = 'Windows'; path = 'C:/Windows' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
   $pins += @($script:more | Where-Object { $_ })
-  @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+  @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   if ($script:keeps) { $whole = Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json -AsHashtable; foreach ($key in $script:keeps.Keys) { $whole[$key] = $script:keeps[$key] }; $whole | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM }
   # Empty is still there, and would open Settings: what is tested alone is tested with it shut.
   if ($Page) { $env:BOOKI_PREFS = $Page } else { Remove-Item Env:BOOKI_PREFS -ErrorAction SilentlyContinue }

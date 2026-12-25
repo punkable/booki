@@ -47,7 +47,7 @@ function Close-Notices {
 Close-Notices
 # A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
 $wall = Get-ChildItem 'C:/Windows/Web' -Recurse -Filter *.jpg | Sort-Object Length -Descending; Say "wallpapers: $(($wall | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring(15) }) -join ', ')"
-function Set-Ground([string]$File) { $null = [Booki.Desk]::SystemParametersInfoW(20, 0, $File, 3); Start-Sleep -Seconds 1 }
+function Set-Ground([string]$File) { $null = [Booki.Desk]::SystemParametersInfoW(20, 0, $File, 3); $env:BOOKI_BEHIND = $File; Start-Sleep -Seconds 1 }
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideIcons 1 -Type DWord; Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' IconsOnly 0 -Type DWord
 Set-ItemProperty 'HKCU:\Control Panel\Desktop' PaintDesktopVersion 0 -Type DWord
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 5
@@ -125,7 +125,7 @@ $env:BOOKI_SAMPLE = @{
 } | ConvertTo-Json -Depth 5 -Compress
 function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Where-Object Name -ne 'wallpaper.json' | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 14; magnification = $true; zoom = 1.35 }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 14; magnification = $true; zoom = 1.35 }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = if ($Page) { $Page } else { $null }; $null = [Booki.Desk]::SetCursorPos(4, 4)
