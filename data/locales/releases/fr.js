@@ -1,7 +1,7 @@
 export default {
   "release222.headline": "Un seul corps, un seul verre",
   "release222.title": "Plus fluide et plus confortable",
-  "release222.flow": "Le dock sort de l’encoche et y retourne comme une seule capsule de verre, sur les quatre bords de l’écran.",
+  "release222.flow": "L’encoche et le dock ne font qu’un : ce corps grandit et rétrécit, et son contenu trouve sa nouvelle place. Une encoche ouverte devient le dock ; panneaux, groupes et menus s’ouvrent et se ferment de même.",
   "release222.settings": "Les Paramètres profitent d’une grande fenêtre : les cartes vont sur deux colonnes, et le tableau et la bibliothèque prennent toute la largeur.",
   "release222.chat": "La conversation avec l’Assistant a sa propre page : vous voyez toujours où écrire, et ce qu’il propose est juste sous sa réponse, avec ses boutons.",
   "release222.updates": "La mise à jour des programmes continue panneau fermé, montre sa progression et dit clairement pourquoi l’une a échoué. Chaque application se met aussi à jour depuis son menu.",

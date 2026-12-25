@@ -1,7 +1,7 @@
 export default {
   "release222.headline": "One body, one glass",
   "release222.title": "Smoother and more comfortable",
-  "release222.flow": "The dock comes out of the notch and goes back into it as one capsule of glass, on the four edges of the screen.",
+  "release222.flow": "The notch and the dock are one body: it grows and shrinks, and what is in it finds its new place. An open notch turns into the dock, and panels, groups and menus open and shut in the same way.",
   "release222.settings": "Settings make use of a large window: cards go in two columns, and the board and the library have all the room.",
   "release222.chat": "The conversation with the Assistant has a page for itself: you always see where to write, and what is proposed is right under the answer, with its buttons.",
   "release222.updates": "Updating programs goes on with its panel shut, shows how far it is and says in plain words why one failed. One app is updated from its own menu.",

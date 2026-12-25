@@ -1,7 +1,7 @@
 export default {
   "release222.headline": "Ein Körper, ein Glas",
   "release222.title": "Weicher und bequemer",
-  "release222.flow": "Das Dock kommt als eine einzige Glaskapsel aus der Notch und kehrt dorthin zurück, an allen vier Bildschirmrändern.",
+  "release222.flow": "Notch und Dock sind ein Körper: Er wächst und schrumpft, und sein Inhalt findet den neuen Platz. Eine offene Notch wird zum Dock; Fenster, Gruppen und Menüs öffnen und schließen genauso.",
   "release222.settings": "Die Einstellungen nutzen ein großes Fenster: Karten stehen in zwei Spalten, Tafel und Bibliothek haben die ganze Breite.",
   "release222.chat": "Das Gespräch mit dem Assistenten hat eine eigene Seite: Das Schreibfeld ist immer sichtbar, und der Vorschlag steht direkt unter der Antwort, mit seinen Knöpfen.",
   "release222.updates": "Programme werden auch bei geschlossenem Fenster weiter aktualisiert, mit Fortschritt und klaren Worten, warum etwas fehlschlug. Eine einzelne App aktualisierst du über ihr Menü.",

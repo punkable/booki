@@ -1,7 +1,7 @@
 export default {
   "release222.headline": "Un solo cuerpo, un solo cristal",
   "release222.title": "Más suave y más cómodo",
-  "release222.flow": "El dock sale del notch y vuelve a él como una sola cápsula de cristal, en los cuatro bordes de la pantalla.",
+  "release222.flow": "El notch y el dock son un solo cuerpo: crece y se encoge, y lo que lleva dentro encuentra su nuevo sitio. Un notch abierto se convierte en el dock, y los paneles, grupos y menús se abren y cierran igual.",
   "release222.settings": "Ajustes aprovecha una ventana grande: las tarjetas van en dos columnas, y el tablero y la biblioteca usan todo el ancho.",
   "release222.chat": "La conversación con el Asistente tiene su propia página: siempre ves dónde escribir, y lo que propone está justo bajo su respuesta, con sus botones.",
   "release222.updates": "Actualizar programas sigue aunque cierres el panel, enseña cuánto lleva y dice con palabras claras por qué falló uno. Cada app se actualiza también desde su menú.",
