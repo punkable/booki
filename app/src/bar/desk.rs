@@ -51,10 +51,10 @@ type Recent = (String, String, bool);
 /// How to have back what was just done.
 enum Undo {
     Pin(Box<PinnedApp>, Place),
-    /// All of them, if nothing else touched them since.
+    /// All of them, with whatever was done to them since.
     Pins {
         before: Vec<PinnedApp>,
-        after: String,
+        after: Vec<PinnedApp>,
     },
 }
 
@@ -269,10 +269,6 @@ pub(super) fn dictate_here() {
             tell(Tell::Note(Box::new(note)));
         }
     });
-}
-
-fn key_of(pins: &[PinnedApp]) -> String {
-    serde_json::to_string(pins).unwrap_or_default()
 }
 
 pub(super) fn text(key: &str) -> &'static str {
@@ -817,7 +813,7 @@ impl Stage {
         self.say(Note::done(glyph, said).with(undo));
         self.desk.undo = Some(Undo::Pins {
             before,
-            after: key_of(&self.cfg.pinned),
+            after: self.cfg.pinned.clone(),
         });
     }
 
@@ -829,9 +825,8 @@ impl Stage {
         self.change(|pins| match undo {
             Undo::Pin(pin, place) => pins::put_back(pins, *pin, &place),
             Undo::Pins { before, after } => {
-                if key_of(pins) == after {
-                    *pins = before;
-                }
+                // What came later is not hers to take back.
+                *pins = crate::assistant::care::rebase(&after, before, pins);
             }
         })
     }

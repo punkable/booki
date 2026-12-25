@@ -73,8 +73,11 @@ impl Stage {
             }
             return;
         }
+        // A hand takes it from the Assistant's: the rest go on to their places.
+        let from = press.from;
+        self.end_spell();
         let place = self.shown[tile].place;
-        let [along, across] = self.along(press.from);
+        let [along, across] = self.along(from);
         let grab = [along - place.at, across - self.layout.pad[1]];
         if let Some(press) = &mut self.press {
             press.drag = Some(Drag {

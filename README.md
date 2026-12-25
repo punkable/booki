@@ -216,6 +216,7 @@ Booki comes to the talk
 - She has a place on your dock: write to her there, or from the launcher, and she waits for you to read what she answers. It is one conversation, here and in Settings.
 - When she puts your dock right you see it happen: a light goes over it, and every icon flies to its place.
 - She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.
+- Nothing of yours is lost: what you do while she thinks stays, and the five docks of before her changes are kept, each with its way back.
 - Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned.
 - The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.
 - The dock and the notch no longer flash or jump when they come and go. What was just done is said for less time, and goes with the dock.
