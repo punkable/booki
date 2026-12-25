@@ -987,6 +987,21 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Trace(points, tone) => {
             pen.area(points, at, (*tone, 0.18), (*tone, 1.0))?;
         }
+        Look::Columns(parts) => {
+            let step = w / parts.len().max(1) as f32;
+            let wide = (step - 12.0).clamp(4.0, 26.0);
+            for (nth, part) in parts.iter().enumerate() {
+                let left = x + step * nth as f32 + (step - wide) / 2.0;
+                let round = Corner::Round((wide / 4.0).min(5.0));
+                pen.plate([left, y, wide, h], round, mood.ink(0.05))?;
+                let tall = (h * part.clamp(0.0, 1.0)).max(if *part > 0.0 { 4.0 } else { 0.0 });
+                let strong = if nth + 1 == parts.len() { 1.0 } else { 0.45 };
+                if tall > 0.0 {
+                    let place = [left, y + h - tall, wide, tall];
+                    pen.plate(place, round, (mood.skin.accent, strong))?;
+                }
+            }
+        }
         Look::Switch => switch(pen, cell.on == Some(true), at, mood)?,
         Look::Tick => {
             let round = Corner::Round(5.0);

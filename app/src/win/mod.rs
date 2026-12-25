@@ -108,7 +108,7 @@ pub(crate) use {
 mod stub;
 
 #[cfg(not(windows))]
-pub fn agent_windows() -> Vec<(&'static str, isize)> {
+pub fn opencode_windows() -> Vec<isize> {
     Vec::new()
 }
 // The Linux build only calls a handful of these — the rest are re-exported so

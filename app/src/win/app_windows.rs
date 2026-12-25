@@ -16,13 +16,13 @@ pub(crate) unsafe fn is_application_window(hwnd: HWND) -> bool {
         && GetWindow(hwnd, GW_OWNER).unwrap_or_default().is_invalid()
 }
 
-/// Enumerate only recognized agents. Never fetch a window title here.
-/// A process with several windows needs a single image-path query per scan.
-pub(crate) fn agent_windows() -> Vec<(&'static str, isize)> {
+/// The windows of OpenCode, by the program they are of: a title is not looked at.
+/// A process with several windows needs a single question.
+pub(crate) fn opencode_windows() -> Vec<isize> {
     #[derive(Default)]
     struct Scan {
-        by_pid: std::collections::HashMap<u32, Option<&'static str>>,
-        rows: Vec<(&'static str, isize)>,
+        by_pid: std::collections::HashMap<u32, bool>,
+        rows: Vec<isize>,
     }
     unsafe extern "system" fn visit(hwnd: HWND, param: LPARAM) -> BOOL {
         if !is_application_window(hwnd) || GetWindowTextLengthW(hwnd) <= 0 {
@@ -31,13 +31,12 @@ pub(crate) fn agent_windows() -> Vec<(&'static str, isize)> {
         let scan = &mut *(param.0 as *mut Scan);
         let mut pid = 0;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        let id = scan.by_pid.entry(pid).or_insert_with(|| {
-            process_image_path(pid)
-                .as_deref()
-                .and_then(crate::agent_windows::provider)
+        let its = scan.by_pid.entry(pid).or_insert_with(|| {
+            let path = process_image_path(pid);
+            path.is_some_and(|path| crate::opencode::is_its_program(&path))
         });
-        if let Some(provider) = *id {
-            scan.rows.push((provider, hwnd.0 as isize));
+        if *its {
+            scan.rows.push(hwnd.0 as isize);
         }
         TRUE
     }
@@ -45,9 +44,6 @@ pub(crate) fn agent_windows() -> Vec<(&'static str, isize)> {
     unsafe {
         let _ = EnumWindows(Some(visit), LPARAM(&mut scan as *mut _ as isize));
     }
-    // Z-order changes on activation. Keep picker numbers stable while the
-    // same windows are alive.
-    scan.rows.sort_unstable();
     scan.rows
 }
 

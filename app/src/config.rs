@@ -619,10 +619,6 @@ impl Default for Config {
     }
 }
 
-pub(crate) fn watch_agent_activity() -> bool {
-    snapshot().notch_agents
-}
-
 pub(crate) fn selected_monitor() -> i32 {
     snapshot().monitor
 }

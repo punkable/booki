@@ -48,7 +48,7 @@ const EVENTS: [(&str, Topic); 27] = [
     ("booki://stats-changed", Topic::Stats),
     ("booki://devices-changed", Topic::Devices),
     ("booki://ai-usage-changed", Topic::Plans),
-    (crate::agent_activity::EVENT, Topic::Agent),
+    (crate::opencode::EVENT, Topic::Agent),
     ("booki://app-updates-changed", Topic::Updates),
     ("booki://clip-history-changed", Topic::Copied),
     ("booki://wifi-changed", Topic::Wifi),

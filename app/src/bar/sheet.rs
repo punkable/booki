@@ -258,6 +258,8 @@ pub(crate) enum Look {
     Slide(f32, bool),
     /// The last while of a reading, from 0 to 1.
     Trace(Vec<f32>, Rgb),
+    /// How much of each, from 0 to 1, side by side; the last one is now.
+    Columns(Vec<f32>),
     /// What holds a few things together.
     Plate,
     /// The button that plays.
@@ -496,6 +498,7 @@ impl Cell {
             | Look::Agent { .. }
             | Look::Side
             | Look::Dial(..)
+            | Look::Columns(..)
             | Look::Day { .. } => Role::Text,
             _ => Role::None,
         }

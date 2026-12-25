@@ -177,10 +177,9 @@ if ($Only -eq 'panels') {
   $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable
   $sample.networks = @(@('Home', '88'), @('Cafe with a very long name to be cut', '52'), @('Guests', '31'))
   $sample.audio = @(@('Wireless Headphones', 'a', $true), @('Speaker', 'b', $false))
-  $sample.plans = @(@{ id = 'codex'; name = 'Codex'; detected = $true; windows = @(@{ label = '5h'; percent = 30; resets_at = 0 }, @{ label = 'week'; percent = 86; resets_at = 0 }); week_tokens = 48000 }, @{ id = 'claude'; name = 'Claude'; detected = $true; windows = @(); block = @{ tokens = 120000; elapsed_percent = 40; resets_at = 0 }; week_tokens = 900000 }, @{ id = 'opencode'; name = 'OpenCode'; detected = $true; windows = @(); week_tokens = 21000 }, @{ id = 'cursor'; name = 'Cursor'; detected = $false; windows = @() })
-  # Every mark there is, each on its own ground.
-  $sample.minds = @(@('claude', ''), @('claude-app', ''), @('chatgpt', ''), @('codex', ''), @('hermes', ''), @('opencode', ''), @('cursor', ''))
-  $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }, @{ provider = 'hermes'; state = 'working' }, @{ provider = 'opencode'; state = 'error' }, @{ provider = 'cursor'; state = 'working' })
+  $sample.plans = @{ here = $true; key = $true; last = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 840; windows = @(@{ label = '5h'; percent = 38; resets_at = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 5400 }, @{ label = 'week'; percent = 61; resets_at = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 260000 }, @{ label = 'month'; percent = 86; resets_at = 0 })
+    days = @(@(12, 410000, 2100), @(31, 1260000, 9400), @(0, 0, 0), @(22, 830000, 5200), @(44, 2140000, 15800), @(9, 260000, 1700), @(18, 940000, 6300) | ForEach-Object { @{ answers = $_[0]; tokens = $_[1]; cost = $_[2] } }) }
+  $sample.minds = @('one'); $sample.agents = @(@{ provider = 'opencode'; state = 'working'; since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - 200000 })
   $sample.lights = @(@('Calm', ''), @('Games', ''))
   $sample.updates = @(@('Notepad++', '8.6 8.7', $false), @('A program with a long name', '1.0.2 1.1.0', $false), @('Visual C++ Runtime', '14.1 14.4', $true))
   $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress

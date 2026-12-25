@@ -42,20 +42,10 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
 ];
 /// Words people look for that are not in a widget's name.
 const ALSO: [(&str, &str); 3] = [
-    ("ai", "chatgpt claude codex opencode hermes cursor"),
+    ("ai", "ai opencode tokens quota cost"),
     ("assistant", "booki chat ai opencode capybara"),
     ("devices", "usb bluetooth"),
 ];
-
-/// How an agent and what it reports are, and which can report.
-#[derive(Clone, Default, PartialEq, Debug)]
-pub(crate) struct Bridge {
-    pub statusline: bool,
-    pub seen: Option<i64>,
-    pub limits: bool,
-    /// By their id: the ones on this PC, and whether they report.
-    pub agents: Vec<(String, bool)>,
-}
 
 /// Readings to show what a widget is like, when there are none.
 fn example() -> &'static Readings {
@@ -72,9 +62,8 @@ fn example() -> &'static Readings {
             battery: Some(Some((78.0, false))),
             load: of(json!({ "cpu": 24.0, "mem": 58.0, "disk": 71.0, "net_down_kbps": 840.0 })),
             devices: of(json!([{ "name": "Headphones", "level": 72.0, "kind": "headset" }])),
-            plans: of(json!([{ "id": "claude", "name": "Claude", "detected": true,
-                "windows": [{ "label": "5h", "percent": 42.0 }] }]))
-            .unwrap_or_default(),
+            coding: of(json!({ "here": true, "key": true, "windows": [{ "label": "5h", "percent": 42.0 }] }))
+                .unwrap_or_default(),
             updates: Some(of(json!([{ "id": "a" }, { "id": "b" }, { "id": "c" }]))),
             wifi: of(json!({ "adapter": true, "connected": true, "ssid": "Home", "signal": 82.0 })),
             bluetooth: Some(Some(true)),
@@ -503,7 +492,7 @@ fn content(to: &mut Build, widget: &str) {
             }
             note(to, to.t("refine.deviceNote"));
         }
-        "ai" => agents(to),
+        "ai" => opencode(to),
         "assistant" => to.leads(to.t("assist.title"), to.t("assist.hint"), "assistant"),
         "media" => {
             let texts = (to.t("w.mediaScrollVolume"), to.t("w.mediaScrollVolumeHint"));
@@ -589,74 +578,24 @@ fn content(to: &mut Build, widget: &str) {
     }
 }
 
-fn agents(to: &mut Build) {
-    let view = to.text("pin.aiView", "usage").to_string();
+/// Two things a card of OpenCode can show; the rest is known by itself.
+fn opencode(to: &mut Build) {
+    let shows = match to.text("pin.shows", "") {
+        "today" => "today",
+        _ => "plan",
+    };
     let options = [
-        ("activity", to.t("sessions.activity")),
-        ("usage", to.t("sessions.usage")),
-        ("both", to.t("sessions.both")),
+        ("plan", to.t("opencode.showsPlan")),
+        ("today", to.t("opencode.showsToday")),
     ];
-    to.segments("pin.aiView", &view, (to.t("sessions.view"), ""), &options);
-    let mut all = vec![
-        (Value::Null, to.t("widgetFlow.allProviders")),
-        (json!("claude"), "Claude"),
-        (json!("codex"), "Codex"),
-        (json!("cursor"), "Cursor"),
-        (json!("opencode"), "OpenCode"),
-    ];
-    if view != "usage" {
-        all.push((json!("chatgpt"), "ChatGPT"));
-        all.push((json!("hermes"), "Hermes Agent"));
-    }
-    pick(to, "pin.provider", to.t("widgetFlow.provider"), &all);
-    let some = !to.text("pin.provider", "").is_empty();
-    if view != "usage" {
-        to.toggle("pin.privateActivity", false, to.t("sessions.private"), "");
-        note(to, to.t("sessions.info"));
-    }
-    if view != "activity" {
-        if !some {
-            to.toggle("pin.rotate", true, to.t("widgetFlow.rotate"), "");
-        }
-        let hint = to.t("ai.quotaOnlyHint");
-        to.toggle("pin.quotaOnly", false, to.t("ai.quotaOnly"), hint);
-    }
-    note(to, to.t("widget.aiPrivacy"));
-    let bridge = to.state.facts.bridge.clone();
-    if bridge.agents.iter().any(|(id, _)| id == "claude") {
-        let texts = (to.t("claude.realUsage"), to.t("claude.realUsageHint"));
-        to.switch(bridge.statusline, act("statusline", ""), texts.0, texts.1);
-        if bridge.statusline {
-            let says = match bridge.seen {
-                None => to.t("claude.notSeen").to_string(),
-                Some(at) if bridge.limits => {
-                    let when = to.words.ago(to.eyes.now.ms, at * 1000);
-                    to.words.with("claude.seenLimits", "time", &when)
-                }
-                Some(_) => to.t("claude.seenNoLimits").into(),
-            };
-            note(to, &says);
-        }
-    }
-    if !bridge.agents.is_empty() {
-        note(to, to.t("claude.exactStatesHint"));
-    }
-    for (id, on) in &bridge.agents {
-        let name = match id.as_str() {
-            "claude" => "Claude Code",
-            "codex" => "Codex",
-            "gemini" => "Gemini CLI",
-            "cursor" => "Cursor",
-            other => other,
-        };
-        let says = to.words.with("agents.exactStates", "agent", name);
-        let hint = if id == "codex" {
-            to.t("agents.codexTrust")
-        } else {
-            ""
-        };
-        to.switch(*on, act("hooks", id), &says, hint);
-    }
+    to.segments("pin.shows", shows, (to.t("opencode.shows"), ""), &options);
+    let key = to.eyes.around.readings.coding.key;
+    let hint = match key {
+        true => to.t("opencode.connected"),
+        false => to.t("opencode.connectHint"),
+    };
+    to.leads(to.t("opencode.connect"), hint, "assistant");
+    note(to, to.t("opencode.source"));
 }
 
 fn clipboard(to: &mut Build) {
@@ -809,7 +748,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(names(&prefs).len(), 19);
-        prefs.written = "chatgpt".into();
+        prefs.written = "tokens".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();
         assert!(names(&prefs).is_empty());

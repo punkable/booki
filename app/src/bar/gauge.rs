@@ -343,7 +343,7 @@ impl Gauge {
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
             "collector" => self.form.cells(&mut cells, top, on.jobs, on.measure, words),
             "ai" => {
-                let seen = (&Style::of(pin), on.seen, &on.now);
+                let seen = (on.seen, &on.now);
                 self.minds.cells(&mut cells, top, seen, on.measure, words)
             }
             "notes" => {
@@ -983,7 +983,7 @@ mod tests {
     #[test]
     fn no_panel_falls_over_what_a_widget_keeps() {
         use super::super::prefs::tests::Dice;
-        const KEYS: [&str; 20] = [
+        const KEYS: [&str; 18] = [
             "color",
             "cities",
             "city",
@@ -995,9 +995,7 @@ mod tests {
             "minutes",
             "endsAt",
             "remaining",
-            "aiView",
-            "provider",
-            "quotaOnly",
+            "shows",
             "device",
             "zones",
             "activeNote",
@@ -1033,9 +1031,9 @@ mod tests {
             }
             let widget = kinds[seed as usize % kinds.len()];
             assert!(has(widget));
-            let plans = json!([{ "id": dice.text(), "name": dice.text(), "windows": [{ "label": dice.text(), "percent": 1e9, "resets_at": -5 }] }]);
+            let coding = json!({ "key": true, "last": -9, "days": [{ "tokens": u64::MAX / 9, "cost": 1 }, {}], "windows": [{ "label": dice.text(), "percent": 1e9, "resets_at": -5 }] });
             let seen = Readings {
-                plans: serde_json::from_value(plans).unwrap(),
+                coding: serde_json::from_value(coding).unwrap(),
                 ..Default::default()
             };
             let mut gauge = Gauge {
@@ -1045,7 +1043,7 @@ mod tests {
                 ..Default::default()
             };
             gauge.scribbles.sure = true;
-            gauge.minds.windows = Some(vec![(dice.text(), 1), (dice.text(), 1)]);
+            gauge.minds.windows = vec![1, 1];
             let all = {
                 let mut own = pin(widget);
                 own.style = Some(style.clone());

@@ -35,8 +35,6 @@ log = { version = "0.4", features = ["std"] }
 sysinfo = "0.39"
 # Tiny HTTP client to fetch a website's favicon when pinning it as a widget.
 ureq = "3"
-# Codex keeps its session logs compressed (zst.rs).
-ruzstd = "0.9.1"
 # Verify and unpack optional plugins (plugins.rs).
 sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate"] }

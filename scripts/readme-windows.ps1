@@ -245,7 +245,7 @@ Use-Booki 'assistant' @{ theme = 'light' } 'assistant' {
   Say "assistant: it was applied: $([bool]$script:yes)"; Save-Picture 'assistant-done'
 }
 Remove-Item Env:BOOKI_ANSWERS
-$sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }); $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
+$sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'opencode'; state = 'working'; since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - 200000 }); $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
 # Out of the way or not, the taskbar keeps its place, and the notch is above it.
 $row = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24
 Use-Ground 'night'

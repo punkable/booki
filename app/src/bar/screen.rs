@@ -659,18 +659,19 @@ impl Stage {
                     self.say(note);
                 }
             }
-            Topic::Plans => seen.plans = read(value).unwrap_or_default(),
+            Topic::Plans => seen.coding = read(value).unwrap_or_default(),
             Topic::Agent => {
+                // As a list when the bar begins, and by itself when it changes.
+                let one = value
+                    .as_array()
+                    .map_or(&value, |all| all.first().unwrap_or(&Value::Null));
+                let state = one["state"].as_str().unwrap_or("");
+                let since = one["since"].as_i64().unwrap_or(0);
+                seen.works = match state {
+                    "working" | "error" => (state.into(), since),
+                    _ => Default::default(),
+                };
                 let whole = value.clone();
-                let all = value.as_array().cloned().unwrap_or_else(|| vec![value]);
-                for one in all {
-                    let text = |key: &str| one[key].as_str().unwrap_or("").to_string();
-                    let (provider, state) = (text("provider"), text("state"));
-                    seen.agents.retain(|(id, _)| *id != provider);
-                    if ["working", "waiting", "error"].contains(&state.as_str()) {
-                        seen.agents.insert(0, (provider, state));
-                    }
-                }
                 self.hear_agents(&whole);
             }
             Topic::Updates => seen.updates = Some(read(value)),
@@ -1506,15 +1507,16 @@ impl Stage {
     /// Whether a card has several things to show.
     fn takes_turns(&self) -> bool {
         let seen = &self.around.readings;
-        let several = seen.plans.len() > 1
-            || seen
-                .devices
-                .as_ref()
-                .is_some_and(|all| all.iter().filter(|one| !one.away).count() > 1);
+        let several = seen
+            .devices
+            .as_ref()
+            .is_some_and(|all| all.iter().filter(|one| !one.away).count() > 1);
         several
-            && self.cfg.pinned.iter().any(|pin| {
-                pin.kind == "widget" && matches!(cards::widget_of(pin), "devices" | "ai")
-            })
+            && self
+                .cfg
+                .pinned
+                .iter()
+                .any(|pin| pin.kind == "widget" && cards::widget_of(pin) == "devices")
     }
 
     /// The clock went on.

@@ -36,7 +36,7 @@ pub(super) fn readings(app: &AppHandle) {
     say(Topic::Battery, crate::metrics::battery_status());
     say(Topic::Trash, block_on(crate::files::trash_count()));
     say(Topic::Dnd, block_on(crate::dnd_state()));
-    say(Topic::Agent, crate::agent_activity());
+    say(Topic::Agent, crate::opencode::current());
     say(Topic::Lighting, crate::plugin_tools::rgb_last());
     say(Topic::Capture, crate::capture_use::capture_use());
     if let Ok(files) = block_on(crate::file_tray::tray_files()) {
@@ -52,7 +52,7 @@ pub(super) fn readings(app: &AppHandle) {
         Topic::Devices,
         block_on(crate::device_battery::device_batteries(*app, None)),
     );
-    say(Topic::Plans, block_on(crate::ai_watch::ai_usage(None)));
+    say(Topic::Plans, block_on(crate::ai_watch::usage(false)));
     #[cfg(debug_assertions)]
     super::gauges::sample();
 }

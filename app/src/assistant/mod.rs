@@ -11,7 +11,7 @@ pub(crate) mod memory;
 mod plan;
 mod tidy;
 
-use crate::{ai_usage::UsageWindow, app_shelf, clipboard, config, habits, pin_care, util};
+use crate::{app_shelf, clipboard, config, habits, opencode::UsageWindow, pin_care, util};
 use config::PinnedApp;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -31,6 +31,11 @@ pub(crate) async fn assistant_status() -> Status {
     })
     .await
     .unwrap_or_default()
+}
+
+/// Whether somebody gave it a key. It asks Windows: not for who draws.
+pub(crate) fn has_key() -> bool {
+    go::key().is_some()
 }
 
 /// Back to how it came: with nobody's plan.

@@ -23,31 +23,14 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
-    /// (id, name, glyph, colour).
-    const ALL: [(&'static str, &'static str, &'static str, Option<Rgb>); 11] = [
-        ("claude", "Claude", "ai-claude", Some([217, 119, 87])),
-        (
-            "claude-app",
-            "Claude",
-            "ai-claude-app",
-            Some([217, 119, 87]),
-        ),
-        ("codex", "Codex", "ai-openai", Some([16, 163, 127])),
-        ("cursor", "Cursor", "ai-cursor", None),
-        ("opencode", "OpenCode", "ai-opencode", None),
-        ("hermes", "Hermes", "ai-hermes", None),
-        ("gemini", "Gemini", "sparkles", None),
-        ("windsurf", "Windsurf", "sparkles", None),
-        ("goose", "Goose", "sparkles", None),
-        ("cline", "Cline", "sparkles", None),
-        ("continue", "Continue", "sparkles", None),
-    ];
     pub(crate) fn read(value: &Value, now: i64) -> Option<(String, Option<Self>)> {
         let text = |key: &str| value[key].as_str().unwrap_or("").to_string();
         let provider = text("provider");
-        Self::ALL.iter().find(|(id, ..)| *id == provider)?;
+        if provider != "opencode" {
+            return None;
+        }
         let state = text("state");
-        let works = ["working", "waiting", "error"].contains(&state.as_str());
+        let works = ["working", "error"].contains(&state.as_str());
         let one = Self {
             provider: provider.clone(),
             state,
@@ -55,34 +38,12 @@ impl Agent {
         };
         Some((provider, works.then_some(one)))
     }
-    fn known(&self) -> (&'static str, &'static str, Option<Rgb>) {
-        Self::ALL
-            .iter()
-            .find(|(id, ..)| *id == self.provider)
-            .map_or(("", "sparkles", None), |one| (one.1, one.2, one.3))
-    }
-    fn rank(&self) -> u8 {
-        match self.state.as_str() {
-            "waiting" => 0,
-            "error" => 1,
-            _ => 2,
-        }
-    }
     fn says(&self, words: &Words, clock: i64) -> String {
-        let key = match self.state.as_str() {
-            "waiting" => "notch.agentPaused",
-            "error" => "notch.agentError",
-            _ => "notch.agentWorking",
-        };
-        let label = words.with(key, "agent", self.known().0).replace('…', "");
-        let minutes = ((clock - self.since) / 60_000).max(0);
-        let time = match minutes {
-            0 => "< 1 min".to_string(),
-            1..60 => format!("{minutes} min"),
-            _ if minutes % 60 == 0 => format!("{} h", minutes / 60),
-            _ => format!("{} h {} min", minutes / 60, minutes % 60),
-        };
-        format!("{label} · {time}")
+        let time = super::minds::lasted(clock - self.since);
+        match self.state.as_str() {
+            "error" => format!("{} · {time}", words.get("opencode.stopped")),
+            _ => words.with("opencode.working", "time", &time),
+        }
     }
 }
 
@@ -350,27 +311,16 @@ impl Sight {
             }
         };
         if agents && (alone || !small) {
-            let mut all: Vec<&Agent> = self.agents.iter().collect();
-            all.sort_by_key(|agent| (agent.rank(), agent.since));
-            all.truncate(3);
             let tall = if alone { 42.0 } else { 36.0 };
             line(&mut cells, y);
-            let each = (wide - 24.0) / all.len() as f32;
-            for (at, agent) in all.iter().enumerate() {
-                let (name, glyph, colour) = agent.known();
-                let says = agent.says(words, clock);
-                let place = [12.0 + at as f32 * each, y, each - 8.0, tall];
+            for agent in self.agents.iter().take(1) {
+                let place = [12.0, y, wide - 32.0, tall];
                 let look = Look::Agent {
-                    glyph,
-                    colour,
-                    state: match agent.state.as_str() {
-                        "waiting" => 1,
-                        "error" => 2,
-                        _ => 0,
-                    },
+                    glyph: "ai-opencode",
+                    colour: None,
+                    state: if agent.state == "error" { 2 } else { 0 },
                 };
-                let text = if all.len() == 1 { says.as_str() } else { name };
-                cells.push(Cell::new(place, look, text).says(says.clone()));
+                cells.push(Cell::new(place, look, agent.says(words, clock)));
             }
             y += tall;
         }
@@ -499,23 +449,17 @@ mod tests {
     #[test]
     fn agents_and_files_go_below_and_alone_they_are_all_there_is() {
         let mut sight = song();
-        let agent = |provider: &str, state: &str| {
-            let value =
-                json!({ "provider": provider, "state": state, "since": 10_000_000 - 65 * 60_000 });
+        let agent = |state: &str| {
+            let since = 10_000_000 - 65 * 60_000;
+            let value = json!({ "provider": "opencode", "state": state, "since": since });
             Agent::read(&value, 0).unwrap().1.unwrap()
         };
         sight.agents_shown = true;
-        sight.agents = vec![agent("codex", "working")];
+        sight.agents = vec![agent("working")];
         assert_eq!(shown(&sight, false).size[1], 98.0);
         assert_eq!(
             says(&shown(&sight, false)).last(),
-            Some(&"Codex working · 1 h 5 min")
-        );
-        sight.agents.push(agent("claude", "waiting"));
-        assert_eq!(
-            says(&shown(&sight, false))[6..],
-            ["Claude", "Codex"],
-            "who waits, first"
+            Some(&"Working · 1 h 5 min")
         );
         let kept = |n: usize| Kept {
             path: format!("C:\\{n}.txt"),
@@ -540,7 +484,7 @@ mod tests {
         assert_eq!(says(&card).len(), 2);
         assert!(Agent::read(&json!({ "provider": "x", "state": "working" }), 0).is_none());
         assert_eq!(
-            Agent::read(&json!({ "provider": "codex", "state": "idle" }), 0)
+            Agent::read(&json!({ "provider": "opencode", "state": "idle" }), 0)
                 .unwrap()
                 .1,
             None

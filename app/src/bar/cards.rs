@@ -74,22 +74,27 @@ pub(crate) struct Allowance {
     pub percent: f32,
     pub resets_at: i64,
 }
+/// One day of OpenCode. The cost, in hundredths of a cent.
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
-pub(crate) struct Block {
+pub(crate) struct Day {
+    pub answers: u32,
     pub tokens: u64,
-    elapsed_percent: f32,
-    pub resets_at: i64,
+    pub cost: u64,
 }
+/// What OpenCode uses and what is left of its plan.
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
-pub(crate) struct Provider {
-    pub id: String,
-    pub name: String,
-    pub detected: Option<bool>,
+pub(crate) struct Coding {
+    /// Its sessions are on this PC.
+    pub here: bool,
+    /// There is a key for its plan.
+    pub key: bool,
     pub windows: Vec<Allowance>,
-    pub block: Option<Block>,
-    pub week_tokens: u64,
+    /// Seven, today the last; none without its sessions.
+    pub days: Vec<Day>,
+    /// Its last answer, Unix seconds.
+    pub last: i64,
 }
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
@@ -191,9 +196,9 @@ pub(crate) struct Readings {
     pub battery: Option<Option<(f32, bool)>>,
     pub load: Option<Load>,
     pub devices: Option<Vec<Device>>,
-    pub plans: Vec<Provider>,
-    /// Who is working, waiting or failed, the latest first.
-    pub agents: Vec<(String, String)>,
+    pub coding: Coding,
+    /// "working" or "error", and since when in milliseconds.
+    pub works: (String, i64),
     pub updates: Option<Option<Vec<Update>>>,
     pub copied: Copied,
     pub wifi: Option<Wifi>,
@@ -724,7 +729,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 );
             }
         }
-        "ai" => here = ai(&mut card, &style, own, on, &mut ring),
+        "ai" => here = coding(&mut card, &style, own, on, &mut ring),
         "updates" => match &on.seen.updates {
             Some(Some(found)) => {
                 let offered: Vec<&Update> = found
@@ -1176,109 +1181,6 @@ fn empty(device: &Device) -> bool {
     told && device.level <= 10.0 && device.settled != Some(false)
 }
 
-pub(crate) fn agent_glyph(id: &str) -> &'static str {
-    match id {
-        "claude" => "ai-claude",
-        "claude-app" => "ai-claude-app",
-        "chatgpt" | "codex" => "ai-openai",
-        "hermes" => "ai-hermes",
-        "cursor" => "ai-cursor",
-        "opencode" => "ai-opencode",
-        _ => "activity",
-    }
-}
-pub(crate) fn agent_colour(id: &str) -> Rgb {
-    let hex = match id {
-        "claude" | "claude-app" => "#d97757",
-        "cursor" => "#c6ccd8",
-        "opencode" => "#b3a1ff",
-        "hermes" => "#8fb3ff",
-        _ => "#10a37f",
-    };
-    parse(hex).unwrap_or(GREY)
-}
-/// The ground its mark stands on, in white: each its own, and never so light
-/// that the mark is lost.
-pub(crate) fn agent_ground(id: &str) -> Rgb {
-    let hex = match id {
-        "claude" | "claude-app" => "#d0694a",
-        "cursor" => "#17181c",
-        "opencode" => "#2a2626",
-        "hermes" => "#4a55a8",
-        "chatgpt" | "codex" => "#0d8a6b",
-        _ => "#66707d",
-    };
-    parse(hex).unwrap_or(GREY)
-}
-
-/// Every line of the hint of one plan.
-fn plan_lines(plan: &Provider, on: &Sight) -> Vec<String> {
-    let words = on.words;
-    let name = &plan.name;
-    if plan.detected == Some(false) {
-        return vec![format!("{name} · {}", words.get("panelFlow.notDetected"))];
-    }
-    let counted = |n: u64| words.with("w.aiTokens", "n", &tokens(n));
-    let resets = |at: i64| match local(at, &on.now) {
-        Some(when) => format!(
-            " · {}",
-            words.with("w.aiResets", "time", &words.weekday_time(&when))
-        ),
-        None => String::new(),
-    };
-    let week = format!(
-        "{name} · {}",
-        words.with("w.aiWeekTokens", "n", &counted(plan.week_tokens))
-    );
-    if !plan.windows.is_empty() {
-        let label = |label: &str| match label {
-            "week" => words.get("w.aiWeek").to_string(),
-            "month" => words.get("w.aiMonth").to_string(),
-            label => label.to_string(),
-        };
-        return plan
-            .windows
-            .iter()
-            .map(|w| {
-                format!(
-                    "{name} {} · {}%{}",
-                    label(&w.label),
-                    w.percent.round(),
-                    resets(w.resets_at)
-                )
-            })
-            .collect();
-    }
-    let unknown = format!("{name} · {}", words.get("w.aiQuotaUnknown"));
-    match &plan.block {
-        Some(block) => vec![
-            format!(
-                "{name} · {}: {}{}",
-                words.get("w.aiBlock"),
-                counted(block.tokens),
-                resets(block.resets_at)
-            ),
-            format!(
-                "{name} · {}",
-                words.with(
-                    "w.aiBlockElapsed",
-                    "n",
-                    &block.elapsed_percent.round().to_string()
-                )
-            ),
-            week,
-            unknown,
-        ],
-        None => {
-            let mut lines = vec![format!("{name} · {}", words.get("w.aiIdle")), unknown];
-            if plan.week_tokens > 0 {
-                lines.push(week);
-            }
-            lines
-        }
-    }
-}
-
 /// The local moment of a time in seconds, from the one that is known now.
 pub(crate) fn local(at: i64, now: &Now) -> Option<Now> {
     if at <= 0 {
@@ -1295,144 +1197,88 @@ pub(crate) fn local(at: i64, now: &Now) -> Option<Now> {
     })
 }
 
-fn ai(card: &mut Card, style: &Style, own: Option<Rgb>, on: &Sight, ring: Fill) -> bool {
-    let words = on.words;
-    let only = style.text("provider");
-    let view = style.text("aiView");
-    let wanted =
-        |id: &str| only.is_empty() || id == only || (id == "claude-app" && only == "claude");
-    let known = |plan: &&Provider| plan.detected != Some(false);
-    if view == "activity" || view == "both" {
-        let busy: Vec<&(String, String)> =
-            on.seen.agents.iter().filter(|(id, _)| wanted(id)).collect();
-        let nothing = !on
-            .seen
-            .plans
-            .iter()
-            .filter(known)
-            .any(|plan| only.is_empty() || plan.id == only);
-        if !busy.is_empty() || view == "activity" || nothing {
-            let waiting = busy.iter().find(|(_, state)| state != "working");
-            let first = waiting.or(busy.first());
-            let id = first.map_or("", |(id, _)| id.as_str());
-            let name = if style.on("privateActivity") {
-                String::new()
-            } else {
-                super::minds::name_of(id)
-            };
-            let label = match first.map(|(_, state)| state.as_str()) {
-                Some("waiting") => words.with("notch.agentPaused", "agent", &name),
-                Some("error") => words.with("notch.agentError", "agent", &name),
-                Some(_) => words.with("notch.agentWorking", "agent", &name),
-                None => words.get("sessions.idle").into(),
-            };
-            let label = label.trim().to_string();
-            let tint = own.unwrap_or(if waiting.is_some() { RED } else { GREEN });
-            let mut shown = word_ring(&busy.len().to_string(), agent_glyph(id), tint);
-            shown.glyph_tint = (!id.is_empty()).then(|| agent_colour(id));
-            ring(card, shown, &label);
-            card.alarm = waiting.is_some();
-            card.hint = label;
-            return true;
-        }
-    }
-    let plans: Vec<&Provider> = on
-        .seen
-        .plans
-        .iter()
-        .filter(|plan| {
-            if only.is_empty() {
-                known(plan)
-            } else {
-                plan.id == only
-            }
-        })
-        .filter(|plan| !style.on("quotaOnly") || !plan.windows.is_empty())
-        .collect();
-    let state_of = |plan: &Provider| {
-        on.seen
-            .agents
-            .iter()
-            .find(|(id, _)| *id == plan.id)
-            .map(|(_, state)| state.as_str())
-    };
-    let those = |wanted: &[&str]| -> Vec<&Provider> {
-        plans
-            .iter()
-            .copied()
-            .filter(|plan| state_of(plan).is_some_and(|state| wanted.contains(&state)))
-            .collect()
-    };
-    let shown = [those(&["waiting", "error"]), those(&["working"])]
-        .into_iter()
-        .find(|found| !found.is_empty())
-        .unwrap_or_else(|| plans.clone());
-    let mut hint: Vec<String> = plans.iter().flat_map(|plan| plan_lines(plan, on)).collect();
-    hint.push(words.get("w.aiLocal").into());
-    if shown.is_empty() {
-        ring(
-            card,
-            word_ring("—", "activity", own.unwrap_or_else(|| accent("ai"))),
-            words.get("w.ai"),
+/// Every line of the hint of OpenCode: what it does, its plan and its days.
+fn coding_lines(on: &Sight) -> Vec<String> {
+    let (words, coding) = (on.words, &on.seen.coding);
+    let mut all = vec![format!(
+        "OpenCode · {}",
+        super::minds::state(on.seen, &on.now, words).0
+    )];
+    for one in &coding.windows {
+        let of = match one.label.as_str() {
+            "week" => words.get("w.aiWeek"),
+            "month" => words.get("w.aiMonth"),
+            other => other,
+        };
+        let left = (100.0 - one.percent).clamp(0.0, 100.0);
+        let when = local(one.resets_at, &on.now).map(|when| words.weekday_time(&when));
+        let when = when.map(|when| words.with("w.aiResets", "time", &when));
+        let left = format!("{of} · {left:.0}% {}", words.get("w.aiRemaining"));
+        all.push(
+            [Some(left), when]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · "),
         );
-        card.hint = words.get("w.aiNone").into();
-        return false;
     }
-    let turn = if style.not_off("rotate") { on.turn } else { 0 };
-    let plan = shown[turn % shown.len()];
-    let most = plan
+    if let Some(today) = coding.days.last() {
+        let used = words.with("w.aiTokens", "n", &tokens(today.tokens));
+        let cost = super::minds::dollars(today.cost);
+        let used = [Some(used), cost].into_iter().flatten().collect::<Vec<_>>();
+        all.push(format!(
+            "{} · {}",
+            words.get("opencode.today"),
+            used.join(" · ")
+        ));
+    }
+    all
+}
+
+fn coding(card: &mut Card, style: &Style, own: Option<Rgb>, on: &Sight, ring: Fill) -> bool {
+    let (words, coding) = (on.words, &on.seen.coding);
+    let glyph = "ai-opencode";
+    let works = on.seen.works.0 == "working";
+    let most = coding
         .windows
         .iter()
-        .map(|w| w.percent)
-        .fold(None, |most: Option<f32>, percent| {
-            Some(most.map_or(percent, |most| most.max(percent)))
-        });
-    let (mut circle, label) =
-        match most {
-            Some(spent) => (
-                percent_ring(
-                    (100.0 - spent).clamp(0.0, 100.0),
-                    "%",
-                    agent_glyph(&plan.id),
-                    own.unwrap_or_else(|| spent_colour(spent)),
-                ),
-                format!("{} · {}", plan.name, words.get("w.aiRemaining")),
-            ),
-            // Local records count tokens, not what is left of a plan.
-            None => {
-                let recorded = plan.block.as_ref().map_or(0, |block| block.tokens).max(
-                    if plan.block.is_some() {
-                        0
-                    } else {
-                        plan.week_tokens
-                    },
-                );
-                let recorded = if recorded == 0 {
-                    plan.week_tokens
-                } else {
-                    recorded
-                };
-                let text = if recorded > 0 {
-                    format!("~{}", tokens(recorded).replace(' ', ""))
-                } else {
-                    "?".into()
-                };
-                let label = if recorded > 0 {
-                    format!("{} · {}", plan.name, words.get("refine.estimate"))
-                } else {
-                    plan.name.clone()
-                };
-                let tint = own.unwrap_or(GREEN);
-                (word_ring(&text, agent_glyph(&plan.id), tint), label)
-            }
-        };
-    circle.glyph_tint = Some(agent_colour(&plan.id));
-    ring(card, circle, &label);
-    card.hint = hint.join("\n");
-    card.alarm = plans
-        .iter()
-        .any(|plan| plan.windows.iter().any(|w| w.percent >= 95.0));
-    shown.iter().any(|plan| plan.detected != Some(false))
+        .max_by(|a, b| a.percent.total_cmp(&b.percent));
+    let today = coding.days.last();
+    let plan = most.filter(|_| style.text("shows") != "today" || today.is_none());
+    let (circle, says) = match (plan, today) {
+        (Some(most), _) => {
+            let left = (100.0 - most.percent).clamp(0.0, 100.0);
+            let tint = own.unwrap_or_else(|| spent_colour(most.percent));
+            (
+                percent_ring(left, "%", glyph, tint),
+                words.get("w.aiRemaining"),
+            )
+        }
+        (None, Some(today)) => {
+            let used = tokens(today.tokens).replace(' ', "");
+            let tint = own.unwrap_or(GREEN);
+            (word_ring(&used, glyph, tint), words.get("opencode.today"))
+        }
+        (None, None) => {
+            ring(card, word_ring("", glyph, own.unwrap_or(GREY)), "OpenCode");
+            let says = match coding.key {
+                true => "opencode.noPlan",
+                false => "opencode.connectHint",
+            };
+            card.hint = format!("OpenCode\n{}", words.get(says));
+            card.dim = true;
+            return coding.key;
+        }
+    };
+    let says = match works {
+        true => words.get("opencode.works"),
+        false => says,
+    };
+    ring(card, circle, &format!("OpenCode · {says}"));
+    card.mark = works.then_some("agent-working");
+    card.hint = coding_lines(on).join("\n");
+    card.alarm = on.seen.works.0 == "error" || most.is_some_and(|most| most.percent >= 95.0);
+    true
 }
 
 /// The first line of the note that is open, and how many there are.
@@ -1688,38 +1534,42 @@ mod tests {
     }
 
     #[test]
-    fn what_is_left_of_a_plan_and_who_is_working() {
+    fn what_is_left_of_the_plan_and_what_was_used() {
         let mut seen = Readings {
-            plans: of(json!([
-                { "id": "codex", "name": "Codex", "windows": [
-                    { "label": "5h", "percent": 30, "resets_at": NOW.ms / 1000 + 3600 }, { "label": "week", "percent": 62 } ] },
-                { "id": "claude", "name": "Claude", "week_tokens": 1_260_000 },
-                { "id": "cursor", "name": "Cursor", "detected": false } ])),
+            coding: of(
+                json!({ "here": true, "key": true, "days": [{ "tokens": 9_000 }, { "tokens": 1_260_000, "cost": 4_200 }], "windows": [
+                { "label": "5h", "percent": 30, "resets_at": NOW.ms / 1000 + 3600 }, { "label": "week", "percent": 62 } ] }),
+            ),
             ..Default::default()
         };
-        let card = shown("ai", json!({}), &seen);
-        assert_eq!(brief(&card), "38% ai-openai");
-        assert_eq!(card.tint, AMBER);
+        let card = shown("ai", json!({ "span": 2 }), &seen);
+        assert_eq!(brief(&card), "38% ai-opencode, OpenCode · left");
+        assert_eq!((card.tint, card.mark), (AMBER, None));
         assert!(
-            card.hint
-                .starts_with("Codex 5h · 30% · resets Wed 05:05 PM"),
+            card.hint.contains("5h · 70% left · resets Wed 05:05 PM"),
             "{}",
             card.hint
         );
-        let claude = shown("ai", json!({ "provider": "claude", "span": 2 }), &seen);
+        assert!(
+            card.hint.contains("Today · 1.3 M tokens · $0.42"),
+            "{}",
+            card.hint
+        );
+        let today = json!({ "shows": "today", "span": 2 });
         assert_eq!(
-            brief(&claude),
-            "~1.3M ai-claude, Claude · Approx. recorded usage"
+            brief(&shown("ai", today, &seen)),
+            "1.3M ai-opencode, OpenCode · Today"
         );
-        seen.agents = vec![("claude".into(), "waiting".into())];
-        let busy = shown("ai", json!({ "aiView": "both", "span": 2 }), &seen);
+        seen.works = ("working".into(), NOW.ms - 60_000);
+        let busy = shown("ai", json!({ "span": 2 }), &seen);
+        assert!(busy.mark.is_some() && busy.hint.contains("Working · 1 min"));
+        // With nothing known of it there is no number.
+        let none = shown("ai", json!({}), &Readings::default());
         assert!(
-            busy.alarm && brief(&busy).starts_with("1 ai-claude, "),
+            none.dim && brief(&none) == " ai-opencode",
             "{}",
-            brief(&busy)
+            brief(&none)
         );
-        // Whoever is at work comes first.
-        assert!(brief(&shown("ai", json!({}), &seen)).contains("ai-claude"));
     }
 
     #[test]
@@ -1752,32 +1602,5 @@ mod tests {
             json!({ "title": "Song", "artist": "", "playing": true }),
         ));
         assert_eq!(brief(&shown("media", json!({}), &seen)), "Song by Media");
-    }
-
-    #[test]
-    fn the_mark_of_every_agent_is_seen_on_its_ground_and_is_its_own() {
-        use crate::colour::contrast;
-        let all = [
-            "claude",
-            "claude-app",
-            "codex",
-            "chatgpt",
-            "hermes",
-            "cursor",
-            "opencode",
-        ];
-        let mut grounds = std::collections::HashSet::new();
-        for id in all {
-            let mark = agent_glyph(id);
-            assert!(
-                super::super::words::glyph(mark).is_some(),
-                "{id} has no mark"
-            );
-            assert_ne!(mark, "activity", "{id}");
-            let ground = agent_ground(id);
-            assert!(contrast(ground, [255; 3]) >= 3.0, "{id} is not seen");
-            grounds.insert(ground);
-        }
-        assert_eq!(grounds.len(), 5, "each has its own ground");
     }
 }

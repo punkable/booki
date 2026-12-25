@@ -15,7 +15,7 @@ import { SEARCH_ALIASES, SEARCH_INDEX, SEARCH_PARENT } from "../data/search.js";
 const LANGUAGES = ["en", "es", "pt", "fr", "de"];
 const LOCALES = { en: "en-US", es: "es-ES", pt: "pt-BR", fr: "fr-FR", de: "de-DE" };
 const GLYPHS = [
-  "activity", "ai-claude", "ai-claude-app", "ai-cursor", "ai-hermes", "ai-openai", "ai-opencode", "battery", "bluetooth", "calendar", "camera",
+  "activity", "ai-opencode", "battery", "bluetooth", "calendar", "camera",
   "chevron-right", "clipboard", "clock", "cloud-sun", "cpu", "device-keyboard", "disk", "download", "external", "folder", "gamepad", "globe",
   "grid", "headphones", "lightbulb", "lock", "memory", "mic", "moon", "mouse", "music", "note", "pencil", "plus", "refresh", "settings", "sparkles",
   "timer", "tray", "trash", "volume", "wifi", "x", "zap",
@@ -26,11 +26,11 @@ const TEXTS = [
   "a11y.dock", "a11y.running", "a11y.runningWindows", "a11y.unread", "aw.notOpen", "aw.window", "aw.windows", "clip.empty", "clip.image",
   "conn.noAdapter", "conn.off", "conn.offline", "conn.on", "conn.open", "dev.charging", "dl.done", "dl.drop", "dl.failed",
   "dock.attention", "dock.emptyAdd", "drag.makeGroup", "drop.addTo", "focus.allDone", "focus.finished", "focus.noCity", "focus.weatherError",
-  "group.new", "hex.dictate", "hex.listening", "hint.pickWindow", "m.newWindow", "m.pin", "m.remove", "m.separator", "m.settings", "notch.agentError",
-  "notch.agentPaused", "notch.agentWorking", "notch.batteryLow", "notch.focusDone", "notch.muted", "notes.count", "overhaul.addWidget", "panelFlow.notDetected", "perr.appInstaller", "refine.estimate",
-  "rgb.off", "sessions.activity", "sessions.idle", "suggest.after", "suggest.hour", "trash.name", "up.none", "up.some", "w.ai", "w.aiBlock",
-  "w.aiBlockElapsed", "w.aiIdle", "w.aiLocal", "w.aiMonth", "w.aiNone", "w.aiQuotaUnknown", "w.aiRemaining", "w.aiResets", "w.aiTokens", "w.aiWeek",
-  "w.aiWeekTokens", "w.battery", "w.bluetooth", "w.calendar", "w.clipboard", "w.clock", "w.collector", "w.devices", "w.devicesNone", "w.disk",
+  "group.new", "hex.dictate", "hex.listening", "hint.pickWindow", "m.newWindow", "m.pin", "m.remove", "m.separator", "m.settings", 
+  "notch.batteryLow", "notch.focusDone", "notch.muted", "notes.count", "overhaul.addWidget", "perr.appInstaller", 
+  "rgb.off", "suggest.after", "suggest.hour", "trash.name", "up.none", "up.some", "w.ai", 
+  "w.aiMonth", "w.aiRemaining", "w.aiResets", "w.aiTokens", "w.aiWeek",
+  "w.battery", "w.bluetooth", "w.calendar", "w.clipboard", "w.clock", "w.collector", "w.devices", "w.devicesNone", "w.disk",
   "w.focus", "w.lighting", "w.media", "w.mediaIdle", "w.muted", "w.net", "w.notes", "w.notesEmpty", "w.system", "w.updates", "w.volume",
   "w.weather", "w.wifi", "w.winsettings", "widget.lightingDesc", "widget.winsettingsDesc",
 ];

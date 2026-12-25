@@ -94,7 +94,8 @@ pub(crate) enum Heard {
     Updates(Result<Vec<crate::plugin_tools::AppUpdate>, String>),
     Updated(String, Result<(), String>),
     /// The windows of the AI tools, and the ones that call.
-    Minds(Vec<(String, isize)>, Vec<isize>),
+    /// The windows of OpenCode, and whether one asks for attention.
+    Minds(Vec<isize>, bool),
     /// The sensors, and whether their program is here.
     Warmth(Option<Vec<crate::sensors::Sensor>>, bool),
     Warmed(Result<Vec<crate::sensors::Sensor>, String>),
@@ -159,9 +160,7 @@ fn sample_of(kind: &str) -> bool {
     };
     match kind {
         "ai" if !all["minds"].is_null() => {
-            let all = pairs("minds").enumerate();
-            let all = all.map(|(nth, (id, ..))| (id, nth as isize + 1));
-            hears(Heard::Minds(all.collect(), Vec::new()));
+            hears(Heard::Minds(vec![1], false));
         }
         "wifi" => {
             let all = pairs("networks").map(|(ssid, signal, _)| crate::connectivity::WifiNetwork {
@@ -939,7 +938,7 @@ impl Stage {
             }
             Heard::Updates(all) => gauge.fresh.list = Some(all),
             Heard::Minds(windows, calls) => {
-                gauge.minds.windows = Some(windows);
+                gauge.minds.windows = windows;
                 gauge.minds.calls = calls;
             }
             Heard::Went(true) => return self.close_gauge(),
@@ -1365,23 +1364,21 @@ impl Stage {
             return;
         };
         match what {
-            Mind::How => gauge.minds.how = !gauge.minds.how,
             Mind::Look => {
                 gauge.minds.gone = false;
                 spawn(async {
-                    let plans = crate::ai_watch::ai_usage(Some(true)).await;
-                    if let Ok(plans) = serde_json::to_value(plans) {
-                        tell(Tell::Said(Topic::Plans, plans));
+                    let now = crate::ai_watch::usage(true).await;
+                    if let Ok(now) = serde_json::to_value(now) {
+                        tell(Tell::Said(Topic::Plans, now));
                     }
                 });
                 std::thread::spawn(look_at_minds);
             }
-            Mind::Go(id, window) => {
+            Mind::Go(window) => {
                 std::thread::spawn(move || {
                     // It may be the window of something else by now.
-                    let own = win::agent_windows().into_iter();
-                    let there = own.into_iter().any(|one| one == (id.as_str(), window));
-                    let went = there && win::focus_window(window);
+                    let went =
+                        win::opencode_windows().contains(&window) && win::focus_window(window);
                     hears(Heard::Went(went));
                     if !went {
                         look_at_minds();
@@ -1526,11 +1523,12 @@ fn read_warmth() {
 
 /// Whose windows are open.
 fn look_at_minds() {
-    let windows = win::agent_windows().into_iter();
-    let windows = windows.map(|(id, window)| (id.to_string(), window));
-    let calls = crate::windows_commands::attention_windows().into_iter();
-    let calls = calls.map(|one| one as isize);
-    hears(Heard::Minds(windows.collect(), calls.collect()));
+    let windows = win::opencode_windows();
+    let calls = crate::windows_commands::attention_windows();
+    let calls = calls
+        .into_iter()
+        .any(|one| windows.contains(&(one as isize)));
+    hears(Heard::Minds(windows, calls));
 }
 
 /// So the desk can begin with one.

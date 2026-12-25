@@ -193,13 +193,13 @@ With transparency turned off in Windows, the dock is opaque.
 </details>
 
 <details>
-<summary><b>The notch and AI agents</b></summary>
+<summary><b>The notch and OpenCode</b></summary>
 
-<p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="The Booki notch over a night pond: at rest with a timer, in one line, and open with the timer and two agents at work" /></p>
+<p align="center"><img src="docs/presentation/island-en.jpg" width="1000" alt="The Booki notch over a night pond: at rest with a timer, in one line, and open with the timer and OpenCode at work" /></p>
 
-Supported agents at work are listed when you open the notch and never show up by themselves. Set separate rules for maximized windows and playing video. In full screen, choose whether a critical battery can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
+OpenCode is shown in the notch while it works, when you open it, and it tells you once a long task ends if you were doing something else. Set separate rules for maximized windows and playing video. In full screen, choose whether a critical battery can interrupt you. If a player does not publish its playback status to Windows, automatic detection can miss it.
 
-The optional AI widget shows **Activity**, **Usage** or both. Activity lists recognized desktop windows, including ChatGPT, Claude, OpenCode and Hermes Agent; select a row to return to its window. It omits window titles and conversation text. A recognized window does not imply access to usage data or agent progress.
+The optional **OpenCode widget** shows what is left of your OpenCode Go plan, what you use each day (tokens, answers and cost) and whether it is working, and takes you to its window. It reads only times and amounts from OpenCode's own records on your PC, never your messages. Booki does not read other AI tools: they keep nothing on the PC that could be told truthfully.
 
 </details>
 

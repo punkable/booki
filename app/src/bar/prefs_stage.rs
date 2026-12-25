@@ -94,7 +94,6 @@ pub(crate) enum Fact {
     Senders(Vec<Program>),
     /// A colour of the screen, for the accent or for a pin.
     Colour(String, bool),
-    Bridge(widgets::Bridge),
     Shelf(prefs::Shelf),
     Ideas(Vec<home::Idea>),
     Weight(crate::metrics::AppUsage),
@@ -532,7 +531,6 @@ impl Stage {
             Fact::Access(access) => facts.access = Some(access),
             Fact::Senders(all) => facts.senders = all,
             Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
-            Fact::Bridge(bridge) => facts.bridge = bridge,
             Fact::Shelf(shelf) => facts.shelf = Some(shelf),
             Fact::Ideas(all) => facts.ideas = all,
             Fact::Weight(now) => {
@@ -1124,7 +1122,6 @@ impl Stage {
         open.panel.scroll_to(0.0);
         open.panel.scroll = 0.0;
         self.show_prefs(None);
-        spawn(async { told_bridge(crate::agent_bridge_status().await) });
         spawn(async {
             know(Fact::ClipFailed(
                 crate::clipboard::clipboard_storage_failed(),
@@ -1894,18 +1891,6 @@ impl Stage {
                 "openrgb".into(),
                 None,
             ))),
-            "statusline" => {
-                let open = self.desk.prefs.as_ref();
-                let on = !open.is_some_and(|open| open.state.facts.bridge.statusline);
-                spawn(async move { told_bridge(crate::agent_statusline_set(on).await) });
-            }
-            "hooks" => {
-                let open = self.desk.prefs.as_ref();
-                let agents = open.map(|open| open.state.facts.bridge.agents.clone());
-                let mut agents = agents.into_iter().flatten();
-                let on = !agents.any(|(id, on)| id == about && on);
-                spawn(async move { told_bridge(crate::agent_hooks_set(about, on).await) });
-            }
             "clear-clips" => {
                 if self.arm("clear-clips", ARMED) {
                     spawn(async move {
@@ -2161,24 +2146,6 @@ pub(super) fn new_widget(widget: &str) -> PinnedApp {
         widget: Some(widget.into()),
         style: Some(json!({})),
         ..Default::default()
-    }
-}
-
-fn told_bridge(status: Result<crate::agent_bridge::BridgeStatus, String>) {
-    match status {
-        Ok(now) => {
-            let agents = now.agents.iter().filter(|one| one.available);
-            know(Fact::Bridge(widgets::Bridge {
-                statusline: now.statusline,
-                seen: now.statusline_seen,
-                limits: now.statusline_limits,
-                agents: agents.map(|one| (one.id.to_string(), one.hooks)).collect(),
-            }));
-        }
-        Err(error) => {
-            log::warn!("Settings: agents: {error}");
-            know(Fact::Told(3, "overhaul.failed"));
-        }
     }
 }
 

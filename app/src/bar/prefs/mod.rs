@@ -86,8 +86,6 @@ pub(crate) struct Facts {
     /// Whether Windows lets it hear other apps, and those that speak.
     pub access: Option<String>,
     pub senders: Vec<Program>,
-    /// What agents report of themselves.
-    pub bridge: widgets::Bridge,
     /// Cities that were found: their name and where they are.
     pub cities: Vec<(String, String)>,
     /// The apps of this PC, and the pins whose file is gone.
@@ -710,7 +708,7 @@ pub(crate) mod tests {
     /// names in any script: a page is drawn all the same, and never ends Booki.
     #[test]
     fn no_page_falls_over_strange_settings() {
-        const STYLES: [&str; 22] = [
+        const STYLES: [&str; 21] = [
             "color",
             "cities",
             "city",
@@ -725,8 +723,7 @@ pub(crate) mod tests {
             "variant",
             "span",
             "icon",
-            "aiView",
-            "provider",
+            "shows",
             "metrics",
             "format",
             "device",

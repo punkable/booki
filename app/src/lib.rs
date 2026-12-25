@@ -8,11 +8,6 @@
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 mod activity;
-mod agent_activity;
-mod agent_bridge;
-#[cfg(any(windows, test))]
-mod agent_windows;
-mod ai_usage;
 mod ai_watch;
 mod airpods;
 mod app_catalog;
@@ -63,6 +58,7 @@ mod note_journal;
 mod notifications;
 mod on_screen;
 mod opencode;
+mod other_tools;
 mod partners;
 mod pin_care;
 mod pins_merge;
@@ -95,7 +91,6 @@ mod watch;
 mod weather;
 mod win;
 mod windows_commands;
-mod zst;
 
 use host::AppHandle;
 
@@ -140,12 +135,6 @@ fn launched_at_login() -> bool {
     LAUNCHED_AT_LOGIN.load(Ordering::Relaxed)
 }
 
-/// Claude Code / Codex sessions that are working, waiting or just done,
-/// for a notch window that just loaded (changes arrive as events).
-fn agent_activity() -> Vec<agent_activity::Activity> {
-    agent_activity::current()
-}
-
 /// Download, verify and install a plugin the person chose in Settings.
 async fn plugin_install(id: String) -> Result<String, String> {
     let plugin = plugins::find(&id).ok_or("unknown plugin")?;
@@ -187,22 +176,7 @@ pub fn agent_cli() -> bool {
     if win::shortcut::run_cli() {
         return true;
     }
-    agent_bridge::run_cli() || partners::run_errand()
-}
-
-/// Booki's Claude Code status line and each agent's hooks (opt-in).
-async fn agent_bridge_status() -> Result<agent_bridge::BridgeStatus, String> {
-    util::blocking(agent_bridge::status).await
-}
-async fn agent_statusline_set(on: bool) -> Result<agent_bridge::BridgeStatus, String> {
-    crate::host::spawn_blocking(move || agent_bridge::set_statusline(on))
-        .await
-        .map_err(|e| e.to_string())?
-}
-async fn agent_hooks_set(agent: String, on: bool) -> Result<agent_bridge::BridgeStatus, String> {
-    crate::host::spawn_blocking(move || agent_bridge::set_hooks(&agent, on))
-        .await
-        .map_err(|e| e.to_string())?
+    other_tools::run_cli() || partners::run_errand()
 }
 
 pub fn run() {
@@ -234,12 +208,8 @@ pub fn run() {
 fn begin(app: &AppHandle) {
     log::info!("Booki backend started");
     dock_window::start_monitor_follow(*app);
-    {
-        let handle = *app;
-        agent_activity::start(config::watch_agent_activity, move |activity| {
-            let _ = handle.emit(agent_activity::EVENT, activity);
-        });
-    }
+    opencode::start(app);
+    other_tools::once();
     #[cfg(windows)]
     signals::start(app);
     clipboard::start(app);

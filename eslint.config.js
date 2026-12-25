@@ -17,7 +17,7 @@ export default [
   },
   {
     // What is drawn in the page of the film, with what launch.mjs puts there.
-    files: ["tools/presentation/launch*"],
+    files: ["tools/presentation/{launch,launch-scenes,icons}.{js,mjs}"],
     languageOptions: { ecmaVersion: 2022, globals: { ...globals.node, ...globals.browser } },
     rules: { "no-undef": "off", "no-unused-vars": "off" },
   },

@@ -1,5 +1,6 @@
 //! OpenCode Go over its documented address, with the person's own key.
-use crate::ai_usage::{rfc3339_seconds, UsageWindow};
+use crate::clock::rfc3339_seconds;
+use crate::opencode::UsageWindow;
 use crate::util::Secret;
 use serde::Serialize;
 use serde_json::{json, Value};
