@@ -101,7 +101,9 @@ fn first_dock(used: Vec<(String, String)>, words: &Words) -> Vec<PinnedApp> {
     let mut seen = std::collections::HashSet::new();
     let mut all = Vec::new();
     for (name, path) in used {
-        if all.len() < 8 && belongs(&path) && seen.insert(path.to_lowercase()) {
+        // A shortcut and its program are one app.
+        let same = || crate::programs::of(&path).key;
+        if all.len() < 8 && belongs(&path) && seen.insert(same()) {
             pins::add(&mut all, None, &name, &path, "app");
         }
     }
