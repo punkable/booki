@@ -112,7 +112,7 @@ Every detail, file by file, is in [Privacy and your data](docs/PRIVACY.md).
 2. Drag apps and folders onto the bar. Drop one on another to group them.
 3. Right-click the bar for everything else, or open **Settings › Assistant** and let Booki tidy it.
 
-Windows may show a SmartScreen warning, because the installers are not signed with a Microsoft certificate. Booki checks the signature of each update by itself.
+Windows may show a SmartScreen warning, because the installers do not have a Windows certificate yet. Booki checks the signature of each update by itself. See the [code signing policy](docs/CODE_SIGNING.md).
 
 <details>
 <summary><b>Everyday controls</b></summary>
@@ -259,6 +259,6 @@ Rust, Win32, Direct2D and DirectWrite, and nothing under it. How it is laid out,
 
 [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) © Microsoft Corporation, [MIT](assets/licenses/fluent-system-icons.txt).
 
-[MIT](LICENSE) · [Terms of use and plugin notice](TERMS.md). Booki by [Punkable](https://github.com/punkable) · [@0xPunki](https://x.com/0xPunki).
+[MIT](LICENSE) · [Terms of use and plugin notice](TERMS.md) · [Privacy](docs/PRIVACY.md) · [Code signing policy](docs/CODE_SIGNING.md). Booki by [Punkable](https://github.com/punkable) · [@0xPunki](https://x.com/0xPunki).
 
 Emoji artwork: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft, MIT. AI provider logos: [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT); the marks belong to their owners. Device glyphs: [Lucide](https://lucide.dev/) (ISC). Optional city weather: [Open-Meteo](https://open-meteo.com/). The presentation uses the official Booki logo, [Inter](tools/presentation/fonts/OFL.txt) under the SIL Open Font License, and no third-party music. See the [visual identity guidelines](docs/brand/README.md).

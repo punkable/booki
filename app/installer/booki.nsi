@@ -28,6 +28,10 @@ RequestExecutionLevel user
 
 Name "${NAME}"
 OutFile "${OUT}"
+; To sign what is inside before it is wrapped (scripts/package.mjs).
+!ifdef STEP
+  !uninstfinalize '${STEP} "%1"' = 0
+!endif
 BrandingText "Booki ${VERSION}"
 InstallDir "$LOCALAPPDATA\${NAME}"
 

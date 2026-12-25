@@ -16,7 +16,7 @@ on:
       measure:
         description: Look at the bar drawn by Rust on a real Windows, or weigh Booki Dev too
         type: choice
-        options: ['no', bar, panels, prefs, strip, stress, wild, readme, film, flow, wide, install]
+        options: ['no', bar, panels, prefs, strip, stress, wild, readme, film, flow, wide, install, sign]
         default: 'no'
 permissions:
   contents: read
@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
-    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'strip' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme' && inputs.measure != 'film' && inputs.measure != 'flow' && inputs.measure != 'wide' && inputs.measure != 'install'
+    if: inputs.measure != 'bar' && inputs.measure != 'panels' && inputs.measure != 'prefs' && inputs.measure != 'strip' && inputs.measure != 'stress' && inputs.measure != 'wild' && inputs.measure != 'readme' && inputs.measure != 'film' && inputs.measure != 'flow' && inputs.measure != 'wide' && inputs.measure != 'install' && inputs.measure != 'sign'
     uses: ./.github/workflows/checks.yml
   build:
     name: Package Windows ${{ matrix.arch }} (not runtime verification)
@@ -134,7 +134,7 @@ jobs:
           path: bar/
   install:
     name: Installed, updated from the last one, and taken off
-    if: inputs.measure == 'install'
+    if: inputs.measure == 'install' || inputs.measure == 'sign'
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
@@ -150,8 +150,14 @@ jobs:
       - name: NSIS, where it is not yet
         shell: pwsh
         run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { choco install nsis -y --no-progress }
-      - run: node scripts/package.mjs --target x86_64-pc-windows-msvc
-      - shell: pwsh
+      # The way of a release with a certificate, with one made for the test.
+      - if: inputs.measure == 'sign'
+        shell: pwsh
+        run: ./scripts/sign-windows.ps1
+      - if: inputs.measure == 'install'
+        run: node scripts/package.mjs --target x86_64-pc-windows-msvc
+      - if: inputs.measure == 'install'
+        shell: pwsh
         run: ./scripts/install-windows.ps1 -Setup (Get-ChildItem app/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
       - uses: actions/upload-artifact@v7
         if: always()

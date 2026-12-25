@@ -523,19 +523,29 @@ impl<'a> Build<'a> {
         }
     }
 
+    /// Room for some choices in even rows, each as wide as all of it: none is
+    /// left by itself with a hole beside it.
+    pub(crate) fn even(&mut self, count: usize, least: f32) -> Vec<[f32; 4]> {
+        let most = ((self.wide - IN) / least).floor().clamp(1.0, 4.0) as usize;
+        let rows = count.div_ceil(most).max(1);
+        let [x, y, ..] = self.row(rows as f32 * 48.0 + 20.0);
+        let room = self.wide - IN * 2.0;
+        let mut all = Vec::with_capacity(count);
+        for row in 0..rows {
+            let many = count / rows + usize::from(row < count % rows);
+            let wide = (room - 8.0 * (many as f32 - 1.0)) / many as f32;
+            all.extend((0..many).map(|nth| {
+                let left = x + IN + nth as f32 * (wide + 8.0);
+                [left, y + 14.0 + row as f32 * 48.0, wide, 40.0]
+            }));
+        }
+        all
+    }
+
     pub(crate) fn flags(&mut self, all: &[(&'static str, bool, &'static str, &str)]) {
-        let many = ((self.wide - IN) / 176.0).floor().clamp(1.0, 4.0);
-        let wide = (self.wide - IN * 2.0 - 8.0 * (many - 1.0)) / many;
-        let many = many as usize;
-        let rows = all.len().div_ceil(many) as f32;
-        let [x, y, ..] = self.row(rows * 48.0 + 20.0);
-        for (nth, (path, usual, glyph, says)) in all.iter().enumerate() {
-            let place = [
-                x + IN + (nth % many) as f32 * (wide + 8.0),
-                y + 14.0 + (nth / many) as f32 * 48.0,
-                wide,
-                40.0,
-            ];
+        let places = self.even(all.len(), 176.0);
+        for ((path, usual, glyph, says), place) in all.iter().zip(places) {
+            let y = place[1];
             self.places.push(((*says).into(), y));
             let on = self.on(path, *usual);
             let act = Act::Pref(Pref::Set(path, (!on).into()));

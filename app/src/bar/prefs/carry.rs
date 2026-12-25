@@ -50,24 +50,8 @@ impl Carry {
 
 /// One or none of a few, beside each other.
 fn choices(to: &mut Build, all: &[(&'static str, bool, &'static str, &'static str)]) {
-    let many = ((to.wide - 16.0) / 200.0).floor().clamp(1.0, 4.0);
-    // Four in two rows of two, and not one by itself.
-    let many = if many == 3.0 && all.len() == 4 {
-        2.0
-    } else {
-        many
-    };
-    let wide = (to.wide - 32.0 - 8.0 * (many - 1.0)) / many;
-    let many = many as usize;
-    let rows = all.len().div_ceil(many) as f32;
-    let [x, y, ..] = to.row(rows * 48.0 + 20.0);
-    for (nth, (id, on, glyph, key)) in all.iter().enumerate() {
-        let place = [
-            x + 16.0 + (nth % many) as f32 * (wide + 8.0),
-            y + 14.0 + (nth / many) as f32 * 48.0,
-            wide,
-            40.0,
-        ];
+    let places = to.even(all.len(), 200.0);
+    for ((id, on, glyph, key), place) in all.iter().zip(places) {
         let cell = Cell::new(place, Look::Flag(glyph), to.t(key)).chosen(*on);
         to.push(cell.does(act("carry-part", id)));
     }
@@ -225,6 +209,16 @@ mod tests {
                     cell.at[0] + cell.at[2] <= wide + 0.5,
                     "{lang} {wide} {cell:?}"
                 );
+            }
+            // The choices fill their rows: none is alone with a hole beside it.
+            let flags = sheet.cells.iter();
+            let flags = flags.filter(|cell| matches!(cell.look, Look::Flag(_)));
+            let ends: Vec<[f32; 2]> = flags.map(|c| [c.at[1], c.at[0] + c.at[2]]).collect();
+            let far = ends.iter().map(|end| end[1]).fold(0.0, f32::max);
+            for [y, _] in &ends {
+                let row = ends.iter().filter(|end| end[0] == *y);
+                let end = row.map(|end| end[1]).fold(0.0, f32::max);
+                assert!((far - end).abs() < 0.5, "{lang} {wide}: a hole at {y}");
             }
             sheet
         };

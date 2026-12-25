@@ -47,7 +47,8 @@ jobs:
   release:
     needs: checks
     runs-on: windows-2022
-    timeout-minutes: 120
+    # Two signatures wait for somebody to approve them, if there is a certificate.
+    timeout-minutes: 300
     permissions:
       contents: write
     # No dependency caches here: the job that holds the signing key builds
@@ -89,12 +90,100 @@ jobs:
         run: cargo test --locked --manifest-path app/Cargo.toml --lib --target x86_64-pc-windows-msvc
       # Cross-compilation and packaging do not prove ARM64 runtime behavior.
       - name: Build the signed x64 installer
+        if: vars.SIGNPATH_ORGANIZATION_ID == ''
         run: node scripts/package.mjs --target x86_64-pc-windows-msvc --sign
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - name: Build the signed ARM64 installer
+        if: vars.SIGNPATH_ORGANIZATION_ID == ''
         run: node scripts/package.mjs --target aarch64-pc-windows-msvc --sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # With a certificate of Windows (SignPath Foundation): first what is
+      # inside, then the installers, and only then the signature of the updates,
+      # that is of the file as it ends. Without its variable nothing changes.
+      - name: Build what goes inside the installers
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
+            node scripts/package.mjs --target "$target" --parts dist/parts
+          done
+          echo "BOOKI_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+      - name: Leave them where they are signed from
+        id: parts
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: booki-unsigned-programs
+          path: dist/parts/
+          if-no-files-found: error
+      - name: Have the programs signed
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: booki
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.parts.outputs.artifact-id }}
+          wait-for-completion: true
+          # Somebody approves it by hand.
+          wait-for-completion-timeout-in-seconds: 5400
+          output-artifact-directory: dist/signed-parts
+          parameters: |
+            version: ${{ toJSON(env.BOOKI_VERSION) }}
+      - name: Make the installers with them
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/check-signature.ps1 -Files dist/signed-parts/x64/*.exe, dist/signed-parts/arm64/*.exe
+          $null = New-Item -ItemType Directory -Force dist/installers
+          foreach ($target in 'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc') {
+            node scripts/package.mjs --target $target --from dist/signed-parts
+            if ($LASTEXITCODE) { throw "The installer of $target was not made." }
+            Copy-Item "app/target/$target/release/bundle/nsis/*-setup.exe" dist/installers
+          }
+      - name: Leave the installers where they are signed from
+        id: installers
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: booki-unsigned-installers
+          path: dist/installers/
+          if-no-files-found: error
+      - name: Have the installers signed
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: booki
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+          wait-for-completion: true
+          # Somebody approves it by hand.
+          wait-for-completion-timeout-in-seconds: 5400
+          output-artifact-directory: dist/signed-installers
+          parameters: |
+            version: ${{ toJSON(env.BOOKI_VERSION) }}
+      - name: Look at every signature, and sign for the updates
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/check-signature.ps1 -Files dist/signed-installers/*.exe
+          foreach ($one in @('x86_64-pc-windows-msvc', 'x64'), @('aarch64-pc-windows-msvc', 'arm64')) {
+            Copy-Item "dist/signed-installers/*_$($one[1])-setup.exe" "app/target/$($one[0])/release/bundle/nsis/" -Force
+            node scripts/package.mjs --target $one[0] --seal
+            if ($LASTEXITCODE) { throw "The installer of $($one[1]) was not signed for the updates." }
+          }
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
