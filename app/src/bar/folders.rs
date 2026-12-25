@@ -88,7 +88,7 @@ impl Stage {
             self.sum_folder();
         }
         self.follow_readings();
-        if folder && self.world.animations {
+        if folder {
             // What it has is there at once, nearly always: it opens with it,
             // and not empty first.
             self.desk.fly_waits = Some((Instant::now() + READS, keys));
