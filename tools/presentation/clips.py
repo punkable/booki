@@ -17,11 +17,11 @@ def frames(name, every):
     return [Image.open(taken / f"clip-{name}" / f"{n:03}.png").convert("RGB") for n in every]
 
 
-def clip(name, width, every):
+def clip(name, width, every, each=50):
     images = frames(name, every)
     size = (width, round(images[0].height * width / images[0].width))
     images = [image.resize(size, Image.LANCZOS) for image in images]
-    images[0].save(out / f"clip-{name}.webp", save_all=True, append_images=images[1:], duration=[50] * (len(images) - 1) + [900], loop=0, quality=76, method=6)
+    images[0].save(out / f"clip-{name}.webp", save_all=True, append_images=images[1:], duration=[each] * (len(images) - 1) + [900], loop=0, quality=76, method=6)
 
 
 def notch(every):
@@ -37,4 +37,5 @@ def notch(every):
 clip("magnify", 1000, range(0, 70))
 clip("folders", 1000, range(0, 90))
 clip("notch", 760, range(0, 90))
+clip("assistant", 1000, range(0, 250, 2), 100)
 notch((8, 34, 70))

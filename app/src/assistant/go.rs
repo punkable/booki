@@ -20,15 +20,16 @@ const NAME: &str = "Booki/OpenCodeGo";
 #[cfg(all(windows, booki_dev))]
 const NAME: &str = "BookiDev/OpenCodeGo";
 
-/// Only in the edition Booki is tested with: answers written beforehand, one
-/// a line, in place of OpenCode. Nothing is sent then, nor any key read.
-#[cfg(booki_dev)]
+/// Only in what Booki is tested and photographed with, never in an installer:
+/// answers written beforehand, one a line, in place of OpenCode. Nothing is
+/// sent then, nor any key read.
+#[cfg(any(booki_dev, debug_assertions))]
 fn rehearsed() -> Option<Vec<String>> {
     let file = std::env::var("BOOKI_ANSWERS").ok()?;
     let text = std::fs::read_to_string(file).ok()?;
     Some(text.lines().map(str::to_string).collect())
 }
-#[cfg(not(booki_dev))]
+#[cfg(not(any(booki_dev, debug_assertions)))]
 fn rehearsed() -> Option<Vec<String>> {
     None
 }

@@ -80,7 +80,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 ## Ask Booki
 
-<p align="center"><img src="docs/presentation/assistant-en.jpg" width="1000" alt="The Assistant in Settings: Booki greets and offers what this dock could do with, and after being asked proposes a reminder, a note and a timer, ready to apply" /></p>
+<p align="center"><img src="docs/presentation/clip-assistant.webp" width="900" alt="The Assistant in Settings: Booki listens to &quot;Dark, smaller, and out of my way&quot;, thinks, writes her answer, shows how the dock would be, and does it when Apply is pressed" /></p>
 
 **With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
 

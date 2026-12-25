@@ -165,6 +165,23 @@ Use-Booki 'moves' @{ surfaceStyle = 'glass'; theme = 'light' } '' {
     if ($n -lt 12) { $null = [Booki.Desk]::SetCursorPos($tools[0] - 120 + 10 * $n, $row) } elseif ($n -eq 13 -or $n -eq 52) { Push-Button }
     elseif ($n -ge 40 -and $n -lt 51) { $null = [Booki.Desk]::SetCursorPos([int]($tools[0] + ($folder[0] - $tools[0]) * ($n - 40) / 10), $row) } }
 }
+# The Assistant, from what is asked to what is done, with an answer written beforehand.
+function Find-Named([string]$Name) {
+  $as = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiPanel'); $is = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $as)) { $one = $window.FindFirst('Children', $is); if ($one) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) } }
+}
+$env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
+'{"say": "Night it is. I make it dark and a little smaller, and it goes away while a window needs the room.", "settings": {"theme": "dark", "iconSize": 40, "autoHideMode": "smart"}, "remember": ["Likes a dark, small dock"], "next": ["Bring it back by day"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
+Use-Booki 'assistant' @{ theme = 'light' } 'assistant' {
+  $box = Save-Place 'assistant'; $ask = Find-Named "Ask or say what you want to change$([char]0x2026)"; if (-not $ask) { throw 'there is nowhere to ask' }
+  $null = [Booki.Desk]::SetCursorPos($ask[0], $ask[1]); Push-Button; $null = [Booki.Desk]::SetCursorPos(4, 4)
+  $says = 'Dark, smaller, and out of my way'; $script:yes = $null
+  Save-Clip 'clip-assistant' @($box.Left, $box.Top, ($box.Right - $box.Left), ($box.Bottom - $box.Top)) 250 { param($n)
+    if ($n -ge 14 -and $n -lt 14 + 2 * $says.Length) { if ($n % 2 -eq 0) { [System.Windows.Forms.SendKeys]::SendWait([string]$says[($n - 14) / 2]) } } elseif ($n -eq 84) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+    elseif ($n -ge 190 -and -not $script:yes) { $script:yes = Find-Named 'Apply'; if ($script:yes) { $null = [Booki.Desk]::SetCursorPos($script:yes[0], $script:yes[1]); Push-Button } } }
+  Say "assistant: it was applied: $([bool]$script:yes)"; Save-Picture 'assistant-done'
+}
+Remove-Item Env:BOOKI_ANSWERS
 $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }); $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
 # Out of the way or not, the taskbar keeps its place, and the notch is above it.
 $row = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24

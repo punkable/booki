@@ -178,6 +178,11 @@ impl Stage {
         };
         self.follow(next);
         self.look_for_focus();
+        // Another window is in the notch's place, or left it.
+        if self.notch.shows() {
+            self.notch.moves(&self.app, &self.cfg.edge);
+            self.wake();
+        }
     }
 
     /// A focus block that asks for a quiet screen.

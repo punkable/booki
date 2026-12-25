@@ -244,6 +244,7 @@ $beside = { param($Seen) $code = "Add-Type -A System.Windows.Forms; `$f = New-Ob
 & $beside $true; Start-Sleep 6; $seen = Get-Notch; Save-Screen 'beside-seen'; Start-Sleep 8; $back = Get-Notch
 Say "beside: the notch at $home1; with an empty window over it $airy; with one that is seen $seen; after it $back"
 if ($airy -ne $home1 -or $back -ne $home1) { Fail 'beside: the notch did not stay, or did not come back' }
+if ([int]$seen.Split(',')[1] -ge [int]$home1.Split(',')[1]) { Fail 'beside: the notch did not rise over a window that is seen' }
 if ($seen.Split(',')[0] -ne $home1.Split(',')[0]) { Fail 'beside: the notch went to a side' }
 Stop-Settings 'prefs-beside'
 # The rest of the program busy: what is drawn does not wait for it.

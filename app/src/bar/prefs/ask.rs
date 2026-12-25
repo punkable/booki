@@ -313,11 +313,15 @@ fn talk(to: &mut Build) {
         welcome(to, state);
     } else {
         head(to, state);
-        said(to, &talk);
+        said(to, &talk, state);
     }
     // First she speaks, and then there is what she proposes.
     let done = !talk.busy && talk.typed.is_none();
-    if let Some(why) = talk.trouble.as_ref().filter(|_| done) {
+    if let Some(why) = talk
+        .trouble
+        .as_ref()
+        .filter(|_| done && talk.said.is_empty())
+    {
         let says = to.words.get(&format!("assist.err.{why}"));
         aside(to, "alert", says, None);
     }
@@ -414,14 +418,10 @@ fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
 
 /// Who one speaks with, and what she is doing.
 fn head(to: &mut Build, state: State) {
-    let [x, y, wide, _] = to.row_plain(88.0);
-    to.push(Cell::new(
-        [x + 14.0, y + 14.0, 62.0, 62.0],
-        Look::Capy(state),
-        "",
-    ));
-    let name = [x + 90.0, y + 24.0, wide - 250.0, 22.0];
-    to.push(Cell::new(name, words(16.0, true, false), "Booki"));
+    let [x, y, wide, _] = to.row_plain(54.0);
+    let long = (to.measure)("Booki", 14.0, 600) + 4.0;
+    let name = [x + 16.0, y + 17.0, long, 20.0];
+    to.push(Cell::new(name, words(14.0, true, false), "Booki"));
     let does = to.t(match state {
         State::Calm | State::Pleased => "assist.is.ready",
         State::Listens => "assist.is.listens",
@@ -431,7 +431,7 @@ fn head(to: &mut Build, state: State) {
         State::Unsure => "assist.is.unsure",
         State::Asleep => "assist.is.asleep",
     });
-    let place = [x + 90.0, y + 46.0, wide - 250.0, 18.0];
+    let place = [x + long + 24.0, y + 18.0, wide - long - 210.0, 18.0];
     to.push(Cell::new(place, words(12.5, false, true), does));
     let says = to.t("assist.begin");
     let long = (to.measure)(says, 13.0, 600) + 28.0;
@@ -439,36 +439,53 @@ fn head(to: &mut Build, state: State) {
         glyph: "",
         kind: Kind::Quiet,
     };
-    let place = [x + wide - long - 10.0, y + 28.0, long, 32.0];
+    let place = [x + wide - long - 10.0, y + 11.0, long, 32.0];
     to.push(Cell::new(place, look, says).does(act("ask-new", "")));
-    let line = [x + 14.0, y + 87.0, wide - 28.0, 1.0];
+    let line = [x + 14.0, y + 53.0, wide - 28.0, 1.0];
     to.push(Cell::new(line, Look::Line, ""));
 }
 
-fn said(to: &mut Build, talk: &Talk) {
+/// What they have said. She is beside the last thing of hers, where one looks.
+fn said(to: &mut Build, talk: &Talk, state: State) {
     let last = talk.said.len() - 1;
     let live = (talk.busy && !talk.live.is_empty()).then(|| (true, talk.live.clone()));
-    let all = talk.said.iter().chain(&live).enumerate();
-    for (nth, (its, says)) in all {
+    let all: Vec<&(bool, String)> = talk.said.iter().chain(&live).collect();
+    let waits = talk.busy && live.is_none();
+    let wrong = talk.trouble.as_ref().filter(|_| !talk.busy);
+    let here = all.iter().rposition(|(its, _)| *its);
+    let here = here.filter(|_| !waits && wrong.is_none());
+    for (nth, (its, says)) in all.iter().enumerate() {
         let new = *its && if talk.busy { nth > last } else { nth == last };
-        match talk.typed.filter(|_| new) {
-            // The bubble has the room it will need: only the words come.
-            Some(typed) => bubble(to, *its, says, typed),
-            None => bubble(to, *its, says, usize::MAX),
-        }
+        // The bubble has the room it will need: only the words come.
+        let typed = talk.typed.filter(|_| new).unwrap_or(usize::MAX);
+        let face = (here == Some(nth)).then_some(state);
+        bubble(to, *its, says, typed, face);
     }
-    if talk.busy && talk.live.is_empty() {
-        let [x, y, ..] = to.row_plain(50.0);
-        let place = [x + 14.0, y + 8.0, 66.0, 36.0];
+    if waits {
+        let [x, y, ..] = to.row_plain(FACE + 14.0);
+        to.push(Cell::new(
+            [x + 14.0, y + 7.0, FACE, FACE],
+            Look::Capy(state),
+            "",
+        ));
+        let place = [x + HERS, y + 14.0, 66.0, 36.0];
         to.push(Cell::new(place, Look::Bubble(false), ""));
         to.push(Cell::new(place, Look::Dots, to.t("assist.is.thinks")));
+    }
+    if let Some(why) = wrong {
+        let says = to.words.get(&format!("assist.err.{why}"));
+        bubble(to, true, says, usize::MAX, Some(State::Unsure));
     }
     to.row_plain(8.0);
 }
 
+/// Her face beside what she says, and where what she says begins.
+const FACE: f32 = 50.0;
+const HERS: f32 = 74.0;
+
 /// What one of them said: the person at the right, she at the left.
-fn bubble(to: &mut Build, its: bool, says: &str, typed: usize) {
-    let most = to.wide * 0.8;
+fn bubble(to: &mut Build, its: bool, says: &str, typed: usize, face: Option<State>) {
+    let most = (to.wide - HERS) * 0.86;
     let parts: Vec<&str> = says
         .lines()
         .filter(|line| !line.trim().is_empty())
@@ -482,9 +499,16 @@ fn bubble(to: &mut Build, its: bool, says: &str, typed: usize) {
         .collect();
     let gaps = parts.len().saturating_sub(1) as f32 * 6.0;
     let tall = talls.iter().sum::<f32>() + gaps;
-    let [x, y, wide, _] = to.row_plain(tall + 30.0);
+    let least = face.map_or(0.0, |_| FACE + 14.0);
+    let whole = (tall + 30.0).max(least);
+    let [x, y, wide, _] = to.row_plain(whole);
+    if let Some(state) = face {
+        let place = [x + 14.0, y + 7.0, FACE, FACE];
+        to.push(Cell::new(place, Look::Capy(state), ""));
+    }
+    let y = y + (whole - tall - 30.0) / 2.0;
     let left = if its {
-        x + 14.0
+        x + HERS
     } else {
         x + wide - long - 14.0
     };
@@ -1250,6 +1274,32 @@ mod tests {
         assert_eq!(talk.state(""), State::Pleased);
         talk.nothing = true;
         assert_eq!(talk.state(""), State::Unsure);
+    }
+
+    #[test]
+    fn she_is_beside_the_last_thing_she_said() {
+        let now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        let mut prefs = at_ready(true);
+        let faces = |prefs: &Prefs| -> Vec<(State, f32)> {
+            let sheet = drawn(prefs, &now, 700.0, "en");
+            let all = sheet.cells.iter().filter_map(|cell| match cell.look {
+                Look::Capy(state) => Some((state, cell.at[1])),
+                _ => None,
+            });
+            all.collect()
+        };
+        let says = |its: bool, what: &str| (its, what.to_string());
+        prefs.talk.said = vec![says(false, "Hi"), says(true, "Hello"), says(false, "More")];
+        prefs.talk.busy = true;
+        let waits = faces(&prefs);
+        assert_eq!(waits.len(), 1, "one of her");
+        assert_eq!(waits[0].0, State::Thinks);
+        prefs.talk.busy = false;
+        prefs.talk.trouble = Some("offline".into());
+        let wrong = faces(&prefs);
+        assert_eq!((wrong.len(), wrong[0].0), (1, State::Unsure));
+        prefs.talk.trouble = None;
+        assert!(faces(&prefs)[0].1 < waits[0].1, "by her hello");
     }
 
     #[test]

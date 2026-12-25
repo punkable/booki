@@ -138,6 +138,17 @@ impl Notch {
         self.reach();
     }
 
+    /// To its place, if it is another one now: it goes and comes, as it does
+    /// when the dock leaves.
+    pub(super) fn moves(&mut self, app: &AppHandle, edge: &str) {
+        let was = self.frame;
+        let next = crate::notch_window::frame(app, edge);
+        if next.is_some_and(|(frame, _)| frame.map(|side| side as f32) != was) {
+            self.now = [0.0, 0.0, 0.0, 0.0];
+            self.settle(app, edge);
+        }
+    }
+
     pub(super) fn stand(&mut self, app: &AppHandle, duty: bool, edge: &str) {
         if duty && !self.duty {
             // It fades in where it is, already in its size.
