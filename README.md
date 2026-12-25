@@ -65,7 +65,7 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
 | **Folders** | Look inside, search, sort, preview photos and drag files out, without opening Explorer. |
-| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads and AI usage. |
+| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, AI usage and the Assistant. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
 | **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. |
@@ -84,7 +84,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 **With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
 
-**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* You see each change before it is made. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
+**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
 
 ## Light on purpose
 
@@ -213,6 +213,8 @@ The optional AI widget shows **Activity**, **Usage** or both. Activity lists rec
 Booki comes to the talk
 
 - She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.
+- She has a place on your dock: write to her there, or from the launcher, and she waits for you to read what she answers. It is one conversation, here and in Settings.
+- When she puts your dock right you see it happen: a light goes over it, and every icon flies to its place.
 - She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.
 - Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned.
 - The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.

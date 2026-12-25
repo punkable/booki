@@ -1,4 +1,6 @@
 export default {
+  "release220.dock": "She has a place on your dock: write to her there, or from the launcher, and she waits for you to read what she answers. It is one conversation, here and in Settings.",
+  "release220.magic": "When she puts your dock right you see it happen: a light goes over it, and every icon flies to its place.",
   "release220.headline": "Booki comes to the talk",
   "release220.here": "She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.",
   "release220.soul": "She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.",

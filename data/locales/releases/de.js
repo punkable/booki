@@ -1,4 +1,6 @@
 export default {
+  "release220.dock": "Es hat einen Platz auf deinem Dock: Schreib ihm dort oder im Starter, und es wartet, bis du die Antwort gelesen hast. Es ist ein Gespräch, hier und in den Einstellungen.",
+  "release220.magic": "Wenn es dein Dock in Ordnung bringt, siehst du es geschehen: Ein Licht zieht darüber, und jedes Symbol fliegt an seinen Platz.",
   "release220.headline": "Booki kommt ins Gespräch",
   "release220.here": "Jetzt ist es da: Es hört zu, denkt nach, schreibt dir vor deinen Augen und bekommt eine Orange auf den Kopf, wenn es fertig ist. Vorschläge kommen, sobald es ausgeredet hat.",
   "release220.soul": "Es weiß, wer es ist und was seine Aufgabe ist. Es bleibt bei deinem Dock, beantwortet ein Hallo ohne deinen Tarif und merkt sich, was du magst, verschlüsselt auf deinem PC und jederzeit löschbar.",

@@ -1,4 +1,6 @@
 export default {
+  "release220.dock": "Tiene su sitio en tu dock: escríbele ahí o desde el buscador, y espera a que leas lo que te responde. Es una sola conversación, ahí y en Ajustes.",
+  "release220.magic": "Cuando arregla tu dock, lo ves pasar: una luz lo recorre y cada icono vuela a su sitio.",
   "release220.headline": "Booki viene a la conversación",
   "release220.here": "Ahora está ahí: te escucha, piensa, te escribe delante de ti y le cae una naranja en la cabeza cuando termina. Lo que propone llega cuando ha acabado de decirlo.",
   "release220.soul": "Sabe quién es y qué le toca. Se ciñe a tu dock, responde a un hola sin gastar tu plan y recuerda lo que te gusta, cifrado en tu PC y con salida cuando quieras.",
