@@ -692,6 +692,12 @@ impl Panel {
                 .filter(|(_, at)| !self.quiet && at.elapsed() < NEXT);
             let before = || last.map(|(body, _)| body);
             let born = there.or_else(|| self.born.take()).or_else(before);
+            // It goes nowhere while the one it comes out of is still seen.
+            self.stands = if opens && born.is_some() && !self.quiet {
+                3
+            } else {
+                0
+            };
             let opens = opens && born.is_none();
             let from = born.unwrap_or_else(|| {
                 let [x, y, w, h] = to;
@@ -982,7 +988,7 @@ impl Panel {
             }
         }
         // It is there, still, until the other one is.
-        self.leaving = Some(3);
+        self.leaving = Some(2);
         Some(body)
     }
 
@@ -1685,7 +1691,10 @@ impl Panel {
             if let Err(error) = self.arrive() {
                 log::debug!("panel: {error}");
             }
-            if let Some(grows) = &mut self.grows {
+            if self.stands > 0 {
+                // The one it comes out of is still under it.
+                self.stands -= 1;
+            } else if let Some(grows) = &mut self.grows {
                 grows.lives(dt.max(0.008));
             }
         }
