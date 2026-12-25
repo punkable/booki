@@ -122,7 +122,9 @@ Windows may show a SmartScreen warning, because the installers are not signed wi
 | Drag a pin off the dock | Unpin it, with Undo |
 | Drop an app that is already pinned | Moves it instead of adding it twice |
 | Right-click the dock | Add items, choose a profile or open Settings |
-| Middle-click a pin | Reveal its location in Explorer |
+| Middle-click or `Shift` + click a pin | Another window of it, as on the taskbar |
+| `Ctrl` + `Shift` + click a pin | Open it as administrator |
+| `Ctrl` + middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
 | Right-click a widget, or its gear | Open the settings of that copy |
 | Open all, in a group | Start everything in it; right-click → **Open all with one click** makes it the click (`Shift` looks inside) |

@@ -354,6 +354,8 @@ impl Stage {
             .filter(|window| self.around.attention.contains(window))
             .map(|window| window as i64)
             .collect();
+        // The one that calls is the one that is wanted.
+        let calls = (waiting.len() == 1).then(|| waiting[0] as isize);
         if !waiting.is_empty() {
             crate::windows_commands::dismiss_attention(waiting);
         }
@@ -362,6 +364,11 @@ impl Stage {
         }
         if held.shift || !self.cfg.focus_if_running || windows.is_empty() {
             return self.launch(pin, None);
+        }
+        if let Some(window) = calls.filter(|_| windows.len() > 1) {
+            self.comings.done(Instant::now());
+            win::focus_window(window);
+            return;
         }
         // Several: the person says which. A tucked bar has nowhere to ask.
         if windows.len() > 1 && self.out {
