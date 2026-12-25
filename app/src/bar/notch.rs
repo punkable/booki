@@ -149,10 +149,33 @@ impl Notch {
         }
     }
 
-    pub(super) fn stand(&mut self, app: &AppHandle, duty: bool, edge: &str) {
+    /// Where the pill is on the screen, or will be when the dock leaves, in
+    /// pixels. None when there it is not to be seen.
+    pub(super) fn body(&self, app: &AppHandle, edge: &str, paint: &Paint) -> Option<[f32; 4]> {
+        let (now, clock) = (Instant::now(), crate::clock::now_ms());
+        let on_screen = |frame: [f32; 4], scale: f32, [x, y, w, h]: [f32; 4]| {
+            let at = [frame[0] + x * scale, frame[1] + y * scale];
+            [at[0], at[1], w * scale, h * scale]
+        };
+        if self.shows() && self.now[2] > 0.3 && self.now[3] < 0.1 {
+            return Some(on_screen(self.frame, self.scale, self.pill()));
+        }
+        if self.shows() || matches!(self.sight.presence(now), Presence::Away) {
+            return None;
+        }
+        let (frame, scale) = crate::notch_window::frame(app, edge)?;
+        let said = self.sight.glance(now, clock);
+        let size = self.size(said.map(|said| self.said_width(paint, &said)));
+        let (frame, scale) = (frame.map(|side| side as f32), scale as f32);
+        let pill = self.pill_of([frame[2] / scale, frame[3] / scale], size, edge);
+        Some(on_screen(frame, scale, pill))
+    }
+
+    /// `at_once`: the dock has just become it, and there is nothing to fade.
+    pub(super) fn stand(&mut self, app: &AppHandle, duty: bool, edge: &str, at_once: bool) {
         if duty && !self.duty {
             // It fades in where it is, already in its size.
-            self.now = [0.0, 0.0, 0.0, 0.0];
+            self.now = [0.0, 0.0, f32::from(u8::from(at_once)), 0.0];
             let window = self.window.0 as isize;
             self.sight.near(false, Instant::now());
             self.duty = true;
@@ -185,22 +208,25 @@ impl Notch {
 
     // ───────────────────────────── The hand ─────────────────────────────
 
-    /// The painted pill on the screen: along, across, and its size.
+    /// The painted pill in its window: along, across, and its size.
     fn pill(&self) -> [f32; 4] {
-        let [fx, fy, fw, fh] = self.frame.map(|side| side / self.scale);
+        let [_, _, fw, fh] = self.frame.map(|side| side / self.scale);
         let [w, h, _, _] = self.now;
+        self.pill_of([fw, fh], [w, h], &self.edge)
+    }
+
+    fn pill_of(&self, [fw, fh]: [f32; 2], [w, h]: [f32; 2], edge: &str) -> [f32; 4] {
         let pad = if self.sight.shape == Shape::Tab {
             0.0
         } else {
             PAD
         };
-        let (x, y) = match self.edge.as_str() {
+        let (x, y) = match edge {
             "top" => ((fw - w) / 2.0, pad),
             "left" => (pad, (fh - h) / 2.0),
             "right" => (fw - w - pad, (fh - h) / 2.0),
             _ => ((fw - w) / 2.0, fh - h - pad),
         };
-        let _ = (fx, fy);
         [x, y, w, h]
     }
 

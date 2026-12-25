@@ -77,6 +77,13 @@ fn drawing_device(card: &ID3D11Device) -> Result<ID2D1Device> {
 }
 
 impl Paint {
+    /// To make shapes with, that Windows moves by itself.
+    pub(super) fn shapes() -> Result<ID2D1Factory> {
+        let factory: ID2D1Factory1 =
+            unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, None)? };
+        factory.cast()
+    }
+
     pub(super) fn new(soft: bool) -> Result<Self> {
         let compositor = Compositor::new()?;
         let interop: ICompositorInterop = compositor.cast()?;

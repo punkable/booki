@@ -107,6 +107,7 @@ features = [
     "Data_Xml_Dom",
     # The bar without a page: Direct2D and DirectWrite draw, Windows' compositor
     # moves it (bar/).
+    "Graphics",
     "Graphics_DirectX",
     "Graphics_Effects",
     "Win32_System_WinRT_Graphics_Direct2D",

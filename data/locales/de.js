@@ -846,7 +846,6 @@ export default {
   "overhaul.welcome": "Dein Dock und was am häufigsten geändert wird.",
   "overhaul.widgetSize": "Widget-Breite",
   "panelFlow.onBattery": "Akkubetrieb",
-  "panelFlow.used": "verbraucht",
   "perr.appInstaller": "Installiere den Microsoft App Installer, um winget zu nutzen.",
   "perr.busy": "Eine andere Installation oder ein Download läuft gerade. Bitte warten.",
   "perr.folder": "Wähle einen vorhandenen Download-Ordner.",

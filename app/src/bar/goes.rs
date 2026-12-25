@@ -40,12 +40,16 @@ impl Stage {
 
     pub(super) fn hide_notch(&mut self) {
         self.close_card();
-        self.notch.stand(&self.app, false, &self.cfg.edge);
+        self.notch.stand(&self.app, false, &self.cfg.edge, false);
     }
 
     pub(super) fn show_notch(&mut self) {
+        self.notch_stands(false);
+    }
+
+    fn notch_stands(&mut self, at_once: bool) {
         if !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-            self.notch.stand(&self.app, true, &self.cfg.edge);
+            self.notch.stand(&self.app, true, &self.cfg.edge, at_once);
             self.wake();
         }
     }
@@ -103,7 +107,10 @@ impl Stage {
         self.refresh();
         // On its way before it is on the screen: the other way round it was
         // seen in its place for an instant, and then coming to it.
-        self.slide(true);
+        if self.flow(true).is_none() {
+            self.settle_body();
+            self.slide(true);
+        }
         self.settle_window();
         self.hide_notch();
         self.move_note();
@@ -114,8 +121,12 @@ impl Stage {
     pub(super) fn tuck(&mut self) {
         self.hint.hide();
         self.hands.hide();
-        self.slide(false);
-        self.leaves_at = Some(Instant::now() + LEAVES);
+        let leaves = self.flow(false).unwrap_or_else(|| {
+            self.settle_body();
+            self.slide(false);
+            LEAVES
+        });
+        self.leaves_at = Some(Instant::now() + leaves);
         self.over = None;
         self.near = false;
     }
@@ -135,9 +146,24 @@ impl Stage {
     pub(super) fn due(&mut self) {
         let now = Instant::now();
         if self.leaves_at.is_some_and(|at| now >= at) {
+            // What it flowed into is there before it goes: nothing blinks.
+            let flowed = self.flows_until.is_some();
+            if flowed {
+                self.leaves_at = None;
+                self.notch_stands(true);
+                self.step_notch(0.016);
+            }
             self.leave_now();
-            self.show_notch();
+            self.settle_body();
+            if !flowed {
+                self.show_notch();
+            }
             self.move_note();
+        } else if self.out
+            && self.leaves_at.is_none()
+            && self.flows_until.is_some_and(|at| now >= at)
+        {
+            self.settle_body();
         }
         if let Some((id, _)) = self.starting.take_if(|(_, at)| now >= *at) {
             self.repaint(&id);
@@ -153,6 +179,7 @@ impl Stage {
     pub(super) fn next_due(&self) -> Option<Instant> {
         [
             self.leaves_at,
+            self.flows_until,
             self.starting.as_ref().map(|(_, at)| *at),
             self.hint_at,
             self.notch.next(),

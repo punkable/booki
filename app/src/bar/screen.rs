@@ -332,6 +332,9 @@ pub(super) struct Stage {
     pub(super) leaves_at: Option<Instant>,
     /// The bar is on its way until then.
     slides_until: std::cell::Cell<Option<Instant>>,
+    /// The bar and the notch as one body, and when it is all one of them.
+    pub(super) liquid: super::liquid::Liquid,
+    pub(super) flows_until: Option<Instant>,
     pub(super) press: Option<Press>,
     /// What has the keyboard, and what had it.
     pub(super) focus: Option<usize>,
@@ -454,6 +457,8 @@ impl Stage {
             begun: false,
             leaves_at: None,
             slides_until: Default::default(),
+            liquid: Default::default(),
+            flows_until: None,
             press: None,
             focus: None,
             keyed: 0,
@@ -1435,6 +1440,74 @@ impl Stage {
                 let _ = shown.visual.SetBrush(&shown.faces[face].2);
             }
         }
+    }
+
+    /// Out of the notch, or into it, as one body. How long it takes; None when
+    /// there is no notch for it, or nothing is to move.
+    pub(super) fn flow(&mut self, out: bool) -> Option<Duration> {
+        let [x, y, w, h] = self.bar;
+        if !self.world.animations || w <= 0.0 {
+            return None;
+        }
+        let line = self.skin.as_ref()?.line;
+        let edge = self.cfg.edge.as_str();
+        let [px, py, pw, ph] = self.notch.body(&self.app, edge, &self.paint)?;
+        let vertical = self.vertical();
+        let (long, deep) = if vertical { (h, w) } else { (w, h) };
+        let begins = if vertical { py - y } else { px - x };
+        let (runs, thick) = if vertical { (ph, pw) } else { (pw, ph) };
+        let away = match edge {
+            "top" => py - y,
+            "left" => px - x,
+            "right" => x + w - (px + pw),
+            _ => y + h - (py + ph),
+        };
+        // What is far from it, or longer than it, is another thing.
+        let room = REACH * self.scale * 0.8;
+        if away.abs() + thick > room + deep || begins < -room || begins + runs > long + room {
+            return None;
+        }
+        let radius = self.skin.as_ref()?.radius * self.scale;
+        let body = super::body::Body {
+            long,
+            deep,
+            round: radius.min(w.min(h) / 2.0),
+            pill: [begins, begins + runs, away, away + thick],
+        };
+        let around = (REACH * self.scale).ceil();
+        let made = || -> Result<Duration> {
+            // Where a slide may have left it.
+            self.root.StopAnimation(windows::core::h!("Offset"))?;
+            self.root.SetOffset(Vector3::new(0.0, 0.0, 0.0))?;
+            let on = super::liquid::On {
+                compositor: &self.paint.compositor,
+                factory: &super::paint::Paint::shapes()?,
+                root: &self.root,
+                row: &self.row,
+                line,
+                scale: self.scale,
+                bar: [around, around, w, h],
+                edge,
+            };
+            self.liquid.flow(&on, body, out)
+        };
+        match made() {
+            Ok(time) => {
+                self.flows_until = Some(Instant::now() + time);
+                Some(time)
+            }
+            Err(error) => {
+                log::warn!("bar: it did not flow: {error}");
+                self.settle_body();
+                None
+            }
+        }
+    }
+
+    /// Nothing of the way between them is left.
+    pub(super) fn settle_body(&mut self) {
+        self.flows_until = None;
+        self.liquid.done(&self.root, &self.row);
     }
 
     /// Into its edge, or out of it.

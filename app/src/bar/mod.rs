@@ -18,6 +18,8 @@ mod aloud;
 #[cfg(windows)]
 mod begin;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod body;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod capy;
 mod card;
 mod cards;
@@ -60,6 +62,8 @@ mod hunt;
 mod layout;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod links;
+#[cfg(windows)]
+mod liquid;
 #[cfg(windows)]
 mod magic;
 mod menu;

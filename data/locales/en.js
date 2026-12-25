@@ -846,7 +846,6 @@ export default {
   "overhaul.welcome": "Your dock and what is changed most.",
   "overhaul.widgetSize": "Widget width",
   "panelFlow.onBattery": "On battery",
-  "panelFlow.used": "used",
   "perr.appInstaller": "Install Microsoft App Installer to use winget.",
   "perr.busy": "Another install or download is running. Wait for it to finish.",
   "perr.folder": "Choose a download folder that exists.",

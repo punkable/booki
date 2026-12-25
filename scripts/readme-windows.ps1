@@ -2,7 +2,7 @@
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -137,7 +137,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
-if ($Film) {
+if ($Film -or $Flow) {
   # Smooth, as a hand goes: from where it is to there in so many ms.
   function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
     $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -167,6 +167,25 @@ if ($Film) {
   $nice = @((& $wears 'Browser'), (& $wears 'Mail'), (& $wears 'Chat'), (& $wears 'Code'), (& $inside 'studio' 'Studio' '#e67f45' @('Paint', 'Photos', 'Camera', 'Movies', 'Music', 'Notes', 'Books', 'Maps')), (& $inside 'play' 'Play' '#3f7f78' @('Games', 'Movies', 'Music', 'Store')), $album, @{ id = 'line'; kind = 'separator' },
     (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk') }), (& $widget 'media' @{ color = '#7d4470' }),
     (& $widget 'notes' @{ color = '#e39a1c'; note = $keepsake; notes = @(@{ id = 'main'; text = $keepsake; at = 2 }); activeNote = 'main' }), (& $widget 'focus' @{ color = '#e67f45'; minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana' }) }))
+  # The dock out of the notch and into it, wherever they are and whatever hides it.
+  if ($Flow) {
+    Use-Ground 'day'
+    $round = { param($watch)
+      $pill = Find-In 'BookiHands' 'Show*'; if (-not $pill) { throw 'there is no notch' }
+      Slide-To $pill[0] $pill[1] 300; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1300; Mark 'leaves'; Slide-To 960 560 250; Start-Sleep -Milliseconds 1700; Mark 'end' }
+    foreach ($edge in 'bottom', 'top', 'left', 'right') {
+      Use-Booki "flow-$edge" (@{ theme = 'light'; pinned = @($nice | Select-Object -First 11); edge = $edge; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It "flow-$edge" $round }
+    }
+    Use-Booki 'flow-tab' (@{ theme = 'dark'; pinned = $nice; notchPosition = 'start'; autoHideMode = 'edge'; notchMode = 'attached' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It 'flow-tab' $round }
+    # Turned round half way, again and again.
+    Use-Booki 'flow-hurry' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
+      Film-It 'flow-hurry' { param($watch) $pill = Find-In 'BookiHands' 'Show*'; foreach ($n in 1..4) { Slide-To $pill[0] $pill[1] 120; Mark "press$n"; Push-Button; Start-Sleep -Milliseconds (120 * $n); Slide-To 960 560 90; Start-Sleep -Milliseconds (160 + 130 * $n) }; Start-Sleep -Milliseconds 1200; Mark 'end' } }
+    # A window that wants the room.
+    Use-Booki 'flow-smart' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'smart'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 300)
+      Film-It 'flow-smart' { param($watch) $code = "Add-Type -A System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Work'; `$f.StartPosition = 'Manual'; `$f.Left = 460; `$f.Top = 420; `$f.Width = 1000; `$f.Height = 640; `$f.BackColor = 'White'; `$t = New-Object Windows.Forms.Timer; `$t.Interval = 3500; `$t.add_Tick({ `$f.Close() }); `$t.Start(); [Windows.Forms.Application]::Run(`$f)"
+        Mark 'opens'; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', $code; Start-Sleep -Milliseconds 8000; Mark 'end' } }
+    Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
+  }
   # The icons, a group and a folder of photos.
   Use-Ground 'day'
   Use-Booki 'film-dock' (@{ theme = 'light'; pinned = $nice } + $mica) '' {

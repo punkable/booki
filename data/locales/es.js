@@ -846,7 +846,6 @@ export default {
   "overhaul.welcome": "Tu dock y lo que más se cambia.",
   "overhaul.widgetSize": "Ancho del widget",
   "panelFlow.onBattery": "Con batería",
-  "panelFlow.used": "usado",
   "perr.appInstaller": "Instala App Installer de Microsoft para usar winget.",
   "perr.busy": "Ya hay otra instalación o descarga en curso. Espera a que termine.",
   "perr.folder": "Elige una carpeta de descargas que exista.",
