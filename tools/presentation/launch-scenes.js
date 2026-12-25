@@ -64,10 +64,24 @@ const meet = words("Meet Booki", pick(168, 150)), calm = words("the calm dock fo
 const day = scene("dock"), night = scene("notch"), magic = scene("magic");
 const patch = { dock: ART.day, notch: ART.night, magic: ART.day };
 for (const s of [day, night, magic]) { const p = s.querySelector(".patch"); p.style.background = `url(${patch[s.name]}) -1688px -940px`; }
-const her2 = bather("day"), her3 = bather("night"), her4 = bather("day");
-day.world.append(her2); night.world.append(her3); magic.world.append(her4);
-/* What opened over her in the footage goes on over her. */
-const hole = (h, [x, y, w, t] = [0, 0, 0, 0]) => { h.style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z M${x} ${y}h${w}v${t}h${-w}Z")`; };
+/* ── She, whole (data/rig.js): how tall, and where her feet are. She may stand
+   behind something: what is under `edge` of her world is not seen. ── */
+let stars = 0;
+/** One thing she does and then another, each with its own time. */
+const blendAct = (from, to, t1, t2, part) => (part <= 0 ? RIG.doing(from, t1) : part >= 1 ? RIG.doing(to, t2) : RIG.blend(RIG.doing(from, t1), RIG.doing(to, t2), part));
+const star = (world, tall, edge) => {
+  const id = `s${stars++}`, k = tall / 528, s = el(`<div style="position:absolute;inset:0;pointer-events:none"><svg width="1920" height="1400" viewBox="0 0 1920 1400" style="position:absolute;left:0;top:0;overflow:visible">${edge ? `<clipPath id="${id}w"><rect x="-900" y="-900" width="3900" height="${900 + edge}"/></clipPath>` : ""}<g${edge ? ` clip-path="url(#${id}w)"` : ""}><g class="her"></g></g></svg></div>`), g = s.querySelector(".her");
+  world.append(s);
+  /* A pose at a place; `flip` has her look the other way. */
+  s.at = (pose, x, foot, { flip = false, turn = 0, size = 1 } = {}) => { s.style.display = ""; g.setAttribute("transform", `translate(${x} ${foot}) rotate(${turn}) scale(${(flip ? -1 : 1) * k * size} ${k * size}) translate(-200 -528)`); g.innerHTML = RIG.drawn(pose, id); };
+  s.gone = () => { s.style.display = "none"; };
+  return s;
+};
+
+/* The top of the dock in the footage: she leans on it, or stands behind. */
+const DOCK = 948;
+const host = star(day.world, 430), guard = star(night.world, 450, TALL ? 0 : DOCK + 4), helper = star(magic.world, 470, DOCK + 2);
+const ripples = svg(`<ellipse cx="0" cy="0" rx="190" ry="17" fill="#7fa3a6" opacity=".5"/>`); night.world.insertBefore(ripples, guard);
 /* A tag tells what a thing of the footage is: it grows out of it on a stem. */
 const tag = (world, glyph, says, [x, foot], up, colour, size) => {
   const s = el(`<div style="position:absolute;left:${x}px;top:${foot}px;width:0;height:0"><i style="position:absolute;left:-1.5px;bottom:0;width:3px;background:${colour};border-radius:2px;transform-origin:50% 100%"></i><i style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:9px;background:${colour}"></i>
@@ -81,7 +95,7 @@ const things = [["clock", "Time", 732, 58, "#5b8def"], ["cloud", "Weather", 840,
 const tells = [["timer", "Focus timer", 800, 60, "#e67f45"], ["music", "Music", 900, 122, "#e3008c"], ["bell", "Reminders", 975, 60, "#5b8def"], ["download", "Downloads", 1055, 122, "#2f9e6b"], ["battery", "Battery", 1125, 60, "#c98a00"]]
   .map(([g, n, x, up, c]) => tag(night.world, ART.glyphs[g] ? g : "clock", n, [x, 966], up, c, 17));
 /* Somebody's work, that wants the room. */
-const work = el(`<div style="position:absolute;left:560px;top:470px;width:800px;border-radius:16px;background:#fbf6ea;overflow:hidden;box-shadow:0 30px 70px #0009;transform-origin:50% 100%"><div style="height:44px;background:#efe5cf;display:flex;align-items:center;gap:8px;padding:0 18px"><i style="width:12px;height:12px;border-radius:9px;background:${SUN}"></i><i style="width:12px;height:12px;border-radius:9px;background:#f2b035"></i><i style="width:12px;height:12px;border-radius:9px;background:#94a67d"></i></div><div class="lines" style="padding:26px 34px"></div></div>`);
+const work = el(`<div style="position:absolute;left:${pick(500, 560)}px;top:470px;width:800px;border-radius:16px;background:#fbf6ea;overflow:hidden;box-shadow:0 30px 70px #0009;transform-origin:50% 100%"><div style="height:44px;background:#efe5cf;display:flex;align-items:center;gap:8px;padding:0 18px"><i style="width:12px;height:12px;border-radius:9px;background:${SUN}"></i><i style="width:12px;height:12px;border-radius:9px;background:#f2b035"></i><i style="width:12px;height:12px;border-radius:9px;background:#94a67d"></i></div><div class="lines" style="padding:26px 34px"></div></div>`);
 const lines = [...Array(11)].map((_, n) => { const l = el(`<i style="display:block;height:${n ? 12 : 26}px;margin-bottom:${n ? 17 : 26}px;border-radius:9px;background:${n ? (n % 4 === 3 ? "#e8b48c" : "#d8ccb2") : REED}"></i>`); work.querySelector(".lines").append(l); return { l, w: n ? [92, 78, 86, 44, 90, 70, 82, 50, 88, 64][n - 1] : 46 }; });
 night.world.append(work);
 
@@ -104,43 +118,18 @@ const aside = label("Steps aside", big, INK, SAND), posted = label("Keeps you po
 const mess = label("Dock’s a mess?", pick(116, 104)), ask = label("Just ask.", big), right = label("Done.", big, SAND, SUN);
 [mess, ask, right].forEach((h) => magic.append(h));
 
-/* ── She, from the front, with everything of hers apart: it is all moved by where her hands go. ── */
-const puppet = (tiny = false) => {
-  const s = el(`<svg viewBox="0 0 640 620" style="position:absolute;overflow:visible"><g class="all">
-    <path class="body" d="M176 900 V420 C176 330 464 330 464 420 V900Z" fill="${FUR}"/><path d="M232 900 V470 C232 408 408 408 408 470 V900Z" fill="#ecc696"/>
-    <g class="head"><g transform="translate(160 90)"><g class="e1"><ellipse fill="${FUR}" cx="66" cy="66" rx="31" ry="33" transform="rotate(-16 66 66)"/></g><g class="e2"><ellipse fill="${FUR}" cx="254" cy="66" rx="31" ry="33" transform="rotate(16 254 66)"/></g>
-      <path fill="${FUR}" d="M16 178C16 92 74 44 160 44S304 92 304 178V234A52 52 0 0 1 252 286H68A52 52 0 0 1 16 234Z"/><path fill="#b9875f" d="M78 222A70 70 0 0 1 148 152H172A70 70 0 0 1 242 222V256A30 30 0 0 1 212 286H108A30 30 0 0 1 78 256Z"/>
-      <g class="shut" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"><path d="M38 146A13 13 0 0 1 64 146M256 146A13 13 0 0 1 282 146"/></g>
-      <g class="wide" fill="${INK}"><circle cx="51" cy="142" r="13"/><circle cx="269" cy="142" r="13"/><circle cx="56" cy="137" r="4" fill="#fff"/><circle cx="274" cy="137" r="4" fill="#fff"/></g>
-      <g class="nose" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M134 192L160 212L186 192M160 212V236"/></g><ellipse class="mouth" cx="160" cy="250" rx="20" ry="4" fill="#6d3328"/></g>
-      <g class="fruit"><circle r="34" fill="#f2b035"/><path d="M0 -30 q7 -27 38 -23 q-7 27 -38 23" fill="${LEAF}"/></g></g>
-    <path class="a1" fill="none" stroke="#cf9862" stroke-width="66" stroke-linecap="round"/><path class="a2" fill="none" stroke="#cf9862" stroke-width="66" stroke-linecap="round"/></g></svg>`);
-  const get = (c) => s.querySelector("." + c);
-  const arm = (path, [x, y], [hx, hy], bow) => path.setAttribute("d", `M${x} ${y} Q${(x + hx) / 2 + bow} ${(y + hy) / 2 + 40} ${hx} ${hy}`);
-  s.pose = (t, { left = [150, 560], right = [490, 560], glad = 1, talk = 0, fruit = 0, hop = 0, tilt = 0 }) => {
-    const breath = Math.sin(t * 3) * 3, blink = (t * 1.0) % 1.7 < 0.09 ? 0.12 : 1;
-    get("all").setAttribute("transform", `translate(0 ${-hop})`);
-    get("head").setAttribute("transform", `translate(0 ${breath}) rotate(${tilt + Math.sin(t * 2.2) * 1.8} 320 380)`);
-    get("shut").style.display = glad ? "" : "none"; get("wide").style.display = glad ? "none" : ""; get("wide").setAttribute("transform", `translate(0 ${142 * (1 - blink)}) scale(1 ${blink})`);
-    get("mouth").setAttribute("ry", 3 + 17 * talk); get("mouth").style.opacity = lin(talk, 0.03, 0.12);
-    const flick = Math.max(0, Math.sin(t * 2.7)) ** 12 * 12; get("e1").setAttribute("transform", `rotate(${-flick} 80 92)`); get("e2").setAttribute("transform", `rotate(${flick} 240 92)`);
-    get("fruit").setAttribute("transform", `translate(320 ${106 - fruit}) rotate(${-fruit * 0.2})`);
-    arm(get("a1"), [212, 470], left, -46); arm(get("a2"), [428, 470], right, 46);
-  };
-  return s;
-};
-
 /* ── 5. What it is made of, and whose it is. ── */
 const rust = el(`<div class="all" style="background:${SUN}"></div>`), hundred = words("100% Rust", pick(300, 208));
 hundred.style.color = SAND; rust.append(hundred);
 const light = words("no browser inside", pick(64, 56)); light.style.color = "#5a2a12"; rust.append(light);
 const waves = [...Array(4)].map(() => { const w = el(`<div style="position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px;border-radius:50%;border:3px solid #fff3"></div>`); rust.prepend(w); return w; });
-const cheer = puppet(); cheer.style.width = pick(620, 700) + "px"; cheer.style.left = "50%"; cheer.style.marginLeft = -pick(310, 350) + "px"; rust.append(cheer);
+const cheer = star(rust, pick(600, 660));
 a.append(rust);
 const open = el(`<div class="all" style="background:${SAND}"></div>`);
 const cards = ART.mock.map((src) => { const c = el(`<div style="position:absolute;width:${pick(620, 560)}px;border-radius:28px;overflow:hidden;box-shadow:0 30px 60px #302f3530"><img src="${src}" style="width:100%;display:block"></div>`); open.append(c); return c; });
 const free = words("Free & open source", pick(150, 118)); free.style.color = INK; open.append(free);
 a.append(open);
+const likes = star(open, pick(430, 470));
 
 /* ── 6. Take it easy. ── */
 const bye = el(`<div class="all" style="background:${SAND}"></div>`), wide = pick(860, 800), high = wide * 380 / 1820, cut = wide * 0.34;
@@ -191,7 +180,8 @@ window.seek = async (now) => {
     const [x, y, z] = keys(t, pick([[3.1, 960, 540, 1], [3.8, 700, 800, 1.62], [4.7, 700, 790, 1.62], [5.35, 1230, 800, 1.62], [7.1, 1270, 800, 1.68]], [[3.1, 985, 540, 1.25], [3.8, 560, 740, 1.72], [4.7, 560, 735, 1.72], [5.4, 1080, 740, 1.72], [7.1, 1390, 740, 1.72]]));
     look(day.world, x, y, z);
     hang(apps, pick(96, 130), pick(110)); hang(folders, pick(96, 130), pick(110)); hang(live, pick(96, 130), pick(1010));
-    her2.live(t); hole(her2, MARKS.dock.over && t > 4.0 ? MARKS.dock.over : undefined);
+    { const up = back(lin(t, 3.2, 3.6)), here = lin(t, 3.2, 3.6) > 0.6 ? 2 : 1, seen = keys(t, [[3.6, -0.9], [4.3, -0.9], [4.7, 0.9], [7, 0.9]])[0], p = RIG.doing("leans", t);
+      host.at({ ...p, bar: 2, y: 78 + 420 * (1 - up), overL: here, overR: here, lookX: seen, turn: seen * 0.3, gladL: 0, eyeL: p.eyeR, browR: out3(lin(t, 4.45, 4.6)) * (1 - lin(t, 5.4, 5.6)), browTurnR: -10 }, pick(1010, 860), DOCK + 62 * 430 / 528); }
     things.forEach((one, n) => one.at(t, 4.62 + n * 0.17, 6.5));
     sign(apps, t, [3.36], 3.7); sign(folders, t, [3.84], 4.34); sign(live, t, [4.5, 4.96], 6.6);
   }
@@ -204,7 +194,10 @@ window.seek = async (now) => {
     const [x, y, z] = keys(t, pick([[6.6, 960, 760, 1.35], [8.0, 960, 800, 1.55], [8.9, 960, 860, 2.3], [10.5, 960, 860, 2.4]], [[6.6, 960, 610, 1.3], [8.0, 960, 660, 1.5], [8.9, 960, 780, 2.3], [10.5, 960, 780, 2.4]]));
     look(night.world, x, y, z);
     hang(aside, pick(96, 130), pick(110)); hang(posted, pick(96, 130));
-    her3.live(t); tells.forEach((one, n) => one.at(t, 8.98 + n * 0.12, 10.3));
+    if (TALL) guard.at({ ...RIG.doing("leans", t), bar: 2, y: 78 + 420 * (1 - back(lin(t, 7.2, 7.6))) + 500 * ease(lin(t, 8.3, 8.55)), overL: t > 7.4 && t < 8.35 ? 2 : 1, overR: t > 7.4 && t < 8.35 ? 2 : 1, gladL: 1, gladR: 1, shades: out3(lin(t, 7.5, 7.85)) }, 960, 470 + 62 * 450 / 528);
+    else { const aside = ease(lin(t, 6.98, 7.42)), hops = Math.abs(Math.sin(aside * Math.PI * 2)) * 34; guard.at({ ...blendAct("startled", "cool", t - 6.85, t - 7.35, lin(t, 7.4, 7.6)), lean: Math.sin(aside * Math.PI) * -9 }, mix(985, 1442, aside), DOCK + 96 - hops); }
+    ripples.style.display = TALL ? "none" : ""; ripples.style.transform = `translate(${mix(985, 1442, ease(lin(t, 6.98, 7.42)))}px, ${DOCK + 2}px)`;
+    tells.forEach((one, n) => one.at(t, 8.98 + n * 0.12, 10.3));
     const w = back(lin(t, 6.95, 7.35)), g = ease(lin(t, 8.35, 8.65)), grows = ease(lin(t, 7.35, 7.85));
     work.style.height = mix(440, 500, grows) + "px"; work.style.opacity = Math.min(lin(t, 6.95, 7.05), 1 - g); work.style.transform = `translateY(${(1 - w) * 120 + g * 200}px) scale(${0.7 + 0.3 * w - 0.2 * g})`;
     lines.forEach(({ l, w }, n) => { l.style.width = w * out3(lin(t, 7.15 + n * 0.09, 7.4 + n * 0.09)) + "%"; });
@@ -220,7 +213,8 @@ window.seek = async (now) => {
     const [x, y, z] = keys(t, pick([[10.0, 960, 900, 1.45], [10.9, 960, 850, 1.5], [11.6, m.x - 40, 700, 1.72], [13.3, m.x - 40, 700, 1.76], [13.8, 960, 800, 1.42], [15.0, 960, 790, 1.46]], [[10.0, 900, 700, 1.3], [10.9, 1100, 700, 1.42], [11.6, m.x, 660, 1.72], [13.3, m.x, 660, 1.76], [13.8, 1050, 650, 1.3], [15.0, 1040, 640, 1.34]]));
     look(magic.world, x, y, z);
     hang(mess, pick(96, 110), pick(110)); hang(ask, pick(96, 110), pick(110)); hang(right, pick(96, 110), pick(110));
-    her4.live(t); { const up = out3(lin(t, 13.85, 14.1)); her4.paw(0, 862, up, Math.sin(t * 16) * 24); } hole(her4, (MARKS.magic.over ?? []).filter(([from]) => shown >= from).at(-1)?.[1]);
+{ const up = back(lin(t, 10.2, 10.5)), done = lin(t, 13.72, 13.86), jumps = RIG.doing("jumps", t - 13.8), p = done > 0 ? RIG.blend(RIG.doing("thinks", t - 11.1), jumps, done) : blendAct("startled", "thinks", t - 10.3, t - 11.1, lin(t, 11.1, 11.2));
+      helper.at({ ...p, y: p.y + 460 * (1 - up) }, pick(740, 760), DOCK + 104); }
     sign(mess, t, [10.16, 10.48, 10.72], 11.0); sign(ask, t, [11.2, 11.52], 13.2); sign(right, t, [13.9], 14.9);
   }
   /* 5 */
@@ -231,9 +225,8 @@ window.seek = async (now) => {
     say(hundred, t, [14.95, 15.84], 99); say(light, t, [15.95, 16.03, 16.11], 99);
     hundred.firstChild.textContent = Math.round(100 * out3(lin(t, 14.85, 15.75))) + "%"; hundred.firstChild.style.minWidth = pick(700, 486) + "px"; hundred.firstChild.style.textAlign = "right";
     waves.forEach((w, n) => { const u = ((t - 14.7) * 0.7 + n / 4) % 1; w.style.scale = 1 + u * 12; w.style.opacity = 1 - u; });
-    { const up = back(lin(t, 15.0, 15.4)), hooray = back(lin(t, 15.72, 15.98)), sway = Math.sin(t * 11) * 12 * hooray;
-      cheer.style.top = pick(520, 700) + (1 - up) * 640 + "px";
-      cheer.pose(t, { left: [mix(150, 96, hooray) + sway, mix(560, 190, hooray)], right: [mix(490, 544, hooray) + sway, mix(560, 190, hooray)], glad: t > 15.7, talk: t > 15.75 ? 0.75 : 0, hop: 34 * Math.sin(Math.PI * lin(t, 15.78, 16.08)), fruit: 0 }); }
+    { const up = back(lin(t, 14.98, 15.36)), dances = RIG.doing("dance", t - 15.0), on = back(lin(t, 15.5, 15.8));
+      cheer.at({ ...dances, shades: Math.max(0, on), eyeL: 0, eyeR: 0, gladL: 1, gladR: 1, browL: 0, browR: 0 }, W / 2, pick(1066, 1290) + (1 - up) * 700); }
     hundred.style.scale = 1 + 0.03 * lin(t, 14.8, 16.9);
   }
   if (t > 16.4 && t < 18.8) {
@@ -241,6 +234,7 @@ window.seek = async (now) => {
     drop(open, t, 16.5, W / 2, H / 2, 0.36);
     const at = pick([[90, 60, -7], [1210, 40, 6], [60, 660, 5], [1230, 650, -6]], [[-60, 60, -7], [560, 110, 6], [-40, 860, 5], [570, 900, -6]]);
     cards.forEach((c, n) => { const u = back(lin(t, 16.62 + n * 0.09, 17.1 + n * 0.09)), [x, y, r] = at[n], drift = lin(t, 16.6, 18.8) * 26; c.style.left = x + "px"; c.style.top = y - drift * (n % 2 ? 1 : 0.5) + "px"; c.style.transform = `scale(${0.4 + 0.6 * u}) rotate(${r * u}deg)`; c.style.opacity = lin(t, 16.62 + n * 0.09, 16.75 + n * 0.09); });
+    likes.at(RIG.doing("thumb", t - 16.85), W / 2, H + 74 + 520 * (1 - back(lin(t, 16.8, 17.2))));
     middle(free, H / 2 - pick(86, 72)); say(free, t, [16.6, 17.04, 17.32, 17.52], 99);
     free.style.textShadow = `0 0 40px ${SAND},0 0 40px ${SAND},0 0 70px ${SAND},0 0 90px ${SAND}`;
   }

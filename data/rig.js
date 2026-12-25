@@ -26,7 +26,7 @@ export const rest = {
   // Hands: where each one is, which way the elbow goes, and what they do.
   handL: [82, 432], handR: [318, 432], bowL: -0.6, bowR: 0.6, overL: 1, overR: 1, pointL: 0, pointR: 0, thumbL: 0, thumbR: 0,
   footL: [142, 520], footR: [258, 520], footTurnL: 0, footTurnR: 0, soles: 0,
-  // What she wears: 0 away, 1 on.
+  // What she wears: 0 away, 1 on. The bar she leans on: 2 is one that is there already.
   shades: 0, fruit: 0, bar: 0,
 };
 export const poses = {
@@ -138,7 +138,7 @@ export function drawn(pose, id = "b") {
   const place = `<g transform="translate(${n(200 + p.x)} ${n(528 + p.y)}) rotate(${n(p.lean)}) scale(${n(wide)} ${n(p.squash)}) translate(-200 -528)">`;
   const all = `${place}${at(0)}${legs}${fill(TAN, body)}${fill(CREAM, "M200 300C246 300 268 350 270 404C272 466 250 494 200 494S128 466 130 404C132 350 154 300 200 300Z")}${sit > 0.5 ? feet : ""}${at(1)}${head(p)}`;
   return `<clipPath id="${id}-b"><path d="${body}"/></clipPath>` + (p.bar > 0.5
-    ? `<clipPath id="${id}-c"><rect x="-200" y="-200" width="800" height="690"/></clipPath><g clip-path="url(#${id}-c)">${all}</g></g><rect fill="${BROWN}" x="-20" y="466" width="440" height="52" rx="26"/>${place}${at(2)}</g>`
+    ? `<clipPath id="${id}-c"><rect x="-200" y="-400" width="800" height="${p.bar > 1.5 ? 866 : 890}"/></clipPath><g clip-path="url(#${id}-c)">${all}</g></g>${p.bar > 1.5 ? "" : `<rect fill="${BROWN}" x="-20" y="466" width="440" height="52" rx="26"/>`}${place}${at(2)}</g>`
     : `${all}${at(2)}</g>`);
 }
 export const picture = (pose, size = 400) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${n(size * 1.4)}" viewBox="0 0 400 560">${drawn(pose)}</svg>`;

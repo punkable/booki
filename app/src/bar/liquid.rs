@@ -1,6 +1,6 @@
 //! The body that the notch and the dock are (body.rs), moved by Windows with
 //! its compositor: it is as smooth as the screen, whatever Booki does.
-use super::body::{mix, Body};
+use super::body::{mix, spring, Body};
 use super::skin::Tint;
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -20,8 +20,8 @@ use windows::UI::Composition::{
 };
 use windows_numerics::{Vector2, Vector3};
 
-const OUT: Duration = Duration::from_millis(440);
-const IN: Duration = Duration::from_millis(330);
+const OUT: Duration = Duration::from_millis(480);
+const IN: Duration = Duration::from_millis(380);
 /// The shadow of the bar is let in, or taken away, in this much more.
 const RIM: Duration = Duration::from_millis(90);
 /// On its way from one to the other.
@@ -36,11 +36,8 @@ struct Way {
 impl Way {
     /// How much of it is the bar, this far of its time.
     fn part(&self, time: f32) -> f32 {
-        let time = time.clamp(0.0, 1.0);
-        match self.out {
-            true => mix(self.from, 1.0, time),
-            false => self.from * (1.0 - time.powf(1.25)),
-        }
+        // The same spring both ways: what comes out goes back alike.
+        mix(self.from, f32::from(u8::from(self.out)), spring(time))
     }
     fn now(&self) -> f32 {
         self.part(self.since.elapsed().as_secs_f32() / self.long.as_secs_f32())
@@ -150,7 +147,7 @@ impl Liquid {
             .CreatePathGeometryWithPath(&drawn(from, 0.0)?)?;
         let flow = on.compositor.CreatePathKeyFrameAnimation()?;
         let even = on.compositor.CreateLinearEasingFunction()?;
-        const FRAMES: usize = 18;
+        const FRAMES: usize = 26;
         let begins = if out { 0.0 } else { rests };
         if !out {
             flow.InsertKeyFrame(0.0, &drawn(from, rim * f32::from(u8::from(from >= 1.0)))?)?;
@@ -199,8 +196,35 @@ impl Liquid {
         on.root.Children()?.InsertAtTop(&line)?;
         *self.line.borrow_mut() = Some(line);
         self.tiles(on, out, time)?;
+        if out {
+            self.gives(on, time)?;
+        }
         self.way.set(Some(way));
         Ok(time)
+    }
+
+    /// Glass has weight: when it arrives, all of it gives a little and is still.
+    fn gives(&self, on: &On, time: Duration) -> Result<()> {
+        let [x, y, w, h] = on.bar;
+        let grows = on.compositor.CreateVector3KeyFrameAnimation()?;
+        let one = Vector3::new(1.0, 1.0, 1.0);
+        let much = 1.0 + 5.0 * on.scale / w.max(h);
+        let ease = on
+            .compositor
+            .CreateCubicBezierEasingFunction(Vector2::new(0.4, 0.0), Vector2::new(0.2, 1.0))?;
+        grows.InsertKeyFrame(0.0, one)?;
+        grows.InsertKeyFrameWithEasingFunction(0.58, Vector3::new(much, much, 1.0), &ease)?;
+        grows.InsertKeyFrameWithEasingFunction(1.0, one, &ease)?;
+        grows.SetDuration(time.into())?;
+        // From its edge of the screen, that stays where it is.
+        let [cx, cy] = match on.edge {
+            "top" => [x + w / 2.0, y],
+            "left" => [x, y + h / 2.0],
+            "right" => [x + w, y + h / 2.0],
+            _ => [x + w / 2.0, y + h],
+        };
+        on.root.SetCenterPoint(Vector3::new(cx, cy, 0.0))?;
+        on.root.StartAnimation(h!("Scale"), &grows)
     }
 
     /// The tiles come up once the bar is there for them, and sink before it goes.
@@ -208,7 +232,7 @@ impl Liquid {
         let [_, _, w, h] = on.bar;
         let fades = on.compositor.CreateScalarKeyFrameAnimation()?;
         let grows = on.compositor.CreateVector3KeyFrameAnimation()?;
-        let small = Vector3::new(0.86, 0.86, 1.0);
+        let small = Vector3::new(0.94, 0.94, 1.0);
         let whole = Vector3::new(1.0, 1.0, 1.0);
         let ease = on
             .compositor
@@ -220,14 +244,13 @@ impl Liquid {
                 on.row.SetOpacity(0.0)?;
                 on.row.SetScale(small)?;
             }
-            // Not before its ends are deep enough: they were seen cut.
-            fades.InsertExpressionKeyFrame(0.46, h!("this.StartingValue"))?;
-            grows.InsertExpressionKeyFrame(0.4, h!("this.StartingValue"))?;
-            fades.InsertKeyFrame(0.8, 1.0)?;
+            // Under the glass while it grows over them.
+            fades.InsertExpressionKeyFrame(0.16, h!("this.StartingValue"))?;
+            fades.InsertKeyFrame(0.5, 1.0)?;
             grows.InsertKeyFrameWithEasingFunction(1.0, whole, &ease)?;
         } else {
-            fades.InsertKeyFrame(0.42, 0.0)?;
-            grows.InsertKeyFrame(0.6, small)?;
+            fades.InsertKeyFrame(0.34, 0.0)?;
+            grows.InsertKeyFrame(0.5, small)?;
         }
         fades.SetDuration(time.into())?;
         grows.SetDuration(time.into())?;
@@ -258,6 +281,8 @@ impl Liquid {
         if let Some(line) = self.line.borrow_mut().take() {
             root.Children()?.Remove(&line)?;
         }
+        root.StopAnimation(h!("Scale"))?;
+        root.SetScale(Vector3::new(1.0, 1.0, 1.0))?;
         root.SetClip(None)
     }
 }
@@ -275,7 +300,7 @@ mod tests {
             since,
             long: Duration::from_millis(200),
         };
-        assert!((way.now() - 0.6).abs() < 0.05);
+        assert!((way.now() - mix(0.2, 1.0, spring(0.5))).abs() < 0.03);
         let back = Way {
             out: false,
             from: way.now(),

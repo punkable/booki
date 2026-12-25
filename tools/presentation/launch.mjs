@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { marks } from "../../data/marks.js";
+import { marks, TAN, BROWN, INK } from "../../data/marks.js";
 import { pond } from "./grounds.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -18,6 +18,8 @@ const file = (path) => pathToFileURL(join(root, path)).href;
 const when = JSON.parse(readFileSync(join(folder, "marks.json"), "utf8"));
 /* Her pond without her: she is drawn apart, and lives. */
 const bare = (tone) => pond(tone).replace(/<clipPath id="above">[\s\S]*?<\/g>/, "").replace(/<ellipse cx="985"[^>]*>/, "").replace(/<path d="M768 736[^>]*>/, "");
+/* All of her, to be moved: in the page she is RIG.drawn and RIG.doing. */
+const rig = readFileSync(join(root, "data/rig.js"), "utf8").replace(/^import .*$/m, `const TAN=${JSON.stringify(TAN)},BROWN=${JSON.stringify(BROWN)},INK=${JSON.stringify(INK)};`).replace(/^export /gm, "");
 const glyphs = JSON.parse(readFileSync(join(root, "app/src/bar/glyphs.json"), "utf8"));
 const html = `<meta charset="utf8"><style>
 @font-face{font-family:Inter;font-weight:100 900;src:url(${file("tools/presentation/fonts/Inter.ttf")})}
@@ -55,7 +57,7 @@ for (const tone of ["day", "night"]) {
   await still.close();
 }
 await page.goto(pathToFileURL(where).href);
-await page.evaluate(readFileSync(join(root, "tools/presentation/launch-scenes.js"), "utf8").replace("/*ART*/", `const ART=${JSON.stringify({ bare: Object.fromEntries(["day", "night"].map((tone) => [tone, pathToFileURL(join(folder, "page", `bare-${tone}-${shape}-${from}.png`)).href])), side: marks.side, dock: marks.dock, glyphs, logo: file("docs/brand/png/logo.png"), day: file("tools/presentation/grounds/day.png"), night: file("tools/presentation/grounds/night.png"), mock: ["poster", "stickers", "pin", "mug"].map((name) => file(`docs/brand/mockups/${name}.jpg`)), shots: pathToFileURL(join(folder, "shots")).href })};`));
+await page.evaluate(readFileSync(join(root, "tools/presentation/launch-scenes.js"), "utf8").replace("/*ART*/", () => `const RIG=(()=>{${rig};return{rest,poses,blend,drawn,doing}})();const ART=${JSON.stringify({ bare: Object.fromEntries(["day", "night"].map((tone) => [tone, pathToFileURL(join(folder, "page", `bare-${tone}-${shape}-${from}.png`)).href])), side: marks.side, dock: marks.dock, glyphs, logo: file("docs/brand/png/logo.png"), day: file("tools/presentation/grounds/day.png"), night: file("tools/presentation/grounds/night.png"), mock: ["poster", "stickers", "pin", "mug"].map((name) => file(`docs/brand/mockups/${name}.jpg`)), shots: pathToFileURL(join(folder, "shots")).href })};`));
 await page.evaluate(() => document.fonts.ready);
 mkdirSync(out, { recursive: true });
 for (let frame = Number(from); frame < Number(to); frame++) {

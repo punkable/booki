@@ -1,7 +1,7 @@
-//! The dock comes out of the notch and goes back into it as one body: the pill
-//! swells, runs along the edge with a neck behind, and settles as the bar. Here
-//! is what it looks like at each moment; liquid.rs has Windows move it.
-use std::f32::consts::{FRAC_PI_2, PI};
+//! The dock comes out of the notch and goes back into it as one body: a single
+//! capsule, even and with round ends at every moment, that grows from the pill
+//! until it is the bar. Here is what it looks like; liquid.rs has Windows move it.
+use std::f32::consts::FRAC_PI_2;
 
 /// Points at each round corner, and along each side.
 const CORNER: usize = 7;
@@ -14,10 +14,12 @@ fn smooth(part: f32) -> f32 {
     let part = part.clamp(0.0, 1.0);
     part * part * (3.0 - 2.0 * part)
 }
-/// It goes a little too far and comes back.
-fn springs(part: f32, much: f32) -> f32 {
-    let left = part.clamp(0.0, 1.0) - 1.0;
-    1.0 + (much + 1.0) * left.powi(3) + much * left.powi(2)
+/// A spring that is let go: it sets off at once and arrives softly, without
+/// going past. How far it is at this part of its time.
+pub(super) fn spring(time: f32) -> f32 {
+    const PULL: f32 = 7.5;
+    let at = |time: f32| 1.0 - (-PULL * time).exp() * (1.0 + PULL * time);
+    at(time.clamp(0.0, 1.0)) / at(1.0)
 }
 
 /// The two bodies it is between, along the edge and away from it. The bar goes
@@ -37,36 +39,21 @@ impl Body {
     pub(super) fn outline(&self, part: f32, rim: f32) -> Vec<[f32; 2]> {
         let part = part.clamp(0.0, 1.0);
         let [a0, a1, b0, b1] = self.pill;
-        let deep = self.deep;
-        // It swells first, then runs, and its ends fill at last.
-        let runs = springs((part - 0.14) / 0.86, 0.55);
-        let (left, right) = (mix(a0, 0.0, runs) - rim, mix(a1, self.long, runs) + rim);
-        // Never deeper than the bar: past it there is nothing to see, and its
-        // back would be cut flat.
-        let middle = mix(b1, deep, springs(part / 0.5, 0.0)) + rim;
-        let ends = mix(b1, deep, smooth((part - 0.2) / 0.62)) + rim;
-        let foot = mix(b0, 0.0, smooth(part / 0.55)) - rim;
-        let neck = ((part - 0.12) * PI / 0.68)
-            .clamp(0.0, PI)
-            .sin()
-            .max(0.0)
-            .powf(1.4)
-            * deep
-            * 0.27;
+        // It is as deep as the bar a little before it is as long: so it is a
+        // capsule all the way, and not a sheet that gets thicker.
+        let deep = 1.0 - (1.0 - part).powf(1.7);
+        let (left, right) = (mix(a0, 0.0, part) - rim, mix(a1, self.long, part) + rim);
+        let (low, high) = (mix(b0, 0.0, deep) - rim, mix(b1, self.deep, deep) + rim);
         let half = (right - left) / 2.0;
-        let centre = left + half;
-        let across = |x: f32| -> [f32; 2] {
-            let away = ((x - centre) / half).abs().min(1.0);
-            let thin = neck * (-((away - 0.56) / 0.21).powi(2)).exp();
-            [
-                foot + thin * 0.42,
-                mix(middle, ends, smooth(away.powf(mix(2.2, 1.0, part)))) - thin,
-            ]
-        };
-        let [low, high] = across(left);
-        let round = (mix((b1 - b0) / 2.0, self.round, smooth(part)) + rim)
-            .min((high - low) / 2.0)
-            .min(half);
+        // Round ends, that become the corners of the bar at last.
+        let round = mix(
+            (high - low) / 2.0,
+            self.round + rim,
+            smooth((part - 0.55) / 0.45),
+        )
+        .min((high - low) / 2.0)
+        .min(half);
+        let across = |_: f32| [low, high];
         // From one end to the other on the inner side, and back on the outer one.
         let mut there: Vec<[f32; 2]> = Vec::with_capacity(4 * CORNER + 2 * SIDE);
         let mut back = Vec::with_capacity(2 * CORNER + SIDE);
@@ -132,6 +119,23 @@ mod tests {
         }
         let rim = box_of(&BODY.outline(1.0, 30.0));
         assert!(near(rim, [-30.0, 1030.0, -30.0, 96.0]), "{rim:?}");
+    }
+
+    #[test]
+    fn it_is_even_and_its_ends_are_round_at_every_moment() {
+        for step in 0..=50 {
+            let part = step as f32 / 50.0;
+            let points = BODY.outline(part, 0.0);
+            let [left, right, low, high] = box_of(&points);
+            let flat = points
+                .iter()
+                .filter(|[_, y]| (y - high).abs() < 0.01)
+                .count();
+            assert!(flat >= SIDE, "{part}: its back is a straight line");
+            let ends = points.iter().filter(|[x, _]| x - left < 0.01).count();
+            assert!(ends <= 2 && right > left && high > low, "{part}");
+        }
+        assert!((0..50).all(|at| spring(at as f32 / 50.0) < spring((at + 1) as f32 / 50.0)));
     }
 
     #[test]
