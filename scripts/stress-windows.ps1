@@ -277,6 +277,14 @@ Use-Booki 'onward' @{} {
     Point-At 640 200; Click; Start-Sleep -Milliseconds 600
   }
   Say "onward: $($names.Count * 3) clicks from one thing to the next, $wrong lost"
+  # And with the pointer at the end of the screen, under the tile: it is the same one.
+  $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 1; $missed = 0
+  foreach ($name in $names) {
+    $tile = Get-Tile $name; Point-At $tile.X $low; Start-Sleep -Milliseconds 120; Click; Start-Sleep -Milliseconds 900
+    if (@(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen }).Count -eq 0) { $missed++; Save-Picture "edge-$name"; Trouble "onward: a click at the edge of the screen, under $name, opened nothing" }
+    Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400
+  }
+  Say "onward: $($names.Count) clicks at the edge of the screen, $missed lost"
 }
 # The same, over and over: nothing may pile up.
 Use-Booki 'again' @{} {

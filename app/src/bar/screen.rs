@@ -1188,11 +1188,26 @@ impl Stage {
         } else {
             0.0
         };
+        // Down to the edge of the screen: a hand that goes there without looking
+        // is on the tile over it, and need not aim.
+        let [left, top, wide, tall] = self.area;
+        let rest = match self.cfg.edge.as_str() {
+            "top" => y - top,
+            "left" => x - left,
+            "right" => left + wide - (x + w),
+            _ => top + tall - (y + h),
+        };
+        let rest = if (0.0..=48.0 * self.scale).contains(&rest) {
+            rest
+        } else {
+            0.0
+        };
+        let more = grown + rest;
         let place = match self.cfg.edge.as_str() {
-            "top" => [x, y, w, h + grown],
-            "left" => [x, y, w + grown, h],
-            "right" => [x - grown, y, w + grown, h],
-            _ => [x, y - grown, w, h + grown],
+            "top" => [x, y - rest, w, h + more],
+            "left" => [x - rest, y, w + more, h],
+            "right" => [x - grown, y, w + more, h],
+            _ => [x, y - grown, w, h + more],
         };
         self.hands.place(place, self.cfg.always_on_top);
         self.desk.raise();

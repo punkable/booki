@@ -294,7 +294,7 @@ Ask-Her 'take it all off'; Save-Screen 'hard-empties'; $sure = Find-On 'BookiPan
 Ask-Her 'open them all'; Save-Screen 'hard-opens'; if (Get-Process mspaint -ErrorAction SilentlyContinue) { Fail 'hard: many programs opened without asking' }
 # Shut in the middle, and begun again: the docks of before are there.
 Stop-Process -Id $running.Id -Force; Start-Sleep 2; $env:BOOKI_PREFS = 'assistant'; $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out 'prefs-again.log')
-foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }; Start-Sleep 3; Turn-Wheel 30; Use-Named 'How your dock was before'; Start-Sleep 1; Turn-Wheel 30; Save-Window 'hard-before'
+foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }; Start-Sleep 3; Turn-Wheel 30; Use-Named 'Plan and data'; Use-Named 'How your dock was before'; Start-Sleep 1; Turn-Wheel 30; Save-Window 'hard-before'
 Use-Named 'Go back to it'; Start-Sleep 3; Save-Window 'hard-back'; Test-Whole 'back to a dock of before' ($whole - 1)
 $script:keeps = $null; $script:more = @(); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-hard'
 # A window of others where the notch is: one with nothing to be seen, as a dictation leaves it, and one that is seen.
