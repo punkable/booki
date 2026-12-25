@@ -122,6 +122,7 @@ impl Stage {
             self.hide_notch();
         }
         self.move_note();
+        self.room_in_prefs();
         // The pointer may already be where it comes out.
         self.wake();
     }
@@ -152,6 +153,14 @@ impl Stage {
         self.hint.hide();
         self.settle_window();
         self.see_busy();
+        self.room_in_prefs();
+    }
+
+    /// Settings as large as the screen end where the dock begins, or not.
+    fn room_in_prefs(&mut self) {
+        if self.cfg.auto_hide_mode != "edge" && self.desk.prefs.is_some() {
+            self.show_prefs(Some(false));
+        }
     }
 
     /// What was due by now. False when nothing was.

@@ -310,8 +310,8 @@ impl Stage {
         let Some(size) = open.panel.inside() else {
             return;
         };
-        // As large as the screen, a dock that never hides covers its end.
-        let stays = self.cfg.auto_hide_mode == "off" && self.cfg.edge == "bottom" && self.out;
+        // As large as the screen, a dock that is there to stay covers its end.
+        let stays = self.cfg.auto_hide_mode != "edge" && self.cfg.edge == "bottom" && self.out;
         let top = self.bar[1];
         open.state.under = match open.panel.ends().filter(|_| stays && self.bar[3] > 0.0) {
             Some((end, scale)) => ((end - top) / scale + 10.0).clamp(0.0, size[1] * 0.3),

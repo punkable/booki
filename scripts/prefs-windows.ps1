@@ -54,7 +54,7 @@ function Find-Once([string]$Name) {
 function Use-Named([string]$Name) {
   $one = Find-Named $Name
   if (-not $one) { Fail "nothing can be used as '$Name'"; return }
-  $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 600
+  $use = $null; if ($one.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$use)) { $use.Invoke() } else { $one.SetFocus() }; Start-Sleep -Milliseconds 600
 }
 # These two hang from another page.
 function Open-Under([string]$Page) { if ($Page -eq 'learning') { Use-Named $titles['assistant'] } elseif ($Page -eq 'about') { Use-Named $titles['system'] } }
