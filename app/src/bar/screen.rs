@@ -1482,6 +1482,8 @@ impl Stage {
         self.desk_hands();
         self.prefs_hands();
         self.due();
+        // After all that may give her something else to do.
+        self.beat_talk();
         if self.lost.get() || self.paint.gone() {
             self.renew();
         }

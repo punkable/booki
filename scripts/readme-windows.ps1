@@ -17,6 +17,7 @@ Add-Type -Namespace Booki -Name Desk -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(int action, int value, string text, int flags);
+[DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
 [DllImport("user32.dll")] public static extern int GetSystemMetrics(int which);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string name);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr of, IntPtr after, string kind, string name);
@@ -28,6 +29,8 @@ Add-Type -Namespace Booki -Name Desk -MemberDefinition @'
 '@
 function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
 $null = [Booki.Desk]::SetProcessDPIAware()
+# With Windows' animations, which a server has off.
+$null = [Booki.Desk]::SetFlag(0x1043, 0, [IntPtr]1, 3)
 # The biggest screen it can be, up to the usual one.
 $mode = [Booki.Desk+Mode]::new(); $mode.Size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $best = $null; $nth = 0
 while ([Booki.Desk]::EnumDisplaySettingsW([NullString]::Value, $nth++, [ref]$mode)) { if ($mode.Width -le 1920 -and $mode.Height -le 1080 -and (-not $best -or $mode.Width * $mode.Height -gt $best.Width * $best.Height)) { $best = $mode } }

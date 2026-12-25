@@ -44,6 +44,8 @@ pub(super) struct Open {
     /// When she of the Assistant moves again, and when she did last.
     pub beat_at: Option<Instant>,
     pub beaten: Option<Instant>,
+    /// What she did then, and whether it was being written.
+    pub beat_for: Option<(super::capy::State, bool)>,
     cities: Vec<Value>,
     /// Of the talk with the assistant.
     pub session: String,
@@ -217,6 +219,7 @@ impl Stage {
             disarm_at: None,
             beat_at: None,
             beaten: None,
+            beat_for: None,
             cities: Vec::new(),
             session: if session.is_empty() {
                 super::pins::new_id()
@@ -603,7 +606,6 @@ impl Stage {
     }
 
     pub(super) fn prefs_hands(&mut self) {
-        self.beat_talk();
         let Some(open) = &mut self.desk.prefs else {
             return;
         };

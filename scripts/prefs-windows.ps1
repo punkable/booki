@@ -235,6 +235,13 @@ Send-Keys '^a{BACKSPACE}thanks!{ENTER}'; Start-Sleep 3; Save-Window 'talk-thanks
 $told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }; if (-not ($told -like "You're welcome*")) { Fail 'talk: nobody said you are welcome' }
 $kept = Join-Path $data 'assistant.dat'; Say "talk: what it learned is kept: $(Test-Path $kept) (True is right), and to be read by others: $((Get-Content $kept -Raw) -like '*green*') (False is right)"
 Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-talk'
+# Without Windows' animations she keeps still, and what she says is there at once, with nobody touching anything.
+'{"say": "All of it, at once.", "acts": [{"act": "note", "text": "Still"}]}' | Set-Content $answers -Encoding utf8NoBOM; $env:BOOKI_ANSWERS = $answers
+$null = [Booki.Win]::SetFlag(0x1043, 0, [IntPtr]::Zero, 3); Start-Settings 'prefs-still' 'dark' 'assistant'
+Use-Named $asks; Send-Keys 'be still{ENTER}'; Start-Sleep 6; Save-Window 'still'
+$told = @((Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })
+if ('All of it, at once.' -notin $told -or 'Apply' -notin $told) { Fail 'still: without animations the answer is not there' } else { Say 'still: the answer is there without animations' }
+$null = [Booki.Win]::SetFlag(0x1043, 0, [IntPtr]1, 3); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-still'
 # A window of others where the notch is: one with nothing to be seen, as a dictation leaves it, and one that is seen.
 Start-Settings 'prefs-beside' 'dark' '' $true; Start-Sleep 9
 function Get-Notch { $one = [IntPtr]::Zero; while (($one = [Booki.Win]::FindWindowExW([IntPtr]::Zero, $one, 'BookiHands', [NullString]::Value)) -ne [IntPtr]::Zero) { if ([Booki.Win]::IsWindowVisible($one)) { $box = [System.Drawing.Rectangle]::Empty; $null = [Booki.Win]::GetWindowRect($one, [ref]$box); return "$([int](($box.X + $box.Width) / 2)),$($box.Y)" } }; 'none' }

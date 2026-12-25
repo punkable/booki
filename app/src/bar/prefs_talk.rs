@@ -306,16 +306,19 @@ impl Stage {
             open.beat_at = None;
             return;
         }
-        if open.beat_at.is_some_and(|at| at > now) {
+        let written = match open.state.writing {
+            "ask" => open.state.written.clone(),
+            _ => String::new(),
+        };
+        let does = |talk: &super::prefs::ask::Talk| (talk.state(&written), talk.typed.is_some());
+        // What she has to do now does not wait for the end of a rest.
+        let same = open.beat_for == Some(does(&open.state.talk));
+        if same && open.beat_at.is_some_and(|at| at > now) {
             return;
         }
         capy::STILL.set(calm);
         let past = open.beaten.map_or(0.034, |at| (now - at).as_secs_f32());
         open.beaten = Some(now);
-        let written = match open.state.writing {
-            "ask" => open.state.written.clone(),
-            _ => String::new(),
-        };
         let talk = &mut open.state.talk;
         let mut written_more = false;
         if let Some(typed) = talk.typed {
@@ -335,6 +338,7 @@ impl Stage {
             written_more = true;
         }
         let typing = talk.typed.is_some();
+        open.beat_for = Some((state, typing));
         let wait = if typing {
             0.034
         } else {
