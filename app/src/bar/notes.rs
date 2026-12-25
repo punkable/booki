@@ -13,7 +13,9 @@ const WAIT: usize = 5;
 /// Going over it gives it at least this much more.
 const MORE: Duration = Duration::from_millis(1500);
 const BRIEF: Duration = Duration::from_millis(4500);
-const SOME: Duration = Duration::from_secs(7);
+/// What was just done: read at a glance, or long enough to take it back.
+const DONE: Duration = Duration::from_millis(3000);
+const SOME: Duration = Duration::from_secs(5);
 const LONG: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,13 +67,14 @@ impl Note {
         Self {
             glyph,
             text: text.into(),
-            stays: Some(SOME),
+            stays: Some(DONE),
             ..Default::default()
         }
     }
     pub(crate) fn failed(text: impl Into<String>) -> Self {
         Self {
             error: true,
+            stays: Some(SOME),
             ..Self::done("alert", text)
         }
     }
@@ -100,6 +103,7 @@ impl Note {
     }
     pub(crate) fn with(mut self, button: Button) -> Self {
         self.buttons.push(button);
+        self.stays = self.stays.map(|stays| stays.max(SOME));
         self
     }
     /// It needs the keyboard, or an answer.
@@ -157,6 +161,19 @@ impl Notes {
     pub(crate) fn end(&mut self) {
         self.now = None;
         self.until = None;
+    }
+
+    /// The bar went away: what was said of it goes too. News and questions
+    /// are not about the bar, and stay.
+    pub(crate) fn left(&mut self) -> bool {
+        let goes = self
+            .now
+            .as_ref()
+            .is_some_and(|now| !now.news && !now.asks());
+        if goes {
+            self.end();
+        }
+        goes
     }
 
     /// True when what is shown is another one, or none.
@@ -432,6 +449,23 @@ mod tests {
         assert_eq!(shown(&notes), "Mail");
         assert!(notes.due(false, false, later + BRIEF * 2));
         assert_eq!((shown(&notes), notes.next()), ("", None));
+    }
+
+    #[test]
+    fn what_was_done_goes_with_the_bar_and_the_rest_stays() {
+        let (mut notes, start) = (Notes::default(), Instant::now());
+        let undo = Button::new("undo", "Undo", Act::Undo);
+        notes.say(Note::done("trash", "Removed").with(undo), false, start);
+        assert_eq!(notes.next(), Some(start + SOME), "time to take it back");
+        assert!(notes.left());
+        assert_eq!(shown(&notes), "");
+        notes.say(Note::done("check", "Saved"), false, start);
+        assert_eq!(notes.next(), Some(start + DONE));
+        notes.say(Note::ask("trash", "Empty it?"), false, start);
+        assert!(!notes.left(), "it waits for an answer");
+        notes.end();
+        notes.say(news("Mail"), false, start);
+        assert!(!notes.left(), "it is not about the bar");
     }
 
     #[test]

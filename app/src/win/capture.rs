@@ -179,6 +179,40 @@ fn users(store: &Key, capability: &str) -> Vec<String> {
     out
 }
 
+/// Whether this program, or one of its own folder, has the microphone now.
+pub(crate) fn listens(path: &str) -> bool {
+    let folder = |path: &str| {
+        let path = path.to_lowercase();
+        path.rfind('\\').map(|at| path[..at].to_string())
+    };
+    let Some(own) = folder(path) else {
+        return false;
+    };
+    let booted = booted();
+    let active = |key: &Key| {
+        let at = |name| key.number(name);
+        in_use(at("LastUsedTimeStart"), at("LastUsedTimeStop"), booted)
+    };
+    let Some(root) = Key::open(HKEY_CURRENT_USER, &format!("{STORE}\\microphone")) else {
+        return false;
+    };
+    // `WindowsApps\Name_1.2_x64__hash` is the family "Name_hash" here.
+    let store = crate::programs::package_folder(path).map(|(name, hash)| format!("{name}_{hash}"));
+    if let Some(family) = store {
+        let mut all = root.children().into_iter();
+        let one = all.find(|name| name.to_lowercase() == family);
+        return one.is_some_and(|name| Key::open(root.0, &name).is_some_and(|key| active(&key)));
+    }
+    let Some(programs) = Key::open(root.0, "NonPackaged") else {
+        return false;
+    };
+    let mut all = programs.children().into_iter();
+    all.any(|name| {
+        folder(&path_of_key(&name)).is_some_and(|other| other == own)
+            && Key::open(programs.0, &name).is_some_and(|key| active(&key))
+    })
+}
+
 pub(crate) struct Watch(Key);
 
 impl Watch {

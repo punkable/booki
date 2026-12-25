@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 /// The desktop has to stay clear this long: changing windows opens gaps.
 const CLEAR: Duration = Duration::from_millis(1100);
 /// A bar that was asked for and never visited does not stay for ever.
-const UNVISITED: Duration = Duration::from_secs(8);
+const UNVISITED: Duration = Duration::from_secs(5);
 /// How long a new position is shown while it is being chosen.
 const PREVIEW: Duration = Duration::from_millis(2600);
 

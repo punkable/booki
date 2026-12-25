@@ -324,6 +324,8 @@ pub(super) struct Stage {
     pub(super) begun: bool,
     /// When it is out of sight, once it leaves.
     pub(super) leaves_at: Option<Instant>,
+    /// The bar is on its way until then.
+    slides_until: std::cell::Cell<Option<Instant>>,
     pub(super) press: Option<Press>,
     /// What has the keyboard, and what had it.
     pub(super) focus: Option<usize>,
@@ -442,6 +444,7 @@ impl Stage {
             comings: Comings::default(),
             begun: false,
             leaves_at: None,
+            slides_until: Default::default(),
             press: None,
             focus: None,
             keyed: 0,
@@ -738,7 +741,7 @@ impl Stage {
         let lengths: Vec<_> = tiles.iter().map(|tile| tile.length).collect();
         let layout = self.arrange(&lengths);
         let slot = self.cfg.notch_position.clone();
-        let gap = self.cfg.edge_gap.min(96) as f32 * scale + crate::make_room::dock_step() as f32;
+        let gap = self.cfg.edge_gap.min(96) as f32 * scale;
         let length = [layout.shown, layout.depth].map(|units| units * scale);
         let bar = stand(area, &self.cfg.edge, &slot, length, gap);
         let skin = skin(&self.cfg, &self.world, u32::from(self.said_at.hour));
@@ -1385,7 +1388,18 @@ impl Stage {
             });
             let ease = &self.ease[usize::from(!out)];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
-            way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0))?;
+            // Turned round half way, it goes on from where it is: from the
+            // beginning, it would be seen to jump.
+            let half = self
+                .slides_until
+                .get()
+                .is_some_and(|end| Instant::now() < end);
+            if half {
+                way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
+            } else {
+                way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0))?;
+            }
+            self.slides_until.set(Some(Instant::now() + time));
             way.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(to[0], to[1], 0.0), ease)?;
             way.SetDuration(time.into())?;
             self.root.StartAnimation(windows::core::h!("Offset"), &way)

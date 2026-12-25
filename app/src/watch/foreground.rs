@@ -105,13 +105,8 @@ pub(super) fn run(handle: AppHandle) {
             let _ = handle.emit("booki://scene", scene);
         }
         let notch = win::window_visible(notch_hwnd);
-        if !capturing && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-            if notch {
-                neighbours.notch(notch_hwnd, &cfg.edge, near_last);
-            }
-            if win::window_visible(dock_hwnd) {
-                neighbours.dock(dock_hwnd, &cfg.edge);
-            }
+        if notch && !capturing && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
+            neighbours.notch(notch_hwnd, &cfg.edge, near_last);
         }
         // A video, a game or an editor in front: the title changes with every
         // page, so it is looked at once a second.

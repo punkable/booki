@@ -101,8 +101,10 @@ impl Stage {
         self.out = true;
         super::OUT.store(true, Ordering::Release);
         self.refresh();
-        self.settle_window();
+        // On its way before it is on the screen: the other way round it was
+        // seen in its place for an instant, and then coming to it.
         self.slide(true);
+        self.settle_window();
         self.hide_notch();
         self.move_note();
         // The pointer may already be where it comes out.

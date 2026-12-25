@@ -1239,6 +1239,12 @@ impl Stage {
     pub(super) fn follow_desk(&mut self, next: Option<Move>) {
         if matches!(next, Some(Move::Tuck | Move::Vanish)) {
             self.close_panels();
+            // What was done goes with the bar, unless the hand is on it.
+            let over = self.desk.note.as_ref().is_some_and(|note| note.over_it());
+            if !over && self.desk.notes.left() {
+                self.desk.undo = None;
+                self.show_note();
+            }
         }
     }
 }

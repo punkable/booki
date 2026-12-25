@@ -158,9 +158,10 @@ pub(crate) fn window_rect(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
 pub(crate) fn small_windows_over(
     zone: (i32, i32, i32, i32),
     window: isize,
-) -> Vec<(i32, i32, i32, i32)> {
+) -> Vec<crate::make_room::Other> {
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetLayeredWindowAttributes, LWA_ALPHA, WS_EX_LAYERED, WS_EX_TOPMOST,
+        GetLayeredWindowAttributes, GWL_STYLE, LWA_ALPHA, WS_CAPTION, WS_EX_LAYERED,
+        WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_THICKFRAME,
     };
     const PASSING: &[&str] = &["#32768", "tooltips_class32", "Xaml_WindowedPopupClass"];
     const WINDOWS_OWN: &[&str] = &["explorer.exe", "shellexperiencehost.exe", "searchhost.exe"];
@@ -198,8 +199,18 @@ pub(crate) fn small_windows_over(
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
         let path = unsafe { process_image_path(pid) }.unwrap_or_default();
         let exe = path.rsplit('\\').next().unwrap_or("");
-        if !WINDOWS_OWN.contains(&exe) {
-            found.push(r);
+        if WINDOWS_OWN.contains(&exe) {
+            return true;
+        }
+        // Without a frame nor a ground of its own, nobody knows what is seen
+        // of it; such windows stay there, empty, when their work is over. The
+        // one that listens is at work: Windows tells which it is.
+        let plain = unsafe { GetWindowLongW(hwnd, GWL_STYLE) as u32 };
+        let framed = plain & WS_THICKFRAME.0 != 0 || plain & WS_CAPTION.0 == WS_CAPTION.0;
+        let see_through = WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOREDIRECTIONBITMAP.0;
+        let airy = !framed && style & see_through != 0;
+        if !airy || super::capture::listens(&path) {
+            found.push(crate::make_room::Other { at: r, airy });
         }
         true
     });
