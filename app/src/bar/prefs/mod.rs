@@ -392,6 +392,20 @@ fn parent(label: &str, words: &Words) -> Option<String> {
         .map(|(_, parent)| words.get(parent).to_string())
 }
 
+/// Pages of parts that say something each by itself.
+const COLUMNS: [&str; 10] = [
+    "home",
+    "dock",
+    "notch",
+    "appearance",
+    "profiles",
+    "notices",
+    "learning",
+    "plugins",
+    "system",
+    "about",
+];
+
 pub(crate) const SIDE: f32 = 236.0;
 /// The least it can be, in units.
 pub(crate) const LEAST: [f32; 2] = [720.0, 560.0];
@@ -407,9 +421,18 @@ impl Prefs {
     ) -> (Sheet, Option<f32>) {
         let [w, h] = size;
         let room = w - SIDE;
-        let wide = (room - 56.0).min(760.0);
-        let x = SIDE + ((room - wide) / 2.0).clamp(20.0, 60.0);
+        // A line longer than this is lost by the eye: with more room there are
+        // two columns, or more things beside each other.
+        let all = (room - 56.0).min(1240.0);
+        let two = all >= 1040.0 && COLUMNS.contains(&self.page) && self.pin.is_none();
+        let wide = match self.page {
+            _ if two => all,
+            "apps" | "widgets" | "assistant" if self.pin.is_none() => all.min(1040.0),
+            _ => all.min(760.0),
+        };
+        let x = SIDE + ((room - all) / 2.0).max(20.0);
         let mut page = Build::new([x, 26.0, wide], (words, now, self), (measure, eyes));
+        page.column = two.then_some((wide - build::GAP) / 2.0);
         page.high = h;
         if let Some((kind, blocked)) = &self.facts.recovery {
             let _ = kind;
@@ -444,7 +467,8 @@ impl Prefs {
         }
         pages::page(&mut page);
         page.end("");
-        let head = page.head;
+        page.settle();
+        let (head, foot) = (page.head, page.foot);
         let long = page.y + 20.0 - head;
         let place = |label: &str| {
             let found = page.places.iter().find(|(name, _)| name == label);
@@ -468,7 +492,7 @@ impl Prefs {
             title: words.get("m.settings").trim_end_matches('…').into(),
             size,
             cells,
-            view: [head, h - head],
+            view: [head, h - head - foot],
             long,
             field: Some(match self.writing {
                 "key" => Field::new(&self.written, 400).hidden(),

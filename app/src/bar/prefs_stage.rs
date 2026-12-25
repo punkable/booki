@@ -394,7 +394,14 @@ impl Stage {
         open.state.asks = None;
         open.state.chosen.clear();
         open.state.facts.cities.clear();
-        open.state.writing = "search";
+        // Something looked for hangs from the conversation; else one talks.
+        let talks = page == "assistant" && self.desk.chat.talk.ready == Some(true);
+        open.state.open.remove(super::prefs::ask::MORE);
+        if talks && open.state.sought.is_some() {
+            open.state.open.insert(super::prefs::ask::MORE);
+        }
+        let talks = talks && open.state.sought.is_none();
+        open.state.writing = if talks { "ask" } else { "search" };
         open.state.written.clear();
         open.state.listens = None;
         open.panel.listen(false);
@@ -1407,8 +1414,17 @@ impl Stage {
                 }
             }
             Pref::Fold(id) => {
-                if !open.state.open.remove(id) {
+                let opens = !open.state.open.remove(id);
+                if opens {
                     open.state.open.insert(id);
+                }
+                if id == super::prefs::ask::MORE {
+                    // One is written in and the other is read from its top.
+                    open.state.writing = if opens { "search" } else { "ask" };
+                    open.state.written.clear();
+                    open.panel.scroll_to(0.0);
+                    self.show_prefs(Some(true));
+                    return self.see_talk();
                 }
             }
             Pref::Write(field) => {

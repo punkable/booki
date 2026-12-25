@@ -37,6 +37,14 @@ pub(crate) struct Build<'a> {
     pub head: f32,
     /// Where each setting is, by its name, for who looks for it.
     pub places: Vec<(String, f32)>,
+    /// In a wide window the parts go in two columns, each this wide.
+    pub column: Option<f32>,
+    /// Where each part begins: its first cell, and how far down.
+    blocks: Vec<(usize, f32)>,
+    /// A part has just begun, and this card is its own.
+    begun: bool,
+    /// What stays at the bottom takes this much.
+    pub foot: f32,
 }
 
 /// The lines a text takes in a width, broken where words are.
@@ -83,6 +91,9 @@ pub(crate) const fn words(size: f32, bold: bool, quiet: bool) -> Look {
     }
 }
 
+/// Between two columns.
+pub(crate) const GAP: f32 = 28.0;
+
 impl<'a> Build<'a> {
     pub(crate) fn new(
         [x, y, wide]: [f32; 3],
@@ -104,6 +115,10 @@ impl<'a> Build<'a> {
             high: 700.0,
             head: 0.0,
             places: Vec::new(),
+            column: None,
+            blocks: Vec::new(),
+            begun: false,
+            foot: 0.0,
         }
     }
 
@@ -189,12 +204,61 @@ impl<'a> Build<'a> {
         [x + 24.0, y + tall - 48.0]
     }
 
+    /// How wide a part is, also before the first one begins.
+    pub(crate) fn part(&self) -> f32 {
+        self.column.unwrap_or(self.wide)
+    }
+
+    /// Another part begins here.
+    fn block(&mut self) {
+        let Some(column) = self.column else { return };
+        // What was over the parts had all the room.
+        self.wide = column;
+        self.blocks.push((self.cells.len(), self.y));
+    }
+
+    /// The parts in two columns, each one where there is more room, in the
+    /// order they are read.
+    pub(crate) fn settle(&mut self) {
+        let Some(column) = self.column.filter(|_| self.blocks.len() > 1) else {
+            return;
+        };
+        let begins = std::mem::take(&mut self.blocks);
+        let last = (self.cells.len(), self.y);
+        let mut tops = [begins[0].1; 2];
+        let mut moved = Vec::new();
+        for (nth, (from, y)) in begins.iter().copied().enumerate() {
+            let (until, end) = begins.get(nth + 1).copied().unwrap_or(last);
+            let side = usize::from(tops[1] < tops[0]);
+            let by = [side as f32 * (column + GAP), tops[side] - y];
+            for cell in &mut self.cells[from..until] {
+                debug_assert!(
+                    cell.at[0] + cell.at[2] <= self.x + column + 0.5,
+                    "wider than its column: {} {:?}",
+                    cell.name,
+                    cell.at
+                );
+                cell.at[0] += by[0];
+                cell.at[1] += by[1];
+            }
+            moved.push((y, end, by[1]));
+            tops[side] += end - y;
+        }
+        for (_, at) in &mut self.places {
+            let its = moved.iter().find(|(y, end, _)| *at >= *y && *at < *end);
+            *at += its.map_or(0.0, |(_, _, by)| *by);
+        }
+        self.y = tops[0].max(tops[1]);
+    }
+
     /// The name of a part, over its card.
     pub(crate) fn section(&mut self, glyph: &'static str, title: &str) {
         self.section_that(glyph, title, "");
     }
     pub(crate) fn section_that(&mut self, glyph: &'static str, title: &str, says: &str) {
         self.end("");
+        self.block();
+        self.begun = true;
         self.places.push((title.into(), self.y));
         let mark = [self.x + 2.0, self.y + 3.0, 16.0, 16.0];
         self.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
@@ -210,6 +274,9 @@ impl<'a> Build<'a> {
         self.open();
     }
     pub(crate) fn open(&mut self) {
+        if !std::mem::take(&mut self.begun) {
+            self.block();
+        }
         self.card = Some(self.cells.len());
         self.rows = 0;
         self.push(Cell::new([self.x, self.y, self.wide, 0.0], Look::Card, ""));

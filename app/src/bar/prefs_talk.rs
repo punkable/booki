@@ -597,29 +597,33 @@ impl Stage {
     }
 
     /// What was said last is in sight, and where to go on.
-    fn see_talk(&mut self) {
+    pub(super) fn see_talk(&mut self) {
         let chat = &self.desk.chat;
         if chat.talk.said.is_empty() {
             return;
         }
+        let typing = chat.at_it();
+        let sees = |panel: &mut super::panel::Panel| {
+            let hers = |cell: &&super::sheet::Cell| {
+                matches!(cell.look, super::sheet::Look::Capy(_)) && !cell.fixed
+            };
+            let her = panel.sheet.cells.iter().find(hers).map(|cell| cell.at[1]);
+            let end = panel.sheet.beyond();
+            // While she speaks, from its beginning; then, what comes of it.
+            let from = her.map_or(end, |y| y - panel.sheet.view[0] - 6.0);
+            panel.scroll_to(if typing { from.min(end) } else { end });
+        };
         if self.talks_on_dock() {
-            let typing = chat.at_it();
             if let Some(panel) = &mut self.desk.gauge_panel {
-                let hers = |cell: &&super::sheet::Cell| {
-                    matches!(cell.look, super::sheet::Look::Capy(_)) && !cell.fixed
-                };
-                let her = panel.sheet.cells.iter().find(hers).map(|cell| cell.at[1]);
-                let end = panel.sheet.beyond();
-                // While she speaks, from its beginning; then, what comes of it.
-                let from = her.map_or(end, |y| y - panel.sheet.view[0] - 6.0);
-                panel.scroll_to(if typing { from.min(end) } else { end });
+                sees(panel);
             }
         }
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
-        if open.state.page == "assistant" && open.state.writing == "ask" {
-            open.panel.see_writing();
+        let there = open.state.page == "assistant";
+        if there && !open.state.open.contains(ask::MORE) {
+            sees(&mut open.panel);
         }
     }
 

@@ -129,24 +129,29 @@ fn act(what: &'static str, about: &str) -> Act {
     Act::Pref(Pref::Do(what, about.into()))
 }
 
+/// Its own name for what hangs from the conversation: what it does at once,
+/// the plan, what it remembers and what is sent.
+pub(crate) const MORE: &str = "assist-more";
+
 pub(super) fn page(to: &mut Build) {
+    let ready = to.state.talk.ready;
+    if ready == Some(true) && !to.state.open.contains(MORE) {
+        return talk(to);
+    }
     to.title("sparkles", to.t("assist.title"), to.t("assist.hint"));
-    match to.state.talk.ready {
-        None => {}
-        Some(ready) => {
-            if ready {
-                talk(to);
-                deeds(to);
-                plan(to);
-                memory(to);
-                pasts(to);
-            } else {
-                deeds(to);
-                connect(to);
-                pasts(to);
-            }
-            sends(to);
-        }
+    if ready == Some(true) {
+        let place = [to.x + to.wide, to.y - 62.0];
+        side_button(to, place, "lib:chat", "assist.toTalk");
+        deeds(to);
+        plan(to);
+        memory(to);
+        pasts(to);
+        sends(to);
+    } else if ready.is_some() {
+        deeds(to);
+        connect(to);
+        pasts(to);
+        sends(to);
     }
     to.end("");
     let hers = |pin: &Value| pin["widget"] == "assistant";
@@ -160,6 +165,27 @@ pub(super) fn page(to: &mut Build) {
     }
     to.open();
     to.leads(to.t("learn.title"), to.t("learn.hint"), "learning");
+}
+
+/// From the conversation to the rest of it, or back. It ends at `right`.
+fn side_button(to: &mut Build, at: [f32; 2], glyph: &'static str, key: &str) -> f32 {
+    beside(to, at, glyph, key, Act::Pref(Pref::Fold(MORE)))
+}
+
+/// A button that ends there; in a narrow window, only its glyph.
+fn beside(to: &mut Build, [right, y]: [f32; 2], glyph: &'static str, key: &str, does: Act) -> f32 {
+    let says = to.t(key);
+    let kind = Kind::Plain;
+    let (long, look) = match to.wide < 560.0 {
+        true => (34.0, Look::Icon(glyph)),
+        false => {
+            let long = (to.measure)(says, 13.0, 600) + 52.0;
+            (long, Look::Button { glyph, kind })
+        }
+    };
+    let place = [right - long, y, long, 32.0];
+    to.push(Cell::new(place, look, says).does(does));
+    right - long
 }
 
 /// Whether the proposal is part of what is being talked about.
@@ -237,7 +263,16 @@ fn told(to: &mut Build, says: &str, does: Option<(&str, &'static str)>) {
     }
 }
 
-fn changes(to: &mut Build, all: Vec<(&'static str, String)>) {
+/// Each change in its line; many of them, after a few are asked for.
+fn changes(to: &mut Build, mut all: Vec<(&'static str, String)>) {
+    const FEW: usize = 4;
+    const ALL: &str = "assist-changes";
+    let many = all.len();
+    let folds = many > FEW + 1;
+    if folds && !to.state.open.contains(ALL) {
+        all.truncate(FEW);
+    }
+    let seen = all.len();
     for (glyph, says) in all {
         let room = to.wide - 64.0;
         let tall = to.tall(&says, 13.0, room);
@@ -246,6 +281,20 @@ fn changes(to: &mut Build, all: Vec<(&'static str, String)>) {
         to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
         let place = [x + 46.0, y + 5.0, room, tall + 2.0];
         to.push(Cell::new(place, words(13.0, false, false), says));
+    }
+    if folds {
+        let [x, y, ..] = to.row_plain(34.0);
+        let says = match many - seen {
+            0 => to.t("assist.fewer").to_string(),
+            more => to.words.with("assist.moreChanges", "n", &more.to_string()),
+        };
+        let long = (to.measure)(&says, 13.0, 600) + 28.0;
+        let look = Look::Button {
+            glyph: "",
+            kind: Kind::Quiet,
+        };
+        let cell = Cell::new([x + 32.0, y + 2.0, long, 28.0], look, says);
+        to.push(cell.does(Act::Pref(Pref::Fold(ALL))));
     }
 }
 
@@ -320,39 +369,59 @@ pub(crate) fn is_key(text: &str) -> bool {
     rest.is_some_and(|rest| rest.chars().count() >= 17 && !rest.contains(char::is_whitespace))
 }
 
+/// The conversation has the page for itself: who she is and what she does stay
+/// over it, and where to write under it.
 fn talk(to: &mut Build) {
+    const FOOT: f32 = 92.0;
     let talk = to.state.talk.clone();
-    to.open();
-    let written = if to.state.writing == "ask" {
-        to.state.written.as_str()
-    } else {
-        ""
+    let written = match to.state.writing {
+        "ask" => to.state.written.as_str(),
+        _ => "",
     };
     let state = talk.state(written);
+    head(to, &talk, state);
+    to.pin();
+    // In the middle of it, no wider than what is read well.
+    let all = to.wide;
+    to.wide = all.min(820.0);
+    to.x += (all - to.wide) / 2.0;
+    to.y += 10.0;
     if talk.said.is_empty() {
         welcome(to, state);
     } else {
-        head(to, state);
         said(to, &talk, state);
     }
     // First she speaks, and then there is what she proposes.
-    let done = !talk.busy && talk.typed.is_none();
-    if let Some(why) = talk
-        .trouble
-        .as_ref()
-        .filter(|_| done && talk.said.is_empty())
-    {
-        let says = to.words.get(&format!("assist.err.{why}"));
-        aside(to, "alert", says, None);
-    }
-    if done {
-        after(to, &talk);
-    }
-    compose(to, &talk);
-    if done && !talk.said.is_empty() {
+    if !talk.busy && talk.typed.is_none() {
+        let wrong = talk.trouble.as_ref().filter(|_| talk.said.is_empty());
+        if let Some(why) = wrong {
+            let says = to.words.get(&format!("assist.err.{why}"));
+            hers(to, |to| aside(to, "alert", says, None));
+        }
+        hers(to, |to| {
+            after(to, &talk);
+            if !talking(&talk) {
+                came(to, &talk);
+            }
+        });
         follow(to, &talk.next);
     }
+    to.foot = FOOT;
+    compose(to, &talk, to.high - FOOT);
+}
+
+/// What comes of what she said is under it, on a card of its own.
+fn hers(to: &mut Build, puts: impl FnOnce(&mut Build)) {
+    let (x, y, wide) = (to.x, to.y, to.wide);
+    let had = to.cells.len();
+    (to.x, to.wide) = (x + HERS, ((wide - HERS) * 0.86).max(340.0).min(wide - HERS));
+    to.open();
+    puts(to);
     to.end("");
+    (to.x, to.wide) = (x, wide);
+    if to.cells.len() == had {
+        to.y = y;
+    }
 }
 
 /// The same talk by the dock: only what is said and what comes of it. Where it
@@ -530,23 +599,34 @@ pub(crate) const fn does(state: State) -> &'static str {
 }
 
 /// Who one speaks with, and what she is doing.
-fn head(to: &mut Build, state: State) {
-    let [x, y, wide, _] = to.row_plain(54.0);
-    let long = (to.measure)("Booki", 14.0, 600) + 4.0;
-    let name = [x + 16.0, y + 17.0, long, 20.0];
-    to.push(Cell::new(name, words(14.0, true, false), "Booki"));
-    let does = to.t(does(state));
-    let place = [x + long + 24.0, y + 18.0, wide - long - 210.0, 18.0];
-    to.push(Cell::new(place, words(12.5, false, true), does));
-    let says = to.t("assist.begin");
-    let long = (to.measure)(says, 13.0, 600) + 28.0;
-    let look = Look::Button {
-        glyph: "",
-        kind: Kind::Quiet,
-    };
-    let place = [x + wide - long - 10.0, y + 11.0, long, 32.0];
-    to.push(Cell::new(place, look, says).does(act("ask-new", "")));
-    let line = [x + 14.0, y + 53.0, wide - 28.0, 1.0];
+fn head(to: &mut Build, talk: &Talk, state: State) {
+    let [x, y, right] = [to.x, to.y - 6.0, to.x + to.wide];
+    let chip = [x, y, 40.0, 40.0];
+    to.push(Cell::new(
+        chip,
+        Look::Emblem("sparkles", super::hue("assistant")),
+        "",
+    ));
+    let mut end = side_button(to, [right, y + 4.0], "settings", "assist.toMore");
+    if !talk.said.is_empty() {
+        let new = act("ask-new", "");
+        end = beside(to, [end - 8.0, y + 4.0], "plus", "assist.begin", new);
+    }
+    let room = end - x - 66.0;
+    let name = [x + 54.0, y - 2.0, room, 24.0];
+    to.push(Cell::new(
+        name,
+        words(19.0, true, false),
+        to.t("assist.title"),
+    ));
+    let place = [x + 54.0, y + 22.0, room, 18.0];
+    to.push(Cell::new(
+        place,
+        words(12.5, false, true),
+        to.t(does(state)),
+    ));
+    to.y = y + 54.0;
+    let line = [x, to.y - 1.0, to.wide, 1.0];
     to.push(Cell::new(line, Look::Line, ""));
 }
 
@@ -693,21 +773,16 @@ fn after(to: &mut Build, talk: &Talk) {
 }
 
 /// Where it is asked.
-fn compose(to: &mut Build, talk: &Talk) {
-    let [x, y, wide, _] = to.row(66.0);
+fn compose(to: &mut Build, talk: &Talk, y: f32) {
+    let first = to.cells.len();
     let hint = to.t(if talk.draft.is_some() && talk.typed.is_none() {
         "assist.more"
     } else {
         "assist.placeholder"
     });
-    let side = 38.0;
-    to.field(
-        "ask",
-        [x + 14.0, y + 14.0, wide - side - 38.0, side],
-        hint,
-        "",
-    );
-    let place = [x + wide - side - 14.0, y + 14.0, side, side];
+    let (side, wide) = (42.0, to.wide);
+    to.field("ask", [to.x, y + 14.0, wide - side - 10.0, side], hint, "");
+    let place = [to.x + wide - side, y + 14.0, side, side];
     let (says, does) = if talk.busy {
         ("clip.cancel", "ask-stop")
     } else {
@@ -715,6 +790,15 @@ fn compose(to: &mut Build, talk: &Talk) {
     };
     let cell = Cell::new(place, Look::Send(talk.busy), to.t(says));
     to.push(cell.does(act(does, "")));
+    let place = [to.x + 2.0, y + 62.0, wide, 16.0];
+    to.push(Cell::new(
+        place,
+        words(11.0, false, true),
+        to.t("assist.foot"),
+    ));
+    to.cells[first..]
+        .iter_mut()
+        .for_each(|cell| cell.fixed = true);
 }
 
 /// What it knows of the person, each line with its way out.
@@ -798,9 +882,9 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     }
     // By the dock, the dock itself is there to be seen.
     if to.wide >= SMALL {
-        let [x, y, wide, _] = to.row(150.0);
+        let [x, y, wide, _] = to.row(122.0);
         if let Some(sample) = to.sample(&next) {
-            let place = [x + 12.0, y + 12.0, wide - 24.0, 126.0];
+            let place = [x + 10.0, y + 10.0, wide - 20.0, 106.0];
             to.push(Cell::new(place, Look::Stage(sample), ""));
         }
     }
@@ -1309,7 +1393,7 @@ mod tests {
             Also::Profile("Work".into()),
             Also::Open("Paint".into(), "x".into(), Vec::new()),
         ];
-        prefs.open.insert("sends");
+        prefs.open.insert("assist-changes");
         for lang in ["en", "es", "de"] {
             drawn(&prefs, &now, 720.0, lang);
         }
@@ -1378,6 +1462,7 @@ mod tests {
             .iter()
             .map(|(key, value, _)| (key.to_string(), value.clone()));
         prefs.talk.draft = Some((None, all.collect()));
+        prefs.open.insert("assist-changes");
         let sheet = drawn(&prefs, &now, 900.0, "en");
         let names: Vec<&str> = sheet.cells.iter().map(|cell| cell.name.as_str()).collect();
         for (key, _, says) in values {

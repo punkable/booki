@@ -2,7 +2,7 @@
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Wide)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -137,7 +137,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
-if ($Film -or $Flow) {
+if ($Film -or $Flow -or $Wide) {
   # Smooth, as a hand goes: from where it is to there in so many ms.
   function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
     $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -167,6 +167,27 @@ if ($Film -or $Flow) {
   $nice = @((& $wears 'Browser'), (& $wears 'Mail'), (& $wears 'Chat'), (& $wears 'Code'), (& $inside 'studio' 'Studio' '#e67f45' @('Paint', 'Photos', 'Camera', 'Movies', 'Music', 'Notes', 'Books', 'Maps')), (& $inside 'play' 'Play' '#3f7f78' @('Games', 'Movies', 'Music', 'Store')), $album, @{ id = 'line'; kind = 'separator' },
     (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk') }), (& $widget 'media' @{ color = '#7d4470' }),
     (& $widget 'notes' @{ color = '#e39a1c'; note = $keepsake; notes = @(@{ id = 'main'; text = $keepsake; at = 2 }); activeNote = 'main' }), (& $widget 'focus' @{ color = '#e67f45'; minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana' }) }))
+  $messy = @((& $wears 'Paint'), (& $wears 'Games'), (& $widget 'clock' @{}), (& $wears 'Mail'), (& $wears 'Movies'), (& $wears 'Notes'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $wears 'Browser'), (& $wears 'Books'), (& $wears 'Music'), $album, (& $wears 'Chat'), (& $wears 'Camera'), (& $wears 'Code'), (& $wears 'Photos'), (& $wears 'Calendar'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' })
+  # Settings in a window as large as the screen, and a conversation in it.
+  if ($Wide) {
+    Use-Ground 'day'; $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
+    $grow = { $null = [Booki.Desk]::SetCursorPos(4, 4); Send-Keys '^{ESC}'; Start-Sleep -Milliseconds 500; Send-Keys '{ESC}' }
+    $own = { param($Name) foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiPanel'))) { if ($window.Current.Name -like '*Settings*') { return $window } } }
+    foreach ($page in 'home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'notices', 'plugins', 'system') {
+      Use-Booki "wide-$page" (@{ theme = 'light'; pinned = $nice } + $mica) $page { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1500; Save-Picture "wide-$page" }
+    }
+    '{"say": "On it. The ones you use most go first, and the rest in groups with a name. If you would rather keep something out of its group, tell me which and I leave it at hand.", "do": ["tidy"], "settings": {"theme": "dark", "iconSize": 44, "autoHideMode": "smart", "magnification": false}, "remember": ["Likes a tidy dock"], "next": ["Bring it back by day", "Make it smaller"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
+    foreach ($big in $false, $true) {
+      $label = if ($big) { 'chat-wide' } else { 'chat' }
+      Use-Booki $label (@{ theme = 'light'; pinned = $messy } + $mica) 'assistant' {
+        if ($big) { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1200 }
+        Save-Picture "$label-1"; Send-Keys 'Tidy up my dock, and make it dark and out of my way'; Start-Sleep -Milliseconds 300; Save-Picture "$label-2"; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 6500; Save-Picture "$label-3"
+        $yes = Find-In 'BookiPanel' 'Apply'; if ($yes) { Move-Hand $yes[0] $yes[1]; Push-Button; Start-Sleep -Milliseconds 2500; Save-Picture "$label-4" } else { Say "$label`: nothing to apply is in sight" }
+        $more = Find-In 'BookiPanel' 'Plan and data'; if ($more) { Move-Hand $more[0] $more[1]; Push-Button; Start-Sleep -Milliseconds 1200; Save-Picture "$label-5" }
+      }
+    }
+    $env:BOOKI_ANSWERS = $null; $env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null; return
+  }
   # The dock out of the notch and into it, wherever they are and whatever hides it.
   if ($Flow) {
     Use-Ground 'day'
@@ -204,7 +225,6 @@ if ($Film -or $Flow) {
   $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
   '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
   $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
-  $messy = @((& $wears 'Paint'), (& $wears 'Games'), (& $widget 'clock' @{}), (& $wears 'Mail'), (& $wears 'Movies'), (& $wears 'Notes'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $wears 'Browser'), (& $wears 'Books'), (& $wears 'Music'), $album, (& $wears 'Chat'), (& $wears 'Camera'), (& $wears 'Code'), (& $wears 'Photos'), (& $wears 'Calendar'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' })
   Use-Booki 'film-magic' (@{ theme = 'light'; pinned = $messy } + $mica) '' {
     $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1])
     Film-It 'magic' { param($watch) $her = Find-In 'BookiHands' 'Assistant*'; Slide-To $her[0] $her[1] 700; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 700; Slide-To ($her[0] - 420) ($her[1] - 420) 500; Mark 'types'

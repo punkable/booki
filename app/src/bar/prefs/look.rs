@@ -227,10 +227,11 @@ fn styles() -> [(&'static str, Value); 6] {
 
 /// As many cards in a row as there is room for: their side and how many.
 fn cards(to: &Build) -> (f32, usize) {
-    let many = ((to.wide - 22.0) / 150.0).floor().clamp(2.0, 6.0);
+    let wide = to.part();
+    let many = ((wide - 22.0) / 150.0).floor().clamp(2.0, 6.0);
     // Twelve of them: no row is left with one.
     let many = if many == 5.0 { 4.0 } else { many };
-    ((to.wide - 32.0 - 10.0 * (many - 1.0)) / many, many as usize)
+    ((wide - 32.0 - 10.0 * (many - 1.0)) / many, many as usize)
 }
 
 pub(super) fn page(to: &mut Build) {
