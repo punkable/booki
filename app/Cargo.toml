@@ -52,7 +52,7 @@ hidapi = { version = "2.6", default-features = false, features = ["windows-nativ
 windows-dpapi = "0.2"
 
 [target.'cfg(windows)'.dependencies.windows]
-version = "0.62"
+version = "0.101"
 features = [
     "ApplicationModel",
     "ApplicationModel_DataTransfer",
@@ -131,9 +131,9 @@ features = [
 ]
 
 [target.'cfg(windows)'.dependencies.windows-core]
-version = "0.62"
+version = "0.101"
 
-# Split out of `windows` in 0.62: Vector2 for the composition backdrop.
+# Split out of `windows` in 0.101: Vector2 for the composition backdrop.
 # IIterable from a Vec, for WinRT device property queries.
 [target.'cfg(windows)'.dependencies.windows-collections]
 version = "0.3"
