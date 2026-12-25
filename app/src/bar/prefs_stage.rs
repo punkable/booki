@@ -182,6 +182,8 @@ impl Stage {
             return;
         }
         let title = native_text::text(native_text::current()).settings_title;
+        // As it is all day, before this window is drawn.
+        let rest = win::private_memory(std::process::id());
         let kept = Kept::read();
         let size = if kept.size[0] > 0.0 { kept.size } else { USUAL };
         let panel = match Panel::framed(&self.paint, title, size) {
@@ -197,6 +199,7 @@ impl Stage {
             ..Default::default()
         };
         state.facts.version = env!("CARGO_PKG_VERSION").into();
+        state.facts.rest = rest.map(|bytes| bytes / 1024 / 1024);
         state.facts.taken = crate::hotkeys::hotkeys_refused();
         (state.mine, state.setup_seen) = (kept.mine, kept.setup_seen);
         if page.is_none() {
@@ -451,10 +454,8 @@ impl Stage {
                 std::thread::spawn(|| know(Fact::Screens(screens())));
                 std::thread::spawn(|| know(Fact::Programs(programs())));
             }
-            "notices" => {
-                ask_deeds();
-                self.ask_senders(false);
-            }
+            "activity" => ask_deeds(),
+            "notch" => self.ask_senders(false),
             "learning" => ask_learned(),
             "home" => {
                 std::thread::spawn(|| {
@@ -1766,6 +1767,15 @@ impl Stage {
                     }
                 }
             }
+            // One choice for what is told in two places.
+            "tell" => {
+                let mut parts = about.split(' ');
+                let on = parts.next() == Some("true");
+                for path in parts {
+                    self.set_pref(path, on.into());
+                }
+                self.keep_prefs();
+            }
             "aim" => {
                 // What is added next goes in that group, until it is said again.
                 if let Some(open) = &mut self.desk.prefs {
@@ -1927,7 +1937,14 @@ impl Stage {
             }
             "widget-add" => {
                 let pin = new_widget(&about);
-                self.add_pin(pin);
+                let (id, into) = (pin.id.clone(), self.open_group());
+                self.keep_prefs();
+                self.change(|pins| {
+                    pins.push(pin);
+                    if into.is_some() {
+                        super::pins::place(pins, &id, into.as_deref(), None);
+                    }
+                });
             }
             "widget-keep" => {
                 let draft = self.desk.prefs.as_mut();

@@ -1433,7 +1433,7 @@ mod tests {
             "Icon size: 56 px",
             "To do: Call Ana 09:30",
             "Start focusing: 25 min",
-            "Open Notch",
+            "Open Notch and notices",
             "Now a note",
             "New conversation",
             "Another idea",

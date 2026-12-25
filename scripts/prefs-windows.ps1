@@ -1,7 +1,7 @@
 # Settings drawn by Rust on a real Windows: a picture of each page, and its
 # controls used as a hand, a keyboard and a screen reader do. Runs Booki Dev.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'notices', 'learning', 'plugins', 'system', 'about'))
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'activity', 'learning', 'plugins', 'system', 'about'))
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).Path
@@ -57,7 +57,7 @@ function Use-Named([string]$Name) {
   $use = $null; if ($one.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$use)) { $use.Invoke() } else { $one.SetFocus() }; Start-Sleep -Milliseconds 600
 }
 # These two hang from another page.
-function Open-Under([string]$Page) { if ($Page -eq 'learning') { Use-Named $titles['assistant'] } elseif ($Page -eq 'about') { Use-Named $titles['system'] } }
+function Open-Under([string]$Page) { switch ($Page) { 'learning' { Use-Named $titles['assistant'] } 'about' { Use-Named $titles['system'] } 'activity' { Use-Named $titles['home'] } 'widgets' { Use-Named $titles['apps']; Use-Named $text['tab.widgets'] } } }
 function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Alone = $false) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Remove-Item -Force
   $app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/$path" } }
@@ -104,12 +104,63 @@ function Stop-Settings([string]$Label) {
   Start-Sleep -Seconds 1
 }
 
-$titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; notices = 'Notifications'; learning = 'Learning'; plugins = 'Plugins'; system = 'System'; about = 'About' }
+$titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; activity = 'Activity'; learning = 'Learning'; plugins = 'Plugins'; system = 'System'; about = 'About' }
 $script:shut = 0
 $names = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
 $text = $names['en']['text']
-$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; notices = 'notices.title'; learning = 'learn.title'; plugins = 'plugins.title'; system = 'overhaul.system'; about = 'ab.title' }
+$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; system = 'overhaul.system'; about = 'ab.title' }
 foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
+$titles['widgets'] = $text['strip.widgetsMore']
+
+function Read-Board { ((Read-Config).pinned | ForEach-Object { $name = if ($_.name) { $_.name } else { $_.id }; if ($_.children) { "$name($(($_.children | ForEach-Object { if ($_.name) { $_.name } else { $_.id } }) -join '+'))" } else { $name } }) -join ', ' }
+function Move-Tile([string]$What, [string]$To, [double]$Part, [string]$Label) {
+  $from = Find-Named $What; $there = Find-Named $To
+  if (-not $from -or -not $there) { Fail "board: no $What or no $To"; return }
+  $a = $from.Current.BoundingRectangle; $b = $there.Current.BoundingRectangle
+  $x = [int]($a.X + $a.Width / 2); $y = [int]($a.Y + 30); $tox = [int]($b.X + $b.Width * $Part); $toy = [int]($b.Y + 34)
+  $null = [Booki.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 250; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120
+  foreach ($n in 1..18) { $null = [Booki.Win]::SetCursorPos($x + [int](($tox - $x) * $n / 18), $y + [int](($toy - $y) * $n / 18)); Start-Sleep -Milliseconds 25 }
+  Start-Sleep -Milliseconds 400; Save-Screen "board-$Label"; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; $null = [Booki.Win]::SetCursorPos(2, 2)
+  Say "board, ${Label}: $(Read-Board)"
+}
+function Expect-Board([string]$Like) { if ((Read-Board) -notlike $Like) { Fail "board: it is '$(Read-Board)' and not '$Like'" } }
+# A dock as people have it: groups with a line between each, and widgets. It is one bar, what is picked opens under it, and a new app is offered its group.
+function Test-Strip {
+  $apart = { param($n) @{ id = "s$n"; kind = 'separator' } }
+  $one = { param($id, $name, $file) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/System32/$file.exe" } }
+  $whole = @(
+    @{ id = 'fun'; kind = 'group'; name = 'Ocio'; children = @((& $one 'c1' 'Spotify' 'osk'), (& $one 'c2' 'Steam' 'mstsc')) }, (& $apart 1),
+    @{ id = 'web'; kind = 'group'; name = 'Trabajo y web'; children = @((& $one 'c3' 'Firefox' 'dxdiag'), (& $one 'c4' 'Chrome' 'write')) }, (& $apart 2),
+    @{ id = 'make'; kind = 'group'; name = 'Design and video'; children = @((& $one 'c5' 'Paint' 'mspaint'), (& $one 'c6' 'Blender' 'charmap'), (& $one 'c7' 'OBS Studio' 'psr')) }, (& $apart 3),
+    @{ id = 'ai'; kind = 'group'; name = 'IA'; children = @((& $one 'c8' 'Claude' 'msinfo32'), (& $one 'c9' 'ChatGPT' 'eventvwr')) }, (& $apart 4),
+    (& $one 'talk' 'Slack' 'cmd'), (& $apart 5),
+    @{ id = 'tools'; kind = 'group'; name = 'Utilidades'; children = @((& $one 'c10' 'Notepad' 'notepad'), (& $one 'c11' 'Calculator' 'calc')) }, (& $apart 6),
+    @{ id = 'w1'; kind = 'widget'; widget = 'ai' }, @{ id = 'w2'; kind = 'widget'; widget = 'devices' }, @{ id = 'w3'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'w4'; kind = 'widget'; widget = 'volume' }, (& $apart 7),
+    @{ id = 'w5'; kind = 'widget'; widget = 'assistant' }, @{ id = 'bin'; kind = 'trash'; name = 'Recycle Bin' })
+  $script:keeps = @{ pinned = $whole }
+  foreach ($tone in 'dark', 'light') {
+    Start-Settings "prefs-strip-$tone" $tone 'apps'; Save-Window "strip-$tone"
+    Use-Named 'IA'; Save-Window "strip-$tone-group"; Use-Named 'Slack'; Save-Window "strip-$tone-app"
+    if ($tone -eq 'dark') {
+      $all = Read-Board; Use-Named 'IA'; Use-Named $text['strip.addHere']; Save-Window 'strip-aims'
+      Use-Named $text['tab.widgets'] ; Save-Window 'strip-widgets-tab'
+      Send-Keys '{ESC}'
+    }
+    Stop-Settings "prefs-strip-$tone"
+  }
+  Start-Settings 'prefs-strip-used' 'dark' 'apps'; $all = Read-Board; Use-Named $text['act.quit']; Start-Sleep -Milliseconds 500; if ($running.HasExited) { Fail 'strip: it was closed without being asked again' }; Save-Window 'strip-sure'; Start-Sleep -Seconds 5
+  Move-Tile 'Slack' 'IA' 0.5 'strip-in'; Expect-Board '*IA(Claude+ChatGPT+Slack)*'
+  Use-Named $text['act.undo']; Start-Sleep -Milliseconds 700; Say "strip, undone: $((Read-Board) -eq $all) (True is right)"; Expect-Board $all
+  Use-Named 'IA'; Move-Tile 'Claude' 'Slack' 0.95 'strip-out'; Expect-Board '*IA(ChatGPT)*Slack, Claude*'
+  $kept = Join-Path $data 'assistant.dat'; Say "strip: where things go is remembered: $(Test-Path $kept) (True is right)"
+  Use-Named 'Slack'; Use-Named $text['m.remove']; Start-Sleep -Milliseconds 700; if ((Read-Board) -like '*Slack*') { Fail 'strip: it was not taken off' }
+  Save-Window 'strip-end'; Use-Named $titles['assistant']; Turn-Wheel 3; Save-Window 'strip-remembers'; Stop-Settings 'prefs-strip-used'
+  $script:keeps = $null
+}
+if ($Only -eq 'strip') {
+  Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
+  Test-Strip; return
+}
 
 foreach ($tone in 'dark', 'light') {
   Start-Settings "prefs-$tone" $tone $Pages[0]
@@ -139,11 +190,11 @@ Send-Keys '^k'; Send-Keys 'pantalla'; Start-Sleep -Milliseconds 500; Save-Window
 Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Window 'used-found'
 # Inside: a pin, a widget, what is new, the terms, a profile, all in the other language too.
 $es = $names['es']['text']
-Use-Named $es['tab.widgets']; $clock = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$($names['es']['text']['w.clock'])*" } | Select-Object -First 1
+Use-Named $es['overhaul.appsFolders']; Use-Named $es['tab.widgets']; Use-Named $es['strip.widgetsMore']; $clock = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$($names['es']['text']['w.clock'])*" } | Select-Object -First 1
 if ($clock) { $clock.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; Save-Window 'in-clock'; Turn-Wheel 5; Save-Window 'in-clock-2'; Send-Keys '{ESC}' } else { Fail 'the clock is not on its page' }
 Use-Named $es['overhaul.appsFolders']; Use-Named 'Tools'; Save-Window 'in-tray'; Use-Named $es['strip.colour']; Save-Window 'in-group'; Turn-Wheel 5; Save-Window 'in-group-2'; Send-Keys '{ESC}'
 Use-Named 'Notepad'; Save-Window 'in-picked'; Use-Named $es['strip.icon']; Save-Window 'in-app'; Turn-Wheel 5; Save-Window 'in-app-2'; Send-Keys '{ESC}'; Save-Window 'in-back'; Send-Keys '{ESC}'
-Use-Named $es['ab.title']; Use-Named $es['ab.whatsNew']; Save-Window 'in-news'; Turn-Wheel 5; Save-Window 'in-news-2'; Send-Keys '{ESC}'
+Use-Named $es['overhaul.system']; Use-Named $es['ab.title']; Use-Named $es['ab.whatsNew']; Save-Window 'in-news'; Turn-Wheel 5; Save-Window 'in-news-2'; Send-Keys '{ESC}'
 Use-Named $es['plugins.title']; Use-Named "$($es['plugins.turnOn']): HeadsetControl"; Save-Window 'in-terms'; Use-Named $es['trash.cancel']
 Say "terms accepted without a yes: $([int](Read-Config).pluginTerms) (0 is right)"
 Use-Named $es['tab.profiles']; $name = $es['prof.idea.work']; if (-not $name) { $name = 'Trabajo' }
@@ -172,55 +223,13 @@ Stop-Settings 'prefs-used'
 $reads = 'HKCU:\Software\Microsoft\Accessibility'; $null = New-Item -Force $reads; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 # The board of the apps, arranged by hand: between two, on one, out of a group and into it.
 Start-Settings 'prefs-board' 'light' 'apps'
-function Read-Board { ((Read-Config).pinned | ForEach-Object { $name = if ($_.name) { $_.name } else { $_.id }; if ($_.children) { "$name($(($_.children | ForEach-Object { if ($_.name) { $_.name } else { $_.id } }) -join '+'))" } else { $name } }) -join ', ' }
-function Move-Tile([string]$What, [string]$To, [double]$Part, [string]$Label) {
-  $from = Find-Named $What; $there = Find-Named $To
-  if (-not $from -or -not $there) { Fail "board: no $What or no $To"; return }
-  $a = $from.Current.BoundingRectangle; $b = $there.Current.BoundingRectangle
-  $x = [int]($a.X + $a.Width / 2); $y = [int]($a.Y + 30); $tox = [int]($b.X + $b.Width * $Part); $toy = [int]($b.Y + 34)
-  $null = [Booki.Win]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 250; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120
-  foreach ($n in 1..18) { $null = [Booki.Win]::SetCursorPos($x + [int](($tox - $x) * $n / 18), $y + [int](($toy - $y) * $n / 18)); Start-Sleep -Milliseconds 25 }
-  Start-Sleep -Milliseconds 400; Save-Screen "board-$Label"; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; $null = [Booki.Win]::SetCursorPos(2, 2)
-  Say "board, ${Label}: $(Read-Board)"
-}
-function Expect-Board([string]$Like) { if ((Read-Board) -notlike $Like) { Fail "board: it is '$(Read-Board)' and not '$Like'" } }
 Move-Tile 'Windows' 'Notepad' 0.06 'between'; Expect-Board 'Explorer, Windows, Notepad, Paint, Tools*'
 Move-Tile 'Paint' 'Notepad' 0.5 'group'; Expect-Board 'Explorer, Windows, *(Notepad+Paint), Tools*'
 Use-Named 'Tools'; Save-Window 'board-open'
 Move-Tile 'Registry Editor' 'Explorer' 0.05 'out'; Expect-Board 'Registry Editor, Explorer, *Tools(Task Manager)*'
 Move-Tile 'Explorer' 'Task Manager' 0.95 'in'; Expect-Board '*Tools(Task Manager+Explorer)*'
 Save-Window 'board-end'; Stop-Settings 'prefs-board'
-# A dock as people have it: groups with a line between each, and widgets. It is one bar, what is picked opens under it, and a new app is offered its group.
-$apart = { param($n) @{ id = "s$n"; kind = 'separator' } }
-$one = { param($id, $name, $file) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/System32/$file.exe" } }
-$whole = @(
-  @{ id = 'fun'; kind = 'group'; name = 'Ocio'; children = @((& $one 'c1' 'Spotify' 'osk'), (& $one 'c2' 'Steam' 'mstsc')) }, (& $apart 1),
-  @{ id = 'web'; kind = 'group'; name = 'Trabajo y web'; children = @((& $one 'c3' 'Firefox' 'dxdiag'), (& $one 'c4' 'Chrome' 'write')) }, (& $apart 2),
-  @{ id = 'make'; kind = 'group'; name = 'Design and video'; children = @((& $one 'c5' 'Paint' 'mspaint'), (& $one 'c6' 'Blender' 'charmap'), (& $one 'c7' 'OBS Studio' 'psr')) }, (& $apart 3),
-  @{ id = 'ai'; kind = 'group'; name = 'IA'; children = @((& $one 'c8' 'Claude' 'msinfo32'), (& $one 'c9' 'ChatGPT' 'eventvwr')) }, (& $apart 4),
-  (& $one 'talk' 'Slack' 'cmd'), (& $apart 5),
-  @{ id = 'tools'; kind = 'group'; name = 'Utilidades'; children = @((& $one 'c10' 'Notepad' 'notepad'), (& $one 'c11' 'Calculator' 'calc')) }, (& $apart 6),
-  @{ id = 'w1'; kind = 'widget'; widget = 'ai' }, @{ id = 'w2'; kind = 'widget'; widget = 'devices' }, @{ id = 'w3'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'w4'; kind = 'widget'; widget = 'volume' }, (& $apart 7),
-  @{ id = 'w5'; kind = 'widget'; widget = 'assistant' }, @{ id = 'bin'; kind = 'trash'; name = 'Recycle Bin' })
-Set-ItemProperty $reads TextScaleFactor 100 -Type DWord; $script:keeps = @{ pinned = $whole }
-foreach ($tone in 'dark', 'light') {
-  Start-Settings "prefs-strip-$tone" $tone 'apps'; Save-Window "strip-$tone"
-  Use-Named 'IA'; Save-Window "strip-$tone-group"; Use-Named 'Slack'; Save-Window "strip-$tone-app"
-  if ($tone -eq 'dark') {
-    $all = Read-Board; Use-Named 'IA'; Use-Named $text['strip.addHere']; Save-Window 'strip-aims'
-    Use-Named $text['tab.widgets'] ; Save-Window 'strip-widgets-tab'
-    Send-Keys '{ESC}'
-  }
-  Stop-Settings "prefs-strip-$tone"
-}
-Start-Settings 'prefs-strip-used' 'dark' 'apps'; $all = Read-Board; Use-Named $text['act.quit']; Start-Sleep -Milliseconds 500; if ($running.HasExited) { Fail 'strip: it was closed without being asked again' }; Save-Window 'strip-sure'; Start-Sleep -Seconds 5
-Move-Tile 'Slack' 'IA' 0.5 'strip-in'; Expect-Board '*IA(Claude+ChatGPT+Slack)*'
-Use-Named $text['act.undo']; Start-Sleep -Milliseconds 700; Say "strip, undone: $((Read-Board) -eq $all) (True is right)"; Expect-Board $all
-Use-Named 'IA'; Move-Tile 'Claude' 'Slack' 0.95 'strip-out'; Expect-Board '*IA(ChatGPT)*Slack, Claude*'
-$kept = Join-Path $data 'assistant.dat'; Say "strip: where things go is remembered: $(Test-Path $kept) (True is right)"
-Use-Named 'Slack'; Use-Named $text['m.remove']; Start-Sleep -Milliseconds 700; if ((Read-Board) -like '*Slack*') { Fail 'strip: it was not taken off' }
-Save-Window 'strip-end'; Use-Named $titles['assistant']; Turn-Wheel 3; Save-Window 'strip-remembers'; Stop-Settings 'prefs-strip-used'
-$script:keeps = $null; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
+Set-ItemProperty $reads TextScaleFactor 100 -Type DWord; Test-Strip; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 # As many as somebody may have, with long names and one that is not there; and by keyboard alone.
 $programs = 'Visual Studio Code Insiders', 'Calculator', 'Snipping Tool', 'Remote Desktop Connection', 'Character Map', 'Steps Recorder', 'WordPad', 'Windows PowerShell ISE', 'Event Viewer', 'Disk Cleanup', 'Resource Monitor', 'Component Services', 'Magnifier', 'Narrator', 'On-Screen Keyboard', 'iSCSI Initiator', 'System Information', 'Print Management', 'Services', 'Terminal'
 $files = 'cmd', 'calc', 'SnippingTool', 'mstsc', 'charmap', 'psr', 'write', 'powershell_ise', 'eventvwr', 'cleanmgr', 'resmon', 'dcomcnfg', 'Magnify', 'Narrator', 'osk', 'iscsicpl', 'msinfo32', 'nowhere', 'taskmgr', 'cmd'

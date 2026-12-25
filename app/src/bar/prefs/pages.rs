@@ -44,7 +44,7 @@ pub(super) fn page(to: &mut Build) {
         "apps" => super::apps::page(to),
         "widgets" => super::widgets::page(to),
         "appearance" => super::look::page(to),
-        "notices" => super::told::notices(to),
+        "activity" => super::told::activity(to),
         "learning" => super::told::learning(to),
         page => {
             let (_, name, glyph, _) = super::all_pages()
@@ -417,32 +417,29 @@ fn notch(to: &mut Build) {
         "beh.liveHint"
     });
     to.section_that("sparkles", to.t("beh.live"), says);
-    let live = [
-        ("notchLive.media", true, "music", to.t("beh.liveMedia")),
-        ("notchLive.timer", true, "timer", to.t("beh.liveTimer")),
+    to.tells(&[
+        (&["notchLive.media"], true, "music", "beh.liveMedia"),
+        (&["notchLive.timer"], true, "timer", "beh.liveTimer"),
+        (&["notchLive.battery"], true, "battery", "beh.liveBattery"),
+        (&["notices.devices"], true, "headphones", "notices.devices"),
+        (&["notchLive.volume"], true, "volume", "beh.liveVolume"),
         (
-            "notchLive.battery",
-            true,
-            "battery",
-            to.t("beh.liveBattery"),
-        ),
-        ("notchLive.volume", true, "volume", to.t("beh.liveVolume")),
-        (
-            "notchLive.download",
+            &["notchLive.download", "notices.downloads"],
             true,
             "download",
-            to.t("beh.liveDownload"),
+            "beh.liveDownload",
         ),
-        ("notchLive.capture", true, "mic", to.t("beh.liveCapture")),
-        ("notchLive.tray", true, "tray", to.t("beh.liveTray")),
-        ("notchAgents", true, "agent-working", to.t("be.notchAgents")),
-    ];
-    to.flags(&live);
-    to.leads(
-        to.t("appNotice.title"),
-        to.t("notchPage.notices"),
-        "notices",
-    );
+        (&["notchLive.capture"], true, "mic", "beh.liveCapture"),
+        (&["notchLive.tray"], true, "tray", "beh.liveTray"),
+        (
+            &["notchAgents", "notices.ai"],
+            true,
+            "agent-working",
+            "notices.ai",
+        ),
+        (&["notices.updates"], false, "refresh", "notices.updates"),
+    ]);
+    super::told::others(to);
 
     to.section("eye", to.t("notchPage.away"));
     let aside = to.text("notchVisibility", "auto") != "always";
@@ -458,6 +455,9 @@ fn notch(to: &mut Build) {
         to.toggle("notchLive.hideVideo", true, to.t("presence.hideVideo"), "");
     }
     if to.fold("notch.more", to.t("look.more"), to.t("notchPage.moreHint")) {
+        let hint = to.t("notices.critical");
+        let name = to.t("presence.criticalPower");
+        to.toggle("notchLive.criticalPower", true, name, hint);
         if to.on("notchLive.media", true) {
             let now = match to.text("notchMusic", "brief") {
                 "playing" => "playing",

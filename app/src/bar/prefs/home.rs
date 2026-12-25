@@ -105,7 +105,6 @@ pub(super) fn page(to: &mut Build) {
     if !recent.is_empty() {
         to.section("clock", to.t("activity.title"));
         super::told::deeds(to, &recent);
-        to.leads(to.t("home.allActivity"), "", "notices");
         to.end("");
     }
     if to.on("homeTips", true) && apps >= 3 {
@@ -121,6 +120,7 @@ pub(super) fn page(to: &mut Build) {
             Kind::Plain,
             act("whats-new", ""),
         );
+        to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
         to.end("");
     }
 }
@@ -338,13 +338,25 @@ fn weight(to: &mut Build) {
         format!("{:.1}", now.cpu)
     };
     let (_, point) = to.words.marks();
-    let all = [
-        (format!("{} MB", now.memory), to.t("home.usageDock")),
-        (
+    // With this window open it is more than what it is all day: both are told.
+    let rest = to.state.facts.rest.filter(|rest| *rest < now.memory);
+    let rest = rest.map(|rest| (format!("{rest} MB"), to.t("home.usageRest")));
+    let open = if rest.is_some() {
+        "home.usageOpen"
+    } else {
+        "home.usageDock"
+    };
+    let all: Vec<_> = [
+        rest,
+        Some((format!("{} MB", now.memory), to.t(open))),
+        Some((
             format!("{} %", cpu.replace('.', &point.to_string())),
             to.t("home.usageCpu"),
-        ),
-    ];
+        )),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     let [x, y, wide, _] = to.row(74.0);
     let part = wide / all.len() as f32;
     for (nth, (value, label)) in all.into_iter().enumerate() {

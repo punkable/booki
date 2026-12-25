@@ -111,35 +111,10 @@ pub(super) fn empty(to: &mut Build, says: &str) {
     to.push(Cell::new(place, words(12.5, false, true), says));
 }
 
-pub(super) fn notices(to: &mut Build) {
-    to.title("bell", to.t("notices.title"), to.t("notices.hint"));
-    to.section("bell", to.t("notices.own"));
-    let kinds = [
-        (
-            "notices.downloads",
-            true,
-            "download",
-            to.t("notices.downloads"),
-        ),
-        (
-            "notices.devices",
-            true,
-            "headphones",
-            to.t("notices.devices"),
-        ),
-        ("notices.ai", true, "agent-working", to.t("notices.ai")),
-        ("notices.updates", false, "refresh", to.t("notices.updates")),
-    ];
-    to.flags(&kinds);
-    let hint = to.t("notices.critical");
-    to.toggle(
-        "notchLive.criticalPower",
-        true,
-        to.t("presence.criticalPower"),
-        hint,
-    );
-    others(to);
-    to.section_that("clock", to.t("activity.title"), to.t("activity.desc"));
+/// What Booki has done by itself, with its way back.
+pub(super) fn activity(to: &mut Build) {
+    to.title("clock", to.t("activity.title"), to.t("activity.desc"));
+    to.open();
     let all = to.state.facts.deeds.clone().unwrap_or_default();
     if all.is_empty() {
         asleep(to, to.t("activity.empty"));
@@ -155,10 +130,11 @@ pub(super) fn notices(to: &mut Build) {
         let act = Act::Pref(Pref::Do("forget-deeds", String::new()));
         to.push(Cell::new([x + 8.0, y + 8.0, wide, 32.0], look, says).does(act));
     }
+    to.end("");
 }
 
 /// What other apps say, on the notch and on their icons.
-fn others(to: &mut Build) {
+pub(super) fn others(to: &mut Build) {
     let on = to.on("appNotices.enabled", false);
     let badges = to.on("appNotices.badges", false);
     to.section("bell", to.t("appNotice.title"));

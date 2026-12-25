@@ -110,7 +110,11 @@ fn icon(to: &mut Build, pin: &PinnedApp, at: [f32; 4]) {
     let cell = Cell::new(at, Look::Pin(line, missing), name).says(says);
     let cell = cell.of(&*pin.id).chosen(on).menu(Menu::Pin(pin.id.clone()));
     if !line {
-        to.push(face(pin, at));
+        // The bin is only drawn, with nothing around it: as large as the rest.
+        let less = if pin.kind == "trash" { 9.0 } else { 0.0 };
+        let [x, y, w, h] = at;
+        let inside = [x + less, y + less, w - 2.0 * less, h - 2.0 * less];
+        to.push(face(pin, inside));
     }
     // Over its icon: what tells that it is picked is around it.
     to.push(cell.does(act("pin-fold", &pin.id)));
@@ -190,14 +194,15 @@ fn colours(to: &mut Build, pin: &PinnedApp, right: f32) -> f32 {
     let (side, gap) = (22.0, 6.0);
     let room = to.wide * 0.45;
     let many = (((room + gap) / (side + gap)).floor() as usize).clamp(1, 8);
-    let step = (COLOURS.len() / many).max(1);
     let set = |value: Value| Act::Style(pin.id.clone(), "color", value);
     let mut x = right - many as f32 * (side + gap);
     let first = x;
     let place = |x: f32| [x, to.y + 5.0, side, side];
     let auto = Cell::new(place(x), Look::Icon("grid"), to.t("group.auto"));
     let mut cells = vec![auto.chosen(now.is_empty()).does(set(Value::Null))];
-    for (name, hex) in COLOURS.into_iter().step_by(step).take(many - 1) {
+    // Some of all of them, and not the first ones, that are alike.
+    for nth in 0..many - 1 {
+        let (name, hex) = COLOURS[nth * COLOURS.len() / (many - 1)];
         x += side + gap;
         let colour = parse(hex).unwrap_or_default();
         let cell = Cell::new(place(x), Look::Swatch(colour), name).chosen(now == hex);
@@ -230,7 +235,7 @@ fn held(to: &mut Build, group: &PinnedApp, [x, wide]: [f32; 2]) {
         tile(to, child, place(at, top));
     }
     let [left, y, each, _] = place(group.children.len(), top);
-    let add = [left + (each - 44.0) / 2.0, y + 8.0, 44.0, 66.0];
+    let add = [left + (each - 72.0) / 2.0, y + 8.0, 72.0, 66.0];
     let on = to.state.aims.as_ref() == Some(&group.id);
     let add = Cell::new(add, Look::New, to.t("strip.addHere")).chosen(on);
     to.push(add.does(act("aim", &group.id)));

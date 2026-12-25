@@ -173,7 +173,7 @@ if ($Film -or $Flow -or $Large) {
     Use-Ground 'day'; $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
     $grow = { $null = [Booki.Desk]::SetCursorPos(4, 4); Send-Keys '^{ESC}'; Start-Sleep -Milliseconds 500; Send-Keys '{ESC}' }
     $own = { param($Name) foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiPanel'))) { if ($window.Current.Name -like '*Settings*') { return $window } } }
-    foreach ($page in 'home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'notices', 'plugins', 'system') {
+    foreach ($page in 'home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'activity', 'plugins', 'system') {
       Use-Booki "wide-$page" (@{ theme = 'light'; pinned = $nice } + $mica) $page { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1500; Save-Picture "wide-$page" }
     }
     '{"say": "On it. The ones you use most go first, and the rest in groups with a name. If you would rather keep something out of its group, tell me which and I leave it at hand.", "do": ["tidy"], "settings": {"theme": "dark", "iconSize": 44, "autoHideMode": "smart", "magnification": false}, "remember": ["Likes a tidy dock"], "next": ["Bring it back by day", "Make it smaller"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM

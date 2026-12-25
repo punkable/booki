@@ -114,7 +114,7 @@ pub(super) fn page(to: &mut Build) {
         }
     }
     to.title(
-        "folder",
+        "grid",
         to.t("overhaul.appsFolders"),
         to.t("library.pageHint"),
     );

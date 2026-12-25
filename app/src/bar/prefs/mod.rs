@@ -94,6 +94,8 @@ pub(crate) struct Facts {
     pub missing: HashSet<String>,
     pub ideas: Vec<home::Idea>,
     pub weight: Option<crate::metrics::AppUsage>,
+    /// What it took before this window was open, in megabytes.
+    pub rest: Option<u64>,
     pub profiles: Option<Vec<profiles::Profile>>,
     /// Profiles that were deleted: what brings them back, and their name.
     pub deleted: Vec<(String, String)>,
@@ -244,8 +246,7 @@ const GROUPS: [(&str, &[Page]); 4] = [
     (
         "nav.yours",
         &[
-            ("apps", "overhaul.appsFolders", "folder", "#2f74d0"),
-            ("widgets", "tab.widgets", "widgets", "#7b5cc9"),
+            ("apps", "overhaul.appsFolders", "grid", "#2f74d0"),
             ("dock", "tab.dock", "dock", "#0c8387"),
             ("notch", "notch.section", "notch", "#5b61c4"),
             ("appearance", "tab.appearance", "palette", "#c2487f"),
@@ -256,7 +257,6 @@ const GROUPS: [(&str, &[Page]); 4] = [
         "nav.helps",
         &[
             ("assistant", "assist.title", "sparkles", "#8a55c8"),
-            ("notices", "notices.title", "bell", "#cf6a1c"),
             ("plugins", "plugins.title", "plugins", "#3a8a4d"),
         ],
     ),
@@ -266,7 +266,9 @@ const GROUPS: [(&str, &[Page]); 4] = [
     ),
 ];
 /// Pages that hang from another one, and are not in the list at the side.
-const UNDER: [(&str, Page); 2] = [
+const UNDER: [(&str, Page); 4] = [
+    ("home", ("activity", "activity.title", "clock", "#cf6a1c")),
+    ("apps", ("widgets", "tab.widgets", "widgets", "#7b5cc9")),
     (
         "assistant",
         ("learning", "learn.title", "lightbulb", "#a97a08"),
@@ -292,6 +294,7 @@ pub(crate) fn page_of(name: &str) -> Option<&'static str> {
         "autohide" => "dock",
         "general" | "shortcuts" => "system",
         "faq" => "about",
+        "notices" => "notch",
         "clipboard" => "widgets",
         "apps:add" => "apps",
         name if name.starts_with("widget:") || name == "widgets:add" => "widgets",

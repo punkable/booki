@@ -192,8 +192,8 @@ Sunday]} adds something to do, with a reminder if it has \"at\"; {\"act\": \"not
 note; {\"act\": \"timer\", \"minutes\": number} starts a while to focus; {\"act\": \"open\", \"id\": id} opens an \
 app; {\"act\": \"profile\", \"name\": one of \"profiles\"} changes to that profile. \"now\" is the person's \
 date and time.\n\
-- \"page\" shows a button to a page of Settings when it is the place to go on: home, apps, widgets, dock, notch, \
-appearance, profiles, notices, learning, plugins, system, about. Privacy, the clipboard, keyboard shortcuts, \
+- \"page\" shows a button to a page of Settings when it is the place to go on: home, apps, widgets, dock, notch (and notices), \
+appearance, profiles, activity, learning, plugins, system, about. Privacy, the clipboard, keyboard shortcuts, \
 starting with Windows, notifications of other apps and plugins are changed there by hand: say so and give the page.\n\
 - \"memory\" is what you know that this person likes: follow it without saying so. When they tell you something that \
 will still be true another day (\"I like games at the end\"), put it in \"remember\", short and in their language; never \

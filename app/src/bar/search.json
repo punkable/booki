@@ -62,7 +62,7 @@
   ],
   [
    "presence.criticalPower",
-   "notices",
+   "notch",
    ""
   ],
   [
@@ -72,12 +72,12 @@
   ],
   [
    "appNotice.toggle",
-   "notices",
+   "notch",
    "notificaciones notifications avisos mensajes messages whatsapp slack correo mail windows notch"
   ],
   [
    "appNotice.badges",
-   "notices",
+   "notch",
    "contador numero globo badge count unread sin leer pendientes notificaciones"
   ],
   [
@@ -88,7 +88,7 @@
   [
    "beh.live",
    "notch",
-   ""
+   "avisos notificaciones descargas dispositivos actualizaciones silenciar notices notifications mute quiet"
   ],
   [
    "beh.liveMedia",
@@ -131,7 +131,7 @@
    ""
   ],
   [
-   "be.notchAgents",
+   "notices.ai",
    "notch",
    ""
   ],
@@ -246,13 +246,18 @@
    "taskbar barra tareas autohide ocultar windhawk seguir follow"
   ],
   [
-   "notices.own",
-   "notices",
-   "avisos notificaciones descargas dispositivos actualizaciones silenciar notices notifications mute quiet"
+   "notices.devices",
+   "notch",
+   ""
+  ],
+  [
+   "notices.updates",
+   "notch",
+   ""
   ],
   [
    "activity.title",
-   "notices",
+   "activity",
    "historial registro deshacer quitada desinstalada log history undo removed"
   ],
   [

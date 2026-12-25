@@ -500,6 +500,29 @@ impl<'a> Build<'a> {
     }
 
     /// Several switches of one kind: a glyph and a name each.
+    /// The same, where one may stand for several that go together: what is told
+    /// in a place and in another. It is on while any of them is.
+    pub(crate) fn tells(&mut self, all: &[(&[&'static str], bool, &'static str, &'static str)]) {
+        let named: Vec<_> = all
+            .iter()
+            .map(|(paths, usual, glyph, key)| (paths[0], *usual, *glyph, self.t(key)))
+            .collect();
+        let first = self.cells.len();
+        self.flags(&named);
+        for (cell, (paths, usual, ..)) in self.cells[first..]
+            .iter_mut()
+            .filter(|cell| matches!(cell.look, Look::Flag(_)))
+            .zip(all)
+        {
+            let on = |path: &&str| at(self.now, path).as_bool().unwrap_or(*usual);
+            cell.on = Some(paths.iter().any(on));
+            if paths.len() > 1 {
+                let about = format!("{} {}", cell.on != Some(true), paths.join(" "));
+                cell.act = Some(Act::Pref(Pref::Do("tell", about)));
+            }
+        }
+    }
+
     pub(crate) fn flags(&mut self, all: &[(&'static str, bool, &'static str, &str)]) {
         let many = ((self.wide - IN) / 176.0).floor().clamp(1.0, 4.0);
         let wide = (self.wide - IN * 2.0 - 8.0 * (many - 1.0)) / many;
