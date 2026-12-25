@@ -162,7 +162,8 @@ foreach ($look in @(@{ n = 'booki'; surfaceStyle = 'glass' }, @{ n = 'windows'; 
 $half = [int]($wide / 2)
 Use-Booki 'moves' @{ surfaceStyle = 'glass'; theme = 'light' } '' {
   $from = Find-Tile 'Chrome*'; $to = Find-Tile 'Weather*'; $row = $from[1]
-  Save-Clip 'clip-magnify' @(($half - 640), ($tall - 230), 1280, 230) 70 { param($n) $null = [Booki.Desk]::SetCursorPos([int]($from[0] - 60 + ($to[0] - $from[0] + 60) * [Math]::Min(1, $n / 60)), $row) }
+  # The whole of what grows, there and back: a number with a point, or it goes in two jumps.
+  Save-Clip 'clip-magnify' @(([Math]::Max(0, $from[0] - 90)), ($tall - 230), 1280, 230) 110 { param($n) $part = [Math]::Sin([Math]::Min(1.0, $n / 100.0) * [Math]::PI); $null = [Booki.Desk]::SetCursorPos([int]($from[0] - 50 + ($to[0] - $from[0] - 60) * $part), $row) }
   $tools = Find-Tile 'Tools*'; $folder = Find-Tile 'Holidays*'
   Save-Clip 'clip-folders' @(($half - 640), ($tall - 720), 1280, 720) 90 { param($n)
     if ($n -lt 12) { $null = [Booki.Desk]::SetCursorPos($tools[0] - 120 + 10 * $n, $row) } elseif ($n -eq 13 -or $n -eq 52) { Push-Button }

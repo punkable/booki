@@ -34,7 +34,7 @@ def notch(every):
     whole.save(out / "island-en.jpg", quality=90, optimize=True, progressive=True)
 
 
-clip("magnify", 1000, range(0, 70))
+clip("magnify", 1000, range(0, 110))
 clip("folders", 1000, range(0, 90))
 clip("notch", 760, range(0, 90))
 clip("assistant", 1000, range(0, 250, 2), 100)
