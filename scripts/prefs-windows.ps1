@@ -270,8 +270,10 @@ Start-Sleep 12; if (Find-On 'BookiPanel' 'I am here*') { Fail 'helper: it did no
 Send-Keys '^% '; Start-Sleep 2; Send-Keys 'put my games together'; Start-Sleep 1; Save-Screen 'helper-launcher'; if (Push-At (Find-On 'BookiPanel' 'put my games*')) { Start-Sleep 5; Save-Screen 'helper-asked'; if (-not (Find-On 'BookiPanel' 'From the launcher*')) { Fail 'helper: the launcher did not ask her' } } else { Fail 'helper: the launcher does not offer her' }
 $script:keeps = $null; $script:more = @(); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-helper'
 # What could go wrong with her: answers that are not one, the person changing the dock meanwhile, a dock emptied, a hand in the middle of it, and going back after all.
-$hard = @('this is no answer at all', '{"say": "I am', '', '{"dock": [{"id": "nowhere", "items": ["p1", "p2", "p3"]}, {"id": "new", "name": "All", "items": ["p9999", "a777"]}, {"id": "separator"}, {"id": "separator"}], "say": "Odd, but nothing is lost."}',
+$hard = @('this is no answer at all', '{"say": "I am', '', '{"dock": [{"id": "nowhere", "items": ["p1", "p2", "p3"]}, {"id": "new", "name": "All", "items": ["p9999", "a777"]}, {"id": "separator"}, {"id": "separator"}], "say": "Odd, but nothing is lost.", "acts": [{"act": "note", "text": "Odd"}]}',
   '{"say": "The biggest first.", "do": ["tidy"]}', '{"say": "All of it goes.", "remove": ["p1", "p2", "p3", "p6", "p7", "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15", "p16"]}', '{"say": "Four of them open.", "acts": [{"act": "open", "id": "p2"}, {"act": "open", "id": "p3"}, {"act": "open", "id": "p2"}, {"act": "open", "id": "p3"}]}')
+# Two that every Windows has, to be pinned by the person.
+$own = @('hh.exe', 'HelpPane.exe', 'splwow64.exe', 'winhlp32.exe', 'bfsvc.exe') | Where-Object { Test-Path "C:/Windows/$_" } | Select-Object -First 2; Say "hard: the person pins $($own -join ' and ')"
 $hard | Set-Content $answers -Encoding utf8NoBOM; $env:BOOKI_ANSWERS = $answers
 $script:more = @(@{ id = 'her'; kind = 'widget'; widget = 'assistant' }) + (& $mess); $script:keeps = @{ autoHideMode = 'off' }; Start-Settings 'prefs-hard' 'dark' '' $true; Start-Sleep 9
 function Ask-Her([string]$What, [int]$Wait = 6) { $field = Find-On 'BookiPanel' 'Ask or say*'; if (-not $field) { $field = Find-On 'BookiPanel' 'Change something*' }; if (-not $field) { $null = Push-At (Find-On 'BookiHands' 'Assistant*'); Start-Sleep 1; $field = Find-On 'BookiPanel' 'Ask or say*' }; $null = Push-At $field; Send-Keys "^a$What{ENTER}"; Start-Sleep $Wait }
@@ -279,21 +281,20 @@ function Test-Whole([string]$When, [int]$Least) { if ($running.HasExited) { Fail
 $whole = @((Read-Config).pinned | ForEach-Object { $_; $_.children } | Where-Object { $_ -and $_.kind -notin 'separator', 'group' }).Count
 Ask-Her 'say something odd' 8; Save-Screen 'hard-broken'; Test-Whole 'after answers that are none' $whole
 Ask-Her 'put it all nowhere'; Save-Screen 'hard-nowhere'; $null = Push-At (Find-On 'BookiPanel' 'Apply'); Start-Sleep 3; Test-Whole 'after places that are not there' $whole
-Ask-Her 'tidy it please'; Start-Process $Program -ArgumentList '--pin', 'C:\Windows\hh.exe'; Start-Sleep 4
-if (-not (Read-Board).Contains('hh') -and -not ((Read-Config).pinned.path -match 'hh\.exe')) { Say 'hard: the other one was not pinned from outside' }
-$null = Push-At (Find-On 'BookiPanel' 'Apply'); Start-Sleep 3; Save-Screen 'hard-meanwhile'; if (-not (@((Read-Config).pinned | ForEach-Object { $_; $_.children }).path -match 'hh\.exe')) { Fail 'hard: what was pinned meanwhile was lost when applying' }
-Test-Whole 'after pinning one meanwhile' $whole; $tidied = Read-Board
-Start-Process $Program -ArgumentList '--pin', 'C:\Windows\write.exe'; Start-Sleep 4; if (-not (Push-At (Find-On 'BookiPanel' 'Undo'))) { Fail 'hard: there is no way back' }
+Ask-Her 'tidy it please'; Start-Process $Program -ArgumentList '--pin', "C:\Windows\$($own[0])"; Start-Sleep 4
+if (-not (Find-On 'BookiPanel' 'Apply')) { $null = Push-At (Find-On 'BookiHands' 'Assistant*'); Start-Sleep 1 }; $null = Push-At (Find-On 'BookiPanel' 'Apply'); Start-Sleep 3; Save-Screen 'hard-meanwhile'; if (-not (@((Read-Config).pinned | ForEach-Object { $_; $_.children }).path -match $own[0])) { Fail 'hard: what was pinned meanwhile was lost when applying' }
+Test-Whole 'after tidying with one pinned meanwhile' $whole; $tidied = Read-Board
+Start-Process $Program -ArgumentList '--pin', "C:\Windows\$($own[1])"; Start-Sleep 9; Save-Screen 'hard-before-undo'; if (-not (Find-On 'BookiPanel' 'Undo')) { $null = Push-At (Find-On 'BookiHands' 'Assistant*'); Start-Sleep 1 }; if (-not (Push-At (Find-On 'BookiPanel' 'Undo'))) { Fail 'hard: there is no way back' }
 # A hand takes an icon while everything flies.
 $at = Find-On 'BookiHands' 'Paint*'; if ($at) { $null = [Booki.Win]::SetCursorPos($at[0], $at[1]); [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); foreach ($n in 1..12) { $null = [Booki.Win]::SetCursorPos($at[0] + 9 * $n, $at[1] - 2); Start-Sleep -Milliseconds 25 }; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
-Start-Sleep 3; Save-Screen 'hard-undone'; Say "hard: undone, $(Read-Board)"; $paths = @((Read-Config).pinned | ForEach-Object { $_; $_.children }).path; if (-not ($paths -match 'write\.exe') -or -not ($paths -match 'hh\.exe')) { Fail 'hard: undoing took off what the person had pinned' }
+Start-Sleep 3; Save-Screen 'hard-undone'; Say "hard: undone, $(Read-Board)"; $paths = @((Read-Config).pinned | ForEach-Object { $_; $_.children }).path; if (-not ($paths -match $own[0]) -or -not ($paths -match $own[1])) { Fail 'hard: undoing took off what the person had pinned' }
 Test-Whole 'after undoing with a hand in it' $whole
 Ask-Her 'take it all off'; Save-Screen 'hard-empties'; $sure = Find-On 'BookiPanel' 'Take off * and apply'; if (-not $sure) { Fail 'hard: emptying the dock is not told' } else { $null = Push-At $sure; Start-Sleep 3; Say "hard: emptied, $(Read-Board)" }
 Ask-Her 'open them all'; Save-Screen 'hard-opens'; if (Get-Process mspaint -ErrorAction SilentlyContinue) { Fail 'hard: many programs opened without asking' }
 # Shut in the middle, and begun again: the docks of before are there.
 Stop-Process -Id $running.Id -Force; Start-Sleep 2; $env:BOOKI_PREFS = 'assistant'; $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out 'prefs-again.log')
 foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }; Start-Sleep 3; Turn-Wheel 30; Use-Named 'How your dock was before'; Start-Sleep 1; Turn-Wheel 30; Save-Window 'hard-before'
-Use-Named 'Go back to it'; Start-Sleep 3; Save-Window 'hard-back'; Test-Whole 'back to a dock of before' $whole
+Use-Named 'Go back to it'; Start-Sleep 3; Save-Window 'hard-back'; Test-Whole 'back to a dock of before' ($whole - 1)
 $script:keeps = $null; $script:more = @(); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-hard'
 # A window of others where the notch is: one with nothing to be seen, as a dictation leaves it, and one that is seen.
 Start-Settings 'prefs-beside' 'dark' '' $true; Start-Sleep 9

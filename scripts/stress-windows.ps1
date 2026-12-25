@@ -152,7 +152,7 @@ Use-Booki 'goes-around' @{ iconSize = 40 } {
 $long = 'A name that nobody would ever give to anything because it goes on and on and does not end'
 $many = 1..70 | ForEach-Object { & $app "many$_" $(if ($_ % 7) { "Item $_" } else { "$long $_" }) 'C:/Windows/explorer.exe' }
 $full = @{ id = 'full'; kind = 'group'; name = $long; children = $many[0..64] }
-$widgets = @(foreach ($kind in 'clock', 'calendar', 'weather', 'focus', 'notes', 'clipboard', 'media', 'volume', 'system', 'battery', 'devices', 'wifi', 'bluetooth', 'updates', 'ai', 'collector') { @{ id = "w$kind"; kind = 'widget'; widget = $kind } })
+$widgets = @(foreach ($kind in 'clock', 'calendar', 'weather', 'focus', 'notes', 'clipboard', 'media', 'volume', 'system', 'battery', 'devices', 'wifi', 'bluetooth', 'updates', 'ai', 'collector', 'assistant') { @{ id = "w$kind"; kind = 'widget'; widget = $kind } })
 if (-not $Wild) {
 foreach ($edge in 'bottom', 'left') {
   foreach ($mode in 'shrink', 'scroll') {

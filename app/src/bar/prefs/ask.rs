@@ -831,9 +831,8 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     let sure = to
         .words
         .with("assist.acceptMuch", "n", &takes.0.to_string());
-    let [x, y, ..] = to.row_plain(54.0);
-    let mut left = x + 14.0;
     let talks = talking(&to.state.talk);
+    let mut all: Vec<(&'static str, String, Kind, &'static str)> = Vec::new();
     for (glyph, key, kind, does) in [
         ("check", "assist.accept", Kind::Primary, "ask-yes"),
         ("refresh", "assist.other", Kind::Plain, "ask-other"),
@@ -843,14 +842,30 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
             continue; // Booki knows one way
         }
         let says = if much && does == "ask-yes" {
-            sure.as_str()
+            sure.clone()
         } else {
-            to.t(key)
+            to.t(key).to_string()
         };
+        all.push((glyph, says, kind, does));
+    }
+    // What does not fit beside the rest goes under them.
+    let room = to.wide - 28.0;
+    let (mut left, mut line) = (0.0, 0.0);
+    let mut places = Vec::new();
+    for (glyph, says, ..) in &all {
         let long = (to.measure)(says, 13.0, 600) + if glyph.is_empty() { 32.0 } else { 52.0 };
-        let look = Look::Button { glyph, kind };
-        to.push(Cell::new([left, y + 11.0, long, 32.0], look, says).does(act(does, "")));
+        let long = long.min(room);
+        if left > 0.0 && left + long > room {
+            (left, line) = (0.0, line + 1.0);
+        }
+        places.push([left, line * 38.0, long]);
         left += long + 8.0;
+    }
+    let [x, y, ..] = to.row_plain(54.0 + line * 38.0);
+    for ((glyph, says, kind, does), [left, down, long]) in all.into_iter().zip(places) {
+        let look = Look::Button { glyph, kind };
+        let place = [x + 14.0 + left, y + 11.0 + down, long, 32.0];
+        to.push(Cell::new(place, look, says).does(act(does, "")));
     }
 }
 
@@ -1443,6 +1458,26 @@ mod tests {
                 let yes = |cell: &Cell| cell.act == Some(act("ask-yes", ""));
                 assert!(cells.iter().any(yes), "{lang} {ready:?}");
             }
+        }
+    }
+
+    #[test]
+    fn a_great_loss_is_told_and_its_answers_fit() {
+        let app = |nth: usize| json!({ "id": format!("{nth}"), "kind": "app", "name": format!("App {nth}"), "path": format!("C:/{nth}.exe") });
+        let mut now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        now["pinned"] = (0..14).map(app).collect();
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            let mut prefs = at_ready(true);
+            prefs.talk.said = vec![(false, "All off".into()), (true, "All of it goes.".into())];
+            prefs.talk.base = Some(now["pinned"].clone());
+            let few: Value = (0..2).map(app).collect();
+            prefs.talk.draft = Some((Some(few), Map::new()));
+            let cells = by_the_dock(&prefs, &now, lang);
+            let yes = cells
+                .iter()
+                .find(|cell| cell.act == Some(act("ask-yes", "")));
+            assert!(yes.unwrap().name.contains("12"), "{lang}");
+            assert!(cells.iter().any(|cell| cell.act == Some(act("ask-no", ""))));
         }
     }
 

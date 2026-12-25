@@ -12,6 +12,7 @@ use super::sheet::{Act, Look};
 use super::skin::{skin, Skin};
 use super::tiles::Picture;
 use super::words::words;
+use crate::assistant::care;
 use crate::config::PinnedApp;
 use crate::host::spawn;
 use crate::{native_text, win};
@@ -462,8 +463,9 @@ impl Stage {
                 self.ask_missing();
                 let talk = &mut self.desk.chat.talk;
                 talk.memory = crate::assistant::memory::read().likes;
-                let past = crate::assistant::care::past().into_iter();
-                talk.past = past.map(|one| (one.at, one.pins.len())).collect();
+                let past = care::past().into_iter();
+                let past = past.map(|one| (one.at, care::things(&one.pins)));
+                talk.past = past.collect();
                 spawn(async {
                     let sends = crate::assistant::assistant_sends().await;
                     know(Fact::Talk(Said::Sends(sends.unwrap_or_default())));

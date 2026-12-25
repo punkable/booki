@@ -155,6 +155,11 @@ pub(crate) fn takes(before: &[PinnedApp], after: &[PinnedApp]) -> (usize, usize)
     (gone.count(), all)
 }
 
+/// How many things there are on a dock.
+pub(crate) fn things(pins: &[PinnedApp]) -> usize {
+    takes(pins, pins).1
+}
+
 /// Enough to stop and look before saying yes.
 pub(crate) fn is_much((gone, all): (usize, usize)) -> bool {
     gone >= 5 || (gone >= 2 && gone * 2 >= all)

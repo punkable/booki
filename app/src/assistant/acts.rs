@@ -130,7 +130,14 @@ pub(super) fn apply(
             }
             _ => None,
         });
-    all.collect()
+    let mut done: Vec<Also> = Vec::new();
+    for one in all {
+        // Written twice, it is still once.
+        if !done.contains(&one) {
+            done.push(one);
+        }
+    }
+    done
 }
 
 #[cfg(test)]
