@@ -165,12 +165,10 @@ if ($Film) {
   }
   # The dock goes away, and the notch is what is left.
   Use-Ground 'night'
-  $sample = $env:BOOKI_SAMPLE | ConvertFrom-Json -AsHashtable; $sample.agents = @(@{ provider = 'claude'; state = 'working' }, @{ provider = 'codex'; state = 'waiting' }); $kept = $env:BOOKI_SAMPLE; $env:BOOKI_SAMPLE = $sample | ConvertTo-Json -Depth 5 -Compress
-  Use-Booki 'film-notch' @{ theme = 'dark'; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $true; notchLive = @{ hoverPreview = $true } } '' {
+  Use-Booki 'film-notch' @{ theme = 'dark'; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $false; notchLive = @{ hoverPreview = $true } } '' {
     $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24; $null = [Booki.Desk]::SetCursorPos(760, 640)
     Film-It 'notch' { param($watch) Start-Sleep -Milliseconds 500; Slide-To $half $low 800; Mark 'over'; Start-Sleep -Milliseconds 2600; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1800; Slide-To 900 600 700; Start-Sleep -Milliseconds 1800; Mark 'end' }
   }
-  $env:BOOKI_SAMPLE = $kept
   # A dock in a mess, and she puts it right.
   Use-Ground 'day'
   $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'

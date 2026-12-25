@@ -499,6 +499,11 @@ impl Stage {
     }
 
     pub(super) fn fact(&mut self, fact: Fact) {
+        // The talk is also held by the dock, with Settings shut.
+        let fact = match fact {
+            Fact::Talk(said) => return self.heard_talk(said),
+            fact => fact,
+        };
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
@@ -564,7 +569,7 @@ impl Stage {
                 open.state.review = Some(review);
                 open.panel.scroll_to(0.0);
             }
-            Fact::Talk(said) => return self.heard_talk(said),
+            Fact::Talk(_) => return,
             Fact::Missing(all) => facts.missing = all.into_iter().collect(),
             Fact::ClipFailed(failed) => facts.clip_failed = failed,
             Fact::Cities(all) => {

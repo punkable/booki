@@ -67,7 +67,8 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Al
   $pins += @($script:more | Where-Object { $_ })
   @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 13; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   if ($script:keeps) { $whole = Get-Content (Join-Path $data 'config.json') -Raw | ConvertFrom-Json -AsHashtable; foreach ($key in $script:keeps.Keys) { $whole[$key] = $script:keeps[$key] }; $whole | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM }
-  $env:BOOKI_PREFS = $Page
+  # Empty is still there, and would open Settings: what is tested alone is tested with it shut.
+  if ($Page) { $env:BOOKI_PREFS = $Page } else { Remove-Item Env:BOOKI_PREFS -ErrorAction SilentlyContinue }
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
   if ($Alone) { return }
   foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }
@@ -260,8 +261,8 @@ $env:BOOKI_ANSWERS = $answers; $chats = '{"say": "Your chats go together, and th
 @($chats, '{"say": "I am here, and I waited for you.", "onlySays": true}', '{"say": "From the launcher too.", "onlySays": true}') | Set-Content $answers -Encoding utf8NoBOM
 $script:more = @(@{ id = 'her'; kind = 'widget'; widget = 'assistant' }) + (& $mess); $script:keeps = @{ autoHideMode = 'off' }; Start-Settings 'prefs-helper' 'light' '' $true; Start-Sleep 10
 Save-Screen 'helper-dock'; $was = Read-Board
-if (-not (Push-At (Find-On 'BookiHands' 'Assistant*'))) { Fail 'helper: she is not on the dock' }
-Start-Sleep 2; Save-Screen 'helper-open'; Send-Keys 'put my chats together'; Start-Sleep -Milliseconds 400; Save-Screen 'helper-listens'; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Screen 'helper-thinks'
+if (Get-Settings) { Fail 'helper: Settings is open, and this is to be seen without it' }; if (-not (Push-At (Find-On 'BookiHands' 'Assistant*'))) { Fail 'helper: she is not on the dock' }
+Start-Sleep 2; Save-Screen 'helper-open'; if (-not (Find-On 'BookiPanel' 'Ask or say*')) { Fail 'helper: there is nowhere to write' }; Send-Keys 'put my chats together'; Start-Sleep -Milliseconds 400; Save-Screen 'helper-listens'; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Screen 'helper-thinks'
 Start-Sleep 5; Save-Screen 'helper-proposal'; if (-not (Push-At (Find-On 'BookiPanel' 'Apply'))) { Fail 'helper: there is nothing to apply' }
 Save-Burst 'magic' 34; Start-Sleep 1; Save-Screen 'helper-done'; $now = Read-Board; Say "helper: it was $was"; Say "helper: it is $now"; if ($now -eq $was) { Fail 'helper: the dock is the same' }
 $null = Push-At (Find-On 'BookiPanel' 'Ask or say*'); Send-Keys 'are you there my friend{ENTER}'; Start-Sleep -Milliseconds 300; $null = Push-At @(30, 300); Start-Sleep -Milliseconds 2600; Save-Screen 'helper-away'
