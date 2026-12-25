@@ -139,7 +139,7 @@ version = "0.62"
 version = "0.3"
 
 [target.'cfg(windows)'.dependencies.windows-numerics]
-version = "0.3"
+version = "0.101"
 
 [profile.release]
 panic = "abort"
