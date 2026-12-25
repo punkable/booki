@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.2.0/Booki_2.2.0_x64-setup.exe"><b>Download for Windows v2.2.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.2.0/Booki_2.2.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.2.0.md">What's new v2.2.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.2.2/Booki_2.2.2_x64-setup.exe"><b>Download for Windows v2.2.2 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.2.2/Booki_2.2.2_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.2.2.md">What's new v2.2.2</a>
 </p>
 <!-- booki:download:end -->
 
@@ -54,7 +54,7 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 
 <p align="center"><sub>Groups and folders open from their icon: as icons, a list or a gallery.</sub></p>
 
-<p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The pointer passes by the notch and nothing happens; when it stops there the notch opens one line, then the song and two agents at work" /></p>
+<p align="center"><img src="docs/presentation/clip-notch.webp" width="760" alt="The pointer passes by the notch and nothing happens; when it stops there the notch opens one line, then the song and OpenCode at work" /></p>
 
 <p align="center"><sub>With the dock away, the notch stays: your song, a timer, a download. It ignores a pointer that only passes by.</sub></p>
 
@@ -206,24 +206,24 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.2.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.2.2 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.2.0
+## What's new in 2.2.2
 
-Booki comes to the talk
+One body, one glass
 
-- She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.
-- She has a place on your dock: write to her there, or from the launcher, and she waits for you to read what she answers. It is one conversation, here and in Settings.
-- When she puts your dock right you see it happen: a light goes over it, and every icon flies to its place.
-- She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.
-- Nothing of yours is lost: what you do while she thinks stays, and the five docks of before her changes are kept, each with its way back.
-- Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned.
-- The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.
-- The dock and the notch no longer flash or jump when they come and go. What was just done is said for less time, and goes with the dock.
+- The notch and the dock are one body: it grows and shrinks, and what is in it finds its new place. An open notch turns into the dock, and panels, groups and menus open and shut in the same way.
+- Settings make use of a large window: cards go in two columns, and the board and the library have all the room.
+- The conversation with the Assistant has a page for itself: you always see where to write, and what is proposed is right under the answer, with its buttons.
+- Updating programs goes on with its panel shut, shows how far it is and says in plain words why one failed. One app is updated from its own menu.
+- The AI widget is about OpenCode only, and in full: what is left of your plan, tokens, answers and cost of each day, and whether it is working. What Booki had put in the settings of other AI tools is taken out.
+- Two devices are seen at once, and one that is switched off keeps its name and its last level instead of a question mark.
+- The Assistant on the dock answers also with Settings shut. In 2.2.0 there was nowhere to write.
+- With a panel open, the first click on something else is no longer lost.
 
-[Full release notes](docs/releases/v2.2.0.md)
+[Full release notes](docs/releases/v2.2.2.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -231,9 +231,9 @@ Booki comes to the talk
 
 | Version | What changed |
 |---|---|
+| [2.2.0](docs/releases/v2.2.0.md) | Booki comes to the talk |
 | [2.1.2](docs/releases/v2.1.2.md) | An Assistant that does things |
 | [2.1.1](docs/releases/v2.1.1.md) | Your apps on a board, not in a list |
-| [2.1.0](docs/releases/v2.1.0.md) | A new face, and nothing but Rust underneath |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

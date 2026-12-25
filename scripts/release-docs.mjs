@@ -27,7 +27,7 @@ const regions = (language, { preview = false } = {}) => {
 };
 function region(name, body) { return `<!-- booki:${name}:start -->\n${body}\n<!-- booki:${name}:end -->`; }
 const captions = {
-  en: {"hero": "The Booki dock on Windows with apps, a group, a folder, clock, weather, system, music, devices, a note and a focus timer", "island": "The Booki notch over a night pond: at rest with a timer, in one line, and open with the timer and two agents at work", "groups": "A Booki group open over the dock, and a folder of photos open as a gallery", "widgets": "Four Booki panels open from the dock: system, notes, devices, and focus with tasks", "settings": "Booki Settings: Home and Appearance", "dark": "The Booki dock in dark mode, alone and with a group open"},
+  en: {"hero": "The Booki dock on Windows with apps, a group, a folder, clock, weather, system, music, devices, a note and a focus timer", "island": "The Booki notch over a night pond: at rest with a timer, in one line, and open with the timer and OpenCode at work", "groups": "A Booki group open over the dock, and a folder of photos open as a gallery", "widgets": "Four Booki panels open from the dock: system, notes, devices, and focus with tasks", "settings": "Booki Settings: Home and Appearance", "dark": "The Booki dock in dark mode, alone and with a group open"},
 };
 export function syncReadmes(options = {}) {
   for (const language of ["en"]) {
