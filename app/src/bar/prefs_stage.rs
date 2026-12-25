@@ -541,7 +541,13 @@ impl Stage {
             Fact::Programs(all) => facts.programs = all,
             Fact::Taken(all) => facts.taken = all,
             Fact::Update(state) => facts.update = state,
-            Fact::Told(tone, key) => open.state.told = Some((tone, text(key).into())),
+            Fact::Told(tone, key) => {
+                open.state.told = Some((tone, text(key).into()));
+                // It is said at the top, and this was asked far down.
+                if open.state.page == "profiles" {
+                    open.panel.scroll_to(0.0);
+                }
+            }
             Fact::Kept(kept, well) => {
                 // What was changed again meanwhile still waits.
                 open.waits.retain(|key, value| kept.get(key) != Some(value));

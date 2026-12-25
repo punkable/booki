@@ -654,11 +654,23 @@ pub(crate) mod tests {
 
     pub(crate) fn drawn(prefs: &Prefs, now: &Value, width: f32, lang: &str) -> Sheet {
         let measure = |text: &str, size: f32, _| text.chars().count() as f32 * size * 0.52;
-        see(|eyes| {
+        let sheet = see(|eyes| {
             prefs
                 .sheet([width, 760.0], (now, words(lang), eyes), &measure)
                 .0
-        })
+        });
+        // One that is not among the drawings would leave a hole.
+        for cell in &sheet.cells {
+            let glyph = match &cell.look {
+                Look::Icon(glyph) | Look::Mark(glyph, _) | Look::Flag(glyph) => *glyph,
+                Look::Emblem(glyph, _) | Look::Nav(glyph, _) => *glyph,
+                Look::Button { glyph, .. } => *glyph,
+                _ => "",
+            };
+            let there = super::super::words::glyph(glyph).is_some();
+            assert!(glyph.is_empty() || there, "no drawing is called {glyph}");
+        }
+        sheet
     }
     fn usual() -> Value {
         serde_json::to_value(Config::default()).unwrap()

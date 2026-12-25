@@ -51,6 +51,12 @@ impl Carry {
 /// One or none of a few, beside each other.
 fn choices(to: &mut Build, all: &[(&'static str, bool, &'static str, &'static str)]) {
     let many = ((to.wide - 16.0) / 200.0).floor().clamp(1.0, 4.0);
+    // Four in two rows of two, and not one by itself.
+    let many = if many == 3.0 && all.len() == 4 {
+        2.0
+    } else {
+        many
+    };
     let wide = (to.wide - 32.0 - 8.0 * (many - 1.0)) / many;
     let many = many as usize;
     let rows = all.len().div_ceil(many) as f32;
@@ -167,7 +173,7 @@ pub(super) fn arrived(to: &mut Build, came: &Came) {
         to.stage(&next, 130.0);
         to.y += 18.0;
     }
-    to.section_that("package", to.t("carry.takes"), to.t("carry.takesHint"));
+    to.section_that("tray", to.t("carry.takes"), to.t("carry.takesHint"));
     choices(to, &all);
     to.end("");
     if came.apps > 0 && parts.dock {
