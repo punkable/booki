@@ -78,14 +78,78 @@ pub(crate) fn reset_config(_app: AppHandle) -> Result<Config, String> {
     Ok(c)
 }
 
-/// Export the current config to a JSON file the user picked.
-pub(crate) async fn export_config(path: String) -> Result<(), String> {
-    util::blocking(move || {
-        let cfg = config::load();
-        let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-        snapshot::write(std::path::Path::new(&path), &text)
-    })
-    .await?
+/// The folders everybody has, wherever they are on each PC.
+type Finds = fn() -> Option<std::path::PathBuf>;
+const FOLDERS: [(&str, Finds); 6] = [
+    ("desktop", dirs::desktop_dir),
+    ("documents", dirs::document_dir),
+    ("downloads", dirs::download_dir),
+    ("music", dirs::audio_dir),
+    ("pictures", dirs::picture_dir),
+    ("videos", dirs::video_dir),
+];
+
+/// A file with what the person chose, to have it on another PC.
+pub(crate) fn carry_out(
+    path: &std::path::Path,
+    parts: carry::Parts,
+    word: &str,
+) -> Result<(), String> {
+    let plain = |path: &str| {
+        path.replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_lowercase()
+    };
+    let known = |path: &str| {
+        let same = |find: &Finds| {
+            find().is_some_and(|there| plain(&there.to_string_lossy()) == plain(path))
+        };
+        let found = FOLDERS.iter().find(|(_, find)| same(find));
+        found.map(|(name, _)| *name)
+    };
+    let target = |path: &str| programs::launched(path)[0].clone();
+    let memory = assistant::memory::read();
+    let body = carry::pack(&config::snapshot(), &memory, parts, &target, &known);
+    let file = carry::write(&body, word, win::chance()?)?;
+    snapshot::write_bytes(path, &file)
+}
+
+/// What a file has, as it would be with the programs of this PC.
+pub(crate) async fn carry_read(path: String, word: String) -> Result<carry::Came, carry::Why> {
+    let shelf = app_shelf::app_shelf(None).await.unwrap_or_default();
+    let read = util::blocking(move || {
+        let bytes = config_document::read_bytes(std::path::Path::new(&path));
+        let body = carry::read(&bytes.map_err(|_| carry::Why::NotOurs)?, &word)?;
+        let here: Vec<carry::Here> = shelf
+            .apps
+            .into_iter()
+            .map(|app| carry::Here {
+                file: programs::file_name(&programs::launched(&app.path)[0]).to_string(),
+                name: app.name,
+                path: app.path,
+            })
+            .collect();
+        let folder = |name: &str| {
+            let (_, find) = FOLDERS.iter().find(|(known, _)| *known == name)?;
+            Some(find()?.to_string_lossy().into_owned())
+        };
+        Ok(carry::unpack(&body, &here, &folder))
+    });
+    read.await.unwrap_or(Err(carry::Why::NotOurs))
+}
+
+/// What was taken of it, put on. What is of this PC stays as it is.
+pub(crate) fn carry_in(
+    app: &AppHandle,
+    came: &carry::Came,
+    parts: carry::Parts,
+) -> Result<(), String> {
+    let next = carry::wear(&config::load(), came, parts)?;
+    apply_config_snapshot(app, next)?;
+    if let Some(memory) = came.memory.as_ref().filter(|_| parts.memory) {
+        assistant::memory::take(memory, &came.missing);
+    }
+    Ok(())
 }
 
 pub(crate) fn read_import(path: &str) -> Result<Config, String> {

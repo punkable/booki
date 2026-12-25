@@ -268,6 +268,15 @@ pub(crate) fn place_again() {
 
 /// Put the pins in this order. Those that are not on the bar now keep their
 /// place.
+/// A name nothing has, for something new on the dock.
+pub(crate) fn fresh_id() -> String {
+    pins::new_id()
+}
+/// An address of the web, if it is one.
+pub(crate) fn web_address(text: &str) -> Option<String> {
+    fetches::link(text)
+}
+
 fn rearrange(pinned: &mut [PinnedApp], order: &[String]) {
     let mut next: Vec<PinnedApp> = order
         .iter()

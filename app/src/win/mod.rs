@@ -83,6 +83,8 @@ mod notices;
 #[cfg(windows)]
 pub(crate) mod secret;
 #[cfg(windows)]
+pub(crate) use secret::chance;
+#[cfg(windows)]
 mod shell;
 #[cfg(windows)]
 mod shell_menu;
@@ -132,7 +134,7 @@ pub use stub::{
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]
-pub use stub::{app_id_known_folders, jump_list_recent, set_app_user_model_id, show_toast};
+pub use stub::{app_id_known_folders, chance, jump_list_recent, set_app_user_model_id, show_toast};
 
 #[derive(serde::Serialize)]
 pub struct AppVolume {

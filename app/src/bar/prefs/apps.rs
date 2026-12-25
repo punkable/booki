@@ -113,14 +113,15 @@ pub(super) fn page(to: &mut Build) {
             return detail(to, pin, &all);
         }
     }
+    // The buttons are beside the name, that leaves them their room.
+    let (y, whole) = (to.y, to.wide);
+    to.wide -= heads(to, !all.is_empty(), y);
     to.title(
         "grid",
         to.t("overhaul.appsFolders"),
         to.t("library.pageHint"),
     );
-    let top = to.y;
-    heads(to, !all.is_empty());
-    to.y = top;
+    to.wide = whole;
     let query = if to.state.writing == "apps" {
         super::plain(&to.state.written)
     } else {
@@ -145,9 +146,9 @@ pub(super) fn page(to: &mut Build) {
 }
 
 /// Beside the name of the page: a step back, and to have it put in order.
-fn heads(to: &mut Build, any: bool) {
+fn heads(to: &mut Build, any: bool, y: f32) -> f32 {
     let mut end = to.x + to.wide;
-    let y = to.y - 58.0;
+    let y = y + 6.0;
     let tidy = ("sparkles", "strip.tidy", Act::Deed("tidy"));
     let undo = ("undo", "act.undo", act("strip-undo", ""));
     let room = to.wide > 560.0;
@@ -170,6 +171,7 @@ fn heads(to: &mut Build, any: bool) {
         to.push(Cell::new([end, y, long, 32.0], look, says).does(does));
         end -= 8.0;
     }
+    to.x + to.wide - end
 }
 
 /// All that can go on the dock, in one place: what is looked for, or one of

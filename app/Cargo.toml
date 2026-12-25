@@ -37,6 +37,9 @@ sysinfo = "0.39"
 ureq = "3"
 # Verify and unpack optional plugins (plugins.rs).
 sha2 = "0.10"
+# What is carried to another PC is shut with a password (carry.rs).
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # Windows-only native integration (Win32 bindings + icon encoding).

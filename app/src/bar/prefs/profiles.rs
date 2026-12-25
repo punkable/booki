@@ -75,13 +75,19 @@ const INSIDE: [&str; 9] = [
     "autoSaved",
 ];
 
-fn act(what: &'static str, about: &str) -> Act {
+pub(super) fn act(what: &'static str, about: &str) -> Act {
     Act::Pref(Pref::Do(what, about.into()))
 }
 
 pub(super) fn page(to: &mut Build) {
     if let Some(review) = to.state.review.clone() {
         return compare(to, &review);
+    }
+    if let Some(came) = to.state.carry.came.clone() {
+        return super::carry::arrived(to, &came);
+    }
+    if let Some(file) = to.state.carry.asks.clone() {
+        return super::carry::asks(to, &file);
     }
     to.title("copy", to.t("tab.profiles"), to.t("prof.pageHint"));
     let all = to.state.facts.profiles.clone();
@@ -133,6 +139,7 @@ pub(super) fn page(to: &mut Build) {
         }
     }
     by_itself(to, all.as_deref());
+    super::carry::section(to);
     copies(to);
 }
 
@@ -359,15 +366,6 @@ fn copies(to: &mut Build) {
             to.push(Cell::new(place, Look::Leads, to.t(key)).does(act(does, "")));
         }
     }
-    let label = (to.t("ap.backup"), to.t("design.backupHint"));
-    to.button(
-        label,
-        to.t("ap.export"),
-        Kind::Plain,
-        act("settings-out", ""),
-    );
-    let place = to.row(42.0);
-    to.push(Cell::new(place, Look::Leads, to.t("ap.import")).does(act("settings-in", "")));
 }
 
 /// What is there now and what would be, before it is.

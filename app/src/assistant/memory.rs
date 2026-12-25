@@ -144,6 +144,18 @@ impl Memory {
         self.homes.insert(start.to_string(), placed);
     }
 
+    /// What goes to another PC: there an app starts from somewhere else, so
+    /// each is told by its name.
+    pub(crate) fn to_carry(&self) -> Self {
+        let named = |placed: &Placed| (by_name(&placed.app), placed.clone());
+        Self {
+            likes: self.likes.clone(),
+            kinds: BTreeMap::new(),
+            homes: self.homes.values().map(named).collect(),
+            apart: BTreeMap::new(),
+        }
+    }
+
     /// Where each app goes and does not go, with whether it does.
     pub(crate) fn placed(&self) -> impl Iterator<Item = (&Placed, bool)> {
         let homes = self.homes.values().map(|placed| (placed, true));
@@ -238,6 +250,29 @@ pub(crate) fn see(before: Vec<PinnedApp>, after: Vec<PinnedApp>) {
     std::thread::spawn(move || {
         change(|all| all.see(&before, &after, crate::app_shelf::key_of));
     });
+}
+/// What came from another PC, beside what there is; and where the programs that
+/// are not here yet were, for when they are.
+pub(crate) fn take(came: &Memory, missing: &[(String, String)]) {
+    let waits = missing.iter().filter(|(_, group)| !group.is_empty());
+    let waits = waits.map(|(app, group)| Placed {
+        app: app.clone(),
+        group: group.clone(),
+    });
+    let all: Vec<Placed> = came.homes.values().cloned().chain(waits).collect();
+    change(|mine| {
+        let before = mine.clone();
+        mine.learn(&came.likes);
+        for placed in all {
+            let name = by_name(&placed.app);
+            mine.homes.entry(name).or_insert(placed);
+        }
+        *mine != before
+    });
+}
+/// Where an app is told by what it is called, for here it is not known yet.
+pub(super) fn by_name(app: &str) -> String {
+    format!("name:{}", app.trim().to_lowercase())
 }
 pub(crate) fn forget_places() {
     change(|all| {

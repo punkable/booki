@@ -111,6 +111,9 @@ pub(crate) enum Fact {
     /// A page, its icon and the group it goes to.
     Site(String, Option<String>, Option<String>),
     Review(profiles::Review),
+    /// A file that came: shut, or what it has.
+    Asks(String, bool),
+    Came(Box<crate::carry::Came>),
     Talk(Said),
     Missing(Vec<String>),
     ClipFailed(bool),
@@ -146,7 +149,8 @@ impl Open {
     /// Something of a page is open, and not the page itself.
     fn inside(&self) -> bool {
         let state = &self.state;
-        state.pin.is_some() || state.draft.is_some() || state.review.is_some() || state.news
+        let page = state.pin.is_some() || state.draft.is_some() || state.review.is_some();
+        page || state.news || state.carry.inside()
     }
 }
 
@@ -409,6 +413,7 @@ impl Stage {
         open.state.refused = None;
         open.state.news = false;
         open.state.review = None;
+        open.state.carry = Default::default();
         open.state.asks = None;
         open.state.chosen.clear();
         open.state.facts.cities.clear();
@@ -590,6 +595,22 @@ impl Stage {
                 open.state.review = Some(review);
                 open.panel.scroll_to(0.0);
             }
+            Fact::Asks(file, wrong) => {
+                open.state.carry.asks = Some((file, wrong));
+                open.state.carry.word.clear();
+                open.state.writing = "carry.word";
+                open.state.written.clear();
+                open.panel.scroll_to(0.0);
+            }
+            Fact::Came(came) => {
+                open.state.carry = prefs::carry::Carry {
+                    came: Some(*came),
+                    ..Default::default()
+                };
+                open.state.writing = "search";
+                open.state.written.clear();
+                open.panel.scroll_to(0.0);
+            }
             Fact::Talk(_) => return,
             Fact::Missing(all) => facts.missing = all.into_iter().collect(),
             Fact::ClipFailed(failed) => facts.clip_failed = failed,
@@ -722,6 +743,7 @@ impl Stage {
                         open.state.written = written.clone();
                         match open.state.writing {
                             "pin.name" => self.name_pin(&written),
+                            "carry.word" => open.state.carry.word.clone_from(&written),
                             // The key was refused, and is another one now.
                             "key" => self.desk.chat.talk.trouble = None,
                             path @ ("hours.from" | "hours.to") => {
@@ -760,6 +782,11 @@ impl Stage {
                         "city" => self.find_city(),
                         "ask" => self.do_pref("ask", String::new()),
                         "key" => self.do_pref("key-give", String::new()),
+                        "carry.word"
+                            if open.is_some_and(|open| open.state.carry.asks.is_some()) =>
+                        {
+                            self.do_pref("carry-read", String::new());
+                        }
                         "apps" if first.is_none() => {
                             let written = open.map(|open| open.state.written.clone());
                             if let Some(site) = written.and_then(|text| apps::site(&text)) {
@@ -1468,6 +1495,9 @@ impl Stage {
             Pref::Write(field) => {
                 open.state.writing = field;
                 open.state.written.clear();
+                if field == "carry.word" {
+                    open.state.written.clone_from(&open.state.carry.word);
+                }
                 if field == "pin.name" {
                     let pin = open.state.subject();
                     let pin = pin.and_then(|id| super::pins::find(&self.cfg.pinned, id));
@@ -1637,7 +1667,8 @@ impl Stage {
             }
             "profile-use" | "profile-new" | "profile-gone" | "profile-back" | "profile-name"
             | "profile-copy" | "review-yes" | "review-no" | "rule-day" | "backup-folder"
-            | "backup-off" | "backup-read" | "settings-in" | "settings-out" => {
+            | "backup-off" | "backup-read" | "carry-part" | "carry-out" | "carry-in"
+            | "carry-read" | "carry-yes" => {
                 return self.do_profile(what, about);
             }
             "tool-get" | "tool-gone" | "tool-pin" | "tool-see" | "tool-site" | "tool-page"
@@ -1744,6 +1775,7 @@ impl Stage {
                 if let Some(open) = &mut self.desk.prefs {
                     open.state.news = false;
                     open.state.review = None;
+                    open.state.carry = Default::default();
                 }
                 return self.leave_pin();
             }

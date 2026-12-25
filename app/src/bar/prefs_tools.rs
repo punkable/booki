@@ -249,27 +249,55 @@ impl Stage {
                     }
                 });
             }
-            "settings-in" => {
+            "carry-part" => state.carry.turn(&about),
+            "carry-out" => {
+                let parts = state.carry.parts;
+                let word = std::mem::take(&mut state.carry.word);
+                state.writing = "search";
+                state.written.clear();
                 std::thread::spawn(move || {
-                    let kinds = Some(("JSON", &["json"][..]));
-                    if let Some(path) = crate::host::pick(false, "", kinds) {
-                        spawn(review(path.to_string_lossy().into_owned()));
+                    let kinds = Some(("Booki", &["booki"][..]));
+                    let chosen = tested().or_else(|| crate::host::save("Booki.booki", kinds));
+                    let Some(path) = chosen else {
+                        return;
+                    };
+                    know(match settings_file::carry_out(&path, parts, &word) {
+                        Ok(()) => Fact::Told(1, "carry.saved"),
+                        Err(error) => {
+                            log::warn!("Booki was not carried: {error}");
+                            Fact::Told(3, "overhaul.failed")
+                        }
+                    });
+                });
+            }
+            "carry-in" => {
+                std::thread::spawn(move || {
+                    let kinds = Some(("Booki", &["booki", "json"][..]));
+                    let chosen = tested().or_else(|| crate::host::pick(false, "", kinds));
+                    if let Some(path) = chosen {
+                        spawn(arrives(path.to_string_lossy().into_owned(), String::new()));
                     }
                 });
             }
-            "settings-out" => {
+            "carry-read" => {
+                let word = std::mem::take(&mut state.carry.word);
+                if let Some((file, _)) = state.carry.asks.clone().filter(|_| !word.is_empty()) {
+                    spawn(arrives(file, word));
+                }
+            }
+            "carry-yes" => {
+                let carry = std::mem::take(&mut state.carry);
+                let Some(came) = carry.came else { return };
+                let before = self.cfg.pinned.clone();
+                self.step_kept(before.clone());
+                crate::assistant::care::keep(before);
                 std::thread::spawn(move || {
-                    let kinds = Some(("JSON", &["json"][..]));
-                    let Some(path) = crate::host::save("booki-config.json", kinds) else {
-                        return;
-                    };
-                    spawn(async move {
-                        let done =
-                            settings_file::export_config(path.to_string_lossy().into_owned()).await;
-                        know(match done {
-                            Ok(()) => Fact::Told(1, "ap.backupExported"),
-                            Err(_) => Fact::Told(3, "ap.backupError"),
-                        });
+                    know(match settings_file::carry_in(&app, &came, carry.parts) {
+                        Ok(_) => Fact::Told(1, "carry.done"),
+                        Err(error) => {
+                            log::warn!("what came was not put on: {error}");
+                            Fact::Told(3, "overhaul.failed")
+                        }
                     });
                 });
             }
@@ -374,6 +402,30 @@ impl Stage {
             _ => {}
         }
         self.show_prefs(None);
+    }
+}
+
+/// Only in what Booki is tested with, never in an installer: the file that a
+/// person would choose in Windows' own window.
+#[cfg(any(booki_dev, debug_assertions))]
+fn tested() -> Option<std::path::PathBuf> {
+    std::env::var_os("BOOKI_FILE").map(Into::into)
+}
+#[cfg(not(any(booki_dev, debug_assertions)))]
+fn tested() -> Option<std::path::PathBuf> {
+    None
+}
+
+/// A file of Booki, from here or from another PC; or settings of before.
+async fn arrives(path: String, word: String) {
+    use crate::carry::Why;
+    let file = path.clone();
+    match settings_file::carry_read(file, word.clone()).await {
+        Ok(came) => know(Fact::Came(Box::new(came))),
+        Err(Why::Password) => know(Fact::Asks(path, false)),
+        Err(Why::Wrong) => know(Fact::Asks(path, true)),
+        Err(Why::Newer) => know(Fact::Told(3, "carry.newer")),
+        Err(Why::NotOurs) => review(path).await,
     }
 }
 

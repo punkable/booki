@@ -53,6 +53,12 @@ pub fn foreground_is_capture() -> bool {
 }
 
 pub fn take_off_clipboard(_secret: &str) {}
+pub fn chance<const MANY: usize>() -> Result<[u8; MANY], String> {
+    let mut all = [0_u8; MANY];
+    let read = std::fs::File::open("/dev/urandom")
+        .and_then(|mut from| std::io::Read::read_exact(&mut from, &mut all));
+    read.map(|()| all).map_err(|error| error.to_string())
+}
 pub fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
     Some(data.to_vec())
 }

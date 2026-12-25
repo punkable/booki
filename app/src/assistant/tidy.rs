@@ -243,7 +243,8 @@ pub(super) fn home(
 ) -> Option<String> {
     let start = known.key(app);
     let groups = || pins.iter().filter(|pin| pin.kind == "group");
-    let own = memory.homes.get(&start);
+    let named = || memory.homes.get(&super::memory::by_name(&app.name));
+    let own = memory.homes.get(&start).or_else(named);
     if let Some(home) = own.and_then(|own| groups().find(|pin| pin.name == own.group)) {
         return Some(home.id.clone());
     }

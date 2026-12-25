@@ -20,6 +20,7 @@ mod assistant;
 mod auto_profile;
 mod bar;
 mod capture_use;
+mod carry;
 mod clipboard;
 mod clipboard_images;
 mod clipboard_storage;

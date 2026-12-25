@@ -159,9 +159,33 @@ function Test-Strip {
   Save-Window 'strip-end'; Use-Named $titles['assistant']; Turn-Wheel 3; Save-Window 'strip-remembers'; Stop-Settings 'prefs-strip-used'
   $script:keeps = $null
 }
+# Booki in a file, shut with a password, and open on a PC that has other programs.
+function Test-Carry {
+  $file = Join-Path $env:TEMP 'test.booki'; Remove-Item $file -ErrorAction SilentlyContinue; $env:BOOKI_FILE = $file
+  $app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = $path } }
+  $script:keeps = @{ iconSize = 52; pinned = @(@{ id = 'g'; kind = 'group'; name = 'Mine'; children = @((& $app 'a' 'Notepad' 'C:/Somewhere/else/notepad.exe'), (& $app 'b' 'Rare thing' 'D:/Old/rare-thing.exe')) },
+    @{ id = 'n'; kind = 'widget'; widget = 'notes'; style = @{ notes = @(@{ id = 'x'; text = 'A secret of mine' }) } }, @{ id = 's'; kind = 'separator' }, (& $app 'w' 'News' 'https://news.example.com/')) }
+  Start-Settings 'prefs-carry-out' 'dark' 'profiles'; Turn-Wheel 9; Save-Window 'carry-out'
+  Use-Named $text['carry.word']; Send-Keys 'correct horse'; Start-Sleep -Milliseconds 400; Save-Window 'carry-word'
+  Use-Named $text['carry.saveDo']; Start-Sleep -Seconds 3; Save-Window 'carry-saved'
+  if (-not (Test-Path $file)) { Fail 'carry: there is no file'; Stop-Settings 'prefs-carry-out'; return }
+  $has = Get-Content $file -Raw; foreach ($never in 'secret', 'Notepad', 'Somewhere', 'news.example', 'correct horse') { if ($has -match $never) { Fail "carry: the file can be read: $never" } }
+  $told = @((Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }); if ($told -match 'correct horse') { Fail 'carry: the password is told' }
+  Stop-Settings 'prefs-carry-out'; $script:keeps = $null
+  Start-Settings 'prefs-carry-in' 'light' 'profiles'; $was = Read-Board
+  Use-Named $text['carry.open']; Start-Sleep -Seconds 3; Save-Window 'carry-asks'
+  Send-Keys 'wrong{ENTER}'; Start-Sleep -Seconds 3; Save-Window 'carry-wrong'; Send-Keys 'correct horse{ENTER}'; Start-Sleep -Seconds 4; Save-Window 'carry-came'
+  if ((Read-Board) -ne $was) { Fail 'carry: it was put on before it was accepted' }
+  Use-Named $text['carry.do']; Start-Sleep -Seconds 3; Save-Window 'carry-done'; Say "carry: the dock is $(Read-Board), icons of $((Read-Config).iconSize)"
+  Expect-Board 'Mine(Notepad), *News'; if ((Read-Config).iconSize -ne 52) { Fail 'carry: how it looks did not come' }
+  if ((Read-Config).pinned[0].children[0].path -match 'Somewhere') { Fail 'carry: it opens where it was on the other PC' }
+  if (-not ((Read-Config).pinned | ConvertTo-Json -Depth 9).Contains('A secret of mine')) { Fail 'carry: the note did not come' }
+  Use-Named $titles['apps']; Use-Named $text['act.undo']; Start-Sleep -Seconds 1; Say "carry: and back: $((Read-Board) -eq $was) (True is right)"; Expect-Board $was
+  Stop-Settings 'prefs-carry-in'; Remove-Item Env:BOOKI_FILE; Remove-Item $file -ErrorAction SilentlyContinue
+}
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
-  Test-Strip; return
+  Test-Strip; Test-Carry; return
 }
 
 foreach ($tone in 'dark', 'light') {

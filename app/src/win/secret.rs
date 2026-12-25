@@ -87,11 +87,7 @@ pub(crate) fn own_key() -> Option<&'static Secret> {
             }
         }
         if is_missing(&name) {
-            let mut chance = [0_u8; 32];
-            let how = BCRYPT_USE_SYSTEM_PREFERRED_RNG;
-            unsafe { BCryptGenRandom(None, &mut chance, how) }
-                .ok()
-                .ok()?;
+            let chance: [u8; 32] = chance().ok()?;
             let written: String = chance.iter().map(|byte| format!("{byte:02x}")).collect();
             if let Err(error) = save(&name, &written) {
                 log::warn!("Booki's own key was not kept: {error}");
@@ -113,6 +109,16 @@ pub(crate) fn own_key() -> Option<&'static Secret> {
         *known = Some(&*Box::leak(Box::new(key)));
     }
     *known
+}
+
+/// Bytes nobody can guess, from Windows.
+pub(crate) fn chance<const MANY: usize>() -> Result<[u8; MANY], String> {
+    let mut all = [0_u8; MANY];
+    let how = BCRYPT_USE_SYSTEM_PREFERRED_RNG;
+    unsafe { BCryptGenRandom(None, &mut all, how) }
+        .ok()
+        .map_err(|error| error.to_string())?;
+    Ok(all)
 }
 
 fn is_missing(name: &str) -> bool {

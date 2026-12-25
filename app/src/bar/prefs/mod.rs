@@ -4,6 +4,7 @@
 pub(crate) mod apps;
 pub(crate) mod ask;
 pub(crate) mod build;
+pub(crate) mod carry;
 pub(crate) mod home;
 mod keys;
 pub(crate) mod look;
@@ -182,6 +183,7 @@ pub(crate) struct Prefs {
     /// Something waits for a yes: installing one of the plugins, or "far".
     pub asks: Option<String>,
     pub talk: ask::Talk,
+    pub carry: carry::Carry,
 }
 
 impl Prefs {
@@ -235,6 +237,7 @@ impl Default for Prefs {
             review: None,
             asks: None,
             talk: ask::Talk::default(),
+            carry: carry::Carry::default(),
         }
     }
 }
@@ -519,7 +522,7 @@ impl Prefs {
             view: [head, h - head - foot],
             long,
             field: Some(match self.writing {
-                "key" => Field::new(&self.written, 400).hidden(),
+                "key" | "carry.word" => Field::new(&self.written, 400).hidden(),
                 "ask" => Field::new(&self.written, 2000),
                 _ => Field::new(&self.written, 200),
             }),
