@@ -388,7 +388,7 @@ impl Stage {
                     talk.said.push((true, answer.say));
                 }
                 talk.learned = answer.remember;
-                talk.memory = assistant::memory::read().likes;
+                talk.recall();
                 talk.nothing = answer.nothing;
                 talk.live.clear();
                 talk.page = answer.page.as_deref().and_then(super::prefs::page_of);
@@ -785,7 +785,13 @@ impl Stage {
             "memory-drop" => {
                 assistant::memory::drop_like(about);
                 talk.learned.retain(|like| like != about);
-                talk.memory = assistant::memory::read().likes;
+                talk.recall();
+            }
+            "place-drop" => {
+                let (app, group, goes): (String, String, bool) =
+                    serde_json::from_str(about).unwrap_or_default();
+                assistant::memory::drop_place(&app, &group, goes);
+                talk.recall();
             }
             "ask-no" => {
                 became(talk, "refused");

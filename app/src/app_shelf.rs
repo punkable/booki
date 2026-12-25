@@ -30,7 +30,7 @@ pub(crate) struct Shelf {
 /// Reading a shortcut opens its file: once is enough while nothing changes.
 static KEYS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
-fn key_of(path: &str) -> String {
+pub(crate) fn key_of(path: &str) -> String {
     let known = |keys: &Option<HashMap<String, String>>| {
         keys.as_ref().and_then(|keys| keys.get(path).cloned())
     };

@@ -1,7 +1,10 @@
 //! What the Assistant remembers from one talk to the next: a few things the
-//! person said they like, and what kind of app each one is. It stays on this
+//! person said they like, what kind of app each one is, and where the person
+//! has put each one of the dock, or took it from. It stays on this
 //! PC, encrypted for its user, and every line of it can be read and taken out
 //! in Settings.
+use crate::bar::tiles::unnamed;
+use crate::config::PinnedApp;
 use crate::{config, snapshot, win};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -12,6 +15,13 @@ const MOST: usize = 12;
 const LONG: usize = 140;
 const APPS: usize = 400;
 
+/// An app and a group, by the names the person sees.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub(crate) struct Placed {
+    pub(crate) app: String,
+    pub(crate) group: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Memory {
@@ -19,6 +29,23 @@ pub(crate) struct Memory {
     pub(crate) likes: Vec<String>,
     /// What an app starts → "games", "media"…
     pub(super) kinds: BTreeMap<String, String>,
+    /// What an app starts → the group the person has it in.
+    pub(super) homes: BTreeMap<String, Placed>,
+    /// And those it was taken out of by hand: it is not to go back by itself.
+    pub(super) apart: BTreeMap<String, Vec<Placed>>,
+}
+
+/// Every app of the dock with the group it is in: by its pin.
+fn places(pins: &[PinnedApp]) -> BTreeMap<&str, (&PinnedApp, Option<&PinnedApp>)> {
+    let loose = pins.iter().map(|pin| (pin, None));
+    let held = pins
+        .iter()
+        .flat_map(|group| group.children.iter().map(move |pin| (pin, Some(group))));
+    loose
+        .chain(held)
+        .filter(|(pin, _)| pin.kind == "app" && !pin.path.is_empty())
+        .map(|(pin, group)| (pin.id.as_str(), (pin, group)))
+        .collect()
 }
 
 impl Memory {
@@ -46,6 +73,97 @@ impl Memory {
         let gone = |one: &String| likes.iter().any(|like| like.trim() == one);
         self.likes.retain(|one| !gone(one));
         self.likes.len() != before
+    }
+
+    /// What a change of the dock by the person says of where they want each app.
+    fn see(
+        &mut self,
+        before: &[PinnedApp],
+        after: &[PinnedApp],
+        key: impl Fn(&str) -> String,
+    ) -> bool {
+        let old = (self.homes.clone(), self.apart.clone());
+        // A group that is called something else is the same group.
+        for group in before.iter().filter(|pin| pin.kind == "group") {
+            let now = after.iter().find(|pin| pin.id == group.id);
+            let Some(now) = now.filter(|now| now.name != group.name && !unnamed(&now.name)) else {
+                continue;
+            };
+            let homes = self.homes.values_mut();
+            for placed in homes.chain(self.apart.values_mut().flatten()) {
+                if placed.group == group.name {
+                    placed.group.clone_from(&now.name);
+                }
+            }
+            for child in now.children.iter().filter(|pin| pin.kind == "app") {
+                self.settle(&key(&child.path), child, &now.name);
+            }
+        }
+        let was = places(before);
+        for (id, (pin, group)) in places(after) {
+            let left = was.get(id).and_then(|(_, group)| *group);
+            if left.map(|group| &group.id) == group.map(|group| &group.id) {
+                continue;
+            }
+            let start = key(&pin.path);
+            // Out of a group that is still there: not when it was undone.
+            let there = |group: &&PinnedApp| after.iter().any(|pin| pin.id == group.id);
+            if let Some(left) = left.filter(there).filter(|group| !unnamed(&group.name)) {
+                self.homes.remove(&start);
+                let apart = self.apart.entry(start.clone()).or_default();
+                apart.retain(|placed| placed.group != left.name);
+                apart.push(Placed {
+                    app: pin.name.clone(),
+                    group: left.name.clone(),
+                });
+            }
+            if let Some(group) = group.filter(|group| !unnamed(&group.name)) {
+                self.settle(&start, pin, &group.name);
+            }
+        }
+        while self.homes.len() > APPS {
+            self.homes.pop_first();
+        }
+        while self.apart.len() > APPS {
+            self.apart.pop_first();
+        }
+        (&self.homes, &self.apart) != (&old.0, &old.1)
+    }
+
+    fn settle(&mut self, start: &str, pin: &PinnedApp, group: &str) {
+        if let Some(apart) = self.apart.get_mut(start) {
+            apart.retain(|placed| placed.group != group);
+            if apart.is_empty() {
+                self.apart.remove(start);
+            }
+        }
+        let placed = Placed {
+            app: pin.name.clone(),
+            group: group.to_string(),
+        };
+        self.homes.insert(start.to_string(), placed);
+    }
+
+    /// Where each app goes and does not go, with whether it does.
+    pub(crate) fn placed(&self) -> impl Iterator<Item = (&Placed, bool)> {
+        let homes = self.homes.values().map(|placed| (placed, true));
+        homes.chain(self.apart.values().flatten().map(|placed| (placed, false)))
+    }
+
+    fn unplace(&mut self, gone: &Placed, goes: bool) -> bool {
+        let before = (self.homes.len(), self.apart.len());
+        if goes {
+            self.homes.retain(|_, placed| placed != gone);
+            return self.homes.len() != before.0;
+        }
+        let mut found = false;
+        self.apart.retain(|_, all| {
+            let many = all.len();
+            all.retain(|placed| placed != gone);
+            found |= all.len() != many;
+            !all.is_empty()
+        });
+        found
     }
 
     fn sort(&mut self, kinds: impl Iterator<Item = (String, &'static str)>) -> bool {
@@ -109,6 +227,23 @@ pub(super) fn sort(kinds: Vec<(String, &'static str)>) {
         change(|all| all.sort(kinds.into_iter()));
     }
 }
+/// The dock was changed: what that says is learned, away from the screen.
+pub(crate) fn see(before: Vec<PinnedApp>, after: Vec<PinnedApp>) {
+    if places(&before).keys().eq(places(&after).keys()) && before == after {
+        return;
+    }
+    std::thread::spawn(move || {
+        change(|all| all.see(&before, &after, crate::app_shelf::key_of));
+    });
+}
+/// Where an app goes, or not, taken out by the person.
+pub(crate) fn drop_place(app: &str, group: &str, goes: bool) {
+    let gone = Placed {
+        app: app.into(),
+        group: group.into(),
+    };
+    change(|all| all.unplace(&gone, goes));
+}
 /// One line of it, taken out by the person.
 pub(crate) fn drop_like(like: &str) {
     change(|all| all.unlearn(&[like.to_string()]));
@@ -121,6 +256,71 @@ pub(crate) fn clear() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{json, Value};
+
+    fn dock(shape: Value) -> Vec<PinnedApp> {
+        let mut all: Vec<PinnedApp> = serde_json::from_value(shape).unwrap();
+        for pin in &mut all {
+            for child in &mut pin.children {
+                child.path = format!("C:/{}.exe", child.id);
+                child.name = child.id.to_uppercase();
+            }
+            if pin.kind == "app" {
+                pin.path = format!("C:/{}.exe", pin.id);
+                pin.name = pin.id.to_uppercase();
+            }
+        }
+        all
+    }
+
+    #[test]
+    fn it_learns_where_the_person_puts_things() {
+        let app = |id: &str| json!({ "id": id, "name": "", "path": "", "kind": "app" });
+        let group = |name: &str, all: &[&str]| {
+            let all: Vec<Value> = all.iter().map(|id| app(id)).collect();
+            json!({ "id": "g", "name": name, "path": "", "kind": "group", "children": all })
+        };
+        let key = |path: &str| path.to_lowercase();
+        let mut all = Memory::default();
+        let says = |all: &Memory| -> Vec<String> {
+            let one = |(placed, goes): (&Placed, bool)| {
+                format!(
+                    "{}{}{}",
+                    placed.app,
+                    if goes { ">" } else { "x" },
+                    placed.group
+                )
+            };
+            all.placed().map(one).collect()
+        };
+        let loose = dock(json!([app("a"), app("b"), group("Fun", &["c"])]));
+        let held = dock(json!([app("b"), group("Fun", &["c", "a"])]));
+        assert!(!all.see(&loose, &loose, key), "nothing was moved");
+        assert!(all.see(&loose, &held, key));
+        assert_eq!(says(&all), ["A>Fun"]);
+        // Under another name it is the same group.
+        let named = dock(json!([app("b"), group("Games", &["c", "a"])]));
+        all.see(&held, &named, key);
+        assert_eq!(says(&all), ["A>Games", "C>Games"]);
+        let out = dock(json!([app("a"), app("b"), group("Games", &["c"])]));
+        all.see(&named, &out, key);
+        assert_eq!(says(&all), ["C>Games", "AxGames"]);
+        all.see(&out, &named, key);
+        assert_eq!(says(&all), ["A>Games", "C>Games"], "it was put back");
+        let apart = dock(json!([app("b"), app("c"), app("a")]));
+        all.see(&named, &apart, key);
+        assert_eq!(
+            says(&all),
+            ["A>Games", "C>Games"],
+            "a group undone says nothing"
+        );
+        let gone = Placed {
+            app: "A".into(),
+            group: "Games".into(),
+        };
+        assert!(all.unplace(&gone, true) && !all.unplace(&gone, true));
+        assert_eq!(says(&all), ["C>Games"]);
+    }
 
     #[test]
     fn it_keeps_a_short_list_and_no_secret() {

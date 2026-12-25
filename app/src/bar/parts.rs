@@ -1125,6 +1125,69 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
             light(pen, at, 6.0, mood)?;
         }
+        Look::Bench(bar) => {
+            desktop(pen, at, None, mood)?;
+            let round = Corner::Round(15.0);
+            match wall(mood, Seen::Frosted) {
+                Some(picture) => pen.through(&picture, at, *bar, round)?,
+                None => pen.plate(*bar, round, (dusk(mood), 1.0))?,
+            }
+            let (fill, part) = if mood.skin.dark {
+                ([0x1c, 0x1f, 0x22], 0.8)
+            } else {
+                ([0xf6, 0xf5, 0xf3], 0.82)
+            };
+            pen.plate(*bar, round, (fill, part))?;
+            pen.line(*bar, round, 1.0, mood.ink(0.13))?;
+        }
+        Look::Pin(line, lost) => {
+            let on = cell.on == Some(true);
+            if *line {
+                let thin = [x + (w - 2.0) / 2.0, y + h * 0.2, 2.0, h * 0.6];
+                let ink = if on {
+                    (mood.skin.mark, 1.0)
+                } else {
+                    mood.ink(if mood.over || mood.focus { 0.75 } else { 0.28 })
+                };
+                pen.plate(thin, Corner::Round(1.0), ink)?;
+            } else if mood.over && !on {
+                let part = if mood.pressed { 0.2 } else { 0.12 };
+                pen.plate(at, Corner::Round(9.0), ([255; 3], part))?;
+            }
+            if *lost {
+                let dot = [x + w - 10.0, y, 10.0, 10.0];
+                pen.plate(dot, Corner::Round(5.0), (DANGER, 1.0))?;
+            }
+            if on || mood.focus {
+                let ring = [x - 3.0, y - 3.0, w + 6.0, h + 6.0];
+                let ink = if on {
+                    (mood.skin.mark, 1.0)
+                } else {
+                    mood.ink(0.9)
+                };
+                pen.line(ring, Corner::Round(11.0), 2.0, ink)?;
+            }
+        }
+        Look::Goes(chip, goes) => {
+            let round = Corner::Round(8.0);
+            pen.plate(at, round, mood.ink(0.04))?;
+            pen.line(at, round, 1.0, mood.ink(0.07))?;
+            light(pen, at, 8.0, mood)?;
+            let room = chip[0] - x - 62.0;
+            let name = [x + 52.0, y + 8.0, room, 19.0];
+            pen.words(&cell.name, name, Type::new(13.0, 600), mood.ink(1.0))?;
+            let says = [x + 52.0, y + 27.0, room, 17.0];
+            pen.words(&cell.detail, says, Type::new(11.5, 400), mood.ink(0.62))?;
+            let small = Corner::Round(6.0);
+            let part = if mood.over { 0.34 } else { 0.18 };
+            pen.plate(*chip, small, (mood.skin.mark, part))?;
+            pen.line(*chip, small, 1.0, (mood.skin.mark, 0.4))?;
+            let [left, top, wide, tall] = *chip;
+            let mark = [left + 9.0, top + (tall - 12.0) / 2.0, 12.0, 12.0];
+            pen.glyph("plus", mark, mood.ink(0.9))?;
+            let words = [left + 27.0, top, wide - 34.0, tall];
+            pen.words(goes, words, Type::new(12.5, 600), mood.ink(0.95))?;
+        }
         Look::Offer(open) => {
             let round = Corner::Round(8.0);
             pen.plate(at, round, mood.ink(0.04))?;

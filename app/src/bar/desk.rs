@@ -283,12 +283,21 @@ pub(super) fn text(key: &str) -> &'static str {
 
 /// Keep a change of what is pinned, from any thread.
 pub(super) fn keep(app: &crate::host::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+    let mut seen = None;
     let saved = config::update(|cfg| {
+        let before = cfg
+            .usage_recommendations_enabled
+            .then(|| cfg.pinned.clone());
         edit(&mut cfg.pinned);
+        seen = before.map(|before| (before, cfg.pinned.clone()));
         Ok(())
     });
     match saved {
         Ok(_) => {
+            // Where the person has things says where they want the next ones.
+            if let Some((before, after)) = seen {
+                crate::assistant::memory::see(before, after);
+            }
             let _ = app.emit("booki://config-changed", ());
             tell(Tell::Settings);
             true
@@ -804,9 +813,13 @@ impl Stage {
     // ─────────────────────────── Changing pins ───────────────────────────
 
     pub(super) fn change(&mut self, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+        let before = self.desk.prefs.is_some().then(|| self.cfg.pinned.clone());
         let saved = keep(&self.app, edit);
         if saved {
             self.refresh();
+            if let Some(before) = before.filter(|before| *before != self.cfg.pinned) {
+                self.step_kept(before);
+            }
             self.renew_flyout();
         }
         saved

@@ -339,6 +339,12 @@ pub(crate) enum Look {
     /// A pin in a list, and an app that could be one; `true` while it is open.
     Line2,
     Offer(bool),
+    /// One that could be, with where it would go and the place of that.
+    Goes(Box4, String),
+    /// A piece of desktop with the bar on it, there.
+    Bench(Box4),
+    /// A pin on that bar: a line, or one whose program is not there.
+    Pin(bool, bool),
     /// How something is set, with its glyph; and what someone said, `true`
     /// when it was the person.
     Quick(&'static str),
@@ -476,6 +482,7 @@ impl Cell {
                 | Look::Play(_)
                 | Look::Swatch(_)
                 | Look::Small(..)
+                | Look::Pin(..)
                 | Look::Off
         );
         drawn && self.act.is_some()

@@ -245,6 +245,33 @@ pub(super) fn page(to: &mut Build) {
     }
 }
 
+/// The library without its shelves, to add one from the page of the apps.
+pub(super) fn few(to: &mut Build) {
+    let there = pinned(to.now);
+    let many = columns(to, 220.0).min(3.0);
+    let wide = (to.wide - 10.0 * (many - 1.0)) / many;
+    let all = SHELVES.iter().flat_map(|(_, all)| all.iter());
+    let mut count = 0;
+    for (at, widget) in all.enumerate() {
+        let place = grid(to, at, many, [wide, 46.0]);
+        let name = to.words.widget(widget);
+        let here = there
+            .iter()
+            .any(|(pin, _)| cards::widget_of(pin) == *widget);
+        let says = to.words.get(&format!("widget.{widget}Desc")).to_string();
+        let cell = Cell::new(place, Look::Offer(here), name).says(says);
+        to.push(cell.does(act("widget-add", widget)));
+        let icon = [place[0] + 12.0, place[1] + 9.0, 28.0, 28.0];
+        let look = Look::Emblem(cards::glyph_of(widget), cards::accent(widget));
+        to.push(Cell::new(icon, look, ""));
+        count = at + 1;
+    }
+    to.y += (count as f32 / many).ceil() * 56.0 + 6.0;
+    to.open();
+    to.leads(to.t("strip.widgetsMore"), "", "widgets");
+    to.end("");
+}
+
 fn act(what: &'static str, about: &str) -> Act {
     Act::Pref(Pref::Do(what, about.into()))
 }

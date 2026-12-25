@@ -198,6 +198,10 @@ starting with Windows, notifications of other apps and plugins are changed there
 - \"memory\" is what you know that this person likes: follow it without saying so. When they tell you something that \
 will still be true another day (\"I like games at the end\"), put it in \"remember\", short and in their language; never \
 what was only for now, nor anything private. \"forget\" has the lines of \"memory\" that are not so any more.\n\
+- \"placed\" is where the person has put apps with their own hand, as [app, group], and \"apart\" the groups they took \
+them out of. That is how this person thinks: read from it, and from what each group of the dock holds, what every \
+group is for, and put a new app where they would. Never undo it nor put an app back where it was taken out of, \
+unless they ask. When you place something for that reason, say the reason in a few words.\n\
 - \"lately\" is what became of what you proposed: accepted, undone or refused. Do not propose again what was refused.\n\
 - \"next\" has up to three short things the person may well want to ask after this, in their words.\n\
 - Decide by yourself: when the request is vague, choose what most people would like and do it. Do not ask back; \
@@ -218,11 +222,45 @@ const AGAIN: &str = "Nothing would change with that answer. If the request asks 
 answer again with the \"do\", \"dock\", \"remove\", \"settings\" or \"acts\" that does it. If it is only a question, or \
 nothing here can do it, answer with \"onlySays\": true. Only the JSON object.";
 
+/// Where these apps would go on that dock: for each, the id of a group. It is
+/// told here, on this PC, by what was learned and by what each app is for.
+pub(crate) fn homes<'a>(
+    apps: impl Iterator<Item = (&'a str, &'a str, &'a str)>,
+    pins: &[PinnedApp],
+    keys: &std::collections::HashMap<String, String>,
+) -> Vec<Option<String>> {
+    let memory = memory::read();
+    let mut known = tidy::Known {
+        keys: keys.clone(),
+        kinds: memory.kinds.clone().into_iter().collect(),
+        ..Default::default()
+    };
+    apps.map(|(name, path, key)| {
+        known.keys.insert(path.into(), key.into());
+        let app = PinnedApp {
+            kind: "app".into(),
+            name: name.into(),
+            path: path.into(),
+            ..Default::default()
+        };
+        tidy::home(&app, pins, &known, &memory)
+    })
+    .collect()
+}
+
 /// Everything about this PC that goes with a question.
 fn about(board: &plan::Board, settings: &Value, profiles: &[String]) -> Value {
+    let memory = memory::read();
+    let placed = |goes: bool| -> Vec<Value> {
+        let some = memory.placed().filter(|(_, does)| *does == goes);
+        let some = some.map(|(placed, _)| json!([placed.app, placed.group]));
+        some.take(60).collect()
+    };
     json!({
         "profiles": profiles,
-        "memory": memory::read().likes,
+        "memory": memory.likes,
+        "placed": placed(true),
+        "apart": placed(false),
         "dock": board.describe(),
         "available": board.available(),
         "otherApps": board.others(),

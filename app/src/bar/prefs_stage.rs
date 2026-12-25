@@ -49,7 +49,12 @@ pub(super) struct Open {
     /// What was changed of a pin and is not kept yet: its style and its name.
     /// Never the whole dock, which others change too.
     edited: Option<Edited>,
+    /// How the dock was before each change while this window is open.
+    back: Vec<Vec<PinnedApp>>,
 }
+
+/// So many of them can be taken back.
+const STEPS: usize = 30;
 
 #[derive(Default)]
 struct Edited {
@@ -211,6 +216,7 @@ impl Stage {
             cities: Vec::new(),
             carried: None,
             edited: None,
+            back: Vec::new(),
         }));
         self.show_prefs(None);
         self.ask_facts();
@@ -394,6 +400,8 @@ impl Stage {
         open.state.making = false;
         open.state.before = None;
         open.state.pin = None;
+        (open.state.opened, open.state.aims) = (None, None);
+        open.state.list = "";
         open.state.draft = None;
         open.state.refused = None;
         open.state.news = false;
@@ -475,7 +483,7 @@ impl Stage {
                 self.ask_ready();
                 self.ask_missing();
                 let talk = &mut self.desk.chat.talk;
-                talk.memory = crate::assistant::memory::read().likes;
+                talk.recall();
                 let past = care::past().into_iter();
                 let past = past.map(|one| (one.at, care::things(&one.pins)));
                 talk.past = past.collect();
@@ -784,6 +792,9 @@ impl Stage {
                         self.show_prefs(None);
                     } else if inside && by_keys {
                         self.do_pref("back", String::new());
+                    } else if open.state.opened.is_some() && by_keys {
+                        self.pick(None);
+                        self.show_prefs(None);
                     } else {
                         self.shut_prefs();
                     }
@@ -970,7 +981,7 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
-        if let Some(id) = open.state.pin.clone() {
+        if let Some(id) = open.state.subject().map(str::to_string) {
             open.edit(id).name = Some(name.into());
             // Once it is not being written any more, or for a moment.
             open.keep_at = Some(Instant::now() + Duration::from_millis(500));
@@ -1143,9 +1154,11 @@ impl Stage {
         });
     }
 
-    /// The group whose page is open: what is added goes there.
+    /// The group whose page is open, or that was asked for: what is added goes
+    /// there.
     fn open_group(&self) -> Option<String> {
-        let id = self.desk.prefs.as_ref()?.state.pin.as_deref()?;
+        let state = &self.desk.prefs.as_ref()?.state;
+        let id = state.pin.as_deref().or(state.aims.as_deref())?;
         let pin = super::pins::find(&self.cfg.pinned, id)?;
         (pin.kind == "group").then(|| pin.id.clone())
     }
@@ -1177,6 +1190,23 @@ impl Stage {
         // Back to where it was opened from.
         if let (Some(open), Some(id)) = (&mut self.desk.prefs, was) {
             open.panel.go_of(&id);
+        }
+    }
+
+    /// The one of the dock that is open under it.
+    fn pick(&mut self, id: Option<String>) {
+        if let Some(open) = &mut self.desk.prefs {
+            (open.state.opened, open.state.aims) = (id, None);
+        }
+    }
+
+    /// The dock was this before a change: it can be taken back from here.
+    pub(super) fn step_kept(&mut self, before: Vec<PinnedApp>) {
+        if let Some(open) = &mut self.desk.prefs {
+            open.back.push(before);
+            let old = open.back.len().saturating_sub(STEPS);
+            open.back.drain(..old);
+            open.state.steps = open.back.len();
         }
     }
 
@@ -1438,7 +1468,7 @@ impl Stage {
                 open.state.writing = field;
                 open.state.written.clear();
                 if field == "pin.name" {
-                    let pin = open.state.pin.as_deref();
+                    let pin = open.state.subject();
                     let pin = pin.and_then(|id| super::pins::find(&self.cfg.pinned, id));
                     open.state.written = pin.map_or(String::new(), |pin| pin.name.clone());
                 }
@@ -1725,6 +1755,38 @@ impl Stage {
                 if let Some(open) = &mut self.desk.prefs {
                     let shut = open.state.opened.as_ref() == Some(&about);
                     open.state.opened = (!shut).then_some(about);
+                    open.state.aims = None;
+                    if open.state.writing == "pin.name" {
+                        open.state.writing = "search";
+                        open.state.written.clear();
+                    }
+                }
+            }
+            "aim" => {
+                // What is added next goes in that group, until it is said again.
+                if let Some(open) = &mut self.desk.prefs {
+                    let shut = open.state.aims.as_ref() == Some(&about);
+                    open.state.aims = (!shut).then_some(about);
+                }
+                return self.show_prefs(None);
+            }
+            "list" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    let lists = ["", "all", "widgets"];
+                    let list = lists.into_iter().find(|list| *list == about);
+                    open.state.list = list.unwrap_or("");
+                }
+            }
+            "strip-undo" => {
+                self.keep_prefs();
+                let back = self.desk.prefs.as_mut();
+                if let Some(before) = back.and_then(|open| open.back.pop()) {
+                    self.change(|pins| *pins = before);
+                    // It is a step back, and not one more.
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.back.pop();
+                        open.state.steps = open.back.len();
+                    }
                 }
             }
             "sort" => {
@@ -1773,8 +1835,8 @@ impl Stage {
                 }
                 let id = pin.id.clone();
                 self.add_pin(pin);
+                self.pick(Some(id));
                 if about == "group" {
-                    self.see_pin(Some(id), None);
                     return self.use_pref(Pref::Write("pin.name"), None);
                 }
             }
@@ -1803,12 +1865,14 @@ impl Stage {
                     pin.kind == "group" && pin.children.iter().any(inside)
                 });
                 let id = group.next().map(|pin| pin.id.clone());
-                return self.see_pin(id, None);
+                self.pick(id);
             }
             "app-pin" => {
-                let one: (String, String) = serde_json::from_str(&about).unwrap_or_default();
+                let one: (String, String, String) =
+                    serde_json::from_str(&about).unwrap_or_default();
                 self.keep_prefs();
-                let into = self.open_group();
+                let into = Some(one.2).filter(|id| !id.is_empty());
+                let into = into.or_else(|| self.open_group());
                 self.change(|pins| {
                     super::pins::add(pins, into.as_deref(), &one.0, &one.1, "app");
                 });

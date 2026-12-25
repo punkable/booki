@@ -233,6 +233,34 @@ fn about(group: &PinnedApp, known: &Known) -> Option<&'static str> {
         .map(|(_, _, whole)| *whole)
 }
 
+/// The group of the dock an app would go in: where the person has had it, or
+/// with those of its kind; never where it was taken out of.
+pub(super) fn home(
+    app: &PinnedApp,
+    pins: &[PinnedApp],
+    known: &Known,
+    memory: &super::memory::Memory,
+) -> Option<String> {
+    let start = known.key(app);
+    let groups = || pins.iter().filter(|pin| pin.kind == "group");
+    let own = memory.homes.get(&start);
+    if let Some(home) = own.and_then(|own| groups().find(|pin| pin.name == own.group)) {
+        return Some(home.id.clone());
+    }
+    let apart = memory.apart.get(&start);
+    let left = |pin: &PinnedApp| {
+        apart.is_some_and(|all| all.iter().any(|placed| placed.group == pin.name))
+    };
+    let kind = known.kind(app)?;
+    let whole = KIN
+        .iter()
+        .find(|(a, b, _)| [*a, *b].contains(&kind))
+        .map(|(_, _, whole)| *whole);
+    let of = |kind: &str| groups().find(|pin| !left(pin) && about(pin, known) == Some(kind));
+    let home = of(kind).or_else(|| of(whole?))?;
+    Some(home.id.clone())
+}
+
 /// Give a title to the groups that have none, or one Booki gave when they
 /// held something else. A name somebody wrote stays.
 fn title(pins: &mut [PinnedApp], known: &Known, name: &dyn Fn(&str) -> String) {
@@ -695,6 +723,55 @@ mod tests {
         assert_eq!(
             done(Deed::Tidy, &pins, &used(&names)),
             "Chrome Word Code Foo Bar | media(Cider Stremio) work(Excel Notion)"
+        );
+    }
+
+    #[test]
+    fn a_new_app_goes_where_the_person_would_put_it() {
+        use crate::assistant::memory::{Memory, Placed};
+        let app = |name: &str| PinnedApp {
+            id: name.into(),
+            kind: "app".into(),
+            name: name.into(),
+            path: format!("C:/{name}.exe"),
+            ..Default::default()
+        };
+        let group = |name: &str, all: &[&str]| PinnedApp {
+            id: name.into(),
+            kind: "group".into(),
+            name: name.into(),
+            children: all.iter().map(|name| app(name)).collect(),
+            ..Default::default()
+        };
+        let pins = [
+            group("Mine", &["Claude", "ChatGPT"]),
+            group("Ocio", &["Steam", "Spotify"]),
+            group("Web", &["Firefox"]),
+        ];
+        let known = Known::default();
+        let mut memory = Memory::default();
+        let goes = |name: &str, memory: &Memory| home(&app(name), &pins, &known, memory);
+        assert_eq!(goes("Codex", &memory).as_deref(), Some("Mine"));
+        assert_eq!(
+            goes("VLC", &memory).as_deref(),
+            Some("Ocio"),
+            "kin of its own"
+        );
+        assert_eq!(goes("Word", &memory), None, "nobody like it");
+        let placed = |app: &str, group: &str| Placed {
+            app: app.into(),
+            group: group.into(),
+        };
+        let key = |name: &str| known.key(&app(name));
+        memory
+            .apart
+            .insert(key("Codex"), vec![placed("Codex", "Mine")]);
+        assert_eq!(goes("Codex", &memory), None, "it was taken out of there");
+        memory.homes.insert(key("Word"), placed("Word", "Web"));
+        assert_eq!(
+            goes("Word", &memory).as_deref(),
+            Some("Web"),
+            "it was there"
         );
     }
 

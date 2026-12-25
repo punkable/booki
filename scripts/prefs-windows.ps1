@@ -136,8 +136,8 @@ Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 900; Save-Window 'used-found'
 $es = $names['es']['text']
 Use-Named $es['tab.widgets']; $clock = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like "$($names['es']['text']['w.clock'])*" } | Select-Object -First 1
 if ($clock) { $clock.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 700; Save-Window 'in-clock'; Turn-Wheel 5; Save-Window 'in-clock-2'; Send-Keys '{ESC}' } else { Fail 'the clock is not on its page' }
-Use-Named $es['overhaul.appsFolders']; Use-Named 'Tools'; Save-Window 'in-tray'; Use-Named $es['refine.customizeGroup']; Save-Window 'in-group'; Turn-Wheel 5; Save-Window 'in-group-2'; Send-Keys '{ESC}'
-Use-Named 'Notepad'; Save-Window 'in-app'; Turn-Wheel 5; Save-Window 'in-app-2'; Send-Keys '{ESC}'; Save-Window 'in-back'
+Use-Named $es['overhaul.appsFolders']; Use-Named 'Tools'; Save-Window 'in-tray'; Use-Named $es['strip.colour']; Save-Window 'in-group'; Turn-Wheel 5; Save-Window 'in-group-2'; Send-Keys '{ESC}'
+Use-Named 'Notepad'; Save-Window 'in-picked'; Use-Named $es['strip.icon']; Save-Window 'in-app'; Turn-Wheel 5; Save-Window 'in-app-2'; Send-Keys '{ESC}'; Save-Window 'in-back'; Send-Keys '{ESC}'
 Use-Named $es['ab.title']; Use-Named $es['ab.whatsNew']; Save-Window 'in-news'; Turn-Wheel 5; Save-Window 'in-news-2'; Send-Keys '{ESC}'
 Use-Named $es['plugins.title']; Use-Named "$($es['plugins.turnOn']): HeadsetControl"; Save-Window 'in-terms'; Use-Named $es['trash.cancel']
 Say "terms accepted without a yes: $([int](Read-Config).pluginTerms) (0 is right)"
@@ -146,7 +146,7 @@ Use-Named $name; Start-Sleep -Milliseconds 1200; Save-Window 'in-profile'; Say "
 Use-Named $es['assist.title']; Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
 # The way back by keys, and a row that is moved with them.
 Use-Named $es['tab.dock']; Use-Named $es['overhaul.system']; Send-Keys '%{LEFT}'; Save-Window 'in-went-back'
-Use-Named $es['overhaul.appsFolders']; Use-Named 'Paint'; Send-Keys '%{LEFT}'; Send-Keys '%{UP}'; Start-Sleep -Seconds 1
+Use-Named $es['overhaul.appsFolders']; (Find-Named 'Paint').SetFocus(); Start-Sleep -Milliseconds 300; Send-Keys '%{UP}'; Start-Sleep -Seconds 1
 Say "after Alt+Up on Paint: $((Read-Config).pinned.name -join ', ') (Paint before Notepad is right)"; Save-Window 'in-moved'
 Use-Named $es['assist.title']
 # A key that is not one: it is never shown, nor told to a screen reader.
@@ -185,6 +185,37 @@ Use-Named 'Tools'; Save-Window 'board-open'
 Move-Tile 'Registry Editor' 'Explorer' 0.05 'out'; Expect-Board 'Registry Editor, Explorer, *Tools(Task Manager)*'
 Move-Tile 'Explorer' 'Task Manager' 0.95 'in'; Expect-Board '*Tools(Task Manager+Explorer)*'
 Save-Window 'board-end'; Stop-Settings 'prefs-board'
+# A dock as people have it: groups with a line between each, and widgets. It is one bar, what is picked opens under it, and a new app is offered its group.
+$apart = { param($n) @{ id = "s$n"; kind = 'separator' } }
+$one = { param($id, $name, $file) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/System32/$file.exe" } }
+$whole = @(
+  @{ id = 'fun'; kind = 'group'; name = 'Ocio'; children = @((& $one 'c1' 'Spotify' 'osk'), (& $one 'c2' 'Steam' 'mstsc')) }, (& $apart 1),
+  @{ id = 'web'; kind = 'group'; name = 'Trabajo y web'; children = @((& $one 'c3' 'Firefox' 'dxdiag'), (& $one 'c4' 'Chrome' 'write')) }, (& $apart 2),
+  @{ id = 'make'; kind = 'group'; name = 'Design and video'; children = @((& $one 'c5' 'Paint' 'mspaint'), (& $one 'c6' 'Blender' 'charmap'), (& $one 'c7' 'OBS Studio' 'psr')) }, (& $apart 3),
+  @{ id = 'ai'; kind = 'group'; name = 'IA'; children = @((& $one 'c8' 'Claude' 'msinfo32'), (& $one 'c9' 'ChatGPT' 'eventvwr')) }, (& $apart 4),
+  (& $one 'talk' 'Slack' 'cmd'), (& $apart 5),
+  @{ id = 'tools'; kind = 'group'; name = 'Utilidades'; children = @((& $one 'c10' 'Notepad' 'notepad'), (& $one 'c11' 'Calculator' 'calc')) }, (& $apart 6),
+  @{ id = 'w1'; kind = 'widget'; widget = 'ai' }, @{ id = 'w2'; kind = 'widget'; widget = 'devices' }, @{ id = 'w3'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'w4'; kind = 'widget'; widget = 'volume' }, (& $apart 7),
+  @{ id = 'w5'; kind = 'widget'; widget = 'assistant' }, @{ id = 'bin'; kind = 'trash'; name = 'Recycle Bin' })
+Set-ItemProperty $reads TextScaleFactor 100 -Type DWord; $script:keeps = @{ pinned = $whole }
+foreach ($tone in 'dark', 'light') {
+  Start-Settings "prefs-strip-$tone" $tone 'apps'; Save-Window "strip-$tone"
+  Use-Named 'IA'; Save-Window "strip-$tone-group"; Use-Named 'Slack'; Save-Window "strip-$tone-app"
+  if ($tone -eq 'dark') {
+    $all = Read-Board; Use-Named 'IA'; Use-Named $text['strip.addHere']; Save-Window 'strip-aims'
+    Use-Named $text['tab.widgets'] ; Save-Window 'strip-widgets-tab'
+    Send-Keys '{ESC}'
+  }
+  Stop-Settings "prefs-strip-$tone"
+}
+Start-Settings 'prefs-strip-used' 'dark' 'apps'; $all = Read-Board
+Move-Tile 'Slack' 'IA' 0.5 'strip-in'; Expect-Board '*IA(Claude+ChatGPT+Slack)*'
+Use-Named $text['act.undo']; Start-Sleep -Milliseconds 700; Say "strip, undone: $((Read-Board) -eq $all) (True is right)"; Expect-Board $all
+Use-Named 'IA'; Move-Tile 'Claude' 'Slack' 0.95 'strip-out'; Expect-Board '*IA(ChatGPT)*Slack, Claude*'
+$kept = Join-Path $data 'assistant.dat'; Say "strip: where things go is remembered: $(Test-Path $kept) (True is right)"
+Use-Named 'Slack'; Use-Named $text['m.remove']; Start-Sleep -Milliseconds 700; if ((Read-Board) -like '*Slack*') { Fail 'strip: it was not taken off' }
+Save-Window 'strip-end'; Use-Named $titles['assistant']; Turn-Wheel 3; Save-Window 'strip-remembers'; Stop-Settings 'prefs-strip-used'
+$script:keeps = $null; Set-ItemProperty $reads TextScaleFactor 150 -Type DWord
 # As many as somebody may have, with long names and one that is not there; and by keyboard alone.
 $programs = 'Visual Studio Code Insiders', 'Calculator', 'Snipping Tool', 'Remote Desktop Connection', 'Character Map', 'Steps Recorder', 'WordPad', 'Windows PowerShell ISE', 'Event Viewer', 'Disk Cleanup', 'Resource Monitor', 'Component Services', 'Magnifier', 'Narrator', 'On-Screen Keyboard', 'iSCSI Initiator', 'System Information', 'Print Management', 'Services', 'Terminal'
 $files = 'cmd', 'calc', 'SnippingTool', 'mstsc', 'charmap', 'psr', 'write', 'powershell_ise', 'eventvwr', 'cleanmgr', 'resmon', 'dcomcnfg', 'Magnify', 'Narrator', 'osk', 'iscsicpl', 'msinfo32', 'nowhere', 'taskmgr', 'cmd'

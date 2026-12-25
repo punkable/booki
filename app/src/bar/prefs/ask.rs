@@ -73,6 +73,8 @@ pub(crate) struct Talk {
     /// What it has just learned of the person, and all that it knows.
     pub learned: Vec<String>,
     pub memory: Vec<String>,
+    /// Where each app goes, or does not, as the person has shown it.
+    pub places: Vec<(String, String, bool)>,
     /// What became of what it proposed.
     pub lately: Vec<&'static str>,
     /// What the proposal brings beyond where things are.
@@ -102,11 +104,23 @@ pub(crate) const DEEDS: [(&str, &str, &str); 5] = [
     ("used", "assist.ideaUsed", "pin"),
     ("unused", "assist.ideaSmall", "trash"),
 ];
+impl Talk {
+    /// What it knows of the person, read again.
+    pub(crate) fn recall(&mut self) {
+        let memory = crate::assistant::memory::read();
+        let places = memory.placed();
+        self.places = places
+            .map(|(placed, goes)| (placed.app.clone(), placed.group.clone(), goes))
+            .collect();
+        self.memory = memory.likes;
+    }
+}
 /// All that this page does. One that is not here would do nothing.
-pub(crate) const DOES: [&str; 18] = [
+pub(crate) const DOES: [&str; 19] = [
     "past-back",
     "helper-add",
     "memory-drop",
+    "place-drop",
     "ask",
     "ask-stop",
     "ask-wide",
@@ -804,7 +818,8 @@ fn compose(to: &mut Build, talk: &Talk, y: f32) {
 /// What it knows of the person, each line with its way out.
 fn memory(to: &mut Build) {
     let all = to.state.talk.memory.clone();
-    let hint = to.t(if all.is_empty() {
+    let places = to.state.talk.places.clone();
+    let hint = to.t(if all.is_empty() && places.is_empty() {
         "assist.memoryNone"
     } else {
         "assist.memoryHint"
@@ -820,7 +835,18 @@ fn memory(to: &mut Build) {
             act("memory-drop", like),
         );
     }
-    if all.is_empty() {
+    for (app, group, goes) in &places {
+        let key = if *goes {
+            "assist.placed"
+        } else {
+            "assist.unplaced"
+        };
+        let says = to.words.with(key, "app", app).replace("{group}", group);
+        let about = serde_json::json!([app, group, goes]).to_string();
+        let drop = act("place-drop", &about);
+        to.button((&says, ""), to.t("assist.forget"), Kind::Plain, drop);
+    }
+    if all.is_empty() && places.is_empty() {
         super::told::empty(to, to.t("assist.memoryHow"));
     }
 }

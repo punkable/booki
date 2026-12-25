@@ -9,6 +9,7 @@ mod keys;
 pub(crate) mod look;
 mod pages;
 pub(crate) mod profiles;
+mod strip;
 pub(crate) mod themes;
 pub(crate) mod told;
 pub(crate) mod tools;
@@ -161,6 +162,11 @@ pub(crate) struct Prefs {
     /// Several pins at once, and the group that is open.
     pub chosen: Vec<String>,
     pub opened: Option<String>,
+    /// The group that the next one is added to, and which list is seen.
+    pub aims: Option<String>,
+    pub list: &'static str,
+    /// How many changes of the dock can be taken back.
+    pub steps: usize,
     /// A shortcut that could not be given: to which pin, why and which.
     pub refused: Option<(String, String, String)>,
     /// What each version brought is open.
@@ -174,6 +180,14 @@ pub(crate) struct Prefs {
     /// Something waits for a yes: installing one of the plugins, or "far".
     pub asks: Option<String>,
     pub talk: ask::Talk,
+}
+
+impl Prefs {
+    /// The pin whose name is written: of its own page, or picked on the dock.
+    pub(crate) fn subject(&self) -> Option<&str> {
+        let picked = self.opened.as_deref().filter(|_| self.page == "apps");
+        self.pin.as_deref().or(picked)
+    }
 }
 
 /// What the pages need to see of the rest.
@@ -208,6 +222,9 @@ impl Default for Prefs {
             draft: None,
             chosen: Vec::new(),
             opened: None,
+            aims: None,
+            list: "",
+            steps: 0,
             refused: None,
             news: false,
             setup_seen: false,
