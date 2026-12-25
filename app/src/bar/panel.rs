@@ -3,6 +3,7 @@
 //! window is chosen, like Windows' own.
 use super::draw::Find;
 use super::field::{Edit, Field};
+use super::grow::{self, Grow, Was};
 use super::hands::{self, Hand, Held};
 use super::paint::{Corner, Paint};
 use super::parts::{self, Mood, NOTED, PAPER, WRITTEN};
@@ -145,6 +146,31 @@ enum Takes {
     Bar,
 }
 
+/// A body on the screen, in pixels: where, how round, and what is in it.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Body {
+    pub at: [f32; 4],
+    pub round: f32,
+    pub has: Vec<Was>,
+}
+
+/// What another window needs to be seen going.
+pub(super) struct Leave {
+    grow: Grow,
+    scale: f32,
+    radius: f32,
+    tint: Option<crate::colour::Rgb>,
+    dense: f32,
+}
+
+thread_local! {
+    /// Something was shut, and the frames of its going are to be drawn.
+    static LEAVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+pub(super) fn something_leaves() -> bool {
+    LEAVES.take()
+}
+
 pub(super) struct Panel {
     window: HWND,
     _target: DesktopWindowTarget,
@@ -159,6 +185,25 @@ pub(super) struct Panel {
     fresh: Option<CompositionSurfaceBrush>,
     /// The window is to go where the sheet is now.
     goes: bool,
+    /// On its way from one size to another; where the window is meanwhile.
+    grows: Option<Grow>,
+    room: [f32; 4],
+    /// Windows has to know how what there is hangs from the window before that
+    /// one moves: a picture of the screen goes by first.
+    holds: bool,
+    /// It has grown, and its window is to be as large as it.
+    ends: bool,
+    /// It opens now, and what it is called from, or the body it comes out of.
+    opens: bool,
+    pub origin: Option<[f32; 2]>,
+    pub born: Option<Body>,
+    /// What it goes back into when it is shut.
+    pub back_to: Option<Body>,
+    /// It was shut and is still seen to go: how many pictures of the screen
+    /// are left when another window does it for it.
+    leaving: Option<u8>,
+    /// How dense it is, when it is the picture of another.
+    thick: Option<f32>,
     pub sheet: Sheet,
     pub at: [f32; 2],
     scale: f32,
@@ -381,6 +426,16 @@ impl Panel {
                 surface: None,
                 fresh: None,
                 goes: false,
+                grows: None,
+                room: [0.0; 4],
+                holds: false,
+                ends: false,
+                opens: false,
+                origin: None,
+                born: None,
+                back_to: None,
+                leaving: None,
+                thick: None,
                 sheet: Sheet::default(),
                 at: [0.0; 2],
                 scale: 1.0,
@@ -547,6 +602,15 @@ impl Panel {
     ) -> Result<()> {
         let again = self.shown;
         let same = again && self.sheet.title == sheet.title;
+        let plain = self.framed || self.calm;
+        // What is seen now, wherever it was going.
+        let there = (!plain && (again || self.leaving.is_some())).then(|| self.seen_body());
+        let was_to = again.then(|| self.frame());
+        let old: Vec<super::sheet::Cell> = match again && self.grows.is_some() {
+            true => self.sheet.cells.clone(),
+            false => Vec::new(),
+        };
+        let left = self.leaving.take().is_some();
         if !same {
             (self.scroll, self.wanted) = (0.0, 0.0);
             self.focus = None;
@@ -599,6 +663,33 @@ impl Panel {
             self.scale = scale;
             self.at = at.map(f32::round);
         }
+        let to = self.frame();
+        if plain {
+            self.grows = None;
+        } else if was_to == Some(to) {
+            // The same body: what is in it may be other things.
+            if let Some(grows) = &mut self.grows {
+                grows.again(&old, &self.sheet.cells);
+            }
+        } else {
+            let opens = there.is_none();
+            let from = there.or_else(|| self.born.take()).unwrap_or_else(|| {
+                let [x, y, w, h] = to;
+                let side = self.from;
+                let near = [x + w * (side[0] + 1.0) / 2.0, y + h * (side[1] + 1.0) / 2.0];
+                Body {
+                    at: grow::seed(to, self.origin.unwrap_or(near)),
+                    round: self.radius * self.scale,
+                    has: Vec::new(),
+                }
+            });
+            let round = [from.round, self.radius * self.scale];
+            let has = self.cells_there();
+            self.grows = Some(Grow::new((from.at, to), round, from.has, &has, opens));
+            self.ends = false;
+            self.opens = opens;
+        }
+        self.born = None;
         self.keys = keys || (again && self.keys);
         if self.keys && self.focus.is_none() && !writing {
             self.focus = self.sheet.go(None, Way::First);
@@ -613,11 +704,14 @@ impl Panel {
             if !again {
                 let _ = unsafe { ShowWindow(self.window, SW_SHOWNORMAL) };
             }
-        } else if again {
+        } else if again || left {
             // Moved now, it would be seen empty, or out of its place, until
             // what is new in it is painted.
             self.goes = true;
+            self.holds = true;
         } else {
+            let first = if self.calm { 1.0 } else { 0.0 };
+            let _ = self.root.SetOpacity(first);
             self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         self.shown = true;
@@ -628,7 +722,6 @@ impl Panel {
             self.press = None;
             self.shown_at = Instant::now();
             hands::done(self.window);
-            self.enter(paint)?;
             if !self.quiet {
                 let _ = unsafe { SetForegroundWindow(self.window) };
             }
@@ -638,7 +731,8 @@ impl Panel {
 
     fn put(&mut self, how: SET_WINDOW_POS_FLAGS) {
         self.goes = false;
-        let [x, y, w, h] = self.frame().map(|side| side as i32);
+        self.room = self.space();
+        let [x, y, w, h] = self.room.map(|side| side as i32);
         let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
     }
 
@@ -649,11 +743,19 @@ impl Panel {
             self.page.SetBrush(&brush)?;
             self.page.SetSize(Vector2::new(w, h))?;
         }
+        let (body, round) = self.body_now();
         if let Some((blur, shape)) = &self.blur {
-            let round = (self.radius * self.scale).min(h / 2.0);
+            let space = self.space();
+            let [bw, bh] = [body[2], body[3]];
+            let round = round.min(bh / 2.0).min(bw / 2.0);
             blur.SetSize(Vector2::new(w, h))?;
-            shape.SetSize(Vector2::new(w, h))?;
+            shape.SetOffset(Vector2::new(body[0] - space[0], body[1] - space[1]))?;
+            shape.SetSize(Vector2::new(bw, bh))?;
             shape.SetCornerRadius(Vector2::new(round, round))?;
+        }
+        if !self.framed {
+            let there = self.grows.as_ref().map(|grows| grows.there(self.opens));
+            self.root.SetOpacity(there.unwrap_or(1.0))?;
         }
         if self.goes {
             // Once shown it keeps its place: a menu or a name may be over it.
@@ -662,48 +764,76 @@ impl Panel {
         Ok(())
     }
 
-    /// Over a bar at the bottom it grows upwards: its end stays where it is
-    /// while the window and what is in it change, each in its frame.
-    fn hangs(&self) -> Result<()> {
-        let end = f32::from(u8::from(!self.framed && self.from == [0.0, 1.0]));
-        let one = Vector2::new(1.0, 1.0);
-        self.root.SetRelativeSizeAdjustment(one)?;
-        let at = Vector3::new(0.0, end, 0.0);
-        self.page.SetAnchorPoint(Vector2::new(0.0, end))?;
-        self.page.SetRelativeOffsetAdjustment(at)?;
+    /// The window goes to another place and size, and Windows moves it before
+    /// it shows what is new in it: what there was hangs so from the window that
+    /// it stays where it is on the screen.
+    fn hangs(&self, is: [f32; 4]) -> Result<()> {
+        let was = self.room;
+        let part = |side: usize| {
+            let more = is[side + 2] - was[side + 2];
+            match more.abs() < 0.5 || self.framed || !self.shown {
+                true => 0.0,
+                false => (was[side] - is[side]) / more,
+            }
+        };
+        let (x, y) = (part(0), part(1));
+        self.root
+            .SetRelativeSizeAdjustment(Vector2::new(1.0, 1.0))?;
+        self.page.SetAnchorPoint(Vector2::new(x, y))?;
+        self.page
+            .SetRelativeOffsetAdjustment(Vector3::new(x, y, 0.0))?;
         if let Some((blur, _)) = &self.blur {
-            blur.SetAnchorPoint(Vector2::new(0.0, end))?;
-            blur.SetRelativeOffsetAdjustment(at)?;
+            blur.SetAnchorPoint(Vector2::new(x, y))?;
+            blur.SetRelativeOffsetAdjustment(Vector3::new(x, y, 0.0))?;
         }
         Ok(())
     }
 
-    /// It fades in, coming a little from the bar.
-    fn enter(&self, paint: &Paint) -> Result<()> {
-        if self.calm {
-            return Ok(());
+    /// What its window covers: all that it goes through while it grows.
+    fn space(&self) -> [f32; 4] {
+        match &self.grows {
+            Some(grows) => grows.room(),
+            None => self.frame(),
         }
-        let fade = paint.compositor.CreateScalarKeyFrameAnimation()?;
-        fade.InsertKeyFrame(0.0, 0.0)?;
-        fade.InsertKeyFrame(1.0, 1.0)?;
-        fade.SetDuration(Duration::from_millis(if self.quiet { 160 } else { 100 }).into())?;
-        self.root
-            .StartAnimation(windows::core::h!("Opacity"), &fade)?;
-        let slide = paint.compositor.CreateVector3KeyFrameAnimation()?;
-        let ease = paint
-            .compositor
-            .CreateCubicBezierEasingFunction(Vector2::new(0.1, 0.9), Vector2::new(0.2, 1.0))?;
-        let [x, y] = self.from.map(|side| side * 10.0 * self.scale);
-        slide.InsertKeyFrame(0.0, Vector3::new(x, y, 0.0))?;
-        slide.InsertKeyFrameWithEasingFunction(1.0, Vector3::new(0.0, 0.0, 0.0), &ease)?;
-        slide.SetDuration(Duration::from_millis(220).into())?;
-        self.root
-            .StartAnimation(windows::core::h!("Offset"), &slide)
+    }
+    fn body_now(&self) -> ([f32; 4], f32) {
+        match &self.grows {
+            Some(grows) => grows.body(),
+            None => (self.frame(), self.radius * self.scale),
+        }
+    }
+    /// Its cells that are seen, where they are on the screen.
+    fn cells_there(&self) -> Vec<Was> {
+        let ([x, y], scale) = (self.at, self.scale);
+        let there = |cell: &super::sheet::Cell| {
+            let [cx, cy, w, h] = self.sheet.seen(cell, self.scroll);
+            [x + cx * scale, y + cy * scale, w * scale, h * scale]
+        };
+        let all = self.sheet.cells.iter();
+        all.map(|cell| Was {
+            cell: cell.clone(),
+            at: there(cell),
+        })
+        .collect()
+    }
+    /// How it is seen at this moment.
+    pub(super) fn seen_body(&self) -> Body {
+        let (at, round) = self.body_now();
+        let mut has = self.cells_there();
+        if let Some(grows) = &self.grows {
+            for (nth, one) in has.iter_mut().enumerate() {
+                one.at = grows.cell(nth, one.at).at;
+            }
+        }
+        // What is scrolled away is not seen to go anywhere.
+        let [_, top, _, tall] = at;
+        has.retain(|one| one.at[1] + one.at[3] > top && one.at[1] < top + tall);
+        Body { at, round, has }
     }
 
     fn ground(&mut self, paint: &Paint, skin: &Skin) -> Result<()> {
         let compositor = &paint.compositor;
-        let [_, _, w, h] = self.frame();
+        let [_, _, w, h] = self.space();
         let back = skin.back;
         if back != Back::Nothing && self.blur.is_none() {
             let blur = compositor.CreateSpriteVisual()?;
@@ -725,24 +855,88 @@ impl Panel {
             self.fresh = Some(brush);
             self.surface = Some((surface, [w, h]));
         }
-        self.hangs()
+        self.hangs(self.space())
     }
 
+    /// It goes back into what it came from. What it was is over at once: only
+    /// its picture is still there for a moment.
     pub(super) fn hide(&mut self) {
-        if std::mem::replace(&mut self.shown, false) {
-            let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
-            self.press = None;
-            self.focus = None;
-            self.keys = false;
-            self.sheet = Sheet::default();
-            // Nothing is kept for what is not seen.
-            (self.surface, self.fresh, self.goes) = (None, None, false);
-            let _ = self
-                .page
-                .SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
-            hands::done(self.window);
-            super::aloud::forget(self.window);
+        if !self.shown {
+            return;
         }
+        let back = self.back_to.take();
+        let plain = self.framed || self.calm || self.surface.is_none();
+        let now = (!plain).then(|| self.seen_body());
+        self.shown = false;
+        self.press = None;
+        self.focus = None;
+        self.keys = false;
+        hands::done(self.window);
+        super::aloud::forget(self.window);
+        let Some(now) = now else {
+            return self.gone();
+        };
+        let to = back.unwrap_or_else(|| {
+            let [x, y, w, h] = now.at;
+            let side = self.from;
+            let near = [x + w * (side[0] + 1.0) / 2.0, y + h * (side[1] + 1.0) / 2.0];
+            Body {
+                at: grow::seed(now.at, self.origin.unwrap_or(near)),
+                round: now.round,
+                has: Vec::new(),
+            }
+        });
+        self.grows = Some(Grow::leaving(now.at, to.at, [now.round, to.round], now.has));
+        // One that has the keyboard gives it back, and another is seen to go.
+        self.leaving = Some(if self.quiet { u8::MAX } else { 2 });
+        LEAVES.set(true);
+    }
+
+    /// Nothing of it is left.
+    fn gone(&mut self) {
+        let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+        self.sheet = Sheet::default();
+        (self.grows, self.leaving, self.origin) = (None, None, None);
+        // Nothing is kept for what is not seen.
+        (self.surface, self.fresh, self.goes) = (None, None, false);
+        (self.holds, self.ends) = (false, false);
+        let _ = self
+            .page
+            .SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
+    }
+
+    /// What another one has to be seen to do for it.
+    pub(super) fn leave(&self) -> Option<Leave> {
+        let first = self.leaving == Some(2);
+        let grow = self.grows.as_ref().filter(|_| first)?.clone();
+        Some(Leave {
+            grow,
+            scale: self.scale,
+            radius: self.radius,
+            tint: self.sheet.tint,
+            dense: self.dense(),
+        })
+    }
+    /// It is the one that is seen to go, in the place of another.
+    pub(super) fn go_for(&mut self, one: Leave, paint: &Paint, skin: &Skin) -> Result<()> {
+        self.gone();
+        self.scale = one.scale;
+        self.radius = one.radius;
+        self.sheet = Sheet {
+            tint: one.tint,
+            ..Default::default()
+        };
+        self.thick = Some(one.dense);
+        self.grows = Some(one.grow);
+        self.leaving = Some(u8::MAX);
+        self.ground(paint, skin)?;
+        self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        Ok(())
+    }
+    /// How much of the fill it has: more where there is much to read.
+    fn dense(&self) -> f32 {
+        let large = self.sheet.view[1] > 0.0 && self.sheet.size[0] > 400.0;
+        self.thick.unwrap_or(if large { 0.86 } else { 0.93 })
     }
 
     pub(super) fn destroy(&self) {
@@ -1340,15 +1534,51 @@ impl Panel {
 
     /// One frame. True when nothing moves any more.
     pub(super) fn step(&mut self, paint: &Paint, skin: &Skin, find: Find, dt: f32) -> bool {
+        if let Some(left) = self.leaving {
+            let done = self.grows.as_ref().is_none_or(Grow::done);
+            if done || left == 0 {
+                self.gone();
+                return true;
+            }
+            if left != u8::MAX {
+                self.leaving = Some(left - 1);
+                return false;
+            }
+            let seen = self.paint(paint, skin, find).and_then(|()| self.arrive());
+            if let Err(error) = seen {
+                log::debug!("panel: {error}");
+            }
+            return false;
+        }
         if !self.shown {
             return true;
         }
+        if std::mem::take(&mut self.holds) {
+            return false;
+        }
+        let mut growing = self.grows.is_some();
+        if self.grows.as_ref().is_some_and(Grow::done) && !self.goes {
+            let there = if std::mem::replace(&mut self.ends, true) {
+                // There: the window is as large as it, and no more.
+                self.ends = false;
+                self.grows = None;
+                self.goes = true;
+                self.ground(paint, skin)
+            } else {
+                self.hangs(self.frame())
+            };
+            if let Err(error) = there {
+                log::debug!("panel: {error}");
+            }
+            growing = true;
+        }
+        self.dirty |= growing;
         self.go_line(paint);
         if self.writing() && self.followed != Some(self.written_at) {
             self.followed = Some(self.written_at);
             self.follow_caret(paint);
         }
-        let mut rests = true;
+        let mut rests = !growing;
         if self.scroll != self.wanted {
             let left = self.wanted - self.scroll;
             if left.abs() < 0.5 {
@@ -1462,11 +1692,13 @@ impl Panel {
         let fill = (
             skin.fill.0,
             skin.fill.1.max(match skin.back != Back::Nothing {
-                true if sheet.view[1] > 0.0 && sheet.size[0] > 400.0 => 0.86,
-                true => 0.93,
+                true => self.dense(),
                 false => 0.98,
             }),
         );
+        if self.grows.is_some() {
+            return self.paint_growing(paint, skin, find, (fill, caret));
+        }
         let one = |pen: &super::paint::Pen, at: usize| -> Result<()> {
             let cell = &sheet.cells[at];
             let seen = sheet.seen(cell, self.scroll);
@@ -1571,6 +1803,116 @@ impl Panel {
         })?;
         self.place_letters(paint);
         Ok(())
+    }
+
+    /// The body as it is now, and in it what goes, what stays and what comes.
+    fn paint_growing(
+        &self,
+        paint: &Paint,
+        skin: &Skin,
+        find: Find,
+        (fill, caret): (super::skin::Tint, bool),
+    ) -> Result<()> {
+        let (Some((surface, _)), Some(grows)) = (&self.surface, &self.grows) else {
+            return Ok(());
+        };
+        let (space, scale) = (self.space(), self.scale);
+        let here = |[x, y, w, h]: [f32; 4]| {
+            [
+                (x - space[0]) / scale,
+                (y - space[1]) / scale,
+                w / scale,
+                h / scale,
+            ]
+        };
+        let (body, round) = grows.body();
+        let whole = here(body);
+        let [x, y, w, h] = whole;
+        let radius = (round / scale).min(h / 2.0).min(w / 2.0);
+        let mood = |over: bool, focus: bool, writes: bool| Mood {
+            skin,
+            find,
+            over,
+            pressed: false,
+            focus,
+            grow: f32::from(u8::from(over || focus)),
+            field: self.sheet.field.as_ref().filter(|_| writes),
+            hint: &self.sheet.hint,
+            caret,
+            shift: self.shift,
+        };
+        let has = self.cells_there();
+        let (top, tall) = (self.sheet.view[0], self.sheet.view[1]);
+        let low = self.sheet.size[1] - top - tall;
+        paint.draw(surface, scale, |pen| {
+            let corner = Corner::Round(radius);
+            pen.plate(whole, corner, fill)?;
+            pen.inside(whole, corner, |pen| {
+                if let Some(tint) = self.sheet.tint {
+                    for row in 0..50 {
+                        let strip = [x, y + row as f32 * 3.0, w, 3.0];
+                        let part = 1.0 - row as f32 / 50.0;
+                        pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part))?;
+                    }
+                }
+                let over = grows.over();
+                if over > 0.0 {
+                    pen.seen_so(whole, over, |pen| {
+                        for was in &grows.gone {
+                            parts::cell(pen, &was.cell, here(was.at), &mood(false, false, false))?;
+                        }
+                        Ok(())
+                    })?;
+                }
+                // What scrolls stays between what does not.
+                let middle = match tall > 0.0 {
+                    true => [x, y + top, w, (h - top - low).max(0.0)],
+                    false => whole,
+                };
+                for fixed in [false, true] {
+                    let part = |fresh: bool| {
+                        let one = |pen: &super::paint::Pen| -> Result<()> {
+                            for (nth, one) in has.iter().enumerate() {
+                                let new = grows.was.get(nth).is_none_or(Option::is_none);
+                                if one.cell.fixed != fixed || new != fresh {
+                                    continue;
+                                }
+                                let at = here(grows.cell(nth, one.at).at);
+                                if at[1] + at[3] < y || at[1] > y + h {
+                                    continue;
+                                }
+                                let focus =
+                                    self.focus == Some(nth) && (self.keys || one.cell.writes());
+                                let writes = one.cell.writes();
+                                let mood = mood(self.over == Some(nth), focus, writes);
+                                parts::cell(pen, &one.cell, at, &mood)?;
+                            }
+                            Ok(())
+                        };
+                        let clip = if fixed { whole } else { middle };
+                        pen.clipped(clip, |pen| match fresh {
+                            true => pen.seen_so(clip, grows.comes(), one),
+                            false => one(pen),
+                        })
+                    };
+                    part(false)?;
+                    part(true)?;
+                }
+                Ok(())
+            })?;
+            let edge = match skin.dark {
+                _ if skin.strong() => 1.0,
+                true => 0.16,
+                false => 0.12,
+            };
+            pen.line(whole, corner, 1.0, (skin.ink, edge))?;
+            if !skin.dark && !skin.strong() {
+                let inside = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];
+                let round = Corner::Round((radius - 1.0).max(0.0));
+                pen.line(inside, round, 1.0, ([255; 3], 0.55))?;
+            }
+            Ok(())
+        })
     }
 
     /// What is being put together was for another text: it is not brought here.
@@ -1698,7 +2040,9 @@ impl Panel {
             cell.fixed || tall <= 0.0 || (y + h > top - 200.0 && y < top + tall + 200.0)
         };
         let seen = self.sheet.cells.iter().filter(seen);
-        seen.flat_map(|cell| cell.pictures().into_iter().cloned())
+        let gone = self.grows.iter().flat_map(|grows| &grows.gone);
+        seen.chain(gone.map(|was| &was.cell))
+            .flat_map(|cell| cell.pictures().into_iter().cloned())
             .collect()
     }
 

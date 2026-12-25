@@ -733,6 +733,36 @@ impl Pen<'_> {
         })
     }
 
+    /// All of it as one thing that is seen this much.
+    pub(super) fn seen_so(
+        &self,
+        at: Box4,
+        much: f32,
+        with: impl FnOnce(&Self) -> Result<()>,
+    ) -> Result<()> {
+        if much >= 0.995 {
+            return with(self);
+        }
+        if much <= 0.005 {
+            return Ok(());
+        }
+        let how = D2D1_LAYER_PARAMETERS1 {
+            contentBounds: rect(at),
+            geometricMask: ManuallyDrop::new(None),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: Matrix3x2::identity(),
+            opacity: much,
+            opacityBrush: ManuallyDrop::new(None),
+            layerOptions: D2D1_LAYER_OPTIONS1_NONE,
+        };
+        unsafe {
+            self.on.PushLayer(&how, None);
+            let done = with(self);
+            self.on.PopLayer();
+            done
+        }
+    }
+
     /// Paint only inside a shape.
     pub(super) fn inside(
         &self,

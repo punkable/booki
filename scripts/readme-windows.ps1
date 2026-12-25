@@ -208,6 +208,14 @@ if ($Film -or $Flow -or $Large) {
     # The notch under the pointer: its line, and then all of it.
     Use-Booki 'flow-hover' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true } } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
       Film-It 'flow-hover' { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Mark 'over'; Slide-To $pill[0] $pill[1] 300; Start-Sleep -Milliseconds 2600; Mark 'leaves'; Slide-To 960 560 250; Start-Sleep -Milliseconds 1500; Mark 'end' } }
+    # The notch, open, turns into the dock; the dot, opened to be read, stays beside it.
+    foreach ($kind in 'floating', 'smart') {
+      Use-Booki "flow-one-$kind" (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = $kind; notchLive = @{ hoverPreview = $true } } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
+        Film-It "flow-one-$kind" { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Slide-To $pill[0] $pill[1] 250; Start-Sleep -Milliseconds 1700; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1500; Slide-To 700 985 300; Start-Sleep -Milliseconds 900; Mark 'leaves'; Slide-To 960 560 250; Start-Sleep -Milliseconds 1500; Mark 'end' } }
+    }
+    # A panel, a group and a menu: each opens from what it was called from, and goes back.
+    Use-Booki 'flow-panels' (@{ theme = 'light'; pinned = $nice } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); $group = Find-Tile 'Studio*'; $clock = Find-Tile 'Clock*'; $system = Find-Tile 'System*'
+      Film-It 'flow-panels' { param($watch) Slide-To $group[0] $group[1] 250; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1100; if ($clock) { Slide-To $clock[0] $clock[1] 250; Mark 'clock'; Push-Button; Start-Sleep -Milliseconds 1100 }; if ($system) { Slide-To $system[0] $system[1] 250; Mark 'system'; Push-Button; Start-Sleep -Milliseconds 1100 }; Mark 'shuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
     # With the animations of Windows off nothing flows: it is there, or it is not.
     Add-Type -Namespace Booki -Name Calm -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint what, uint a, System.IntPtr b, uint keep);'
     $null = [Booki.Calm]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 3)

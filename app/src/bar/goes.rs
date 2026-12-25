@@ -43,6 +43,25 @@ impl Stage {
         self.notch.stand(&self.app, false, &self.cfg.edge, false);
     }
 
+    /// The dot, opened to be read, is there while the dock is used.
+    fn stays_open(&self) -> bool {
+        let read = self
+            .desk
+            .card_open
+            .as_ref()
+            .is_some_and(|open| !open.small());
+        read && self.notch.sight.shape == super::pill::Shape::Dot
+    }
+
+    /// The same place along the edge, as deep as the bar.
+    fn in_bar(&self, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
+        let [bx, by, bw, bh] = self.bar;
+        match self.vertical() {
+            true => [bx, y.max(by), bw, h.min(bh)],
+            false => [x.max(bx), by, w.min(bw), bh],
+        }
+    }
+
     pub(super) fn show_notch(&mut self) {
         self.notch_stands(false);
     }
@@ -107,6 +126,12 @@ impl Stage {
         self.refresh();
         // On its way before it is on the screen: the other way round it was
         // seen in its place for an instant, and then coming to it.
+        // They are one: an open notch turns into the dock. Only the dot, opened
+        // to be read, stays beside it.
+        let card = self.desk.card.as_ref().filter(|card| card.shown);
+        let card = card.map(|card| card.seen_body().at);
+        let stays = card.is_some() && self.stays_open();
+        self.card_into = card.filter(|_| !stays).map(|at| self.in_bar(at));
         let flows = self.flow(true).is_some();
         // With nothing moving it is the same: one goes when the other is there.
         let waits = flows || !self.world.animations;
@@ -118,10 +143,15 @@ impl Stage {
         if waits {
             // Windows shows what is new a moment later: until then the notch
             // it comes out of is still there, or there would be nothing.
-            self.close_card();
+            if !stays {
+                self.close_card();
+            }
             self.notch_goes_at = Some(Instant::now() + Duration::from_millis(60));
-        } else {
+        } else if !stays {
             self.hide_notch();
+        }
+        if stays {
+            self.show_card_anew();
         }
         self.move_note();
         self.room_in_prefs();
@@ -133,6 +163,8 @@ impl Stage {
         self.hint.hide();
         self.hands.hide();
         self.notch_goes_at = None;
+        // The dock goes back into the notch: there is one of them.
+        self.close_card();
         let leaves = self.flow(false).unwrap_or_else(|| {
             self.settle_body();
             self.slide(false);
@@ -170,15 +202,14 @@ impl Stage {
         let now = Instant::now();
         if self.notch_goes_at.take_if(|at| now >= *at).is_some() {
             if self.out {
-                self.hide_notch();
+                self.notch.stand(&self.app, false, &self.cfg.edge, false);
             } else if self.desk.card_open.is_some() {
                 self.notch.covered(true);
             }
         }
-        if self.desk.card_goes_at.take_if(|at| now >= *at).is_some() {
-            if let Some(card) = &mut self.desk.card_before {
-                card.hide();
-            }
+        if self.uncover_at.take_if(|at| now >= *at).is_some() && self.desk.card_open.is_none() {
+            self.notch.covered(false);
+            self.wake();
         }
         if self.leaves_at.is_some_and(|at| now >= at) {
             // What it flowed into is there before it goes: nothing blinks.
@@ -216,7 +247,7 @@ impl Stage {
         [
             self.leaves_at,
             self.notch_goes_at,
-            self.desk.card_goes_at,
+            self.uncover_at,
             self.flows_until,
             self.starting.as_ref().map(|(_, at)| *at),
             self.hint_at,

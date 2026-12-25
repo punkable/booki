@@ -23,8 +23,6 @@ const GOES: Duration = Duration::from_millis(180);
 /// Files that stay over the dock's side bring it out.
 const TO_DOCK: Duration = Duration::from_millis(350);
 const TICK: Duration = Duration::from_millis(500);
-/// A card is all there in this long.
-const COMES: Duration = Duration::from_millis(200);
 
 pub(super) struct Card {
     small: bool,
@@ -37,13 +35,31 @@ pub(super) struct Card {
     ticked: Instant,
 }
 
+impl Card {
+    pub(super) fn small(&self) -> bool {
+        self.small
+    }
+}
+
 impl Stage {
     /// Where the card goes: over the notch, by the edge it stands at.
     fn card_place(&self, size: [f32; 2]) -> Anchor {
         let scale = self.panel_scale();
         let [w, h] = size.map(|side| side * scale);
-        let [x, y, fw, fh] = self.notch.frame();
         let pad = 6.0 * scale;
+        if self.out {
+            // Beside the dock, and not on it.
+            let [x, y, bw, bh] = self.bar;
+            let gap = 10.0 * scale;
+            let (middle, end) = (x + bw / 2.0 - w / 2.0, y + bh / 2.0 - h / 2.0);
+            return Anchor::Corner(match self.cfg.edge.as_str() {
+                "top" => [middle, y + bh + gap],
+                "left" => [x + bw + gap, end],
+                "right" => [x - w - gap, end],
+                _ => [middle, y - h - gap],
+            });
+        }
+        let [x, y, fw, fh] = self.notch.frame();
         let (middle, end) = (x + fw / 2.0 - w / 2.0, y + fh / 2.0 - h / 2.0);
         Anchor::Corner(match self.cfg.edge.as_str() {
             "top" => [middle, y + pad],
@@ -76,17 +92,51 @@ impl Stage {
             .as_ref()
             .is_some_and(|card| card.shown && card.sheet == sheet);
         if !same {
-            let desk = &mut self.desk;
-            let grows = desk.card.as_ref().filter(|card| card.shown && !card.calm);
-            if grows.is_some_and(|card| card.sheet.size != sheet.size) {
-                // Another card comes over this one, that leaves when it is
-                // there: one that changes its size was seen to jump.
-                std::mem::swap(&mut desk.card, &mut desk.card_before);
-                if let Some(card) = &mut desk.card {
-                    card.hide();
+            // It comes out of the notch, that is the same body.
+            let pill = match self.desk.card.as_ref().is_some_and(|card| card.shown) {
+                true => None,
+                false => self.notch.as_body(&self.paint),
+            };
+            let anchor = self.card_place(sheet.size);
+            if self.desk.card.is_none() {
+                self.desk.card = Panel::new(&self.paint, true).ok();
+                if let Some(card) = &self.desk.card {
+                    let window = card.window().0 as isize;
+                    crate::win::set_capture_visible(window, self.cfg.capture_visible);
                 }
-                desk.card_goes_at = Some(Instant::now() + COMES);
             }
+            if let Some(card) = &mut self.desk.card {
+                card.born = pill;
+            }
+            self.present(|desk| &mut desk.card, sheet, anchor, (true, false));
+        }
+    }
+
+    /// It goes back into the notch, or into the dock that comes out of it.
+    pub(super) fn card_goes(&mut self, into: Option<[f32; 4]>) {
+        let calm = !self.world.animations;
+        let into = match into {
+            Some(at) => Some(super::panel::Body {
+                at,
+                round: at[2].min(at[3]) / 2.0,
+                has: Vec::new(),
+            }),
+            None => self.notch.as_body(&self.paint),
+        };
+        if let Some(card) = self.desk.card.as_mut().filter(|card| card.shown) {
+            card.back_to = into;
+            card.hide();
+        }
+        // The notch is there again when the card is as small as it.
+        let after = Duration::from_millis(if calm { 0 } else { 130 });
+        self.uncover_at = Some(Instant::now() + after);
+        self.wake();
+    }
+
+    /// In its other place: beside the dock, or on the notch.
+    pub(super) fn show_card_anew(&mut self) {
+        let sheet = self.desk.card.as_ref().map(|card| card.sheet.clone());
+        if let Some(sheet) = sheet {
             let anchor = self.card_place(sheet.size);
             self.present(|desk| &mut desk.card, sheet, anchor, (true, false));
         }
@@ -105,7 +155,8 @@ impl Stage {
                 ticked: now,
             });
             // Under its card until that is there.
-            self.notch_goes_at = Some(now + Duration::from_millis(90));
+            self.uncover_at = None;
+            self.notch_goes_at = Some(now + Duration::from_millis(50));
         }
         self.show_card();
     }
@@ -128,16 +179,9 @@ impl Stage {
                 crate::notch_manners::learnt(&sight.place, sight.screen, welcome);
             }
         }
-        self.desk.card_goes_at = None;
-        for card in [&mut self.desk.card, &mut self.desk.card_before]
-            .into_iter()
-            .flatten()
-        {
-            card.hide();
-        }
+        let into = self.card_into.take();
+        self.card_goes(into);
         self.pictures.forget_thumbs();
-        self.notch.covered(false);
-        self.wake();
     }
 
     /// Files came over the notch, or went.
@@ -171,7 +215,8 @@ impl Stage {
         let Some(panel) = self.desk.card.as_ref().filter(|card| card.shown) else {
             return true;
         };
-        let over = panel.over_it();
+        // The dot that was opened stays while the dock beside it is used.
+        let over = panel.over_it() || (self.out && self.near);
         let seeking = panel.pressed();
         let Some(open) = &mut self.desk.card_open else {
             return true;

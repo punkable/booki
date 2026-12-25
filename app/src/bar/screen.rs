@@ -195,6 +195,9 @@ fn live(app: AppHandle, soft: bool) -> Result<()> {
             stage.close();
             return Ok(());
         }
+        if super::panel::something_leaves() {
+            stage.wake();
+        }
         if stage.moves {
             stage.frame();
             // Until the next picture of the screen.
@@ -332,6 +335,10 @@ pub(super) struct Stage {
     pub(super) leaves_at: Option<Instant>,
     /// When the notch it came out of is taken away.
     pub(super) notch_goes_at: Option<Instant>,
+    /// When it is seen again, after its card.
+    pub(super) uncover_at: Option<Instant>,
+    /// Where the open card goes: into the dock that comes out.
+    pub(super) card_into: Option<[f32; 4]>,
     /// The bar is on its way until then.
     slides_until: std::cell::Cell<Option<Instant>>,
     /// The bar and the notch as one body, and when it is all one of them.
@@ -459,6 +466,8 @@ impl Stage {
             begun: false,
             leaves_at: None,
             notch_goes_at: None,
+            uncover_at: None,
+            card_into: None,
             slides_until: Default::default(),
             liquid: Default::default(),
             flows_until: None,
@@ -1480,7 +1489,9 @@ impl Stage {
         }
         let line = self.skin.as_ref()?.line;
         let edge = self.cfg.edge.as_str();
-        let [px, py, pw, ph] = self.notch.body(&self.app, edge, &self.paint)?;
+        let from = self.card_into.filter(|_| out);
+        let pill = || self.notch.body(&self.app, edge, &self.paint);
+        let [px, py, pw, ph] = from.or_else(pill)?;
         let vertical = self.vertical();
         let (long, deep) = if vertical { (h, w) } else { (w, h) };
         let begins = if vertical { py - y } else { px - x };

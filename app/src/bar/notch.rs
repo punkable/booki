@@ -171,6 +171,40 @@ impl Notch {
         Some(on_screen(frame, scale, pill))
     }
 
+    /// The pill as a body that its card comes out of, with what it says.
+    pub(super) fn as_body(&self, paint: &Paint) -> Option<super::panel::Body> {
+        if !self.shows() || self.now[0] <= 0.0 {
+            return None;
+        }
+        let [x, y, w, h] = self.pill();
+        let (left, top) = (self.frame[0], self.frame[1]);
+        let place = |[x, y, w, h]: [f32; 4]| {
+            let scale = self.scale;
+            [left + x * scale, top + y * scale, w * scale, h * scale]
+        };
+        let glance = self.painted.as_ref().map(|(glance, _)| glance);
+        let has = glance.filter(|one| !Self::said(one).is_empty()).map(|one| {
+            let wide = self.said_width(paint, one);
+            let mark = Self::mark_width(one) + 6.0;
+            let at = [x + (w - wide) / 2.0 + mark, y, wide - mark + 2.0, h];
+            let look = super::sheet::Look::Words {
+                size: 11.5,
+                bold: true,
+                quiet: false,
+                middle: false,
+            };
+            super::grow::Was {
+                cell: super::sheet::Cell::new(at, look, Self::said(one)),
+                at: place(at),
+            }
+        });
+        Some(super::panel::Body {
+            at: place([x, y, w, h]),
+            round: w.min(h) / 2.0 * self.scale,
+            has: has.into_iter().collect(),
+        })
+    }
+
     /// `at_once`: the dock has just become it, and there is nothing to fade.
     pub(super) fn stand(&mut self, app: &AppHandle, duty: bool, edge: &str, at_once: bool) {
         if duty && !self.duty {

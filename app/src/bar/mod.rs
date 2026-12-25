@@ -51,6 +51,8 @@ mod gauge;
 mod gauges;
 #[cfg(windows)]
 mod goes;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod grow;
 pub(crate) mod guard;
 #[cfg(windows)]
 mod hands;

@@ -109,6 +109,7 @@ impl Stage {
             self.desk.ghost = Panel::new(&self.paint, true).ok();
         }
         if let (Some(ghost), Some(skin)) = (&mut self.desk.ghost, &self.skin) {
+            ghost.calm = true;
             let shown = ghost.show(&self.paint, skin, sheet, [left, top], scale, false);
             if let Err(error) = shown {
                 log::warn!("bar: where it goes was not shown: {error}");
