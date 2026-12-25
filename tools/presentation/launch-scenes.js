@@ -2,7 +2,7 @@
 /* What is seen in each moment. Time is that of the voice: `keys` tells, for a
    moment of it, which one of the footage is seen, or where the camera is. */
 const PACE = 1.04;
-const INK = "#302f35", SUN = "#e67f45", SAND = "#f3e4cb", FUR = "#dfaa75", REED = "#33544b";
+const INK = "#302f35", SUN = "#e67f45", SAND = "#f3e4cb", FUR = "#dfaa75", REED = "#33544b", LEAF = "#3f6a4c";
 const keys = (t, all, how = ease) => {
   if (t <= all[0][0]) return all[0].slice(1);
   for (let n = 1; n < all.length; n++) if (t < all[n][0]) {
@@ -24,10 +24,13 @@ const bather = (tone) => {
   const s = svg(`<defs><clipPath id="${id}"><path d="M640 0 H1330 V706 q-85 9 -170 0 t-170 0 t-170 0 t-180 0Z"/></clipPath><clipPath id="${id}b"><rect x="700" y="0" width="560" height="760"/></clipPath></defs>
     <image href="${ART.bare[tone]}" width="1920" height="1080" clip-path="url(#${id}b)"/>
     <ellipse class="r1" cx="985" cy="712" rx="262" ry="25" fill="${shine}" opacity=".5"/><ellipse class="r2" cx="985" cy="712" rx="262" ry="25" fill="none" stroke="${shine}" stroke-width="5" opacity="0"/>
-    <path d="M768 736 q110 22 215 14 M1010 752 q100 0 190 -26" stroke="${shine}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/><g class="drops"></g>
+    <path d="M768 736 q110 22 215 14 M1010 752 q100 0 190 -26" stroke="${shine}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/><g class="drops"></g><g class="arms"></g>
     <g clip-path="url(#${id})"><g class="her"><svg x="790" y="352" width="400" height="400" viewBox="0 0 320 320" overflow="visible"><g class="e1">${ear1}</g><g class="e2">${ear2}</g>${body}<g class="eye">${eye}</g>${nose}</svg></g></g>
     <g class="fruit"><circle r="29" fill="#f2b035"/><path d="M0 -26 q6 -23 32 -20 q-6 23 -32 20" fill="#3f6a4c"/></g>`);
   const get = (c) => s.querySelector("." + c);
+  const arms = [0, 1].map(() => { const g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.innerHTML = `<path fill="none" stroke="#cf9862" stroke-width="58" stroke-linecap="round"/><ellipse class="wet" rx="58" ry="11" fill="${shine}" opacity=".75"/>`; get("arms").append(g); return g; });
+  /* A paw out of the water: from where it comes, how far up, and how it sways. */
+  s.paw = (n, x, up, sway = 0) => { const g = arms[n], out = n ? 1 : -1; g.style.display = up > 0.02 ? "" : "none"; g.firstChild.setAttribute("d", `M${x} 742 Q${x + out * 74} ${mix(760, 690, up)} ${x + out * 92 + sway} ${mix(790, 548, up)}`); g.lastChild.style.display = "none"; g.style.clipPath = "path('M0 0H1920V708H0Z')"; };
   const drops = [...Array(11)].map((_, n) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("fill", shine); get("drops").append(c); return { c, x: 985 + (n - 5) * 48, v: 330 + ((n * 137) % 170), s: (n - 5) * 26, r: 5 + ((n * 53) % 8) }; });
   /* How far down she is, and where the mandarin is over her head. */
   s.live = (t, down = 0, fall = 0) => {
@@ -39,6 +42,7 @@ const bather = (tone) => {
     get("e1").setAttribute("transform", `rotate(${flick(1.2) + flick(4.4) + flick(9.0) + flick(13.95)} 92 92)`);
     get("e2").setAttribute("transform", `rotate(${-flick(1.3) - flick(4.5) - flick(7.3) - flick(13.95)} 160 74)`);
     get("fruit").setAttribute("transform", `translate(${952 + lean * 6} ${372 + nod + hit + down - fall}) rotate(${lean * 3 - fall * 0.3})`);
+    s.paw(0, 862, 0); s.paw(1, 1120, 0);
     get("fruit").setAttribute("opacity", t > 1.5 ? 1 : 0);
   };
   s.splash = (t) => {
@@ -100,12 +104,38 @@ const aside = label("Steps aside", big, INK, SAND), posted = label("Keeps you po
 const mess = label("Dock’s a mess?", pick(116, 104)), ask = label("Just ask.", big), right = label("Done.", big, SAND, SUN);
 [mess, ask, right].forEach((h) => magic.append(h));
 
+/* ── She, from the front, with everything of hers apart: it is all moved by where her hands go. ── */
+const puppet = (tiny = false) => {
+  const s = el(`<svg viewBox="0 0 640 620" style="position:absolute;overflow:visible"><g class="all">
+    <path class="body" d="M176 900 V420 C176 330 464 330 464 420 V900Z" fill="${FUR}"/><path d="M232 900 V470 C232 408 408 408 408 470 V900Z" fill="#ecc696"/>
+    <g class="head"><g transform="translate(160 90)"><g class="e1"><ellipse fill="${FUR}" cx="66" cy="66" rx="31" ry="33" transform="rotate(-16 66 66)"/></g><g class="e2"><ellipse fill="${FUR}" cx="254" cy="66" rx="31" ry="33" transform="rotate(16 254 66)"/></g>
+      <path fill="${FUR}" d="M16 178C16 92 74 44 160 44S304 92 304 178V234A52 52 0 0 1 252 286H68A52 52 0 0 1 16 234Z"/><path fill="#b9875f" d="M78 222A70 70 0 0 1 148 152H172A70 70 0 0 1 242 222V256A30 30 0 0 1 212 286H108A30 30 0 0 1 78 256Z"/>
+      <g class="shut" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"><path d="M38 146A13 13 0 0 1 64 146M256 146A13 13 0 0 1 282 146"/></g>
+      <g class="wide" fill="${INK}"><circle cx="51" cy="142" r="13"/><circle cx="269" cy="142" r="13"/><circle cx="56" cy="137" r="4" fill="#fff"/><circle cx="274" cy="137" r="4" fill="#fff"/></g>
+      <g class="nose" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M134 192L160 212L186 192M160 212V236"/></g><ellipse class="mouth" cx="160" cy="250" rx="20" ry="4" fill="#6d3328"/></g>
+      <g class="fruit"><circle r="34" fill="#f2b035"/><path d="M0 -30 q7 -27 38 -23 q-7 27 -38 23" fill="${LEAF}"/></g></g>
+    <path class="a1" fill="none" stroke="#cf9862" stroke-width="66" stroke-linecap="round"/><path class="a2" fill="none" stroke="#cf9862" stroke-width="66" stroke-linecap="round"/></g></svg>`);
+  const get = (c) => s.querySelector("." + c);
+  const arm = (path, [x, y], [hx, hy], bow) => path.setAttribute("d", `M${x} ${y} Q${(x + hx) / 2 + bow} ${(y + hy) / 2 + 40} ${hx} ${hy}`);
+  s.pose = (t, { left = [150, 560], right = [490, 560], glad = 1, talk = 0, fruit = 0, hop = 0, tilt = 0 }) => {
+    const breath = Math.sin(t * 3) * 3, blink = (t * 1.0) % 1.7 < 0.09 ? 0.12 : 1;
+    get("all").setAttribute("transform", `translate(0 ${-hop})`);
+    get("head").setAttribute("transform", `translate(0 ${breath}) rotate(${tilt + Math.sin(t * 2.2) * 1.8} 320 380)`);
+    get("shut").style.display = glad ? "" : "none"; get("wide").style.display = glad ? "none" : ""; get("wide").setAttribute("transform", `translate(0 ${142 * (1 - blink)}) scale(1 ${blink})`);
+    get("mouth").setAttribute("ry", 3 + 17 * talk); get("mouth").style.opacity = lin(talk, 0.03, 0.12);
+    const flick = Math.max(0, Math.sin(t * 2.7)) ** 12 * 12; get("e1").setAttribute("transform", `rotate(${-flick} 80 92)`); get("e2").setAttribute("transform", `rotate(${flick} 240 92)`);
+    get("fruit").setAttribute("transform", `translate(320 ${106 - fruit}) rotate(${-fruit * 0.2})`);
+    arm(get("a1"), [212, 470], left, -46); arm(get("a2"), [428, 470], right, 46);
+  };
+  return s;
+};
+
 /* ── 5. What it is made of, and whose it is. ── */
 const rust = el(`<div class="all" style="background:${SUN}"></div>`), hundred = words("100% Rust", pick(300, 208));
 hundred.style.color = SAND; rust.append(hundred);
 const light = words("no browser inside", pick(64, 56)); light.style.color = "#5a2a12"; rust.append(light);
 const waves = [...Array(4)].map(() => { const w = el(`<div style="position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px;border-radius:50%;border:3px solid #fff3"></div>`); rust.prepend(w); return w; });
-const peeks = el(`<svg viewBox="0 0 320 320" style="position:absolute;width:${pick(620, 640)}px;left:50%;margin-left:-${pick(310, 320)}px">${ART.dock.replace(/<rect[^>]*>/g, "")}</svg>`); rust.append(peeks);
+const cheer = puppet(); cheer.style.width = pick(620, 700) + "px"; cheer.style.left = "50%"; cheer.style.marginLeft = -pick(310, 350) + "px"; rust.append(cheer);
 a.append(rust);
 const open = el(`<div class="all" style="background:${SAND}"></div>`);
 const cards = ART.mock.map((src) => { const c = el(`<div style="position:absolute;width:${pick(620, 560)}px;border-radius:28px;overflow:hidden;box-shadow:0 30px 60px #302f3530"><img src="${src}" style="width:100%;display:block"></div>`); open.append(c); return c; });
@@ -114,8 +144,11 @@ a.append(open);
 
 /* ── 6. Take it easy. ── */
 const bye = el(`<div class="all" style="background:${SAND}"></div>`), wide = pick(860, 800), high = wide * 380 / 1820, cut = wide * 0.34;
-const half = (from, long) => { const h = el(`<div style="position:absolute;overflow:hidden;height:${high * 1.1}px;width:${long}px;left:${(W - wide) / 2 + from}px;top:${pick(300, 420)}px"><img src="${ART.logo}" style="position:absolute;width:${wide}px;left:${-from}px"></div>`); bye.append(h); h.art = h.firstChild; return h; };
-const face = half(0, cut), name = half(cut, wide - cut);
+const half = (from, long) => { const h = el(`<div style="position:absolute;overflow:hidden;height:${high * 1.1}px;width:${long}px;left:${(W - wide) / 2 + from}px;top:${pick(330, 450)}px"><img src="${ART.logo}" style="position:absolute;width:${wide}px;left:${-from}px"></div>`); bye.append(h); h.art = h.firstChild; return h; };
+/* The one of the logo is she: she comes up from behind the edge, and waves. */
+const step = (wide * 0.323) / 312, [ears, hears, skull, muzzle, eyes, nose, edge] = ART.dock.split(/(?=<ellipse|<path|<rect)/);
+const face = el(`<svg viewBox="0 -140 320 400" style="position:absolute;overflow:visible;width:${320 * step}px;left:${(W - wide) / 2 - 4 * step}px;top:${pick(330, 450) + high / 2 - 157 * step - 140 * step}px"><clipPath id="edge"><rect x="-200" y="-400" width="720" height="636"/></clipPath><g clip-path="url(#edge)"><path class="arm" fill="none" stroke="#cf9862" stroke-width="40" stroke-linecap="round"/><g class="up"><g class="e1">${ears}</g><g class="e2">${hears}</g>${skull}${muzzle}<g class="eyes">${eyes}</g>${nose}<g class="fruit"><circle r="24" fill="#f2b035"/><path d="M0 -21 q5 -19 27 -16 q-5 19 -27 16" fill="${LEAF}"/></g></g></g>${edge}</svg>`);
+bye.append(face); const name = half(cut, wide - cut);
 a.append(bye);
 const easy = words("Take it easy.", pick(92, 84)); easy.style.color = REED; bye.append(easy);
 const link = el(`<div class="tag" style="padding:18px 34px;background:${INK};color:${SAND};font-size:${pick(38, 38)}px;white-space:nowrap">github.com/punkable/booki</div>`); bye.append(link);
@@ -143,6 +176,7 @@ window.seek = async (now) => {
     only("hello", ...(t > 3.12 ? ["day"] : []));
     const world = hello.querySelector(".world"), u = lin(t, 0.12, 0.85), fall = t < 2.02 ? 900 * (1 - lin(t, 1.5, 2.02) ** 2) : 0;
     her1.splash(t); her1.live(t, mix(400, 0, u >= 1 ? 1 : back(u)), fall);
+    her1.paw(0, 862, out3(lin(t, 0.75, 1.05)) * (1 - ease(lin(t, 2.75, 3.05))), Math.sin(t * 13) * 30);
     const [x, yy, z] = keys(t, pick([[0, 985, 470, 1.5], [1.15, 960, 430, 1.12], [3.0, 960, 540, 1]], [[0, 985, 500, 1.7], [1.15, 985, 440, 1.36], [3.0, 985, 540, 1.25]]));
     look(world, x, yy, z);
     if (TALL) { middle(meet, 96); middle(calm, 262); } else { place(meet, 120, 84); place(calm, 128, 262); }
@@ -157,7 +191,7 @@ window.seek = async (now) => {
     const [x, y, z] = keys(t, pick([[3.1, 960, 540, 1], [3.8, 700, 800, 1.62], [4.7, 700, 790, 1.62], [5.35, 1230, 800, 1.62], [7.1, 1270, 800, 1.68]], [[3.1, 985, 540, 1.25], [3.8, 560, 740, 1.72], [4.7, 560, 735, 1.72], [5.4, 1080, 740, 1.72], [7.1, 1390, 740, 1.72]]));
     look(day.world, x, y, z);
     hang(apps, pick(96, 130), pick(110)); hang(folders, pick(96, 130), pick(110)); hang(live, pick(96, 130), pick(1010));
-    her2.live(t); hole(her2, t > 4.0 ? MARKS.dock.over : undefined);
+    her2.live(t); hole(her2, MARKS.dock.over && t > 4.0 ? MARKS.dock.over : undefined);
     things.forEach((one, n) => one.at(t, 4.62 + n * 0.17, 6.5));
     sign(apps, t, [3.36], 3.7); sign(folders, t, [3.84], 4.34); sign(live, t, [4.5, 4.96], 6.6);
   }
@@ -186,18 +220,20 @@ window.seek = async (now) => {
     const [x, y, z] = keys(t, pick([[10.0, 960, 900, 1.45], [10.9, 960, 850, 1.5], [11.6, m.x - 40, 700, 1.72], [13.3, m.x - 40, 700, 1.76], [13.8, 960, 800, 1.42], [15.0, 960, 790, 1.46]], [[10.0, 900, 700, 1.3], [10.9, 1100, 700, 1.42], [11.6, m.x, 660, 1.72], [13.3, m.x, 660, 1.76], [13.8, 1050, 650, 1.3], [15.0, 1040, 640, 1.34]]));
     look(magic.world, x, y, z);
     hang(mess, pick(96, 110), pick(110)); hang(ask, pick(96, 110), pick(110)); hang(right, pick(96, 110), pick(110));
-    her4.live(t); hole(her4, MARKS.magic.over.filter(([from]) => shown >= from).at(-1)?.[1]);
+    her4.live(t); { const up = out3(lin(t, 13.85, 14.1)); her4.paw(0, 862, up, Math.sin(t * 16) * 24); } hole(her4, (MARKS.magic.over ?? []).filter(([from]) => shown >= from).at(-1)?.[1]);
     sign(mess, t, [10.16, 10.48, 10.72], 11.0); sign(ask, t, [11.2, 11.52], 13.2); sign(right, t, [13.9], 14.9);
   }
   /* 5 */
   if (t > 14.7 && t < 17.0) {
     if (t >= 15.0) only("rust", ...(t > 16.5 ? ["open"] : []));
     drop(rust, t, 14.72, W / 2, H / 2, 0.36);
-    middle(hundred, H / 2 - pick(300, 260)); middle(light, H / 2 + pick(30, -10));
+    middle(hundred, pick(96, 180)); middle(light, pick(424, 420));
     say(hundred, t, [14.95, 15.84], 99); say(light, t, [15.95, 16.03, 16.11], 99);
     hundred.firstChild.textContent = Math.round(100 * out3(lin(t, 14.85, 15.75))) + "%"; hundred.firstChild.style.minWidth = pick(700, 486) + "px"; hundred.firstChild.style.textAlign = "right";
     waves.forEach((w, n) => { const u = ((t - 14.7) * 0.7 + n / 4) % 1; w.style.scale = 1 + u * 12; w.style.opacity = 1 - u; });
-    peeks.style.top = H - pick(205, 330) + (1 - back(lin(t, 15.0, 15.45))) * 420 + Math.sin(t * 5) * 6 + "px";
+    { const up = back(lin(t, 15.0, 15.4)), hooray = back(lin(t, 15.72, 15.98)), sway = Math.sin(t * 11) * 12 * hooray;
+      cheer.style.top = pick(520, 700) + (1 - up) * 640 + "px";
+      cheer.pose(t, { left: [mix(150, 96, hooray) + sway, mix(560, 190, hooray)], right: [mix(490, 544, hooray) + sway, mix(560, 190, hooray)], glad: t > 15.7, talk: t > 15.75 ? 0.75 : 0, hop: 34 * Math.sin(Math.PI * lin(t, 15.78, 16.08)), fruit: 0 }); }
     hundred.style.scale = 1 + 0.03 * lin(t, 14.8, 16.9);
   }
   if (t > 16.4 && t < 18.8) {
@@ -212,9 +248,13 @@ window.seek = async (now) => {
   if (t > 18.25) {
     if (t >= 18.8) only("bye");
     drop(bye, t, 18.3, W / 2, H / 2, 0.36);
-    face.art.style.top = (1 - back(lin(t, 18.42, 18.85))) * high * 1.2 + "px"; name.art.style.left = -cut - (1 - out3(lin(t, 18.6, 19.0))) * (wide - cut) + "px";
-    middle(easy, pick(540, 660)); say(easy, t, [19.12, 19.32, 19.44], 99);
-    const v = back(lin(t, 19.55, 19.95)); link.style.left = "50%"; link.style.top = pick(712, 830) + "px"; link.style.opacity = lin(t, 19.55, 19.7); link.style.transform = `translate(-50%, ${(1 - v) * 30}px)`;
+    { const up = back(lin(t, 18.42, 18.8)), of = (c) => face.querySelector("." + c), wave = out3(lin(t, 18.9, 19.15)), hit = Math.exp(-Math.max(0, t - 19.7) * 7) * Math.sin(Math.max(0, t - 19.7) * 26) * 8, blink = Math.abs(t - 19.35) < 0.06 || Math.abs(t - 20.45) < 0.06 ? 0.15 : 1;
+      of("up").setAttribute("transform", `translate(0 ${(1 - up) * 190 + hit + Math.sin(t * 3) * 2})`); of("eyes").setAttribute("transform", `translate(0 ${168 * (1 - blink)}) scale(1 ${blink})`);
+      of("arm").setAttribute("d", `M70 ${250 + (1 - wave) * 60} Q-6 ${222 + (1 - wave) * 90} ${-14 + Math.sin(t * 12) * 15} ${118 + (1 - wave) * 170}`);
+      of("fruit").setAttribute("transform", `translate(160 ${54 - 620 * (1 - lin(t, 19.25, 19.7) ** 2)})`);
+      face.style.opacity = lin(t, 18.4, 18.5); name.art.style.left = -cut - (1 - out3(lin(t, 18.6, 19.0))) * (wide - cut) + "px"; }
+    middle(easy, pick(570, 690)); say(easy, t, [19.12, 19.32, 19.44], 99);
+    const v = back(lin(t, 19.55, 19.95)); link.style.left = "50%"; link.style.top = pick(742, 860) + "px"; link.style.opacity = lin(t, 19.55, 19.7); link.style.transform = `translate(-50%, ${(1 - v) * 30}px)`;
   }
   await Promise.all(waits);
 };
