@@ -26,7 +26,7 @@ use windows::Win32::System::WinRT::Composition::{
 };
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::UI::Composition::{
-    CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice,
+    CompositionBrush, CompositionDrawingSurface, CompositionEffectBrush, CompositionGraphicsDevice,
     CompositionSurfaceBrush, Compositor,
 };
 use windows_numerics::{Matrix3x2, Vector2};
@@ -187,9 +187,8 @@ impl Paint {
         &self,
         mask: &CompositionSurfaceBrush,
         dark: bool,
-    ) -> Result<CompositionBrush> {
-        let behind = self.host()?;
-        super::vivid::rim(&self.compositor, &behind, mask, dark)?.cast()
+    ) -> Result<CompositionEffectBrush> {
+        super::vivid::rim(&self.compositor, &self.host()?, mask, dark)
     }
 
     /// A new picture of that many pixels.

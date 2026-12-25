@@ -136,6 +136,13 @@ pub(super) fn rim(
     brush.SetSourceParameter(&edge, mask)?;
     Ok(brush)
 }
+/// The same glass, with its edge somewhere else.
+pub(super) fn reshape(
+    brush: &CompositionEffectBrush,
+    mask: &CompositionSurfaceBrush,
+) -> Result<()> {
+    brush.SetSourceParameter(&HSTRING::from("edge"), mask)
+}
 
 pub(super) fn vivid(
     compositor: &Compositor,

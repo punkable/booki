@@ -52,8 +52,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionDrawingSurface, CompositionEasingFunction, CompositionRoundedRectangleGeometry,
-    CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
+    CompositionDrawingSurface, CompositionEasingFunction, CompositionEffectBrush,
+    CompositionRoundedRectangleGeometry, CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
 };
 use windows_numerics::{Vector2, Vector3};
 
@@ -275,9 +275,12 @@ struct Ground {
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
     /// The edge of the glass, and for which size and which tone.
     rim: Option<Rim>,
+    /// This Windows cannot make it.
+    rimless: bool,
 }
 struct Rim {
     visual: SpriteVisual,
+    brush: CompositionEffectBrush,
     of: ([f32; 2], f32, bool),
 }
 
@@ -431,6 +434,7 @@ impl Stage {
                 fill,
                 surface: None,
                 rim: None,
+                rimless: false,
             },
             row,
             ease,
@@ -1059,6 +1063,10 @@ impl Stage {
             for at in 0..self.shown.len() {
                 self.paint_tile(at);
             }
+            // What was drawn of its edge went with the other card.
+            if let Some(rim) = &mut self.ground.rim {
+                rim.of.0 = [0.0; 2];
+            }
             let _ = self.lay_ground();
             // The notch and whatever is open too.
             self.hint.hide();
@@ -1146,16 +1154,18 @@ impl Stage {
             shape.SetSize(Vector2::new(w - edge * 2.0, h - edge * 2.0))?;
             shape.SetCornerRadius(Vector2::new(radius, radius))?;
         }
-        let rim = back == Back::Vivid;
         let of = ([w, h], radius, skin.dark);
-        if self.ground.rim.as_ref().map(|rim| rim.of) != rim.then_some(of) {
-            if let Some(old) = self.ground.rim.take() {
-                self.root.Children()?.Remove(&old.visual)?;
-            }
-            if rim {
-                match self.make_rim(of) {
-                    Ok(rim) => self.ground.rim = Some(rim),
-                    Err(error) => log::warn!("bar: the glass has no edge here: {error}"),
+        let shown = back == Back::Vivid;
+        if let Some(rim) = &self.ground.rim {
+            rim.visual.SetIsVisible(shown)?;
+        }
+        let had = self.ground.rim.as_ref().map(|rim| rim.of);
+        if shown && had != Some(of) && !self.ground.rimless {
+            match self.lay_rim(of) {
+                Ok(rim) => self.ground.rim = Some(rim),
+                Err(error) => {
+                    log::warn!("bar: the glass has no edge here: {error}");
+                    self.ground.rimless = true;
                 }
             }
         }
@@ -1217,8 +1227,9 @@ impl Stage {
         }
     }
 
-    /// The edge of the glass, for a bar of that size.
-    fn make_rim(&self, of: ([f32; 2], f32, bool)) -> Result<Rim> {
+    /// The edge of the glass, for a bar of that size. Windows makes its brush
+    /// once: another size only changes where there is some of it.
+    fn lay_rim(&self, of: ([f32; 2], f32, bool)) -> Result<Rim> {
         let (size, radius, dark) = of;
         let compositor = &self.paint.compositor;
         let mask = self.paint.surface(size)?;
@@ -1233,17 +1244,31 @@ impl Stage {
             }
             Ok(())
         })?;
-        let brush = compositor.CreateSurfaceBrushWithSurface(&mask)?;
-        let visual = compositor.CreateSpriteVisual()?;
-        visual.SetBrush(&self.paint.rim(&brush, dark)?)?;
+        let mask = compositor.CreateSurfaceBrushWithSurface(&mask)?;
+        let there = self.ground.rim.as_ref();
+        let visual = match there {
+            Some(rim) => rim.visual.clone(),
+            None => {
+                let visual = compositor.CreateSpriteVisual()?;
+                let around = (REACH * self.scale).ceil();
+                visual.SetOffset(Vector3::new(around, around, 0.0))?;
+                // Over what is blurred, under what is painted.
+                self.root
+                    .Children()?
+                    .InsertBelow(&visual, &self.ground.fill)?;
+                visual
+            }
+        };
+        let brush = match there.filter(|rim| rim.of.2 == dark) {
+            Some(rim) => {
+                super::vivid::reshape(&rim.brush, &mask)?;
+                rim.brush.clone()
+            }
+            None => self.paint.rim(&mask, dark)?,
+        };
+        visual.SetBrush(&brush)?;
         visual.SetSize(Vector2::new(size[0], size[1]))?;
-        let around = (REACH * self.scale).ceil();
-        visual.SetOffset(Vector3::new(around, around, 0.0))?;
-        // Over what is blurred, under what is painted.
-        self.root
-            .Children()?
-            .InsertBelow(&visual, &self.ground.fill)?;
-        Ok(Rim { visual, of })
+        Ok(Rim { visual, brush, of })
     }
 
     pub(super) fn settle_window(&mut self) {
