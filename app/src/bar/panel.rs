@@ -36,20 +36,21 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_LEFT, VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB, VK_UP, VK_V, VK_X,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetCaretBlinkTime, GetClientRect, GetCursorPos,
-    GetForegroundWindow, GetMessageExtraInfo, GetWindowLongPtrW, IsIconic, IsZoomed, KillTimer,
-    LoadCursorW, LoadIconW, RegisterClassW, SendMessageW, SetCursor, SetForegroundWindow, SetTimer,
-    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, CS_DBLCLKS,
-    GWL_EXSTYLE, GWL_STYLE, HTCLIENT, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG, ICON_SMALL,
-    IDC_ARROW, IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO, SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE,
-    SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WM_ACTIVATE,
-    WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
-    WM_GETMINMAXINFO, WM_GETOBJECT, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETCURSOR,
-    WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER, WM_XBUTTONUP, WNDCLASSW,
-    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetCaretBlinkTime, GetClassNameW,
+    GetClientRect, GetCursorPos, GetForegroundWindow, GetMessageExtraInfo, GetWindowLongPtrW,
+    IsIconic, IsZoomed, KillTimer, LoadCursorW, LoadIconW, RegisterClassW, SendMessageW, SetCursor,
+    SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, CS_DBLCLKS, GWL_EXSTYLE, GWL_STYLE, HTCLIENT, HWND_NOTOPMOST,
+    HWND_TOPMOST, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO,
+    SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR,
+    WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_GETOBJECT,
+    WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETCURSOR, WM_SETICON, WM_SIZE, WM_SYSCHAR,
+    WM_SYSKEYDOWN, WM_TIMER, WM_XBUTTONUP, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WS_THICKFRAME,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
@@ -182,6 +183,8 @@ pub(super) struct Panel {
     framed: bool,
     dirty: bool,
     written_at: Instant,
+    /// When it opened.
+    shown_at: Instant,
     shift: f32,
     /// The caret goes to another line: the key, and whether it chooses.
     line_way: Option<(u16, bool)>,
@@ -391,6 +394,7 @@ impl Panel {
                 framed: false,
                 dirty: false,
                 written_at: Instant::now(),
+                shown_at: Instant::now(),
                 shift: 0.0,
                 line_way: None,
                 followed: None,
@@ -611,6 +615,7 @@ impl Panel {
         }
         if !again {
             self.press = None;
+            self.shown_at = Instant::now();
             hands::done(self.window);
             self.enter(paint)?;
             if !self.quiet {
@@ -921,11 +926,31 @@ impl Panel {
                 Hand::Focus(at) => self.go(Some(at)),
                 Hand::Sized => used.push(Used::Sized),
                 Hand::Shut => used.push(Used::Close),
-                Hand::Away if !self.quiet => used.push(Used::Away),
+                Hand::Away if self.quiet || self.keeps_front() => {}
+                Hand::Away => used.push(Used::Away),
                 _ => {}
             }
         }
         used
+    }
+
+    /// One that closed as this one opened tells Windows to go back to what was
+    /// in front, and that can come late: it is not somebody who leaves.
+    fn keeps_front(&self) -> bool {
+        const LATE: Duration = Duration::from_millis(400);
+        if self.framed || self.shown_at.elapsed() > LATE {
+            return false;
+        }
+        let front = unsafe { GetForegroundWindow() };
+        let mut name = [0u16; 16];
+        let long = unsafe { GetClassNameW(front, &mut name) } as usize;
+        let ours = name[..long].iter().copied().eq("BookiPanel".encode_utf16());
+        if front != self.window && ours {
+            return false; // a menu of its own, or Settings
+        }
+        front == self.window
+            || unsafe { SetForegroundWindow(self.window) }.as_bool()
+                && unsafe { GetForegroundWindow() } == self.window
     }
 
     fn use_cell(&self, at: usize, held: Held, used: &mut Vec<Used>) {

@@ -156,26 +156,37 @@ if ($Film) {
   }
   function Mark([string]$What) { $script:marks[$What] = $watch.ElapsedMilliseconds }
   $half = [int]($wide / 2); $home2 = @(960, 620)
+  # Apps in the colours of the pond: any app takes a picture of one's own as its icon. What tells them apart to Booki is the program, here an empty file with its name.
+  $art = (Resolve-Path (Join-Path $PSScriptRoot '../tools/presentation/icons')).Path; $made = Join-Path $env:TEMP 'apps'; $null = New-Item -ItemType Directory -Force $made
+  $own = [ordered]@{ Browser = 'browser firefox'; Mail = 'mail thunderbird'; Music = 'music vlc'; Photos = 'photos photos'; Code = 'code code'; Chat = 'chat telegram'; Notes = 'notes obsidian'; Calendar = 'calendar calendar'; Movies = 'video mpv'; Paint = 'paint krita'; Books = 'books kindle'; Games = 'games itch'; Camera = 'camera obs'; Maps = 'maps maps'; Store = 'store store' }
+  $wears = { param($name) $icon, $file = $own[$name].Split(' '); $path = Join-Path $made "$file.exe"; if (-not (Test-Path $path)) { $null = New-Item -ItemType File $path }; @{ id = "o-$name"; kind = 'app'; name = $name; path = $path; icon = (Join-Path $art "$icon.png") } }
+  $inside = { param($id, $name, $colour, $names) @{ id = $id; kind = 'group'; name = $name; style = @{ color = $colour }; children = @($names | ForEach-Object { $one = & $wears $_; $one.id = "$id-$_"; $one }) } }
+  $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
+  $mica = @{ surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; cornerRadius = 20; iconSize = 50; spacing = 8 }
+  $keepsake = "Trip to Lisbon`nTickets, charger, umbrella"
+  $nice = @((& $wears 'Browser'), (& $wears 'Mail'), (& $wears 'Chat'), (& $wears 'Code'), (& $inside 'studio' 'Studio' '#e67f45' @('Paint', 'Photos', 'Camera', 'Movies', 'Music', 'Notes', 'Books', 'Maps')), (& $inside 'play' 'Play' '#3f7f78' @('Games', 'Movies', 'Music', 'Store')), $album, @{ id = 'line'; kind = 'separator' },
+    (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk') }), (& $widget 'media' @{ color = '#7d4470' }),
+    (& $widget 'notes' @{ color = '#e39a1c'; note = $keepsake; notes = @(@{ id = 'main'; text = $keepsake; at = 2 }); activeNote = 'main' }), (& $widget 'focus' @{ color = '#e67f45'; minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana' }) }))
   # The icons, a group and a folder of photos.
   Use-Ground 'day'
-  Use-Booki 'film-dock' @{ theme = 'light' } '' {
-    $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1]); $chrome = Find-Tile 'Chrome*'; $tools = Find-Tile 'Tools*'; $photos = Find-Tile 'Holidays*'; $row = $chrome[1]
-    Film-It 'dock' { param($watch) Slide-To ($chrome[0] - 10) $row 700; Mark 'sweep'; Slide-To $photos[0] $row 1500; Slide-To $chrome[0] $row 1300; Slide-To $tools[0] $row 600; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1700
-      Slide-To $photos[0] $row 400; Mark 'folder'; Push-Button; Start-Sleep -Milliseconds 2600; Mark 'end' }
+  Use-Booki 'film-dock' (@{ theme = 'light'; pinned = $nice } + $mica) '' {
+    $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1]); $first = Find-Tile 'Browser*'; $studio = Find-Tile 'Studio*'; $album = Find-Tile 'Holidays*'; $row = $first[1]
+    Film-It 'dock' { param($watch) Slide-To ($first[0] - 10) $row 700; Mark 'sweep'; Slide-To $album[0] $row 1500; Slide-To $first[0] $row 1300; Slide-To $studio[0] $row 600; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1700
+      Slide-To $album[0] $row 400; Mark 'folder'; Push-Button; Start-Sleep -Milliseconds 2600; Mark 'end' }
   }
   # The dock goes away, and the notch is what is left.
   Use-Ground 'night'
-  Use-Booki 'film-notch' @{ theme = 'dark'; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $false; notchLive = @{ hoverPreview = $true } } '' {
+  Use-Booki 'film-notch' (@{ theme = 'dark'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $false; notchLive = @{ hoverPreview = $true } } + $mica) '' {
     $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24; $null = [Booki.Desk]::SetCursorPos(760, 640)
-    Film-It 'notch' { param($watch) Start-Sleep -Milliseconds 500; Slide-To $half $low 800; Mark 'over'; Start-Sleep -Milliseconds 2600; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1800; Slide-To 900 600 700; Start-Sleep -Milliseconds 1800; Mark 'end' }
+    Film-It 'notch' { param($watch) Start-Sleep -Milliseconds 500; Slide-To $half $low 800; Mark 'over'; Start-Sleep -Milliseconds 2600; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1800; Slide-To 900 600 700; Mark 'leaves'; Start-Sleep -Milliseconds 1800; Mark 'end' }
   }
   # A dock in a mess, and she puts it right.
   Use-Ground 'day'
   $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
   '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
-  $by = { param($name, $says) $one = New-App $name; if ($says) { $one.name = $says }; $one }
-  $messy = @((& $by 'Paint'), (& $by 'Calculator'), (& $widget 'clock' @{}), (& $by 'Firefox'), (& $by 'Visual Studio'), (& $by 'Notepad'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $by 'Chrome'), (& $by 'Character Map'), (& $by 'PowerShell'), @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos }, (& $by 'Edge'), (& $by 'Remote Desktop'), (& $by 'Explorer'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' }) | Where-Object { $_.kind -ne 'app' -or $_.path }
-  Use-Booki 'film-magic' @{ theme = 'light'; pinned = $messy } '' {
+  $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
+  $messy = @((& $wears 'Paint'), (& $wears 'Games'), (& $widget 'clock' @{}), (& $wears 'Mail'), (& $wears 'Movies'), (& $wears 'Notes'), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $wears 'Browser'), (& $wears 'Books'), (& $wears 'Music'), $album, (& $wears 'Chat'), (& $wears 'Camera'), (& $wears 'Code'), (& $wears 'Photos'), (& $wears 'Calendar'), @{ id = 'her'; kind = 'widget'; widget = 'assistant' })
+  Use-Booki 'film-magic' (@{ theme = 'light'; pinned = $messy } + $mica) '' {
     $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1])
     Film-It 'magic' { param($watch) $her = Find-In 'BookiHands' 'Assistant*'; Slide-To $her[0] $her[1] 700; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 700; Slide-To ($her[0] - 420) ($her[1] - 420) 500; Mark 'types'
       foreach ($letter in 'Tidy up my dock, please'.ToCharArray()) { [System.Windows.Forms.SendKeys]::SendWait([string]$letter); Start-Sleep -Milliseconds 45 }; Start-Sleep -Milliseconds 250; Mark 'asks'; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')

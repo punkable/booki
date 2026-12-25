@@ -1,0 +1,220 @@
+/*ART*/
+/* What is seen in each moment. Time is that of the voice: `keys` tells, for a
+   moment of it, which one of the footage is seen, or where the camera is. */
+const PACE = 1.04;
+const INK = "#302f35", SUN = "#e67f45", SAND = "#f3e4cb", FUR = "#dfaa75", REED = "#33544b";
+const keys = (t, all, how = ease) => {
+  if (t <= all[0][0]) return all[0].slice(1);
+  for (let n = 1; n < all.length; n++) if (t < all[n][0]) {
+    const u = how(lin(t, all[n - 1][0], all[n][0]));
+    return all[n].slice(1).map((v, i) => mix(all[n - 1][i + 1], v, u));
+  }
+  return all[all.length - 1].slice(1);
+};
+const flat = (u) => u;
+const pick = (wide, tall) => (TALL ? tall : wide);
+const place = (h, x, y) => { h.style.left = x + "px"; h.style.top = y + "px"; };
+const middle = (h, y) => { h.style.left = 0; h.style.width = W + "px"; h.style.textAlign = "center"; h.style.top = y + "px"; };
+
+/* ── She lives in every pond: she breathes, blinks, and keeps the mandarin that fell on her. ── */
+const svg = (inside, more = "") => el(`<svg width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;inset:0;${more}">${inside}</svg>`);
+const bather = (tone) => {
+  const [ear1, ear2, ...rest] = ART.side.split(/(?=<ellipse|<path)/), body = rest.slice(0, 2).join(""), eye = rest[2], nose = rest.slice(3).join("");
+  const shine = tone === "day" ? "#e6eedc" : "#7fa3a6", id = `up${tone}${Math.random().toString(36).slice(2, 7)}`;
+  const s = svg(`<defs><clipPath id="${id}"><path d="M640 0 H1330 V706 q-85 9 -170 0 t-170 0 t-170 0 t-180 0Z"/></clipPath><clipPath id="${id}b"><rect x="700" y="0" width="560" height="760"/></clipPath></defs>
+    <image href="${ART.bare[tone]}" width="1920" height="1080" clip-path="url(#${id}b)"/>
+    <ellipse class="r1" cx="985" cy="712" rx="262" ry="25" fill="${shine}" opacity=".5"/><ellipse class="r2" cx="985" cy="712" rx="262" ry="25" fill="none" stroke="${shine}" stroke-width="5" opacity="0"/>
+    <path d="M768 736 q110 22 215 14 M1010 752 q100 0 190 -26" stroke="${shine}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/><g class="drops"></g>
+    <g clip-path="url(#${id})"><g class="her"><svg x="790" y="352" width="400" height="400" viewBox="0 0 320 320" overflow="visible"><g class="e1">${ear1}</g><g class="e2">${ear2}</g>${body}<g class="eye">${eye}</g>${nose}</svg></g></g>
+    <g class="fruit"><circle r="29" fill="#f2b035"/><path d="M0 -26 q6 -23 32 -20 q-6 23 -32 20" fill="#3f6a4c"/></g>`);
+  const get = (c) => s.querySelector("." + c);
+  const drops = [...Array(11)].map((_, n) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("fill", shine); get("drops").append(c); return { c, x: 985 + (n - 5) * 48, v: 330 + ((n * 137) % 170), s: (n - 5) * 26, r: 5 + ((n * 53) % 8) }; });
+  /* How far down she is, and where the mandarin is over her head. */
+  s.live = (t, down = 0, fall = 0) => {
+    const nod = Math.sin(t * 2.4) * 3.2, lean = Math.sin(t * 1.3) * 1.4, hit = Math.exp(-Math.max(0, t - 2.02) * 7) * Math.sin(Math.max(0, t - 2.02) * 26) * 9;
+    get("her").setAttribute("transform", `translate(0 ${down + nod + hit}) rotate(${lean} 985 720)`);
+    const blink = [1.35, 2.1, 4.2, 5.9, 7.6, 9.3, 9.6, 11.9, 13.9].some((at) => Math.abs(t - at) < 0.07) ? 0.18 : 1;
+    get("eye").setAttribute("transform", `translate(0 ${118 * (1 - blink)}) scale(1 ${blink})`);
+    const flick = (at) => Math.exp(-Math.max(0, t - at) * 6) * Math.sin(Math.max(0, t - at) * 30) * (t > at ? 14 : 0);
+    get("e1").setAttribute("transform", `rotate(${flick(1.2) + flick(4.4) + flick(9.0) + flick(13.95)} 92 92)`);
+    get("e2").setAttribute("transform", `rotate(${-flick(1.3) - flick(4.5) - flick(7.3) - flick(13.95)} 160 74)`);
+    get("fruit").setAttribute("transform", `translate(${952 + lean * 6} ${372 + nod + hit + down - fall}) rotate(${lean * 3 - fall * 0.3})`);
+    get("fruit").setAttribute("opacity", t > 1.5 ? 1 : 0);
+  };
+  s.splash = (t) => {
+    const ring = lin(t, 0.18, 1.5);
+    get("r1").setAttribute("opacity", 0.5 * lin(t, 0.15, 0.5));
+    get("r2").setAttribute("rx", 262 + 260 * out3(ring)); get("r2").setAttribute("ry", 25 + 25 * out3(ring)); get("r2").setAttribute("opacity", 0.8 * (1 - ring) * (t > 0.18 ? 1 : 0));
+    for (const d of drops) { const u = t - 0.2, h = d.v * u * 2 - 900 * u * u; d.c.setAttribute("cx", d.x + d.s * u * 3); d.c.setAttribute("cy", 706 - h); d.c.setAttribute("r", u > 0 && h > 0 ? d.r : 0); }
+  };
+  return s;
+};
+
+/* ── 1. She comes up, and says who she is. ── */
+const hello = el(`<div class="all"><div class="world"><img class="shot" src="${ART.bare.day}"></div></div>`), her1 = bather("day");
+hello.querySelector(".world").append(her1); a.append(hello);
+const meet = words("Meet Booki", pick(168, 150)), calm = words("the calm dock for Windows", pick(76, 66));
+[meet, calm].forEach((h) => { h.style.color = REED; hello.append(h); });
+
+/* ── 2–4. What was filmed. ── */
+const day = scene("dock"), night = scene("notch"), magic = scene("magic");
+const patch = { dock: ART.day, notch: ART.night, magic: ART.day };
+for (const s of [day, night, magic]) { const p = s.querySelector(".patch"); p.style.background = `url(${patch[s.name]}) -1688px -940px`; }
+const her2 = bather("day"), her3 = bather("night"), her4 = bather("day");
+day.world.append(her2); night.world.append(her3); magic.world.append(her4);
+/* What opened over her in the footage goes on over her. */
+const hole = (h, [x, y, w, t] = [0, 0, 0, 0]) => { h.style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z M${x} ${y}h${w}v${t}h${-w}Z")`; };
+/* A tag tells what a thing of the footage is: it grows out of it on a stem. */
+const tag = (world, glyph, says, [x, foot], up, colour, size) => {
+  const s = el(`<div style="position:absolute;left:${x}px;top:${foot}px;width:0;height:0"><i style="position:absolute;left:-1.5px;bottom:0;width:3px;background:${colour};border-radius:2px;transform-origin:50% 100%"></i><i style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:9px;background:${colour}"></i>
+    <div style="position:absolute;left:0;bottom:${up}px;transform-origin:50% 100%;display:flex;align-items:center;gap:${size * 0.4}px;background:${INK};color:${SAND};border-radius:99px;padding:${size * 0.3}px ${size * 0.72}px ${size * 0.3}px ${size * 0.3}px;font-size:${size}px;font-weight:650;letter-spacing:-.015em;white-space:nowrap;box-shadow:0 8px 20px #0004"><span style="display:grid;place-items:center;width:${size * 1.45}px;height:${size * 1.45}px;border-radius:99px;background:${colour};color:#fff">${ART.glyphs[glyph].replace("<svg ", `<svg width="${size}" height="${size}" `)}</span>${says}</div></div>`);
+  world.append(s); const [stem, dot, chip] = s.children;
+  s.at = (t, from, gone) => { const u = lin(t, from, from + 0.3), g = 1 - ease(lin(t, gone, gone + 0.16)); stem.style.height = up * out3(u) * g + "px"; dot.style.scale = back(u) * g; chip.style.transform = `translate(-50%, ${(1 - out3(u)) * up}px) scale(${Math.max(0, back(lin(t, from + 0.06, from + 0.36))) * g})`; chip.style.opacity = g; };
+  return s;
+};
+const things = [["clock", "Time", 732, 58, "#5b8def"], ["cloud", "Weather", 840, 122, "#4aa3c7"], ["cpu", "Your PC", 1030, 58, "#8764b8"], ["music", "Music", 1245, 122, "#e3008c"], ["note", "Notes", 1460, 58, "#c98a00"], ["timer", "Focus", 1595, 122, "#e67f45"]]
+  .map(([g, n, x, up, c]) => tag(day.world, ART.glyphs[g] ? g : "clock", n, [x, 950], up, c, 25));
+const tells = [["timer", "Focus timer", 800, 60, "#e67f45"], ["music", "Music", 900, 122, "#e3008c"], ["bell", "Reminders", 975, 60, "#5b8def"], ["download", "Downloads", 1055, 122, "#2f9e6b"], ["battery", "Battery", 1125, 60, "#c98a00"]]
+  .map(([g, n, x, up, c]) => tag(night.world, ART.glyphs[g] ? g : "clock", n, [x, 966], up, c, 17));
+/* Somebody's work, that wants the room. */
+const work = el(`<div style="position:absolute;left:560px;top:470px;width:800px;border-radius:16px;background:#fbf6ea;overflow:hidden;box-shadow:0 30px 70px #0009;transform-origin:50% 100%"><div style="height:44px;background:#efe5cf;display:flex;align-items:center;gap:8px;padding:0 18px"><i style="width:12px;height:12px;border-radius:9px;background:${SUN}"></i><i style="width:12px;height:12px;border-radius:9px;background:#f2b035"></i><i style="width:12px;height:12px;border-radius:9px;background:#94a67d"></i></div><div class="lines" style="padding:26px 34px"></div></div>`);
+const lines = [...Array(11)].map((_, n) => { const l = el(`<i style="display:block;height:${n ? 12 : 26}px;margin-bottom:${n ? 17 : 26}px;border-radius:9px;background:${n ? (n % 4 === 3 ? "#e8b48c" : "#d8ccb2") : REED}"></i>`); work.querySelector(".lines").append(l); return { l, w: n ? [92, 78, 86, 44, 90, 70, 82, 50, 88, 64][n - 1] : 46 }; });
+night.world.append(work);
+
+/* On a sign: it is read over anything. */
+const label = (text, size, ink = SAND, on = REED) => {
+  const s = el(`<div class="sign" style="background:${on};padding:${size * 0.2}px ${size * 0.42}px ${size * 0.25}px"></div>`), h = words(text, size);
+  h.style.color = ink; s.append(h); s.style.transformOrigin = "50% 100%"; return s;
+};
+/* It opens when its first word is said, and shuts after the last one. */
+const sign = (s, t, at, gone) => {
+  const u = back(lin(t, at[0] - 0.12, at[0] + 0.2)), g = ease(lin(t, gone, gone + 0.2));
+  s.style.opacity = Math.min(lin(t, at[0] - 0.12, at[0]), 1 - g); s.style.scale = (0.7 + 0.3 * u) * (1 - 0.15 * g);
+  say(s.firstChild, t, at, 99);
+};
+const hang = (s, y, x) => { s.style.top = y + "px"; if (x === undefined) { s.style.left = "50%"; s.style.translate = "-50% 0"; } else s.style.left = x + "px"; };
+const big = pick(116, 112), apps = label("Apps", big), folders = label("Folders", big), live = label("Live widgets", big);
+[apps, folders, live].forEach((h) => day.append(h));
+const aside = label("Steps aside", big, INK, SAND), posted = label("Keeps you posted", pick(116, 100), INK, SAND);
+[aside, posted].forEach((h) => night.append(h));
+const mess = label("Dock’s a mess?", pick(116, 104)), ask = label("Just ask.", big), right = label("Done.", big, SAND, SUN);
+[mess, ask, right].forEach((h) => magic.append(h));
+
+/* ── 5. What it is made of, and whose it is. ── */
+const rust = el(`<div class="all" style="background:${SUN}"></div>`), hundred = words("100% Rust", pick(300, 208));
+hundred.style.color = SAND; rust.append(hundred);
+const light = words("no browser inside", pick(64, 56)); light.style.color = "#5a2a12"; rust.append(light);
+const waves = [...Array(4)].map(() => { const w = el(`<div style="position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px;border-radius:50%;border:3px solid #fff3"></div>`); rust.prepend(w); return w; });
+const peeks = el(`<svg viewBox="0 0 320 320" style="position:absolute;width:${pick(620, 640)}px;left:50%;margin-left:-${pick(310, 320)}px">${ART.dock.replace(/<rect[^>]*>/g, "")}</svg>`); rust.append(peeks);
+a.append(rust);
+const open = el(`<div class="all" style="background:${SAND}"></div>`);
+const cards = ART.mock.map((src) => { const c = el(`<div style="position:absolute;width:${pick(620, 560)}px;border-radius:28px;overflow:hidden;box-shadow:0 30px 60px #302f3530"><img src="${src}" style="width:100%;display:block"></div>`); open.append(c); return c; });
+const free = words("Free & open source", pick(150, 118)); free.style.color = INK; open.append(free);
+a.append(open);
+
+/* ── 6. Take it easy. ── */
+const bye = el(`<div class="all" style="background:${SAND}"></div>`), wide = pick(860, 800), high = wide * 380 / 1820, cut = wide * 0.34;
+const half = (from, long) => { const h = el(`<div style="position:absolute;overflow:hidden;height:${high * 1.1}px;width:${long}px;left:${(W - wide) / 2 + from}px;top:${pick(300, 420)}px"><img src="${ART.logo}" style="position:absolute;width:${wide}px;left:${-from}px"></div>`); bye.append(h); h.art = h.firstChild; return h; };
+const face = half(0, cut), name = half(cut, wide - cut);
+a.append(bye);
+const easy = words("Take it easy.", pick(92, 84)); easy.style.color = REED; bye.append(easy);
+const link = el(`<div class="tag" style="padding:18px 34px;background:${INK};color:${SAND};font-size:${pick(38, 38)}px;white-space:nowrap">github.com/punkable/booki</div>`); bye.append(link);
+
+const all = { hello, day, night, magic, rust, open, bye };
+const only = (...names) => { for (const [name, s] of Object.entries(all)) s.style.visibility = names.includes(name) ? "visible" : "hidden"; };
+/* One scene over another through a drop that grows, with two more before it. */
+const leads = new Map(Object.values(all).map((s) => { const two = [SUN, "#f2b035"].map((c) => { const d = el(`<div style="position:absolute;inset:0;background:${c}"></div>`); s.before(d); return d; }); return [s, two]; }));
+const drop = (s, t, at, x, y, long = 0.42) => {
+  const far = Math.hypot(W, H), wave = (d, from) => { const u = lin(t, from, from + long); d.style.clipPath = u >= 1 ? "none" : `circle(${far * ease(u)}px at ${x}px ${y}px)`; return u; };
+  leads.get(s).forEach((d, n) => { wave(d, at - 0.1 + n * 0.05); d.style.visibility = t < at + long ? "visible" : "hidden"; }); wave(s, at);
+};
+const still = () => { for (const two of leads.values()) for (const d of two) d.style.visibility = "hidden"; };
+let waits = [];
+const shot = (img, name, at) => {
+  const n = Math.max(1, Math.min(MARKS[name].frames, Math.round(at * 60) + 1)), src = `${ART.shots}/${name}/${String(n).padStart(5, "0")}.jpg`;
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; waits.push(img.decode()); }
+};
+
+window.seek = async (now) => {
+  waits = []; still();
+  const t = now * PACE;
+  /* 1 */
+  if (t < 3.6) {
+    only("hello", ...(t > 3.12 ? ["day"] : []));
+    const world = hello.querySelector(".world"), u = lin(t, 0.12, 0.85), fall = t < 2.02 ? 900 * (1 - lin(t, 1.5, 2.02) ** 2) : 0;
+    her1.splash(t); her1.live(t, mix(400, 0, u >= 1 ? 1 : back(u)), fall);
+    const [x, yy, z] = keys(t, pick([[0, 985, 470, 1.5], [1.15, 960, 430, 1.12], [3.0, 960, 540, 1]], [[0, 985, 500, 1.7], [1.15, 985, 440, 1.36], [3.0, 985, 540, 1.25]]));
+    look(world, x, yy, z);
+    if (TALL) { middle(meet, 96); middle(calm, 262); } else { place(meet, 120, 84); place(calm, 128, 262); }
+    say(meet, t, [0.16, 0.56], 2.95); say(calm, t, [1.28, 1.44, 1.96, 2.16, 2.32], 3.0);
+  }
+  /* 2 */
+  if (t > 3.1 && t < 7.1) {
+    if (t >= 3.6) only("day", ...(t > 6.62 ? ["night"] : []));
+    day.style.clipPath = "none"; day.style.opacity = lin(t, 3.12, 3.3);
+    const m = MARKS.dock, o = m.off;
+    shot(day.shot, "dock", keys(t, [[3.1, o + m.sweep - 0.75], [3.95, o + m.sweep + 0.95], [4.0, o + m.group - 0.12], [5.1, o + m.group + 0.98], [7.1, o + m.group + 1.5]], flat)[0]);
+    const [x, y, z] = keys(t, pick([[3.1, 960, 540, 1], [3.8, 700, 800, 1.62], [4.7, 700, 790, 1.62], [5.35, 1230, 800, 1.62], [7.1, 1270, 800, 1.68]], [[3.1, 985, 540, 1.25], [3.8, 560, 740, 1.72], [4.7, 560, 735, 1.72], [5.4, 1080, 740, 1.72], [7.1, 1390, 740, 1.72]]));
+    look(day.world, x, y, z);
+    hang(apps, pick(96, 130), pick(110)); hang(folders, pick(96, 130), pick(110)); hang(live, pick(96, 130), pick(1010));
+    her2.live(t); hole(her2, t > 4.0 ? MARKS.dock.over : undefined);
+    things.forEach((one, n) => one.at(t, 4.62 + n * 0.17, 6.5));
+    sign(apps, t, [3.36], 3.7); sign(folders, t, [3.84], 4.34); sign(live, t, [4.5, 4.96], 6.6);
+  }
+  /* 3 */
+  if (t > 6.6 && t < 10.5) {
+    if (t >= 7.1) only("night", ...(t > 10.02 ? ["magic"] : []));
+    drop(night, t, 6.62, W / 2, H * 0.92);
+    const m = MARKS.notch, o = m.off;
+    shot(night.shot, "notch", keys(t, [[6.6, o + m.leaves - 0.25], [8.2, o + m.leaves + 1.35], [8.21, o + m.over - 0.35], [10.5, o + m.over + 1.94]], flat)[0]);
+    const [x, y, z] = keys(t, pick([[6.6, 960, 760, 1.35], [8.0, 960, 800, 1.55], [8.9, 960, 860, 2.3], [10.5, 960, 860, 2.4]], [[6.6, 960, 610, 1.3], [8.0, 960, 660, 1.5], [8.9, 960, 780, 2.3], [10.5, 960, 780, 2.4]]));
+    look(night.world, x, y, z);
+    hang(aside, pick(96, 130), pick(110)); hang(posted, pick(96, 130));
+    her3.live(t); tells.forEach((one, n) => one.at(t, 8.98 + n * 0.12, 10.3));
+    const w = back(lin(t, 6.95, 7.35)), g = ease(lin(t, 8.35, 8.65)), grows = ease(lin(t, 7.35, 7.85));
+    work.style.height = mix(440, 500, grows) + "px"; work.style.opacity = Math.min(lin(t, 6.95, 7.05), 1 - g); work.style.transform = `translateY(${(1 - w) * 120 + g * 200}px) scale(${0.7 + 0.3 * w - 0.2 * g})`;
+    lines.forEach(({ l, w }, n) => { l.style.width = w * out3(lin(t, 7.15 + n * 0.09, 7.4 + n * 0.09)) + "%"; });
+    sign(aside, t, [6.88, 7.12], 8.3); sign(posted, t, [8.96, 9.2, 9.6], 10.1);
+  }
+  /* 4 */
+  if (t > 10.0 && t < 15.0) {
+    if (t >= 10.5) only("magic", ...(t > 14.72 ? ["rust"] : []));
+    drop(magic, t, 10.02, W / 2, H * 0.8);
+    const m = MARKS.magic, o = m.off;
+    const shown = keys(t, [[10.0, o + m.press - 0.6], [10.9, o + m.press + 0.35], [10.95, o + m.types - 0.1], [12.0, o + m.asks], [13.3, o + m.proposes + 0.3], [13.55, o + m.applies - 0.05], [15.0, o + m.applies + 1.4]], flat)[0];
+    shot(magic.shot, "magic", shown);
+    const [x, y, z] = keys(t, pick([[10.0, 960, 900, 1.45], [10.9, 960, 850, 1.5], [11.6, m.x - 40, 700, 1.72], [13.3, m.x - 40, 700, 1.76], [13.8, 960, 800, 1.42], [15.0, 960, 790, 1.46]], [[10.0, 900, 700, 1.3], [10.9, 1100, 700, 1.42], [11.6, m.x, 660, 1.72], [13.3, m.x, 660, 1.76], [13.8, 1050, 650, 1.3], [15.0, 1040, 640, 1.34]]));
+    look(magic.world, x, y, z);
+    hang(mess, pick(96, 110), pick(110)); hang(ask, pick(96, 110), pick(110)); hang(right, pick(96, 110), pick(110));
+    her4.live(t); hole(her4, MARKS.magic.over.filter(([from]) => shown >= from).at(-1)?.[1]);
+    sign(mess, t, [10.16, 10.48, 10.72], 11.0); sign(ask, t, [11.2, 11.52], 13.2); sign(right, t, [13.9], 14.9);
+  }
+  /* 5 */
+  if (t > 14.7 && t < 17.0) {
+    if (t >= 15.0) only("rust", ...(t > 16.5 ? ["open"] : []));
+    drop(rust, t, 14.72, W / 2, H / 2, 0.36);
+    middle(hundred, H / 2 - pick(300, 260)); middle(light, H / 2 + pick(30, -10));
+    say(hundred, t, [14.95, 15.84], 99); say(light, t, [15.95, 16.03, 16.11], 99);
+    hundred.firstChild.textContent = Math.round(100 * out3(lin(t, 14.85, 15.75))) + "%"; hundred.firstChild.style.minWidth = pick(700, 486) + "px"; hundred.firstChild.style.textAlign = "right";
+    waves.forEach((w, n) => { const u = ((t - 14.7) * 0.7 + n / 4) % 1; w.style.scale = 1 + u * 12; w.style.opacity = 1 - u; });
+    peeks.style.top = H - pick(205, 330) + (1 - back(lin(t, 15.0, 15.45))) * 420 + Math.sin(t * 5) * 6 + "px";
+    hundred.style.scale = 1 + 0.03 * lin(t, 14.8, 16.9);
+  }
+  if (t > 16.4 && t < 18.8) {
+    if (t >= 17.0) only("open", ...(t > 18.3 ? ["bye"] : []));
+    drop(open, t, 16.5, W / 2, H / 2, 0.36);
+    const at = pick([[90, 60, -7], [1210, 40, 6], [60, 660, 5], [1230, 650, -6]], [[-60, 60, -7], [560, 110, 6], [-40, 860, 5], [570, 900, -6]]);
+    cards.forEach((c, n) => { const u = back(lin(t, 16.62 + n * 0.09, 17.1 + n * 0.09)), [x, y, r] = at[n], drift = lin(t, 16.6, 18.8) * 26; c.style.left = x + "px"; c.style.top = y - drift * (n % 2 ? 1 : 0.5) + "px"; c.style.transform = `scale(${0.4 + 0.6 * u}) rotate(${r * u}deg)`; c.style.opacity = lin(t, 16.62 + n * 0.09, 16.75 + n * 0.09); });
+    middle(free, H / 2 - pick(86, 72)); say(free, t, [16.6, 17.04, 17.32, 17.52], 99);
+    free.style.textShadow = `0 0 40px ${SAND},0 0 40px ${SAND},0 0 70px ${SAND},0 0 90px ${SAND}`;
+  }
+  /* 6 */
+  if (t > 18.25) {
+    if (t >= 18.8) only("bye");
+    drop(bye, t, 18.3, W / 2, H / 2, 0.36);
+    face.art.style.top = (1 - back(lin(t, 18.42, 18.85))) * high * 1.2 + "px"; name.art.style.left = -cut - (1 - out3(lin(t, 18.6, 19.0))) * (wide - cut) + "px";
+    middle(easy, pick(540, 660)); say(easy, t, [19.12, 19.32, 19.44], 99);
+    const v = back(lin(t, 19.55, 19.95)); link.style.left = "50%"; link.style.top = pick(712, 830) + "px"; link.style.opacity = lin(t, 19.55, 19.7); link.style.transform = `translate(-50%, ${(1 - v) * 30}px)`;
+  }
+  await Promise.all(waits);
+};

@@ -16,8 +16,9 @@ const tall = shape === "tall";
 const [W, H] = tall ? [1080, 1350] : [1920, 1080];
 const file = (path) => pathToFileURL(join(root, path)).href;
 const when = JSON.parse(readFileSync(join(folder, "marks.json"), "utf8"));
-/* Her pond in two parts, so that she can come up out of the water. */
-const whole = pond("day"), nobody = whole.replace(/<clipPath id="above">[\s\S]*?<\/g>/, "").replace(/<circle cx="1450"[^>]*>/, "").replace(/<ellipse cx="985"[^>]*>/, "").replace(/<path d="M768 736[^>]*>/, "");
+/* Her pond without her: she is drawn apart, and lives. */
+const bare = (tone) => pond(tone).replace(/<clipPath id="above">[\s\S]*?<\/g>/, "").replace(/<ellipse cx="985"[^>]*>/, "").replace(/<path d="M768 736[^>]*>/, "");
+const glyphs = JSON.parse(readFileSync(join(root, "app/src/bar/glyphs.json"), "utf8"));
 const html = `<meta charset="utf8"><style>
 @font-face{font-family:Inter;font-weight:100 900;src:url(${file("tools/presentation/fonts/Inter.ttf")})}
 *{margin:0;box-sizing:border-box}body{width:${W}px;height:${H}px;overflow:hidden;background:#f3e4cb;font-family:Inter;color:#302f35}
@@ -25,6 +26,7 @@ const html = `<meta charset="utf8"><style>
 .world svg.pond,.world>svg{position:absolute;inset:0}img.shot{position:absolute;inset:0;width:1920px;height:1080px}
 h1{position:absolute;font-weight:750;letter-spacing:-.035em;line-height:1.02;white-space:nowrap}h1 b{font-weight:750;display:inline-block}
 .patch{position:absolute;left:1688px;top:940px;width:232px;height:104px}
+.sign{position:absolute;border-radius:999px}.sign h1{position:static}
 .tag{position:absolute;border-radius:999px;font-weight:650;letter-spacing:-.01em}
 </style><body><div class="all" id="a"></div><script>
 const W=${W},H=${H},TALL=${tall},MARKS=${JSON.stringify(when)};
@@ -33,7 +35,7 @@ const mix=(a,b,u)=>a+(b-a)*u;
 const el=(html)=>{const d=document.createElement("div");d.innerHTML=html.trim();return d.firstChild};
 const a=document.getElementById("a");
 /* A camera on a desktop of 1920x1080: what is in the middle, and how near. */
-const look=(world,x,y,z)=>{world.style.transform="translate("+(W/2-x*z)+"px,"+(H/2-y*z)+"px) scale("+z+")"};
+const look=(world,x,y,z)=>{const w=W/2/z,h=H/2/z;x=clamp(x,w,1920-w);y=clamp(y,h,1080-h);world.style.transform="translate("+(W/2-x*z)+"px,"+(H/2-y*z)+"px) scale("+z+")"};
 const scene=(name)=>{const s=el('<div class="all" style="visibility:hidden"><div class="world"><img class="shot"><div class="patch"></div></div></div>');a.append(s);s.shot=s.querySelector("img");s.world=s.querySelector(".world");s.name=name;return s};
 const words=(s,size,style="")=>{const h=el("<h1 style='font-size:"+size+"px;"+style+"'>"+s.split(" ").map(w=>"<b>"+w+"</b>").join(" ")+"</h1>");return h};
 /* Words come up one after another, each when it is said. */
@@ -46,8 +48,14 @@ mkdirSync(join(folder, "page"), { recursive: true });
 const { writeFileSync } = await import("node:fs");
 const where = join(folder, "page", `${shape}-${from}.html`);
 writeFileSync(where, html);
+for (const tone of ["day", "night"]) {
+  const still = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await still.setContent(`<style>*{margin:0}svg{display:block}</style>${bare(tone)}`);
+  await still.screenshot({ path: join(folder, "page", `bare-${tone}-${shape}-${from}.png`) });
+  await still.close();
+}
 await page.goto(pathToFileURL(where).href);
-await page.evaluate(readFileSync(join(root, "tools/presentation/launch-scenes.js"), "utf8").replace("/*ART*/", `const ART=${JSON.stringify({ nobody, side: marks.side, front: marks.front, asleep: marks.asleep, water: "", logo: file("docs/brand/png/logo.png"), logoLight: file("docs/brand/png/logowhite.png"), day: file("tools/presentation/grounds/day.png"), night: file("tools/presentation/grounds/night.png"), mock: ["poster", "stickers", "pin", "mug"].map((name) => file(`docs/brand/mockups/${name}.jpg`)), shots: pathToFileURL(join(folder, "shots")).href, looks: ["booki", "windows", "desk", "air", "ink", "candy"].map((name) => pathToFileURL(join(folder, "looks", `${name}.png`)).href) })};`));
+await page.evaluate(readFileSync(join(root, "tools/presentation/launch-scenes.js"), "utf8").replace("/*ART*/", `const ART=${JSON.stringify({ bare: Object.fromEntries(["day", "night"].map((tone) => [tone, pathToFileURL(join(folder, "page", `bare-${tone}-${shape}-${from}.png`)).href])), side: marks.side, dock: marks.dock, glyphs, logo: file("docs/brand/png/logo.png"), day: file("tools/presentation/grounds/day.png"), night: file("tools/presentation/grounds/night.png"), mock: ["poster", "stickers", "pin", "mug"].map((name) => file(`docs/brand/mockups/${name}.jpg`)), shots: pathToFileURL(join(folder, "shots")).href })};`));
 await page.evaluate(() => document.fonts.ready);
 mkdirSync(out, { recursive: true });
 for (let frame = Number(from); frame < Number(to); frame++) {
