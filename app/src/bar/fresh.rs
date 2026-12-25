@@ -11,6 +11,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub(crate) enum New {
     One(String),
     All,
+    /// These, by the names people give them; none is all. They are looked for
+    /// first if they were not.
+    Named(Vec<String>),
     /// The ones that wait do not begin; the one at work ends.
     Stop,
     /// Not this version.
@@ -35,6 +38,8 @@ pub(crate) struct Fresh {
     pub done: HashSet<String>,
     pub failed: HashMap<String, String>,
     pub parts: bool,
+    /// Asked for by name while winget still looks.
+    pub wants: Option<Vec<String>>,
     /// How many were asked for since nothing was going on.
     pub many: usize,
     /// Of those, the ones that went wrong, and whether Windows is to start
@@ -74,6 +79,25 @@ impl Fresh {
         let left =
             |one: &&AppUpdate| !ignored.contains(&key(one)) && !self.done.contains(&key(one));
         all.find(|one| its(one) && left(one))
+    }
+
+    /// The ones that are called so: "Chrome" is "Google Chrome" too.
+    pub(crate) fn called(&self, names: &[String], ignored: &[String]) -> Vec<String> {
+        let words = |name: &str| {
+            let plain = name.to_lowercase();
+            let all = plain.split(|c: char| !c.is_alphanumeric());
+            let all: Vec<String> = all.filter(|one| !one.is_empty()).map(Into::into).collect();
+            all
+        };
+        let its = |one: &&AppUpdate| {
+            let there = words(&one.name);
+            let mut asked = names.iter().map(|name| words(name));
+            names.is_empty()
+                || asked
+                    .any(|asked| !asked.is_empty() && asked.iter().all(|word| there.contains(word)))
+        };
+        let all = self.shown(ignored, &HashSet::new()).into_iter();
+        all.filter(its).map(|one| one.id.clone()).collect()
     }
 
     /// Which one is at work: its place among those that were asked for, how

@@ -107,6 +107,53 @@ fn profile_save_now(app: &AppHandle, name: String, overwrite: Option<bool>) -> R
     Ok(())
 }
 
+/// Another profile, as the dock is now, and in use: what it was before stays in
+/// its own, that is made if it had none and called `first`. Says which it is.
+pub(crate) fn begin(app: &AppHandle, name: &str, first: &str) -> Result<String, String> {
+    let live = config::load();
+    let free = |name: &str| !names().iter().any(|one| one.eq_ignore_ascii_case(name));
+    if !free(name) {
+        return Err("BOOKI_PROFILE_EXISTS".into());
+    }
+    let mut before = live.last_profile.clone();
+    if before.is_empty() {
+        let mut all =
+            std::iter::once(first.to_string()).chain((2..99).map(|nth| format!("{first} {nth}")));
+        let there = |one: &String| free(one) && !one.eq_ignore_ascii_case(name);
+        before = all.find(there).ok_or("BOOKI_PROFILE_EXISTS")?;
+        profile_save_now(app, before.clone(), None)?;
+    } else {
+        let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
+        profile_store::keep(&profiles_dir(), &live)?;
+    }
+    profile_save_now(app, name.into(), None)?;
+    Ok(before)
+}
+
+/// It is put on by itself at those hours, and out of them the one that is
+/// said for the rest, or `rest`.
+pub(crate) fn give_hours(
+    app: &AppHandle,
+    name: &str,
+    hours: &crate::assistant::Hours,
+    rest: &str,
+) -> Result<(), String> {
+    config::update(|cfg| {
+        let rules = &mut cfg.profile_rules;
+        rules.enabled = true;
+        rules.schedule_profile = name.into();
+        rules.schedule_from.clone_from(&hours.from);
+        rules.schedule_to.clone_from(&hours.to);
+        rules.schedule_days.clone_from(&hours.days);
+        if (rules.other_profile.is_empty() || rules.other_profile == name) && rest != name {
+            rules.other_profile = rest.into();
+        }
+        Ok(())
+    })?;
+    let _ = app.emit("booki://config-changed", ());
+    Ok(())
+}
+
 /// Make the named profile the active config; repositions windows and tells
 /// every surface to re-read. Returns the applied config.
 pub(crate) async fn profile_apply(

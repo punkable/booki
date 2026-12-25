@@ -16,8 +16,55 @@ pub(crate) enum Also {
     Note(String),
     Timer(i64),
     Profile(String),
+    /// Another profile, with what was proposed, and maybe its hours.
+    Born(String, Option<Hours>),
+    /// The hours of one there is.
+    Timed(String, Hours),
+    /// Programs that may have a newer version; none said, all of them.
+    Update(Vec<String>),
     /// Its name, its path and what it is told.
     Open(String, String, Vec<String>),
+}
+
+/// When a profile is put on by itself: "09:00", "18:00" and the days, 0 being
+/// Sunday.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Hours {
+    pub from: String,
+    pub to: String,
+    pub days: Vec<u8>,
+}
+fn days(act: &Value) -> Vec<u8> {
+    let days = act["days"].as_array().into_iter().flatten();
+    let days = days.filter_map(|day| u8::try_from(day.as_u64()?).ok());
+    let mut days: Vec<u8> = days.filter(|day| *day < 7).collect();
+    days.sort_unstable();
+    days.dedup();
+    days
+}
+fn hours(act: &Value) -> Option<Hours> {
+    let time = |key: &str| act[key].as_str().and_then(chores::time_of);
+    let (from, to) = (time("from")?, time("to")?);
+    let days = Some(days(act)).filter(|days| !days.is_empty());
+    let days = days.unwrap_or_else(|| (1..6).collect());
+    (from != to).then_some(Hours { from, to, days })
+}
+
+/// A new profile, or the hours of one there is: that one is not made again.
+fn profile(act: &Value, profiles: &[String]) -> Option<Also> {
+    let odd = |c: char| c.is_control() || "\\/:*?\"<>|.".contains(c);
+    let name = short(&act["name"], 40)?.replace(odd, " ");
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let hours = hours(act);
+    let there = profiles
+        .iter()
+        .find(|one| one.to_lowercase() == name.to_lowercase());
+    match (there, hours) {
+        _ if name.is_empty() => None,
+        (Some(there), Some(hours)) => Some(Also::Timed(there.clone(), hours)),
+        (Some(there), None) => Some(Also::Profile(there.clone())),
+        (None, hours) => Some(Also::Born(name, hours)),
+    }
 }
 
 /// The widget that keeps this: the first there is, or a new one.
@@ -78,11 +125,7 @@ fn task(act: &Value, pins: &mut Vec<PinnedApp>, now: &Now) -> Option<Also> {
             new["remind"]["date"] = date.clone().into();
             says = format!("{says} · {date}");
         }
-        let days = act["days"].as_array().into_iter().flatten();
-        let mut days: Vec<u64> = days.filter_map(Value::as_u64).filter(|d| *d < 7).collect();
-        days.sort_unstable();
-        days.dedup();
-        new["remind"]["days"] = days.into();
+        new["remind"]["days"] = days(act).into();
     }
     Some(Also::Task(says))
 }
@@ -122,6 +165,14 @@ pub(super) fn apply(
                 let pin = board.opens(act["id"].as_str()?)?;
                 Some(Also::Open(pin.name, pin.path, pin.args))
             }
+            "newProfile" | "hours" => profile(act, profiles),
+            "update" => {
+                let names = act["names"].as_array().into_iter().flatten();
+                let names: Vec<String> = names.filter_map(|one| short(one, 60)).take(20).collect();
+                // Which ones is said, or that it is all of them.
+                let clear = !names.is_empty() || act["all"] == true;
+                clear.then_some(Also::Update(names))
+            }
             "profile" => {
                 let name = act["name"].as_str()?;
                 let mut all = profiles.iter();
@@ -154,6 +205,36 @@ mod tests {
         second: 0,
         ms: 1_798_135_200_000,
     };
+
+    #[test]
+    fn a_profile_is_made_with_its_hours_and_one_there_is_only_gets_them() {
+        let known = ["Home".to_string()];
+        let said = |act: Value| {
+            let around = (&NOW, known.as_slice());
+            apply(&[act], &Board::empty(), &mut Vec::new(), around)
+        };
+        let at = |days: &[u8]| Hours {
+            from: "09:00".into(),
+            to: "18:00".into(),
+            days: days.to_vec(),
+        };
+        let new = json!({ "act": "newProfile", "name": " Wo/rk. ", "from": "9:00", "to": "18:00" });
+        let week = at(&[1, 2, 3, 4, 5]);
+        assert_eq!(said(new), [Also::Born("Wo rk".into(), Some(week))]);
+        let new = json!({ "act": "newProfile", "name": "Games", "from": "late" });
+        assert_eq!(said(new), [Also::Born("Games".into(), None)]);
+        let timed = json!({ "act": "hours", "name": "home", "from": "9:00", "to": "18:00", "days": [6, 0, 6, 9] });
+        assert_eq!(said(timed), [Also::Timed("Home".into(), at(&[0, 6]))]);
+        let again = json!({ "act": "newProfile", "name": "HOME" });
+        assert_eq!(said(again), [Also::Profile("Home".into())]);
+        assert!(said(json!({ "act": "newProfile", "name": "//" })).is_empty());
+        // Everything is updated only when that is what was said.
+        assert!(said(json!({ "act": "update" })).is_empty());
+        let all = json!({ "act": "update", "all": true });
+        assert_eq!(said(all), [Also::Update(Vec::new())]);
+        let one = json!({ "act": "update", "names": ["Paint"] });
+        assert_eq!(said(one), [Also::Update(vec!["Paint".into()])]);
+    }
 
     #[test]
     fn tasks_and_notes_are_added_and_nothing_written_is_lost() {

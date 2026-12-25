@@ -38,6 +38,8 @@ pub(super) struct Chat {
     pub kept: String,
     /// Something was answered while nobody looked.
     pub news: bool,
+    /// The profile that goes out of the hours of a new one.
+    rest: String,
     /// The person went to another window while she was at it: her panel stays
     /// until it can be read, and shuts by itself.
     pub left: bool,
@@ -461,7 +463,26 @@ impl Stage {
         for one in all {
             match one {
                 // These went with the pins.
-                Also::Task(_) | Also::Note(_) => {}
+                Also::Task(_) | Also::Note(_) | Also::Born(..) => {}
+                Also::Update(names) => self.use_fresh(super::fresh::New::Named(names)),
+                Also::Timed(name, hours) => {
+                    let mut rest = std::mem::take(&mut self.desk.chat.rest);
+                    if rest.is_empty() {
+                        rest.clone_from(&self.cfg.last_profile);
+                    }
+                    if let Err(error) = crate::profiles::give_hours(&self.app, &name, &hours, &rest)
+                    {
+                        log::warn!("profile: {error}");
+                        super::desk::fail("overhaul.failed");
+                        continue;
+                    }
+                    let says = words(native_text::current()).get("prof.timed");
+                    let says = says
+                        .replace("{name}", &name)
+                        .replace("{from}", &hours.from)
+                        .replace("{to}", &hours.to);
+                    self.say(super::notes::Note::done("clock", says));
+                }
                 Also::Open(name, path, args) => {
                     let pin = crate::config::PinnedApp {
                         name,
@@ -828,7 +849,30 @@ impl Stage {
                 let Some((pins, mut settings)) = talk.draft.take() else {
                     return;
                 };
-                let also = std::mem::take(&mut talk.also);
+                let mut also = std::mem::take(&mut talk.also);
+                let born = also.iter().find_map(|one| match one {
+                    Also::Born(name, _) => Some(name.clone()),
+                    _ => None,
+                });
+                if let Some(name) = born {
+                    // What was proposed is for that one: the dock of now is
+                    // kept before anything of it changes.
+                    let first = words(native_text::current()).get("prof.first");
+                    let rest = match crate::profiles::begin(&self.app, &name, first) {
+                        Ok(rest) => rest,
+                        Err(error) => {
+                            log::warn!("profile: {error}");
+                            (talk.draft, talk.also) = (Some((pins, settings)), also);
+                            return super::desk::fail("overhaul.failed");
+                        }
+                    };
+                    for one in &mut also {
+                        if let Also::Born(name, Some(hours)) = one {
+                            self.desk.chat.rest = rest.clone();
+                            *one = Also::Timed(std::mem::take(name), hours.clone());
+                        }
+                    }
+                }
                 became(talk, "accepted");
                 if let Some(pins) = pins {
                     let base = talk.base.take();

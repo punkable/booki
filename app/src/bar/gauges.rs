@@ -950,6 +950,7 @@ impl Stage {
             }
             Heard::Updates(found) => {
                 self.know_updates(found);
+                self.meet_wants();
                 return self.tell_updates();
             }
             _ => {}
@@ -1148,12 +1149,42 @@ impl Stage {
                 let ids = shown.iter().map(|update| update.id.clone()).collect();
                 self.queue_updates(ids);
             }
+            New::Named(names) => {
+                one.wants = Some(names);
+                match one.list {
+                    Some(Ok(_)) => self.meet_wants(),
+                    _ => read_updates(None),
+                }
+            }
             New::Stop => {
                 one.many -= one.queue.len().saturating_sub(1).min(one.many);
                 one.queue.truncate(1);
             }
         }
         self.tell_updates();
+    }
+
+    /// The programs that were asked for by name, now that it is known which of
+    /// them have a newer version.
+    fn meet_wants(&mut self) {
+        let words = words(native_text::current());
+        let fresh = &mut self.desk.fresh;
+        let Some(names) = fresh.wants.take() else {
+            return;
+        };
+        if matches!(fresh.list, Some(Err(_))) {
+            let says = words.get("perr.appInstaller");
+            return self.say(super::notes::Note::failed(says));
+        }
+        let ids = fresh.called(&names, &self.cfg.ignored_updates);
+        if ids.is_empty() {
+            let says = match names.as_slice() {
+                [name] => words.with("up.oneDone", "name", name),
+                _ => words.get("up.none").to_string(),
+            };
+            return self.say(super::notes::Note::done("check", says));
+        }
+        self.queue_updates(ids);
     }
 
     fn skip_updates(&mut self, how: impl FnOnce(&mut Vec<String>)) {

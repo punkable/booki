@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::bar::words::Now;
-pub(crate) use acts::Also;
+pub(crate) use acts::{Also, Hours};
 pub(crate) use go::windows;
 
 #[derive(Serialize, Default)]
@@ -190,8 +190,15 @@ notchMusic brief, playing; notchLive.* is what it shows. The others are true or 
 - \"acts\": {\"act\": \"task\", \"text\": string, \"at\": \"HH:MM\", \"date\": \"YYYY-MM-DD\", \"days\": [0-6, 0 is \
 Sunday]} adds something to do, with a reminder if it has \"at\"; {\"act\": \"note\", \"text\": string} writes a new \
 note; {\"act\": \"timer\", \"minutes\": number} starts a while to focus; {\"act\": \"open\", \"id\": id} opens an \
-app; {\"act\": \"profile\", \"name\": one of \"profiles\"} changes to that profile. \"now\" is the person's \
-date and time.\n\
+app; {\"act\": \"profile\", \"name\": one of \"profiles\"} changes to that profile; {\"act\": \"newProfile\", \"name\": string, \
+\"from\": \"HH:MM\", \"to\": \"HH:MM\", \"days\": [0-6]} makes another dock with that name: the \"dock\", \"remove\", \"do\" and \
+\"settings\" of the same answer are how it is, and the dock of now is kept as it is in its own profile; with hours it \
+is put on by itself at those, without \"days\" from Monday to Friday; {\"act\": \"hours\", \"name\", \"from\", \"to\", \"days\"} \
+gives hours to a profile there is. Only one profile has hours, the one in \"hours\": if another takes its place, say so. \
+Example: \"un modo trabajo de 9 a 18\" -> newProfile \"Trabajo\" with its hours, and the \"dock\" and \"remove\" that leave what \
+is for work. {\"act\": \"update\", \"names\": [names]} or {\"act\": \"update\", \"all\": true} updates programs of this PC with winget: \
+only when the person asks for that. You are not told which have a newer version: Booki looks, and says it. \
+\"now\" is the person's date and time.\n\
 - \"page\" shows a button to a page of Settings when it is the place to go on: home, apps, widgets, dock, notch (and notices), \
 appearance, profiles, activity, learning, plugins, system, about. Privacy, the clipboard, keyboard shortcuts, \
 starting with Windows, notifications of other apps and plugins are changed there by hand: say so and give the page.\n\
@@ -260,6 +267,16 @@ fn about(
     (used, days): &(Vec<(String, usize)>, usize),
 ) -> Value {
     let memory = memory::read();
+    let rules = &config::snapshot().profile_rules;
+    let timed = rules.enabled && !rules.schedule_profile.is_empty();
+    let hours = timed.then(|| {
+        let when = (
+            &rules.schedule_from,
+            &rules.schedule_to,
+            &rules.schedule_days,
+        );
+        json!({ "name": rules.schedule_profile, "from": when.0, "to": when.1, "days": when.2 })
+    });
     let placed = |goes: bool| -> Vec<Value> {
         let some = memory.placed().filter(|(_, does)| *does == goes);
         let some = some.map(|(placed, _)| json!([placed.app, placed.group]));
@@ -267,6 +284,7 @@ fn about(
     };
     json!({
         "profiles": profiles,
+        "hours": hours,
         "memory": memory.likes,
         "placed": placed(true),
         "apart": placed(false),

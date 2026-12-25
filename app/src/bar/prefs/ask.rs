@@ -980,6 +980,13 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     }
 }
 
+/// "09:00–18:00, mon tue wed".
+fn when(to: &Build, at: &crate::assistant::Hours) -> String {
+    let days = at.days.iter().map(|day| to.words.weekday_name(*day));
+    let days: Vec<&str> = days.map(|day| day.trim_end_matches('.')).collect();
+    format!("{}–{}, {}", at.from, at.to, days.join(" "))
+}
+
 /// What a proposal brings besides, as it is told.
 fn brings(to: &Build, one: &Also) -> (&'static str, String) {
     let (glyph, key, name) = match one {
@@ -987,6 +994,20 @@ fn brings(to: &Build, one: &Also) -> (&'static str, String) {
         Also::Note(text) => ("note", "assist.do.note", text.clone()),
         Also::Timer(minutes) => ("timer", "assist.do.timer", minutes.to_string()),
         Also::Profile(name) => ("copy", "assist.do.profile", name.clone()),
+        Also::Born(name, None) => ("copy", "assist.do.born", name.clone()),
+        Also::Born(name, Some(at)) => {
+            let says = to.words.with("assist.do.born", "names", name);
+            return ("copy", format!("{says} · {}", when(to, at)));
+        }
+        Also::Timed(name, at) => (
+            "clock",
+            "assist.do.timed",
+            format!("{name} · {}", when(to, at)),
+        ),
+        Also::Update(names) if names.is_empty() => {
+            return ("download", to.t("assist.do.updateAll").into());
+        }
+        Also::Update(names) => ("download", "assist.do.update", names.join(", ")),
         Also::Open(name, ..) => ("external", "assist.do.open", name.clone()),
     };
     (glyph, to.words.with(key, "names", &name))
@@ -1418,6 +1439,15 @@ mod tests {
             Also::Note("Shopping".into()),
             Also::Timer(25),
             Also::Profile("Work".into()),
+            Also::Born(
+                "Work".into(),
+                Some(crate::assistant::Hours {
+                    from: "09:00".into(),
+                    to: "18:00".into(),
+                    days: vec![1, 2],
+                }),
+            ),
+            Also::Update(vec!["Paint".into()]),
             Also::Open("Paint".into(), "x".into(), Vec::new()),
         ];
         prefs.open.insert("assist-changes");
@@ -1434,6 +1464,8 @@ mod tests {
             "Icon size: 56 px",
             "To do: Call Ana 09:30",
             "Start focusing: 25 min",
+            "New profile: Work · 09:00–18:00, Mon Tue",
+            "Update: Paint",
             "Open Notch and notices",
             "Now a note",
             "New conversation",
