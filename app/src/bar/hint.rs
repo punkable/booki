@@ -12,7 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::SpriteVisual;
-use windows_numerics::Vector2;
+use windows_numerics::{Vector2, Vector3};
 
 const PAD: [f32; 2] = [10.0, 7.0];
 const MOST: f32 = 280.0;
@@ -25,6 +25,8 @@ pub(super) struct Hint {
     visual: SpriteVisual,
     /// The name, the line under it and the place.
     shown: Option<(String, String, [i32; 4])>,
+    /// The size of its window, that may be more than the name needs.
+    room: [f32; 2],
     /// It fades, and is out of the way then.
     pub gone_at: Option<Instant>,
     /// Nothing moves on this PC.
@@ -39,12 +41,15 @@ impl Hint {
         let interop: ICompositorDesktopInterop = paint.compositor.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(window, true)? };
         let visual = paint.compositor.CreateSpriteVisual()?;
-        target.SetRoot(&visual)?;
+        let root = paint.compositor.CreateContainerVisual()?;
+        root.Children()?.InsertAtTop(&visual)?;
+        target.SetRoot(&root)?;
         Ok(Self {
             window,
             _target: target,
             visual,
             shown: None,
+            room: [0.0; 2],
             gone_at: None,
             calm: false,
         })
@@ -134,7 +139,22 @@ impl Hint {
             inside(x, area[0], area[2], w),
             inside(y, area[1], area[3], h),
         ];
-        let place = [at[0], at[1], w, h].map(|side| side as i32);
+        // Windows changes the size of a window before what is in it is another:
+        // from one name to the next it never gets smaller, and none is cut.
+        let seen = self.shown.is_some() || self.gone_at.is_some();
+        let room = match seen {
+            true => [self.room[0].max(w), self.room[1].max(h)],
+            false => [w, h],
+        };
+        let [more, tall] = [room[0] - w, room[1] - h];
+        let off = match edge {
+            "top" => [more / 2.0, 0.0],
+            "left" => [0.0, tall / 2.0],
+            "right" => [more, tall / 2.0],
+            _ => [more / 2.0, tall],
+        };
+        let off = off.map(f32::floor);
+        let place = [at[0] - off[0], at[1] - off[1], room[0], room[1]].map(|side| side as i32);
         let next = (name.to_string(), detail.to_string(), place);
         if let Some(shown) = &mut self.shown {
             if *shown == next {
@@ -179,6 +199,8 @@ impl Hint {
         let brush = paint.compositor.CreateSurfaceBrushWithSurface(&surface)?;
         self.visual.SetBrush(&brush)?;
         self.visual.SetSize(Vector2::new(w, h))?;
+        self.visual.SetOffset(Vector3::new(off[0], off[1], 0.0))?;
+        self.room = room;
         let [x, y, w, h] = place;
         let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
         // From one to the next it is the same one: only the first comes in.
