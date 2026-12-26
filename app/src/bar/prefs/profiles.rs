@@ -411,7 +411,13 @@ fn compare(to: &mut Build, review: &Review) {
         to.y += 16.0;
     }
     to.open();
-    for (label, before, after) in changes(&now, &review.next) {
+    let mut next = review.next.clone();
+    if matches!(review.from, From::Profile(_)) {
+        for key in crate::profiles::PERSONS {
+            next[key] = now[key].clone();
+        }
+    }
+    for (label, before, after) in changes(&now, &next) {
         let says = match (short(to, &before), short(to, &after)) {
             (Some(before), Some(after)) => format!("{before} → {after}"),
             _ => String::new(),

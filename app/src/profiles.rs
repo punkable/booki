@@ -158,6 +158,49 @@ pub(crate) async fn profile_apply(
     util::blocking(move || switch_to(&name, expected)).await?
 }
 
+/// About this PC and this person, and not about a way of working: a profile
+/// saved before one of these was changed does not bring back what it was.
+pub(crate) const PERSONS: [&str; 19] = [
+    "appNotices",
+    "assistantGlobal",
+    "assistantModel",
+    "assistantWeekly",
+    "autostart",
+    "backupFolder",
+    "clipboardHistoryLimit",
+    "clipboardImages",
+    "clipboardPersist",
+    "clipboardRetentionDays",
+    "clipboardSensitiveGuard",
+    "contextMenu",
+    "ignoredAppSuggestions",
+    "ignoredUpdates",
+    "language",
+    "nativeMaterial",
+    "pluginTerms",
+    "profileRules",
+    "usageRecommendationsEnabled",
+];
+
+/// A profile as it is put on, over the settings there are.
+fn of_the_person(profile: &Config, live: &Config) -> Result<Config, String> {
+    let json = |cfg: &Config| serde_json::to_value(cfg).map_err(|e| e.to_string());
+    let (mut next, live) = (json(profile)?, json(live)?);
+    for key in PERSONS {
+        next[key] = live[key].clone();
+    }
+    // The looks that were kept are at hand in all of them.
+    let looks = |all: &serde_json::Value| all["looks"].as_array().cloned().unwrap_or_default();
+    let mut all = looks(&live);
+    for look in looks(&next) {
+        if !all.iter().any(|one| one["name"] == look["name"]) {
+            all.push(look);
+        }
+    }
+    next["looks"] = all.into();
+    serde_json::from_value(next).map_err(|e| e.to_string())
+}
+
 pub(crate) fn switch_to(name: &str, expected: Option<Config>) -> Result<Config, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     let live = config::load();
@@ -176,19 +219,7 @@ pub(crate) fn switch_to(name: &str, expected: Option<Config>) -> Result<Config, 
     profile_store::keep(&profiles_dir(), &live)?;
     cfg.last_profile = name.trim().to_string();
     cfg.auto_saved = false;
-    // The switching rules are global: a profile saved before they changed
-    // must not bring back its old copy of them.
-    cfg.profile_rules = live.profile_rules;
-    cfg.app_notices = live.app_notices;
-    cfg.backup_folder = live.backup_folder;
-    // About this PC and this person, not about a way of working.
-    cfg.plugin_terms = live.plugin_terms;
-    cfg.ignored_updates = live.ignored_updates;
-    cfg.clipboard_persist = live.clipboard_persist;
-    cfg.clipboard_retention_days = live.clipboard_retention_days;
-    cfg.clipboard_history_limit = live.clipboard_history_limit;
-    cfg.clipboard_sensitive_guard = live.clipboard_sensitive_guard;
-    apply_config_snapshot(cfg)
+    apply_config_snapshot(of_the_person(&cfg, &live)?)
 }
 pub(crate) async fn profile_preview(name: String) -> Result<profile_store::Preview, String> {
     util::blocking(move || profile_preview_now(name)).await?
@@ -260,6 +291,35 @@ fn profile_delete_now(name: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_profile_brings_its_dock_and_not_what_is_of_the_person() {
+        let look = |name: &str| serde_json::json!({ "name": name, "look": {} });
+        let live = Config {
+            language: "es".into(),
+            autostart: false,
+            usage_recommendations_enabled: false,
+            looks: vec![look("Sea"), look("Night")],
+            icon_size: 40,
+            ..Default::default()
+        };
+        let old = Config {
+            language: "en".into(),
+            autostart: true,
+            usage_recommendations_enabled: true,
+            looks: vec![look("Night"), look("Old")],
+            icon_size: 60,
+            ..Default::default()
+        };
+        let next = of_the_person(&old, &live).unwrap();
+        assert_eq!((next.icon_size, next.language.as_str()), (60, "es"));
+        assert!(!next.autostart && !next.usage_recommendations_enabled);
+        let names = next.looks.iter().map(|one| one["name"].as_str().unwrap());
+        assert_eq!(names.collect::<Vec<_>>(), ["Sea", "Night", "Old"]);
+        // Each of them is a setting there is.
+        let all = serde_json::to_value(&live).unwrap();
+        assert!(PERSONS.iter().all(|key| all.get(key).is_some()));
+    }
 
     #[test]
     fn switching_rules_follow_a_renamed_profile() {

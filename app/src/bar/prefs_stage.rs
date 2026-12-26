@@ -132,8 +132,6 @@ pub(crate) enum Said {
     Live(u32, String),
     /// To the question of this number.
     Answer(u32, Result<Box<crate::assistant::Answer>, String>),
-    /// What was accepted, now that the dock is as it was accepted.
-    Begins(Vec<crate::assistant::Also>),
     /// What Booki did by itself, and which of its deeds it was.
     Did(&'static str, Result<crate::assistant::Done, String>),
     /// The key was taken, or why not.
@@ -533,6 +531,15 @@ impl Stage {
         // The talk is also held by the dock, with Settings shut.
         let fact = match fact {
             Fact::Talk(said) => return self.heard_talk(said),
+            // These were asked for: with Settings shut meanwhile, they are done
+            // all the same.
+            Fact::Site(address, icon, group) => return self.add_site(&address, icon, group),
+            Fact::Chosen(path, value) if self.desk.prefs.is_none() => {
+                if crate::settings_file::change_settings(json!({ path: value })).is_err() {
+                    super::desk::fail("status.saveError");
+                }
+                return tell(Tell::Settings);
+            }
             fact => fact,
         };
         let Some(open) = &mut self.desk.prefs else {
@@ -582,18 +589,6 @@ impl Stage {
                 ask_tools();
             }
             Fact::Recovery(what) => facts.recovery = what,
-            Fact::Site(address, icon, group) => {
-                let host = address.split("://").nth(1).unwrap_or(&address);
-                let host = host.split(['/', '?', '#', ':']).next().unwrap_or(host);
-                let name = host.trim_start_matches("www.").to_string();
-                self.change(|pins| {
-                    let id = super::pins::add(pins, group.as_deref(), &name, &address, "app");
-                    if let Some(pin) = super::pins::find_mut(pins, &id) {
-                        pin.icon = icon;
-                    }
-                });
-                return;
-            }
             Fact::Review(review) => {
                 open.state.carry.asks = None;
                 open.state.carry.word.clear();
@@ -616,7 +611,7 @@ impl Stage {
                 open.state.written.clear();
                 open.panel.scroll_to(0.0);
             }
-            Fact::Talk(_) => return,
+            Fact::Talk(_) | Fact::Site(..) => return,
             Fact::Missing(all) => facts.missing = all.into_iter().collect(),
             Fact::ClipFailed(failed) => facts.clip_failed = failed,
             Fact::Cities(all) => {
@@ -645,6 +640,19 @@ impl Stage {
             Fact::PinKeys(id, why, keys) => open.state.refused = Some((id, why, keys)),
             Fact::Look => {}
         }
+        self.renew_prefs();
+    }
+
+    fn add_site(&mut self, address: &str, icon: Option<String>, group: Option<String>) {
+        let host = address.split("://").nth(1).unwrap_or(address);
+        let host = host.split(['/', '?', '#', ':']).next().unwrap_or(host);
+        let name = host.trim_start_matches("www.").to_string();
+        self.change(|pins| {
+            let id = super::pins::add(pins, group.as_deref(), &name, address, "app");
+            if let Some(pin) = super::pins::find_mut(pins, &id) {
+                pin.icon = icon;
+            }
+        });
         self.renew_prefs();
     }
 

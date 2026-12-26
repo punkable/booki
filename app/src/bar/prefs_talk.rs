@@ -362,7 +362,6 @@ impl Stage {
                 return;
             }
             Said::Did(..) => return,
-            Said::Begins(also) => return self.bring_about(also),
             Said::Quota(all) => talk.quota = all,
             Said::Models(all) => talk.models = all,
             Said::Sends(all) => talk.sends = Some(all),
@@ -918,14 +917,8 @@ impl Stage {
                 talk.undo = (!before.is_empty()).then_some(Value::Object(before));
                 talk.after = Some(Value::Object(settings.clone()));
                 self.keep_all(settings);
-                let waits = |one: &Also| !matches!(one, Also::Task(_) | Also::Note(_));
-                if also.iter().any(waits) {
-                    // Once the pins are on the disk: some of it counts on them.
-                    spawn(async move {
-                        std::thread::sleep(Duration::from_millis(500));
-                        know(Fact::Talk(Said::Begins(also)));
-                    });
-                }
+                // The pins are changed by now, and some of it counts on them.
+                self.bring_about(also);
             }
             "ask-undo" => {
                 let Some(Value::Object(before)) = talk.undo.take() else {
