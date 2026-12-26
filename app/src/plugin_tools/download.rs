@@ -320,7 +320,8 @@ pub(super) fn direct_file(
         .next()
         .and_then(|u| u.rsplit('/').next())
         .map(|n| {
-            n.chars()
+            util::percent_decoded(n)
+                .chars()
                 .filter(|c| c.is_alphanumeric() || "._- ".contains(*c))
                 .collect::<String>()
         })

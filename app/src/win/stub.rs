@@ -188,6 +188,9 @@ pub fn set_clipboard_text(_text: &str) -> bool {
     false
 }
 
+pub fn clipboard_paste() -> Option<String> {
+    None
+}
 pub fn clipboard_get_text() -> Option<String> {
     None
 }

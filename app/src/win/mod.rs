@@ -115,18 +115,18 @@ pub fn opencode_windows() -> Vec<isize> {
 #[allow(unused_imports)]
 pub use stub::{
     app_icon_png, assoc_executable, audio_connect, audio_devices, bluetooth_radio,
-    clipboard_get_image, clipboard_get_text, close_window, cursor_at_edge, cursor_in_rects,
-    cursor_near_window, desktop, desktop_foreground, device_batteries, empty_trash,
-    file_description, file_thumbnail, focus_window, foreground_exe, foreground_is_capture,
-    foreground_maximized_on, foreground_occludes, foreground_place, get_autostart, index_rows,
-    is_fullscreen_on, known_folders, let_menu_finish, list_windows, lock_screen, media_next,
-    media_now_playing, media_prev, media_seek, media_toggle, move_paths, move_window,
-    notice_access, notice_list, notice_remove, on_fixed_disk, packaged_apps, private_memory,
-    protect_data, quiet_update_supported, raise_topmost, repair_autostart, send_with_blip,
-    set_autostart, set_background_priority, set_capture_visible, set_clipboard_image,
-    set_clipboard_text, shell_name, shortcut, sleep, sync_context_menu, take_off_clipboard,
-    taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data, volume_get,
-    volume_set, watch_wifi, wifi_status, work_area, work_area_ex,
+    clipboard_get_image, clipboard_get_text, clipboard_paste, close_window, cursor_at_edge,
+    cursor_in_rects, cursor_near_window, desktop, desktop_foreground, device_batteries,
+    empty_trash, file_description, file_thumbnail, focus_window, foreground_exe,
+    foreground_is_capture, foreground_maximized_on, foreground_occludes, foreground_place,
+    get_autostart, index_rows, is_fullscreen_on, known_folders, let_menu_finish, list_windows,
+    lock_screen, media_next, media_now_playing, media_prev, media_seek, media_toggle, move_paths,
+    move_window, notice_access, notice_list, notice_remove, on_fixed_disk, packaged_apps,
+    private_memory, protect_data, quiet_update_supported, raise_topmost, repair_autostart,
+    send_with_blip, set_autostart, set_background_priority, set_capture_visible,
+    set_clipboard_image, set_clipboard_text, shell_name, shortcut, sleep, sync_context_menu,
+    take_off_clipboard, taskbar_autohide, toggle_window, trash_count, trash_paths, unprotect_data,
+    volume_get, volume_set, watch_wifi, wifi_status, work_area, work_area_ex,
 };
 #[cfg(not(windows))]
 #[allow(unused_imports)]

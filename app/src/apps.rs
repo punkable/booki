@@ -35,6 +35,9 @@ const ERROR_ELEVATION_REQUIRED: i32 = 740;
 /// slow disk, an offline share or a permission prompt: keep it off the UI thread.
 pub fn launch(path: &str, args: &[String]) -> Result<(), String> {
     let path = validate_launch_target(path)?;
+    // What Booki starts is as important as Booki is then, for as long as it
+    // runs: at sign-in it was left behind every other program.
+    crate::win::set_background_priority(false);
     let p = Path::new(path);
 
     // Direct spawn works for plain executables.
@@ -115,6 +118,15 @@ pub fn reveal(path: &str) -> Result<(), String> {
     }
 }
 
+/// As programs read their command line: the bars before the closing quote are
+/// doubled, or `"C:\Photos\"` would go on into what follows.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn quoted(arg: &str) -> String {
+    let plain: String = arg.replace('"', "").chars().take(1024).collect();
+    let bars = plain.len() - plain.trim_end_matches('\\').len();
+    format!("\"{plain}{}\"", "\\".repeat(bars))
+}
+
 #[cfg(windows)]
 fn shell_open(path: &str, args: &[String]) -> Result<(), String> {
     shell_execute(path, args, None)
@@ -141,12 +153,7 @@ fn shell_execute(path: &str, args: &[String], verb: Option<&str>) -> Result<(), 
         .iter()
         .take(32)
         .filter(|a| !a.contains('\0'))
-        .map(|a| {
-            format!(
-                "\"{}\"",
-                a.replace('"', "").chars().take(1024).collect::<String>()
-            )
-        })
+        .map(|a| quoted(a))
         .collect::<Vec<_>>()
         .join(" ");
     let wparams = wide(&params);
@@ -208,4 +215,16 @@ fn shell_open(path: &str, args: &[String]) -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("failed to open {path}: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quoted;
+
+    #[test]
+    fn an_argument_ends_where_its_quote_does() {
+        assert_eq!(quoted("--flag"), "\"--flag\"");
+        assert_eq!(quoted(r"C:\My Photos\"), "\"C:\\My Photos\\\\\"");
+        assert_eq!(quoted(r#"a "b" c"#), "\"a b c\"");
+    }
 }

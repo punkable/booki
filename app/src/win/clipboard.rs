@@ -5,9 +5,9 @@ pub(crate) fn clipboard_sequence() -> u32 {
     unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() }
 }
 
-/// Open the clipboard to write. Another program can hold it for an instant
+/// Open the clipboard when it is free. Another program can hold it for an instant
 /// (a clipboard manager, a remote desktop), so a copy waits for its turn.
-unsafe fn open_to_write() -> bool {
+unsafe fn open_in_turn() -> bool {
     for wait in [0, 5, 15, 40, 100] {
         std::thread::sleep(std::time::Duration::from_millis(wait));
         if windows::Win32::System::DataExchange::OpenClipboard(None).is_ok() {
@@ -56,19 +56,33 @@ pub(crate) unsafe fn clipboard_is_off_limits() -> bool {
     !allowed
 }
 
-/// Read the clipboard's plain text (CF_UNICODETEXT), if any and if its owner
-/// did not ask for it to stay out of clipboard histories.
+/// The clipboard's plain text for the history: not what its owner asked to
+/// keep out of it.
 pub(crate) fn clipboard_get_text() -> Option<String> {
+    clipboard_text(true)
+}
+/// The same for the person who pastes it: a password manager only asks that
+/// nobody keeps it.
+pub(crate) fn clipboard_paste() -> Option<String> {
+    clipboard_text(false)
+}
+fn clipboard_text(to_keep: bool) -> Option<String> {
     use windows::Win32::Foundation::HGLOBAL;
     use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
     use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
     const CF_UNICODETEXT: u32 = 13;
     unsafe {
-        if OpenClipboard(None).is_err() {
+        // Whoever pastes waits for its turn, as whoever copies.
+        let open = if to_keep {
+            OpenClipboard(None).is_ok()
+        } else {
+            open_in_turn()
+        };
+        if !open {
             return None;
         }
         let result = (|| {
-            if clipboard_is_off_limits() {
+            if to_keep && clipboard_is_off_limits() {
                 return None;
             }
             let h = GetClipboardData(CF_UNICODETEXT).ok()?;
@@ -176,7 +190,7 @@ pub(crate) fn set_clipboard_image(png: &[u8]) -> bool {
         return false;
     };
     unsafe {
-        if !open_to_write() {
+        if !open_in_turn() {
             return false;
         }
         let _ = EmptyClipboard();
@@ -195,7 +209,7 @@ pub(crate) fn set_clipboard_text(text: &str) -> bool {
     const CF_UNICODETEXT: u32 = 13;
     unsafe {
         let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-        if !open_to_write() {
+        if !open_in_turn() {
             return false;
         }
         let _ = EmptyClipboard();
@@ -227,8 +241,7 @@ pub(crate) fn take_off_clipboard(secret: &str) {
     if secret.is_empty() {
         return;
     }
-    if clipboard_get_text().is_some_and(|text| text.contains(secret)) && unsafe { open_to_write() }
-    {
+    if clipboard_paste().is_some_and(|text| text.contains(secret)) && unsafe { open_in_turn() } {
         unsafe {
             let _ = EmptyClipboard();
             let _ = CloseClipboard();

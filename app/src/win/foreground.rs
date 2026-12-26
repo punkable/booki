@@ -65,7 +65,7 @@ fn front_to_back(mut visit: impl FnMut(HWND) -> bool) {
 }
 
 /// Kept by Windows but not drawn: another virtual desktop, a suspended app.
-fn cloaked(hwnd: HWND) -> bool {
+pub(super) fn cloaked(hwnd: HWND) -> bool {
     use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
     let mut value = 0u32;
     unsafe {

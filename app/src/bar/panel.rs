@@ -1693,7 +1693,7 @@ impl Panel {
             return;
         };
         let changed = if paste {
-            crate::win::clipboard_get_text().is_some_and(|text| field.write(&text))
+            crate::win::clipboard_paste().is_some_and(|text| field.write(&text))
         } else {
             let chosen = field.selected();
             if chosen.is_empty() {

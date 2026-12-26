@@ -78,6 +78,11 @@ pub(crate) unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BO
     GetWindowThreadProcessId(hwnd, Some(&mut pid));
     let exe = process_image_path(pid).unwrap_or_default();
     let id = window_app_id(hwnd);
+    // Windows keeps the frame of a Store app that was closed, and does not draw
+    // it. Of another program it is a window on another desktop.
+    if id.contains('!') && super::foreground::cloaked(hwnd) {
+        return TRUE;
+    }
     // The frame of a Store app is a program of Windows; its id says which app.
     let named = if id.contains('!') {
         crate::pin_care::app_name(&format!("shell:AppsFolder\\{id}"))
