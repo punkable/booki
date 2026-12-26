@@ -118,6 +118,8 @@ impl Notch {
         self.dirty = true;
         if !self.shows() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            // It is not seen again before it says what it is to say by then.
+            let _ = self.visual.SetOpacity(0.0);
             self.hands.hide();
             self.over = false;
             self.rests_at = None;

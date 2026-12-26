@@ -200,13 +200,16 @@ pub(crate) fn app_volume_set(id: &str, percent: u32, muted: bool) -> Result<(), 
     unsafe {
         let sessions = audio_sessions()?;
         for i in 0..sessions.GetCount().map_err(|e| e.to_string())?.min(256) {
-            let session = sessions.GetSession(i).map_err(|e| e.to_string())?;
-            let control = session
-                .cast::<IAudioSessionControl2>()
-                .map_err(|e| e.to_string())?;
-            let key = control
-                .GetSessionInstanceIdentifier()
-                .map_err(|e| e.to_string())?;
+            // One that ends meanwhile is not the one that was asked for.
+            let Ok(session) = sessions.GetSession(i) else {
+                continue;
+            };
+            let Ok(control) = session.cast::<IAudioSessionControl2>() else {
+                continue;
+            };
+            let Ok(key) = control.GetSessionInstanceIdentifier() else {
+                continue;
+            };
             let matches = key.to_string().unwrap_or_default() == id;
             windows::Win32::System::Com::CoTaskMemFree(Some(key.0.cast()));
             if !matches {

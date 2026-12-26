@@ -152,6 +152,10 @@ pub(super) const ROUND: f32 = 18.0;
 /// does (`motion::SHRINKS`): nearly as small as the notch.
 const SPROUTS: f32 = 3.0;
 
+/// How many pictures of the screen it takes Windows to show what it was told
+/// of what is in a window; the window itself it moves at once.
+const PICTURES: u8 = 3;
+
 /// The card is there enough for the notch under it to go.
 const COVERS: Duration = Duration::from_millis(45);
 
@@ -718,7 +722,13 @@ impl Panel {
             let field = |cell: &super::sheet::Cell| cell.writes();
             self.focus = self.sheet.cells.iter().position(field);
         }
+        let waited = self.waits;
         self.ground(paint, skin)?;
+        if self.opens && (again || left) {
+            // What there was is put out, and Windows has to have seen to that
+            // before its window goes to the other place: it would be seen there.
+            self.waits = if waited > 0 { waited } else { PICTURES };
+        }
         self.dirty = true;
         if self.framed {
             if !again {
@@ -786,7 +796,7 @@ impl Panel {
 
     /// Windows moves it from here on, however busy this thread is.
     fn fold(&mut self, paint: &Paint, opens: bool, away: [f32; 2], from: [f32; 2]) -> Result<()> {
-        const PICTURES: usize = 16;
+        const STEPS: usize = 16;
         let compositor = &paint.compositor;
         let long = if opens { motion::COMES } else { motion::GOES };
         let even = compositor.CreateLinearEasingFunction()?;
@@ -798,8 +808,8 @@ impl Panel {
             let side = 1.0 - motion::SHRINKS * far;
             Vector3::new(side, side, 1.0)
         };
-        for nth in 0..=PICTURES {
-            let time = nth as f32 / PICTURES as f32;
+        for nth in 0..=STEPS {
+            let time = nth as f32 / STEPS as f32;
             let [far, seen] = motion::fold(opens, from, time);
             ways.InsertKeyFrameWithEasingFunction(time, at(far), &even)?;
             sizes.InsertKeyFrameWithEasingFunction(time, size(far), &even)?;
@@ -881,7 +891,7 @@ impl Panel {
         if !self.opens || std::mem::replace(&mut self.known, true) {
             return Ok(());
         }
-        self.laid = 3;
+        self.laid = PICTURES;
         Ok(())
     }
 
@@ -934,7 +944,6 @@ impl Panel {
         // The window does not go before Windows has taken this in: some pictures,
         // and only if something is seen of it that would jump. One that nobody
         // has seen yet, or that keeps its size, waits for nothing.
-        const PICTURES: u8 = 3;
         let grows = (0..2).any(|side| (is[side + 2] - was[side + 2]).abs() >= 0.5);
         let jumps = grows && self.shown && !self.framed && self.seen.is_some();
         self.waits = match (jumps, self.waits) {
