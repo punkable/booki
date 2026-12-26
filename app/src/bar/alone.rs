@@ -9,7 +9,6 @@ use super::words::{words, Words};
 use super::{pins, Update};
 use crate::config::{self, Config, PinnedApp};
 use crate::host::block_on;
-use crate::host::AppHandle;
 use crate::native_text;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -19,9 +18,8 @@ const AGAIN: Duration = Duration::from_secs(4 * 3600);
 /// The last Booki that was told, and the plugins: once each.
 static TOLD: Mutex<String> = Mutex::new(String::new());
 
-pub(super) fn begin(app: &AppHandle) {
+pub(super) fn begin() {
     static ONCE: std::sync::Once = std::sync::Once::new();
-    let app = *app;
     // The bar may begin again: this does not.
     ONCE.call_once(|| {
         std::thread::spawn(move || {
@@ -31,7 +29,7 @@ pub(super) fn begin(app: &AppHandle) {
                 std::thread::sleep(Duration::from_secs(if login { late } else { usual }));
             };
             wait(1, 20);
-            welcome(&app);
+            welcome();
             wait(3, 40);
             explorer_menu();
             wait(4, 30);
@@ -119,20 +117,20 @@ fn first_dock(used: Vec<(String, String)>, words: &Words) -> Vec<PinnedApp> {
     all
 }
 
-fn save(app: &AppHandle, edit: impl FnOnce(&mut Config)) {
+fn save(edit: impl FnOnce(&mut Config)) {
     let saved = config::update(|cfg| {
         edit(cfg);
         Ok(())
     });
     match saved {
         Ok(_) => {
-            let _ = app.emit("booki://config-changed", ());
+            crate::bar::look_again();
         }
         Err(error) => log::warn!("The first steps were not kept: {error}"),
     }
 }
 
-fn welcome(app: &AppHandle) {
+fn welcome() {
     let cfg = config::snapshot();
     let version = env!("CARGO_PKG_VERSION");
     if !cfg.onboarded {
@@ -144,7 +142,7 @@ fn welcome(app: &AppHandle) {
             let all = on_taskbar().into_iter().chain(used).collect();
             first = first_dock(all, words(native_text::current()));
         }
-        save(app, |cfg| {
+        save(|cfg| {
             if !first.is_empty() && cfg.pinned.iter().all(|pin| pin.kind == "separator") {
                 cfg.pinned = first;
             }
@@ -164,7 +162,7 @@ fn welcome(app: &AppHandle) {
         return;
     }
     let tells = part(&cfg.seen_version) != part(version);
-    save(app, |cfg| cfg.seen_version = version.into());
+    save(|cfg| cfg.seen_version = version.into());
     if tells {
         // Said beside the dock: a window nobody asked for is in the way.
         let news = Act::Settings(Some(super::NEWS.into()));

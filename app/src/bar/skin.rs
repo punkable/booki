@@ -2,7 +2,6 @@
 //! chosen and from what Windows says.
 use crate::colour::{contrast, luminance, mix, parse, seen, shown, Lch, Rgb};
 use crate::config::Config;
-use serde::Deserialize;
 
 /// Ink that is read on a light fill, and on a dark one.
 const DARK_INK: Rgb = [0x1b, 0x1b, 0x1b];
@@ -13,21 +12,10 @@ const BLACK: Rgb = [0; 3];
 /// A colour and how much of it covers what is behind (0–1).
 pub(crate) type Tint = (Rgb, f32);
 
-/// The desktop picture under the dock, as `wallpaper.rs` describes it.
-#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
-#[serde(default)]
-pub(crate) struct Picture {
-    pub accent: Option<String>,
-    /// The colours it is made of, the most first.
-    #[serde(default)]
-    pub colours: Vec<String>,
-    #[serde(flatten)]
-    edges: std::collections::HashMap<String, serde_json::Value>,
-}
+pub(crate) use crate::wallpaper::Wallpaper as Picture;
 
 /// What Windows says of itself (`look.rs`).
-#[derive(Deserialize, Clone, Debug, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct World {
     pub accent: Option<String>,
     pub apps_light: bool,
@@ -35,10 +23,8 @@ pub(crate) struct World {
     /// Things move: Windows lets them and the person wants them to.
     pub animations: bool,
     /// What Windows says of it, whatever the person wants here.
-    #[serde(skip)]
     pub animates: bool,
     /// Everything is there almost at once, and nothing changes its shape.
-    #[serde(skip)]
     pub simple: bool,
     pub high_contrast: bool,
     pub text_scale: f32,
@@ -223,14 +209,15 @@ fn legible(fill: Rgb, ink: Rgb, behind: [f32; 2]) -> f32 {
 /// The darkest and the lightest grey that can be behind the bar. One that
 /// steps aside for windows only ever has the desktop picture there.
 fn behind(cfg: &Config, picture: Option<&Picture>) -> [f32; 2] {
-    let tones = (cfg.auto_hide_mode == "smart")
-        .then(|| picture?.edges.get(cfg.edge.as_str()))
-        .flatten();
-    let tone = |name: &str| Some(tones?.get(name)?.as_f64()? as f32);
-    match (tone("dark"), tone("light")) {
-        (Some(dark), Some(light)) => [dark, light],
-        _ => [0.0, 255.0],
-    }
+    let picture = picture.filter(|_| cfg.auto_hide_mode == "smart");
+    let tones = picture.map(|picture| match cfg.edge.as_str() {
+        "top" => picture.top,
+        "left" => picture.left,
+        "right" => picture.right,
+        _ => picture.bottom,
+    });
+    let tones = tones.unwrap_or_default();
+    [tones.dark.into(), tones.light.into()]
 }
 
 pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {

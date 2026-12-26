@@ -46,20 +46,13 @@ pub(crate) fn app_usage() -> AppUsage {
     }
 }
 
-#[derive(serde::Serialize, Clone)]
+#[derive(Clone)]
 pub(crate) struct SystemStats {
     pub(crate) cpu: f32,
     pub(crate) mem: f32,
-    pub(crate) mem_used_mb: u64,
-    pub(crate) mem_total_mb: u64,
     pub(crate) net_down_kbps: u64,
     pub(crate) net_up_kbps: u64,
     pub(crate) disk: f32,
-    pub(crate) disk_used_gb: u64,
-    pub(crate) disk_total_gb: u64,
-    pub(crate) uptime_secs: u64,
-    pub(crate) battery: i32,
-    pub(crate) charging: bool,
 }
 
 /// The last sample, with when it was taken.
@@ -106,7 +99,7 @@ fn collect_system_stats() -> SystemStats {
         down += data.received();
         up += data.transmitted();
     }
-    // Disk usage (aggregate across mounted disks) + system uptime. Keep the disk
+    // Disk usage (aggregate across mounted disks). Keep the disk
     // list cached and just refresh its figures each poll — re-enumerating every
     // volume (opening handles) on every tick was needless work.
     let mut dguard = DISKS.lock().unwrap();
@@ -132,44 +125,26 @@ fn collect_system_stats() -> SystemStats {
     } else {
         0.0
     };
-    let gb = 1024 * 1024 * 1024;
-
-    let (battery, charging) = battery_status();
-
     SystemStats {
         cpu,
         mem,
-        mem_used_mb: used / 1024 / 1024,
-        mem_total_mb: total / 1024 / 1024,
         net_down_kbps: (down as f64 / secs / 1024.0) as u64,
         net_up_kbps: (up as f64 / secs / 1024.0) as u64,
         disk,
-        disk_used_gb: dused / gb,
-        disk_total_gb: dtotal / gb,
-        uptime_secs: sysinfo::System::uptime(),
-        battery,
-        charging,
     }
 }
 
-/// Fullscreen alerts should not wake CPU, network and disk collectors.
-pub(crate) fn battery_status() -> (i32, bool) {
-    // Battery (Windows only). -1 = no battery (e.g. a desktop).
+/// The battery of the PC and whether it charges; none without one. Apart from
+/// the load: it must not wake the collectors of the processor or the network.
+pub(crate) fn battery() -> Option<(f32, bool)> {
     #[cfg(windows)]
-    let (battery, charging) = unsafe {
+    {
         use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-        let mut s = SYSTEM_POWER_STATUS::default();
-        if GetSystemPowerStatus(&mut s).is_ok()
-            && s.BatteryFlag & 128 == 0
-            && s.BatteryLifePercent != 255
-        {
-            (s.BatteryLifePercent as i32, s.ACLineStatus == 1)
-        } else {
-            (-1, false)
-        }
-    };
+        let mut now = SYSTEM_POWER_STATUS::default();
+        unsafe { GetSystemPowerStatus(&mut now) }.ok()?;
+        let there = now.BatteryFlag & 128 == 0 && now.BatteryLifePercent != 255;
+        there.then_some((now.BatteryLifePercent.into(), now.ACLineStatus == 1))
+    }
     #[cfg(not(windows))]
-    let (battery, charging) = (-1i32, false);
-
-    (battery, charging)
+    None
 }

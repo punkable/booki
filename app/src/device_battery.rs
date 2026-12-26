@@ -7,13 +7,12 @@
 //! reading says otherwise, and tells the pages only when something changed. One
 //! that is switched off stays known, with the last that was heard of it, also
 //! after Booki is shut.
-use crate::host::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DeviceBattery {
     pub name: String,
     pub level: u8,
@@ -29,7 +28,6 @@ pub struct DeviceBattery {
     /// starts can be a stray one: it is shown, but no alarm is raised for it.
     pub settled: bool,
     /// Left, right and case, for earbuds that tell them apart.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub parts: Option<[Option<u8>; 3]>,
     /// Switched off or out of reach: its level is the last that was heard.
     pub away: bool,
@@ -412,31 +410,35 @@ fn look() -> Vec<DeviceBattery> {
 }
 
 /// Look again away from the caller and tell the pages if anything changed.
-pub(crate) fn look_soon(app: &AppHandle) {
+pub(crate) fn look_soon() {
     if QUEUED.swap(true, Ordering::AcqRel) {
         return;
     }
-    let app = *app;
     crate::util::quietly(move || {
         let before = with_book(|book| book.read.then(|| book.list()));
         let now = look();
         QUEUED.store(false, Ordering::Release);
         if before.as_ref() != Some(&now) {
-            let _ = app.emit("booki://devices-changed", now);
+            tell(&now);
         }
     });
 }
 
+fn tell(now: &[DeviceBattery]) {
+    let all = now.iter().cloned().map(Into::into).collect();
+    crate::bar::hear(crate::bar::News::Devices(all));
+}
+
 /// Battery of the connected devices, lowest first. What is known comes back at
 /// once; `fresh` (the refresh button) asks the devices again.
-pub(crate) async fn device_batteries(app: AppHandle, fresh: Option<bool>) -> Vec<DeviceBattery> {
+pub(crate) async fn device_batteries(fresh: Option<bool>) -> Vec<DeviceBattery> {
     let known = with_book(|book| book.read.then(|| book.list()));
     if let (Some(known), false) = (&known, fresh.unwrap_or(false)) {
         return known.clone();
     }
     let now = crate::util::blocking(look).await.unwrap_or_default();
     if known.is_some_and(|known| known != now) {
-        let _ = app.emit("booki://devices-changed", now.clone());
+        tell(&now);
     }
     now
 }

@@ -1,8 +1,7 @@
 //! The notch's tray: files left on it for a while, to drag out again later.
 //! Only their paths are kept; the files stay where they are.
-use crate::host::AppHandle;
+use crate::bar::{self, News};
 use crate::{config, util};
-use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -11,11 +10,11 @@ pub(crate) const MAX: usize = 40;
 /// None until the saved list has been read.
 static TRAY: Mutex<Option<Vec<String>>> = Mutex::new(None);
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TrayFile {
-    path: String,
-    name: String,
-    folder: bool,
+    pub path: String,
+    pub name: String,
+    pub folder: bool,
 }
 
 fn store() -> PathBuf {
@@ -48,7 +47,7 @@ fn merged(old: &[String], new: Vec<String>) -> Vec<String> {
 
 /// Change the tray and tell the notch. A file that was moved or deleted
 /// meanwhile leaves it by itself.
-fn change(app: Option<&AppHandle>, edit: impl FnOnce(Vec<String>) -> Vec<String>) -> Vec<TrayFile> {
+fn change(edit: impl FnOnce(Vec<String>) -> Vec<String>) -> Vec<TrayFile> {
     let mut slot = TRAY.lock().unwrap_or_else(|e| e.into_inner());
     let before = slot.clone().unwrap_or_else(|| {
         crate::sealed::read(&store())
@@ -73,32 +72,29 @@ fn change(app: Option<&AppHandle>, edit: impl FnOnce(Vec<String>) -> Vec<String>
     let files: Vec<TrayFile> = now.iter().map(|path| describe(path)).collect();
     let changed = now != before;
     *slot = Some(now);
-    if let (true, Some(app)) = (changed, app) {
-        let _ = app.emit("booki://tray-changed", files.clone());
+    if changed {
+        bar::hear(News::Tray(files.clone()));
     }
     files
 }
 pub(crate) async fn tray_files() -> Result<Vec<TrayFile>, String> {
-    util::blocking(|| change(None, |files| files)).await
+    util::blocking(|| change(|files| files)).await
 }
-pub(crate) async fn tray_add(app: AppHandle, paths: Vec<String>) -> Result<Vec<TrayFile>, String> {
+pub(crate) async fn tray_add(paths: Vec<String>) -> Result<Vec<TrayFile>, String> {
     util::blocking(move || {
         let absolute = paths
             .into_iter()
             .filter(|path| Path::new(path).is_absolute())
             .collect();
-        change(Some(&app), |old| merged(&old, absolute))
+        change(|old| merged(&old, absolute))
     })
     .await
 }
 
 /// Take these out; the files themselves are not touched.
-pub(crate) async fn tray_remove(
-    app: AppHandle,
-    paths: Vec<String>,
-) -> Result<Vec<TrayFile>, String> {
+pub(crate) async fn tray_remove(paths: Vec<String>) -> Result<Vec<TrayFile>, String> {
     util::blocking(move || {
-        change(Some(&app), |mut files| {
+        change(|mut files| {
             files.retain(|path| !paths.contains(path));
             files
         })

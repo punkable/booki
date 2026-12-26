@@ -3,7 +3,7 @@
 //! pointer reaching for a tucked dock. The windows decide what to do with it.
 use super::screen::{away_from, Scene, Screen, Settled, SCENE};
 use super::{display_on, DISPLAY_OFF_MS};
-use crate::host::AppHandle;
+use crate::bar::{self, News};
 use crate::{approach::Approach, config, win, DOCK_HOME_RECT, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -19,7 +19,7 @@ fn keep_on_top(windows: &[isize]) {
     }
 }
 
-pub(super) fn run(handle: AppHandle) {
+pub(super) fn run() {
     let mut occluded = Settled::<bool>::default();
     let mut fullscreen = Settled::<bool>::default();
     let mut desktop = Settled::<bool>::default();
@@ -53,7 +53,7 @@ pub(super) fn run(handle: AppHandle) {
         let capturing = cfg.capture_visible && win::foreground_is_capture();
         if capturing != capture_last {
             capture_last = capturing;
-            let _ = handle.emit("booki://capture-session", capturing);
+            bar::hear(News::Still(capturing));
         }
         // Never lift Booki over a fullscreen game or movie.
         if tick.is_multiple_of(10)
@@ -105,7 +105,7 @@ pub(super) fn run(handle: AppHandle) {
         }
         if scene != before {
             *SCENE.lock().unwrap_or_else(|e| e.into_inner()) = scene;
-            let _ = handle.emit("booki://scene", scene);
+            bar::hear(News::Scene(scene));
         }
         let notch = win::window_visible(notch_hwnd);
         if !capturing && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
@@ -119,7 +119,7 @@ pub(super) fn run(handle: AppHandle) {
             let place = win::foreground_place(notch_hwnd);
             if place != place_last {
                 place_last = place;
-                let _ = handle.emit("booki://place-changed", place);
+                bar::hear(News::Place(place));
             }
         }
         // The notch steps back while an app owns its screen and returns when
@@ -127,7 +127,7 @@ pub(super) fn run(handle: AppHandle) {
         if cfg.notch_visibility != "always" {
             if notch {
                 if let Some(v) = screen.update(Screen::on(notch_hwnd)) {
-                    let _ = handle.emit("booki://screen", v);
+                    bar::hear(News::Screen(v));
                 }
                 let predict = cfg
                     .notch_live
@@ -145,7 +145,7 @@ pub(super) fn run(handle: AppHandle) {
                     || win::cursor_at_edge(&cfg.edge, notch_hwnd);
                 if near != near_last {
                     near_last = near;
-                    let _ = handle.emit("booki://notch-near", near);
+                    bar::hear(News::Near(near));
                 }
             } else {
                 // The notch forgets the pointer when it hides.

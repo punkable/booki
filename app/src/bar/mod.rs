@@ -56,7 +56,7 @@ mod grow;
 pub(crate) mod guard;
 #[cfg(windows)]
 mod hands;
-#[cfg(windows)]
+#[cfg_attr(not(windows), allow(dead_code))]
 mod hears;
 #[cfg(windows)]
 mod hint;
@@ -122,9 +122,11 @@ pub(crate) mod words;
 pub(crate) use words::civil;
 
 use crate::config::PinnedApp;
-use crate::host::AppHandle;
+pub(crate) use card::Agent;
+pub(crate) use hears::News;
 pub(crate) use notes::{Button, Note};
 pub(crate) use sheet::{Act, Kind};
+pub(crate) use skin::World;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What the rest of Booki asks of the bar.
@@ -203,11 +205,9 @@ pub(crate) fn call(call: Call) {
 }
 
 /// Bring the bar up.
-pub(crate) fn begin(app: &AppHandle) {
+pub(crate) fn begin() {
     #[cfg(windows)]
-    screen::start(app);
-    #[cfg(not(windows))]
-    let _ = app;
+    screen::start();
 }
 
 /// What the launcher learnt is forgotten.
@@ -229,8 +229,8 @@ pub(crate) fn open_prefs(page: Option<String>) {
 
 /// "Add to Booki" of Explorer's menu.
 #[cfg(windows)]
-pub(crate) fn pin_from_menu(app: &crate::host::AppHandle, path: String, group: Option<String>) {
-    drops::pin_paths(app, vec![path], drops::Goes::Added(group));
+pub(crate) fn pin_from_menu(path: String, group: Option<String>) {
+    drops::pin_paths(vec![path], drops::Goes::Added(group));
 }
 
 /// What the notice of the updates that were found offers.
@@ -264,14 +264,26 @@ pub(crate) fn files_over(over: Option<Vec<String>>) {
     tell(Tell::Files(over));
 }
 
-/// Its place may be another one now.
-pub(crate) fn place_again() {
+/// The settings, the pins, the screens or its place may be others now.
+pub(crate) fn look_again() {
     #[cfg(windows)]
     tell(Tell::Settings);
 }
 
-/// Put the pins in this order. Those that are not on the bar now keep their
-/// place.
+/// Something it shows is different.
+pub(crate) fn hear(news: News) {
+    #[cfg(windows)]
+    tell(Tell::Said(news));
+    #[cfg(not(windows))]
+    let _ = news;
+}
+
+/// The display was turned off or on: nobody sees what is painted meanwhile.
+#[cfg(windows)]
+pub(crate) fn display(on: bool) {
+    tell(Tell::Display(on));
+}
+
 /// A name nothing has, for something new on the dock.
 pub(crate) fn fresh_id() -> String {
     pins::new_id()
@@ -281,6 +293,8 @@ pub(crate) fn web_address(text: &str) -> Option<String> {
     fetches::link(text)
 }
 
+/// Put the pins in this order. Those that are not on the bar now keep their
+/// place.
 fn rearrange(pinned: &mut [PinnedApp], order: &[String]) {
     let mut next: Vec<PinnedApp> = order
         .iter()

@@ -9,35 +9,34 @@ pub(crate) const FOLLOW_POINTER: i32 = -2;
 static FOLLOWED: Mutex<String> = Mutex::new(String::new());
 
 #[cfg(windows)]
-fn monitor_name_at_cursor(_: &AppHandle) -> Option<String> {
+fn monitor_name_at_cursor() -> Option<String> {
     win::monitor_at_cursor()
 }
 
 #[cfg(not(windows))]
-fn monitor_name_at_cursor(_: &AppHandle) -> Option<String> {
+fn monitor_name_at_cursor() -> Option<String> {
     None
 }
 
 /// With "follow the pointer", move the dock once the pointer has rested on
 /// another display for a moment, so crossing a screen on the way somewhere
 /// does not drag the dock along.
-pub(crate) fn start_monitor_follow(app: AppHandle) {
+pub(crate) fn start_monitor_follow() {
     std::thread::spawn(move || {
+        let changes = config::changes();
         let mut candidate = String::new();
         let mut since = std::time::Instant::now();
         loop {
-            // Most people never turn this on: look for the setting, not the pointer.
-            let following = config::selected_monitor() == FOLLOW_POINTER;
-            std::thread::sleep(std::time::Duration::from_millis(if following {
-                350
-            } else {
-                3000
-            }));
-            if !following {
+            // Most people never turn this on: then only a change wakes it.
+            if config::selected_monitor() != FOLLOW_POINTER {
                 candidate.clear();
+                if changes.recv().is_err() {
+                    return;
+                }
                 continue;
             }
-            let Some(name) = monitor_name_at_cursor(&app) else {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            let Some(name) = monitor_name_at_cursor() else {
                 continue;
             };
             if *FOLLOWED.lock().unwrap() == name {
@@ -59,10 +58,9 @@ pub(crate) fn start_monitor_follow(app: AppHandle) {
             }
             *FOLLOWED.lock().unwrap() = candidate.clone();
             crate::DISPLAYS.fetch_add(1, Ordering::Relaxed);
-            bar::place_again();
-            let _ = app.emit("booki://dock-monitor-changed", candidate.clone());
+            bar::look_again();
             #[cfg(windows)]
-            crate::look::settings_moved(&app); // that screen has its own picture
+            crate::look::settings_moved(); // that screen has its own picture
         }
     });
 }
@@ -106,24 +104,22 @@ impl Display {
 }
 
 /// All of them. On Windows it waits for no other thread.
-pub(crate) fn displays(app: &AppHandle) -> Vec<Display> {
+pub(crate) fn displays() -> Vec<Display> {
     #[cfg(windows)]
     {
-        let _ = app;
         win::displays::displays()
     }
     #[cfg(not(windows))]
     {
-        let _ = app;
         Vec::new()
     }
 }
 
 /// Prefer the stable display name. Keep the preference while disconnected.
-pub(crate) fn pick_monitor(app: &AppHandle) -> Option<Display> {
+pub(crate) fn pick_monitor() -> Option<Display> {
     let cfg = config::load();
     let followed = FOLLOWED.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    choose(displays(app), &cfg, &followed)
+    choose(displays(), &cfg, &followed)
 }
 fn choose(all: Vec<Display>, cfg: &config::Config, followed: &str) -> Option<Display> {
     let named = |name: &str| all.iter().find(|one| one.name == name).cloned();

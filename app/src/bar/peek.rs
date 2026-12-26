@@ -1,7 +1,7 @@
 //! The notch's card on the screen: when it opens and goes, what is done in it
 //! and the files that are let go on it.
 use super::acts::pointer_at;
-use super::card::{self, Agent, Kept};
+use super::card;
 use super::desk::Anchor;
 use super::hands::Held;
 use super::panel::{Panel, Used};
@@ -11,7 +11,6 @@ use super::sheet::{Act, Menu};
 use super::words::words;
 use crate::host::spawn;
 use crate::native_text;
-use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
 /// It opens small; staying on it brings the rest.
@@ -190,7 +189,7 @@ impl Stage {
             };
             if welcome.is_some() {
                 let sight = &self.notch.sight;
-                crate::notch_manners::learnt(&sight.place, sight.screen, welcome);
+                crate::notch_manners::learnt(sight.place, sight.screen, welcome);
             }
         }
         let into = self.card_into.take();
@@ -311,7 +310,7 @@ impl Stage {
             Act::Untray(None) => {
                 let all = self.notch.sight.tray.iter().map(|file| file.path.clone());
                 let all = all.collect();
-                spawn(crate::file_tray::tray_remove(self.app, all));
+                spawn(crate::file_tray::tray_remove(all));
                 self.close_card();
             }
             act => {
@@ -333,34 +332,9 @@ impl Stage {
         let paths: Vec<String> = all.filter(|path| id == "*" || *path == id).collect();
         let window = card.window().0 as isize;
         if super::folders::drag_out(window, paths.clone()) {
-            spawn(crate::file_tray::tray_remove(self.app, paths));
+            spawn(crate::file_tray::tray_remove(paths));
         }
         self.close_card();
-    }
-
-    pub(super) fn hear_agents(&mut self, value: &Value) {
-        let now = crate::clock::now_ms();
-        let all = value
-            .as_array()
-            .cloned()
-            .unwrap_or_else(|| vec![value.clone()]);
-        for (provider, agent) in all.iter().filter_map(|one| Agent::read(one, now)) {
-            let agents = &mut self.notch.sight.agents;
-            agents.retain(|known| known.provider != provider);
-            agents.extend(agent);
-        }
-    }
-
-    pub(super) fn hear_tray(&mut self, value: &Value) {
-        let all = value.as_array().into_iter().flatten();
-        let read = |file: &Value| {
-            Some(Kept {
-                path: file["path"].as_str()?.into(),
-                name: file["name"].as_str()?.into(),
-                folder: file["folder"] == json!(true),
-            })
-        };
-        self.notch.sight.tray = all.filter_map(read).collect();
     }
 }
 

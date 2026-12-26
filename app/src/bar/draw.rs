@@ -1,6 +1,6 @@
 //! What each thing on the bar looks like, with the measures of the page's
 //! (dock.css and widgets.css): everything in parts of an icon's side.
-use super::cards::{Body, Card, Ring};
+use super::cards::{self, Body, Card, Lay, Ring};
 use super::paint::{Align, Box4, Corner, Pen, Pixels, Type};
 use super::skin::{Skin, Tint};
 use super::tiles::{Face, Mini, Picture, Stand, Tile};
@@ -641,18 +641,37 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
             let mut how = Type::new(large, 700).display();
             // A figure in the middle, and a small line under it.
             how.align = Align::Center;
-            if vertical || label.is_empty() {
+            let narrow = small;
+            // It is read in a small dock too.
+            let small = (size * 0.215).max(9.6);
+            let name = Type::new(small, 500).centered();
+            // A name may come nearer to the edge than a figure.
+            let edge = if narrow { size * 0.05 } else { pad };
+            let fits = |text: &str| pen.wide(text, name) <= w - edge * 2.0;
+            let named = !vertical && !label.is_empty() && fits(label);
+            let lay = match label.is_empty() {
+                true => Lay::Value,
+                false => cards::lay(value, narrow, [named, fits(value)]),
+            };
+            if lay == Lay::Value {
                 pen.words(value, [x + pad, y, inner, h], how, (wear.ink, dim))?;
+            } else if lay == Lay::Glyph {
+                pen.glyph(card.glyph, centered(at, size * 0.5), (wear.ink, dim))?;
+            } else if lay == Lay::GlyphAndValue {
+                let (face, second) = (size * 0.4, small * 1.21);
+                let top = y + (h - face - second) / 2.0;
+                let place = [x + (w - face) / 2.0, top, face, face];
+                pen.glyph(card.glyph, place, (wear.ink, dim))?;
+                let place = [x + edge, top + face, w - edge * 2.0, second];
+                pen.words(value, place, name, wear.quiet)?;
             } else {
-                // It is read in a small dock too.
-                let small = (size * 0.215).max(9.6);
                 let (first, second) = (large * 1.1, small * 1.21);
                 let top = y + (h - first - second) / 2.0;
                 pen.words(value, [x + pad, top, inner, first], how, (wear.ink, dim))?;
                 pen.words(
                     label,
-                    [x + pad, top + first, inner, second],
-                    Type::new(small, 500).centered(),
+                    [x + edge, top + first, w - edge * 2.0, second],
+                    name,
                     wear.quiet,
                 )?;
             }

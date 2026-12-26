@@ -9,11 +9,8 @@ pub(crate) mod keys;
 pub(crate) mod place;
 pub(crate) mod renew;
 
-use serde::Serialize;
-use serde_json::Value;
-use std::collections::HashMap;
 use std::future::Future;
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::OnceLock;
 use tokio::runtime::{Builder, Runtime};
 pub(crate) use tokio::task::JoinHandle;
 
@@ -59,37 +56,10 @@ pub(crate) fn block_on<F: Future>(work: F) -> F::Output {
     runtime().block_on(work)
 }
 
-// ───────────────────────────── What is told ─────────────────────────────
-
-type Hears = Arc<dyn Fn(&Value) + Send + Sync>;
-static EARS: RwLock<Option<HashMap<String, Vec<Hears>>>> = RwLock::new(None);
-
-/// Booki itself, for who has to tell something to the rest of it.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct AppHandle;
-
-impl AppHandle {
-    /// Tell it to whoever listens, here and now.
-    pub(crate) fn emit(&self, event: &str, what: impl Serialize) -> Result<(), serde_json::Error> {
-        let all = {
-            let ears = EARS.read().unwrap_or_else(|e| e.into_inner());
-            ears.as_ref().and_then(|ears| ears.get(event).cloned())
-        };
-        let Some(all) = all else { return Ok(()) };
-        let what = serde_json::to_value(what)?;
-        all.iter().for_each(|hears| hears(&what));
-        Ok(())
-    }
-    pub(crate) fn listen(&self, event: &str, hears: impl Fn(&Value) + Send + Sync + 'static) {
-        let mut ears = EARS.write().unwrap_or_else(|e| e.into_inner());
-        let ears = ears.get_or_insert_with(HashMap::new);
-        ears.entry(event.into()).or_default().push(Arc::new(hears));
-    }
-    /// End, once what is being done is done.
-    pub(crate) fn exit(&self) {
-        #[cfg(windows)]
-        place::end();
-    }
+/// End, once what is being done is done.
+pub(crate) fn exit() {
+    #[cfg(windows)]
+    place::end();
 }
 
 /// The last things, whichever way it ends.
@@ -104,22 +74,6 @@ fn ending() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicU32, Ordering};
-
-    #[test]
-    fn what_is_told_is_heard_by_who_listens_to_it() {
-        static SUM: AtomicU32 = AtomicU32::new(0);
-        let app = AppHandle;
-        for _ in 0..2 {
-            app.listen("test-sum", |what| {
-                SUM.fetch_add(what["n"].as_u64().unwrap() as u32, Ordering::Relaxed);
-            });
-        }
-        app.emit("test-sum", serde_json::json!({ "n": 3 })).unwrap();
-        app.emit("test-other", serde_json::json!({ "n": 9 }))
-            .unwrap();
-        assert_eq!(SUM.load(Ordering::Relaxed), 6);
-    }
 
     #[test]
     fn work_is_done_apart_and_can_be_waited_for() {

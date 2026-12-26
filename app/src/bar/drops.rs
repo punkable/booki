@@ -142,8 +142,7 @@ impl Stage {
         match pin {
             Some(pin) if self.is_blip(&pin) => self.run(Act::Blip(paths, None), Held::default()),
             Some(pin) if self.joins_with(&pin) => {
-                let app = self.app;
-                std::thread::spawn(move || pin_paths(&app, paths, Goes::With(pin.id)));
+                std::thread::spawn(move || pin_paths(paths, Goes::With(pin.id)));
             }
             Some(pin) if pin.kind == "app" => {
                 self.change(|all| {
@@ -184,16 +183,14 @@ impl Stage {
                 self.say(note.with(cancel));
             }
             Some(pin) if pin.kind == "group" => {
-                let app = self.app;
-                std::thread::spawn(move || pin_paths(&app, paths, Goes::Into(pin.id)));
+                std::thread::spawn(move || pin_paths(paths, Goes::Into(pin.id)));
             }
             _ => {
                 let before = match spot {
                     Spot::Gap(at) => self.shown.get(at).map(|shown| shown.tile.id.clone()),
                     Spot::On(_) => None,
                 };
-                let app = self.app;
-                std::thread::spawn(move || pin_paths(&app, paths, Goes::Before(before)));
+                std::thread::spawn(move || pin_paths(paths, Goes::Before(before)));
             }
         }
     }
@@ -263,7 +260,7 @@ pub(crate) enum Goes {
 
 /// Pin them. One that is pinned already is moved there, however it is opened:
 /// a shortcut and its program are the same app.
-pub(crate) fn pin_paths(app: &crate::host::AppHandle, paths: Vec<String>, goes: Goes) {
+pub(crate) fn pin_paths(paths: Vec<String>, goes: Goes) {
     fn all_paths(pins: &[PinnedApp], into: &mut Vec<String>) {
         for pin in pins {
             into.push(pin.path.clone());
@@ -287,7 +284,7 @@ pub(crate) fn pin_paths(app: &crate::host::AppHandle, paths: Vec<String>, goes: 
     let (bin, unnamed) = (text("trash.name"), text("group.new"));
     let mut before = Vec::new();
     let mut said = None;
-    let kept = keep(app, |all| {
+    let kept = keep(|all| {
         before.clone_from(all);
         let mut with = match &goes {
             Goes::With(other) => Some(other.clone()),

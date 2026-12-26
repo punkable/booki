@@ -1212,15 +1212,10 @@ impl Stage {
     }
 
     /// Ask for a file or a folder, over the window of Settings.
-    pub(super) fn browse(
-        &self,
-        folder: bool,
-        then: impl FnOnce(crate::host::AppHandle, String) + Send + 'static,
-    ) {
-        let app = self.app;
+    pub(super) fn browse(&self, folder: bool, then: impl FnOnce(String) + Send + 'static) {
         std::thread::spawn(move || {
             if let Some(path) = crate::host::pick(folder, "", None) {
-                then(app, path.to_string_lossy().into_owned());
+                then(path.to_string_lossy().into_owned());
             }
         });
     }
@@ -1384,14 +1379,13 @@ impl Stage {
             return;
         }
         let all = open.waits.clone();
-        let app = self.app;
         spawn(async move {
             let patch = Value::Object(all.clone());
-            let saved = crate::settings_file::save_config(app, None, Some(patch), None, None).await;
+            let saved = crate::settings_file::save_config(None, Some(patch), None, None).await;
             if let Err(error) = &saved {
                 log::warn!("Settings: a change was not saved: {error}");
             }
-            let _ = app.emit("booki://config-changed", ());
+            crate::bar::look_again();
             tell(Tell::Settings);
             know(Fact::Kept(all, saved.is_ok()));
         });
@@ -1563,7 +1557,6 @@ impl Stage {
     }
 
     fn do_pref(&mut self, what: &'static str, about: String) {
-        let app = self.app;
         match what {
             "quit" => {
                 // It ends all of Booki, and not only this window.
@@ -1572,7 +1565,7 @@ impl Stage {
                 }
                 self.shut_prefs();
                 log::info!("Booki was closed from its Settings");
-                app.exit();
+                crate::host::exit();
                 return;
             }
             "place" => {
@@ -1621,7 +1614,7 @@ impl Stage {
                     };
                     spawn(async move {
                         let place = place.to_string_lossy().into_owned();
-                        let done = crate::settings_file::export_diagnostics(app, place).await;
+                        let done = crate::settings_file::export_diagnostics(place).await;
                         know(match done {
                             Ok(()) => Fact::Told(1, "overhaul.exported"),
                             Err(_) => Fact::Told(3, "overhaul.failed"),
@@ -1632,7 +1625,7 @@ impl Stage {
             "reset" => {
                 if self.arm("reset", ARMED) {
                     std::thread::spawn(move || {
-                        let done = crate::settings_file::reset_config(app);
+                        let done = crate::settings_file::reset_config();
                         tell(Tell::Settings);
                         know(match done {
                             Ok(_) => Fact::Look,
@@ -1691,7 +1684,7 @@ impl Stage {
             "fresh" => {
                 if self.arm("fresh", ARMED) {
                     std::thread::spawn(move || {
-                        if crate::settings_file::start_fresh_config(app).is_err() {
+                        if crate::settings_file::start_fresh_config().is_err() {
                             know(Fact::Told(3, "overhaul.failed"));
                         }
                         tell(Tell::Settings);
@@ -1961,18 +1954,18 @@ impl Stage {
                 self.close_menu();
                 let folder = what == "browse-folder";
                 let into = self.open_group();
-                self.browse(folder, move |app, path| {
+                self.browse(folder, move |path| {
                     let name = super::pins::name_of_file(&path);
                     let kind = if folder { "folder" } else { "app" };
-                    super::desk::keep(&app, |pins| {
+                    super::desk::keep(|pins| {
                         super::pins::add(pins, into.as_deref(), &name, &path, kind);
                     });
                 });
             }
             "relocate" => {
                 let folder = self.any_pin(&about).is_some_and(|pin| pin.kind == "folder");
-                self.browse(folder, move |app, path| {
-                    super::desk::keep(&app, |pins| {
+                self.browse(folder, move |path| {
+                    super::desk::keep(|pins| {
                         if let Some(pin) = super::pins::find_mut(pins, &about) {
                             pin.path = path;
                             pin.icon = None;
@@ -2100,14 +2093,14 @@ impl Stage {
                     let Some(one) = all.into_iter().find(|one| one.id == id) else {
                         return;
                     };
-                    super::desk::keep(&app, |pins| super::pins::return_all(pins, &one.pins));
-                    let _ = crate::activity::activity_undone(app, id).await;
+                    super::desk::keep(|pins| super::pins::return_all(pins, &one.pins));
+                    let _ = crate::activity::activity_undone(id).await;
                     ask_deeds();
                 });
             }
             "forget-deeds" => {
                 spawn(async move {
-                    let _ = crate::activity::activity_clear(app).await;
+                    let _ = crate::activity::activity_clear().await;
                     ask_deeds();
                 });
             }

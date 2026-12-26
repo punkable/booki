@@ -91,7 +91,7 @@ fn quota(all: Vec<UsageWindow>) -> Vec<(String, f32, String)> {
         }
     };
     let all = all.into_iter();
-    all.map(|one| (one.label, one.percent as f32, when(one.resets_at)))
+    all.map(|one| (one.label, one.percent, when(one.resets_at)))
         .collect()
 }
 
@@ -107,6 +107,7 @@ fn ask_plan() {
             id: one.id,
             name: one.name,
             far: one.global,
+            takes: one.takes,
         });
         know(Fact::Talk(Said::Models(all.collect())));
     });
@@ -230,7 +231,6 @@ impl Stage {
             }
             return self.keep_prefs();
         }
-        let app = self.app;
         spawn(async move {
             let mut patch = serde_json::Map::new();
             let mut now = serde_json::to_value(&*crate::config::snapshot()).unwrap_or_default();
@@ -241,12 +241,12 @@ impl Stage {
                 patch.insert(whole.clone(), now[&whole].clone());
             }
             let patch = Some(Value::Object(patch));
-            let saved = crate::settings_file::save_config(app, None, patch, None, None).await;
+            let saved = crate::settings_file::save_config(None, patch, None, None).await;
             if let Err(error) = saved {
                 log::warn!("assistant: a change was not saved: {error}");
                 super::desk::fail("status.saveError");
             }
-            let _ = app.emit("booki://config-changed", ());
+            crate::bar::look_again();
             super::screen::tell(super::screen::Tell::Settings);
         });
     }
@@ -470,8 +470,7 @@ impl Stage {
                     if rest.is_empty() {
                         rest.clone_from(&self.cfg.last_profile);
                     }
-                    if let Err(error) = crate::profiles::give_hours(&self.app, &name, &hours, &rest)
-                    {
+                    if let Err(error) = crate::profiles::give_hours(&name, &hours, &rest) {
                         log::warn!("profile: {error}");
                         super::desk::fail("overhaul.failed");
                         continue;
@@ -858,7 +857,7 @@ impl Stage {
                     // What was proposed is for that one: the dock of now is
                     // kept before anything of it changes.
                     let first = words(native_text::current()).get("prof.first");
-                    let rest = match crate::profiles::begin(&self.app, &name, first) {
+                    let rest = match crate::profiles::begin(&name, first) {
                         Ok(rest) => rest,
                         Err(error) => {
                             log::warn!("profile: {error}");

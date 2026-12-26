@@ -3,7 +3,7 @@
 use super::gauge::{button, label, nothing, said, INNER, PAD};
 use super::sheet::{Act, Cell, Kind, Look};
 use super::words::Words;
-use serde_json::Value;
+use crate::plugin_tools::DownloadEvent;
 use std::path::Path;
 
 /// As many as there can be, done or not.
@@ -112,19 +112,16 @@ impl Fetches {
     }
 
     /// What is said while it is saved. What comes late changes nothing.
-    pub(crate) fn progress(&mut self, said: &Value) {
-        let id = said["id"].as_str().and_then(number);
-        let Some(job) = id.and_then(|id| self.job(id)) else {
+    pub(crate) fn progress(&mut self, now: &DownloadEvent) {
+        let Some(job) = number(&now.id).and_then(|id| self.job(id)) else {
             return;
         };
-        if job.state != State::Runs || !matches!(said["state"].as_str(), Some("start" | "progress"))
-        {
+        if job.state != State::Runs || !now.runs() {
             return;
         }
-        let percent = said["percent"].as_f64().unwrap_or(0.0) as f32;
-        job.percent = (percent >= 0.0).then(|| percent.min(99.0));
-        if let Some(title) = said["title"].as_str().filter(|title| !title.is_empty()) {
-            job.title = title.into();
+        job.percent = now.part();
+        if !now.title.is_empty() {
+            job.title.clone_from(&now.title);
         }
     }
 
@@ -455,7 +452,7 @@ fn row(cells: &mut Vec<Cell>, y: f32, job: &Job, words: &Words) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use crate::plugin_tools::Goes;
 
     fn wish(url: &str) -> Wish {
         wishes(url, "auto", &Taste::default()).unwrap().remove(0)
@@ -525,7 +522,13 @@ mod tests {
         assert!(all.add(vec![wish("https://a.b/1"), wish("https://a.b/2")]));
         let first = all.next().unwrap();
         assert!(all.next().is_none(), "one is being saved");
-        let said = |id: u32, percent: f32| json!({ "id": called(id), "state": "progress", "percent": percent, "title": "T" });
+        let said = |id: u32, percent: f64| DownloadEvent {
+            id: called(id),
+            state: Goes::On,
+            percent,
+            title: "T".into(),
+            ..Default::default()
+        };
         all.progress(&said(first.id, 40.0));
         assert_eq!(
             (all.jobs[0].percent, all.jobs[0].title.as_str()),

@@ -1,11 +1,10 @@
 //! Which apps are using the microphone or the camera right now, for the notch.
 //! Windows keeps that in its privacy settings and says when it changes, so
 //! nothing is polled. Only names are read, never sound or image.
-use serde::Serialize;
 #[cfg(windows)]
 use std::sync::Mutex;
 
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct CaptureUse {
     pub microphone: Vec<String>,
     pub camera: Vec<String>,
@@ -43,9 +42,8 @@ static NOW: Mutex<CaptureUse> = Mutex::new(CaptureUse {
 });
 
 #[cfg(windows)]
-pub(crate) fn start(app: &crate::host::AppHandle) {
+pub(crate) fn start() {
     use crate::{config, win};
-    let app = *app;
     crate::util::quietly(move || {
         let Some(watch) = win::capture::Watch::open() else {
             log::warn!("Microphone and camera use cannot be read on this PC");
@@ -65,7 +63,7 @@ pub(crate) fn start(app: &crate::host::AppHandle) {
                 changed
             };
             if changed {
-                let _ = app.emit("booki://capture-use-changed", now);
+                crate::bar::hear(crate::bar::News::Capture(now));
             }
             // Several values change per use; one look covers them.
             watch.wait();

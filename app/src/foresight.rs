@@ -5,7 +5,7 @@
 //! What it keeps is a day, an hour and the program, for four weeks, in one
 //! file on this PC: never a title, a document or an address. "Clear history"
 //! deletes it, and with recommendations off nothing is noted.
-use crate::host::AppHandle;
+use crate::bar::{self, News};
 use crate::{app_catalog, app_shelf, clock, config, programs, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -204,14 +204,14 @@ pub(crate) fn front(hwnd: Option<isize>) {
     }
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 pub(crate) struct Suggestion {
-    program: String,
-    name: String,
-    path: String,
+    pub program: String,
+    pub name: String,
+    pub path: String,
     /// The app it usually follows; none when it is about the hour.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    after: Option<String>,
+    pub after: Option<String>,
 }
 
 /// Program → how it is called and opened.
@@ -274,7 +274,7 @@ fn suggest(front: Option<&str>, windows: &[win::WindowInfo]) -> Option<Suggestio
     })
 }
 
-pub(crate) fn start(app: &AppHandle) {
+pub(crate) fn start() {
     let (sender, fronts) = channel::<Option<isize>>();
     *FRONT.lock().unwrap_or_else(|e| e.into_inner()) = Some(sender);
     let changes = config::changes();
@@ -294,7 +294,6 @@ pub(crate) fn start(app: &AppHandle) {
             }
         }
     });
-    let app = *app;
     crate::util::quietly(move || {
         let mut last: Option<(String, Instant)> = None;
         loop {
@@ -343,7 +342,7 @@ pub(crate) fn start(app: &AppHandle) {
                 changed
             };
             if changed {
-                let _ = app.emit("booki://suggestion-changed", next);
+                bar::hear(News::Guess(next));
             }
         }
     });

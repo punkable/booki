@@ -2,7 +2,6 @@
 //! dock because it was uninstalled, updates that were found, notices held back
 //! while someone was busy. None of it is worth an interruption; all of it can
 //! be read later in Settings, and undone when that makes sense.
-use crate::host::AppHandle;
 use crate::{clock, config, util};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -50,30 +49,27 @@ fn file() -> PathBuf {
 
 static LIST: Mutex<Option<Vec<Entry>>> = Mutex::new(None);
 
-fn with<T>(app: Option<&AppHandle>, act: impl FnOnce(&mut Vec<Entry>) -> T) -> T {
+fn with<T>(act: impl FnOnce(&mut Vec<Entry>) -> T) -> T {
     let mut slot = LIST.lock().unwrap_or_else(|e| e.into_inner());
     let list = slot.get_or_insert_with(|| {
         crate::sealed::read(&file())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
     });
-    let out = act(list);
-    if app.is_some() {
+    act(list)
+}
+/// And keep it.
+fn change(act: impl FnOnce(&mut Vec<Entry>)) {
+    with(|list| {
+        act(list);
         if let Ok(bytes) = serde_json::to_vec(list) {
             let _ = crate::sealed::write(&file(), &bytes);
         }
-    }
-    out
+    });
 }
 
 /// Written down by Booki itself.
-pub(crate) fn note(
-    app: &AppHandle,
-    kind: &str,
-    names: Vec<String>,
-    detail: String,
-    pins: Vec<serde_json::Value>,
-) {
+pub(crate) fn note(kind: &str, names: Vec<String>, detail: String, pins: Vec<serde_json::Value>) {
     let entry = Entry {
         id: 0,
         at: 0,
@@ -83,17 +79,17 @@ pub(crate) fn note(
         pins,
         undone: false,
     };
-    with(Some(app), |list| add(list, entry, clock::now_ms()));
+    change(|list| add(list, entry, clock::now_ms()));
 }
 pub(crate) async fn activity_list() -> Vec<Entry> {
-    util::blocking(|| with(None, |list| list.clone()))
+    util::blocking(|| with(|list| list.clone()))
         .await
         .unwrap_or_default()
 }
 /// It was undone: it stays in the list, without the button.
-pub(crate) async fn activity_undone(app: AppHandle, id: i64) -> Result<(), String> {
+pub(crate) async fn activity_undone(id: i64) -> Result<(), String> {
     util::blocking(move || {
-        with(Some(&app), |list| {
+        change(|list| {
             if let Some(entry) = list.iter_mut().find(|entry| entry.id == id) {
                 entry.undone = true;
                 entry.pins.clear();
@@ -102,8 +98,8 @@ pub(crate) async fn activity_undone(app: AppHandle, id: i64) -> Result<(), Strin
     })
     .await
 }
-pub(crate) async fn activity_clear(app: AppHandle) -> Result<(), String> {
-    util::blocking(move || with(Some(&app), Vec::clear)).await
+pub(crate) async fn activity_clear() -> Result<(), String> {
+    util::blocking(move || change(Vec::clear)).await
 }
 
 #[cfg(test)]

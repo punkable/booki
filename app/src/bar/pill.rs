@@ -1,9 +1,10 @@
 //! The one thing worth a glance on the notch at rest, and when it steps out of
-//! the way. The card and the messages are the notch's page's; this is what is
-//! there the rest of the time.
+//! the way. This is what is there while its card is closed.
 use super::card::{Agent, Kept};
 use super::cards::Media;
+use crate::capture_use::CaptureUse;
 use crate::config::{Config, PinnedApp};
+use crate::plugin_tools::{DownloadEvent, Goes};
 use crate::watch::screen::Screen;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -97,7 +98,7 @@ pub(crate) struct Sight {
     song_stays: bool,
     pub(super) agents_shown: bool,
     focus: Vec<(i64, f64)>,
-    pub place: String,
+    pub place: &'static str,
     pub screen: Screen,
     media: Option<Media>,
     heard: Option<Instant>,
@@ -213,12 +214,10 @@ impl Sight {
         }
     }
 
-    pub(crate) fn capture(&mut self, value: &Value, now: Instant) {
-        let mut using = BTreeSet::new();
-        for (kind, camera) in [("camera", true), ("microphone", false)] {
-            let apps = value[kind].as_array().into_iter().flatten();
-            using.extend(apps.filter_map(|app| Some((camera, app.as_str()?.to_string()))));
-        }
+    pub(crate) fn capture(&mut self, now_used: &CaptureUse, now: Instant) {
+        let cameras = now_used.camera.iter().map(|app| (true, app.clone()));
+        let microphones = now_used.microphone.iter().map(|app| (false, app.clone()));
+        let using: BTreeSet<_> = cameras.chain(microphones).collect();
         let new: BTreeSet<_> = using.difference(&self.using).cloned().collect();
         if !new.is_empty() {
             self.nudge(now);
@@ -227,24 +226,21 @@ impl Sight {
         self.using = using;
     }
 
-    pub(crate) fn download(&mut self, value: &Value, now: Instant) {
-        let id = value["id"].as_str().unwrap_or("").to_string();
-        match value["state"].as_str() {
-            Some("start" | "progress") => {
-                let percent = value["percent"].as_f64().filter(|percent| *percent >= 0.0);
-                let percent = percent.map(|percent| percent.round().min(99.0) as f32);
-                let title = value["title"].as_str().filter(|title| !title.is_empty());
-                let known = self.loading.take().filter(|(own, _)| *own == id);
-                let title = title.map(str::to_string).or(known.map(|(_, title)| title));
-                self.loading = Some((id.clone(), title.unwrap_or_default()));
-                self.download = Some((id, percent));
-                self.failed = None;
-            }
-            state if self.download.as_ref().is_some_and(|(own, _)| *own == id) => {
-                self.download = None;
-                self.failed = (state == Some("error")).then(|| now + FAILED);
-            }
-            _ => {}
+    pub(crate) fn download(&mut self, goes: &DownloadEvent, now: Instant) {
+        if goes.runs() {
+            let known = self.loading.take().filter(|(own, _)| *own == goes.id);
+            let title = (!goes.title.is_empty()).then(|| goes.title.clone());
+            let title = title.or(known.map(|(_, title)| title));
+            self.loading = Some((goes.id.clone(), title.unwrap_or_default()));
+            self.download = Some((goes.id.clone(), goes.part()));
+            self.failed = None;
+        } else if self
+            .download
+            .as_ref()
+            .is_some_and(|(own, _)| *own == goes.id)
+        {
+            self.download = None;
+            self.failed = (goes.state == Goes::Failed).then(|| now + FAILED);
         }
     }
 
@@ -563,7 +559,12 @@ mod tests {
             }
         );
         notch.download(
-            &json!({ "id": "d", "state": "progress", "percent": 41.6 }),
+            &DownloadEvent {
+                id: "d".into(),
+                state: Goes::On,
+                percent: 41.6,
+                ..Default::default()
+            },
             now,
         );
         let download = Glance::Download {
@@ -572,7 +573,12 @@ mod tests {
         };
         assert_eq!(notch.glance(now, TURN_MS), Some(download));
         assert!(matches!(notch.glance(now, 0), Some(Glance::Timer { .. })));
-        notch.download(&json!({ "id": "d", "state": "done" }), now);
+        let done = DownloadEvent {
+            id: "d".into(),
+            state: Goes::Done,
+            ..Default::default()
+        };
+        notch.download(&done, now);
         assert!(matches!(
             notch.glance(now, TURN_MS),
             Some(Glance::Timer { .. })
@@ -594,9 +600,9 @@ mod tests {
         notch.near(false, now);
         assert_eq!(notch.presence(now), Presence::Here, "a few pixels away");
         assert_eq!(notch.presence(now + LINGER), Presence::Away);
-        notch.place = "creative".into();
+        notch.place = "creative";
         assert_eq!(notch.presence(now + LINGER), Presence::Here);
-        notch.place = "game".into();
+        notch.place = "game";
         assert_eq!(notch.presence(now + LINGER), Presence::Away);
         notch.visibility = "always".into();
         assert_eq!(notch.presence(now + LINGER), Presence::Here);
@@ -605,7 +611,11 @@ mod tests {
     #[test]
     fn who_starts_using_the_microphone_is_named_once() {
         let (mut notch, now) = sight();
-        let use_of = |mic: &[&str], cam: &[&str]| json!({ "microphone": mic, "camera": cam });
+        let own = |all: &[&str]| all.iter().map(|app| app.to_string()).collect();
+        let use_of = |mic: &[&str], cam: &[&str]| CaptureUse {
+            microphone: own(mic),
+            camera: own(cam),
+        };
         notch.capture(&use_of(&["Zoom"], &["Zoom"]), now);
         let named = Glance::Capture {
             names: "Zoom".into(),

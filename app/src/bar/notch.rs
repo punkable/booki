@@ -6,7 +6,6 @@ use super::pill::{Glance, Presence, Shape, Sight};
 use super::screen::make_window;
 use super::skin::{Back, Skin, Tint};
 use super::words::words;
-use crate::host::AppHandle;
 use crate::{native_text, win};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -68,7 +67,7 @@ pub(super) struct Notch {
 }
 
 impl Notch {
-    pub(super) fn new(app: &AppHandle, paint: &Paint) -> Result<Self> {
+    pub(super) fn new(paint: &Paint) -> Result<Self> {
         let window = make_window()?;
         let interop: ICompositorDesktopInterop = paint.compositor.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(window, true)? };
@@ -79,7 +78,7 @@ impl Notch {
             _target: target,
             visual,
             surface: None,
-            hands: Hands::new(app, true)?,
+            hands: Hands::new(true)?,
             sight: Sight::default(),
             duty: false,
             preview: None,
@@ -115,7 +114,7 @@ impl Notch {
     }
 
     /// On the screen or off it, and where.
-    pub(super) fn settle(&mut self, app: &AppHandle, edge: &str) {
+    pub(super) fn settle(&mut self, edge: &str) {
         self.dirty = true;
         if !self.shows() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
@@ -125,7 +124,7 @@ impl Notch {
             crate::bar::set_notch(0);
             return;
         }
-        let Some((frame, scale)) = crate::notch_window::frame(app, edge) else {
+        let Some((frame, scale)) = crate::notch_window::frame(edge) else {
             return;
         };
         self.edge = edge.into();
@@ -140,18 +139,18 @@ impl Notch {
 
     /// To its place, if it is another one now: it goes and comes, as it does
     /// when the dock leaves.
-    pub(super) fn moves(&mut self, app: &AppHandle, edge: &str) {
+    pub(super) fn moves(&mut self, edge: &str) {
         let was = self.frame;
-        let next = crate::notch_window::frame(app, edge);
+        let next = crate::notch_window::frame(edge);
         if next.is_some_and(|(frame, _)| frame.map(|side| side as f32) != was) {
             self.now = [0.0, 0.0, 0.0, 0.0];
-            self.settle(app, edge);
+            self.settle(edge);
         }
     }
 
     /// Where the pill is on the screen, or will be when the dock leaves, in
     /// pixels. None when there it is not to be seen.
-    pub(super) fn body(&self, app: &AppHandle, edge: &str, paint: &Paint) -> Option<[f32; 4]> {
+    pub(super) fn body(&self, edge: &str, paint: &Paint) -> Option<[f32; 4]> {
         let (now, clock) = (Instant::now(), crate::clock::now_ms());
         let on_screen = |frame: [f32; 4], scale: f32, [x, y, w, h]: [f32; 4]| {
             let at = [frame[0] + x * scale, frame[1] + y * scale];
@@ -163,7 +162,7 @@ impl Notch {
         if self.shows() || matches!(self.sight.presence(now), Presence::Away) {
             return None;
         }
-        let (frame, scale) = crate::notch_window::frame(app, edge)?;
+        let (frame, scale) = crate::notch_window::frame(edge)?;
         let said = self.sight.glance(now, clock);
         let size = self.size(said.map(|said| self.said_width(paint, &said)));
         let (frame, scale) = (frame.map(|side| side as f32), scale as f32);
@@ -208,26 +207,26 @@ impl Notch {
     }
 
     /// `at_once`: the dock has just become it, and there is nothing to fade.
-    pub(super) fn stand(&mut self, app: &AppHandle, duty: bool, edge: &str, at_once: bool) {
+    pub(super) fn stand(&mut self, duty: bool, edge: &str, at_once: bool) {
         if duty && !self.duty {
             // It fades in where it is, already in its size.
             self.now = [0.0, 0.0, f32::from(u8::from(at_once)), 0.0];
             let window = self.window.0 as isize;
             self.sight.near(false, Instant::now());
             self.duty = true;
-            self.settle(app, edge);
+            self.settle(edge);
             self.sight.screen = crate::watch::screen::Screen::on(window);
         }
         self.duty = duty;
         if !duty {
             self.press = None;
         }
-        self.settle(app, edge);
+        self.settle(edge);
     }
 
-    pub(super) fn preview(&mut self, app: &AppHandle, edge: &str) {
+    pub(super) fn preview(&mut self, edge: &str) {
         self.preview = Some(Instant::now() + Duration::from_millis(2800));
-        self.settle(app, edge);
+        self.settle(edge);
     }
 
     /// Its card is over it, or not any more.
@@ -301,7 +300,7 @@ impl Notch {
         tell(self.hands.window, scene);
     }
 
-    pub(super) fn hear(&mut self, app: &AppHandle, delay: Duration) -> Vec<Wish> {
+    pub(super) fn hear(&mut self, delay: Duration) -> Vec<Wish> {
         let mut wishes = Vec::new();
         for hand in hands::done(self.hands.window) {
             let now = Instant::now();
@@ -316,7 +315,7 @@ impl Notch {
                         let wait = if self.sight.hover {
                             Some(delay)
                         } else if self.sight.opens(now, clock) {
-                            crate::notch_manners::waits(&self.sight.place, self.sight.screen)
+                            crate::notch_manners::waits(self.sight.place, self.sight.screen)
                         } else {
                             None
                         };
@@ -345,7 +344,7 @@ impl Notch {
                 Hand::Lost => {
                     if self.press.take().is_some_and(|press| press.moved) {
                         let edge = self.edge.clone();
-                        self.settle(app, &edge);
+                        self.settle(&edge);
                     }
                 }
                 Hand::Menu => wishes.push(Wish::Menu),
@@ -393,10 +392,10 @@ impl Notch {
     }
 
     /// What was due by now.
-    pub(super) fn due(&mut self, app: &AppHandle, now: Instant) -> Option<Wish> {
+    pub(super) fn due(&mut self, now: Instant) -> Option<Wish> {
         if self.preview.take_if(|until| now >= *until).is_some() {
             let edge = self.edge.clone();
-            self.settle(app, &edge);
+            self.settle(&edge);
         }
         if self.rests_at.take_if(|at| now >= *at).is_some() && self.over {
             if self.sight.hover {

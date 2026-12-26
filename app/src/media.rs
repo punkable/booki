@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[derive(serde::Serialize, Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(crate) struct MediaInfo {
     pub(crate) title: String,
     pub(crate) artist: String,

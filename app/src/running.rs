@@ -1,11 +1,11 @@
 //! The open windows and whose each one is, for the running dots and the window
 //! pickers. Windows announces every window and title change on the PC; this
 //! looks once per burst and tells the dock only when something is different.
+use crate::bar::{self, News};
 use crate::config::{self, PinnedApp};
-use crate::host::AppHandle;
 use crate::programs::{self, Program};
 use crate::win::{self, WindowInfo};
-use serde::Serialize;
+use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
@@ -16,12 +16,13 @@ static WAKE: OnceLock<Mutex<Sender<()>>> = OnceLock::new();
 /// a second.
 const BURST: Duration = Duration::from_millis(900);
 
-#[derive(Serialize, Clone, PartialEq, Default)]
+#[derive(Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default)]
 pub(crate) struct Open {
     /// From the front one to the one at the back.
-    windows: Vec<WindowInfo>,
+    pub windows: Vec<WindowInfo>,
     /// Pin id → its windows, in that order.
-    pins: BTreeMap<String, Vec<isize>>,
+    pub pins: BTreeMap<String, Vec<isize>>,
 }
 
 struct Pin {
@@ -130,7 +131,7 @@ pub(crate) fn dock_shown() -> bool {
     crate::dock_window::is_out()
 }
 
-pub(crate) fn start(app: &AppHandle) {
+pub(crate) fn start() {
     let (tx, rx) = channel();
     if WAKE.set(Mutex::new(tx)).is_err() {
         return;
@@ -142,7 +143,6 @@ pub(crate) fn start(app: &AppHandle) {
             refresh();
         }
     });
-    let app = *app;
     std::thread::spawn(move || {
         let mut last: Option<Open> = None;
         loop {
@@ -158,7 +158,7 @@ pub(crate) fn start(app: &AppHandle) {
             if dock_shown() {
                 let open = look();
                 if last.as_ref() != Some(&open) {
-                    let _ = app.emit("booki://windows-changed", open.clone());
+                    bar::hear(News::Open(open.clone()));
                     last = Some(open);
                 }
             } else {

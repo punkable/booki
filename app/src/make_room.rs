@@ -107,7 +107,7 @@ mod watching {
             let want = over(home, &others, edge, px(GAP), px(PILL));
             if let Some(next) = self.lift.update(want) {
                 LIFT.store(next, Ordering::Relaxed);
-                crate::bar::place_again();
+                crate::bar::look_again();
             }
         }
     }

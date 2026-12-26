@@ -143,14 +143,14 @@ impl Stage {
             Ok(())
         });
         match saved {
-            Ok(_) => drop(self.app.emit("booki://config-changed", ())),
+            Ok(_) => crate::bar::look_again(),
             Err(_) => fail("status.saveError"),
         }
     }
 
     /// Whether that screen is another than the one the bar is on.
     fn on_screen_named(&self, name: &str) -> bool {
-        let now = crate::dock_window::pick_monitor(&self.app);
+        let now = crate::dock_window::pick_monitor();
         now.is_some_and(|now| now.name != name)
     }
 }

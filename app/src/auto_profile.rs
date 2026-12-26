@@ -3,7 +3,6 @@
 //! next change of schedule or monitors.
 use crate::clock::{self, Moment};
 use crate::config::{self, ProfileRules};
-use crate::host::AppHandle;
 use crate::profiles;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
@@ -52,15 +51,14 @@ fn wanted(rules: &ProfileRules, now: &Moment, monitors: usize, known: &[String])
     String::new()
 }
 
-pub(crate) fn start(app: &AppHandle) {
-    let app = *app;
+pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut last: Option<String> = None;
         loop {
             let live = config::snapshot();
             let waited = if live.profile_rules.enabled {
-                let monitors = crate::dock_window::displays(&app).len().max(1);
+                let monitors = crate::dock_window::displays().len().max(1);
                 let want = wanted(
                     &live.profile_rules,
                     &clock::local_now(),
@@ -70,7 +68,7 @@ pub(crate) fn start(app: &AppHandle) {
                 if last.as_ref() != Some(&want) {
                     last = Some(want.clone());
                     if !want.is_empty() && want != live.last_profile {
-                        if let Err(error) = profiles::switch_to(&app, &want, None) {
+                        if let Err(error) = profiles::switch_to(&want, None) {
                             log::warn!("Automatic profile {want}: {error}");
                             last = None; // try again on the next look
                         }

@@ -3,7 +3,6 @@
 use crate::bar::{self, Act, Button, Kind};
 use crate::clock::{self, Moment};
 use crate::config::{self, PinnedApp};
-use crate::host::AppHandle;
 use crate::{native_text, notifications};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -104,8 +103,7 @@ fn told_path() -> PathBuf {
     config::config_dir().join("reminders-told.json")
 }
 
-pub(crate) fn start(app: &AppHandle) {
-    let app = *app;
+pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut told: BTreeMap<String, String> = std::fs::read(told_path())
@@ -127,7 +125,7 @@ pub(crate) fn start(app: &AppHandle) {
                 told.insert(reminder.task.clone(), occurrence);
                 rang = true;
                 let seen = wait_for_bar();
-                ring(&app, reminder, seen);
+                ring(reminder, seen);
             }
             if rang {
                 told.retain(|task, _| all.iter().any(|r| r.task == *task));
@@ -245,7 +243,7 @@ pub(crate) fn answer(pins: &mut [PinnedApp], widget: &str, task: &str, done: boo
 
 /// The notch shows it with its buttons; Windows keeps a copy in its
 /// notification centre, and pops it up when the notch is not there to.
-fn ring(_app: &AppHandle, reminder: &Reminder, seen: bool) {
+fn ring(reminder: &Reminder, seen: bool) {
     crate::bar::say(told(reminder));
     let covered = !seen || crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
     if let Err(error) = notifications::keep(&reminder.text, &reminder.at, covered) {

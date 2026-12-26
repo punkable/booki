@@ -3,15 +3,11 @@ use super::*;
 
 /// Moving into Booki is explicit and limited to the user's desktop.
 /// Copy first, commit the new pin path, then remove the old shortcut.
-pub(crate) async fn relocate_shortcut(
-    app: AppHandle,
-    id: String,
-    to_desktop: bool,
-) -> Result<String, String> {
-    util::blocking(move || relocate_now(&app, id, to_desktop)).await?
+pub(crate) async fn relocate_shortcut(id: String, to_desktop: bool) -> Result<String, String> {
+    util::blocking(move || relocate_now(id, to_desktop)).await?
 }
 
-fn relocate_now(app: &AppHandle, id: String, to_desktop: bool) -> Result<String, String> {
+fn relocate_now(id: String, to_desktop: bool) -> Result<String, String> {
     fn find(items: &mut [config::PinnedApp], id: &str) -> Option<String> {
         for pin in items {
             if pin.id == id && pin.kind == "app" {
@@ -74,7 +70,7 @@ fn relocate_now(app: &AppHandle, id: String, to_desktop: bool) -> Result<String,
             log::warn!("Shortcut original retained: {err}");
         }
     }
-    let _ = app.emit("booki://config-changed", ());
+    crate::bar::look_again();
     Ok(next)
 }
 
@@ -180,7 +176,7 @@ fn write_context_menu(enabled: bool, label_pin: String, label_group: String) -> 
 /// tell every window to re-read. Works both when Booki is already running (via
 /// the single-instance callback) and on a cold start (argv of this process).
 /// Returns true when a pin argument was actually handled.
-pub(crate) fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
+pub(crate) fn handle_pin_argv(argv: &[String]) -> bool {
     let mut path: Option<String> = None;
     let mut group: Option<String> = None;
     let mut i = 0;
@@ -204,16 +200,15 @@ pub(crate) fn handle_pin_argv(app: &AppHandle, argv: &[String]) -> bool {
     }
     #[cfg(windows)]
     {
-        let app = *app;
-        std::thread::spawn(move || crate::bar::pin_from_menu(&app, path, group));
+        std::thread::spawn(move || crate::bar::pin_from_menu(path, group));
         true
     }
     #[cfg(not(windows))]
-    pin_plain(app, path, group)
+    pin_plain(path, group)
 }
 
 #[cfg(not(windows))]
-fn pin_plain(app: &AppHandle, path: String, group: Option<String>) -> bool {
+fn pin_plain(path: String, group: Option<String>) -> bool {
     let p = std::path::Path::new(&path);
     let name = p
         .file_stem()
@@ -262,6 +257,6 @@ fn pin_plain(app: &AppHandle, path: String, group: Option<String>) -> bool {
     {
         return false;
     }
-    let _ = app.emit("booki://config-changed", ());
+    crate::bar::look_again();
     true
 }

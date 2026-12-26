@@ -5,7 +5,6 @@ use super::*;
 // Async so the fsync'd write never stalls the dock's UI thread (Settings
 // saves on every slider step).
 pub(crate) async fn save_config(
-    _app: AppHandle,
     config: Option<Config>,
     patch: Option<serde_json::Value>,
     base: Option<serde_json::Value>,
@@ -50,15 +49,15 @@ pub(crate) fn acknowledge_config_recovery() -> Result<(), String> {
     config::acknowledge_recovery();
     Ok(())
 }
-pub(crate) fn start_fresh_config(app: AppHandle) -> Result<Config, String> {
+pub(crate) fn start_fresh_config() -> Result<Config, String> {
     if !config::recovery_status().blocked {
         return Err("BOOKI_RECOVERY_NOT_REQUIRED".into());
     }
-    apply_config_snapshot(&app, Config::default())
+    apply_config_snapshot(Config::default())
 }
 
 /// Reset appearance/behavior to defaults, keeping the user's pinned items.
-pub(crate) fn reset_config(_app: AppHandle) -> Result<Config, String> {
+pub(crate) fn reset_config() -> Result<Config, String> {
     let c = config::update(|current| {
         *current = Config {
             pinned: std::mem::take(&mut current.pinned),
@@ -154,13 +153,9 @@ pub(crate) async fn carry_read(path: String, word: String) -> Result<Arrived, ca
 }
 
 /// What was taken of it, put on. What is of this PC stays as it is.
-pub(crate) fn carry_in(
-    app: &AppHandle,
-    came: &carry::Came,
-    parts: carry::Parts,
-) -> Result<(), String> {
+pub(crate) fn carry_in(came: &carry::Came, parts: carry::Parts) -> Result<(), String> {
     let next = carry::wear(&config::load(), came, parts)?;
-    apply_config_snapshot(app, next)?;
+    apply_config_snapshot(next)?;
     if let Some(memory) = came.memory.as_ref().filter(|_| parts.memory) {
         assistant::memory::take(memory, &came.missing);
     }
@@ -176,19 +171,18 @@ pub(crate) async fn preview_config_import(path: String) -> Result<Config, String
 
 /// Apply only the snapshot the user reviewed; files may change while a dialog is open.
 pub(crate) async fn import_config(
-    app: AppHandle,
     path: String,
     expected: Option<Config>,
 ) -> Result<Config, String> {
-    util::blocking(move || import_now(&app, &path, expected.as_ref())).await?
+    util::blocking(move || import_now(&path, expected.as_ref())).await?
 }
 
-fn import_now(app: &AppHandle, path: &str, expected: Option<&Config>) -> Result<Config, String> {
-    put_on(app, read_reviewed_import(path, expected)?)
+fn import_now(path: &str, expected: Option<&Config>) -> Result<Config, String> {
+    put_on(read_reviewed_import(path, expected)?)
 }
 
 /// Settings that were seen take the place of these.
-pub(crate) fn put_on(app: &AppHandle, mut cfg: Config) -> Result<Config, String> {
+pub(crate) fn put_on(mut cfg: Config) -> Result<Config, String> {
     cfg.monitor = -1;
     cfg.monitor_name.clear();
     // Automatic profile rules belong to this PC, as with profile_apply; an
@@ -198,7 +192,7 @@ pub(crate) fn put_on(app: &AppHandle, mut cfg: Config) -> Result<Config, String>
     cfg.app_notices = live.app_notices;
     cfg.last_profile = live.last_profile;
     cfg.backup_folder = live.backup_folder;
-    apply_config_snapshot(app, cfg)
+    apply_config_snapshot(cfg)
 }
 
 pub(crate) fn read_reviewed_import(
@@ -222,7 +216,7 @@ fn keep_consents(cfg: &mut Config, live: &Config) {
     cfg.plugin_terms = live.plugin_terms;
 }
 
-pub(crate) fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Config, String> {
+pub(crate) fn apply_config_snapshot(cfg: Config) -> Result<Config, String> {
     // Profiles and backups from older builds use the current schema too.
     let mut cfg = cfg;
     config::migrate(&mut cfg);
@@ -251,7 +245,7 @@ pub(crate) fn apply_config_snapshot(app: &AppHandle, cfg: Config) -> Result<Conf
     }
     clip_apply_config(&cfg);
     apply_capture_policy(cfg.capture_visible);
-    let _ = app.emit("booki://config-changed", ());
+    crate::bar::look_again();
     // Same as import: always hand Settings a load()-migrated snapshot, so the
     // cache save() just populated has to be dropped first (see import_config).
     config::invalidate_cache();
@@ -281,9 +275,9 @@ pub(crate) async fn open_data_dir() -> Result<(), String> {
 }
 
 /// Export an allowlist, never the user's config, paths, logs or widget contents.
-pub(crate) async fn export_diagnostics(app: AppHandle, path: String) -> Result<(), String> {
+pub(crate) async fn export_diagnostics(path: String) -> Result<(), String> {
     let cfg = config::load();
-    let displays: Vec<_> = displays(&app)
+    let displays: Vec<_> = displays()
         .iter()
         .map(|monitor| {
             serde_json::json!({

@@ -2,7 +2,6 @@
 //! Windows has to say to all of Booki: the icon by the clock, the shortcuts, a
 //! second Booki that was opened, and that the session ends.
 use super::keys::Shortcut;
-use super::AppHandle;
 use crate::native_text;
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -162,7 +161,7 @@ unsafe fn heard(carried: LPARAM) -> bool {
         .collect();
     // The other one waits for an answer: what it asks is done after it.
     there(move || {
-        let _ = crate::handle_pin_argv(&AppHandle, &args);
+        let _ = crate::handle_pin_argv(&args);
         crate::reveal_running_dock();
     });
     true
@@ -380,7 +379,7 @@ fn make() -> Result<HWND> {
 }
 
 /// `begin` and then what Windows says, until Booki ends.
-pub(crate) fn run(begin: impl FnOnce(&AppHandle)) {
+pub(crate) fn run(begin: impl FnOnce()) {
     let window = match make() {
         Ok(window) => window,
         Err(error) => {
@@ -391,7 +390,7 @@ pub(crate) fn run(begin: impl FnOnce(&AppHandle)) {
     WINDOW.store(window.0 as isize, Ordering::Release);
     dark_menus();
     keep_icon();
-    begin(&AppHandle);
+    begin();
     let mut message = MSG::default();
     unsafe {
         while GetMessageW(&mut message, None, 0, 0).0 > 0 {

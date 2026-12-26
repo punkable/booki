@@ -1,7 +1,7 @@
 //! What OpenCode uses and what is left of its plan, followed while its widget
 //! is on the dock, in sight or not. The reading is told when it changes, and
 //! once when a plan someone had nearly used up starts over.
-use crate::host::AppHandle;
+use crate::bar::{self, News};
 use crate::opencode::{self, Usage, UsageWindow};
 use crate::{config, util, win};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ const IN_THE_WAY: Duration = Duration::from_secs(20);
 /// Two asked within this time get the same answer.
 const RECENT: Duration = Duration::from_secs(60);
 /// Below this nobody was waiting for the plan to start over.
-const NEARLY: f64 = 80.0;
+const NEARLY: f32 = 80.0;
 /// What was known this long ago says nothing of today.
 const REMEMBER: i64 = 8 * 86_400;
 
@@ -103,8 +103,7 @@ fn in_use() -> (bool, u32) {
     }
 }
 
-pub(crate) fn start(app: &AppHandle) {
-    let app = *app;
+pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut plan: Plan = crate::sealed::read(&file())
@@ -127,7 +126,7 @@ pub(crate) fn start(app: &AppHandle) {
             if display && Instant::now() >= due {
                 let now = reading(RECENT);
                 if told.as_ref() != Some(&now) {
-                    let _ = app.emit("booki://ai-usage-changed", &now);
+                    bar::hear(News::Coding(now.clone()));
                 }
                 waits |= plan.see(&now.windows, crate::clock::now_ms() / 1000);
                 told = Some(now);
@@ -162,8 +161,8 @@ pub(crate) fn start(app: &AppHandle) {
 mod tests {
     use super::*;
 
-    fn plan(windows: &[(&str, f64, i64)]) -> Vec<UsageWindow> {
-        let one = |(label, percent, resets_at): &(&str, f64, i64)| UsageWindow {
+    fn plan(windows: &[(&str, f32, i64)]) -> Vec<UsageWindow> {
+        let one = |(label, percent, resets_at): &(&str, f32, i64)| UsageWindow {
             label: (*label).into(),
             percent: *percent,
             resets_at: *resets_at,

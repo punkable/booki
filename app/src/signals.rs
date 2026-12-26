@@ -1,14 +1,13 @@
 //! What Windows announces (a copy, a display, a new window, waking up), sent to
-//! whoever cares: a service here, or the pages as `booki://…-changed`.
+//! whoever cares: a service here, or the bar.
 use super::*;
 
-pub(crate) fn start(app: &AppHandle) {
-    let handle = *app;
-    win::system_events::start(std::sync::Arc::new(move |kind| announced(&handle, kind)));
+pub(crate) fn start() {
+    win::system_events::start(std::sync::Arc::new(announced));
 }
 
 /// Runs on a worker, never on the message pump or the UI thread.
-fn announced(app: &AppHandle, kind: &str) {
+fn announced(kind: &str) {
     if kind == "clipboard" && clipboard_feature_active(&config::snapshot()) {
         // The app that copied may still hold the clipboard open. Retry briefly.
         for delay in [0, 20, 60] {
@@ -21,7 +20,7 @@ fn announced(app: &AppHandle, kind: &str) {
     if matches!(kind, "display" | "resume") {
         reposition_surfaces();
         config::announce_change();
-        look::settings_moved(app);
+        look::settings_moved();
     }
     if matches!(kind, "resume" | "display-on") {
         for source in ["media", "volume", "power"] {
@@ -42,7 +41,7 @@ fn announced(app: &AppHandle, kind: &str) {
         return;
     }
     if kind == "preferences" {
-        look::settings_moved(app);
+        look::settings_moved();
         return;
     }
     if kind == "windows" {
@@ -55,9 +54,11 @@ fn announced(app: &AppHandle, kind: &str) {
         pin_care::catalog_moved();
         return;
     }
-    let event = format!("booki://{kind}-changed");
-    let _ = match kind {
-        "attention" => app.emit(&event, win::system_events::attention_windows()),
-        _ => app.emit(&event, ()),
-    };
+    match kind {
+        "display" | "workarea" => bar::look_again(),
+        "display-off" => bar::display(false),
+        "display-on" | "resume" => bar::display(true),
+        "attention" => bar::hear(bar::News::Attention(win::system_events::attention_windows())),
+        _ => {}
+    }
 }

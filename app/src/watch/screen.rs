@@ -1,12 +1,10 @@
 //! What owns the screen, as facts the dock and the notch decide with.
 use crate::win;
-use serde::Serialize;
 use std::sync::Mutex;
 
 /// How much of its monitor the foreground app takes. The notch dims over a
 /// maximized window and only leaves for a real fullscreen one (#145).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Screen {
     #[default]
     Free,
@@ -61,9 +59,9 @@ impl<T: Copy + PartialEq> Settled<T> {
 }
 
 /// All that decides, outside of Booki, whether the dock should be there. It
-/// goes out whole (`booki://scene`) whenever something in it settles: told in
+/// goes out whole whenever something in it settles: told in
 /// pieces, the dock acted on the first one and took it back with the second.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Scene {
     /// The desktop itself is in front, on the dock's monitor.
     pub desktop: bool,
@@ -103,10 +101,6 @@ mod tests {
         assert_eq!(Screen::of(true, false), Screen::Maximized);
         assert_eq!(Screen::of(true, true), Screen::Fullscreen);
         assert_eq!(Screen::of(false, true), Screen::Fullscreen);
-        assert_eq!(
-            serde_json::to_value(Screen::Maximized).unwrap(),
-            "maximized"
-        );
     }
 
     #[test]

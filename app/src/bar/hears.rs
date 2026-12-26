@@ -1,100 +1,51 @@
-//! What the bar hears from the rest of the engine: the same announcements the
-//! pages get, and what each reading was when the bar began.
-use super::screen::{tell, Tell};
-use crate::host::AppHandle;
+//! What the rest of Booki tells the bar, each thing with a type of its own: what
+//! is sent is what is read, or it does not build.
+use super::card::{Agent, Kept};
+use super::cards::{Coding, Copied, Device, Load, Media, Wifi};
+use super::skin::World;
+use super::tiles::{Guess, Open};
+use crate::capture_use::CaptureUse;
+use crate::plugin_tools::{AppUpdate, DownloadEvent};
+use crate::watch::screen::{Scene, Screen};
+use std::collections::BTreeMap;
 
-/// One thing that is read, by its name in the event.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Topic {
-    Media,
-    Volume,
-    Battery,
-    Dnd,
-    Trash,
-    Stats,
-    Devices,
-    Plans,
-    Agent,
-    Updates,
-    Copied,
-    Wifi,
-    Bluetooth,
-    Windows,
-    Attention,
-    Unread,
-    Guess,
-    Capture,
-    World,
-    Scene,
+#[derive(Clone, Debug)]
+pub(crate) enum News {
+    /// What is playing; none when nothing is.
+    Media(Option<Media>),
+    Volume(f32, bool),
+    /// The battery of the PC, and whether it charges; none without one.
+    Battery(Option<(f32, bool)>),
+    Quiet(bool),
+    Trash(u32),
+    Load(Load),
+    Devices(Vec<Device>),
+    Coding(Coding),
+    /// The agent at work; none when it stops.
+    Agent(Option<Agent>),
+    /// The updates of the apps; none when they cannot be read here.
+    Updates(Option<Vec<AppUpdate>>),
+    Copied(Copied),
+    Wifi(Wifi),
+    /// Whether it is on; none without Bluetooth.
+    Bluetooth(Option<bool>),
+    Open(Open),
+    Attention(Vec<isize>),
+    Unread(BTreeMap<String, usize>),
+    /// The app that usually comes next; none when it is not known.
+    Guess(Option<Guess>),
+    Capture(CaptureUse),
+    World(Box<World>),
+    Scene(Scene),
     /// A capture of the screen is being made.
-    Still,
+    Still(bool),
     /// The notch: what is in front, how much of the screen it takes, the
     /// pointer by it, files left on it and a download.
-    Place,
-    Screen,
-    Near,
-    Tray,
-    Download,
+    Place(&'static str),
+    Screen(Screen),
+    Near(bool),
+    Tray(Vec<Kept>),
+    Download(DownloadEvent),
     /// The profile of the lights that was put on last.
-    Lighting,
-}
-
-const EVENTS: [(&str, Topic); 27] = [
-    ("booki://media-changed", Topic::Media),
-    ("booki://volume-changed", Topic::Volume),
-    ("booki://battery-changed", Topic::Battery),
-    ("booki://dnd-changed", Topic::Dnd),
-    ("booki://trash-changed", Topic::Trash),
-    ("booki://stats-changed", Topic::Stats),
-    ("booki://devices-changed", Topic::Devices),
-    ("booki://ai-usage-changed", Topic::Plans),
-    (crate::opencode::EVENT, Topic::Agent),
-    ("booki://app-updates-changed", Topic::Updates),
-    ("booki://clip-history-changed", Topic::Copied),
-    ("booki://wifi-changed", Topic::Wifi),
-    ("booki://bluetooth-changed", Topic::Bluetooth),
-    ("booki://windows-changed", Topic::Windows),
-    ("booki://attention-changed", Topic::Attention),
-    ("booki://unread-changed", Topic::Unread),
-    ("booki://suggestion-changed", Topic::Guess),
-    ("booki://capture-use-changed", Topic::Capture),
-    ("booki://preferences-changed", Topic::World),
-    ("booki://scene", Topic::Scene),
-    ("booki://place-changed", Topic::Place),
-    ("booki://screen", Topic::Screen),
-    ("booki://notch-near", Topic::Near),
-    ("booki://tray-changed", Topic::Tray),
-    ("plugin-download", Topic::Download),
-    (crate::plugin_tools::LIGHTING, Topic::Lighting),
-    ("booki://capture-session", Topic::Still),
-];
-
-/// Once: a bar that is turned off and on again is the same to them.
-pub(super) fn listen(app: &AppHandle) {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| begin(app));
-}
-
-fn begin(app: &AppHandle) {
-    for (event, topic) in EVENTS {
-        app.listen(event, move |value| {
-            // Without a value the event only says that it is worth a look.
-            if !value.is_null() {
-                tell(Tell::Said(topic, value.clone()));
-            }
-        });
-    }
-    for event in ["booki://config-changed", "booki://dock-monitor-changed"] {
-        app.listen(event, |_| tell(Tell::Settings));
-    }
-    for (event, on) in [
-        ("booki://display-off", false),
-        ("booki://display-on", true),
-        ("booki://resume", true),
-    ] {
-        app.listen(event, move |_| tell(Tell::Display(on)));
-    }
-    for event in ["booki://display-changed", "booki://workarea-changed"] {
-        app.listen(event, |_| tell(Tell::Settings));
-    }
+    Lights(String),
 }

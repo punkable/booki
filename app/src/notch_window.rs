@@ -26,8 +26,8 @@ pub(crate) fn along_offset(start: i32, span: i32, win: i32, position: &str) -> i
 const FLOATING_PAD: u32 = 6;
 
 /// Where the notch's window goes, in pixels, and the scale of its screen.
-pub(crate) fn frame(app: &AppHandle, edge: &str) -> Option<([i32; 4], f64)> {
-    let monitor = pick_monitor(app)?;
+pub(crate) fn frame(edge: &str) -> Option<([i32; 4], f64)> {
+    let monitor = pick_monitor()?;
     let mpos = monitor.position();
     let msize = monitor.size();
     let dpr = monitor.scale_factor();

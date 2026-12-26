@@ -8,7 +8,7 @@ use super::fetches::{self, Fetch, COLLECTOR};
 use super::fresh::{self, New};
 use super::gauge::{self, Gauge, On, Sound, Trace, ASSISTANT, ASSISTANT_ALONE, AUDIO};
 use super::hands::Held;
-use super::hears::Topic;
+use super::hears::News;
 use super::links::Link;
 use super::minds::Mind;
 use super::notes::Button;
@@ -55,18 +55,19 @@ pub(super) fn sample() {
     let Ok(all) = serde_json::from_str::<serde_json::Value>(&given) else {
         return;
     };
-    for (key, topic) in [
-        ("media", Topic::Media),
-        ("volume", Topic::Volume),
-        ("battery", Topic::Battery),
-        ("devices", Topic::Devices),
-        ("plans", Topic::Plans),
-        ("agents", Topic::Agent),
-    ] {
-        if !all[key].is_null() {
-            tell(Tell::Said(topic, all[key].clone()));
-        }
+    fn read<T: serde::de::DeserializeOwned>(all: &serde_json::Value, key: &str) -> Option<T> {
+        serde_json::from_value(all[key].clone()).ok()
     }
+    let agents: Option<Vec<super::Agent>> = read(&all, "agents");
+    let said = [
+        read(&all, "media").map(|media| News::Media(Some(media))),
+        read(&all, "volume").map(|(level, muted)| News::Volume(level, muted)),
+        read(&all, "battery").map(|battery| News::Battery(Some(battery))),
+        read(&all, "devices").map(News::Devices),
+        read(&all, "plans").map(News::Coding),
+        agents.map(|all| News::Agent(all.into_iter().next())),
+    ];
+    said.into_iter().flatten().for_each(super::hear);
     let sounds = all["sounds"].as_array().into_iter().flatten().map(|one| {
         let text = |key: &str| one[key].as_str().unwrap_or("").to_string();
         Sound {
@@ -222,7 +223,7 @@ fn sample_of(kind: &str) -> bool {
 }
 
 impl Stage {
-    /// Its panel, when it is one of these. False: the page has it.
+    /// Its panel, when it is one of these.
     pub(super) fn open_gauge(&mut self, id: &str, anchor: Anchor, keys: bool) -> bool {
         let pin = self.gauge_pin(id);
         let Some(pin) = pin.filter(|pin| gauge::has(widget_of(pin))) else {
@@ -1034,9 +1035,8 @@ impl Stage {
             }
             Link::Light(name) => {
                 gauge.links.busy = Some(name.clone().unwrap_or_default());
-                let app = self.app;
                 spawn(async move {
-                    let done = crate::plugin_tools::rgb_apply(app, name.clone()).await;
+                    let done = crate::plugin_tools::rgb_apply(name.clone()).await;
                     if let Err(error) = &done {
                         crate::bar::say(super::notes::Note::failed(&*plainly(error)));
                     }
@@ -1197,7 +1197,7 @@ impl Stage {
         if saved.is_err() {
             super::desk::fail("status.saveError");
         }
-        let _ = self.app.emit("booki://config-changed", ());
+        crate::bar::look_again();
     }
 
     /// What winget found. Those that were just updated are not said again.
@@ -1465,11 +1465,9 @@ impl Stage {
         let Some(job) = self.desk.fetches.next() else {
             return;
         };
-        let app = self.app;
         spawn(async move {
             let wish = job.wish;
             let done = crate::plugin_tools::plugin_download(
-                app,
                 wish.url,
                 Some(wish.folder),
                 Some(wish.format),
@@ -1516,9 +1514,7 @@ impl Stage {
                 gauge.minds.gone = false;
                 spawn(async {
                     let now = crate::ai_watch::usage(true).await;
-                    if let Ok(now) = serde_json::to_value(now) {
-                        tell(Tell::Said(Topic::Plans, now));
-                    }
+                    super::hear(News::Coding(now));
                 });
                 std::thread::spawn(look_at_minds);
             }

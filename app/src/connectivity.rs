@@ -15,19 +15,13 @@ pub(crate) struct WifiNetwork {
     pub signal: u8,
 }
 
-#[derive(Serialize, Default, Clone, Debug, PartialEq)]
+#[derive(Default, Clone, Debug, PartialEq)]
 pub(crate) struct WifiStatus {
     /// False when the PC has no Wi-Fi adapter.
     pub adapter: bool,
     pub connected: bool,
     pub ssid: String,
     pub signal: u8,
-}
-
-/// Wrapped, so "no Bluetooth" is a value and not an empty message.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub(crate) struct Radio {
-    pub on: Option<bool>,
 }
 
 /// Headphones or speakers paired over Bluetooth.

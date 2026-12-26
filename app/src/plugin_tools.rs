@@ -89,7 +89,7 @@ fn rgb_dirs() -> Vec<PathBuf> {
 }
 
 /// Apply a saved OpenRGB profile by name, or turn every light off.
-pub async fn rgb_apply(app: crate::host::AppHandle, profile: Option<String>) -> Result<(), String> {
+pub async fn rgb_apply(profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
         let name = profile.clone().unwrap_or_default();
         let openrgb = executable("openrgb")?;
@@ -114,14 +114,11 @@ pub async fn rgb_apply(app: crate::host::AppHandle, profile: Option<String>) -> 
         if let Err(error) = crate::snapshot::write(&rgb_file(), &name) {
             log::warn!("The lighting profile was not remembered: {error}");
         }
-        let _ = app.emit(LIGHTING, rgb_last());
+        crate::bar::hear(crate::bar::News::Lights(rgb_last()));
         Ok(())
     })
     .await?
 }
-
-/// Another profile of the lights was put on.
-pub(crate) const LIGHTING: &str = "booki://lighting-changed";
 
 fn rgb_file() -> std::path::PathBuf {
     crate::config::config_dir().join("rgb-profile.txt")

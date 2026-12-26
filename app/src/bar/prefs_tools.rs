@@ -106,18 +106,16 @@ impl Stage {
         if new.is_empty() || new == old {
             return;
         }
-        let app = self.app;
         spawn(async move {
             ended(if copy {
                 profiles::profile_duplicate(old, new).await
             } else {
-                profiles::profile_rename(app, old, new).await
+                profiles::profile_rename(old, new).await
             });
         });
     }
 
     pub(super) fn do_profile(&mut self, what: &'static str, about: String) {
-        let app = self.app;
         // What waits goes with the dock it was done to.
         self.keep_prefs();
         let main = super::desk::text("prof.main");
@@ -176,12 +174,12 @@ impl Stage {
                     && name.to_lowercase() != main.to_lowercase();
                 spawn(async move {
                     if first {
-                        let kept = profiles::profile_save(app, main.into(), Some(false));
+                        let kept = profiles::profile_save(main.into(), Some(false));
                         if let Err(error) = kept.await {
                             return ended(Err(error));
                         }
                     }
-                    ended(profiles::profile_save(app, name, Some(false)).await);
+                    ended(profiles::profile_save(name, Some(false)).await);
                 });
             }
             "profile-use" => {
@@ -200,7 +198,7 @@ impl Stage {
                     });
                 } else {
                     spawn(async move {
-                        ended(profiles::profile_apply(app, about, None).await.map(|_| ()));
+                        ended(profiles::profile_apply(about, None).await.map(|_| ()));
                     });
                 }
             }
@@ -214,10 +212,10 @@ impl Stage {
                 spawn(async move {
                     ended(
                         match review.from {
-                            From::Profile(name) => profiles::profile_apply(app, name, seen).await,
-                            From::File(path) => settings_file::import_config(app, path, seen).await,
+                            From::Profile(name) => profiles::profile_apply(name, seen).await,
+                            From::File(path) => settings_file::import_config(path, seen).await,
                             From::Copy => match seen {
-                                Some(seen) => settings_file::put_on(&app, seen),
+                                Some(seen) => settings_file::put_on(seen),
                                 None => Err("it could not be read".into()),
                             },
                         }
@@ -246,7 +244,7 @@ impl Stage {
                 self.set_pref("backupFolder", "".into());
                 self.keep_prefs();
             }
-            "backup-folder" => self.browse(true, |_, folder| {
+            "backup-folder" => self.browse(true, |folder| {
                 if let Err(error) = crate::keeper::moved() {
                     log::warn!("the automatic copy waits: {error}");
                 }
@@ -323,7 +321,7 @@ impl Stage {
                 self.step_kept(before.clone());
                 crate::assistant::care::keep(before);
                 std::thread::spawn(move || {
-                    know(match settings_file::carry_in(&app, &came, carry.parts) {
+                    know(match settings_file::carry_in(&came, carry.parts) {
                         Ok(_) => Fact::Told(1, "carry.done"),
                         Err(error) => {
                             log::warn!("what came was not put on: {error}");
@@ -418,7 +416,6 @@ impl Stage {
                 }
             }
             "lamps-profile" => {
-                let _app = self.app;
                 std::thread::spawn(move || {
                     let kinds = Some(("OpenRGB", &["orp"][..]));
                     if let Some(path) = crate::host::pick(false, "", kinds) {

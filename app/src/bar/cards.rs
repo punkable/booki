@@ -1,9 +1,9 @@
-//! What each widget says on the bar: the same rules as the page's cards
-//! (src/dock/cards/), from the readings the engine already announces.
+//! What each widget says on the bar, from what the engine tells (`hears.rs`).
 use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
 use crate::config::PinnedApp;
-use crate::plugin_tools::AppUpdate;
+use crate::device_battery::DeviceBattery;
+use crate::plugin_tools::{AppUpdate, DownloadEvent, Goes};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -27,6 +27,21 @@ pub(crate) struct Media {
     /// The player lets others move through the song.
     pub can_seek: bool,
 }
+impl From<crate::media::MediaInfo> for Media {
+    fn from(now: crate::media::MediaInfo) -> Self {
+        // The cover is asked for apart, once per picture (`media_art`).
+        Self {
+            title: now.title,
+            artist: now.artist,
+            playing: now.playing,
+            art_id: now.art_id,
+            source: now.source,
+            position_ms: now.position_ms,
+            duration_ms: now.duration_ms,
+            can_seek: now.can_seek,
+        }
+    }
+}
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
@@ -44,6 +59,22 @@ pub(crate) struct Device {
     pub away: bool,
     /// It is here and says nothing of its battery.
     pub mute: bool,
+}
+impl From<DeviceBattery> for Device {
+    fn from(now: DeviceBattery) -> Self {
+        let parts = now.parts.into_iter().flatten();
+        Self {
+            name: now.name,
+            level: now.level.into(),
+            kind: now.kind.into(),
+            charging: now.charging,
+            settled: Some(now.settled),
+            parts: parts.map(|part| part.map(f32::from)).collect(),
+            source: now.source.into(),
+            away: now.away,
+            mute: now.mute,
+        }
+    }
 }
 
 impl Device {
@@ -67,44 +98,20 @@ pub(crate) struct Load {
     net_down_kbps: f32,
     net_up_kbps: f32,
 }
-
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default)]
-pub(crate) struct Allowance {
-    pub label: String,
-    pub percent: f32,
-    pub resets_at: i64,
-}
-/// One day of OpenCode. The cost, in hundredths of a cent.
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default)]
-pub(crate) struct Day {
-    pub answers: u32,
-    pub tokens: u64,
-    pub cost: u64,
-}
-/// What OpenCode uses and what is left of its plan.
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default)]
-pub(crate) struct Coding {
-    /// Its sessions are on this PC.
-    pub here: bool,
-    /// There is a key for its plan.
-    pub key: bool,
-    pub windows: Vec<Allowance>,
-    /// Seven, today the last; none without its sessions.
-    pub days: Vec<Day>,
-    /// Its last answer, Unix seconds.
-    pub last: i64,
+impl From<crate::metrics::SystemStats> for Load {
+    fn from(now: crate::metrics::SystemStats) -> Self {
+        Self {
+            cpu: now.cpu,
+            mem: now.mem,
+            disk: now.disk,
+            net_down_kbps: now.net_down_kbps as f32,
+            net_up_kbps: now.net_up_kbps as f32,
+        }
+    }
 }
 
-#[derive(Deserialize, Clone, Default, PartialEq, Debug)]
-#[serde(default)]
-pub(crate) struct Copied {
-    count: u32,
-    preview: Option<String>,
-    pub image: Option<String>,
-}
+pub(crate) use crate::clipboard::ClipSummary as Copied;
+pub(crate) use crate::opencode::{Day, Usage as Coding};
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
@@ -113,6 +120,16 @@ pub(crate) struct Wifi {
     pub connected: bool,
     pub ssid: String,
     pub signal: f32,
+}
+impl From<crate::connectivity::WifiStatus> for Wifi {
+    fn from(now: crate::connectivity::WifiStatus) -> Self {
+        Self {
+            adapter: now.adapter,
+            connected: now.connected,
+            ssid: now.ssid,
+            signal: now.signal.into(),
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
@@ -142,16 +159,14 @@ impl Told {
     }
 
     /// How a download of the Collector goes.
-    pub(crate) fn download(event: &Value, words: &Words) -> Self {
-        let text = |key: &str| event[key].as_str().unwrap_or("").to_string();
-        let title = match text("title") {
-            title if title.is_empty() => words.get("w.collector").to_string(),
-            title => title,
-        };
-        match event["state"].as_str() {
-            Some("start" | "progress") => {
-                let percent = event["percent"].as_f64().filter(|percent| *percent >= 0.0);
-                let percent = percent.map(|percent| percent.round().min(99.0) as f32);
+    pub(crate) fn download(now: &DownloadEvent, words: &Words) -> Self {
+        match now.state {
+            Goes::Begins | Goes::On => {
+                let title = match now.title.as_str() {
+                    "" => words.get("w.collector"),
+                    title => title,
+                };
+                let percent = now.part();
                 let how = percent.map_or("…".into(), |percent| format!("{percent}%"));
                 Self {
                     label: String::new(),
@@ -160,9 +175,8 @@ impl Told {
                     hint: format!("{title} · {how}"),
                 }
             }
-            Some("done") => {
-                let path = text("path");
-                let name = path.rsplit(['/', '\\']).next().unwrap_or("");
+            Goes::Done => {
+                let name = now.path.rsplit(['/', '\\']).next().unwrap_or("");
                 Self {
                     label: words.get("dl.done").into(),
                     value: String::new(),
@@ -170,12 +184,12 @@ impl Told {
                     hint: format!("{} · {name}", words.get("dl.done")),
                 }
             }
-            Some("error") => Self {
+            Goes::Failed => Self {
                 value: "!".into(),
                 hint: words.get("dl.failed").into(),
                 ..Default::default()
             },
-            _ => Self::default(),
+            Goes::Stopped => Self::default(),
         }
     }
 }
@@ -258,9 +272,33 @@ pub(crate) enum Body {
     },
 }
 
+/// How a value and its name go in the room there is: nothing is cut that says
+/// little without its end, and what cannot be read is the glyph of the widget.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Lay {
+    Both,
+    Value,
+    GlyphAndValue,
+    Glyph,
+}
+/// `narrow`: it is as wide as an icon. `named`: there is room for its name too.
+pub(crate) fn lay(value: &str, narrow: bool, [named, fits]: [bool; 2]) -> Lay {
+    let nothing = matches!(value, "" | "—" | "…");
+    // An hour, a day or a temperature is known for what it is.
+    let figure = value.starts_with(|c: char| c.is_ascii_digit() || c == '-');
+    match () {
+        _ if named || !narrow => Lay::Both,
+        _ if nothing => Lay::Glyph,
+        _ if figure => Lay::Value,
+        _ if fits => Lay::GlyphAndValue,
+        _ => Lay::Glyph,
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct Card {
     pub body: Body,
+    pub glyph: &'static str,
     pub tint: Rgb,
     pub hint: String,
     /// Off or muted.
@@ -614,6 +652,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             value: "…".into(),
             label: String::new(),
         },
+        glyph: glyph_of(widget),
         tint,
         hint: on.words.widget(widget).to_string(),
         dim: false,
@@ -781,7 +820,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 title: on.words.get("w.clipboard").into(),
                 line,
                 empty,
-                count: copied.count,
+                count: copied.count as u32,
                 picture: copied.image.clone(),
                 action: "chevron-right",
             };
@@ -1443,19 +1482,42 @@ mod tests {
     }
 
     #[test]
+    fn a_name_that_does_not_fit_is_a_glyph_and_never_half_a_word() {
+        let (tight, small, room) = ([false, false], [false, true], [true, true]);
+        assert_eq!(lay("Games", true, room), Lay::Both);
+        assert_eq!(lay("Madrid", false, tight), Lay::Both, "a wide one is read");
+        assert_eq!(lay("—", true, small), Lay::Glyph);
+        assert_eq!(lay("12°", true, small), Lay::Value);
+        assert_eq!(lay("On", true, small), Lay::GlyphAndValue);
+        assert_eq!(lay("A very long network", true, tight), Lay::Glyph);
+        for widget in ["lighting", "wifi", "bluetooth", "weather", "winsettings"] {
+            assert!(super::super::words::glyph(glyph_of(widget)).is_some());
+        }
+    }
+
+    #[test]
     fn a_download_says_how_it_goes_on_its_card() {
         let words = words("en");
-        let told = |event| Told::download(&event, words);
-        let going = told(json!({ "state": "progress", "percent": 41.6, "title": "Song" }));
+        let told = |state, percent, title: &str, path: &str| {
+            let now = DownloadEvent {
+                state,
+                percent,
+                title: title.into(),
+                path: path.into(),
+                ..Default::default()
+            };
+            Told::download(&now, words)
+        };
+        let going = told(Goes::On, 41.6, "Song", "");
         assert_eq!(
             (going.percent, going.hint.as_str()),
             (Some(42.0), "Song · 42%")
         );
-        let unknown = told(json!({ "state": "progress", "percent": -1 }));
+        let unknown = told(Goes::On, -1.0, "", "");
         assert_eq!((unknown.percent, unknown.value.as_str()), (None, "…"));
-        let done = told(json!({ "state": "done", "path": "C:\\\\Music\\\\a.mp3" }));
+        let done = told(Goes::Done, 100.0, "", "C:\\Music\\a.mp3");
         assert!(done.hint.ends_with("a.mp3"), "{}", done.hint);
-        assert_eq!(told(json!({ "state": "cancelled" })), Told::default());
+        assert_eq!(told(Goes::Stopped, 0.0, "", ""), Told::default());
     }
 
     #[test]

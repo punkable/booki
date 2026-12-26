@@ -2,10 +2,10 @@
 //! `bar/prefs_stage.rs` draws them.
 use crate::bar;
 
-pub(crate) async fn open_settings(_app: crate::host::AppHandle) {
+pub(crate) async fn open_settings() {
     open_settings_window();
 }
-pub(crate) async fn open_settings_tab(_app: crate::host::AppHandle, tab: String) {
+pub(crate) async fn open_settings_tab(tab: String) {
     bar::open_prefs(Some(tab));
 }
 pub(crate) fn open_settings_window() {

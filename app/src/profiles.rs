@@ -72,15 +72,11 @@ fn follow_rename(old: &str, new: &str) -> Result<(), String> {
 
 /// Snapshot the CURRENT config under the given name (overwrites), and mark it
 /// as the active profile.
-pub(crate) async fn profile_save(
-    app: AppHandle,
-    name: String,
-    overwrite: Option<bool>,
-) -> Result<(), String> {
-    util::blocking(move || profile_save_now(&app, name, overwrite)).await?
+pub(crate) async fn profile_save(name: String, overwrite: Option<bool>) -> Result<(), String> {
+    util::blocking(move || profile_save_now(name, overwrite)).await?
 }
 
-fn profile_save_now(app: &AppHandle, name: String, overwrite: Option<bool>) -> Result<(), String> {
+fn profile_save_now(name: String, overwrite: Option<bool>) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     let path = profile_file(&name)?;
     if (path.exists() || path.with_extension("bak").exists()) && overwrite != Some(true) {
@@ -103,13 +99,13 @@ fn profile_save_now(app: &AppHandle, name: String, overwrite: Option<bool>) -> R
     }
     profile_store::keep_shut(&path, &text)?;
     config::patch(serde_json::json!({ "lastProfile": cfg.last_profile }))?;
-    let _ = app.emit("booki://config-changed", ());
+    crate::bar::look_again();
     Ok(())
 }
 
 /// Another profile, as the dock is now, and in use: what it was before stays in
 /// its own, that is made if it had none and called `first`. Says which it is.
-pub(crate) fn begin(app: &AppHandle, name: &str, first: &str) -> Result<String, String> {
+pub(crate) fn begin(name: &str, first: &str) -> Result<String, String> {
     let live = config::load();
     let free = |name: &str| !names().iter().any(|one| one.eq_ignore_ascii_case(name));
     if !free(name) {
@@ -121,19 +117,18 @@ pub(crate) fn begin(app: &AppHandle, name: &str, first: &str) -> Result<String, 
             std::iter::once(first.to_string()).chain((2..99).map(|nth| format!("{first} {nth}")));
         let there = |one: &String| free(one) && !one.eq_ignore_ascii_case(name);
         before = all.find(there).ok_or("BOOKI_PROFILE_EXISTS")?;
-        profile_save_now(app, before.clone(), None)?;
+        profile_save_now(before.clone(), None)?;
     } else {
         let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
         profile_store::keep(&profiles_dir(), &live)?;
     }
-    profile_save_now(app, name.into(), None)?;
+    profile_save_now(name.into(), None)?;
     Ok(before)
 }
 
 /// It is put on by itself at those hours, and out of them the one that is
 /// said for the rest, or `rest`.
 pub(crate) fn give_hours(
-    app: &AppHandle,
     name: &str,
     hours: &crate::assistant::Hours,
     rest: &str,
@@ -150,25 +145,20 @@ pub(crate) fn give_hours(
         }
         Ok(())
     })?;
-    let _ = app.emit("booki://config-changed", ());
+    crate::bar::look_again();
     Ok(())
 }
 
 /// Make the named profile the active config; repositions windows and tells
 /// every surface to re-read. Returns the applied config.
 pub(crate) async fn profile_apply(
-    app: AppHandle,
     name: String,
     expected: Option<Config>,
 ) -> Result<Config, String> {
-    util::blocking(move || switch_to(&app, &name, expected)).await?
+    util::blocking(move || switch_to(&name, expected)).await?
 }
 
-pub(crate) fn switch_to(
-    app: &AppHandle,
-    name: &str,
-    expected: Option<Config>,
-) -> Result<Config, String> {
+pub(crate) fn switch_to(name: &str, expected: Option<Config>) -> Result<Config, String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     let live = config::load();
     // The profile in use already is what is on screen.
@@ -198,7 +188,7 @@ pub(crate) fn switch_to(
     cfg.clipboard_retention_days = live.clipboard_retention_days;
     cfg.clipboard_history_limit = live.clipboard_history_limit;
     cfg.clipboard_sensitive_guard = live.clipboard_sensitive_guard;
-    apply_config_snapshot(app, cfg)
+    apply_config_snapshot(cfg)
 }
 pub(crate) async fn profile_preview(name: String) -> Result<profile_store::Preview, String> {
     util::blocking(move || profile_preview_now(name)).await?
@@ -216,22 +206,18 @@ fn profile_duplicate_now(name: String, new_name: String) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     profile_store::copy(&profiles_dir(), &name, &new_name)
 }
-pub(crate) async fn profile_rename(
-    app: AppHandle,
-    name: String,
-    new_name: String,
-) -> Result<(), String> {
-    util::blocking(move || profile_rename_now(&app, name, new_name)).await?
+pub(crate) async fn profile_rename(name: String, new_name: String) -> Result<(), String> {
+    util::blocking(move || profile_rename_now(name, new_name)).await?
 }
 
-fn profile_rename_now(app: &AppHandle, name: String, new_name: String) -> Result<(), String> {
+fn profile_rename_now(name: String, new_name: String) -> Result<(), String> {
     let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
     let root = profiles_dir();
     let (old, new) = (name.trim(), new_name.trim());
     if old != new && old.to_lowercase() == new.to_lowercase() {
         profile_store::rename_case(&root, old, new)?;
         let _ = follow_rename(old, new);
-        let _ = app.emit("booki://config-changed", ());
+        crate::bar::look_again();
         return Ok(());
     }
     profile_store::copy(&root, &name, &new_name)?;
@@ -243,10 +229,10 @@ fn profile_rename_now(app: &AppHandle, name: String, new_name: String) -> Result
         let _ = follow_rename(new, old);
         // Keep both complete documents if rollback fails; never remove a
         // document that the live configuration may still reference.
-        let _ = app.emit("booki://config-changed", ());
+        crate::bar::look_again();
         return Err(error);
     }
-    let _ = app.emit("booki://config-changed", ());
+    crate::bar::look_again();
     Ok(())
 }
 pub(crate) async fn profile_deleted() -> Vec<profile_store::Deleted> {

@@ -286,7 +286,7 @@ impl Stage {
                 });
                 match saved {
                     Ok(_) => {
-                        let _ = self.app.emit("booki://config-changed", ());
+                        crate::bar::look_again();
                     }
                     Err(error) => log::warn!("bar: the new order was not saved: {error}"),
                 }

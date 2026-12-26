@@ -1,12 +1,11 @@
 //! What is playing, the volume, the battery, Do not disturb and the bin: read once, here,
 //! for the dock and the notch alike. Windows says when they change; a slow
 //! recovery read covers a missed notice. An event goes out only when a reading
-//! differs, and carries it, so no window has to ask again.
+//! differs, and carries it, so nobody has to ask again.
+use crate::bar::{self, News};
 use crate::config::{self, PinnedApp};
-use crate::host::AppHandle;
 use crate::media::{self, MediaInfo};
 use crate::{dnd, metrics, running, win};
-use serde::Serialize;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -55,33 +54,31 @@ pub(crate) fn for_signal(kind: &str) -> Option<Reading> {
     }
 }
 
-pub(crate) fn start(app: &AppHandle) {
+pub(crate) fn start() {
     let (tx, rx) = channel();
     if MEDIA_WAKE.set(Mutex::new(tx)).is_ok() {
-        let app = *app;
         // On its own thread: the media service is the one that can stall.
-        std::thread::spawn(move || media_loop(&app, &rx));
+        std::thread::spawn(move || media_loop(&rx));
     }
     let (tx, rx) = channel();
     if QUICK_WAKE.set(Mutex::new(tx)).is_ok() {
-        let app = *app;
-        std::thread::spawn(move || quick_loop(&app, &rx));
+        std::thread::spawn(move || quick_loop(&rx));
     }
 }
 
 /// Remembers what was announced last and announces only what differs.
 struct Announced<T> {
-    event: &'static str,
+    news: fn(T) -> News,
     last: Option<T>,
 }
 
-impl<T: Serialize + Clone + PartialEq> Announced<T> {
-    const fn new(event: &'static str) -> Self {
-        Self { event, last: None }
+impl<T: Copy + PartialEq> Announced<T> {
+    const fn new(news: fn(T) -> News) -> Self {
+        Self { news, last: None }
     }
-    fn offer(&mut self, app: &AppHandle, now: T) {
-        if self.last.as_ref() != Some(&now) {
-            let _ = app.emit(self.event, now.clone());
+    fn offer(&mut self, now: T) {
+        if self.last != Some(now) {
+            bar::hear((self.news)(now));
             self.last = Some(now);
         }
     }
@@ -107,7 +104,7 @@ fn media_pause(announced: bool, playing: bool) -> Duration {
     })
 }
 
-fn media_loop(app: &AppHandle, wake: &Receiver<()>) {
+fn media_loop(wake: &Receiver<()>) {
     let mut last: Option<(Option<MediaInfo>, Instant)> = None;
     let mut asked = true;
     loop {
@@ -118,9 +115,7 @@ fn media_loop(app: &AppHandle, wake: &Receiver<()>) {
                 Some((before, at)) => differs(before.as_ref(), now.as_ref(), at.elapsed()),
             };
             if changed {
-                // The cover travels apart, once per picture (`media_art`).
-                let light = now.clone().map(|m| MediaInfo { thumb: None, ..m });
-                let _ = app.emit("booki://media-changed", MediaEvent { media: light });
+                bar::hear(News::Media(now.clone().map(Into::into)));
             }
             last = Some((now, Instant::now()));
         }
@@ -138,12 +133,6 @@ fn media_loop(app: &AppHandle, wake: &Receiver<()>) {
             Err(RecvTimeoutError::Disconnected) => return,
         };
     }
-}
-
-/// Wrapped, so "nothing is playing" is a value and not an empty message.
-#[derive(Serialize, Clone)]
-struct MediaEvent {
-    media: Option<MediaInfo>,
 }
 
 /// Something worth telling: another track, state or cover, or a jump in the
@@ -177,12 +166,13 @@ fn differs(before: Option<&MediaInfo>, now: Option<&MediaInfo>, elapsed: Duratio
     }
 }
 
-fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
+fn quick_loop(wake: &Receiver<Reading>) {
     const LOOK: Duration = Duration::from_secs(10);
-    let mut volume = Announced::new("booki://volume-changed");
-    let mut battery = Announced::new("booki://battery-changed");
-    let mut quiet = Announced::new("booki://dnd-changed");
-    let mut trash = Announced::new("booki://trash-changed");
+    let mut volume =
+        Announced::new(|(level, muted): (u32, bool)| News::Volume(level as f32, muted));
+    let mut battery = Announced::new(News::Battery);
+    let mut quiet = Announced::new(News::Quiet);
+    let mut trash = Announced::new(News::Trash);
     let mut ticks: u32 = 0;
     let mut wanted = vec![Reading::Volume, Reading::Battery, Reading::Dnd];
     loop {
@@ -190,16 +180,16 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
             match what {
                 Reading::Volume => {
                     if let Ok(level) = win::volume_get() {
-                        volume.offer(app, level);
+                        volume.offer(level);
                     }
                 }
-                Reading::Battery => battery.offer(app, metrics::battery_status()),
+                Reading::Battery => battery.offer(metrics::battery()),
                 Reading::Dnd => {
                     if let Some(on) = dnd::state() {
-                        quiet.offer(app, on);
+                        quiet.offer(on);
                     }
                 }
-                Reading::Trash => trash.offer(app, win::trash_count().unwrap_or(0)),
+                Reading::Trash => trash.offer(win::trash_count().unwrap_or(0) as u32),
                 Reading::Media => {}
             }
         }
@@ -225,8 +215,7 @@ fn quick_loop(app: &AppHandle, wake: &Receiver<Reading>) {
                         wanted.push(Reading::Trash);
                     }
                 }
-                if ticks.is_multiple_of(6) && matches!(battery.last, Some((level, _)) if level >= 0)
-                {
+                if ticks.is_multiple_of(6) && matches!(battery.last, Some(Some(_))) {
                     wanted.push(Reading::Battery);
                 }
             }

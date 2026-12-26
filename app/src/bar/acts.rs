@@ -120,7 +120,7 @@ impl Stage {
                     self.down();
                     if self.press.as_ref().is_some_and(|press| press.id.is_none()) {
                         self.press = None;
-                        spawn(crate::settings_window::open_settings(self.app));
+                        spawn(crate::settings_window::open_settings());
                     }
                 }
                 Hand::Middle(held) => self.middle(held),
@@ -343,7 +343,7 @@ impl Stage {
                 self.dictate();
             }
             "action" => {
-                spawn(crate::settings_window::open_settings(self.app));
+                spawn(crate::settings_window::open_settings());
             }
             "group" if Style::of(&pin).on("openAll") && !held.shift => self.open_all(&pin),
             "folder" | "group" => {
@@ -779,7 +779,7 @@ impl Stage {
                 }
             }
             Call::NotchPreview => {
-                self.notch.preview(&self.app, &self.cfg.edge);
+                self.notch.preview(&self.cfg.edge);
                 self.wake();
             }
             Call::Pin(id) => self.open_pin(&id),

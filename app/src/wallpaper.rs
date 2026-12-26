@@ -3,20 +3,30 @@
 //! glass sits. Read once per picture and shared by every window.
 #![cfg_attr(not(windows), allow(dead_code))]
 use crate::colour;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
 /// The darkest and the lightest grey (0–255) behind a dock on that edge. The
 /// very extremes are left out: a star or a lamp is not what text sits on.
-#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub(crate) struct Tones {
     pub dark: u8,
     pub light: u8,
 }
+/// Not known: it can be anything.
+impl Default for Tones {
+    fn default() -> Self {
+        Self {
+            dark: 0,
+            light: 255,
+        }
+    }
+}
 
-#[derive(Serialize, Clone, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
+#[serde(default)]
 pub(crate) struct Wallpaper {
     /// `#rrggbb`, or None for a picture without colour.
     pub accent: Option<String>,

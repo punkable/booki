@@ -4,23 +4,19 @@
 //! Windows. On other platforms (e.g. to run the tests on Linux)
 //! the [`stub`] module provides no-op fallbacks so the rest of the crate builds.
 
-use serde::Serialize;
-
 /// A top-level window discovered on the desktop.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(serde::Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 pub struct WindowInfo {
     /// Native window handle, passed back to [`focus_window`].
     pub hwnd: isize,
     pub title: String,
     /// Full path of the process that owns the window (lowercased), for reliably
     /// matching a pinned app to its live window. Empty if it couldn't be read.
-    #[serde(default)]
     pub exe: String,
     /// The program's own name ("Microsoft Edge", not "msedge").
-    #[serde(default)]
     pub app: String,
     /// The AppUserModelID it declares: how the taskbar tells apps apart.
-    #[serde(skip)]
     pub id: String,
 }
 

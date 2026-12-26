@@ -286,16 +286,9 @@ fn on_offer(updates: &[AppUpdate], ignored: &[String]) -> usize {
         .count()
 }
 
-/// Wrapped, so "winget is not here" is a value and not an empty message.
-#[derive(serde::Serialize, Clone)]
-struct Updates {
-    list: Option<Vec<AppUpdate>>,
-}
-
 /// Look now and then while the updates widget is on the dock, and say so when
 /// there are more than before.
-pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
-    let app = *app;
+pub(crate) fn watch_updates() {
     let changes = crate::config::changes();
     crate::util::quietly(move || {
         let mut before: Option<usize> = None;
@@ -311,13 +304,7 @@ pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
                 if let Ok(list) = &found {
                     let count = on_offer(list, &cfg.ignored_updates);
                     if before.is_some_and(|before| count > before) {
-                        crate::activity::note(
-                            &app,
-                            "updates",
-                            Vec::new(),
-                            count.to_string(),
-                            Vec::new(),
-                        );
+                        crate::activity::note("updates", Vec::new(), count.to_string(), Vec::new());
                         let says = crate::bar::word(crate::native_text::current(), "up.found");
                         let note = crate::bar::Note::news(
                             "refresh",
@@ -330,8 +317,7 @@ pub(crate) fn watch_updates(app: &crate::host::AppHandle) {
                 }
                 due = Instant::now() + if found.is_ok() { EVERY } else { EVERY / 24 };
                 if told.as_ref() != Some(&found) {
-                    let list = found.clone().ok();
-                    let _ = app.emit("booki://app-updates-changed", Updates { list });
+                    crate::bar::hear(crate::bar::News::Updates(found.clone().ok()));
                     told = Some(found);
                 }
             }

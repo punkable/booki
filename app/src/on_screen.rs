@@ -1,15 +1,14 @@
 //! Readings that change all the time and only matter while someone sees them:
-//! the load of the PC, Wi-Fi, Bluetooth and the battery of each device. The dock says which are on the
-//! screen; with none, or with the display off, this thread sleeps.
-use crate::host::AppHandle;
-use crate::{connectivity, device_battery, metrics, win};
-use serde::Serialize;
+//! the load of the PC, Wi-Fi, Bluetooth and the battery of each device. The dock
+//! says which are on the screen; with none, or with the display off, this
+//! thread sleeps.
+use crate::bar::{self, News};
+use crate::{device_battery, metrics, win};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Shown {
     Stats,
     Wifi,
@@ -47,21 +46,15 @@ fn send(wake: Wake) {
     }
 }
 
-/// The page (0) and the bar that Rust draws (1) each show their own.
-pub(crate) fn follow(who: usize, kinds: Vec<Shown>) {
-    static WANTED: Mutex<[Vec<Shown>; 2]> = Mutex::new([Vec::new(), Vec::new()]);
+/// What the bar shows now, each of them once.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn follow(kinds: Vec<Shown>) {
+    static WANTED: Mutex<Vec<Shown>> = Mutex::new(Vec::new());
     let mut wanted = WANTED.lock().unwrap_or_else(|e| e.into_inner());
-    if wanted[who] == kinds {
-        return;
+    if *wanted != kinds {
+        wanted.clone_from(&kinds);
+        send(Wake::Show(kinds));
     }
-    wanted[who] = kinds;
-    let mut all = Vec::new();
-    for kind in wanted.concat() {
-        if !all.contains(&kind) {
-            all.push(kind);
-        }
-    }
-    send(Wake::Show(all));
 }
 
 /// A device was plugged in, paired or woke up with the PC.
@@ -133,16 +126,15 @@ fn environment() -> (bool, u32) {
     }
 }
 
-pub(crate) fn start(app: &AppHandle) {
+pub(crate) fn start() {
     let (tx, rx) = channel();
     if WAKE.set(Mutex::new(tx)).is_err() {
         return;
     }
-    let app = *app;
-    std::thread::spawn(move || run(&app, &rx));
+    std::thread::spawn(move || run(&rx));
 }
 
-fn run(app: &AppHandle, wake: &Receiver<Wake>) {
+fn run(wake: &Receiver<Wake>) {
     let mut plan = Plan::default();
     let mut watching_wifi = false;
     let mut wifi = None;
@@ -154,7 +146,7 @@ fn run(app: &AppHandle, wake: &Receiver<Wake>) {
                 match kind {
                     // The load is never twice the same.
                     Shown::Stats => {
-                        let _ = app.emit("booki://stats-changed", metrics::system_stats_now());
+                        bar::hear(News::Load(metrics::system_stats_now().into()));
                     }
                     Shown::Wifi => {
                         if !watching_wifi {
@@ -166,18 +158,13 @@ fn run(app: &AppHandle, wake: &Receiver<Wake>) {
                             // Just joined: Windows gives the name a moment later.
                             plan.look(Shown::Wifi, Instant::now() + NAME_SOON);
                         }
-                        offer(app, "booki://wifi-changed", &mut wifi, now);
+                        offer(&mut wifi, now, |now| News::Wifi(now.into()));
                     }
                     // Seconds long when a device sleeps: on a thread of its own.
-                    Shown::Devices => device_battery::look_soon(app),
-                    Shown::Bluetooth => offer(
-                        app,
-                        "booki://bluetooth-changed",
-                        &mut bluetooth,
-                        connectivity::Radio {
-                            on: win::bluetooth_radio(None),
-                        },
-                    ),
+                    Shown::Devices => device_battery::look_soon(),
+                    Shown::Bluetooth => {
+                        offer(&mut bluetooth, win::bluetooth_radio(None), News::Bluetooth)
+                    }
                 }
             }
         }
@@ -196,14 +183,9 @@ fn run(app: &AppHandle, wake: &Receiver<Wake>) {
     }
 }
 
-fn offer<T: Serialize + Clone + PartialEq>(
-    app: &AppHandle,
-    event: &str,
-    last: &mut Option<T>,
-    now: T,
-) {
+fn offer<T: Clone + PartialEq>(last: &mut Option<T>, now: T, news: impl Fn(T) -> News) {
     if last.as_ref() != Some(&now) {
-        let _ = app.emit(event, now.clone());
+        bar::hear(news(now.clone()));
         *last = Some(now);
     }
 }

@@ -13,11 +13,10 @@
 //! `taskbar_settle_ms` and holds while the cursor is over the dock
 //! or notch — otherwise the bar vanishes before you can use it.
 use crate::dock_window::pick_monitor;
-use crate::host::AppHandle;
 use crate::{config, win, DISPLAYS, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
 
-pub(super) fn run(handle: AppHandle) {
+pub(super) fn run() {
     let mut last_seen: Option<(i32, i32, i32, i32)> = None;
     let mut last_applied: Option<(i32, i32, i32, i32)> = None;
     // When Some, waiting to apply a "drop" (taskbar hid again).
@@ -81,7 +80,7 @@ pub(super) fn run(handle: AppHandle) {
             .as_ref()
             .is_some_and(|(seen, by)| *seen == displays && std::sync::Arc::ptr_eq(by, &cfg));
         if !known {
-            middle = pick_monitor(&handle).map(|monitor| {
+            middle = pick_monitor().map(|monitor| {
                 let (at, size) = (monitor.position(), monitor.size());
                 (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2)
             });
@@ -94,7 +93,7 @@ pub(super) fn run(handle: AppHandle) {
         };
 
         let apply = |_edge: &str| {
-            crate::bar::place_again();
+            crate::bar::look_again();
         };
 
         // First observation: establish baseline, don't jump.

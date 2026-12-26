@@ -94,6 +94,25 @@ pub(crate) struct Model {
     pub name: String,
     /// It works far away, under other laws.
     pub far: bool,
+    /// How much of the plan a question takes, beside the others.
+    pub takes: Option<f64>,
+}
+
+/// "uses 6 times more" of the plan than the automatic one; nothing when it is
+/// about the same.
+fn weighs(one: &Model, auto: &Model, words: &super::super::words::Words) -> Option<String> {
+    let times = one.takes? / auto.takes?;
+    let (key, times) = match times {
+        times if times >= 1.5 => ("assist.takesMore", times),
+        times if times <= 1.0 / 1.5 => ("assist.takesLess", 1.0 / times),
+        _ => return None,
+    };
+    let n = if times < 3.0 {
+        (times * 2.0).round() / 2.0
+    } else {
+        times.round()
+    };
+    Some(words.with(key, "n", &n.to_string()))
 }
 
 /// What Booki does by itself, its words and its mark.
@@ -1258,11 +1277,11 @@ fn plan(to: &mut Build) {
             format!("{} · {}", to.t("assist.modelAuto"), auto.name),
         )];
         all.extend(offered.iter().map(|one| {
-            let says = if one.far {
-                format!("{} · {}", one.name, to.t("assist.far"))
-            } else {
-                one.name.clone()
-            };
+            let far = one.far.then(|| to.t("assist.far").to_string());
+            let mut says = one.name.clone();
+            for more in weighs(one, auto, to.words).into_iter().chain(far) {
+                says += &format!(" · {more}");
+            }
             (json!(one.id), says)
         }));
         let choice = super::build::Choice {
@@ -1388,6 +1407,23 @@ mod tests {
         };
         prefs.talk.ready = Some(ready);
         prefs
+    }
+
+    #[test]
+    fn a_model_says_how_much_more_of_the_plan_it_takes() {
+        let model = |takes| Model {
+            id: "m".into(),
+            name: "M".into(),
+            far: false,
+            takes,
+        };
+        let words = words_of("en");
+        let says = |takes| weighs(&model(takes), &model(Some(2.0)), words);
+        assert_eq!(says(Some(2.4)), None, "about the same");
+        assert_eq!(says(None), None, "it is not known");
+        assert!(says(Some(12.0)).unwrap().contains('6'));
+        assert!(says(Some(5.0)).unwrap().contains("2.5"));
+        assert!(says(Some(0.2)).unwrap().contains("10"));
     }
 
     #[test]

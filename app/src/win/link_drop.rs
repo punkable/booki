@@ -15,9 +15,8 @@ use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
 
 /// The same target for the bar that Rust draws, which has no page under it.
 /// `notch` is the window of the notch, when it is that one.
-pub(crate) fn target(app: &crate::host::AppHandle, notch: Option<isize>) -> IDropTarget {
+pub(crate) fn target(notch: Option<isize>) -> IDropTarget {
     Target {
-        app: *app,
         valid: Cell::new(false),
         bar: notch.is_none(),
         notch,
@@ -27,7 +26,6 @@ pub(crate) fn target(app: &crate::host::AppHandle, notch: Option<isize>) -> IDro
 
 #[implement(IDropTarget)]
 struct Target {
-    app: crate::host::AppHandle,
     valid: Cell<bool>,
     /// It is the bar's, which steps in for the page.
     bar: bool,
@@ -211,16 +209,15 @@ impl IDropTarget_Impl for Target_Impl {
         if let Some(data) = data.as_ref() {
             let paths = Target::things(data);
             if self.notch.is_some() && !paths.is_empty() {
-                let app = self.app;
                 if Target::files(data).is_empty() {
                     // An app is no file to be kept at hand: it goes on the dock.
                     std::thread::spawn(move || {
                         for path in paths {
-                            crate::bar::pin_from_menu(&app, path, None);
+                            crate::bar::pin_from_menu(path, None);
                         }
                     });
                 } else {
-                    crate::host::spawn(crate::file_tray::tray_add(app, paths));
+                    crate::host::spawn(crate::file_tray::tray_add(paths));
                 }
                 unsafe {
                     *effect = taken;

@@ -5,7 +5,6 @@
 //! Settings › Notices, with a way back.
 use crate::config::{self, PinnedApp};
 use crate::directory::DirItem;
-use crate::host::AppHandle;
 use crate::programs::{file_name, package_folder, package_id, version};
 use crate::{activity, app_catalog, win};
 use serde::Serialize;
@@ -318,7 +317,7 @@ impl Care {
     }
 
     /// One look at everything. Some(…) when it has to look again.
-    fn look(&mut self, app: &AppHandle) -> Option<Duration> {
+    fn look(&mut self) -> Option<Duration> {
         let asked = app_pins(&config::snapshot().pinned);
         if asked.is_empty() {
             return None;
@@ -347,17 +346,14 @@ impl Care {
                 return Some(LOOK_AGAIN);
             }
             // Nobody asked for it: a dock in use may take it in later.
-            let _ = app.emit(
-                "booki://config-changed",
-                serde_json::json!({ "quiet": true }),
-            );
+            crate::bar::look_again();
             if !places.is_empty() {
                 let names = places.iter().map(|place| place.pin.name.clone()).collect();
                 let pins = places
                     .iter()
                     .filter_map(|place| serde_json::to_value(place).ok())
                     .collect();
-                activity::note(app, "gone", names, String::new(), pins);
+                activity::note("gone", names, String::new(), pins);
             }
         }
         (gone.len() > leaving.len()).then_some(LOOK_AGAIN + Duration::from_secs(1))
@@ -373,8 +369,7 @@ pub(crate) fn catalog_moved() {
     config::announce_change();
 }
 
-pub(crate) fn start(app: &AppHandle) {
-    let app = *app;
+pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let pins = || -> Vec<(String, String)> {
@@ -406,7 +401,7 @@ pub(crate) fn start(app: &AppHandle) {
                     known = now;
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    due = care.look(&app).map(|wait| Instant::now() + wait);
+                    due = care.look().map(|wait| Instant::now() + wait);
                     known = pins();
                 }
                 Err(RecvTimeoutError::Disconnected) => return,

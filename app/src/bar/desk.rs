@@ -282,7 +282,7 @@ pub(super) fn text(key: &str) -> &'static str {
 }
 
 /// Keep a change of what is pinned, from any thread.
-pub(super) fn keep(app: &crate::host::AppHandle, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
+pub(super) fn keep(edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
     let mut seen = None;
     let saved = config::update(|cfg| {
         let before = cfg
@@ -298,7 +298,7 @@ pub(super) fn keep(app: &crate::host::AppHandle, edit: impl FnOnce(&mut Vec<Pinn
             if let Some((before, after)) = seen {
                 crate::assistant::memory::see(before, after);
             }
-            let _ = app.emit("booki://config-changed", ());
+            crate::bar::look_again();
             tell(Tell::Settings);
             true
         }
@@ -688,7 +688,7 @@ impl Stage {
         }
         let (another, dropped) = self.desk.notes.say(note, quiet, Instant::now());
         if let Some(old) = dropped {
-            crate::activity::note(&self.app, "held", vec![old.text], old.detail, Vec::new());
+            crate::activity::note("held", vec![old.text], old.detail, Vec::new());
         }
         if another {
             self.show_note();
@@ -793,7 +793,7 @@ impl Stage {
 
     pub(super) fn change(&mut self, edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
         let before = self.desk.prefs.is_some().then(|| self.cfg.pinned.clone());
-        let saved = keep(&self.app, edit);
+        let saved = keep(edit);
         if saved {
             self.refresh();
             if let Some(before) = before.filter(|before| *before != self.cfg.pinned) {
@@ -1062,7 +1062,6 @@ impl Stage {
         }
         self.close_menu();
         let now = Instant::now();
-        let app = self.app;
         match act {
             Act::Clip(clip) => self.use_clip(clip),
             Act::New(new) => self.use_fresh(new),
@@ -1122,10 +1121,10 @@ impl Stage {
             Act::Dictate => self.dictate(),
             Act::Pref(pref) => self.use_pref(pref, None),
             Act::Settings(None) => {
-                spawn(crate::settings_window::open_settings(app));
+                spawn(crate::settings_window::open_settings());
             }
             Act::Settings(Some(tab)) => {
-                spawn(crate::settings_window::open_settings_tab(app, tab));
+                spawn(crate::settings_window::open_settings_tab(tab));
             }
             Act::Ask("audio" | "details", more) => {
                 self.close_flyout();
@@ -1173,7 +1172,7 @@ impl Stage {
                 self.ask_name(id);
             }
             Act::Named | Act::Close => {}
-            Act::ChangeIcon(id) => choose_icon(app, id),
+            Act::ChangeIcon(id) => choose_icon(id),
             Act::ClearIcon(id) => {
                 self.change(|pins| {
                     if let Some(pin) = pins::find_mut(pins, &id) {
@@ -1181,7 +1180,7 @@ impl Stage {
                     }
                 });
             }
-            Act::AddTo(id, folder) => choose_member(app, id, folder),
+            Act::AddTo(id, folder) => choose_member(id, folder),
             Act::PinGuess(name, path) => {
                 self.change(|pins| {
                     pins::add(pins, None, &name, &path, "app");
@@ -1190,10 +1189,10 @@ impl Stage {
             Act::NeverGuess(program) => {
                 spawn(crate::foresight::suggestion_dismiss(program));
             }
-            Act::Shortcut(id, to_desktop) => relocate(app, id, to_desktop, false),
+            Act::Shortcut(id, to_desktop) => relocate(id, to_desktop, false),
             Act::BackToDesktop(id) => {
                 if self.undo() {
-                    relocate(app, id, true, true);
+                    relocate(id, true, true);
                 }
             }
             Act::AskEmptyBin => {
@@ -1215,7 +1214,7 @@ impl Stage {
             act @ (Act::Move(..) | Act::Trash(_)) => self.move_files(act),
             Act::Profile(name) => {
                 std::thread::spawn(move || {
-                    if let Err(error) = crate::profiles::switch_to(&app, &name, None) {
+                    if let Err(error) = crate::profiles::switch_to(&name, None) {
                         log::warn!("profile: {error}");
                         fail("overhaul.failed");
                     }
@@ -1228,7 +1227,7 @@ impl Stage {
                 });
                 match saved {
                     Ok(_) => {
-                        let _ = app.emit("booki://config-changed", ());
+                        crate::bar::look_again();
                         self.refresh();
                     }
                     Err(_) => fail("status.saveError"),
@@ -1315,7 +1314,7 @@ fn send(paths: Vec<String>, choice: Option<String>) {
     });
 }
 
-fn choose_icon(app: crate::host::AppHandle, id: String) {
+fn choose_icon(id: String) {
     std::thread::spawn(move || {
         let kinds = ["png", "jpg", "jpeg", "ico", "webp", "bmp", "gif", "svg"];
         let title = text("m.changeIcon");
@@ -1324,7 +1323,7 @@ fn choose_icon(app: crate::host::AppHandle, id: String) {
             return;
         };
         let icon = util::read_image_data_uri(&path).unwrap_or(path);
-        keep(&app, |pins| {
+        keep(|pins| {
             if let Some(pin) = pins::find_mut(pins, &id) {
                 pin.icon = Some(icon);
             }
@@ -1332,7 +1331,7 @@ fn choose_icon(app: crate::host::AppHandle, id: String) {
     });
 }
 
-fn choose_member(app: crate::host::AppHandle, id: String, folder: bool) {
+fn choose_member(id: String, folder: bool) {
     std::thread::spawn(move || {
         let title = text(if folder {
             "m.addFolder"
@@ -1349,22 +1348,18 @@ fn choose_member(app: crate::host::AppHandle, id: String, folder: bool) {
             "app"
         };
         let name = pins::name_of_file(&path);
-        keep(&app, |pins| {
+        keep(|pins| {
             pins::add(pins, Some(&id), &name, &path, kind);
         });
     });
 }
 
-fn relocate(app: crate::host::AppHandle, id: String, to_desktop: bool, then_remove: bool) {
+fn relocate(id: String, to_desktop: bool, then_remove: bool) {
     std::thread::spawn(move || {
-        let moved = block_on(crate::launch::relocate_shortcut(
-            app,
-            id.clone(),
-            to_desktop,
-        ));
+        let moved = block_on(crate::launch::relocate_shortcut(id.clone(), to_desktop));
         match moved {
             Ok(_) => {
-                keep(&app, |pins| {
+                keep(|pins| {
                     if then_remove {
                         pins::remove(pins, &id);
                     }

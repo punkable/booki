@@ -4,8 +4,8 @@
 //! times and amounts only (win/sqlite.rs lets nothing but numbers out): never a
 //! message, a title, a folder, nor the table with the keys. What is left of a
 //! plan is said by OpenCode Go itself, to who gave its key to the Assistant.
-use crate::host::AppHandle;
-use serde::Serialize;
+use crate::bar::{Agent, News};
+use serde::Deserialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -50,19 +50,20 @@ const CUT_MS: i64 = 10 * 60_000;
 const NEWS_MS: i64 = 10_000;
 /// Whoever waited this long for it went to do something else meanwhile.
 const LONG_MS: i64 = 30_000;
-pub(crate) const EVENT: &str = "booki://agent-activity";
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 pub(crate) struct UsageWindow {
     /// "5h", "week", "month", or another length such as "2h".
     pub label: String,
     /// Share of it that is used, 0–100, as OpenCode Go says it.
-    pub percent: f64,
+    pub percent: f32,
     /// When it starts over, as Unix seconds (0 when it is not known).
     pub resets_at: i64,
 }
 
-#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
+/// What it did in one day.
+#[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(default)]
 pub(crate) struct Day {
     pub answers: u32,
     pub tokens: u64,
@@ -70,7 +71,9 @@ pub(crate) struct Day {
     pub cost: u64,
 }
 
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+/// What OpenCode uses and what is left of its plan.
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 pub(crate) struct Usage {
     /// Its sessions are on this PC.
     pub here: bool,
@@ -230,7 +233,7 @@ pub(crate) fn usage() -> Usage {
 }
 
 /// `since` in milliseconds.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Activity {
     pub provider: &'static str,
     pub state: &'static str,
@@ -240,9 +243,8 @@ pub(crate) struct Activity {
 static CURRENT: Mutex<Option<Activity>> = Mutex::new(None);
 
 /// What it is doing right now, if it does something.
-pub(crate) fn current() -> Vec<Activity> {
-    let now = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
-    now.iter().cloned().collect()
+pub(crate) fn current() -> Option<Activity> {
+    CURRENT.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// It worked for a while and it is not what the person has in front.
@@ -268,10 +270,9 @@ fn tells(ended: Turn, long: i64, cfg: &crate::config::Config) {
 
 /// Follow what it does. It costs nothing while it writes nothing: Windows tells
 /// when its folder changes.
-pub(crate) fn start(app: &AppHandle) {
+pub(crate) fn start() {
     const BUSY: Duration = Duration::from_millis(1500);
     const IDLE: Duration = Duration::from_secs(15);
-    let app = *app;
     crate::util::quietly(move || {
         use notify::Watcher;
         let folders = folders();
@@ -304,7 +305,7 @@ pub(crate) fn start(app: &AppHandle) {
                     state: is.name(),
                     since,
                 };
-                let _ = app.emit(EVENT, &one);
+                crate::bar::hear(News::Agent(Agent::of(&one)));
                 *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) =
                     (is != Turn::Idle).then_some(one);
             }

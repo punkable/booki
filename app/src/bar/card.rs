@@ -5,7 +5,6 @@ use super::sheet::{Act, Cell, Look, Sheet};
 use super::tiles::{stand, Picture};
 use super::words::{Now, Words};
 use crate::colour::Rgb;
-use serde_json::Value;
 use std::time::Instant;
 
 pub(crate) const RADIUS: f32 = 24.0;
@@ -15,7 +14,7 @@ const GREEN: Rgb = [63, 169, 95];
 const RED: Rgb = [229, 72, 77];
 
 /// An agent at work.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(serde::Deserialize, Clone, PartialEq, Debug)]
 pub(crate) struct Agent {
     pub provider: String,
     pub state: String,
@@ -23,20 +22,13 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
-    pub(crate) fn read(value: &Value, now: i64) -> Option<(String, Option<Self>)> {
-        let text = |key: &str| value[key].as_str().unwrap_or("").to_string();
-        let provider = text("provider");
-        if provider != "opencode" {
-            return None;
-        }
-        let state = text("state");
-        let works = ["working", "error"].contains(&state.as_str());
-        let one = Self {
-            provider: provider.clone(),
-            state,
-            since: value["since"].as_i64().filter(|at| *at > 0).unwrap_or(now),
-        };
-        Some((provider, works.then_some(one)))
+    /// One that does nothing is none.
+    pub(crate) fn of(now: &crate::opencode::Activity) -> Option<Self> {
+        ["working", "error"].contains(&now.state).then(|| Self {
+            provider: now.provider.into(),
+            state: now.state.into(),
+            since: now.since,
+        })
     }
     fn says(&self, words: &Words, clock: i64) -> String {
         let time = super::minds::lasted(clock - self.since);
@@ -47,12 +39,7 @@ impl Agent {
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
-pub(crate) struct Kept {
-    pub path: String,
-    pub name: String,
-    pub folder: bool,
-}
+pub(crate) use crate::file_tray::TrayFile as Kept;
 
 /// The first row of it.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -449,13 +436,18 @@ mod tests {
     #[test]
     fn agents_and_files_go_below_and_alone_they_are_all_there_is() {
         let mut sight = song();
-        let agent = |state: &str| {
+        let agent = |state: &'static str| {
             let since = 10_000_000 - 65 * 60_000;
-            let value = json!({ "provider": "opencode", "state": state, "since": since });
-            Agent::read(&value, 0).unwrap().1.unwrap()
+            let provider = "opencode";
+            Agent::of(&crate::opencode::Activity {
+                provider,
+                state,
+                since,
+            })
         };
         sight.agents_shown = true;
-        sight.agents = vec![agent("working")];
+        assert_eq!(agent("idle"), None);
+        sight.agents = agent("working").into_iter().collect();
         assert_eq!(shown(&sight, false).size[1], 98.0);
         assert_eq!(
             says(&shown(&sight, false)).last(),
@@ -482,12 +474,5 @@ mod tests {
     fn with_nothing_going_on_it_is_a_clock() {
         let card = shown(&sight(), false);
         assert_eq!(says(&card).len(), 2);
-        assert!(Agent::read(&json!({ "provider": "x", "state": "working" }), 0).is_none());
-        assert_eq!(
-            Agent::read(&json!({ "provider": "opencode", "state": "idle" }), 0)
-                .unwrap()
-                .1,
-            None
-        );
     }
 }

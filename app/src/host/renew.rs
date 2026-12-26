@@ -162,7 +162,7 @@ pub(crate) fn put(one: &Newer, file: &[u8]) -> Result<(), String> {
             began.0 as isize
         ));
     }
-    super::AppHandle.exit();
+    super::exit();
     Ok(())
 }
 

@@ -321,7 +321,6 @@ impl Stage {
     }
 
     fn do_deed(&mut self, id: &str) {
-        let app = self.app;
         let quick = |what: &str| {
             let what = what.to_string();
             spawn(async move {
@@ -353,7 +352,7 @@ impl Stage {
             "audio" => self.run(Act::Ask("audio", json!({})), Held::default()),
             "widgets" => self.run(Act::Ask("hub", json!({})), Held::default()),
             "settings" => {
-                spawn(crate::settings_window::open_settings(app));
+                spawn(crate::settings_window::open_settings());
             }
             id => {
                 if let Some(name) = id.strip_prefix("profile:") {

@@ -5,8 +5,7 @@ use super::skin::text_on;
 use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
 use crate::config::{Config, PinnedApp};
-use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 /// Where a picture comes from.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -98,28 +97,9 @@ impl Tile {
     }
 }
 
-#[derive(Deserialize, Clone, PartialEq, Debug, Default)]
-#[serde(default)]
-pub(crate) struct Guess {
-    pub name: String,
-    pub path: String,
-    pub program: String,
-    after: Option<String>,
-}
-
-#[derive(Deserialize, Clone, PartialEq, Debug, Default)]
-#[serde(default)]
-pub(crate) struct Window {
-    pub hwnd: isize,
-    pub title: String,
-    pub app: String,
-}
-#[derive(Deserialize, Clone, PartialEq, Debug, Default)]
-#[serde(default)]
-pub(crate) struct Open {
-    pub windows: Vec<Window>,
-    pins: BTreeMap<String, Vec<isize>>,
-}
+pub(crate) use crate::foresight::Suggestion as Guess;
+pub(crate) use crate::running::Open;
+pub(crate) use crate::win::WindowInfo as Window;
 
 impl Open {
     /// The windows of a pin, the front one first; a group has its apps'.
@@ -149,7 +129,7 @@ pub(crate) struct Around {
     /// Windows that ask to be looked at.
     pub attention: Vec<isize>,
     /// Notifications waiting for each pin.
-    pub unread: HashMap<String, u32>,
+    pub unread: BTreeMap<String, usize>,
     pub trash: u32,
     pub guess: Option<Guess>,
     pub listening: bool,
@@ -299,7 +279,7 @@ pub(crate) fn name_of(pin: &PinnedApp, words: &Words) -> String {
 }
 
 /// Shades of the palette before 0.86 are shown as the ones that took their
-/// place (src/group-style.js).
+/// place.
 fn group_colour(style: &Style) -> Option<Rgb> {
     const OLD: [(&str, &str); 11] = [
         ("#0a84ff", "#0078d4"),
@@ -418,7 +398,7 @@ pub(crate) fn app_card(pin: &PinnedApp) -> Option<AppCard> {
 }
 
 /// An app the person wants as a card, if it is one of those that can be:
-/// a player, a browser or a calendar (src/dock/app-widgets.js).
+/// a player, a browser or a calendar.
 fn wide(
     pin: &PinnedApp,
     windows: &[&Window],
@@ -480,7 +460,7 @@ fn wide(
     })
 }
 
-pub(crate) fn count_of(pin: &PinnedApp, unread: &HashMap<String, u32>) -> u32 {
+pub(crate) fn count_of(pin: &PinnedApp, unread: &BTreeMap<String, usize>) -> u32 {
     if pin.kind == "group" {
         return pin
             .children
@@ -488,7 +468,7 @@ pub(crate) fn count_of(pin: &PinnedApp, unread: &HashMap<String, u32>) -> u32 {
             .map(|child| count_of(child, unread))
             .sum();
     }
-    unread.get(&pin.id).copied().unwrap_or(0)
+    unread.get(&pin.id).map_or(0, |many| *many as u32)
 }
 
 /// The app of the bar that is playing (`source` is its id for Windows).
@@ -715,7 +695,7 @@ mod tests {
                 "pins": { "a": [7, 5], "b": [9] } }))
             .unwrap(),
             attention: vec![5],
-            unread: HashMap::from([("b".into(), 2), ("d".into(), 1)]),
+            unread: BTreeMap::from([("b".into(), 2), ("d".into(), 1)]),
             trash: 4,
             readings: Readings {
                 battery: Some(None),

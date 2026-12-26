@@ -84,7 +84,7 @@ pub(crate) struct On<'a> {
     pub open: &'a Open,
     /// Open apps show it, if the person wants.
     pub dots: bool,
-    pub unread: &'a std::collections::HashMap<String, u32>,
+    pub unread: &'a std::collections::BTreeMap<String, usize>,
     pub now: Now,
     /// Seconds from here to the time of the world.
     pub offset: i64,

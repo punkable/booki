@@ -25,13 +25,32 @@ pub fn plugin_cancel_download(id: String) -> bool {
 }
 
 /// Progress of the one running download, sent to the dock as it happens.
-#[derive(serde::Serialize, Clone)]
-pub(super) struct DownloadEvent {
-    pub(super) id: String,
-    pub(super) state: &'static str,
-    pub(super) percent: f64,
-    pub(super) title: String,
-    pub(super) path: String,
+#[derive(Clone, Default, Debug)]
+pub(crate) struct DownloadEvent {
+    pub id: String,
+    pub state: Goes,
+    /// Below zero when it is not known.
+    pub percent: f64,
+    pub title: String,
+    pub path: String,
+}
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(crate) enum Goes {
+    #[default]
+    Begins,
+    On,
+    Done,
+    Failed,
+    Stopped,
+}
+impl DownloadEvent {
+    pub(crate) fn runs(&self) -> bool {
+        matches!(self.state, Goes::Begins | Goes::On)
+    }
+    /// How much of it is here (0–99), if that is known.
+    pub(crate) fn part(&self) -> Option<f32> {
+        (self.percent >= 0.0).then(|| self.percent.round().min(99.0) as f32)
+    }
 }
 
 /// The percentage in a `--progress-template` line such as
@@ -52,7 +71,6 @@ pub(super) fn progress_line(line: &str) -> Option<(f64, String)> {
 /// folder, or Downloads. Progress arrives as `plugin-download` events; the
 /// result is the saved file's path.
 pub async fn plugin_download(
-    app: crate::host::AppHandle,
     url: String,
     directory: Option<String>,
     format: Option<String>,
@@ -93,21 +111,18 @@ pub async fn plugin_download(
     util::blocking(move || {
         let _guard = guard;
         let emit: Emit = {
-            let app = app;
             std::sync::Arc::new(move |state, percent, title, path| {
-                let _ = app.emit(
-                    "plugin-download",
-                    DownloadEvent {
-                        id: id.clone(),
-                        state,
-                        percent,
-                        title,
-                        path,
-                    },
-                );
+                let id = id.clone();
+                crate::bar::hear(crate::bar::News::Download(DownloadEvent {
+                    id,
+                    state,
+                    percent,
+                    title,
+                    path,
+                }));
             })
         };
-        emit("start", 0.0, String::new(), String::new());
+        emit(Goes::Begins, 0.0, String::new(), String::new());
         let result = match format.as_str() {
             "file" => direct_file(&url, &folder, &emit, &cancelled),
             "gallery" => gallery(&url, &folder, &emit, &cancelled),
@@ -122,15 +137,15 @@ pub async fn plugin_download(
         };
         match result {
             Ok(path) => {
-                emit("done", 100.0, String::new(), path.clone());
+                emit(Goes::Done, 100.0, String::new(), path.clone());
                 Ok(path)
             }
             Err(error) => {
                 // Stopping it is a choice, not a failure.
                 let state = if cancelled.load(Ordering::Relaxed) {
-                    "cancelled"
+                    Goes::Stopped
                 } else {
-                    "error"
+                    Goes::Failed
                 };
                 emit(state, 0.0, String::new(), String::new());
                 Err(error)
@@ -140,7 +155,7 @@ pub async fn plugin_download(
     .await?
 }
 
-pub(super) type Emit = std::sync::Arc<dyn Fn(&'static str, f64, String, String) + Send + Sync>;
+pub(super) type Emit = std::sync::Arc<dyn Fn(Goes, f64, String, String) + Send + Sync>;
 
 /// The last printed path in a tool's output (the file it saved).
 pub(super) fn last_path(output: &str) -> String {
@@ -236,7 +251,7 @@ pub(super) fn media(
                 // One event per whole percent is plenty for a ring.
                 if percent.floor() != last.floor() || percent >= 100.0 {
                     last = percent;
-                    sink("progress", percent, title, String::new());
+                    sink(Goes::On, percent, title, String::new());
                 }
             }
         })),
@@ -266,7 +281,7 @@ pub(super) fn gallery(
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                sink("progress", -1.0, shown, String::new());
+                sink(Goes::On, -1.0, shown, String::new());
             }
         })),
         Some(cancelled),
@@ -377,7 +392,7 @@ pub(super) fn direct_file(
             let percent = (percent as i64).min(99);
             if percent != last {
                 last = percent;
-                emit("progress", percent as f64, name.clone(), String::new());
+                emit(Goes::On, percent as f64, name.clone(), String::new());
             }
         }
     })();

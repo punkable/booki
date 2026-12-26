@@ -1,12 +1,12 @@
 //! The bar on Windows. It lives on a thread of its own, so nothing the engine
-//! or a page is busy with can hold it up.
+//! is busy with can hold it up.
 use super::acts::{self, Press};
 use super::cards::{Media, Readings, Told, Weather};
 use super::comings::Comings;
 use super::desk::{Desk, Known};
 use super::draw::{self, Look, ROOM};
 use super::hands::Hands;
-use super::hears::{self, Topic};
+use super::hears::News;
 use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
 use super::notch::Notch;
@@ -19,9 +19,7 @@ use super::wave::{Item, Manner, Pose, Wave};
 use super::words::{words, Now};
 use super::{cards, paint::Pixels, Call};
 use crate::config::{self, Config};
-use crate::host::AppHandle;
 use crate::{dock_window, native_text, win};
-use serde_json::Value;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
@@ -61,7 +59,7 @@ use windows_numerics::{Vector2, Vector3};
 pub(crate) enum Tell {
     /// The settings, what is pinned or the screens are different.
     Settings,
-    Said(Topic, Value),
+    Said(News),
     Found(Picture, Option<Pixels>),
     /// The weather of a place, or that it could not be asked.
     Weather(String, std::result::Result<Weather, ()>),
@@ -116,8 +114,7 @@ pub(crate) fn here() -> bool {
 /// dock. So it does not give up: if it cannot go on it begins again, a little
 /// later each time, and from the second on without the graphics card, which is
 /// what fails. The program does not wait for it.
-pub(crate) fn start(app: &AppHandle) {
-    let handle = *app;
+pub(crate) fn start() {
     let begun = std::thread::Builder::new()
         .name("booki-bar".into())
         .spawn(move || {
@@ -125,7 +122,7 @@ pub(crate) fn start(app: &AppHandle) {
             let mut wait = Duration::from_millis(300);
             loop {
                 let since = Instant::now();
-                let ended = live(handle, soft);
+                let ended = live(soft);
                 WINDOW.store(0, Ordering::Release);
                 super::set_notch(0);
                 match ended {
@@ -147,7 +144,7 @@ pub(crate) fn start(app: &AppHandle) {
     }
 }
 
-fn live(app: AppHandle, soft: bool) -> Result<()> {
+fn live(soft: bool) -> Result<()> {
     let queue = unsafe {
         // OLE too: files are dropped on it.
         OleInitialize(None)?;
@@ -163,12 +160,11 @@ fn live(app: AppHandle, soft: bool) -> Result<()> {
     if !soft && std::env::var_os("BOOKI_BREAK").is_some() {
         std::process::abort();
     }
-    let mut stage = Stage::new(app, queue, soft)?;
+    let mut stage = Stage::new(queue, soft)?;
     WINDOW.store(stage.window.0 as isize, Ordering::Release);
     PILL.store(stage.notch.window().0 as isize, Ordering::Release);
     HINT.store(stage.hint.window().0 as isize, Ordering::Release);
     set_capture(config::snapshot().capture_visible);
-    hears::listen(&app);
     stage.refresh();
     stage.follow_settings();
     // Settings at one of its pages, to be looked at (scripts/bar-windows.ps1).
@@ -176,8 +172,8 @@ fn live(app: AppHandle, soft: bool) -> Result<()> {
     if let Ok(page) = std::env::var("BOOKI_PREFS") {
         stage.open_prefs(Some(&page));
     }
-    super::alone::begin(&app);
-    std::thread::spawn(move || super::begin::readings(&app));
+    super::alone::begin();
+    std::thread::spawn(super::begin::readings);
     let mut message = MSG::default();
     loop {
         unsafe {
@@ -276,8 +272,7 @@ struct Ground {
 }
 
 pub(super) struct Stage {
-    pub(super) app: AppHandle,
-    _queue: DispatcherQueueController,
+    pub(super) _queue: DispatcherQueueController,
     pub(super) paint: Paint,
     pub(super) window: HWND,
     _target: DesktopWindowTarget,
@@ -334,7 +329,6 @@ pub(super) struct Stage {
     pub(super) notch: Notch,
     pub(super) desk: Desk,
     pub(super) hint_at: Option<Instant>,
-    /// When to have the page ready, as it may be needed.
     /// Names come at once until then.
     pub(super) warm: Instant,
     pub(super) comings: Comings,
@@ -358,7 +352,7 @@ pub(super) struct Stage {
     pub(super) keyed: usize,
     /// The tile that something would go into.
     pub(super) target: Option<usize>,
-    /// The page is on the screen, and until when it is waited for.
+    /// Files are over it.
     pub(super) dropping: bool,
     /// What they are.
     pub(super) load: super::pins::Load,
@@ -385,7 +379,7 @@ pub(super) const AROUND: f32 = 34.0;
 pub(super) const REACH: f32 = 170.0;
 
 impl Stage {
-    fn new(app: AppHandle, queue: DispatcherQueueController, soft: bool) -> Result<Self> {
+    fn new(queue: DispatcherQueueController, soft: bool) -> Result<Self> {
         let paint = Paint::new(soft)?;
         let window = make_window()?;
         let compositor = &paint.compositor;
@@ -409,12 +403,11 @@ impl Stage {
             curve([0.0, 0.0], [0.0, 1.0])?,
             curve([0.7, 0.0], [1.0, 0.5])?,
         ];
-        let hands = Hands::new(&app, false)?;
-        let notch = Notch::new(&app, &paint)?;
+        let hands = Hands::new(false)?;
+        let notch = Notch::new(&paint)?;
         let hint = Hint::new(&paint)?;
         let pictures = Pictures::new(|picture, pixels| tell(Tell::Found(picture, pixels)));
         Ok(Self {
-            app,
             _queue: queue,
             window,
             _target: target,
@@ -514,8 +507,8 @@ impl Stage {
                     self.pictures.retry();
                     settings = true;
                 }
-                Tell::Said(topic, value) => {
-                    self.take(topic, value);
+                Tell::Said(news) => {
+                    self.take(news);
                     again = true;
                 }
                 Tell::Found(picture, pixels) => {
@@ -618,122 +611,89 @@ impl Stage {
         true
     }
 
-    fn take(&mut self, topic: Topic, value: Value) {
-        fn read<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
-            serde_json::from_value(value).ok()
-        }
-        let pair = |value: &Value| -> Option<(f32, bool)> {
-            Some((value.get(0)?.as_f64()? as f32, value.get(1)?.as_bool()?))
-        };
+    fn take(&mut self, news: News) {
         let at = Instant::now();
         self.notch.touch();
         let seen: &mut Readings = &mut self.around.readings;
-        match topic {
-            Topic::Scene => {
-                if let Some(scene) = read(value) {
-                    let next = self.comings.look(scene, Instant::now());
-                    self.follow(next);
-                }
+        let sight = &mut self.notch.sight;
+        match news {
+            News::Scene(scene) => {
+                let next = self.comings.look(scene, at);
+                self.follow(next);
             }
-            Topic::Still => {
-                let still = value == true && self.cfg.capture_visible;
-                self.comings.still(still, Instant::now());
+            News::Still(still) => self.comings.still(still && self.cfg.capture_visible, at),
+            News::Media(media) => {
+                seen.media = media.filter(|media| !media.title.is_empty());
+                sight.media(seen.media.clone(), at);
             }
-            Topic::Media => {
-                let media = value.get("media").cloned().unwrap_or(value);
-                seen.media = read::<Media>(media).filter(|media| !media.title.is_empty());
-                self.notch.sight.media(seen.media.clone(), at);
+            News::Place(place) => sight.place = place,
+            News::Screen(screen) => sight.screen = screen,
+            News::Near(near) => sight.near(near, at),
+            News::Tray(files) => sight.tray = files,
+            News::Download(goes) => {
+                sight.download(&goes, at);
+                self.desk.fetches.progress(&goes);
+                let told = Told::download(&goes, words(native_text::current()));
+                seen.told.insert("collector".into(), told);
             }
-            Topic::Place => self.notch.sight.place = value.as_str().unwrap_or("").into(),
-            Topic::Screen => self.notch.sight.screen = read(value).unwrap_or_default(),
-            Topic::Near => self.notch.sight.near(value == true, at),
-            Topic::Tray => self.hear_tray(&value),
-            Topic::Download => {
-                self.notch.sight.download(&value, at);
-                self.desk.fetches.progress(&value);
-                let words = words(native_text::current());
-                seen.told
-                    .insert("collector".into(), Told::download(&value, words));
+            News::Lights(name) => {
+                seen.told.insert("lighting".into(), Told::says(&name));
             }
-            Topic::Lighting => {
-                let told = Told::says(value.as_str().unwrap_or(""));
-                seen.told.insert("lighting".into(), told);
+            News::Volume(level, muted) => {
+                seen.volume = Some((level, muted));
+                sight.volume(seen.volume, at);
             }
-            Topic::Volume => {
-                seen.volume = pair(&value);
-                self.notch.sight.volume(seen.volume, at);
-            }
-            Topic::Battery => {
-                let now = pair(&value).filter(|(level, _)| *level >= 0.0);
+            News::Battery(now) => {
                 seen.battery = Some(now);
-                self.notch.sight.battery(now, at);
+                sight.battery(now, at);
                 self.look_at_battery();
             }
-            Topic::Dnd => {
-                seen.quiet = value == true;
-                self.notch.sight.quiet = seen.quiet;
+            News::Quiet(on) => {
+                seen.quiet = on;
+                sight.quiet = on;
             }
-            Topic::Trash => self.around.trash = value.as_u64().unwrap_or(0) as u32,
-            Topic::Stats => {
-                seen.load = read(value);
-                if let Some(load) = &seen.load {
-                    self.desk.trace.add(load);
-                }
+            News::Trash(many) => self.around.trash = many,
+            News::Load(load) => {
+                self.desk.trace.add(&load);
+                seen.load = Some(load);
             }
-            Topic::Devices => {
-                seen.devices = read(value);
-                let all = seen.devices.clone().unwrap_or_default();
-                let words = words(native_text::current());
-                for note in self.desk.devices.news(&all, words) {
+            News::Devices(all) => {
+                let news = self.desk.devices.news(&all, words(native_text::current()));
+                seen.devices = Some(all);
+                for note in news {
                     self.say(note);
                 }
             }
-            Topic::Plans => seen.coding = read(value).unwrap_or_default(),
-            Topic::Agent => {
-                // As a list when the bar begins, and by itself when it changes.
-                let one = value
-                    .as_array()
-                    .map_or(&value, |all| all.first().unwrap_or(&Value::Null));
-                let state = one["state"].as_str().unwrap_or("");
-                let since = one["since"].as_i64().unwrap_or(0);
-                seen.works = match state {
-                    "working" | "error" => (state.into(), since),
-                    _ => Default::default(),
-                };
-                let whole = value.clone();
-                self.hear_agents(&whole);
+            News::Coding(coding) => seen.coding = coding,
+            News::Agent(agent) => {
+                let works = agent.as_ref().map(|one| (one.state.clone(), one.since));
+                seen.works = works.unwrap_or_default();
+                sight.agents = agent.into_iter().collect();
             }
-            Topic::Updates => {
-                let found: Option<Vec<crate::plugin_tools::AppUpdate>> = read(value);
-                match found {
-                    Some(all) if self.desk.fresh.queue.is_empty() => self.know_updates(Ok(all)),
-                    // The one that is made now is told by itself.
-                    Some(_) => {}
-                    None => seen.updates = Some(None),
-                }
-            }
-            Topic::Copied => {
-                seen.copied = read(value).unwrap_or_default();
+            News::Updates(None) => seen.updates = Some(None),
+            // The one that is made now is told by itself.
+            News::Updates(Some(_)) if !self.desk.fresh.queue.is_empty() => {}
+            News::Updates(Some(all)) => self.know_updates(Ok(all)),
+            News::Copied(copied) => {
+                seen.copied = copied;
                 self.read_clips();
             }
-            Topic::Wifi => seen.wifi = read(value),
-            Topic::Bluetooth => seen.bluetooth = Some(value["on"].as_bool()),
-            Topic::Windows => self.around.open = read(value).unwrap_or_default(),
-            Topic::Attention => self.around.attention = read(value).unwrap_or_default(),
-            Topic::Unread => self.around.unread = read(value).unwrap_or_default(),
-            Topic::Guess => self.around.guess = read(value),
-            Topic::Capture => {
-                self.notch.sight.capture(&value, at);
-                let hex = |app: &Value| {
-                    let app = app.as_str().unwrap_or("").to_lowercase();
+            News::Wifi(wifi) => seen.wifi = Some(wifi),
+            News::Bluetooth(on) => seen.bluetooth = Some(on),
+            News::Open(open) => self.around.open = open,
+            News::Attention(windows) => self.around.attention = windows,
+            News::Unread(counts) => self.around.unread = counts,
+            News::Guess(guess) => self.around.guess = guess,
+            News::Capture(used) => {
+                sight.capture(&used, at);
+                let hex = |app: &String| {
+                    let app = app.to_lowercase();
                     app == "hex" || app == "hex.exe"
                 };
-                self.around.listening = value["microphone"]
-                    .as_array()
-                    .is_some_and(|apps| apps.iter().any(hex));
+                self.around.listening = used.microphone.iter().any(hex);
             }
-            Topic::World => {
-                self.world = read(value).unwrap_or_default();
+            News::World(world) => {
+                self.world = *world;
                 self.world.animates = self.world.animations;
                 self.world.follow(&self.cfg.motion);
                 self.hint.calm = !self.world.animations;
@@ -744,7 +704,7 @@ impl Stage {
 
     /// The screen the dock is on: what is free of it, in pixels, and its scale.
     fn screen(&self) -> Option<([f32; 4], f32)> {
-        let monitor = dock_window::pick_monitor(&self.app)?;
+        let monitor = dock_window::pick_monitor()?;
         let (at, size) = (monitor.position(), monitor.size());
         let middle = (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2);
         let (x, y, w, h) = win::work_area_ex(middle.0, middle.1, self.cfg.taskbar_follow)
@@ -873,7 +833,7 @@ impl Stage {
             ("devices", Reading::Devices),
         ];
         let kinds = kinds.into_iter().filter(|(widget, _)| on(widget));
-        crate::on_screen::follow(1, kinds.map(|(_, reading)| reading).collect());
+        crate::on_screen::follow(kinds.map(|(_, reading)| reading).collect());
     }
 
     /// Every ten minutes while the dock is out, and only for places on it.
@@ -1574,7 +1534,7 @@ impl Stage {
         let line = self.skin.as_ref()?.line;
         let edge = self.cfg.edge.as_str();
         let from = self.card_into.filter(|_| out);
-        let pill = || self.notch.body(&self.app, edge, &self.paint);
+        let pill = || self.notch.body(edge, &self.paint);
         let [px, py, pw, ph] = from.or_else(pill)?;
         let vertical = self.vertical();
         let (long, deep) = if vertical { (h, w) } else { (w, h) };
@@ -1694,7 +1654,7 @@ impl Stage {
     /// Whether something of Windows is between the dock and the end of the
     /// screen, as the taskbar: then it does not come from under it.
     fn over_the_taskbar(&self) -> bool {
-        let Some(screen) = crate::dock_window::pick_monitor(&self.app) else {
+        let Some(screen) = crate::dock_window::pick_monitor() else {
             return false;
         };
         let ([left, top], [wide, tall]) = (screen.at, screen.size);

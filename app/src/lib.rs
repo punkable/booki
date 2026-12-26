@@ -94,8 +94,6 @@ mod weather;
 mod win;
 mod windows_commands;
 
-use host::AppHandle;
-
 use app_catalog::*;
 use clipboard::*;
 use config::Config;
@@ -167,7 +165,7 @@ async fn dnd_state() -> Option<bool> {
 #[cfg(windows)]
 fn reposition_surfaces() {
     DISPLAYS.fetch_add(1, Ordering::Relaxed);
-    bar::place_again();
+    bar::look_again();
 }
 
 // ──────────────────────────────── Entry ─────────────────────────────────
@@ -204,23 +202,23 @@ pub fn run() {
     #[cfg(windows)]
     host::run(begin);
     #[cfg(not(windows))]
-    begin(&AppHandle);
+    begin();
 }
 
-fn begin(app: &AppHandle) {
+fn begin() {
     log::info!("Booki backend started");
-    dock_window::start_monitor_follow(*app);
-    opencode::start(app);
+    dock_window::start_monitor_follow();
+    opencode::start();
     other_tools::once();
     #[cfg(windows)]
-    signals::start(app);
-    clipboard::start(app);
+    signals::start();
+    clipboard::start();
     // Cold start from the Explorer context menu ("Add to Booki" while
     // Booki wasn't running): apply the pin args of THIS process before
     // the dock is drawn, so the item is already on it.
     {
         let argv: Vec<String> = std::env::args().collect();
-        let _ = handle_pin_argv(app, &argv);
+        let _ = handle_pin_argv(&argv);
     }
     startup::repair_autostart();
     std::thread::spawn(move || {
@@ -232,19 +230,19 @@ fn begin(app: &AppHandle) {
     native_text::set_current(native_text::resolve(&config::load().language));
     keeper::start();
     hotkeys::start();
-    readings::start(app);
+    readings::start();
     focus::start();
-    reminders::start(app);
-    app_notices::start(app);
-    foresight::start(app);
-    pin_care::start(app);
-    ai_watch::start(app);
-    plugin_tools::watch_updates(app);
+    reminders::start();
+    app_notices::start();
+    foresight::start();
+    pin_care::start();
+    ai_watch::start();
+    plugin_tools::watch_updates();
     #[cfg(windows)]
-    capture_use::start(app);
-    auto_profile::start(app);
-    running::start(app);
-    bar::begin(app);
+    capture_use::start();
+    auto_profile::start();
+    running::start();
+    bar::begin();
     // The program busy for a while: what is drawn goes on all the same
     // (scripts/prefs-windows.ps1).
     #[cfg(debug_assertions)]
@@ -255,11 +253,11 @@ fn begin(app: &AppHandle) {
         std::thread::sleep(std::time::Duration::from_secs(time));
     }
     habits::start();
-    on_screen::start(app);
+    on_screen::start();
 
     #[cfg(windows)]
     {
-        watch::start(app);
+        watch::start();
         win::platform::come_back();
     }
 }

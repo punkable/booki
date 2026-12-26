@@ -37,7 +37,7 @@ impl Stage {
 
     pub(super) fn hide_notch(&mut self) {
         self.close_card();
-        self.notch.stand(&self.app, false, &self.cfg.edge, false);
+        self.notch.stand(false, &self.cfg.edge, false);
     }
 
     /// The dot, opened to be read, is there while the dock is used.
@@ -65,7 +65,7 @@ impl Stage {
 
     fn notch_stands(&mut self, at_once: bool) {
         if !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed) {
-            self.notch.stand(&self.app, true, &self.cfg.edge, at_once);
+            self.notch.stand(true, &self.cfg.edge, at_once);
             self.wake();
         }
     }
@@ -73,8 +73,8 @@ impl Stage {
     pub(super) fn notch_hands(&mut self) {
         use super::notch::Wish;
         let delay = Duration::from_millis(u64::from(self.cfg.reveal_delay));
-        let mut wishes = self.notch.hear(&self.app, delay);
-        wishes.extend(self.notch.due(&self.app, Instant::now()));
+        let mut wishes = self.notch.hear(delay);
+        wishes.extend(self.notch.due(Instant::now()));
         for wish in wishes {
             let now = Instant::now();
             match wish {
@@ -200,7 +200,7 @@ impl Stage {
         let now = Instant::now();
         if self.notch_goes_at.take_if(|at| now >= *at).is_some() {
             if self.out {
-                self.notch.stand(&self.app, false, &self.cfg.edge, false);
+                self.notch.stand(false, &self.cfg.edge, false);
             } else if self.desk.card_open.is_some() {
                 self.notch.covered(true);
             }
@@ -278,7 +278,7 @@ impl Stage {
         self.look_for_focus();
         // Another window is in the notch's place, or left it.
         if self.notch.shows() {
-            self.notch.moves(&self.app, &self.cfg.edge);
+            self.notch.moves(&self.cfg.edge);
             self.wake();
         }
     }

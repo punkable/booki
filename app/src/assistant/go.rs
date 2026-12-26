@@ -2,7 +2,6 @@
 use crate::clock::rfc3339_seconds;
 use crate::opencode::UsageWindow;
 use crate::util::Secret;
-use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, Read};
 use std::sync::Mutex;
@@ -199,7 +198,7 @@ fn read_quota(data: &Value) -> Vec<UsageWindow> {
             let window = data.get("usage")?.get(name)?;
             Some(UsageWindow {
                 label: label.into(),
-                percent: window.get("percent")?.as_f64()?.clamp(0.0, 100.0),
+                percent: window.get("percent")?.as_f64()?.clamp(0.0, 100.0) as f32,
                 resets_at: window
                     .get("resetsAt")
                     .and_then(Value::as_str)
@@ -236,17 +235,27 @@ pub(crate) fn windows() -> Vec<UsageWindow> {
     quota(&key).unwrap_or_else(|_| known.map(|(_, windows)| windows).unwrap_or_default())
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Model {
     pub(crate) id: String,
     pub(crate) name: String,
     /// Processed outside Europe and the United States.
     pub(crate) global: bool,
+    /// How much of the plan a question takes, to compare one with another.
+    pub(crate) takes: Option<f64>,
     /// How much it may think: quickly, or as long as it takes.
-    #[serde(skip)]
     low: bool,
-    #[serde(skip)]
     high: bool,
+}
+
+/// As OpenCode counts it: what is used, by its price, out of the limit the
+/// plan has for that model. What Booki sends is some six times what it reads.
+fn takes(model: &Value) -> Option<f64> {
+    let text = &model["cost"]["text"];
+    let price = |way: &str| text[way]["price"].as_f64();
+    let limit = model["go"]["monthly_usage"]["go"].as_f64()?;
+    let used = price("input")? * 6.0 + price("output")?;
+    (used > 0.0 && limit > 0.0).then(|| used / limit)
 }
 
 /// Only models that answer in this format, and whose provider neither keeps
@@ -274,6 +283,7 @@ fn read_models(data: &Value) -> Vec<Model> {
                 id: id.into(),
                 name: model["name"].as_str()?.into(),
                 global: FAR.iter().any(|family| id.starts_with(family)),
+                takes: takes(model),
                 low: can("low"),
                 high: can("high"),
             })
@@ -388,6 +398,21 @@ mod tests {
             assert!(!is_key(other), "{other}");
         }
         assert!(!is_key(&format!("oc_sk_{}\r\nx-more: 1", "a".repeat(20))));
+    }
+
+    #[test]
+    fn what_a_question_takes_is_its_price_out_of_the_limit_of_the_model() {
+        let model = |input: f64, output: f64, limit: f64| {
+            json!({ "cost": { "text": { "input": { "price": input }, "output": { "price": output } } },
+                "go": { "monthly_usage": { "go": limit } } })
+        };
+        let (one, dear) = (
+            takes(&model(1.0, 4.0, 200.0)),
+            takes(&model(1.0, 4.0, 20.0)),
+        );
+        assert!((dear.unwrap() / one.unwrap() - 10.0).abs() < 1e-9);
+        assert_eq!(takes(&model(1.0, 4.0, 0.0)), None);
+        assert_eq!(takes(&json!({})), None);
     }
 
     #[test]

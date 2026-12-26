@@ -1,7 +1,6 @@
 //! What the person does to the bar. The window that draws it lets everything
 //! through, so its shadow never takes a click; this one, that nobody sees,
 //! is just as large as what can be touched.
-use crate::host::AppHandle;
 use crate::win::link_drop;
 use std::cell::{Cell, RefCell};
 use windows::core::{w, Result};
@@ -184,7 +183,7 @@ pub(super) struct Hands {
 }
 
 impl Hands {
-    pub(super) fn new(app: &AppHandle, notch: bool) -> Result<Self> {
+    pub(super) fn new(notch: bool) -> Result<Self> {
         unsafe {
             let instance = GetModuleHandleW(None)?;
             let class = WNDCLASSW {
@@ -214,7 +213,7 @@ impl Hands {
             SetLayeredWindowAttributes(window, COLORREF(0), 1, LWA_ALPHA)?;
             if let Err(error) = RegisterDragDrop(
                 window,
-                &link_drop::target(app, notch.then_some(window.0 as isize)),
+                &link_drop::target(notch.then_some(window.0 as isize)),
             ) {
                 log::warn!("bar: files cannot be dropped on it: {error}");
             }

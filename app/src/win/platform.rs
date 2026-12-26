@@ -1,5 +1,4 @@
 //! Documented backdrop capabilities and live accessibility preferences.
-use serde::Serialize;
 use std::ffi::c_void;
 use windows::core::{w, BOOL};
 use windows::Win32::Foundation::HWND;
@@ -16,10 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Capabilities {
-    pub build: u32,
     pub system_backdrop: bool,
     pub high_contrast: bool,
     pub animations: bool,
@@ -27,10 +23,6 @@ pub struct Capabilities {
     /// Windows accent colour (`#rrggbb`); with the "Automatic" accent this is
     /// the colour Windows picked from the wallpaper.
     pub accent: Option<String>,
-    /// "Show accent colour on Start and taskbar" is on.
-    pub accent_on_taskbar: bool,
-    /// The Windows mode (taskbar, Start) is light. Apps can differ.
-    pub system_light: bool,
     /// The app mode is light: what a theme left to the system follows.
     pub apps_light: bool,
     /// Accessibility > Text size, in percent (100–225).
@@ -116,15 +108,12 @@ pub fn capabilities() -> Capabilities {
         let high_contrast = contrast.dwFlags.contains(HCF_HIGHCONTRASTON);
         let personalize = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
         Capabilities {
-            build,
             system_backdrop: build >= 22621,
             high_contrast,
             animations: animations.as_bool(),
             transparency: transparent != 0 && !high_contrast,
             accent: user_dword(w!("Software\\Microsoft\\Windows\\DWM"), w!("AccentColor"))
                 .map(accent_hex),
-            accent_on_taskbar: user_dword(personalize, w!("ColorPrevalence")) == Some(1),
-            system_light: user_dword(personalize, w!("SystemUsesLightTheme")) == Some(1),
             apps_light: user_dword(personalize, w!("AppsUseLightTheme")) != Some(0),
             text_scale: user_dword(
                 w!("Software\\Microsoft\\Accessibility"),

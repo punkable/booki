@@ -2,9 +2,9 @@
 //! and then only for the apps they choose. Windows refuses the "something new"
 //! event to apps installed like Booki, so its list is read every few seconds
 //! while this is on. Nothing read here is written to disk, logged or sent.
+use crate::bar::{self, News};
 use crate::bar::{Act, Button, Note};
 use crate::config::{self, AppNoticeRules, PinnedApp};
-use crate::host::AppHandle;
 use crate::{native_text, notifications, recent_files, util, win};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -172,10 +172,10 @@ fn count_by_pin(
 /// Last counts sent, for a dock that starts later.
 static COUNTS: Mutex<BTreeMap<String, usize>> = Mutex::new(BTreeMap::new());
 
-fn publish_counts(app: &AppHandle, now: BTreeMap<String, usize>) {
+fn publish_counts(now: BTreeMap<String, usize>) {
     let mut last = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
     if *last != now {
-        let _ = app.emit("booki://unread-changed", now.clone());
+        bar::hear(News::Unread(now.clone()));
         *last = now;
     }
 }
@@ -183,8 +183,7 @@ pub(crate) fn app_unread() -> BTreeMap<String, usize> {
     COUNTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-pub(crate) fn start(app: &AppHandle) {
-    let app = *app;
+pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut feed = Feed::default();
@@ -216,7 +215,7 @@ pub(crate) fn start(app: &AppHandle) {
                         } else {
                             BTreeMap::new()
                         };
-                        publish_counts(&app, counts);
+                        publish_counts(counts);
                     }
                     // Unreadable is not empty: old ones must not return as new.
                     None => feed = Feed::default(),
@@ -224,7 +223,7 @@ pub(crate) fn start(app: &AppHandle) {
                 changes.recv_timeout(wait)
             } else {
                 feed = Feed::default();
-                publish_counts(&app, BTreeMap::new());
+                publish_counts(BTreeMap::new());
                 changes.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };
             if waited == Err(RecvTimeoutError::Disconnected) {
