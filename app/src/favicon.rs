@@ -63,12 +63,9 @@ fn download(host: &str) -> Option<String> {
     use std::io::Read;
     // sz=128 → a crisp icon on high-DPI tiles (downscaled cleanly when small).
     let api = format!("https://www.google.com/s2/favicons?sz=128&domain={host}");
-    let mut resp = ureq::get(&api)
-        .config()
-        .timeout_global(Some(std::time::Duration::from_secs(6)))
-        .build()
-        .call()
-        .ok()?;
+    let how = ureq::Agent::config_builder();
+    let how = how.timeout_global(Some(std::time::Duration::from_secs(6)));
+    let mut resp = crate::reach::agent(how.build()).get(&api).call().ok()?;
     let mut bytes: Vec<u8> = Vec::new();
     resp.body_mut()
         .as_reader()

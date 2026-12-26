@@ -406,6 +406,7 @@ impl Stage {
         how: (bool, bool),
     ) {
         let (quiet, keys) = how;
+        motion::clocked("asked");
         let card = matches!(anchor, Anchor::Corner(_));
         let at = self.spot(sheet.size, anchor);
         let out_of = match anchor {
@@ -452,6 +453,7 @@ impl Stage {
         }
         self.wake();
         self.see_busy();
+        motion::clocked("shown");
     }
 
     // ───────────────────────────── The menus ─────────────────────────────

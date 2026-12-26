@@ -207,7 +207,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
   }
   # How quick it is to the eye (scripts/pace.py). Only the part of the screen where it happens, for more pictures a second, and a lamp in its corner that turns when a button is let go.
   if ($Pace) {
-    Use-Ground 'day'; $lamp = [System.Windows.Forms.Form]@{ FormBorderStyle = 'None'; ShowInTaskbar = $false; TopMost = $true; StartPosition = 'Manual'; BackColor = 'Black' }
+    $env:BOOKI_PACE = '1'; Use-Ground 'day'; $lamp = [System.Windows.Forms.Form]@{ FormBorderStyle = 'None'; ShowInTaskbar = $false; TopMost = $true; StartPosition = 'Manual'; BackColor = 'Black' }
     $lamp.Show(); $lamp.SetBounds(360, 420, 36, 36); $lamp.Refresh(); $script:told = @()
     $turn = { param($Name) $script:told += $Name; $lamp.BackColor = if ($lamp.BackColor.Name -eq 'Black') { 'White' } else { 'Black' }; $lamp.Refresh() }
     $press = { param($Name, $What, $Wait = 900, [uint32]$Down = 2, [uint32]$Up = 4) if ($What) { Slide-To $What[0] $What[1] 150 }; Start-Sleep -Milliseconds 650; [Booki.Desk]::mouse_event($Down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; & $turn $Name; [Booki.Desk]::mouse_event($Up, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds $Wait }

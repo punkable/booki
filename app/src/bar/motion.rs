@@ -81,6 +81,28 @@ pub(crate) fn fold(opens: bool, from: [f32; 2], time: f32) -> [f32; 2] {
     }
 }
 
+/// For the measure of how quick it is (scripts/readme-windows.ps1 -Pace): what
+/// has gone by since the hand let go. Never in a published Booki.
+#[cfg(debug_assertions)]
+pub(crate) fn clocked(what: &str) {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
+    static WANTED: OnceLock<bool> = OnceLock::new();
+    static SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+    if !*WANTED.get_or_init(|| std::env::var_os("BOOKI_PACE").is_some()) {
+        return;
+    }
+    let mut since = SINCE.lock().unwrap_or_else(|e| e.into_inner());
+    if what == "up" {
+        *since = Some(Instant::now());
+    }
+    if let Some(ms) = since.map(|at| at.elapsed().as_secs_f32() * 1000.0) {
+        log::info!("pace: {what} {ms:.1}");
+    }
+}
+#[cfg(not(debug_assertions))]
+pub(crate) fn clocked(_: &str) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

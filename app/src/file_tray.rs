@@ -55,7 +55,8 @@ fn change(edit: impl FnOnce(Vec<String>) -> Vec<String>) -> Vec<TrayFile> {
             .unwrap_or_default()
     });
     let mut now = edit(before.clone());
-    now.retain(|path| Path::new(path).exists());
+    // One on a disk or a computer that is not there now may be back.
+    now.retain(|path| !crate::win::on_fixed_disk(path) || Path::new(path).exists());
     if now != before {
         let saved = if now.is_empty() {
             let _ = std::fs::remove_file(store());

@@ -866,6 +866,7 @@ impl Panel {
         }
         let into = self.called_from();
         let from = self.folds.map_or([1.0, 0.0], |fold| fold.now());
+        motion::clocked("opens");
         self.fold(paint, true, into, from)
     }
 
@@ -1686,6 +1687,9 @@ impl Panel {
             self.tell();
             if let Err(error) = self.paint(paint, skin, find) {
                 log::debug!("panel: {error}");
+            }
+            if self.opens {
+                motion::clocked("painted");
             }
             if let Err(error) = self.arrive().and_then(|()| self.lay()) {
                 log::debug!("panel: {error}");

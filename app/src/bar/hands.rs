@@ -144,6 +144,7 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
             Hand::Down
         }
         WM_LBUTTONUP => {
+            super::motion::clocked("up");
             // Before the capture goes, or it would read as taken away.
             put(window, Hand::Up(held()));
             let _ = ReleaseCapture();
