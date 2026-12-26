@@ -12,7 +12,7 @@ use super::words::Words;
 use crate::config::{Config, PinnedApp};
 use serde_json::{json, Value};
 
-const PAD: f32 = 4.0;
+const PAD: f32 = 6.0;
 /// A row and the air under it.
 const ROW: f32 = 34.0;
 const LEAST: f32 = 220.0;

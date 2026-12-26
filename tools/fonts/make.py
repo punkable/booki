@@ -1,6 +1,6 @@
 """The letters of Booki, from Inter (SIL Open Font License 1.1).
 
-Three cuts with the alphabets of its five languages and the rest of Europe, so
+Four cuts with the alphabets of its five languages and the rest of Europe, so
 they weigh little. Any other alphabet is written by Windows with its own.
 
     pip install fonttools && python3 tools/fonts/make.py
@@ -22,6 +22,7 @@ LETTERS = [
 # Its family, its weight and its optical size.
 CUTS = {
     "text-400": ("Booki Text", 400, 14),
+    "text-500": ("Booki Text", 500, 14),
     "text-600": ("Booki Text", 600, 14),
     "display-600": ("Booki Display", 600, 32),
 }
@@ -39,7 +40,7 @@ for file, (family, weight, size) in CUTS.items():
     cut = subset.Subsetter(options)
     cut.populate(unicodes=LETTERS)
     cut.subset(font)
-    style = "Regular" if weight == 400 else "SemiBold"
+    style = {400: "Regular", 500: "Medium", 600: "SemiBold"}[weight]
     for record in list(font["name"].names):
         if record.nameID in (16, 17, 21, 22, 25):
             font["name"].removeNames(nameID=record.nameID)

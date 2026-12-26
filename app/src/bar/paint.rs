@@ -350,8 +350,9 @@ fn has_variable(factory: &IDWriteFactory) -> bool {
 /// Inter, that Booki brings with it (tools/fonts/make.py). An alphabet it does
 /// not have is written by Windows with its own.
 fn letters(factory: &IDWriteFactory) -> Option<IDWriteFontCollection> {
-    const CUTS: [&[u8]; 3] = [
+    const CUTS: [&[u8]; 4] = [
         include_bytes!("../../assets/fonts/text-400.ttf"),
+        include_bytes!("../../assets/fonts/text-500.ttf"),
         include_bytes!("../../assets/fonts/text-600.ttf"),
         include_bytes!("../../assets/fonts/display-600.ttf"),
     ];
@@ -415,7 +416,8 @@ fn type_set(
         how.size
     };
     let weight = match (&own, how.weight) {
-        (Some(_), weight) if weight >= 500 || how.display => 600,
+        (Some(_), weight) if weight > 500 || how.display => 600,
+        (Some(_), 500) => 500,
         (Some(_), _) => 400,
         (None, weight) => weight,
     };

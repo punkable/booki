@@ -588,7 +588,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
     } else {
         Wear {
             ink: look.skin.ink,
-            quiet: look.ink(0.8),
+            quiet: look.ink(if look.skin.strong() { 1.0 } else { 0.68 }),
             track: look.ink(0.12),
             solid,
         }
@@ -638,19 +638,18 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                 _ => size * 0.4,
             };
             let mut how = Type::new(large, 700).display();
+            // A figure in the middle, and a small line under it.
+            how.align = Align::Center;
             if vertical || label.is_empty() {
-                if vertical {
-                    how.align = Align::Center;
-                }
                 pen.words(value, [x + pad, y, inner, h], how, (wear.ink, dim))?;
             } else {
-                let (first, second) = (large * 1.12, size * 0.25);
-                let top = y + (h - first - second - 1.0) / 2.0;
+                let (first, second) = (large * 1.1, size * 0.26);
+                let top = y + (h - first - second) / 2.0;
                 pen.words(value, [x + pad, top, inner, first], how, (wear.ink, dim))?;
                 pen.words(
                     label,
-                    [x + pad, top + first + 1.0, inner, second],
-                    Type::new(size * 0.2, 600),
+                    [x + pad, top + first, inner, second],
+                    Type::new(size * 0.215, 500).centered(),
                     wear.quiet,
                 )?;
             }
@@ -694,7 +693,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                     Type::new(size * 0.27, 600),
                     (wear.ink, 1.0),
                 )?;
-                let mut how = Type::new(size * 0.22, 400);
+                let mut how = Type::new(size * 0.22, 500);
                 how.slanted = *empty;
                 pen.words(line, [x, top + first + 1.0, wide, second], how, wear.quiet)?;
                 let badge = [right - mark, at[1] + (size - mark) / 2.0, mark, mark];
@@ -727,7 +726,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                 let top = at[1] + (size - first - second - 1.0) / 2.0;
                 let how = Type::new(size * 0.27, 600);
                 pen.words(title, [x, top, wide, first], how, (wear.ink, 1.0))?;
-                let how = Type::new(size * 0.22, 400);
+                let how = Type::new(size * 0.22, 500);
                 pen.words(line, [x, top + first + 1.0, wide, second], how, wear.quiet)?;
             }
         }
@@ -905,7 +904,7 @@ fn rings_card(
         let ink = wear.tint(ring.glyph_tint.unwrap_or(ring.tint));
         let mark = [center[0] - glyph / 2.0, bottom - glyph, glyph, glyph];
         pen.glyph(&ring.glyph, mark, (ink.0, dim))?;
-        let large = size * if agent { 0.2 } else { 0.23 };
+        let large = size * if agent { 0.21 } else { 0.25 };
         let shift = size * if agent { 0.13 } else { 0.065 };
         let text = [x, center[1] - large + shift, w, large * 2.0];
         pen.words(

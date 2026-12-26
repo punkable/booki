@@ -186,6 +186,9 @@ pub(super) struct Still {
     scale: f32,
 }
 
+/// The corner of what hangs from the bar: near the one of the bar itself.
+pub(super) const ROUND: f32 = 18.0;
+
 /// It opens, or is shut, moved by Windows.
 #[derive(Clone, Copy, Debug)]
 struct Fold {
@@ -513,7 +516,7 @@ impl Panel {
                 loose: String::new(),
                 carries: false,
                 mark: None,
-                radius: 8.0,
+                radius: ROUND,
                 calm: false,
                 simple: false,
                 from: [0.0, 1.0],
@@ -897,7 +900,7 @@ impl Panel {
     /// Windows' shadow is of the window, that is as large as it will be from
     /// the beginning: until it is, there would be a frame around nothing.
     fn shadow(&self, on: bool) {
-        if self.framed || self.radius != 8.0 {
+        if self.framed || self.radius > ROUND {
             return;
         }
         let corners = if on { DWMWCP_ROUND } else { DWMWCP_DONOTROUND };
@@ -1208,7 +1211,7 @@ impl Panel {
             Leave::Folds(one) => {
                 let [x, y, w, h] = one.room;
                 (self.at, self.scale, self.room) = ([x, y], one.scale, one.room);
-                self.radius = 8.0;
+                self.radius = one.body.1 / one.scale;
                 self.sheet.size = [w, h].map(|side| side / one.scale);
                 let brush = paint
                     .compositor
@@ -2112,11 +2115,7 @@ impl Panel {
                     pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part))?;
                 }
             }
-            let edge = match skin.dark {
-                _ if skin.strong() => 1.0,
-                true => 0.16,
-                false => 0.12,
-            };
+            let edge = if skin.strong() { 1.0 } else { 0.1 };
             let glass = skin.finish == Finish::Polished;
             if glass && !self.framed {
                 pen.polish(whole, radius, skin)?;
@@ -2277,11 +2276,7 @@ impl Panel {
                 }
                 Ok(())
             })?;
-            let edge = match skin.dark {
-                _ if skin.strong() => 1.0,
-                true => 0.16,
-                false => 0.12,
-            };
+            let edge = if skin.strong() { 1.0 } else { 0.1 };
             if skin.finish == Finish::Polished {
                 return pen.polish(whole, radius, skin);
             }
@@ -2379,7 +2374,12 @@ impl Panel {
     pub(super) fn round(&mut self, radius: f32) {
         if self.radius != radius {
             self.radius = radius;
-            let corners = DWMWCP_DONOTROUND;
+            // Windows casts the shadow of the small ones; a card has none.
+            let corners = if radius > ROUND {
+                DWMWCP_DONOTROUND
+            } else {
+                DWMWCP_ROUND
+            };
             let _ = unsafe {
                 DwmSetWindowAttribute(
                     self.window,

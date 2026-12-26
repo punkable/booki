@@ -153,8 +153,8 @@ impl Hint {
         paint.draw(&surface, scale, |pen| {
             let whole = [0.5, 0.5, w / scale - 1.0, h / scale - 1.0];
             let ground = if skin.dark { [44; 3] } else { [249; 3] };
-            pen.plate(whole, Corner::Round(6.0), (ground, 1.0))?;
-            pen.line(whole, Corner::Round(6.0), 1.0, skin.line)?;
+            pen.plate(whole, Corner::Round(10.0), (ground, 1.0))?;
+            pen.line(whole, Corner::Round(10.0), 1.0, skin.line)?;
             let wide = w / scale - left - PAD[0] + 1.0;
             let mut down = PAD[1];
             if let Some(picture) = picture {

@@ -455,7 +455,11 @@ impl Stage {
             panel.calm = !self.world.animations;
             panel.simple = self.world.simple;
             panel.origin = origin;
-            panel.round(if card { super::peek::RADIUS } else { 8.0 });
+            panel.round(if card {
+                super::peek::RADIUS
+            } else {
+                super::panel::ROUND
+            });
             panel.from = match self.cfg.edge.as_str() {
                 "top" => [0.0, -1.0],
                 "left" => [-1.0, 0.0],
