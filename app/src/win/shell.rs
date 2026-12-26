@@ -179,6 +179,12 @@ pub(crate) fn sync_context_menu(
     Ok(())
 }
 
+/// Windows asked something and the person thought better of it: an answer, and
+/// nothing that went wrong. DE_OPCANCELLED, and ERROR_CANCELLED.
+fn said_no(code: i32) -> bool {
+    matches!(code, 0x75 | 1223)
+}
+
 /// Send files/folders to the Recycle Bin (undoable — NOT a permanent delete).
 /// Confirmation happens in Booki's own UI, so the shell dialog is suppressed;
 /// but where there is no bin (a USB stick, a network drive) or it does not fit
@@ -214,13 +220,10 @@ pub(crate) fn trash_paths(paths: &[String]) -> Result<(), String> {
     // That question needs a single-threaded apartment, which a worker lacks.
     let _runtime = AudioRuntime::new();
     let code = unsafe { SHFileOperationW(&mut op) };
-    if code != 0 {
-        Err(format!("could not send to the recycle bin (code {code})"))
-    } else if op.fAnyOperationsAborted.as_bool() {
-        Err("the operation was aborted".into())
-    } else {
-        Ok(())
+    if code != 0 && !said_no(code) {
+        return Err(format!("could not send to the recycle bin (code {code})"));
     }
+    Ok(())
 }
 
 /// Empty the Recycle Bin (Booki's UI asks for confirmation first).
@@ -359,13 +362,10 @@ pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
     // Its dialogs need a single-threaded apartment, which a worker lacks.
     let _runtime = AudioRuntime::new();
     let code = unsafe { SHFileOperationW(&mut op) };
-    if code != 0 {
-        Err(format!("could not move (code {code})"))
-    } else if op.fAnyOperationsAborted.as_bool() {
-        Err("the move was cancelled".into())
-    } else {
-        Ok(())
+    if code != 0 && !said_no(code) {
+        return Err(format!("could not move (code {code})"));
     }
+    Ok(())
 }
 
 #[cfg(test)]
