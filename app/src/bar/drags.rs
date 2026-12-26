@@ -27,6 +27,17 @@ pub(super) struct Drag {
     pub leaves: bool,
     /// It is off the bar, but not yet enough to be taken off.
     pub away: bool,
+    /// Since when it is far enough for that.
+    pub left: Option<Instant>,
+}
+
+/// How much of the icon is seen in the hand. Far from the bar its picture goes
+/// on in the name, by the pointer, and the icon would be cut where the window
+/// of the bar ends: it fades as the name comes, some pictures later, so that
+/// one of the two is always there.
+fn seen(left: Option<Duration>) -> f32 {
+    let after = left.map_or(0.0, |left| (left.as_secs_f32() - 0.05) / 0.06);
+    0.92 * (1.0 - after.clamp(0.0, 1.0))
 }
 
 impl Stage {
@@ -87,6 +98,7 @@ impl Stage {
                 groups: false,
                 leaves: false,
                 away: false,
+                left: None,
             });
         }
         // Over the others.
@@ -184,14 +196,12 @@ impl Stage {
                 Aim::Before(place) => self.move_tile(moved, place),
             }
         }
-        // Its picture goes on in the name, by the pointer: the icon itself would
-        // be cut where the window of the bar ends.
-        let _ = self.shown[moved]
-            .visual
-            .SetOpacity(if leaves { 0.0 } else { 0.92 });
         if let Some(drag) = self.press.as_mut().and_then(|press| press.drag.as_mut()) {
             (drag.armed, drag.groups) = next;
             (drag.at, drag.leaves, drag.away) = (at, leaves, far > 30.0);
+            drag.left = leaves.then(|| drag.left.unwrap_or_else(Instant::now));
+            let much = seen(drag.left.map(|left| left.elapsed()));
+            let _ = self.shown[moved].visual.SetOpacity(much);
         }
         match hint {
             _ if leaves => {
@@ -309,5 +319,20 @@ impl Stage {
         self.hint.hide();
         self.refresh();
         self.wake();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_icon_is_there_until_its_name_is() {
+        let after = |ms| seen(Some(Duration::from_millis(ms)));
+        assert_eq!(seen(None), 0.92);
+        assert_eq!(after(0), 0.92);
+        assert_eq!(after(50), 0.92);
+        assert!(after(80) > 0.0 && after(80) < 0.92);
+        assert_eq!(after(200), 0.0);
     }
 }
