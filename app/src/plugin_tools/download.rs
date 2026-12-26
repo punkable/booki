@@ -24,6 +24,13 @@ pub fn plugin_cancel_download(id: String) -> bool {
     false
 }
 
+/// Something is being saved, or a program put in place.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn at_work() -> bool {
+    let saves = ACTIVE_DOWNLOAD.lock().unwrap_or_else(|e| e.into_inner());
+    saves.is_some() || super::winget::updates_now()
+}
+
 /// Progress of the one running download, sent to the dock as it happens.
 #[derive(Clone, Default, Debug)]
 pub(crate) struct DownloadEvent {

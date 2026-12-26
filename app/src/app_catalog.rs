@@ -68,6 +68,7 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
                 if let Some(name) = win::shell_name(&item.path) {
                     item.name = name.replace(['\u{200e}', '\u{200f}'], "");
                 }
+                item.came = came(&item.path, &target);
                 is_app(&item.name, &target)
             });
         }
@@ -107,6 +108,22 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
     {
         Vec::new()
     }
+}
+
+/// When an app came to this PC: the older of its shortcut and of the folder it
+/// is in, for an update writes one of them again and not both.
+#[cfg(windows)]
+fn came(shortcut: &str, target: &str) -> Option<u64> {
+    if target.is_empty() || win::on_network(target) {
+        return None;
+    }
+    let made = |path: &std::path::Path| {
+        let made = path.metadata().ok()?.created().ok()?;
+        let made = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some(made.as_secs())
+    };
+    let folder = std::path::Path::new(target).parent()?;
+    Some(made(shortcut.as_ref())?.min(made(folder)?))
 }
 
 /// A shortcut that opens a program, and not its manual, its website or what

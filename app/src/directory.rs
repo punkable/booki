@@ -13,6 +13,9 @@ pub struct DirItem {
     pub modified: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size: Option<u64>,
+    /// When it came to this PC, in seconds since 1970. Only for apps.
+    #[serde(skip)]
+    pub came: Option<u64>,
 }
 
 /// What a folder holds, for its title and to choose how to show it.
@@ -138,6 +141,7 @@ pub fn read(
                     .map(|age| age.as_secs())
                     .filter(|&seconds| seconds > 0),
                 size: metadata.filter(|_| !is_dir).map(|metadata| metadata.len()),
+                came: None,
             },
             key,
             time,

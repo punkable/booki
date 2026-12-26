@@ -1,7 +1,7 @@
 # Settings drawn by Rust on a real Windows: a picture of each page, and its
 # controls used as a hand, a keyboard and a screen reader do. Runs Booki Dev.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'activity', 'learning', 'plugins', 'system', 'about'))
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'activity', 'learning', 'plugins', 'updates', 'system', 'about'))
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
@@ -106,11 +106,11 @@ function Stop-Settings([string]$Label) {
   Start-Sleep -Seconds 1
 }
 
-$titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; activity = 'Activity'; learning = 'Learning'; plugins = 'Plugins'; system = 'System'; about = 'About' }
+$titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock = 'Dock'; notch = 'Notch'; appearance = 'Appearance'; profiles = 'Profiles'; assistant = 'Assistant'; activity = 'Activity'; learning = 'Learning'; plugins = 'Plugins'; updates = 'Update Booki'; system = 'System'; about = 'About' }
 $script:shut = 0
 $names = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
 $text = $names['en']['text']
-$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; system = 'overhaul.system'; about = 'ab.title' }
+$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; updates = 'updates.title'; system = 'overhaul.system'; about = 'ab.title' }
 foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
 $titles['widgets'] = $text['strip.widgetsMore']
 
@@ -215,6 +215,67 @@ function Test-Carry {
   Use-Named $titles['apps']; Use-Named $text['act.undo']; Start-Sleep -Seconds 1; Say "carry: and back: $((Read-Board) -eq $was) (True is right)"; Expect-Board $was
   Stop-Settings 'prefs-carry-in'; Remove-Item Env:BOOKI_FILE; Remove-Item $file -ErrorAction SilentlyContinue
 }
+# An update from its beginning to its end but for putting it: an older Booki
+# that finds the one that is published, with what a list tells of it.
+function Test-Update {
+  $list = Join-Path $env:TEMP 'booki-list.json'; $env:BOOKI_UPDATE_LIST = $list; $env:BOOKI_UPDATE_FROM = '2.3.0'
+  $all = Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json' | ConvertTo-Json -Depth 9 | ConvertFrom-Json -AsHashtable
+  $brings = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/news.json') -Raw | ConvertFrom-Json -AsHashtable; $all['news'] = @{}
+  foreach ($lang in $brings.Keys) { $one = @($brings[$lang] | Where-Object { $_.gains.Count })[0]; $all.news[$lang] = @{ headline = $one.headline; gains = $one.gains; sections = @($one.sections | ForEach-Object { , @($_[1], $_[2]) }) } }
+  $all.platforms.'windows-x86_64'.size = [long](Invoke-WebRequest $all.platforms.'windows-x86_64'.url -Method Head).Headers.'Content-Length'[0]
+  $good = $all | ConvertTo-Json -Depth 12; $version = $all.version; Set-Content $list $good -Encoding utf8NoBOM
+  foreach ($lang in 'es', 'en') {
+    $script:keeps = @{ language = $lang }; $words = $names[$lang]['text']; $tone = $(if ($lang -eq 'es') { 'dark' } else { 'light' })
+    Start-Settings "prefs-renew-$lang" $tone 'updates'; Start-Sleep -Seconds 2; Save-Window "renew-there-$lang"
+    Use-Named $words['updates.all']; Save-Window "renew-all-$lang"; Turn-Wheel 5; Save-Window "renew-all-$lang-2"; Turn-Wheel -20
+    if ($lang -eq 'es') {
+      Use-Named $words['updates.skip']; Save-Window 'renew-skipped'; Say "update skipped: '$((Read-Config).skippedUpdate)' ($version is right)"; if ((Read-Config).skippedUpdate -ne $version) { Fail 'update: it was not skipped' }
+      Use-Named $words['updates.unskip']; if ((Read-Config).skippedUpdate) { Fail 'update: it is still skipped' }
+      Use-Named $words['overhaul.home']; Save-Window 'renew-home'; Use-Named $words['updates.title']
+    }
+    $get = Find-Named $words['updates.get']; $get.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    foreach ($shot in 0..7) { Save-Screen "renew-comes-$lang-$shot" }
+    $ready = $null; foreach ($try in 1..60) { $ready = Find-Once $words['updates.put']; if ($ready) { break }; Start-Sleep -Milliseconds 500 }
+    if (-not $ready) { Fail "update: it did not get ready ($lang)" }; Save-Window "renew-ready-$lang"
+    Use-Named $words['updates.calm']; Save-Window "renew-calm-$lang"
+    $copies = @(Get-ChildItem $data -Recurse -File | Where-Object { $_.Name -like '*update*' -or $_.Directory.Name -like '*update*' }); Say "update: copies of the settings: $($copies.Name -join ', ')"
+    Stop-Settings "prefs-renew-$lang"
+  }
+  # Beside the page: it goes on, and it is told when it is there.
+  Start-Settings 'prefs-renew-away' 'dark' 'updates'; Start-Sleep -Seconds 2; (Find-Named $text['updates.get']).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $null = [Booki.Win]::PostMessageW([IntPtr](Get-Settings).Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+  foreach ($shot in 0..11) { Save-Screen "renew-away-$shot"; Start-Sleep -Milliseconds 250 }; Start-Sleep -Seconds 4; Save-Screen 'renew-away-end'; Stop-Settings 'prefs-renew-away'
+  # Signed by another, and with nowhere to look.
+  $wrong = $good | ConvertFrom-Json -AsHashtable; $other = $wrong.platforms.'windows-aarch64'.signature; $wrong.platforms.'windows-x86_64'.signature = $other; $wrong | ConvertTo-Json -Depth 12 | Set-Content $list -Encoding utf8NoBOM
+  Start-Settings 'prefs-renew-wrong' 'dark' 'updates'; Start-Sleep -Seconds 2; Use-Named $text['updates.get']; Start-Sleep -Seconds 12; Save-Window 'renew-wrong'; if (Find-Once $text['updates.put']) { Fail 'update: one with another signature could be put' } else { Say 'update: one with another signature is not put' }; Stop-Settings 'prefs-renew-wrong'
+  Remove-Item $list; Start-Settings 'prefs-renew-none' 'light' 'updates'; Start-Sleep -Seconds 2; Save-Window 'renew-none'; Stop-Settings 'prefs-renew-none'
+  # Up to date.
+  Set-Content $list $good -Encoding utf8NoBOM; $env:BOOKI_UPDATE_FROM = $version; Start-Settings 'prefs-renew-now' 'dark' 'updates'; Start-Sleep -Seconds 2; Save-Window 'renew-now'; Stop-Settings 'prefs-renew-now'
+  Remove-Item Env:BOOKI_UPDATE_LIST, Env:BOOKI_UPDATE_FROM; $script:keeps = $null
+}
+# What is changed in Appearance is seen and told at once in the viewer.
+function Test-Viewer {
+  $script:keeps = @{ language = 'es' }; $words = $names['es']['text']
+  Start-Settings 'prefs-viewer' 'dark' 'appearance'; Save-Window 'viewer-first'
+  $changes = @(@('motion.title', 8), @('motion.title', 8), @('be.magnify', 9), @('be.bounce', 9), @('be.showLabels', 5), @('be.showIndicators', 1), @('look.tiles', 1))
+  $nth = 0; foreach ($change in $changes) {
+    $one = Find-Named $words[$change[0]]; if (-not $one) { Fail "viewer: there is no '$($change[0])'"; continue }
+    $do = $null; if ($one.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$do)) { $do.Invoke() } elseif ($one.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$do)) { $do.Toggle() } else { Fail "viewer: '$($change[0])' cannot be used" }
+    foreach ($shot in 1..$change[1]) { Start-Sleep -Milliseconds 230; Save-Window "viewer-$nth-$($change[0])-$shot" }; Start-Sleep -Milliseconds 1700; $nth++
+  }
+  if (-not (Find-Named $words['theme.light'])) { Fail 'viewer: no light' }; Use-Named $words['theme.light']; Save-Window 'viewer-light'; Use-Named $words['styles.candy']; Save-Window 'viewer-style'
+  $size = Find-Named $words['ap.iconSize']; if ($size) { $size.SetFocus(); foreach ($step in 1..5) { Send-Keys '{RIGHT}' }; Save-Window 'viewer-bigger'; foreach ($step in 1..10) { Send-Keys '{LEFT}' }; Save-Window 'viewer-smaller' }
+  Stop-Settings 'prefs-viewer'
+}
+# The settings go back to how they came, and come back.
+function Test-System {
+  $script:keeps = @{ language = 'es'; iconSize = 64 }; $words = $names['es']['text']
+  Start-Settings 'prefs-system' 'light' 'system'; Save-Window 'system-1'; Turn-Wheel 7; Save-Window 'system-2'; Turn-Wheel 9; Save-Window 'system-3'
+  $one = Find-Named $words['ab.resetHint']; if (-not $one) { $one = Find-Named $words['act.reset'] }; foreach ($twice in 1..2) { $one = Find-Named $words[$(if ($twice -eq 1) { 'act.reset' } else { 'ab.resetConfirm' })]; if ($one) { $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } else { Fail "system: no way to reset, $twice" }; Start-Sleep -Milliseconds 900 }
+  $size = (Read-Config).iconSize; Save-Window 'system-reset'; $now = $names[$(if ((Read-Config).language -eq 'es') { 'es' } else { 'en' })]['text']; Use-Named $now['act.undo']; Start-Sleep -Seconds 1; $back = (Read-Config).iconSize; Save-Window 'system-back'
+  Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
+  Stop-Settings 'prefs-system'
+}
+if ($Only -eq 'renew') { Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

@@ -34,6 +34,19 @@ test("release manifest contains signed updates for both Windows architectures", 
     assert.equal(manifest.platforms["windows-x86_64"].signature, "signature-x64");
     assert.equal(manifest.platforms["windows-aarch64"].signature, "signature-arm64");
     assert.match(manifest.platforms["windows-aarch64"].url, /releases\/download\/v1\.2\.3\//);
+    assert.ok(manifest.platforms["windows-x86_64"].size > 0);
+    // What it brings, by language; and one that does not say it is not prepared.
+    const news = (gains) => {
+      mkdirSync(join(dir, "app", "src", "bar"), { recursive: true });
+      const one = { version: "1.2.3", headline: "H", gains, sections: [["refresh", "Part", ["A note"]]] };
+      writeFileSync(join(dir, "app", "src", "bar", "news.json"), JSON.stringify({ en: [one], es: [one] }));
+    };
+    news([["Clear", "It is told"]]);
+    execFileSync(process.execPath, [script], { cwd: dir });
+    const told = JSON.parse(readFileSync(join(dir, "dist", "release-assets", "latest.json"), "utf8")).news;
+    assert.deepEqual(told.es, { headline: "H", gains: [["Clear", "It is told"]], sections: [["Part", ["A note"]]] });
+    news([]);
+    assert.throws(() => execFileSync(process.execPath, [script], { cwd: dir, stdio: "pipe" }), /does not say/);
   } finally { cleanup(dir); }
 });
 test("missing updater signature blocks release preparation", () => {

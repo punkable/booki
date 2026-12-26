@@ -7,6 +7,7 @@ use super::prefs::look::Sample;
 use super::sheet::{Box4, Cell, Kind, Look, Scene};
 use super::skin::{Back, Skin, Tint};
 use super::tiles::{Picture, Stand};
+use super::wave::{Item, Manner, Pose};
 use std::cell::RefCell;
 use std::rc::Rc;
 use windows::core::Result;
@@ -265,7 +266,7 @@ fn shown_moving(
     pen: &Pen,
     sample: &Sample,
     at: Box4,
-    seen: super::shows::Seen,
+    seen: super::shows::Way,
     mood: &Mood,
 ) -> Result<()> {
     desktop(pen, at, None, mood)?;
@@ -359,8 +360,98 @@ fn shown_moving(
     })
 }
 
+/// The dock in the viewer with a pointer that goes over its icons.
+fn shown_under(
+    pen: &Pen,
+    sample: &Sample,
+    at: Box4,
+    [along, seen]: [f32; 2],
+    mood: &Mood,
+) -> Result<()> {
+    desktop(pen, at, None, mood)?;
+    let (bar, part) = place_of(sample, at);
+    let under = sample.under;
+    let how = Manner {
+        size: sample.size,
+        zoom: under.zoom,
+        springy: under.springy,
+        calm: under.calm,
+    };
+    let items = sample.tiles.iter().zip(&sample.places);
+    let items: Vec<Item> = items
+        .map(|(tile, [begins, length])| Item {
+            center: begins + length / 2.0,
+            length: *length,
+            grows: tile.grows(),
+        })
+        .collect();
+    let edge = sample.pad[0] + sample.size * 0.3;
+    let along = edge + (sample.long - edge * 2.0).max(0.0) * along;
+    let over = items
+        .iter()
+        .position(|one| (one.center - along).abs() <= one.length / 2.0)
+        .filter(|_| seen > 0.5);
+    let hand = (seen > 0.5).then_some(along);
+    let poses = super::shows::poses(items.clone(), hand, how);
+    backs(pen, sample, at, [0.0; 2], false, mood)?;
+    pen.moved([bar[0], bar[1]], part, |pen| {
+        rank(pen, sample, &poses, mood)
+    })?;
+    // The name of the one it is on, as the dock says it.
+    let upright = sample.upright();
+    if let Some(on) = over.filter(|_| under.names) {
+        let (tile, pose) = (&sample.tiles[on], poses.get(on));
+        let name = tile.name.trim();
+        if !name.is_empty() {
+            let how = Type::new(12.0, 500).centered();
+            let long = (pen.wide(name, how) + 20.0).min(170.0);
+            let grown = pose.map_or(0.0, |pose| (pose.scale - 1.0) * sample.size + pose.lift);
+            let middle = items[on].center + pose.map_or(0.0, |pose| pose.push);
+            let off = grown * part + 7.0;
+            let place = match sample.edge.as_str() {
+                "top" => [bar[0] + middle * part - long / 2.0, bar[1] + bar[3] + off],
+                "left" => [bar[0] + bar[2] + off, bar[1] + middle * part - 12.0],
+                "right" => [bar[0] - off - long, bar[1] + middle * part - 12.0],
+                _ => [bar[0] + middle * part - long / 2.0, bar[1] - off - 24.0],
+            };
+            let left = place[0].clamp(at[0] + 4.0, (at[0] + at[2] - long - 4.0).max(at[0] + 4.0));
+            let chip = [left, place[1].max(at[1] + 3.0), long, 24.0];
+            let (fill, ink) = if sample.skin.dark {
+                ([0x22; 3], [255; 3])
+            } else {
+                ([0xf8; 3], [0x1c; 3])
+            };
+            pen.plate(chip, Corner::Round(8.0), (fill, 0.96))?;
+            pen.words(name, chip, how, (ink, 1.0))?;
+        }
+    }
+    let middle = sample.pad[1] + sample.size * 0.58;
+    let [px, py] = if upright {
+        [bar[0] + middle * part, bar[1] + along * part]
+    } else {
+        [bar[0] + along * part, bar[1] + middle * part]
+    };
+    pen.svg(HAND, [px, py, 15.0, 21.0], seen)
+}
+const HAND: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 21"><path d="M1 1v15.2l3.6-3.4 2.5 6 2.7-1.1-2.5-5.9H12z" fill="#fff" stroke="#16181c" stroke-width="1.2" stroke-linejoin="round"/></svg>"##;
+
 /// The bar and what is seen through it, this far from its place.
 fn stands(
+    pen: &Pen,
+    sample: &Sample,
+    at: Box4,
+    off: [f32; 2],
+    page: bool,
+    mood: &Mood,
+) -> Result<()> {
+    backs(pen, sample, at, off, page, mood)?;
+    let ([x, y, ..], part) = place_of(sample, at);
+    let from = [x + off[0], y + off[1]];
+    pen.moved(from, part, |pen| rank(pen, sample, &[], mood))
+}
+
+/// What is seen through the bar.
+fn backs(
     pen: &Pen,
     sample: &Sample,
     at: Box4,
@@ -400,11 +491,12 @@ fn stands(
             }
         }
     }
-    pen.moved([bar[0], bar[1]], part, |pen| rank(pen, sample, mood))
+    Ok(())
 }
 
 /// The bar of a sample and its tiles, as big as they are, from the corner.
-fn rank(pen: &Pen, sample: &Sample, mood: &Mood) -> Result<()> {
+/// `poses` is how each one is moved, if any is.
+fn rank(pen: &Pen, sample: &Sample, poses: &[Pose], mood: &Mood) -> Result<()> {
     let upright = sample.upright();
     let look = draw::Look {
         skin: &sample.skin,
@@ -427,15 +519,25 @@ fn rank(pen: &Pen, sample: &Sample, mood: &Mood) -> Result<()> {
     if sample.skin.fill.1 > 0.0 {
         pen.material(whole, radius, sample.skin.fill, &sample.skin)?;
     }
-    for (tile, [begins, length]) in sample.tiles.iter().zip(&sample.places) {
+    for (nth, (tile, [begins, length])) in sample.tiles.iter().zip(&sample.places).enumerate() {
         let off = sample.pad[1];
-        let (left, top, wide) = if upright {
-            (off, *begins, sample.size)
-        } else {
-            (*begins, off, *length)
+        let pose = poses.get(nth);
+        let (scale, lift, push) =
+            pose.map_or((1.0, 0.0, 0.0), |pose| (pose.scale, pose.lift, pose.push));
+        // It grows from its side of the edge, and from its middle along it.
+        let along = begins + length * (1.0 - scale) / 2.0 + push;
+        let across = match sample.edge.as_str() {
+            "top" | "left" => off + lift,
+            _ => off + sample.size * (1.0 - scale) - lift,
         };
-        let corner = [left - draw::ROOM, top - draw::ROOM];
-        pen.moved(corner, 1.0, |pen| draw::tile(pen, tile, wide, &look))?;
+        let (left, top, wide) = if upright {
+            (across, along, sample.size)
+        } else {
+            (along, across, *length)
+        };
+        let room = draw::ROOM * scale;
+        let corner = [left - room, top - room];
+        pen.moved(corner, scale, |pen| draw::tile(pen, tile, wide, &look))?;
     }
     Ok(())
 }
@@ -1170,6 +1272,31 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.line(at, round, 1.0, mood.ink(0.5))?;
             }
         }
+        Look::Step(nth, now) => {
+            const ROUND: f32 = 24.0;
+            let mark = [x, y + (h - ROUND) / 2.0, ROUND, ROUND];
+            let round = Corner::Round(ROUND / 2.0);
+            let done = cell.on == Some(true);
+            let (fill, ink) = match (done, *now) {
+                (true, _) => ((mood.skin.accent, 1.0), (mood.skin.on_accent, 1.0)),
+                (_, true) => (mood.ink(0.95), (super::skin::text_on(mood.skin.ink), 1.0)),
+                _ => (mood.ink(0.09), mood.ink(0.6)),
+            };
+            pen.plate(mark, round, fill)?;
+            if done {
+                pen.glyph("check", centered(mark, 14.0), ink)?;
+            } else {
+                pen.words(&nth.to_string(), mark, Type::new(12.0, 600).centered(), ink)?;
+            }
+            let says = [x + ROUND + 9.0, y, w - ROUND - 9.0, h];
+            let how = Type::new(13.0, if *now { 600 } else { 400 });
+            pen.words(
+                &cell.name,
+                says,
+                how,
+                mood.ink(if done || *now { 0.95 } else { 0.6 }),
+            )?;
+        }
         Look::Dial(part, runs) => {
             let middle = [x + w / 2.0, y + h / 2.0];
             let full = (mood.skin.mark, if *runs { 1.0 } else { 0.6 });
@@ -1204,13 +1331,18 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
         Look::Stage(sample) => match super::shows::now() {
-            Some(seen) => pen.inside(at, Corner::Round(CARD), |pen| {
+            Some(super::shows::Seen::Way(seen)) => pen.inside(at, Corner::Round(CARD), |pen| {
                 shown_moving(pen, sample, at, seen, mood)
             })?,
+            Some(super::shows::Seen::Pointer(hand)) => {
+                pen.inside(at, Corner::Round(CARD), |pen| {
+                    shown_under(pen, sample, at, hand, mood)
+                })?;
+            }
             None => stage(pen, sample, at, false, mood)?,
         },
         Look::Carried(sample, part) => {
-            pen.moved([x, y], *part, |pen| rank(pen, sample, mood))?;
+            pen.moved([x, y], *part, |pen| rank(pen, sample, &[], mood))?;
         }
         Look::Caption => {
             pen.plate(at, Corner::Round(h / 2.0), ([20; 3], 0.62))?;

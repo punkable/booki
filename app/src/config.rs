@@ -250,6 +250,12 @@ pub struct Config {
     /// Once a week, what is spare on the dock and what is missing.
     #[serde(default = "default_true")]
     pub weekly_review: bool,
+    /// Booki looks by itself whether there is a newer one.
+    #[serde(default = "default_true")]
+    pub look_for_updates: bool,
+    /// A version that is not to be told again.
+    #[serde(default)]
+    pub skipped_update: String,
     /// And the Assistant thinks about it, with the person's plan: only for who
     /// said so on this PC.
     #[serde(default)]
@@ -556,6 +562,8 @@ impl Default for Config {
             usage_recommendations_enabled: true,
             suggest_next: true,
             weekly_review: true,
+            look_for_updates: true,
+            skipped_update: String::new(),
             assistant_weekly: false,
             assistant_model: String::new(),
             assistant_global: false,

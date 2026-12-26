@@ -28,6 +28,10 @@ pub(crate) struct Offer {
     pub used: Option<usize>,
     /// On how many of the last days it was used.
     pub days: usize,
+    /// How long it has been in front in all, in minutes.
+    pub minutes: u32,
+    /// How many days ago it was installed, if that was lately.
+    pub new: Option<u32>,
     /// A part of Windows, or something people seldom look for.
     pub tool: bool,
 }
@@ -250,6 +254,9 @@ fn adds(to: &mut Build, all: &[PinnedApp], query: &str) {
     if list == "widgets" {
         return super::widgets::few(to);
     }
+    if list.is_empty() {
+        return for_you(to, all);
+    }
     offers(to, all, query, false);
 }
 
@@ -357,6 +364,266 @@ fn chosen(to: &mut Build, all: &[PinnedApp]) {
     to.y += 60.0;
 }
 
+/// A few things for this dock, each with its reason: what is used and is not on
+/// it, what is new on this PC, and the folders and widgets it could have.
+fn for_you(to: &mut Build, pins: &[PinnedApp]) {
+    const MOST: usize = 6;
+    let Some(shelf) = to.state.facts.shelf.clone() else {
+        let place = [to.x + 2.0, to.y, to.wide, 40.0];
+        let says = to.t("overhaul.loading");
+        to.push(Cell::new(place, words(13.0, false, true), says));
+        to.y += 44.0;
+        return;
+    };
+    let all = || {
+        pins.iter()
+            .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+    };
+    let slash = |path: &str| {
+        let path = path.replace('\\', "/").to_lowercase();
+        path.trim_end_matches('/').to_string()
+    };
+    let there: Vec<&str> = all()
+        .filter(|pin| !pin.path.is_empty())
+        .map(|pin| shelf.keys.get(&pin.path).unwrap_or(&pin.path).as_str())
+        .collect();
+    // One that is there under the same name is not missed, whatever opens it.
+    let apps = all().filter(|pin| pin.kind == "app");
+    let names: Vec<String> = apps.map(|pin| super::plain(&pin.name)).collect();
+    let ignored: Vec<String> = super::build::at(to.now, "ignoredAppSuggestions")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| Some(slash(one.as_str()?)))
+        .collect();
+    let missing = |one: &&Offer| {
+        !there.contains(&one.key.as_str())
+            && !names.contains(&super::plain(&one.name))
+            && !ignored.contains(&slash(&one.path))
+    };
+    let mut used: Vec<&Offer> = shelf.apps.iter().filter(missing).collect();
+    used.retain(|one| one.used.is_some());
+    used.sort_by_key(|one| one.used);
+    used.truncate(MOST);
+    let mut new: Vec<&Offer> = shelf.apps.iter().filter(missing).collect();
+    new.retain(|one| one.new.is_some() && !used.iter().any(|had| had.key == one.key));
+    new.sort_by_key(|one| one.new);
+    new.truncate(MOST);
+
+    small_head(to, "strip.usedTitle");
+    if used.is_empty() {
+        // Said so, and nothing in its place that nobody asked for.
+        let says = to.t(match shelf.known {
+            0 => "strip.soon",
+            _ => "strip.none",
+        });
+        let tall = to.tall(says, 13.0, to.wide - 4.0);
+        let place = [to.x + 2.0, to.y, to.wide - 4.0, tall + 2.0];
+        to.push(Cell::new(place, words(13.0, false, true), says));
+        to.y += tall + 20.0;
+    }
+    let why = |to: &Build, one: &Offer| -> String {
+        if shelf.known > 0 && one.days > 0 {
+            let says = to.words.with("strip.days", "n", &one.days.to_string());
+            return says.replace("{all}", &shelf.known.to_string());
+        }
+        let (key, many) = match one.minutes {
+            0..60 => ("strip.minutes", one.minutes),
+            more => ("strip.hours", more / 60),
+        };
+        to.words.with(key, "n", &many.to_string())
+    };
+    let used: Vec<_> = used.into_iter().map(|one| (one, why(to, one))).collect();
+    let came = |to: &Build, one: &Offer| match one.new {
+        None | Some(0) => to.t("strip.cameToday").to_string(),
+        Some(days) => {
+            let ago = to.words.ago(i64::from(days) * 86_400_000, 0);
+            to.words.with("strip.came", "ago", &ago)
+        }
+    };
+    let new: Vec<_> = new.into_iter().map(|one| (one, came(to, one))).collect();
+    for (nth, some) in [used, new].into_iter().enumerate() {
+        if some.is_empty() {
+            continue;
+        }
+        if nth == 1 {
+            small_head(to, "strip.newTitle");
+        }
+        let homes = homes_of(to, pins, &some, &shelf.keys);
+        rows(to, pins, &some, homes, true);
+        to.y += 8.0;
+    }
+
+    let mine: Vec<String> = all().map(|pin| slash(&pin.path)).collect();
+    let folders = shelf.folders.iter();
+    let folders: Vec<_> = folders
+        .filter(|(_, path)| !mine.contains(&slash(path)))
+        .collect();
+    if !folders.is_empty() {
+        small_head(to, "strip.foldersTitle");
+        let cells = folders.into_iter().map(|(key, path)| {
+            let name = to.t(&format!("kf.{key}")).to_string();
+            let row = json!([name, path]).to_string();
+            let face = Look::Face(Picture::Of(path.clone()), stand(&name, path, "folder"));
+            (name, path.clone(), face, act("folder-pin", &row))
+        });
+        let cells = cells.collect();
+        few(to, cells);
+    }
+    let on: Vec<&str> = all()
+        .filter(|pin| pin.kind == "widget")
+        .map(cards::widget_of)
+        .collect();
+    let battery = to.eyes.around.readings.battery.flatten().is_some();
+    let widgets: Vec<_> = WIDGETS
+        .iter()
+        .filter(|one| !on.contains(one) && (**one != "battery" || battery))
+        .take(MOST)
+        .map(|one| {
+            let look = Look::Emblem(cards::glyph_of(one), cards::accent(one));
+            let says = to.words.get(&format!("widget.{one}Desc")).to_string();
+            let name = to.words.widget(one).to_string();
+            (name, says, look, act("widget-add", one))
+        })
+        .collect();
+    if !widgets.is_empty() {
+        small_head(to, "strip.widgetsTitle");
+        few(to, widgets);
+    }
+    let says = to.t("apps.refresh");
+    let long = (to.measure)(says, 13.0, 600) + 48.0;
+    let look = Look::Button {
+        glyph: "refresh",
+        kind: Kind::Quiet,
+    };
+    let place = [to.x - 6.0, to.y, long, 32.0];
+    to.push(Cell::new(place, look, says).does(act("shelf-again", "")));
+    to.y += 44.0;
+}
+
+/// Those that serve most people first, and by themselves.
+const WIDGETS: [&str; 11] = [
+    "weather",
+    "calendar",
+    "battery",
+    "media",
+    "focus",
+    "notes",
+    "clipboard",
+    "volume",
+    "clock",
+    "system",
+    "devices",
+];
+
+fn small_head(to: &mut Build, key: &str) {
+    let says = to.t(key);
+    to.places.push((says.into(), to.y));
+    let place = [to.x + 2.0, to.y + 2.0, to.wide - 4.0, 20.0];
+    to.push(Cell::new(place, words(13.0, true, false), says));
+    to.y += 30.0;
+}
+
+/// Small ones, as many as fit beside each other: a name, what it is, how it
+/// looks and what adds it.
+fn few(to: &mut Build, all: Vec<(String, String, Look, Act)>) {
+    let many = ((to.wide + 10.0) / 210.0).floor().clamp(1.0, 4.0);
+    let wide = (to.wide - 10.0 * (many - 1.0)) / many;
+    let count = all.len();
+    for (at, (name, says, look, does)) in all.into_iter().enumerate() {
+        let (column, line) = (at as f32 % many, (at as f32 / many).floor());
+        let [x, y] = [to.x + column * (wide + 10.0), to.y + line * 54.0];
+        let cell = Cell::new([x, y, wide, 46.0], Look::Offer(false), name);
+        to.push(cell.says(says).does(does));
+        to.push(Cell::new([x + 12.0, y + 9.0, 28.0, 28.0], look, ""));
+    }
+    to.y += (count as f32 / many).ceil() * 54.0 + 14.0;
+}
+
+/// Where each one would go: the group that was asked for, or the one that
+/// suits it by what is learned of this dock.
+fn homes_of(
+    to: &Build,
+    pins: &[PinnedApp],
+    found: &[(&Offer, String)],
+    keys: &std::collections::HashMap<String, String>,
+) -> Vec<Option<String>> {
+    if let Some(aim) = &to.state.aims {
+        return vec![Some(aim.clone()); found.len()];
+    }
+    let all = found.iter();
+    let all = all.map(|(one, _)| (one.name.as_str(), one.path.as_str(), one.key.as_str()));
+    crate::assistant::homes(all, pins, keys)
+}
+
+/// Apps to add, each with why and where it goes; not `two`: only its name.
+fn rows(
+    to: &mut Build,
+    pins: &[PinnedApp],
+    found: &[(&Offer, String)],
+    homes: Vec<Option<String>>,
+    two: bool,
+) {
+    let least = if two { 330.0 } else { 220.0 };
+    let many = ((to.wide + 10.0) / (least + 10.0)).floor().clamp(1.0, 3.0);
+    let wide = (to.wide - 10.0 * (many - 1.0)) / many;
+    let step = if two { 62.0 } else { 54.0 };
+    for (at, ((one, says), home)) in found.iter().zip(homes).enumerate() {
+        let (column, line) = (at as f32 % many, (at as f32 / many).floor());
+        let place = [
+            to.x + column * (wide + 10.0),
+            to.y + line * step,
+            wide,
+            step - 8.0,
+        ];
+        let find = super::super::pins::find;
+        let group = home.as_ref().and_then(|id| find(pins, id));
+        let group = group.map(|group| name_of(group, to.words));
+        let row = json!([one.name, one.path, home.unwrap_or_default()]).to_string();
+        let mut cell = Cell::new(place, Look::Offer(one.open), &*one.name).says(says.as_str());
+        if two {
+            let goes = match &group {
+                Some(group) => to.words.with("strip.toGroup", "group", group),
+                None => to.t("strip.toDock").to_string(),
+            };
+            let goes = goes.as_str();
+            let most = wide * 0.5;
+            let long = ((to.measure)(goes, 12.5, 600) + 40.0).min(most);
+            let chip = [
+                place[0] + wide - long - 38.0,
+                place[1] + (place[3] - 28.0) / 2.0,
+                long,
+                28.0,
+            ];
+            cell.look = Look::Goes(chip, goes.to_string());
+        }
+        to.cells.push(cell.does(act("app-pin", &row)));
+        if two {
+            let place = [
+                place[0] + wide - 34.0,
+                place[1] + (place[3] - 26.0) / 2.0,
+                26.0,
+                26.0,
+            ];
+            let never = Cell::new(place, Look::Icon("x"), to.t("ideas.dismiss"));
+            let never = never.says(&*one.name).does(act("offer-never", &one.path));
+            to.cells.push(never);
+        }
+        let icon = [
+            place[0] + 12.0,
+            place[1] + (place[3] - 28.0) / 2.0,
+            28.0,
+            28.0,
+        ];
+        let look = Look::Face(
+            Picture::Of(one.path.clone()),
+            stand(&one.name, &one.path, "app"),
+        );
+        to.cells.push(Cell::new(icon, look, ""));
+    }
+    to.y += (found.len() as f32 / many).ceil() * step + 6.0;
+}
+
 /// The apps of this PC that are not there yet: those that are used most, or
 /// all that a search finds.
 fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
@@ -386,12 +653,6 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
     } else {
         to.state.list == "all" || !learns
     };
-    let ignored: Vec<String> = super::build::at(to.now, "ignoredAppSuggestions")
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|one| Some(one.as_str()?.replace('\\', "/").to_lowercase()))
-        .collect();
     let found: Vec<&Offer> = if !query.is_empty() {
         let mut found: Vec<&Offer> = shelf
             .apps
@@ -406,23 +667,6 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
         let mut all: Vec<&Offer> = shelf.apps.iter().filter(free).collect();
         all.sort_by_key(|one| (one.tool, !one.open, super::plain(&one.name)));
         all
-    } else if learns {
-        // One that is there under the same name is not missed, whatever opens it.
-        let names: Vec<String> = pins
-            .iter()
-            .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
-            .filter(|pin| pin.kind == "app")
-            .map(|pin| super::plain(&pin.name))
-            .collect();
-        let known = |one: &&Offer| {
-            one.used.is_some()
-                && !names.contains(&super::plain(&one.name))
-                && !ignored.contains(&one.path.replace('\\', "/").to_lowercase())
-        };
-        let mut used: Vec<&Offer> = shelf.apps.iter().filter(free).filter(known).collect();
-        used.sort_by_key(|one| one.used);
-        used.truncate(6);
-        used
     } else {
         Vec::new()
     };
@@ -437,15 +681,6 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
     if inside {
         head(to, to.t("library.title"), 0, None);
     }
-    if found.is_empty() && !inside {
-        let place = [to.x + 2.0, to.y, to.wide, 40.0];
-        to.push(Cell::new(
-            place,
-            words(13.0, false, true),
-            to.t("strip.none"),
-        ));
-        to.y += 44.0;
-    }
     // Where each one would go: the group that was asked for, or the one that
     // suits it by what is learned of this dock.
     let aim = to.state.pin.as_ref().or(to.state.aims.as_ref()).cloned();
@@ -456,70 +691,19 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
         let all = all.map(|one| (one.name.as_str(), one.path.as_str(), one.key.as_str()));
         crate::assistant::homes(all, pins, &shelf.keys)
     };
-    let two = homes.iter().any(Option::is_some) || (!whole && query.is_empty());
-    let least = if two { 330.0 } else { 220.0 };
-    let many = ((to.wide + 10.0) / (least + 10.0)).floor().clamp(1.0, 3.0);
-    let wide = (to.wide - 10.0 * (many - 1.0)) / many;
-    let step = if two { 62.0 } else { 54.0 };
-    let count = found.len();
-    for (at, (one, home)) in found.into_iter().zip(homes).enumerate() {
-        let (column, line) = (at as f32 % many, (at as f32 / many).floor());
-        let place = [
-            to.x + column * (wide + 10.0),
-            to.y + line * step,
-            wide,
-            step - 8.0,
-        ];
-        let find = super::super::pins::find;
-        let group = home.as_ref().and_then(|id| find(pins, id));
-        let group = group.map(|group| name_of(group, to.words));
-        let row = json!([one.name, one.path, home.unwrap_or_default()]).to_string();
-        let says = match (two, one.open, one.used) {
-            (false, ..) => "",
-            (_, true, _) => "strip.openNow",
-            (_, _, Some(_)) => "strip.lately",
-            _ => "library.kind.app",
-        };
-        // What it is told by, and not only that it is.
-        let says = match (says, shelf.known) {
-            ("", _) => String::new(),
-            (_, 1..) if two && one.days > 0 => {
-                let says = to.words.with("strip.days", "n", &one.days.to_string());
-                says.replace("{all}", &shelf.known.to_string())
-            }
-            (says, _) => to.t(says).to_string(),
-        };
-        let mut cell = Cell::new(place, Look::Offer(one.open), &*one.name).says(says);
-        if two {
-            let goes = match &group {
-                Some(group) => to.words.with("strip.toGroup", "group", group),
-                None => to.t("strip.toDock").to_string(),
+    let two = homes.iter().any(Option::is_some);
+    let found: Vec<_> = found
+        .into_iter()
+        .map(|one| {
+            let says = match (two, one.open) {
+                (false, _) => "",
+                (_, true) => to.t("strip.openNow"),
+                _ => to.t("library.kind.app"),
             };
-            let goes = goes.as_str();
-            let most = wide * 0.56;
-            let long = ((to.measure)(goes, 12.5, 600) + 40.0).min(most);
-            let chip = [
-                place[0] + wide - long - 10.0,
-                place[1] + (place[3] - 28.0) / 2.0,
-                long,
-                28.0,
-            ];
-            cell.look = Look::Goes(chip, goes.to_string());
-        }
-        to.cells.push(cell.does(act("app-pin", &row)));
-        let icon = [
-            place[0] + 12.0,
-            place[1] + (place[3] - 28.0) / 2.0,
-            28.0,
-            28.0,
-        ];
-        let look = Look::Face(
-            Picture::Of(one.path.clone()),
-            stand(&one.name, &one.path, "app"),
-        );
-        to.cells.push(Cell::new(icon, look, ""));
-    }
-    to.y += (count as f32 / many).ceil() * step + 6.0;
+            (one, says.to_string())
+        })
+        .collect();
+    rows(to, pins, &found, homes, two);
     if !inside {
         let says = to.t("apps.refresh");
         let long = (to.measure)(says, 13.0, 600) + 48.0;
@@ -953,6 +1137,63 @@ mod tests {
     }
 
     #[test]
+    fn for_you_has_reasons_and_nothing_that_is_there() {
+        let mut now = serde_json::to_value(crate::config::Config::default()).unwrap();
+        now["pinned"] = json!([
+            { "id": "a", "kind": "app", "name": "Mail", "path": "C:/mail.exe" },
+            { "id": "f", "kind": "folder", "name": "D", "path": "C:\\Me\\Downloads\\" },
+            { "id": "w", "kind": "widget", "widget": "weather" },
+        ]);
+        let offer = |name: &str, used, minutes, new| Offer {
+            name: name.into(),
+            path: format!("C:/{name}.exe"),
+            key: format!("C:/{name}.exe"),
+            used,
+            minutes,
+            new,
+            ..Default::default()
+        };
+        let mut prefs = Prefs {
+            page: "apps",
+            ..Default::default()
+        };
+        let shelf = |apps| super::super::Shelf {
+            apps,
+            folders: ["Downloads", "Music"]
+                .map(|name| (name.to_lowercase(), format!("C:/Me/{name}")))
+                .into(),
+            ..Default::default()
+        };
+        let mut draw = |apps| -> Vec<(String, String)> {
+            prefs.facts.shelf = Some(shelf(apps));
+            let sheet = drawn(&prefs, &now, 1000.0, "en");
+            let cells = sheet.cells.into_iter();
+            let offers = cells.filter(|cell| matches!(cell.look, Look::Offer(_) | Look::Goes(..)));
+            offers.map(|cell| (cell.name, cell.detail)).collect()
+        };
+        let apps = vec![
+            offer("Mail", Some(0), 900, None),
+            offer("Editor", Some(1), 130, None),
+            offer("Game", None, 0, Some(3)),
+            offer("Once", None, 0, None),
+        ];
+        let all = draw(apps);
+        let said = |name: &str| {
+            all.iter()
+                .find(|(one, _)| one == name)
+                .map(|one| one.1.as_str())
+        };
+        assert_eq!(said("Editor"), Some("In use for 2 h"));
+        assert_eq!(said("Game"), Some("Installed 3 days ago"));
+        assert!(said("Once").is_none(), "there is no reason for it");
+        assert!(said("Mail").is_none(), "it is on the dock");
+        assert!(said("Music").is_some() && said("Downloads").is_none());
+        assert!(said("Calendar").is_some() && said("Weather").is_none());
+        // With nothing to say of apps, there is still what could be of use.
+        assert!(draw(Vec::new()).iter().any(|(name, _)| name == "Calendar"));
+    }
+
+    #[test]
     fn a_search_finds_what_is_there_and_what_could_be() {
         let mut now = serde_json::to_value(crate::config::Config::default()).unwrap();
         now["pinned"] = serde_json::to_value(some()).unwrap();
@@ -970,6 +1211,7 @@ mod tests {
             known: 0,
             apps: vec![offer("Zed"), offer("Zeta")],
             keys: Default::default(),
+            ..Default::default()
         });
         let looks = |prefs: &Prefs| {
             let sheet = drawn(prefs, &now, 900.0, "en");
@@ -984,9 +1226,10 @@ mod tests {
                 .filter(|cell| matches!(cell.look, Look::Offer(_) | Look::Goes(..)));
             (rows, offers.count())
         };
-        assert_eq!(looks(&prefs), (4, 0), "a group is one thing");
+        // With no list picked there are widgets it could have, and no app.
+        assert_eq!(looks(&prefs), (4, 6), "a group is one thing");
         prefs.opened = Some("g".into());
-        assert_eq!(looks(&prefs), (6, 0), "until it is picked");
+        assert_eq!(looks(&prefs), (6, 6), "until it is picked");
         prefs.list = "all";
         assert_eq!(looks(&prefs), (6, 2), "all that could be");
         prefs.writing = "apps";

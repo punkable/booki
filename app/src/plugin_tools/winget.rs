@@ -266,6 +266,15 @@ fn read_updates() -> Result<Vec<AppUpdate>, String> {
 /// Looking takes winget some seconds: twice a day is plenty.
 const EVERY: Duration = Duration::from_secs(6 * 3600);
 type Found = Result<Vec<AppUpdate>, String>;
+/// Programs are put in place one at a time.
+static UPDATE_TURN: Mutex<()> = Mutex::new(());
+pub(super) fn updates_now() -> bool {
+    matches!(
+        UPDATE_TURN.try_lock(),
+        Err(std::sync::TryLockError::WouldBlock)
+    )
+}
+
 static LAST: Mutex<Option<(Instant, Found)>> = Mutex::new(None);
 
 /// The last list, or a new one when it is older than `recent`. Whoever asks
@@ -362,7 +371,6 @@ pub(crate) async fn app_update(
         return Err("unknown package".into());
     }
     util::blocking(move || {
-        static UPDATE_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
         // One after another: a second one waits.
         let _turn = UPDATE_TURN.lock().unwrap_or_else(|e| e.into_inner());
         let mut args = winget_args(&["upgrade", "--id", &id, "--exact"]);

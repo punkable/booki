@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.4.0/Booki_2.4.0_x64-setup.exe"><b>Download for Windows v2.4.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.4.0/Booki_2.4.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.4.0.md">What's new v2.4.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.5.0/Booki_2.5.0_x64-setup.exe"><b>Download for Windows v2.5.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.5.0/Booki_2.5.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.5.0.md">What's new v2.5.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -208,24 +208,20 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.4.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.5.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.4.0
+## What's new in 2.5.0
 
-Quick, and soft to the eye
+Updates that tell you what you gain
 
-- One way to move, thought through again: what you open comes out of what you touched, it is there in a tenth of a second and its end is soft. Windows itself moves it, so it stays smooth when the PC is busy.
-- Animations are a switch now, on or off, in place of three names that were hard to tell apart. Off, things are there or they are not.
-- Less waiting everywhere: the dock comes and goes sooner, names appear sooner and glide from icon to icon, and the photos of a folder come several at a time.
-- Your changes are kept on another thread: a slow disk no longer holds the dock while you move an icon.
-- Apps opened from the dock at sign-in no longer run at low priority, closed Store apps show no dot, and dropping a file on an app keeps the options it is opened with.
-- Folders leave out what Windows hides, Open with is Windows' own list, and what a password manager copied can be pasted again.
-- A repeating reminder that was put off and never answered rings again on its next day, and an update that was downloaded is kept if you leave it for later.
-- Settings say things as they are: words that only a programmer would understand are gone, and each option says what it does.
+- Updating Booki has a page of its own in Settings: the version you have, what the next one brings, its size, and every step until it is ready. It can be stopped, or skipped.
+- It goes on with Settings closed: the notch shows how far it is, and Booki tells you when it is ready.
+- You choose the moment: now, or once you have left the PC alone for ten minutes with nothing going on.
+- When it comes back, Booki says what changed, in a line, whichever version it is.
 
-[Full release notes](docs/releases/v2.4.0.md)
+[Full release notes](docs/releases/v2.5.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -233,9 +229,9 @@ Quick, and soft to the eye
 
 | Version | What changed |
 |---|---|
+| [2.4.0](docs/releases/v2.4.0.md) | Quick, and soft to the eye |
 | [2.3.1](docs/releases/v2.3.1.md) | Quick, calm and in its place |
 | [2.3.0](docs/releases/v2.3.0.md) | A new look, and a dock that thinks with you |
-| [2.2.3](docs/releases/v2.2.3.md) | Yours, locked and easy to carry |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

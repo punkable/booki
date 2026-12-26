@@ -120,7 +120,7 @@ const { currentRelease, previousReleases, formatReleaseDate } = await import("..
 const news = {};
 for (const lang of LANGUAGES) {
   await ensureLang(lang); setLang(lang);
-  news[lang] = [currentRelease(), ...previousReleases()].slice(0, 4).map(({ version, date, headline, sections }) => ({ version, date: formatReleaseDate(date, LOCALES[lang]), headline, sections: sections.map(({ icon: name, title, notes }) => [{ performance: "zap", undo: "take-out" }[name] || name, title, notes]) }));
+  news[lang] = [currentRelease(), ...previousReleases()].slice(0, 4).map(({ version, date, headline, gains = [], sections }) => ({ version, date: formatReleaseDate(date, LOCALES[lang]), headline, gains, sections: sections.map(({ icon: name, title, notes }) => [{ performance: "zap", undo: "take-out" }[name] || name, title, notes]) }));
   for (const name of news[lang].flatMap((one) => one.sections.map(([glyphName]) => glyphName))) glyphs[name] ||= glyph(icon(name));
 }
 const search = { index: SEARCH_INDEX.map(([key, page]) => [key, page, SEARCH_ALIASES[key] || ""]), parents: SEARCH_PARENT };

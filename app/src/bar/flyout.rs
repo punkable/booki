@@ -855,6 +855,7 @@ mod tests {
             is_dir: dir,
             modified: Some(modified),
             size: Some(2_400_000),
+            came: None,
         };
         let now = NOW.ms as u64 / 1000;
         let files = vec![

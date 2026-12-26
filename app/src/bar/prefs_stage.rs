@@ -1,6 +1,7 @@
 //! The window of Settings, and what its controls do: keep a value, ask
 //! Windows for something, or go to another page.
 use super::desk::{text, Anchor, Known};
+use super::notes::{Button, Note};
 use super::panel::{Panel, Used};
 use super::prefs::{
     self, apps, ask, build, home, look, profiles, themes, told, tools, widgets, Eyes, Pref, Prefs,
@@ -8,7 +9,7 @@ use super::prefs::{
 };
 use super::prefs_tools::{ask_profiles, ask_tools};
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{Act, Look};
+use super::sheet::{Act, Kind, Look, Renew};
 use super::skin::{skin, Skin};
 use super::tiles::Picture;
 use super::words::words;
@@ -200,6 +201,8 @@ impl Stage {
             ..Default::default()
         };
         state.facts.version = env!("CARGO_PKG_VERSION").into();
+        state.facts.update = crate::updates::state();
+        state.facts.looked = crate::updates::looked();
         state.facts.rest = rest.map(|bytes| bytes / 1024 / 1024);
         state.facts.taken = crate::hotkeys::hotkeys_refused();
         (state.mine, state.setup_seen) = (kept.mine, kept.setup_seen);
@@ -403,6 +406,7 @@ impl Stage {
         open.state.page = page;
         open.state.trying = None;
         open.state.shows = false;
+        open.state.changed = None;
         super::shows::stop();
         open.state.making = false;
         open.state.before = None;
@@ -451,8 +455,11 @@ impl Stage {
                 std::thread::spawn(|| {
                     know(Fact::Autostart(crate::settings_file::get_autostart()));
                 });
-                if open.state.facts.update == Update::Unknown {
-                    self.look_for_update();
+            }
+            "updates" => {
+                let first = crate::updates::state() == Update::Unknown;
+                if first && self.cfg.look_for_updates {
+                    spawn(crate::updates::look(true));
                 }
             }
             "dock" => {
@@ -541,6 +548,10 @@ impl Stage {
                 }
                 return tell(Tell::Settings);
             }
+            Fact::Update(state) => {
+                self.update_is(state);
+                return self.show_prefs(None);
+            }
             fact => fact,
         };
         let Some(open) = &mut self.desk.prefs else {
@@ -552,7 +563,7 @@ impl Stage {
             Fact::Screens(all) => facts.screens = all,
             Fact::Programs(all) => facts.programs = all,
             Fact::Taken(all) => facts.taken = all,
-            Fact::Update(state) => facts.update = state,
+            Fact::Update(_) => {}
             Fact::Told(tone, key) => {
                 open.state.told = Some((tone, text(key).into()));
                 // It is said at the top, and this was asked far down.
@@ -940,6 +951,7 @@ impl Stage {
 
     /// A colour of one's own: it is remembered, to find it again.
     fn wear_own(&mut self, colour: &str) {
+        self.tell_change("own", String::new());
         for (key, value) in themes::own(colour).as_object().into_iter().flatten() {
             self.set_pref(key, value.clone());
         }
@@ -1394,6 +1406,48 @@ impl Stage {
         self.refresh();
     }
 
+    /// What is about to be changed, to say what it does beside the viewer.
+    fn tell_change(&mut self, key: &str, name: String) {
+        let before = build::at(&self.prefs_now(), key).clone();
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if open.state.page != "appearance" {
+            return;
+        }
+        open.state.changed = Some(super::prefs::look::Changed {
+            key: key.into(),
+            before,
+            name,
+        });
+        if open.state.shows {
+            // Something else is told now.
+            let same = super::prefs::look::show_of(key, &Value::Null, true)
+                == Some(super::shows::Show::Passes);
+            if !same {
+                open.state.shows = false;
+                super::shows::stop();
+            }
+        }
+    }
+
+    /// If it is something that moves, it is seen and not only read.
+    fn show_change(&mut self) {
+        let now = self.prefs_now();
+        let animates = self.world.animates;
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let changed = open.state.changed.as_ref();
+        let show = changed.and_then(|one| super::prefs::look::show_of(&one.key, &now, animates));
+        if let Some(show) = show.filter(|_| open.state.page == "appearance") {
+            super::shows::begin(show);
+            open.state.shows = true;
+            // The frames begin with it.
+            open.panel.touch();
+        }
+    }
+
     /// The viewer goes back to the dock once a way to move was seen.
     pub(super) fn end_show(&mut self) {
         let Some(open) = &mut self.desk.prefs else {
@@ -1425,8 +1479,10 @@ impl Stage {
                 open.state.sought = Some(label);
                 return self.go_to(page);
             }
-            Pref::Wear(patch, _) => {
+            Pref::Wear(patch, name) => {
                 open.state.making = false;
+                let whole = patch.get("iconSize").is_some();
+                self.tell_change(if whole { "whole" } else { "colour" }, name);
                 self.wear(&patch);
             }
             // The one that was written by hand is already there.
@@ -1445,14 +1501,6 @@ impl Stage {
             }
             Pref::Set(path, value) => {
                 open.state.trying = None;
-                if path == "animations" {
-                    // It is seen, and not only read.
-                    let shows = self.world.animates && value == json!(true);
-                    if shows {
-                        super::shows::begin();
-                    }
-                    open.state.shows = shows;
-                }
                 if path == "monitor" {
                     let screens = open.state.facts.screens.iter();
                     let mut screens = screens.filter(|one| json!(one.index) == value);
@@ -1460,7 +1508,9 @@ impl Stage {
                     let name = name.to_string();
                     self.set_pref("monitorName", name.into());
                 }
+                self.tell_change(path, String::new());
                 self.set_pref(path, value);
+                self.show_change();
                 self.keep_prefs();
                 self.close_menu();
                 match path {
@@ -1503,7 +1553,9 @@ impl Stage {
                 if build::at(&self.prefs_now(), path) == &value {
                     return;
                 }
+                self.tell_change(path, String::new());
                 self.set_pref(path, value);
+                self.show_change();
                 if let Some(open) = &mut self.desk.prefs {
                     open.keep_at.get_or_insert_with(|| Instant::now() + KEEPS);
                 }
@@ -1629,6 +1681,9 @@ impl Stage {
             }
             "reset" => {
                 if self.arm("reset", ARMED) {
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.state.undoes = true;
+                    }
                     std::thread::spawn(move || {
                         let done = crate::settings_file::reset_config();
                         tell(Tell::Settings);
@@ -1638,6 +1693,19 @@ impl Stage {
                         });
                     });
                 }
+            }
+            "reset-undo" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.undoes = false;
+                }
+                std::thread::spawn(move || {
+                    let done = crate::settings_file::undo_reset();
+                    tell(Tell::Settings);
+                    know(match done {
+                        Ok(()) => Fact::Look,
+                        Err(_) => Fact::Told(3, "status.saveError"),
+                    });
+                });
             }
             "copy-coin" => {
                 if let Some((name, address)) = prefs::coin(&about) {
@@ -1955,6 +2023,25 @@ impl Stage {
                     super::pins::add(pins, into.as_deref(), &one.0, &one.1, "app");
                 });
             }
+            "offer-never" => {
+                let mut all = self.prefs_now()["ignoredAppSuggestions"].take();
+                let all = all.as_array_mut().map(std::mem::take);
+                let mut all = all.unwrap_or_default();
+                all.push(about.into());
+                let old = all.len().saturating_sub(256);
+                all.drain(..old);
+                self.set_pref("ignoredAppSuggestions", all.into());
+                self.keep_prefs();
+            }
+            "folder-pin" => {
+                let (name, path): (String, String) =
+                    serde_json::from_str(&about).unwrap_or_default();
+                self.keep_prefs();
+                let into = self.open_group();
+                self.change(|pins| {
+                    super::pins::add(pins, into.as_deref(), &name, &path, "folder");
+                });
+            }
             "browse" | "browse-folder" => {
                 self.close_menu();
                 let folder = what == "browse-folder";
@@ -1979,6 +2066,7 @@ impl Stage {
                 });
             }
             "shelf-again" => ask_shelf(true),
+            "look-again" => self.show_change(),
             "icon" => {
                 let (id, icon) = about.split_once(' ').unwrap_or_default();
                 self.change(|pins| {
@@ -2133,9 +2221,6 @@ impl Stage {
                     });
                 }
             }
-            "update-look" => self.look_for_update(),
-            "update-get" => self.get_update(),
-            "update-put" => self.put_update(),
             other => log::debug!("Settings: nothing is called {other}"),
         }
         self.show_prefs(None);
@@ -2184,57 +2269,72 @@ impl Stage {
         self.offer_back(glyph, said, before);
     }
 
-    fn look_for_update(&mut self) {
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        if cfg!(debug_assertions) {
-            open.state.facts.update = Update::Dev;
-            return;
-        }
-        if matches!(
-            open.state.facts.update,
-            Update::Looking | Update::Coming(_) | Update::Ready(_)
-        ) {
-            return;
-        }
-        open.state.facts.update = Update::Looking;
-        spawn(async { know(Fact::Update(crate::updates::look().await)) });
-    }
-
-    fn get_update(&mut self) {
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        let Update::There(_, own) = &open.state.facts.update else {
-            return;
-        };
-        if !own {
-            let page = "https://github.com/punkable/booki/releases/latest";
-            return self.run(Act::Launch(page.into(), Vec::new()), Default::default());
-        }
-        open.state.facts.update = Update::Coming(None);
-        spawn(async {
-            let tells = |part| know(Fact::Update(Update::Coming(part)));
-            know(match crate::updates::get(tells).await {
-                Ok(version) => Fact::Update(Update::Ready(version)),
-                Err(error) => {
-                    log::warn!("The update did not come: {error}");
-                    know(Fact::Update(Update::Unknown));
-                    Fact::Told(3, "premium.updateDownloadError")
-                }
-            });
-        });
-    }
-
-    fn put_update(&mut self) {
-        self.keep_prefs();
-        spawn(async {
-            if let Err(error) = crate::updates::put().await {
-                log::warn!("The update was not put: {error}");
-                know(Fact::Told(3, "premium.updateApplyError"));
+    /// What is asked of Booki's own update, from its page or from a note.
+    pub(super) fn update_booki(&mut self, what: Renew) {
+        use crate::updates;
+        match what {
+            Renew::Look => {
+                spawn(updates::look(true));
             }
+            Renew::Get => {
+                let by_hand = matches!(updates::state(), Update::There(offer) if !offer.own);
+                if by_hand {
+                    let page = "https://github.com/punkable/booki/releases/latest";
+                    return self.run(Act::Launch(page.into(), Vec::new()), Default::default());
+                }
+                spawn(updates::get());
+            }
+            Renew::Stop => updates::stop(),
+            Renew::Put => {
+                // Nothing that is being changed is left behind.
+                self.keep_prefs();
+                spawn(updates::put());
+            }
+            Renew::Calm(waits) => updates::when_calm(waits),
+            Renew::Skip(skips) => {
+                self.keep_prefs();
+                updates::skip(skips);
+            }
+        }
+    }
+
+    /// It is another thing now. Who does not have its page in front is told
+    /// beside the dock, once, what they would have seen there.
+    fn update_is(&mut self, now: Update) {
+        let open = self.desk.prefs.as_mut();
+        let sees = open.is_some_and(|open| {
+            open.state.facts.looked = crate::updates::looked();
+            open.state.facts.update = now.clone();
+            open.state.page == "updates"
         });
+        if sees {
+            return;
+        }
+        let words = words(native_text::current());
+        let see = || {
+            let page = Act::Settings(Some("updates".into()));
+            Button::new("", words.get("plugins.review"), page)
+        };
+        match now {
+            Update::Ready(offer, false) if offer.trouble.is_none() => {
+                let says = words.with("updates.ready", "v", &offer.version);
+                let put = Button::new(
+                    "refresh",
+                    words.get("updates.restart"),
+                    Act::Renew(Renew::Put),
+                );
+                let calm = Act::Renew(Renew::Calm(true));
+                let calm = Button::new("", words.get("updates.calm"), calm);
+                let note = Note::news("brand:front", says, vec![put.kind(Kind::Primary), calm]);
+                self.say(note.says(words.get("updates.quick")));
+            }
+            Update::There(offer) | Update::Ready(offer, _) => {
+                if let Some(why) = offer.trouble {
+                    self.say(Note::failed(words.get(why)).with(see()));
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -2324,6 +2424,7 @@ fn ask_shelf(again: bool) {
             Ok(shelf) => know(Fact::Shelf(prefs::Shelf {
                 keys: shelf.keys.into_iter().collect(),
                 known: shelf.known,
+                folders: shelf.folders,
                 apps: shelf
                     .apps
                     .into_iter()
@@ -2334,6 +2435,8 @@ fn ask_shelf(again: bool) {
                         open: one.open,
                         used: one.used,
                         days: one.days,
+                        minutes: one.minutes,
+                        new: one.new,
                         tool: one.tool,
                     })
                     .collect(),

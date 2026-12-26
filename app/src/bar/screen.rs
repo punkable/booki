@@ -638,6 +638,10 @@ impl Stage {
             News::Tray(files) => sight.tray = files,
             News::Download(goes) => {
                 sight.download(&goes, at);
+                // Booki's own is not something that was asked to be saved.
+                if goes.id == crate::updates::JOB {
+                    return;
+                }
                 self.desk.fetches.progress(&goes);
                 let told = Told::download(&goes, words(native_text::current()));
                 seen.told.insert("collector".into(), told);

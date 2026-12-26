@@ -1135,6 +1135,7 @@ impl Stage {
             }
             Act::Dictate => self.dictate(),
             Act::Pref(pref) => self.use_pref(pref, None),
+            Act::Renew(what) => self.update_booki(what),
             Act::Settings(place) => super::open_prefs(place),
             Act::Panel(id) => {
                 self.close_flyout();

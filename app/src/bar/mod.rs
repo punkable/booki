@@ -212,7 +212,14 @@ pub(crate) fn begin() {
 }
 
 #[cfg(windows)]
-pub(crate) use prefs::Update;
+pub(crate) use prefs::update::{Offer, Step, Update};
+/// The update of Booki is another thing now.
+#[cfg(windows)]
+pub(crate) fn update_is(state: Update) {
+    tell(Tell::Known(desk::Known::Fact(prefs_stage::Fact::Update(
+        state,
+    ))));
+}
 
 /// Settings, at one of their places.
 pub(crate) fn open_prefs(page: Option<String>) {

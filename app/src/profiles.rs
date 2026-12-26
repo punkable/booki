@@ -160,7 +160,7 @@ pub(crate) async fn profile_apply(
 
 /// About this PC and this person, and not about a way of working: a profile
 /// saved before one of these was changed does not bring back what it was.
-pub(crate) const PERSONS: [&str; 19] = [
+pub(crate) const PERSONS: [&str; 21] = [
     "appNotices",
     "assistantGlobal",
     "assistantModel",
@@ -176,9 +176,11 @@ pub(crate) const PERSONS: [&str; 19] = [
     "ignoredAppSuggestions",
     "ignoredUpdates",
     "language",
+    "lookForUpdates",
     "nativeMaterial",
     "pluginTerms",
     "profileRules",
+    "skippedUpdate",
     "usageRecommendationsEnabled",
 ];
 

@@ -14,6 +14,7 @@ mod strip;
 pub(crate) mod themes;
 pub(crate) mod told;
 pub(crate) mod tools;
+pub(crate) mod update;
 pub(crate) mod widgets;
 
 use super::field::Field;
@@ -33,6 +34,7 @@ pub(crate) use pages::coin;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::OnceLock;
+pub(crate) use update::Update;
 
 /// What a control of Settings does.
 #[derive(Clone, PartialEq, Debug)]
@@ -83,6 +85,8 @@ pub(crate) struct Facts {
     pub taken: Vec<String>,
     pub version: String,
     pub update: Update,
+    /// When it was looked for last, in milliseconds; 0: not yet.
+    pub looked: i64,
     /// What Booki did by itself, and what it has learned.
     pub deeds: Option<Vec<told::Deed>>,
     pub learned: told::Learned,
@@ -120,21 +124,8 @@ pub(crate) struct Shelf {
     pub keys: std::collections::HashMap<String, String>,
     /// How many days Booki has seen; 0: too few.
     pub known: usize,
-}
-
-#[derive(Clone, Default, PartialEq, Debug)]
-pub(crate) enum Update {
-    #[default]
-    Unknown,
-    /// This copy is not updated by itself.
-    Dev,
-    Looking,
-    None,
-    Failed,
-    /// Its version; whether Booki can put it by itself.
-    There(String, bool),
-    Coming(Option<f32>),
-    Ready(String),
+    /// The person's own folders: which one, and where it is.
+    pub folders: Vec<(String, String)>,
 }
 
 pub(crate) struct Prefs {
@@ -148,6 +139,8 @@ pub(crate) struct Prefs {
     pub written: String,
     /// The shortcut that is being listened for.
     pub listens: Option<&'static str>,
+    /// The settings were put back as they came, and it can be undone.
+    pub undoes: bool,
     /// What was pressed once and has to be pressed again.
     pub armed: Option<&'static str>,
     pub facts: Facts,
@@ -157,8 +150,10 @@ pub(crate) struct Prefs {
     pub sought: Option<String>,
     /// What is worn while the hand is on it, and its name.
     pub trying: Option<(Value, String)>,
-    /// The way to move that is seen in the viewer now.
+    /// Something that moves is seen in the viewer now.
     pub shows: bool,
+    /// What was changed last in Appearance.
+    pub changed: Option<look::Changed>,
     /// How it looked before another theme was put on.
     pub before: Option<Value>,
     /// A colour of one's own is being made; the last one, and its hue.
@@ -220,11 +215,13 @@ impl Default for Prefs {
             written: String::new(),
             listens: None,
             armed: None,
+            undoes: false,
             facts: Facts::default(),
             told: None,
             sought: None,
             trying: None,
             shows: false,
+            changed: None,
             before: None,
             making: false,
             mine: String::new(),
@@ -273,7 +270,10 @@ const GROUPS: [(&str, &[Page]); 4] = [
     ),
     (
         "nav.booki",
-        &[("system", "overhaul.system", "settings", "#66707d")],
+        &[
+            ("updates", "updates.title", "refresh", "#4a7f86"),
+            ("system", "overhaul.system", "settings", "#66707d"),
+        ],
     ),
 ];
 /// Pages that hang from another one, and are not in the list at the side.

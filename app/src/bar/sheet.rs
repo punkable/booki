@@ -21,6 +21,18 @@ use serde_json::Value;
 
 pub(crate) type Box4 = [f32; 4];
 
+/// The update of Booki: looked for, brought, stopped, put in place now or once
+/// nobody uses the PC, and not told again.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Renew {
+    Look,
+    Get,
+    Stop,
+    Put,
+    Calm(bool),
+    Skip(bool),
+}
+
 /// What using a cell does.
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Act {
@@ -39,6 +51,8 @@ pub(crate) enum Act {
     OpenWith(String),
     Blip(Vec<String>, Option<String>),
     Dictate,
+    /// Something to do with the update of Booki itself.
+    Renew(Renew),
     OpenPartner(&'static str),
     /// Settings, at one of its pages.
     Settings(Option<String>),
@@ -285,6 +299,9 @@ pub(crate) enum Look {
     Door(&'static str),
     /// A name over a line about it.
     Two,
+    /// One of the things that are done in their order: its number, and whether
+    /// it is the one at work. `on`: it is done.
+    Step(u8, bool),
     /// Of Settings: the glyph of its page on its colour, a page to go to, and
     /// what holds rows together.
     Emblem(&'static str, Rgb),

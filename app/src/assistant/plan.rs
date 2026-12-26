@@ -766,6 +766,8 @@ mod tests {
             open: false,
             used,
             days: 0,
+            minutes: 0,
+            new: None,
         };
         let shelf = Shelf {
             known: 0,
@@ -775,6 +777,7 @@ mod tests {
                 app("Spotify", "C:/spotify.exe", Some(0)),
             ],
             keys: HashMap::from([("C:/secret/chrome.exe".into(), "C:/secret/chrome.exe".into())]),
+            folders: Vec::new(),
         };
         let known = super::super::tidy::Known {
             missing: HashSet::from(["5".into()]),

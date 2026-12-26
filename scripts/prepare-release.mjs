@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const version = JSON.parse(readFileSync("package.json", "utf8")).version;
@@ -20,9 +20,18 @@ for (const [target, arch, platform] of [
   if (!signature) throw new Error(`Empty ${signatureFile}.`);
   copyFileSync(join(dir, installer), join(output, installer));
   copyFileSync(signatureFile, join(output, `${installer}.sig`));
-  platforms[platform] = { signature, url: `https://github.com/punkable/booki/releases/download/${tag}/${installer}` };
+  platforms[platform] = { signature, url: `https://github.com/punkable/booki/releases/download/${tag}/${installer}`, size: statSync(join(dir, installer)).size };
 }
 const notesPath = join("docs", "releases", `${tag}.md`);
 const notes = existsSync(notesPath) ? readFileSync(notesPath, "utf8").trim() : "";
-writeFileSync(join(output, "latest.json"), `${JSON.stringify({ version, notes, pub_date: new Date().toISOString(), platforms }, null, 2)}\n`);
+// The same in each language, for a Booki that asks before it downloads anything.
+const newsPath = join("app", "src", "bar", "news.json");
+const all = existsSync(newsPath) ? JSON.parse(readFileSync(newsPath, "utf8")) : {};
+const news = {};
+for (const [lang, releases] of Object.entries(all)) {
+  const one = releases.find((release) => release.version === version);
+  if (!one?.gains?.length) throw new Error(`${newsPath} does not say in ${lang} what ${version} brings.`);
+  news[lang] = { headline: one.headline, gains: one.gains, sections: one.sections.map(([, title, notes]) => [title, notes]) };
+}
+writeFileSync(join(output, "latest.json"), `${JSON.stringify({ version, notes, news, pub_date: new Date().toISOString(), platforms }, null, 2)}\n`);
 console.log(`Prepared ${tag} with x64 and arm64 installers.`);

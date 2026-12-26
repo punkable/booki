@@ -35,6 +35,7 @@ pub(super) fn page(to: &mut Build) {
         "dock" => dock(to),
         "notch" => notch(to),
         "system" => system(to),
+        "updates" => super::update::page(to),
         "home" => super::home::page(to),
         "profiles" => super::profiles::page(to),
         "plugins" => super::tools::page(to),
@@ -557,7 +558,55 @@ pub(super) fn pin_shortcut(to: &mut Build, pin: &crate::config::PinnedApp) {
 
 fn system(to: &mut Build) {
     to.title("settings", to.t("overhaul.system"), to.t("system.pageHint"));
-    to.section("settings", to.t("gen.title"));
+    let on = to.state.facts.autostart;
+    let on = on.unwrap_or_else(|| to.on("autostart", false));
+    let facts = &to.state.facts;
+    let new = matches!(
+        facts.update,
+        Update::There(_) | Update::Coming(..) | Update::Ready(..)
+    );
+    let version = match &facts.update {
+        _ if new => to.t("system.new").to_string(),
+        Update::None => to.words.with("system.latest", "v", &facts.version),
+        _ => facts.version.clone(),
+    };
+    let keys = match facts.taken.len() {
+        0 => to.t("system.keysWell").to_string(),
+        some => to.words.with("system.keysTaken", "n", &some.to_string()),
+    };
+    let kept = !to.text("backupFolder", "").is_empty() && facts.copy != crate::keeper::How::Waits;
+    let found = |key: &str, page| Act::Pref(Pref::Found(to.t(key).into(), page));
+    let some = |yes: bool, one: &str, other: &str| to.t(if yes { one } else { other }).to_string();
+    let all = vec![
+        (
+            "refresh",
+            to.t("system.version"),
+            version,
+            Act::Pref(Pref::Go("updates")),
+        ),
+        (
+            "power",
+            to.t("system.starts"),
+            some(on, "system.alone", "system.byHand"),
+            found("be.autostart", "system"),
+        ),
+        (
+            "keyboard",
+            to.t("tab.shortcuts"),
+            keys,
+            found("sc.toggle", "system"),
+        ),
+        (
+            "cloud",
+            to.t("backup.auto"),
+            some(kept, "system.kept", "system.notKept"),
+            found("backup.auto", "profiles"),
+        ),
+    ];
+    let many = if to.wide < 760.0 { 2 } else { 4 };
+    to.quicks(all, many);
+
+    to.section("globe", to.t("system.begin"));
     let mut all = vec![(json!("system"), to.t("lang.system").to_string())];
     all.extend(LANGUAGES.map(|(id, name)| (json!(id), name.to_string())));
     let choice = Choice {
@@ -566,8 +615,6 @@ fn system(to: &mut Build) {
         now: json!(to.text("language", "system")),
     };
     to.choose(choice, to.t("ap.language"), to.t("gen.langHint"));
-    let on = to.state.facts.autostart;
-    let on = on.unwrap_or_else(|| to.on("autostart", false));
     let texts = (to.t("be.autostart"), to.t("beh.autostartHint"));
     to.switch(on, act("autostart"), texts.0, texts.1);
     to.toggle(
@@ -594,12 +641,12 @@ fn system(to: &mut Build) {
         to.t("sc.launcher"),
         to.t("sc.launcherHint"),
     );
-    to.toggle("positionHotkeys", true, to.t("sc.positions"), "");
+    let now = to.text("hotkeyModifier", "Alt");
+    let lang = crate::native_text::current();
+    let hint = to.words.with("sc.posHint", "mod", &spoken(now, lang));
+    to.toggle("positionHotkeys", true, to.t("sc.positions"), &hint);
     if to.on("positionHotkeys", true) {
-        let now = to.text("hotkeyModifier", "Alt");
-        let lang = crate::native_text::current();
-        let hint = to.words.with("sc.posHint", "mod", &spoken(now, lang));
-        let [x, y, w, h] = to.line(to.t("sc.posMod"), &hint, [264.0_f32, 32.0]);
+        let [x, y, w, h] = to.line(to.t("sc.posMod"), "", [264.0_f32, 32.0]);
         let wide = (w - 18.0) / 4.0;
         for (nth, key) in ["Ctrl", "Alt", "Shift", "Super"].into_iter().enumerate() {
             let on = now.split('+').any(|one| one == key);
@@ -617,91 +664,45 @@ fn system(to: &mut Build) {
         }
     }
 
-    to.section("refresh", to.t("ab.updates"));
-    updates(to);
-    to.end(to.t("premium.updateExplanation"));
-
     to.section("shield", to.t("system.privacy"));
+    to.line(to.t("system.sealed"), to.t("system.sealedHint"), [0.0, 0.0]);
     let hint = to.t("gen.captureVisibleHint");
     to.toggle("captureVisible", false, to.t("gen.captureVisible"), hint);
+    to.leads(to.t("system.copies"), to.t("system.copiesHint"), "profiles");
     let data = if cfg!(debug_assertions) {
         "%APPDATA%\\Booki Dev"
     } else {
         "%APPDATA%\\Booki"
     };
-    to.line(to.t("system.sealed"), to.t("system.sealedHint"), [0.0, 0.0]);
-    let open = to.t("system.open");
-    let label = (to.t("faq.link.data"), data);
-    to.button(label, open, Kind::Plain, act("open-data"));
+    let label = (to.t("system.folder"), data);
+    to.button(label, to.t("system.open"), Kind::Plain, act("open-data"));
+    to.end(to.t("faq.fact.net"));
+
+    to.section_that("info", to.t("system.wrong"), to.t("system.wrongHint"));
     let label = (
         to.t("overhaul.diagnostics"),
         to.t("overhaul.diagnosticsHint"),
     );
     to.button(label, to.t("ap.export"), Kind::Plain, act("diagnostics"));
-    let armed = to.state.armed == Some("reset");
-    let (says, kind) = if armed {
-        (to.t("ab.resetConfirm"), Kind::Danger)
+    let label = (to.t("faq.link.issues"), to.t("system.issuesHint"));
+    let issues = Act::Launch(format!("{REPO}/issues"), Vec::new());
+    to.button(label, to.t("system.open"), Kind::Plain, issues);
+    if to.state.undoes {
+        let label = (to.t("system.wasReset"), to.t("system.wasResetHint"));
+        to.button(label, to.t("act.undo"), Kind::Primary, act("reset-undo"));
     } else {
-        (to.t("act.reset"), Kind::Plain)
-    };
-    let label = (to.t("act.reset"), to.t("ab.resetHint"));
-    to.button(label, says, kind, act("reset"));
-    to.end(to.t("faq.fact.net"));
+        let armed = to.state.armed == Some("reset");
+        let (says, kind) = if armed {
+            (to.t("ab.resetConfirm"), Kind::Danger)
+        } else {
+            (to.t("act.reset"), Kind::Plain)
+        };
+        let label = (to.t("system.reset"), to.t("ab.resetHint"));
+        to.button(label, says, kind, act("reset"));
+    }
+    to.end("");
     to.open();
     to.leads(to.t("ab.title"), to.t("ab.pageHint"), "about");
-}
-
-fn updates(to: &mut Build) {
-    let state = to.state.facts.update.clone();
-    match state {
-        Update::Dev => to.notice(0, to.t("ab.devUpdates"), None),
-        Update::There(version, own) => {
-            let label = format!(
-                "{} v{version} {}",
-                to.t("ab.newVersion"),
-                to.t("ab.available")
-            );
-            let (hint, says) = if own {
-                ("premium.updateDownloadHint", "premium.updateDownload")
-            } else {
-                ("premium.manualUpdateHint", "premium.manualUpdate")
-            };
-            let label = (label.as_str(), to.t(hint));
-            to.button(label, to.t(says), Kind::Primary, act("update-get"));
-        }
-        Update::Ready(version) => {
-            let label = format!(
-                "{} v{version} {}",
-                to.t("ab.newVersion"),
-                to.t("ab.available")
-            );
-            let label = (label.as_str(), to.t("premium.updateReady"));
-            to.button(
-                label,
-                to.t("premium.updateApply"),
-                Kind::Primary,
-                act("update-put"),
-            );
-        }
-        Update::Coming(part) => {
-            let label = to.t("ab.downloading");
-            let [x, y, w, h] = to.line(label, "", [to.wide * 0.4, 20.0]);
-            let bar = Look::Bar(part.unwrap_or(0.0), None);
-            to.push(Cell::new([x, y, w - 48.0, h], bar, ""));
-            let says = part.map_or("…".into(), |part| format!("{:.0}%", part * 100.0));
-            to.push(Cell::new([x + w - 44.0, y, 44.0, h], Look::Side, says));
-        }
-        state => {
-            let (label, hint, says) = match state {
-                Update::None => ("ab.upToDate", to.t("ab.keeps"), "ab.check"),
-                Update::Failed => ("ab.error", "", "focus.retry"),
-                Update::Looking => ("ab.check", to.t("ab.keeps"), "ab.checking"),
-                _ => ("ab.check", to.t("ab.keeps"), "ab.check"),
-            };
-            let label = (to.t(label), hint);
-            to.button(label, to.t(says), Kind::Plain, act("update-look"));
-        }
-    }
 }
 
 fn about(to: &mut Build) {
