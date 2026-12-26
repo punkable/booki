@@ -467,7 +467,7 @@ mod tests {
                             contrast(mix(ground, look.ink, 0.68), ground)
                         })
                         .into_iter()
-                        .fold(f32::MAX, |a, b| a.min(b as f32));
+                        .fold(f32::MAX, f32::min);
                     assert!(least >= 4.4, "{theme} {style} {strength}: {least:.2}");
                 }
             }
