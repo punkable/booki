@@ -116,7 +116,7 @@ $soon = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + 1080000
 $pins = @($pins) + @(@{ id = 'work'; kind = 'group'; name = 'Tools'; style = @{ color = '#6b69d6'; glyph = 'zap' }; children = @($group) }, @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos }, @{ id = 'line'; kind = 'separator' },
   (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk', 'net') }), (& $widget 'media' @{}), (& $widget 'devices' @{}),
   (& $widget 'notes' @{ note = "Trip to Lisbon`nTickets, charger, umbrella`nAsk Ana about the hotel"; notes = @(@{ id = 'main'; text = "Trip to Lisbon`nTickets, charger, umbrella`nAsk Ana about the hotel"; at = 2 }, @{ id = 'b'; text = 'Ideas for the garden'; at = 1 }); activeNote = 'main' }),
-  (& $widget 'focus' @{ minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '17:30'; days = @(); date = '2026-01-01' } }, @{ id = 'b'; text = 'Buy bread'; done = $true }) }))
+  (& $widget 'focus' @{ minutes = 25; endsAt = $soon; tasks = @(@{ id = 'a'; text = 'Call Ana'; remind = @{ at = '17:30'; days = @(); date = (Get-Date).AddDays(1).ToString('yyyy-MM-dd') } }, @{ id = 'b'; text = 'Buy bread'; done = $true }) }))
 $today = (Get-Date).Date; $hour = $today.AddHours((Get-Date).Hour); $hours = 0..7 | ForEach-Object { $hour.AddHours($_).ToString('yyyy-MM-ddTHH:mm') }
 $weather = @{ current = @{ time = $hours[0]; temperature_2m = 19.4; weather_code = 1; is_day = 1 }
   hourly = @{ time = $hours; temperature_2m = @(19, 20, 21, 21, 20, 18, 17, 16); weather_code = @(1, 1, 0, 2, 2, 3, 61, 61); precipitation_probability = @(0, 0, 0, 5, 10, 25, 60, 55); is_day = @(1, 1, 1, 1, 1, 1, 0, 0) }
@@ -128,7 +128,7 @@ $env:BOOKI_SAMPLE = @{
 } | ConvertTo-Json -Depth 5 -Compress
 function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Where-Object Name -ne 'wallpaper.json' | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en'; iconSize = 48; spacing = 8; edgeGap = 14; magnification = $true; zoom = 1.35 }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en'; iconSize = 46; spacing = 7; edgeGap = 14; magnification = $true; zoom = 1.35 }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = if ($Page) { $Page } else { $null }; $null = [Booki.Desk]::SetCursorPos(4, 4)
