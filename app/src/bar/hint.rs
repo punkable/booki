@@ -25,7 +25,7 @@ pub(super) struct Hint {
     visual: SpriteVisual,
     /// The name, the line under it and the place.
     shown: Option<(String, String, [i32; 4])>,
-    /// Where its window is: a strip that names move in.
+    /// Where its window is: names move in it.
     strip: [f32; 4],
     /// It fades, and is out of the way then.
     pub gone_at: Option<Instant>,
@@ -35,19 +35,11 @@ pub(super) struct Hint {
 const COMES: Duration = Duration::from_millis(110);
 const GOES: Duration = Duration::from_millis(90);
 
-/// The part of the screen along the bar where names are seen: as long as the
-/// screen, and with room for one with more lines or by a tile that grew.
-fn strip(edge: &str, at: [f32; 2], [w, h]: [f32; 2], area: [f32; 4], more: f32) -> [f32; 4] {
-    let [x, y, wide, tall] = area;
-    let (from, side) = match edge {
-        "left" | "right" => (at[0], w),
-        _ => (at[1], h),
-    };
-    let (from, side) = ((from - more).floor(), (side + more * 2.0).ceil());
-    match edge {
-        "left" | "right" => [from, y, side, tall],
-        _ => [x, from, wide, side],
-    }
+/// The part of the screen where names are seen: all that is free of it. The
+/// name moves in a window that never does, along the bar or with the hand that
+/// takes an icon away. A little less than all, which would be a film's.
+fn room([x, y, wide, tall]: [f32; 4]) -> [f32; 4] {
+    [x + 1.0, y + 1.0, wide - 2.0, tall - 2.0].map(f32::round)
 }
 
 impl Hint {
@@ -163,15 +155,9 @@ impl Hint {
             inside(x, area[0], area[2], w),
             inside(y, area[1], area[3], h),
         ];
-        // Windows moves a window one picture before what is in it: this one is
-        // a strip along the bar that stays, and only the name moves in it.
-        let holds = |[x, y, wide, tall]: [f32; 4]| {
-            at[0] >= x && at[1] >= y && at[0] + w <= x + wide && at[1] + h <= y + tall
-        };
-        let seen = self.shown.is_some() || self.gone_at.is_some();
-        if !seen || !holds(self.strip) {
-            self.strip = strip(edge, at, [w, h], area, 96.0 * scale);
-        }
+        // Windows moves a window some pictures before what is in it: this one
+        // stays where it is, and only the name moves in it.
+        self.strip = room(area);
         let place = [at[0], at[1], w, h].map(|side| side as i32);
         let off = [at[0] - self.strip[0], at[1] - self.strip[1]];
         let next = (name.to_string(), detail.to_string(), place);

@@ -381,6 +381,12 @@ Use-Booki 'takes-off' @{} {
     $at = $undo.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; Start-Sleep -Milliseconds 700
     if (((Read-Ids) -join ' ') -ne $was) { Trouble "takes-off: $($tile.Name) did not come back" }
   }
+  # All of it at once, as it comes to a PC that was busy: it is taken off too.
+  foreach ($n in 1..3) {
+    $was = (Read-Ids) -join ' '; $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 300
+    Do-Mouse 2; $null = [Booki.Hand]::SetCursorPos($tile.X, $tile.Y - 140); Do-Mouse 4; Start-Sleep -Milliseconds 1500
+    if (((Read-Ids) -join ' ') -eq $was) { Trouble 'takes-off: a gesture that came at once was lost' } else { Click-Named 'Undo'; Start-Sleep -Milliseconds 900; if (((Read-Ids) -join ' ') -ne $was) { Trouble 'takes-off: and it did not come back' } }
+  }
   Point-At 5 5; Say "taken off and put back: $((Read-Config).pinned.id -join ' ')"
 }
 # The screen changes under it, and Windows' own shell starts again.
@@ -400,7 +406,7 @@ if ($Wild) {
   Use-Booki 'leaves' @{ pinned = $pins + $widgets } {
     function Open-Menu([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 450 }
     function Open-Tile([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1200 }
-    function Close-Folders { foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { try { $window.Quit() } catch { } } }
+    function Close-Folders { foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { try { $window.Quit() } catch { } }; foreach ($n in 1..15) { if (-not @(Get-Windows 'CabinetWClass').Count) { break }; Start-Sleep -Milliseconds 200 } }
     $bar = Get-Windows 'BookiHands' | Select-Object -First 1; $end = $bar.Current.BoundingRectangle
     $dock = { Point-At ([int]$end.X + 4) ([int]($end.Y + $end.Height / 2)); Click-Right; Start-Sleep -Milliseconds 450 }
     $things = [ordered]@{

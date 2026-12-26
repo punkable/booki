@@ -245,6 +245,18 @@ impl Stage {
     }
 
     fn up(&mut self, held: Held) {
+        // It is let go where it is let go: on a busy PC all of a gesture comes
+        // at once, and what was between is not seen.
+        let far = |[x, y]: [f32; 2], press: &Press| {
+            (x - press.from[0]).hypot(y - press.from[1]) >= 6.0 && !press.edge && !press.beside
+        };
+        let at = self.on_bar();
+        if at
+            .zip(self.press.as_ref())
+            .is_some_and(|(at, press)| far(at, press))
+        {
+            self.hold();
+        }
         let Some(press) = self.press.take() else {
             return;
         };
