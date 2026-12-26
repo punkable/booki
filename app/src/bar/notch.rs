@@ -53,6 +53,9 @@ pub(super) struct Notch {
     preview: Option<Instant>,
     /// Its card is on it.
     covered: bool,
+    /// It takes the place of the dock at once: painted so many pictures more
+    /// before it is seen, or what it said last would be there for one.
+    unseen: u8,
     scale: f32,
     frame: [f32; 4],
     edge: String,
@@ -83,6 +86,7 @@ impl Notch {
             duty: false,
             preview: None,
             covered: false,
+            unseen: 0,
             scale: 1.0,
             frame: [0.0; 4],
             edge: "bottom".into(),
@@ -177,6 +181,7 @@ impl Notch {
         if duty && !self.duty {
             // It fades in where it is, already in its size.
             self.now = [0.0, 0.0, f32::from(u8::from(at_once)), 0.0];
+            self.unseen = if at_once { 2 } else { 0 };
             let window = self.window.0 as isize;
             self.sight.near(false, Instant::now());
             self.duty = true;
@@ -463,6 +468,11 @@ impl Notch {
         if let Err(error) = self.paint(paint, skin, glance.as_ref(), cover) {
             log::debug!("notch: {error}");
         }
+        if self.unseen > 0 {
+            self.unseen -= 1;
+            self.dirty = true;
+            rests = false;
+        }
         self.reach();
         rests
     }
@@ -544,8 +554,11 @@ impl Notch {
         let Some((surface, _)) = &self.surface else {
             return Ok(());
         };
-        self.visual
-            .SetOpacity(if self.covered { 0.0 } else { self.now[2] })?;
+        self.visual.SetOpacity(if self.covered || self.unseen > 0 {
+            0.0
+        } else {
+            self.now[2]
+        })?;
         let [x, y, w, h] = self.pill();
         // Out of the way, it goes into its edge.
         let into = self.now[3] * 0.7;

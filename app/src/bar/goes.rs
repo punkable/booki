@@ -231,7 +231,7 @@ impl Stage {
             if flowed && !self.notch.duty {
                 self.notch_stands(true);
                 self.step_notch(0.016);
-                self.leaves_at = Some(now + Duration::from_millis(50));
+                self.leaves_at = Some(now + Duration::from_millis(90));
                 return;
             }
             self.leave_now();
