@@ -2,7 +2,7 @@
 # made-up notes and tasks. Needs a debug build: only that one takes samples.
 [CmdletBinding()]
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large, [switch]$Moves, [switch]$Looks)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large, [switch]$Moves, [switch]$Looks, [switch]$Pace)
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
@@ -140,7 +140,7 @@ function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock
 $grounds = Join-Path $PSScriptRoot '../tools/presentation/grounds'
 function Use-Ground([string]$Name) { Remove-Item (Join-Path $data 'wallpaper.json') -ErrorAction SilentlyContinue; Set-Ground (Resolve-Path (Join-Path $grounds "$Name.png")).Path }
 function Save-Panel([string]$Like, [string]$Label, [int]$Wait = 2600) { Open-Tile $Like $Wait; Close-Notices; Save-Picture $Label; $null = Save-Place $Label 200; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700 }
-if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
+if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
   # Smooth, as a hand goes: from where it is to there in so many ms.
   function Slide-To([double]$X, [double]$Y, [int]$Ms = 600) {
     $from = [System.Windows.Forms.Cursor]::Position; $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -204,6 +204,28 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
     Use-Ground 'day'
     foreach ($theme in 'light', 'dark') { Use-Booki "page-$theme" @{ theme = $theme; pinned = $few } 'appearance' { Move-Hand 1100 620; foreach ($n in 1..3) { foreach ($k in 1..5) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }; Start-Sleep -Milliseconds 700; Save-Picture "page-$theme-$n" } } }
     $env:BOOKI_SAMPLE = $null; return
+  }
+  # How quick it is to the eye (scripts/pace.py). Only the part of the screen where it happens, for more pictures a second, and a lamp in its corner that turns when a button is let go.
+  if ($Pace) {
+    Use-Ground 'day'; $lamp = [System.Windows.Forms.Form]@{ FormBorderStyle = 'None'; ShowInTaskbar = $false; TopMost = $true; StartPosition = 'Manual'; BackColor = 'Black' }
+    $lamp.Show(); $lamp.SetBounds(360, 420, 36, 36); $lamp.Refresh(); $script:told = @()
+    $turn = { param($Name) $script:told += $Name; $lamp.BackColor = if ($lamp.BackColor.Name -eq 'Black') { 'White' } else { 'Black' }; $lamp.Refresh() }
+    $press = { param($Name, $What, $Wait = 900, [uint32]$Down = 2, [uint32]$Up = 4) if ($What) { Slide-To $What[0] $What[1] 150 }; Start-Sleep -Milliseconds 650; [Booki.Desk]::mouse_event($Down, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; & $turn $Name; [Booki.Desk]::mouse_event($Up, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds $Wait }
+    $key = { param($Name, $Keys, $Wait = 800) & $turn $Name; [System.Windows.Forms.SendKeys]::SendWait($Keys); Start-Sleep -Milliseconds $Wait }
+    $film = { param($Label, $Do) $script:told = @(); $file = Join-Path $Out "$Label.mp4"
+      $info = [Diagnostics.ProcessStartInfo]::new('ffmpeg', "-y -loglevel error -f gdigrab -framerate 60 -draw_mouse 0 -offset_x 360 -offset_y 420 -video_size 1200x660 -i desktop -c:v libx264 -preset ultrafast -crf 14 -pix_fmt yuv420p `"$file`""); $info.RedirectStandardInput = $true; $info.UseShellExecute = $false
+      $camera = [Diagnostics.Process]::Start($info); Start-Sleep -Milliseconds 1500; try { & $Do } catch { Say "$Label`: $_" }; & $turn 'end'; Start-Sleep -Milliseconds 400; $camera.StandardInput.Write('q'); $null = $camera.WaitForExit(30000); Say "$Label`: $($script:told -join ', ')" }
+    $ways = if ($env:BOOKI_WAYS) { $env:BOOKI_WAYS -split ' ' } else { @('') }
+    foreach ($how in $ways) {
+      $look = @{ theme = 'light'; pinned = $nice; magnification = $false } + $ink; if ($how) { $look.motion = $how }
+      Use-Booki "pace-panels$how" $look '' { $null = [Booki.Desk]::SetCursorPos(960, 460)
+        $folder = Find-Tile 'Holidays*'; $group = Find-Tile 'Studio*'; $app = Find-Tile 'Mail*'; $clock = Find-Tile 'Clock*'
+        & $film "pace-panels$how" { foreach ($n in 1..3) { & $press 'folder' $folder; & $press 'folder shuts' $null; & $press 'group' $group; & $key 'group shuts' '{ESC}'; & $press 'menu' $app 700 8 16; & $key 'menu shuts' '{ESC}'; & $press 'clock' $clock; & $key 'clock shuts' '{ESC}'; & $key 'finds' '^% '; & $key 'finds shuts' '{ESC}' } } }
+      $look.autoHideMode = 'edge'; $look.notchMode = 'floating'
+      Use-Booki "pace-dock$how" $look '' { $null = [Booki.Desk]::SetCursorPos(960, 460); Start-Sleep -Milliseconds 1500
+        & $film "pace-dock$how" { foreach ($n in 1..4) { $pill = Find-In 'BookiHands' 'Show*'; if (-not $pill) { throw 'there is no notch' }; & $press 'dock' $pill 900; Slide-To 960 460 150; & $turn 'leaves'; Start-Sleep -Milliseconds 1700 } } }
+    }
+    $lamp.Close(); $env:BOOKI_SAMPLE = $null; return
   }
   # Everything that moves, one after another, to be looked at picture by picture.
   if ($Moves) {
