@@ -214,10 +214,10 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 <!-- booki:news:start -->
 ## What's new in 2.3.0
 
-A new glass, and a dock that thinks with you
+A new look, and a dock that thinks with you
 
-- The glass is new: clear in the middle and bright at its edge, where it gathers the light and colours around it. You choose how clear.
-- One list of looks in place of styles and themes, and four materials that are told apart. What was Clear or Mica changes by itself to its nearest.
+- A new material, ink: what is behind melts and keeps only its colour, almost black by night and a mist by day. And the glass is new too, clear in the middle and bright at its edge.
+- Booki has its own letters, rounder corners and calmer widgets. One list of looks takes the place of styles and themes. Acrylic, Clear and Mica change by themselves to their nearest.
 - You choose the movement: dynamic, simple or instant. Folders and panels open and shut as one piece, never as an empty box.
 - Ask the Assistant for “a work mode from 9 to 18” and she makes the profile and puts it on at those hours. Your dock of now is kept in its own.
 - The Assistant updates your programs when you ask, one or all of them. You accept first.
