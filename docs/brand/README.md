@@ -8,7 +8,7 @@ Booki is a calm, warm Windows dock. It should feel like part of Windows 11, with
 
 - **Calm.** Quiet surfaces, one accent, few borders, no decoration that does not help.
 - **Light.** Booki is Rust: it follows the PC by itself, wakes up when Windows says something changed and leaves the rest of the time to you. It is drawn by Rust too, with no web page inside; only quote sizes and memory that were measured.
-- **Native.** Segoe UI Variable, glass, Windows' own acrylic and mica, or solid, Windows accent and taskbar colours when the user asks for them.
+- **Itself.** One letter, Inter; one material, ink, with glass, solid or none for who prefers them; Windows accent colours when the user asks for them.
 - **Warm.** Tan accent, warm neutrals in Settings, rounded shapes, a capybara mascot.
 - **One object.** The dock, the notch and their flyouts share one material and one motion language. They read as the same thing in different shapes.
 
@@ -159,10 +159,10 @@ High contrast (`forced-colors: active` or `data-high-contrast`) replaces every t
 
 | Token | Stack |
 |---|---|
-| `--font` | Segoe UI Variable Text, Segoe UI Variable, Segoe UI, system-ui |
-| `--font-display` | Segoe UI Variable Display, Segoe UI Variable, Segoe UI, system-ui |
+| Text | Booki Text (Inter 14), Segoe UI Variable Text, Segoe UI |
+| Figures | Booki Display (Inter 32), Segoe UI Variable Display, Segoe UI |
 
-- Product UI uses Windows system type only. No web fonts in the app.
+- Booki brings Inter with it in four small cuts (`tools/fonts/make.py`); an alphabet they do not have is written by Windows with its own.
 - Settings body text is 14/20, scaled by `--os-text-scale` (Windows Accessibility > Text size). The dock and widgets keep the sizes the user picked.
 - Numbers that change (clock, timer, volume) use `font-variant-numeric: tabular-nums`.
 - Presentation material (README stills, film) uses Inter, bundled under the SIL OFL in `tools/presentation/fonts/`, used only around the photographs of the banner.

@@ -69,7 +69,7 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
 | **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. The Assistant makes one from a sentence. |
-| **Look** | Glass, acrylic, solid or nothing at all; light, dark, or the colours of your wallpaper. |
+| **Look** | Ink, glass, solid or nothing at all; light, dark, or the colours of your wallpaper. |
 | **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
 
 It learns what you open and when, and suggests it, without a word leaving your PC. It speaks English, Spanish, Portuguese, French and German.
@@ -188,7 +188,7 @@ In **Appearance**, rest on a material to try it and click to keep it.
 | Material | What it is |
 |---|---|
 | Glass | Clear in the middle and bright at its edge; you choose how clear |
-| Acrylic | Windows' own: matt, with its grain |
+| Ink | Steeped in the colours of what is behind: almost black by night, a mist by day |
 | Solid | Opaque: one colour, or the tones of your wallpaper |
 | No background | The icons alone |
 
@@ -263,4 +263,4 @@ Rust, Win32, Direct2D and DirectWrite, and nothing under it. How it is laid out,
 
 [MIT](LICENSE) · [Terms of use and plugin notice](TERMS.md) · [Privacy](docs/PRIVACY.md) · [Code signing policy](docs/CODE_SIGNING.md). Booki by [Punkable](https://github.com/punkable) · [@0xPunki](https://x.com/0xPunki).
 
-Emoji artwork: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft, MIT. AI provider logos: [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT); the marks belong to their owners. Device glyphs: [Lucide](https://lucide.dev/) (ISC). Optional city weather: [Open-Meteo](https://open-meteo.com/). The presentation uses the official Booki logo, [Inter](tools/presentation/fonts/OFL.txt) under the SIL Open Font License, and no third-party music. See the [visual identity guidelines](docs/brand/README.md).
+Emoji artwork: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft, MIT. AI provider logos: [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT); the marks belong to their owners. Device glyphs: [Lucide](https://lucide.dev/) (ISC). Optional city weather: [Open-Meteo](https://open-meteo.com/). Booki is written in [Inter](app/assets/fonts/OFL.txt), under the SIL Open Font License. The presentation uses the official Booki logo, the same letters and no third-party music. See the [visual identity guidelines](docs/brand/README.md).
