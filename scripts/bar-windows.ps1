@@ -108,8 +108,8 @@ if ($Only -eq 'panels') {
     $image.Save((Join-Path $photos "Holiday $n.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $on.Dispose(); $image.Dispose()
   }
   Set-Content (Join-Path $photos 'Notes of the trip.txt') 'x'
-  $more = $pins + @{ id = 'photos'; kind = 'folder'; name = 'Photos'; path = $photos }
-  ($more | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
+  $withPhotos = $pins + @{ id = 'photos'; kind = 'folder'; name = 'Photos'; path = $photos }
+  ($withPhotos | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
   # What the server of the weather says to this PC: a shared one may be told to wait.
   foreach ($n in 1..2) { Say "the weather, asked by Windows: $(curl.exe -s -o NUL -m 12 -w '%{http_code} in %{time_total} s' 'https://api.open-meteo.com/v1/forecast?latitude=40.4165&longitude=-3.70256&hourly=temperature_2m&forecast_hours=8')" }
   # The first start of all is slow on a new PC, and is not what is looked at.
@@ -251,7 +251,7 @@ if ($Only -eq 'panels') {
   $env:BOOKI_BREAK = $null
   Say "a graphics card that breaks: $($ends -join ', ') (closed, closed, closed, stays is right)"
   # What each thing takes while it is open.
-  Use-Booki 'weighs' @{ pinned = $more } {
+  Use-Booki 'weighs' @{ pinned = $withPhotos } {
     Start-Sleep -Seconds 30
     Say "weight, nothing open: $(Read-Weight $running.Id)"
     Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Seconds 2; Say "weight, a group open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
@@ -263,7 +263,7 @@ if ($Only -eq 'panels') {
   }
   foreach ($who in 'rust') {
     foreach ($tone in 'dark', 'light') {
-      Use-Booki "open-$tone-$who" @{ theme = $tone; pinned = $more } {
+      Use-Booki "open-$tone-$who" @{ theme = $tone; pinned = $withPhotos } {
         $bar = $first - 32; Open-Menu $paint "menu-app-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
         Open-Menu $bar "menu-dock-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
         Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1600; Move-Hand ($first3 - 60) ($row - 150); Start-Sleep -Milliseconds 300; Save-Picture "group-$tone-$who" 720
@@ -279,7 +279,7 @@ if ($Only -eq 'panels') {
     Open-Menu ($first + 162) 'menu-group'
     Move-Hand 300 60; Push-Button 2 4; Start-Sleep -Milliseconds 700; Save-Picture 'menu-left' 720
   }
-  Use-Booki 'inside' @{ pinned = $more } {
+  Use-Booki 'inside' @{ pinned = $withPhotos } {
     $tools = $first3 - 27; $folder = $first3 + 27
     Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Send-Keys 'char'; Start-Sleep -Milliseconds 500; Save-Picture 'group-search' 720
     Send-Keys '{ESC}', '{ESC}'; Start-Sleep -Milliseconds 400; Save-Picture 'group-closed' 720
