@@ -29,7 +29,7 @@ pub(crate) enum From {
     Copy,
 }
 
-const LABELS: [(&str, &str); 36] = [
+const LABELS: [(&str, &str); 37] = [
     ("pinned", "workspace.pinned"),
     ("suggestNext", "learn.title"),
     ("weeklyReview", "learn.title"),
@@ -53,6 +53,7 @@ const LABELS: [(&str, &str); 36] = [
     ("monitorName", "be.monitor"),
     ("notchMode", "beh.hidden"),
     ("magnification", "be.magnify"),
+    ("appTiles", "look.tiles"),
     ("zoom", "be.zoom"),
     ("showLabels", "be.showLabels"),
     ("showIndicators", "be.showIndicators"),

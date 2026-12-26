@@ -177,6 +177,23 @@ impl Paint {
     /// What Windows draws behind a surface.
     pub(super) fn behind(&self, back: Back) -> Result<CompositionBrush> {
         let blur = self.host()?;
+        if let Back::Ink(dark) = back {
+            return match super::vivid::ink(&self.compositor, &blur, dark) {
+                Ok(brush) => brush.cast(),
+                Err(error) => {
+                    log::warn!("bar: there is no ink here: {error}");
+                    // What it would be over a grey: its words are read.
+                    let [r, g, b] = if dark { [20, 20, 18] } else { [226; 3] };
+                    let plain = windows::UI::Color {
+                        A: 236,
+                        R: r,
+                        G: g,
+                        B: b,
+                    };
+                    self.compositor.CreateColorBrushWithColor(plain)?.cast()
+                }
+            };
+        }
         if back == Back::Vivid {
             match super::vivid::vivid(&self.compositor, &blur) {
                 Ok(brush) => return brush.cast(),
@@ -330,30 +347,91 @@ fn has_variable(factory: &IDWriteFactory) -> bool {
     })
 }
 
+/// Inter, that Booki brings with it (tools/fonts/make.py). An alphabet it does
+/// not have is written by Windows with its own.
+fn letters(factory: &IDWriteFactory) -> Option<IDWriteFontCollection> {
+    const CUTS: [&[u8]; 3] = [
+        include_bytes!("../../assets/fonts/text-400.ttf"),
+        include_bytes!("../../assets/fonts/text-600.ttf"),
+        include_bytes!("../../assets/fonts/display-600.ttf"),
+    ];
+    thread_local! {
+        static READ: std::cell::OnceCell<Option<IDWriteFontCollection>> =
+            const { std::cell::OnceCell::new() };
+    }
+    let read = || -> Result<IDWriteFontCollection> {
+        // Windows 10 has it since the end of 2017.
+        let factory5: IDWriteFactory5 = factory.cast()?;
+        unsafe {
+            let loader = factory5.CreateInMemoryFontFileLoader()?;
+            factory5.RegisterFontFileLoader(&loader)?;
+            let all = factory5.CreateFontSetBuilder()?;
+            for cut in CUTS {
+                let file = loader.CreateInMemoryFontFileReference(
+                    factory,
+                    cut.as_ptr().cast(),
+                    cut.len() as u32,
+                    None,
+                )?;
+                all.AddFontFile(&file)?;
+            }
+            factory5
+                .CreateFontCollectionFromFontSet(&all.CreateFontSet()?)?
+                .cast()
+        }
+    };
+    READ.with(|kept| {
+        kept.get_or_init(|| {
+            #[cfg(debug_assertions)]
+            if std::env::var_os("BOOKI_OLD_FONT").is_some() {
+                return None;
+            }
+            read()
+                .inspect_err(|error| log::warn!("bar: written with Windows' own letters: {error}"))
+                .ok()
+        })
+        .clone()
+    })
+}
+
 fn type_set(
     factory: &IDWriteFactory,
     text: &str,
     how: Type,
     [width, height]: [f32; 2],
 ) -> Result<IDWriteTextLayout> {
-    let family = HSTRING::from(match (has_variable(factory), how.display) {
-        (true, true) => "Segoe UI Variable Display",
-        (true, false) => "Segoe UI Variable Text",
-        (false, _) => "Segoe UI",
+    let own = letters(factory);
+    let family = HSTRING::from(match (&own, has_variable(factory), how.display) {
+        (Some(_), _, true) => "Booki Display",
+        (Some(_), _, false) => "Booki Text",
+        (None, true, true) => "Segoe UI Variable Display",
+        (None, true, false) => "Segoe UI Variable Text",
+        (None, false, _) => "Segoe UI",
     });
+    // Its letters are taller than those of Windows for the same size.
+    let size = if own.is_some() {
+        how.size * 0.95
+    } else {
+        how.size
+    };
+    let weight = match (&own, how.weight) {
+        (Some(_), weight) if weight >= 500 || how.display => 600,
+        (Some(_), _) => 400,
+        (None, weight) => weight,
+    };
     let text: Vec<u16> = text.encode_utf16().collect();
     unsafe {
         let format = factory.CreateTextFormat(
             &family,
-            None,
-            DWRITE_FONT_WEIGHT(how.weight),
+            own.as_ref(),
+            DWRITE_FONT_WEIGHT(weight),
             if how.slanted {
                 DWRITE_FONT_STYLE_ITALIC
             } else {
                 DWRITE_FONT_STYLE_NORMAL
             },
             DWRITE_FONT_STRETCH_NORMAL,
-            how.size,
+            size,
             windows::core::w!(""),
         )?;
         format.SetWordWrapping(if how.lines > 1 {
@@ -386,6 +464,11 @@ fn type_set(
             length: text.len() as u32,
         };
         layout.SetTypography(&even, all)?;
+        if own.is_some() && how.display {
+            // Large figures stand closer together.
+            let layout: IDWriteTextLayout1 = layout.cast()?;
+            layout.SetCharacterSpacing(0.0, size * -0.012, 0.0, all)?;
+        }
         Ok(layout)
     }
 }
@@ -749,7 +832,7 @@ impl Pen<'_> {
                 seed ^= seed << 13;
                 seed ^= seed >> 17;
                 seed ^= seed << 5;
-                let alpha = (seed % 11) as u8;
+                let alpha = (seed % 6) as u8;
                 // Multiplied by its alpha already: white, or black.
                 let part = if seed & 0x1000 == 0 { alpha } else { 0 };
                 [part, part, part, alpha]
@@ -1391,6 +1474,23 @@ pub(super) struct Pixels {
 }
 
 impl Pixels {
+    /// Its colours as an effect leaves them: how much colour, and how much light.
+    pub(super) fn coloured(mut self, how: [f32; 2]) -> Self {
+        let all = super::vivid::matrix(how);
+        for one in self.data.chunks_exact_mut(4) {
+            // Blue goes first in here.
+            let from = [one[2], one[1], one[0]].map(f32::from);
+            let to = |at: usize| {
+                (0..3)
+                    .map(|part| from[part] * all[part * 4 + at])
+                    .sum::<f32>()
+            };
+            let to = [to(2), to(1), to(0)].map(|part| part.round().clamp(0.0, 255.0) as u8);
+            one[..3].copy_from_slice(&to);
+        }
+        self
+    }
+
     /// Each `by` by `by` of it become one.
     pub(super) fn smaller(&self, by: u32) -> Self {
         let (width, height) = ((self.width / by).max(1), (self.height / by).max(1));

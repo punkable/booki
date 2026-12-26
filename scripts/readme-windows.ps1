@@ -194,9 +194,9 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
     foreach ($ground in 'day', 'night', 'bloom') {
       if ($ground -eq 'bloom') { $null = Set-Ground 'C:/Windows/Web/Wallpaper/Windows/img0.jpg' } else { Use-Ground $ground }
       $theme = if ($ground -eq 'night') { 'dark' } else { 'light' }
-      foreach ($one in @('glass', 60), @('glass', 0), @('glass', 100), @('acrylic', 60), @('solid', 60)) {
-        $look = @{ theme = $theme; pinned = $few; surfaceStyle = $one[0]; materialStrength = $one[1]; surfaceColor = $(if ($one[0] -eq 'solid') { 'wallpaper' } else { 'auto' }); cornerRadius = 16; iconSize = 50; spacing = 8 }
-        Use-Booki "look-$ground-$($one[0])-$($one[1])" $look '' $(if ($one[0] -eq 'glass' -and $one[1] -eq 60) { { $tile = Find-Tile 'Studio*'; Move-Hand $tile[0] $tile[1]; Push-Button; Start-Sleep -Milliseconds 1500; Save-Picture "look-$ground-group"; $app = Find-Tile 'Mail*'; Move-Hand $app[0] $app[1]; Push-Button 8 16; Start-Sleep -Milliseconds 1200; Save-Picture "look-$ground-menu"; Send-Keys '{ESC}' } }) }
+      foreach ($one in @('ink', 60), @('ink', 0), @('glass', 60), @('solid', 60)) {
+        $look = @{ theme = $theme; pinned = $few; surfaceStyle = $one[0]; materialStrength = $one[1]; surfaceColor = $(if ($one[0] -eq 'solid') { 'wallpaper' } else { 'auto' }); cornerRadius = 17; iconSize = 50; spacing = 8; appTiles = ($one[1] -eq 0) }
+        Use-Booki "look-$ground-$($one[0])-$($one[1])" $look '' $(if ($one[0] -ne 'solid' -and $one[1] -eq 60) { { $tile = Find-Tile 'System*'; Move-Hand $tile[0] $tile[1]; Push-Button; Start-Sleep -Milliseconds 1500; Save-Picture "look-$ground-$($one[0])-system"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 900; $tile = Find-Tile 'Studio*'; Move-Hand $tile[0] $tile[1]; Push-Button; Start-Sleep -Milliseconds 1500; Save-Picture "look-$ground-$($one[0])-group"; $app = Find-Tile 'Mail*'; Move-Hand $app[0] $app[1]; Push-Button 8 16; Start-Sleep -Milliseconds 1200; Save-Picture "look-$ground-$($one[0])-menu"; Send-Keys '{ESC}' } }) }
     }
     Use-Ground 'day'
     foreach ($theme in 'light', 'dark') { Use-Booki "page-$theme" @{ theme = $theme; pinned = $few } 'appearance' { Move-Hand 1100 620; foreach ($n in 1..3) { foreach ($k in 1..5) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 60 }; Start-Sleep -Milliseconds 700; Save-Picture "page-$theme-$n" } } }

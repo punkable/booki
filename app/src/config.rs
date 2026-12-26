@@ -110,10 +110,10 @@ fn default_language() -> String {
     "system".into()
 }
 fn default_spacing() -> u32 {
-    6
+    8
 }
 fn default_radius() -> u32 {
-    12
+    17
 }
 fn default_hide_delay() -> u32 {
     650
@@ -127,7 +127,7 @@ fn default_notch_mode() -> String {
 }
 fn default_surface_style() -> String {
     // One finish for dock + notch.
-    "glass".into()
+    "ink".into()
 }
 fn default_motion() -> String {
     "fluid".into()
@@ -296,6 +296,9 @@ pub struct Config {
     /// Corner roundness of tiles (px). 0 = square, larger = rounder.
     #[serde(default = "default_radius")]
     pub corner_radius: u32,
+    /// Each app in a tile of its own, as widgets are.
+    #[serde(default)]
+    pub app_tiles: bool,
     /// Show name tooltips on hover.
     #[serde(default = "default_true")]
     pub show_labels: bool,
@@ -323,7 +326,7 @@ pub struct Config {
     #[serde(default = "default_notch_mode")]
     pub notch_mode: String,
     /// Unified dock + notch style: "taskbar" (the Windows taskbar's look),
-    /// "glass", "acrylic", "solid" or "none". A saved "clear" is a thin glass
+    /// "ink", "glass", "solid" or "none". A saved "clear" is a thin glass
     /// and "mica" a solid with the tones of the desktop picture.
     #[serde(default = "default_surface_style")]
     pub surface_style: String,
@@ -564,6 +567,7 @@ impl Default for Config {
             zoom: default_zoom(),
             spacing: default_spacing(),
             corner_radius: default_radius(),
+            app_tiles: false,
             show_labels: true,
             show_indicators: true,
             auto_hide: false,
@@ -665,13 +669,13 @@ mod tests {
             assert!(std::sync::Arc::ptr_eq(&first, &super::snapshot()));
             cfg.theme = "light".into();
             cfg.surface_style = "glass".into();
-            cfg.surface_style = "acrylic".into();
+            cfg.surface_style = "solid".into();
             super::save(&cfg).unwrap();
             assert!(!std::sync::Arc::ptr_eq(&first, &super::snapshot()));
-            assert_eq!(super::snapshot().surface_style, "acrylic");
+            assert_eq!(super::snapshot().surface_style, "solid");
             assert_eq!(first.surface_style, "glass");
             super::invalidate_cache();
-            assert_eq!(super::snapshot().surface_style, "acrylic");
+            assert_eq!(super::snapshot().surface_style, "solid");
             assert_eq!(
                 serde_json::to_value(super::load().pinned).unwrap(),
                 original
@@ -785,7 +789,7 @@ mod migration_tests {
         // "Like Windows" painted the dock like the taskbar.
         let mut cfg = rev10("windows", "glass", "#000000");
         migrate(&mut cfg);
-        assert_eq!(cfg.surface_style, "acrylic");
+        assert_eq!(cfg.surface_style, "ink");
         assert_eq!(cfg.material_strength, 100, "as dense as it was");
         assert_eq!(
             cfg.color_source, "windows",
@@ -814,7 +818,8 @@ mod migration_tests {
             ("glass", "mica", "solid"),
             ("clear", "", "glass"),
             ("mica", "", "solid"),
-            ("glass", "acrylic", "acrylic"),
+            ("glass", "acrylic", "ink"),
+            ("acrylic", "", "ink"),
             ("glass", "", "glass"),
             ("solid", "mica", "solid"),
         ] {
@@ -828,6 +833,26 @@ mod migration_tests {
             assert_eq!(cfg.surface_style, want, "{style} {effect}");
             assert!(cfg.glass_effect.is_empty());
         }
+    }
+
+    #[test]
+    fn a_look_nobody_touched_is_the_new_one_and_a_chosen_one_stays() {
+        let old = |change: fn(&mut Config)| {
+            let mut cfg = Config {
+                settings_rev: 13,
+                surface_style: "glass".into(),
+                spacing: 6,
+                corner_radius: 12,
+                ..Config::default()
+            };
+            change(&mut cfg);
+            assert!(migrate(&mut cfg));
+            (cfg.surface_style, cfg.spacing, cfg.corner_radius)
+        };
+        assert_eq!(old(|_| ()), ("ink".into(), 8, 17));
+        assert_eq!(old(|cfg| cfg.corner_radius = 4), ("glass".into(), 6, 4));
+        let blue = |cfg: &mut Config| cfg.accent = "#0000ff".into();
+        assert_eq!(old(blue), ("glass".into(), 6, 12));
     }
 
     #[test]

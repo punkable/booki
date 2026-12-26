@@ -1014,7 +1014,7 @@ fn brings(to: &Build, one: &Also) -> (&'static str, String) {
 }
 
 /// The settings that are told with the words of their page.
-const NAMES: [(&str, &str); 35] = [
+const NAMES: [(&str, &str); 36] = [
     ("theme", "ap.theme"),
     ("surfaceStyle", "finish.title"),
     ("materialStrength", "dock.intensity"),
@@ -1025,6 +1025,7 @@ const NAMES: [(&str, &str); 35] = [
     ("spacing", "ap.spacing"),
     ("cornerRadius", "ap.radius"),
     ("magnification", "be.magnify"),
+    ("appTiles", "look.tiles"),
     ("showLabels", "be.showLabels"),
     ("showIndicators", "be.showIndicators"),
     ("edge", "be.position"),
@@ -1507,7 +1508,7 @@ mod tests {
         let now = serde_json::to_value(crate::config::Config::default()).unwrap();
         let mut prefs = at_ready(true);
         let values = [
-            ("surfaceStyle", json!("acrylic"), "Material: Acrylic"),
+            ("surfaceStyle", json!("ink"), "Material: Ink"),
             (
                 "surfaceColor",
                 json!("#112233"),

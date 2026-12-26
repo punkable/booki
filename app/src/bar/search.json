@@ -173,7 +173,7 @@
   [
    "finish.title",
    "appearance",
-   "estilo style material acabado acrilico acrylic finish vidrio glass cristal mica claro clear transparente transparent solido solid sin fondo none acrilico acrylic transparencia"
+   "estilo style material acabado tinta ink niebla mist acrilico acrylic finish vidrio glass cristal mica claro clear transparente transparent solido solid sin fondo none acrilico acrylic transparencia"
   ],
   [
    "surface.color",
@@ -299,6 +299,11 @@
    "learn.week",
    "learning",
    "revision semanal repaso semana weekly review week"
+  ],
+  [
+   "look.tiles",
+   "appearance",
+   "casillas apps fondo de iconos tiles boxes plate"
   ],
   [
    "learn.known",
@@ -430,6 +435,7 @@
   "assist.model": "assist.title",
   "assist.global": "assist.title",
   "assist.quota": "assist.title",
+  "look.tiles": "finish.title",
   "learn.next": "learn.on",
   "learn.week": "learn.on",
   "learn.known": "learn.on",

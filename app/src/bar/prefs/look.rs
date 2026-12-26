@@ -123,7 +123,7 @@ impl Build<'_> {
 }
 
 /// What a whole look is made of.
-pub(crate) const LOOK: [&str; 13] = [
+pub(crate) const LOOK: [&str; 15] = [
     "surfaceStyle",
     "materialStrength",
     "surfaceColor",
@@ -137,6 +137,8 @@ pub(crate) const LOOK: [&str; 13] = [
     "magnification",
     "zoom",
     "magnifyStyle",
+    "appTiles",
+    "motion",
 ];
 /// How it looks now, to come back to it or to keep it.
 pub(crate) fn look_of(now: &Value) -> Value {
@@ -171,21 +173,22 @@ fn styles() -> [(&'static str, Value); 6] {
             "colorSource": source, "accent": accent, "theme": theme, "iconSize": icon,
             "spacing": gap, "cornerRadius": round, "magnification": zoom > 1.0,
             "zoom": if zoom > 1.0 { zoom } else { 1.25 }, "magnifyStyle": "smooth",
+            "appTiles": false,
         })
     };
     [
         (
             "booki",
             of(
-                ["glass", "auto", "custom", "#dfaa75", "system"],
-                [48, 6, 16],
+                ["ink", "auto", "custom", "#dfaa75", "system"],
+                [48, 8, 17],
                 1.25,
             ),
         ),
         (
             "windows",
             of(
-                ["acrylic", "auto", "windows", "#dfaa75", "system"],
+                ["ink", "accent", "windows", "#dfaa75", "system"],
                 [40, 4, 8],
                 1.0,
             ),
@@ -371,7 +374,7 @@ pub(super) fn page(to: &mut Build) {
     if reduced && style != "solid" {
         to.notice(0, to.t("finish.reduced"), None);
     }
-    if ["glass", "acrylic"].contains(&style.as_str()) {
+    if ["ink", "glass"].contains(&style.as_str()) {
         let now = to.number("materialStrength", 60.0);
         let says = format!("{now:.0}%");
         let texts = (to.t("dock.intensity"), to.t("finish.densityHint"), says);
@@ -402,6 +405,12 @@ pub(super) fn page(to: &mut Build) {
     };
     let texts = (to.t("motion.title"), to.t(hint));
     to.segments("motion", &now, texts, &options);
+    to.toggle(
+        "appTiles",
+        false,
+        to.t("look.tiles"),
+        to.t("look.tilesHint"),
+    );
     to.toggle("magnification", true, to.t("be.magnify"), "");
     if to.on("magnification", true) {
         let now = (to.number("zoom", 1.25) * 100.0)
@@ -430,7 +439,7 @@ pub(super) fn page(to: &mut Build) {
         );
         to.toggle("reduceTransparency", false, texts.0, texts.1);
     }
-    if ["glass", "acrylic"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
+    if ["ink", "glass"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
         let texts = (to.t("ap.nativeMaterial"), to.t("ap.nativeMaterialHint"));
         to.toggle("nativeMaterial", true, texts.0, texts.1);
     }

@@ -23,8 +23,9 @@ const MOST_WORK: (u32, u32) = (512 * 1024, 12);
 
 /// How it looks and behaves. By name, so nothing of this PC goes along that
 /// was not thought of: no path, no screen, no folder, no consent and no key.
-const LOOK: [&str; 44] = [
+const LOOK: [&str; 45] = [
     "accent",
+    "appTiles",
     "autoHide",
     "autoHideDelay",
     "autoHideMode",

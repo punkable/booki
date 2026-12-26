@@ -75,10 +75,11 @@ impl Default for World {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Back {
     Nothing,
-    /// Whatever is there, blurred.
-    Blur,
-    /// The same, with more colour than it has.
+    /// Whatever is there, blurred and with more colour than it has.
     Vivid,
+    /// Only the colours of it: all of it melts, its light goes and its colour
+    /// stays. By night, or by day.
+    Ink(bool),
 }
 
 /// What the surface itself is like.
@@ -88,7 +89,7 @@ pub(crate) enum Finish {
     /// A thick pane: it is clear in the middle, and at its edge it gathers the
     /// light and the colour of what is behind.
     Polished,
-    /// The fine grain of Windows' acrylic.
+    /// A grain nobody sees, so that a dark shade has no steps in it.
     Grain,
 }
 
@@ -115,7 +116,12 @@ pub(crate) struct Skin {
     pub finish: Finish,
     pub radius: f32,
     pub tile_radius: f32,
+    /// Apps have a tile of their own, as widgets do.
+    pub boxes: bool,
 }
+
+/// How much light is left of what is behind the ink, by night and by day.
+pub(crate) const INK_LIGHT: [f32; 2] = [0.23, 1.06];
 
 impl Skin {
     /// Windows' high contrast.
@@ -125,14 +131,15 @@ impl Skin {
 }
 
 /// The styles, as they are offered.
-pub(crate) const STYLES: [&str; 4] = ["glass", "acrylic", "solid", "none"];
+pub(crate) const STYLES: [&str; 4] = ["ink", "glass", "solid", "none"];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
     /// A thick, polished pane, as clear as one likes.
     Glass,
-    /// Windows' own: dense and matt, with its grain.
-    Acrylic,
+    /// Dense and matt, steeped in the colours of what is behind: almost black by
+    /// night, a mist by day.
+    Ink,
     /// Opaque, plain or with the tones of the desktop picture.
     Solid,
     /// No bar: the icons alone.
@@ -141,7 +148,7 @@ enum Style {
 
 fn style(cfg: &Config) -> Style {
     match cfg.surface_style.to_lowercase().as_str() {
-        "acrylic" => Style::Acrylic,
+        "ink" | "acrylic" => Style::Ink,
         "solid" | "windows" | "mica" => Style::Solid,
         "none" => Style::Bare,
         _ => Style::Glass,
@@ -249,6 +256,7 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             finish: Finish::Plain,
             radius: cfg.corner_radius as f32 + 8.0,
             tile_radius: cfg.corner_radius as f32,
+            boxes: cfg.app_tiles,
         };
     }
     let windows = world.accent.as_deref().and_then(parse);
@@ -283,6 +291,7 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         (_, "wallpaper", Some(wall)) if dark => mix(wall, [0x20; 3], 0.72),
         (_, "wallpaper", Some(wall)) => mix(wall, WHITE, 0.72),
         // The plain surfaces of the theme (tokens.css).
+        _ if dark && style == Style::Ink => [0x10, 0x10, 0x0f],
         _ if dark => [0x2c; 3],
         _ if style == Style::Solid => [0xf3; 3],
         _ => [0xfc; 3],
@@ -293,12 +302,20 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         LIGHT_INK
     };
     let strength = cfg.material_strength.min(100) as f32 / 100.0;
-    let read = legible(fill, ink, behind(cfg, picture));
+    let mut there = behind(cfg, picture);
+    let inked = style == Style::Ink && cfg.native_material;
+    if inked {
+        // Most of its light is gone before the fill.
+        there = there.map(|tone| (tone * INK_LIGHT[usize::from(!dark)]).min(255.0));
+    }
+    let read = legible(fill, ink, there);
     let alpha = match style {
         _ if reduced => 1.0,
         Style::Solid => 1.0,
         Style::Glass => 0.02 + strength * strength * 0.46,
-        Style::Acrylic => (0.42 + strength * 0.4).max(read),
+        Style::Ink if !inked => (0.62 + strength * 0.32).max(read),
+        Style::Ink if dark => (0.08 + strength * 0.35).max(read),
+        Style::Ink => (0.38 + strength * 0.4).max(read),
         Style::Bare => 0.0,
     };
     let under = match style {
@@ -317,8 +334,8 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
                 (BLACK, 0.049)
             }
         }
-        _ if dark => (WHITE, 0.066),
-        _ => (WHITE, 0.385),
+        _ if dark => (WHITE, 0.07),
+        _ => (WHITE, 0.5),
     };
     Skin {
         dark,
@@ -331,7 +348,7 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         back: match style {
             _ if alpha >= 1.0 => Back::Nothing,
             Style::Glass if cfg.native_material => Back::Vivid,
-            Style::Acrylic if cfg.native_material => Back::Blur,
+            Style::Ink if inked => Back::Ink(dark),
             _ => Back::Nothing,
         },
         veil: match style {
@@ -342,11 +359,12 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         finish: match style {
             _ if reduced => Finish::Plain,
             Style::Glass => Finish::Polished,
-            Style::Acrylic => Finish::Grain,
+            Style::Ink => Finish::Grain,
             _ => Finish::Plain,
         },
         radius: cfg.corner_radius as f32 + 8.0,
         tile_radius: cfg.corner_radius as f32,
+        boxes: cfg.app_tiles,
     }
 }
 
@@ -413,8 +431,15 @@ mod tests {
                     // What has words has more of it under them.
                     let alpha = 1.0 - (1.0 - alpha) * (1.0 - look.under);
                     // Over the worst thing that can be behind.
-                    let worst =
-                        [BLACK, WHITE].map(|back| contrast(look.ink, mix(back, fill, alpha)));
+                    // The ink takes most of its light first.
+                    let left = match look.back {
+                        Back::Ink(dark) => INK_LIGHT[usize::from(!dark)].min(1.0),
+                        _ => 1.0,
+                    };
+                    let worst = [BLACK, WHITE].map(|back| {
+                        let back = mix(BLACK, back, left);
+                        contrast(look.ink, mix(back, fill, alpha))
+                    });
                     let least = worst[0].min(worst[1]);
                     assert!(least >= 4.4, "{theme} {colour} {style}: {least}");
                 }
@@ -469,11 +494,17 @@ mod tests {
     #[test]
     fn each_style_is_a_different_thing() {
         let of = |style: &str| look(|c| c.surface_style = style.into());
-        let [glass, acrylic, solid, none] = STYLES.map(of);
+        let [ink, glass, solid, none] = STYLES.map(of);
         assert_eq!((glass.back, glass.finish), (Back::Vivid, Finish::Polished));
-        assert_eq!((acrylic.back, acrylic.finish), (Back::Blur, Finish::Grain));
-        assert!(glass.fill.1 + 0.2 < acrylic.fill.1, "glass is thinner");
-        assert!(glass.veil < 1.0 && acrylic.veil == 1.0, "and clearer");
+        assert_eq!((ink.back, ink.finish), (Back::Ink(true), Finish::Grain));
+        assert!(glass.fill.1 < ink.fill.1, "glass is thinner");
+        assert!(glass.veil < 1.0 && ink.veil == 1.0, "and clearer");
+        let mist = look(|c| {
+            c.surface_style = "ink".into();
+            c.theme = "light".into();
+        });
+        assert_eq!(mist.back, Back::Ink(false));
+        assert!(mist.fill.1 > ink.fill.1 && mist.ink == DARK_INK);
         assert!(solid.back == Back::Nothing && solid.fill.1 == 1.0);
         assert!(none.fill.1 == 0.0 && none.line.1 == 0.0 && none.under > 0.6);
         let dense = |much| {

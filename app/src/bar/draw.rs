@@ -93,8 +93,15 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
             pen.plate(ground, round, (look.skin.fill.0, look.skin.under))?;
         }
     }
+    let boxed = look.skin.boxes && matches!(tile.face, Face::Icon(..));
+    if boxed {
+        plate(pen, at, look)?;
+    }
     match &tile.face {
-        Face::Icon(picture, stand) => icon(pen, picture, stand, at, look)?,
+        Face::Icon(picture, stand) => {
+            let at = if boxed { centered(at, size * 0.86) } else { at };
+            icon(pen, picture, stand, at, look)?;
+        }
         Face::Group {
             colour,
             glyph,
@@ -535,6 +542,24 @@ impl Wear {
     }
 }
 
+/// The corner of a tile: the one of the bar, less what there is between them.
+fn tile_corner([_, _, w, h]: Box4, look: &Look) -> Corner {
+    Corner::Soft((look.skin.tile_radius + 2.0).min(w.min(h) / 2.0))
+}
+/// What a widget stands on, and an app if it is wanted: a veil of light and an
+/// edge that is hardly there.
+fn plate(pen: &Pen, at: Box4, look: &Look) -> Result<()> {
+    let corner = tile_corner(at, look);
+    let more = if look.over { 0.04 } else { 0.0 };
+    let (fill, line) = if look.skin.ink[0] < 128 {
+        ((WHITE, 0.5 + more * 4.0), (WHITE, 0.55))
+    } else {
+        ((WHITE, 0.08 + more), (WHITE, 0.06))
+    };
+    pen.plate(at, corner, fill)?;
+    pen.line(at, corner, 1.0, line)
+}
+
 fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
     let size = look.size;
     let small = at[2].min(at[3]) * 1.5 > at[2].max(at[3]);
@@ -551,7 +576,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
         }
         return Ok(());
     }
-    let corner = Corner::Soft(size * 0.4);
+    let corner = tile_corner(at, look);
     let solid = card.variant == "solid";
     let wear = if solid {
         Wear {
@@ -571,14 +596,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
     if solid {
         pen.plate(at, corner, (card.tint, 1.0))?;
     } else if card.variant != "minimal" {
-        // On a light bar a card is a brighter plate; on a dark one, a lighter.
-        let (fill, line) = if look.skin.ink[0] < 128 {
-            ((WHITE, if look.over { 0.72 } else { 0.58 }), ([0; 3], 0.06))
-        } else {
-            (look.ink(if look.over { 0.1 } else { 0.07 }), look.ink(0.08))
-        };
-        pen.plate(at, corner, fill)?;
-        pen.line(at, corner, 1.0, line)?;
+        plate(pen, at, look)?;
     }
     if card.alarm && matches!(card.body, Body::Lines { .. }) {
         pen.line(at, corner, 2.0, wear.tint(card.tint))?;

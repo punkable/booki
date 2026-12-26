@@ -62,6 +62,7 @@ pub fn migrate(cfg: &mut Config) -> bool {
     // glass at its densest, and the material apart was a second style.
     // rev 14: four materials that are told apart at a glance.
     if cfg.settings_rev < 14 {
+        fresh_look(cfg);
         canonical_look(cfg);
     }
     cfg.legacy = Legacy::default();
@@ -113,6 +114,24 @@ pub(super) fn migrate_look_v11(cfg: &mut Config) {
     canonical_look(cfg);
 }
 
+/// Who never touched how the dock looks has the look Booki has now; one thing
+/// that was chosen, and all of it stays.
+fn fresh_look(cfg: &mut Config) {
+    let new = Config::default();
+    let untouched = cfg.surface_style == "glass"
+        && cfg.glass_effect.is_empty()
+        && cfg.surface_color == new.surface_color
+        && cfg.surface_tint.is_empty()
+        && cfg.color_source == new.color_source
+        && cfg.accent.eq_ignore_ascii_case(&new.accent)
+        && cfg.material_strength == new.material_strength
+        && (cfg.icon_size, cfg.spacing, cfg.corner_radius) == (new.icon_size, 6, 12);
+    if untouched && cfg.settings_rev == 13 {
+        cfg.surface_style = new.surface_style;
+        (cfg.spacing, cfg.corner_radius) = (new.spacing, new.corner_radius);
+    }
+}
+
 /// How dense a glass is that lets all be seen.
 const CLEAR: u32 = 12;
 
@@ -132,12 +151,12 @@ pub fn canonical_look(cfg: &mut Config) {
                 cfg.surface_color = "wallpaper".into();
             }
         }
-        ("glass", "acrylic") => cfg.surface_style = "acrylic".into(),
+        ("glass" | "acrylic", "acrylic") | ("acrylic", _) => cfg.surface_style = "ink".into(),
         ("taskbar", _) => {
-            cfg.surface_style = "acrylic".into();
+            cfg.surface_style = "ink".into();
             cfg.material_strength = 100;
         }
-        ("glass" | "acrylic" | "solid" | "none", _) => cfg.surface_style = style,
+        ("ink" | "glass" | "solid" | "none", _) => cfg.surface_style = style,
         _ => migrate_surface_v9(cfg),
     }
     cfg.glass_effect.clear();
@@ -150,6 +169,7 @@ pub fn canonical_look(cfg: &mut Config) {
                 look["surfaceStyle"] = "glass".into();
                 look["materialStrength"] = dense.min(CLEAR.into()).into();
             }
+            Some("acrylic") => look["surfaceStyle"] = "ink".into(),
             Some("mica") => {
                 look["surfaceStyle"] = "solid".into();
                 if look["surfaceColor"] == "auto" {

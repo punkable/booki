@@ -12,7 +12,7 @@ export const SEARCH_INDEX = [
   ["dock.more", "dock"], ["motion.title", "appearance"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
-  ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.week", "learning"], ["learn.known", "learning"], ["learn.forget", "learning"],
+  ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.week", "learning"], ["look.tiles", "appearance"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["guide.title", "learning"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "profiles"], ["sc.positions", "system"], ["faq.link.data", "system"],
   ["ab.updates", "system"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
@@ -30,7 +30,7 @@ export const SEARCH_PARENT = {
   "dock.intensity": "finish.title", "surface.color": "finish.title",
   // Shown once a plan is connected.
   "assist.model": "assist.title", "assist.global": "assist.title", "assist.quota": "assist.title",
-  "learn.next": "learn.on", "learn.week": "learn.on", "learn.known": "learn.on",
+  "look.tiles": "finish.title", "learn.next": "learn.on", "learn.week": "learn.on", "learn.known": "learn.on",
   "be.zoom": "be.magnify", "be.anim": "be.magnify",
 };
 
@@ -44,7 +44,7 @@ export const SEARCH_ALIASES = {
   "themes.title": "color colour colores windows barra tareas taskbar fondo pantalla wallpaper acento accent automatico automatic tema theme paleta palette cuentagotas dropper",
   "dock.intensity": "intensidad solidez opacity opacidad translucidez translucency translucent mica acrylic material cristal vidrio glass",
   "surface.color": "color cristal tint tinta fondo glass tint surface background barra tareas taskbar wallpaper",
-  "finish.title": "estilo style material acabado acrilico acrylic finish vidrio glass cristal mica claro clear transparente transparent solido solid sin fondo none acrilico acrylic transparencia",
+  "finish.title": "estilo style material acabado tinta ink niebla mist acrilico acrylic finish vidrio glass cristal mica claro clear transparente transparent solido solid sin fondo none acrilico acrylic transparencia",
   "ap.translucency": "transparencia translucidez opacity material strength",
   "dock.behavior": "ocultar esconder auto hide hidden smart inteligente comportamiento behavior siempre visible",
   "be.hideInFullscreen": "pantalla completa fullscreen juego pelicula movie presentation ocultar",
@@ -55,6 +55,7 @@ export const SEARCH_ALIASES = {
   "assist.global": "deepseek longcat flash pro global region modelos models",
   "assist.quota": "cuota limite uso opencode go quota limit usage",
   "learn.on": "aprender inteligencia ideas recomendaciones sugerencias learn smart suggestions recommendations",
+  "look.tiles": "casillas apps fondo de iconos tiles boxes plate",
   "learn.week": "revision semanal repaso semana weekly review week",
   "learn.next": "sugerir siguiente app prediccion suggest next predict",
   "learn.forget": "borrar historial olvidar privacidad clear history forget privacy",

@@ -66,6 +66,8 @@ struct Small {
     of: *const Pixels,
     small: Rc<Pixels>,
     frosted: Rc<Pixels>,
+    /// As the ink leaves it, by day and by night.
+    inked: [Rc<Pixels>; 2],
 }
 thread_local! {
     static SMALL: RefCell<Option<Small>> = const { RefCell::new(None) };
@@ -82,6 +84,7 @@ enum Seen {
     Sharp,
     Small,
     Frosted,
+    Ink(bool),
 }
 /// The person's own desktop, if it has a picture and it was read.
 fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
@@ -97,12 +100,17 @@ fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
             *kept = Some(Small {
                 of,
                 frosted: Rc::new(small.smaller(2).blurred(4)),
+                inked: [false, true].map(|dark| {
+                    let melted = small.smaller(4).blurred(7);
+                    Rc::new(melted.coloured(super::vivid::inked(dark)))
+                }),
                 small: Rc::new(small),
             });
         }
         let kept = kept.as_ref()?;
         Some(match how {
             Seen::Frosted => &kept.frosted,
+            Seen::Ink(dark) => &kept.inked[usize::from(dark)],
             _ => &kept.small,
         })
         .cloned()
@@ -153,13 +161,18 @@ fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4)
     }
     let bar = [x + 7.0, y + box4[3] - 22.0, w - 14.0, 16.0];
     let corner = Corner::Round(4.0);
-    if style == "acrylic" {
-        // Both, blurred into one another.
-        pen.plate(bar, corner, (sky, 1.0))?;
+    if style == "ink" {
+        // Both, melted into one another, with hardly any light.
+        let dark = fill.0[0] < 128;
+        let mut ground = sky;
+        if dark {
+            ground = crate::colour::mix(sky, [0; 3], 0.72);
+        }
+        pen.plate(bar, corner, (ground, 1.0))?;
         for step in 0..6 {
             let from = bar[2] * (0.28 + step as f32 * 0.05);
             let part = [bar[0] + from, bar[1], bar[2] - from, bar[3]];
-            pen.plate(part, corner, ([0xe4; 3], 0.24))?;
+            pen.plate(part, corner, ([0xe4; 3], if dark { 0.03 } else { 0.24 }))?;
         }
     }
     if fill.1 > 0.0 {
@@ -236,6 +249,7 @@ fn stage(pen: &Pen, sample: &Sample, at: Box4, page: bool, mood: &Mood) -> Resul
     let radius = sample.skin.radius.min(sample.depth / 2.0) * part;
     let behind = match sample.skin.back {
         Back::Nothing => None,
+        Back::Ink(dark) => Some(Seen::Ink(dark)),
         _ => Some(Seen::Frosted),
     };
     if let Some(how) = behind {
