@@ -1402,6 +1402,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             light(pen, at, 6.0, mood)?;
         }
         Look::Bench(bar) => {
+            // It goes with the desktop under it, that is moved with the page.
+            let bar = &[x + bar[0], y + bar[1], bar[2], bar[3]];
             desktop(pen, at, None, mood)?;
             let round = Corner::Round(15.0);
             match wall(mood, Seen::Frosted) {

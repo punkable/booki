@@ -242,8 +242,8 @@ function Test-Update {
     Stop-Settings "prefs-renew-$lang"
   }
   # Beside the page: it goes on, and it is told when it is there.
-  Start-Settings 'prefs-renew-away' 'dark' 'updates'; Start-Sleep -Seconds 2; (Find-Named $text['updates.get']).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $null = [Booki.Win]::PostMessageW([IntPtr](Get-Settings).Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-  foreach ($shot in 0..15) { Save-Screen "renew-away-$shot"; Start-Sleep -Milliseconds 420 }; Start-Sleep -Seconds 2; Save-Screen 'renew-away-end'; Stop-Settings 'prefs-renew-away'
+  $env:BOOKI_DND = 'off'; Start-Settings 'prefs-renew-away' 'dark' 'updates'; Start-Sleep -Seconds 2; (Find-Named $text['updates.get']).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $null = [Booki.Win]::PostMessageW([IntPtr](Get-Settings).Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+  foreach ($shot in 0..15) { Save-Screen "renew-away-$shot"; Start-Sleep -Milliseconds 420 }; Start-Sleep -Seconds 2; Save-Screen 'renew-away-end'; Stop-Settings 'prefs-renew-away'; Remove-Item Env:BOOKI_DND
   # Signed by another, and with nowhere to look.
   $wrong = $good | ConvertFrom-Json -AsHashtable; $other = $wrong.platforms.'windows-aarch64'.signature; $wrong.platforms.'windows-x86_64'.signature = $other; $wrong | ConvertTo-Json -Depth 12 | Set-Content $list -Encoding utf8NoBOM
   Start-Settings 'prefs-renew-wrong' 'dark' 'updates'; Start-Sleep -Seconds 2; Use-Named $text['updates.get']; Start-Sleep -Seconds 12; Save-Window 'renew-wrong'; if (Find-Once $text['updates.put']) { Fail 'update: one with another signature could be put' } else { Say 'update: one with another signature is not put' }; Stop-Settings 'prefs-renew-wrong'

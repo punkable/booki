@@ -357,7 +357,8 @@ pub(crate) enum Look {
     /// A pin in a list, and an app that could be one; `true` while it is open.
     Line2,
     Offer(bool),
-    /// One that could be, with where it would go and the place of that.
+    /// One that could be, with where it would go and the place of that. It is told from the corner
+    /// of the cell, as all that is inside one: the page moves under them.
     Goes(Box4, String),
     /// A piece of desktop with the bar on it, there.
     Bench(Box4),

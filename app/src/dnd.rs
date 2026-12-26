@@ -79,6 +79,11 @@ fn set_owned(value: bool) {
 
 /// Current Do not disturb state, or `None` when it cannot be read.
 pub(crate) fn state() -> Option<bool> {
+    // A Windows that was just set up has it on, and tests see what is said.
+    #[cfg(debug_assertions)]
+    if std::env::var_os("BOOKI_DND").is_some_and(|told| told == "off") {
+        return Some(false);
+    }
     imp::read_profile().map(profile_is_dnd)
 }
 
