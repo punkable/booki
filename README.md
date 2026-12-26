@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.3.0/Booki_2.3.0_x64-setup.exe"><b>Download for Windows v2.3.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.3.0/Booki_2.3.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.3.0.md">What's new v2.3.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.3.1/Booki_2.3.1_x64-setup.exe"><b>Download for Windows v2.3.1 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.3.1/Booki_2.3.1_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.3.1.md">What's new v2.3.1</a>
 </p>
 <!-- booki:download:end -->
 
@@ -208,24 +208,27 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.3.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.3.1 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.3.0
+## What's new in 2.3.1
 
-A new look, and a dock that thinks with you
+Quick, calm and in its place
 
-- A new material, ink: what is behind melts and keeps only its colour, almost black by night and a mist by day. And the glass is new too, clear in the middle and bright at its edge.
-- Booki has its own letters, rounder corners and calmer widgets. One list of looks takes the place of styles and themes. Acrylic, Clear and Mica change by themselves to their nearest.
-- You choose the movement: dynamic, simple or instant. Folders and panels open and shut as one piece, never as an empty box.
-- Ask the Assistant for “a work mode from 9 to 18” and she makes the profile and puts it on at those hours. Your dock of now is kept in its own.
-- The Assistant updates your programs when you ask, one or all of them. You accept first.
-- Ideas say on how many days you used something and know what is in your groups. Once a week, a short review: what is spare, what is missing and why.
-- The automatic copy is encrypted with a password of yours. If you already had one, give it a password in Profiles: until then it goes on without encryption.
-- The notch stays in its place. While a program is dictating beside it, the dock comes out above that program.
+- Nothing blinks when it is shut: folders, groups, menus and panels are seen to go once, and one never flashes as an empty box when another follows it.
+- Things are there as you click, without a jolt. If you like to see them move, choose Fluid, or None: the viewer in Appearance plays the one you pick.
+- The dock comes out right over the taskbar, and no longer from under it. With the taskbar hidden, it comes from the edge of the screen.
+- The dock comes back by itself after a game, a film or a capture of the screen that ends with nothing over it. Sent away by hand, it stays away.
+- Calmer materials: Ink takes less colour from what is behind, Glass has one thin edge and no glow, and panels have their corners and nothing of Windows’ behind them.
+- The dock answers your hand: an icon gives when you press it, and switches and choices slide to their place. In a menu, a letter takes you to what begins with it. Small words are easier to read on Glass and No background.
+- What Booki learns is one memory now, encrypted on your PC: what the launcher sees serves the dock. It checks whether its suggestions were right, suggests less of what fails, and tells you its score in Settings › Learning. Put your headphones on, and it offers what you usually open then.
+- If you want, once a week the Assistant looks at your dock and proposes one change with its reason. It is off until you turn it on, and nothing changes until you accept.
+- The widget of your updates counts them again, a suggestion goes away when it no longer applies, and a name that does not fit is a drawing instead of half a word.
+- With Hex, the microphone of the dock says when it listens and when it is still writing what you said.
+- In the Assistant, each model says roughly how much of your OpenCode plan it uses.
 
-[Full release notes](docs/releases/v2.3.0.md)
+[Full release notes](docs/releases/v2.3.1.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -233,9 +236,9 @@ A new look, and a dock that thinks with you
 
 | Version | What changed |
 |---|---|
+| [2.3.0](docs/releases/v2.3.0.md) | A new look, and a dock that thinks with you |
 | [2.2.3](docs/releases/v2.2.3.md) | Yours, locked and easy to carry |
 | [2.2.2](docs/releases/v2.2.2.md) | One body, one glass |
-| [2.2.0](docs/releases/v2.2.0.md) | Booki comes to the talk |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
