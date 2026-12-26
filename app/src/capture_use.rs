@@ -63,6 +63,7 @@ pub(crate) fn start() {
                 changed
             };
             if changed {
+                crate::partners::microphone(&now.microphone);
                 crate::bar::hear(crate::bar::News::Capture(now));
             }
             // Several values change per use; one look covers them.

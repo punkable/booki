@@ -38,6 +38,8 @@ pub(super) struct Chat {
     pub kept: String,
     /// Something was answered while nobody looked.
     pub news: bool,
+    /// What is being thought out was her own idea.
+    own: bool,
     /// The profile that goes out of the hours of a new one.
     rest: String,
     /// The person went to another window while she was at it: her panel stays
@@ -328,6 +330,9 @@ impl Stage {
         let mut runs = Vec::new();
         let mut back = None;
         let mut answered = false;
+        // She thought of it by herself, and this is what came of it.
+        let own = matches!(&said, Said::Answer(turn, _) if *turn == TURN.load(Ordering::Relaxed))
+            && std::mem::take(&mut self.desk.chat.own);
         let talk = &mut self.desk.chat.talk;
         match said {
             Said::Ready(ready) => {
@@ -376,6 +381,16 @@ impl Stage {
                 talk.trouble = Some(why);
             }
             Said::Answer(turn, _) if turn != TURN.load(Ordering::Relaxed) => return,
+            // With nothing to propose, or if it went wrong, nobody has to hear
+            // of it.
+            Said::Answer(_, answer)
+                if own && !answer.as_ref().is_ok_and(|answer| answer.proposes()) =>
+            {
+                talk.busy = false;
+                talk.live.clear();
+                talk.said.pop();
+                return self.show_talk();
+            }
             Said::Answer(_, Ok(answer)) => {
                 talk.busy = false;
                 answered = true;
@@ -432,15 +447,29 @@ impl Stage {
             self.write_ask(text);
         }
         if answered && !self.talks_in_settings() && !self.talks_on_dock() {
-            self.tell_answer();
+            self.tell_answer(own);
         }
         self.show_talk();
         self.bring_about(runs);
     }
 
+    /// Once a week, for who wants it: she looks at the dock and proposes what
+    /// she would change. Never in the middle of something.
+    pub(super) fn ponder(&mut self) -> bool {
+        let talk = &self.desk.chat.talk;
+        let free = !talk.busy && talk.draft.is_none() && talk.also.is_empty();
+        if !free || self.talks_in_settings() || self.talks_on_dock() {
+            return false;
+        }
+        let asks = words(native_text::current()).get("assist.weekly");
+        self.put_question(asks.into(), false);
+        self.desk.chat.own = true;
+        true
+    }
+
     /// Nobody was looking when it came: it is said beside the dock, and her
     /// card keeps a mark until it is seen.
-    fn tell_answer(&mut self) {
+    fn tell_answer(&mut self, own: bool) {
         let words = words(native_text::current());
         let chat = &mut self.desk.chat;
         chat.news = true;
@@ -454,7 +483,12 @@ impl Stage {
         let more = if short.len() < says.len() { "…" } else { "" };
         let opens =
             super::notes::Button::new("", words.get("assist.see"), Act::Talk(String::new()));
-        let note = super::notes::Note::done("sparkles", words.get("assist.answered"));
+        let title = if own {
+            "review.title"
+        } else {
+            "assist.answered"
+        };
+        let note = super::notes::Note::done("sparkles", words.get(title));
         self.say(note.says(format!("{short}{more}")).with(opens));
     }
 
@@ -681,7 +715,7 @@ impl Stage {
             }
             return self.show_talk();
         }
-        (talk.typed, talk.sleeps) = (None, false);
+        (talk.typed, talk.sleeps, chat.own) = (None, false, false);
         talk.learned.clear();
         if let Some(key) = assistant::small_talk(&text) {
             // Nobody has to be paid to say good morning.
@@ -778,7 +812,9 @@ impl Stage {
             "ask-stop" => {
                 TURN.fetch_add(1, Ordering::Relaxed);
                 talk.busy = false;
-                if let Some((_, text)) = talk.said.pop() {
+                let asked = talk.said.pop();
+                let own = std::mem::take(&mut self.desk.chat.own);
+                if let Some((_, text)) = asked.filter(|_| !own) {
                     self.write_ask(text);
                 }
             }
@@ -942,6 +978,9 @@ impl Stage {
                     ..Default::default()
                 };
                 self.desk.chat.session = super::pins::new_id();
+                // Another plan, another yes.
+                self.set_pref("assistantWeekly", false.into());
+                self.keep_prefs();
                 spawn(assistant::assistant_key(Secret::new(String::new())));
             }
             "far" if now["assistantGlobal"] == true => {

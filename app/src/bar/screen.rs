@@ -79,6 +79,8 @@ pub(crate) enum Tell {
     Known(Known),
     /// Open Settings, at a page of it.
     Prefs(Option<String>),
+    /// Have the Assistant think of the dock by herself; whether she does.
+    Ponder(std::sync::mpsc::Sender<bool>),
     /// Captures of the screen see Booki, or not.
     Capture(bool),
     /// The display was turned off, or on.
@@ -582,6 +584,7 @@ impl Stage {
                 }
                 Tell::Known(known) => self.known(known),
                 Tell::Prefs(page) => self.open_prefs(page.as_deref()),
+                Tell::Ponder(does) => drop(does.send(self.ponder())),
                 Tell::Quit => return false,
             }
         }
@@ -684,14 +687,8 @@ impl Stage {
             News::Attention(windows) => self.around.attention = windows,
             News::Unread(counts) => self.around.unread = counts,
             News::Guess(guess) => self.around.guess = guess,
-            News::Capture(used) => {
-                sight.capture(&used, at);
-                let hex = |app: &String| {
-                    let app = app.to_lowercase();
-                    app == "hex" || app == "hex.exe"
-                };
-                self.around.listening = used.microphone.iter().any(hex);
-            }
+            News::Capture(used) => sight.capture(&used, at),
+            News::Dictation(is) => self.around.dictation = is,
             News::World(world) => {
                 self.world = *world;
                 self.world.animates = self.world.animations;

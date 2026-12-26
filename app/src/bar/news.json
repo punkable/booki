@@ -24,10 +24,19 @@
      ]
     ],
     [
+     "lightbulb",
+     "Learning",
+     [
+      "What Booki learns is one memory now, encrypted on your PC: what the launcher sees serves the dock. It checks whether its suggestions were right, suggests less of what fails, and tells you its score in Settings › Learning. Put your headphones on, and it offers what you usually open then.",
+      "If you want, once a week the Assistant looks at your dock and proposes one change with its reason. It is off until you turn it on, and nothing changes until you accept."
+     ]
+    ],
+    [
      "check",
      "Widgets",
      [
       "The widget of your updates counts them again, a suggestion goes away when it no longer applies, and a name that does not fit is a drawing instead of half a word.",
+      "With Hex, the microphone of the dock says when it listens and when it is still writing what you said.",
       "In the Assistant, each model says roughly how much of your OpenCode plan it uses."
      ]
     ]
@@ -157,10 +166,19 @@
      ]
     ],
     [
+     "lightbulb",
+     "Aprendizaje",
+     [
+      "Lo que Booki aprende es ahora una sola memoria, cifrada en tu PC: lo que ve el buscador le sirve al dock. Comprueba si acertó con lo que sugiere, propone menos lo que falla y te dice su puntuación en Ajustes › Aprendizaje. Ponte los auriculares y te ofrece lo que sueles abrir entonces.",
+      "Si quieres, una vez a la semana el Asistente mira tu dock y te propone un cambio con su motivo. Está apagado hasta que lo enciendes, y nada cambia hasta que aceptas."
+     ]
+    ],
+    [
      "check",
      "Widgets",
      [
       "El widget de actualizaciones vuelve a contarlas, una sugerencia se va cuando ya no toca, y un nombre que no cabe es un dibujo en vez de media palabra.",
+      "Con Hex, el micrófono del dock dice cuándo te escucha y cuándo aún está escribiendo lo que has dicho.",
       "En el Asistente, cada modelo dice más o menos cuánto gasta de tu plan de OpenCode."
      ]
     ]
@@ -290,10 +308,19 @@
      ]
     ],
     [
+     "lightbulb",
+     "Aprendizado",
+     [
+      "O que o Booki aprende é agora uma só memória, cifrada no seu PC: o que o buscador vê serve ao dock. Verifica se acertou no que sugere, propõe menos o que falha e diz a sua pontuação em Ajustes › Aprendizagem. Ponha os auscultadores e ele oferece o que você costuma abrir nesse momento.",
+      "Se quiser, uma vez por semana o Assistente olha para o seu dock e propõe uma mudança com o motivo. Está desligado até você ligar, e nada muda até você aceitar."
+     ]
+    ],
+    [
      "check",
      "Widgets",
      [
       "O widget de atualizações volta a contá-las, uma sugestão some quando já não se aplica, e um nome que não cabe é um desenho em vez de meia palavra.",
+      "Com o Hex, o microfone do dock diz quando ouve e quando ainda está a escrever o que você disse.",
       "No Assistente, cada modelo diz mais ou menos quanto gasta do seu plano do OpenCode."
      ]
     ]
@@ -423,10 +450,19 @@
      ]
     ],
     [
+     "lightbulb",
+     "Apprentissage",
+     [
+      "Ce que Booki apprend est désormais une seule mémoire, chiffrée sur votre PC : ce que voit le lanceur sert au dock. Il vérifie si ses suggestions étaient justes, propose moins ce qui échoue et vous dit son score dans Réglages › Apprentissage. Mettez votre casque et il propose ce que vous ouvrez d'habitude à ce moment.",
+      "Si vous voulez, une fois par semaine l'Assistant regarde votre dock et propose un changement avec sa raison. C'est désactivé tant que vous ne l'activez pas, et rien ne change sans votre accord."
+     ]
+    ],
+    [
      "check",
      "Widgets",
      [
       "Le widget des mises à jour les compte à nouveau, une suggestion s'en va quand elle n'a plus lieu d'être, et un nom qui ne tient pas devient un dessin au lieu d'un demi-mot.",
+      "Avec Hex, le micro du dock dit quand il vous écoute et quand il écrit encore ce que vous avez dit.",
       "Dans l'Assistant, chaque modèle dit à peu près ce qu'il consomme de votre forfait OpenCode."
      ]
     ]
@@ -556,10 +592,19 @@
      ]
     ],
     [
+     "lightbulb",
+     "Lernen",
+     [
+      "Was Booki lernt, ist jetzt ein einziges Gedächtnis, verschlüsselt auf deinem PC: Was die Suche sieht, hilft dem Dock. Es prüft, ob seine Vorschläge richtig waren, schlägt seltener vor, was nicht passt, und nennt dir seine Quote unter Einstellungen › Lernen. Setz die Kopfhörer auf, und es bietet an, was du dann meist öffnest.",
+      "Wenn du willst, sieht sich der Assistent einmal pro Woche dein Dock an und schlägt eine Änderung mit Begründung vor. Aus, bis du es einschaltest, und nichts ändert sich ohne dein Ja."
+     ]
+    ],
+    [
      "check",
      "Widgets",
      [
       "Das Widget der Updates zählt sie wieder, ein Vorschlag verschwindet, wenn er nicht mehr passt, und ein Name, der keinen Platz hat, wird ein Symbol statt eines halben Wortes.",
+      "Mit Hex zeigt das Mikrofon im Dock, wann es zuhört und wann es noch schreibt, was du gesagt hast.",
       "Im Assistenten sagt jedes Modell ungefähr, wie viel es von deinem OpenCode-Plan braucht."
      ]
     ]

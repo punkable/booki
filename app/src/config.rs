@@ -251,6 +251,10 @@ pub struct Config {
     /// Once a week, what is spare on the dock and what is missing.
     #[serde(default = "default_true")]
     pub weekly_review: bool,
+    /// And the Assistant thinks about it, with the person's plan: only for who
+    /// said so on this PC.
+    #[serde(default)]
+    pub assistant_weekly: bool,
     /// Which of Booki's own notices may show: {downloads, devices, updates, ai}.
     #[serde(default)]
     pub notices: serde_json::Map<String, serde_json::Value>,
@@ -552,6 +556,7 @@ impl Default for Config {
             usage_recommendations_enabled: true,
             suggest_next: true,
             weekly_review: true,
+            assistant_weekly: false,
             assistant_model: String::new(),
             assistant_global: false,
             notices: serde_json::Map::new(),

@@ -55,7 +55,12 @@ fn announced(kind: &str) {
         return;
     }
     match kind {
-        "display" | "workarea" => bar::look_again(),
+        "device" => foresight::around_changed(foresight::Sign::Headphones),
+        "display" => {
+            foresight::around_changed(foresight::Sign::Screen);
+            bar::look_again();
+        }
+        "workarea" => bar::look_again(),
         "display-off" => bar::display(false),
         "display-on" | "resume" => bar::display(true),
         "attention" => bar::hear(bar::News::Attention(win::system_events::attention_windows())),

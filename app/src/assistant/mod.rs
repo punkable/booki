@@ -38,6 +38,11 @@ pub(crate) fn has_key() -> bool {
     go::key().is_some()
 }
 
+/// So little is left of it that it is for what the person asks.
+pub(crate) fn plan_is_low() -> bool {
+    go::windows().iter().any(|window| window.percent >= 70.0)
+}
+
 /// Back to how it came: with nobody's plan.
 pub(crate) fn forget() {
     go::forget_key();
@@ -436,6 +441,13 @@ pub(crate) struct Answer {
     sorted: Vec<(String, &'static str)>,
     pub(crate) remember: Vec<String>,
     forget: Vec<String>,
+}
+
+impl Answer {
+    /// There is something in it to say yes to.
+    pub(crate) fn proposes(&self) -> bool {
+        self.pinned.is_some() || !self.settings.is_empty() || !self.also.is_empty()
+    }
 }
 
 /// What a question is asked about.

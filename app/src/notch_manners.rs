@@ -3,11 +3,9 @@
 //! (coding, a maximized window, the desktop…) and decides how long the pointer
 //! has to rest before it opens there again, or that it does not. Two numbers
 //! per situation, on this PC only.
-use crate::config;
+use crate::{brain, config};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::Mutex;
 #[cfg(windows)]
 use std::time::Duration;
 
@@ -24,7 +22,7 @@ const RETRY_DAYS: u32 = 7;
 const FORGET_HALF_DAYS: f64 = 21.0;
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
-struct Habit {
+pub(crate) struct Habit {
     /// -1 always in the way, 1 always wanted.
     score: f64,
     times: u32,
@@ -64,12 +62,7 @@ impl Habit {
     }
 }
 
-type Habits = BTreeMap<String, Habit>;
-static KNOWN: Mutex<Option<Habits>> = Mutex::new(None);
-
-fn file() -> PathBuf {
-    config::config_dir().join("notch-manners.json")
-}
+pub(crate) type Habits = BTreeMap<String, Habit>;
 
 /// "code/maximized". Anything else is the plain desktop.
 fn situation(name: &str) -> String {
@@ -83,15 +76,6 @@ fn situation(name: &str) -> String {
         }
         _ => "desk/free".into(),
     }
-}
-
-fn with<R>(work: impl FnOnce(&mut Habits) -> R) -> R {
-    let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    work(known.get_or_insert_with(|| {
-        crate::sealed::read(&file())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
-    }))
 }
 
 fn learns() -> bool {
@@ -128,21 +112,16 @@ pub(crate) fn notch_manner(situation_name: String, wanted: Option<bool>) -> Mann
     if !learns() {
         return Habit::default().manner(day);
     }
-    with(|habits| {
-        let name = situation(&situation_name);
-        if let Some(wanted) = wanted {
-            habits.entry(name.clone()).or_default().note(wanted, day);
-            if let Ok(bytes) = serde_json::to_vec(habits) {
-                // A few bytes, but not on the thread that draws.
-                std::thread::spawn(move || crate::sealed::write(&file(), &bytes));
-            }
-        }
-        habits.get(&name).cloned().unwrap_or_default().manner(day)
-    })
-}
-pub(crate) fn notch_forget() {
-    with(|habits| habits.clear());
-    let _ = std::fs::remove_file(file());
+    let name = situation(&situation_name);
+    if let Some(wanted) = wanted {
+        brain::change(|all| {
+            let habit = all.notch.entry(name.clone()).or_default();
+            habit.note(wanted, day);
+            true
+        });
+    }
+    let known = brain::read(|all| all.notch.get(&name).cloned());
+    known.unwrap_or_default().manner(day)
 }
 
 #[cfg(test)]

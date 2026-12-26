@@ -2,7 +2,7 @@
 //! done with what it finds.
 use super::desk::{Anchor, Known};
 use super::hands::Held;
-use super::hunt::{Deed, FileHit, Hit, Hunt, Picks, Things};
+use super::hunt::{Deed, FileHit, Hit, Hunt, Things};
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{tell, Stage, Tell};
@@ -11,21 +11,11 @@ use super::tiles::name_of;
 use super::words::words;
 use crate::config::PinnedApp;
 use crate::host::{block_on, spawn};
-use crate::{config, native_text, win};
+use crate::{brain, native_text, win};
 use serde_json::{json, Value};
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const COPIED: Duration = Duration::from_millis(700);
-
-fn file() -> PathBuf {
-    config::config_dir().join("launcher-picks.json")
-}
-
-/// What was learnt goes with the rest of the history of use.
-pub(crate) fn forget() {
-    let _ = std::fs::remove_file(file());
-}
 
 /// The timer of a focus block, started or stopped.
 fn toggle_timer(style: &mut Value, now: i64) {
@@ -61,11 +51,7 @@ impl Stage {
         self.look_for_partners();
         self.ask_ready();
         let learns = self.cfg.usage_recommendations_enabled;
-        let picks = || {
-            let kept = crate::sealed::read(&file());
-            kept.and_then(|bytes| serde_json::from_slice::<Picks>(&bytes).ok())
-                .unwrap_or_default()
-        };
+        let picks = || brain::read(|all| all.picks.clone());
         self.desk.hunt = Some(Hunt {
             picks: learns.then(picks),
             ..Default::default()
@@ -96,6 +82,11 @@ impl Stage {
                     .map(|window| (window.hwnd, window.title, window.exe))
                     .collect(),
                 deeds: Vec::new(),
+                likely: if learns {
+                    crate::foresight::likely()
+                } else {
+                    Vec::new()
+                },
                 loaded: true,
             })));
             tell(Tell::Known(Known::Profiles(crate::profiles::names())));
@@ -288,14 +279,22 @@ impl Stage {
             return self.talk_here(text);
         }
         hunt.learn(&hit);
-        if let Some(bytes) = hunt
-            .picks
-            .as_ref()
-            .and_then(|all| serde_json::to_vec(all).ok())
-        {
-            std::thread::spawn(move || {
-                let _ = crate::sealed::write(&file(), &bytes);
+        if let Some(picks) = hunt.picks.clone() {
+            brain::change(|all| {
+                all.picks = picks;
+                true
             });
+            // One of the dock is at hand already.
+            if let Hit::App {
+                path,
+                pinned: false,
+                folder: false,
+                ..
+            } = &hit
+            {
+                let path = path.clone();
+                std::thread::spawn(move || crate::habits::seek(path));
+            }
         }
         self.close_hunt();
         self.comings.done(Instant::now());

@@ -464,7 +464,10 @@ impl Stage {
             }
             "activity" => ask_deeds(),
             "notch" => self.ask_senders(false),
-            "learning" => ask_learned(),
+            "learning" => {
+                self.ask_ready();
+                ask_learned();
+            }
             "home" => {
                 self.ask_ready();
                 std::thread::spawn(|| {
@@ -2118,16 +2121,12 @@ impl Stage {
             }
             "forget" => {
                 if self.arm("forget", ARMED) {
-                    super::forget_picks();
-                    crate::habits::forget();
-                    crate::foresight::forget();
-                    crate::notch_manners::notch_forget();
-                    crate::assistant::memory::forget_places();
                     std::thread::spawn(|| {
-                        know(match crate::usage::clear_local() {
-                            Ok(()) => Fact::Told(1, "premium.historyCleared"),
-                            Err(_) => Fact::Told(3, "overhaul.failed"),
-                        });
+                        crate::brain::forget();
+                        crate::habits::forget();
+                        crate::foresight::front(None);
+                        crate::assistant::memory::forget_places();
+                        know(Fact::Told(1, "premium.historyCleared"));
                         ask_learned();
                     });
                 }

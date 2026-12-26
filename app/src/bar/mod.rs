@@ -124,6 +124,7 @@ pub(crate) use words::civil;
 use crate::config::PinnedApp;
 pub(crate) use card::Agent;
 pub(crate) use hears::News;
+pub(crate) use hunt::Picks;
 pub(crate) use notes::{Button, Note};
 pub(crate) use sheet::{Act, Kind};
 pub(crate) use skin::World;
@@ -208,12 +209,6 @@ pub(crate) fn call(call: Call) {
 pub(crate) fn begin() {
     #[cfg(windows)]
     screen::start();
-}
-
-/// What the launcher learnt is forgotten.
-pub(crate) fn forget_picks() {
-    #[cfg(windows)]
-    finds::forget();
 }
 
 #[cfg(windows)]

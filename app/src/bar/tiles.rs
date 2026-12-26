@@ -5,6 +5,7 @@ use super::skin::text_on;
 use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
 use crate::config::{Config, PinnedApp};
+use crate::partners::Dictation;
 use std::collections::BTreeMap;
 
 /// Where a picture comes from.
@@ -132,7 +133,8 @@ pub(crate) struct Around {
     pub unread: BTreeMap<String, usize>,
     pub trash: u32,
     pub guess: Option<Guess>,
-    pub listening: bool,
+    /// What Hex is at.
+    pub dictation: Dictation,
     pub turn: usize,
 }
 
@@ -335,9 +337,11 @@ fn group(pin: &PinnedApp) -> Face {
 
 /// Why it is thought to come next.
 pub(crate) fn why(guess: &Guess, words: &Words) -> String {
-    match guess.after.as_deref() {
-        Some(after) => words.with("suggest.after", "name", after),
-        None => words.get("suggest.hour").into(),
+    match (guess.with.as_str(), guess.after.as_deref()) {
+        ("headphones", _) => words.get("suggest.headphones").into(),
+        ("screen", _) => words.get("suggest.screen").into(),
+        (_, Some(after)) => words.with("suggest.after", "name", after),
+        (_, None) => words.get("suggest.hour").into(),
     }
 }
 
@@ -548,16 +552,25 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
                 }
                 "action" => {
                     let glyph = action_glyph(pin);
-                    let lit = glyph == "mic" && around.listening;
-                    if lit {
-                        detail = words.get("hex.listening").into();
-                    }
+                    let hex = (glyph == "mic").then_some(around.dictation);
+                    let lit = hex.is_some_and(|is| is != Dictation::Idle);
+                    let glyph = match hex {
+                        Some(Dictation::Listening) => {
+                            detail = words.get("hex.listening").into();
+                            glyph
+                        }
+                        Some(Dictation::Writing) => {
+                            detail = words.get("hex.writing").into();
+                            "pencil"
+                        }
+                        _ => glyph,
+                    };
                     (
                         Length::Icon,
                         Face::Action {
                             glyph,
                             lit,
-                            plate: glyph == "mic",
+                            plate: hex.is_some(),
                             cover: chosen(pin),
                         },
                     )
@@ -701,7 +714,7 @@ mod tests {
                 battery: Some(None),
                 ..Default::default()
             },
-            listening: true,
+            dictation: Dictation::Listening,
             ..Default::default()
         };
         let all = tiles(&cfg(some()), &around, NOW, words("en"));

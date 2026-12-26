@@ -4,10 +4,9 @@
 //! or a time. It stays in one file on this PC, only while recommendations are
 //! on, and "Clear history" deletes it.
 use crate::config::{self, PinnedApp};
-use crate::{programs, usage, util, win};
+use crate::{brain, programs, usage, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -16,21 +15,25 @@ const LOOK: Duration = Duration::from_secs(60);
 const TOGETHER_LOOKS: u32 = 10;
 const TOGETHER_DAYS: usize = 4;
 const REMEMBER_DAYS: u32 = 28;
+/// Looked for on this many days, it belongs on the dock.
+const SOUGHT_DAYS: usize = 3;
 /// Nothing is called unused before knowing the person this long.
 const KNOWN_DAYS: u32 = 21;
 const UNUSED_DAYS: u32 = 30;
 
-/// "Clear history" was pressed: the watcher starts from nothing.
+/// "Clear history" was pressed: what is open now was not opened together.
 static FORGET: AtomicBool = AtomicBool::new(false);
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 #[serde(default)]
-struct Habits {
+pub(crate) struct Habits {
     since: u32,
     /// Program → last day it had a window.
     seen: BTreeMap<String, u32>,
     /// Two programs → the days both were opened at about the same time.
     together: BTreeMap<String, BTreeSet<u32>>,
+    /// Program → the days it was looked for in the launcher.
+    sought: BTreeMap<String, BTreeSet<u32>>,
 }
 
 fn pair(a: &str, b: &str) -> String {
@@ -95,6 +98,19 @@ impl Habits {
         news
     }
 
+    /// Somebody wrote its name to open it: it is wanted and not at hand.
+    fn seek(&mut self, program: String, day: u32) -> bool {
+        let new = self.sought.entry(program).or_default().insert(day);
+        for days in self.sought.values_mut() {
+            days.retain(|&then| day.saturating_sub(then) <= REMEMBER_DAYS);
+        }
+        self.sought.retain(|_, days| !days.is_empty());
+        new
+    }
+    fn is_sought(&self, program: &str) -> bool {
+        self.sought.get(program).map_or(0, BTreeSet::len) >= SOUGHT_DAYS
+    }
+
     /// The largest set of these programs in which every two are opened
     /// together, starting from the most frequent pair.
     fn group(&self, loose: &[String]) -> Vec<String> {
@@ -137,14 +153,13 @@ impl Habits {
     }
 }
 
-fn file() -> PathBuf {
-    config::config_dir().join("habits.json")
-}
-
-fn load() -> Habits {
-    crate::sealed::read(&file())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+/// It was opened by its name in the launcher.
+pub(crate) fn seek(path: String) {
+    if !config::snapshot().usage_recommendations_enabled {
+        return;
+    }
+    let program = programs::of(&path).key;
+    brain::change(|all| all.habits.seek(program, today()));
 }
 
 /// Of the person's own calendar, as all that is learned counts: by the world's,
@@ -160,13 +175,11 @@ fn apps(pins: &[PinnedApp]) -> impl Iterator<Item = &PinnedApp> {
 
 pub(crate) fn start() {
     crate::util::quietly(|| {
-        let mut habits = load();
         let mut session = Session::default();
         let mut programs: HashMap<String, String> = HashMap::new();
         loop {
             std::thread::sleep(LOOK);
             if FORGET.swap(false, Ordering::Relaxed) {
-                habits = Habits::default();
                 session = Session::default();
             }
             let cfg = config::snapshot();
@@ -190,11 +203,7 @@ pub(crate) fn start() {
                 .map(|window| programs::of_window(window).key)
                 .filter(|program| pinned.contains(program))
                 .collect();
-            if habits.note(&mut session, open, &loose, today()) {
-                if let Ok(bytes) = serde_json::to_vec(&habits) {
-                    let _ = crate::sealed::write(&file(), &bytes);
-                }
-            }
+            brain::change(|all| all.habits.note(&mut session, open, &loose, today()));
         }
     });
 }
@@ -216,7 +225,7 @@ pub(crate) struct Ideas {
 fn missed(
     used: &[usage::UsedApp],
     there: &programs::There,
-    days: &crate::foresight::Used,
+    (days, sought): (&crate::foresight::Used, impl Fn(&str) -> bool),
     today: u32,
 ) -> Vec<(String, String, usize)> {
     let mut found: Vec<_> = used
@@ -226,7 +235,8 @@ fn missed(
             let (times, last) = *days.by.get(&key)?;
             let lately = today.saturating_sub(last) <= 7;
             let tool = crate::app_shelf::is_tool(&app.path, &app.path);
-            let misses = days.often(&key) && lately && !tool && !there.has(&app.path, &app.name);
+            let wanted = days.often(&key) || (days.knows() && sought(&key));
+            let misses = wanted && lately && !tool && !there.has(&app.path, &app.name);
             misses.then(|| (key, (app.name.clone(), app.path.clone(), times)))
         })
         .collect();
@@ -243,7 +253,6 @@ pub(crate) async fn dock_ideas() -> Ideas {
             return Ideas::default();
         }
         let day = today();
-        let habits = load();
         let used = usage::suggestions(200);
         let launched = |program: &str| {
             used.iter()
@@ -258,19 +267,26 @@ pub(crate) async fn dock_ideas() -> Ideas {
         let there = programs::There::on(&cfg.pinned);
         let days = crate::foresight::days_used();
         let names: Vec<String> = loose.iter().map(|(_, program)| program.clone()).collect();
-        let group = habits.group(&names);
+        let programs = loose
+            .iter()
+            .map(|(pin, program)| (pin, program, launched(program)));
+        let programs: Vec<_> = programs.collect();
+        let (group, add, unused) = brain::read(|all| {
+            let habits = &all.habits;
+            let sought = |program: &str| habits.is_sought(program);
+            let unused = programs.iter().filter_map(|(pin, program, launched)| {
+                Some((pin.id.clone(), habits.unused(program, *launched, day)?))
+            });
+            (
+                habits.group(&names),
+                missed(&used, &there, (&days, sought), day),
+                unused.collect(),
+            )
+        });
         Ideas {
-            add: missed(&used, &there, &days, day),
+            add,
             days: days.days,
-            unused: loose
-                .iter()
-                .filter_map(|(pin, program)| {
-                    Some((
-                        pin.id.clone(),
-                        habits.unused(program, launched(program), day)?,
-                    ))
-                })
-                .collect(),
+            unused,
             group: loose
                 .iter()
                 .filter(|(_, program)| group.contains(program))
@@ -284,7 +300,6 @@ pub(crate) async fn dock_ideas() -> Ideas {
 
 pub(crate) fn forget() {
     FORGET.store(true, Ordering::Relaxed);
-    let _ = std::fs::remove_file(file());
 }
 
 #[cfg(test)]

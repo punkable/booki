@@ -98,7 +98,7 @@ function Stop-Settings([string]$Label) {
   if ($running.HasExited) { Fail "$Label closed by itself: exit code $($running.ExitCode)" }
   Stop-Process -Id $running.Id -Force -ErrorAction SilentlyContinue
   # What is learned of the person is not on the disk to be read.
-  foreach ($name in 'activity', 'app-usage', 'assistant-before', 'devices', 'file-tray', 'foresight', 'habits', 'launcher-picks', 'notch-manners', 'opencode-plan', 'review', 'backup-lock') {
+  foreach ($name in 'activity', 'app-usage', 'assistant-before', 'brain', 'devices', 'file-tray', 'foresight', 'habits', 'launcher-picks', 'notch-manners', 'opencode-plan', 'review', 'backup-lock') {
     $kept = Join-Path $data "$name.json"; if (Test-Path $kept) { $script:shut++; if (-not (Get-Content $kept -TotalCount 1).StartsWith('booki-dpapi')) { Fail "${Label}: $name.json is there to be read" } }
   }
   foreach ($kept in @(Get-ChildItem $data -Recurse -File -Include config*.json, *.bak) + @(Get-ChildItem (Join-Path $data 'profiles') -File -Filter *.json -ErrorAction SilentlyContinue)) { if (-not (Test-Sealed $kept.FullName)) { Fail "${Label}: $($kept.Name) is there to be read" } }

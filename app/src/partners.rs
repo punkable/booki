@@ -5,12 +5,16 @@
 //! own: the older menu loads other programs' code, and none of it belongs
 //! inside the dock.
 //!
-//! Hex writes down what is said. Its command line starts and stops it; whether
-//! it is listening is seen in who uses the microphone (`capture_use`).
+//! Hex writes down what is said. Its command line starts and stops it, and says
+//! what it is doing (`hex status --json`). It is only asked while there is
+//! something to ask: Windows tells when it takes the microphone
+//! (`capture_use`), and that is all there is to go by when it does not answer.
 use crate::{app_catalog, util};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const SEND_ARG: &str = "--send-with-blip";
@@ -235,6 +239,133 @@ pub fn run_errand() -> bool {
     true
 }
 
+/// What Hex is at.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub(crate) enum Dictation {
+    #[default]
+    Idle,
+    Listening,
+    /// The person has finished, and the text is on its way.
+    Writing,
+}
+
+/// What it answers to `hex status --json`. None: it does not know, or it says
+/// it in a way this Booki has not learned.
+fn doing(text: &str) -> Option<Dictation> {
+    let told: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
+    let capture = &told["capture"];
+    match capture["state"].as_str()? {
+        // For another program that uses it: nobody is dictating.
+        "recording" | "transcribing" if capture["recording"] == "service" => Some(Dictation::Idle),
+        "recording" => Some(Dictation::Listening),
+        "transcribing" => Some(Dictation::Writing),
+        "idle" => Some(Dictation::Idle),
+        _ => None,
+    }
+}
+
+fn ask_hex() -> Option<Dictation> {
+    let args = ["status", "--json"];
+    let (code, text) = run(&hex_cli()?, &args, None, Duration::from_secs(3)).ok()?;
+    (code == 0).then(|| doing(&text)).flatten()
+}
+
+/// What is known of a dictation, and when it is worth asking again.
+#[derive(Default)]
+struct Ear {
+    /// It has the microphone.
+    mic: bool,
+    is: Dictation,
+    /// It said that it does nothing, with the microphone just taken.
+    doubts: u8,
+    writes_since: Option<Instant>,
+}
+impl Ear {
+    /// The microphone says it first: it is seen at once.
+    fn hold(&mut self, mic: bool) {
+        if mic && !self.mic {
+            self.is = Dictation::Listening;
+            self.doubts = 0;
+        }
+        self.mic = mic;
+    }
+    fn told(&mut self, told: Option<Dictation>, now: Instant) {
+        self.is = match told {
+            // It takes the microphone a moment before it says so.
+            Some(Dictation::Idle) if self.mic && self.doubts < 3 => {
+                self.doubts += 1;
+                return;
+            }
+            Some(is) => is,
+            None if self.mic => Dictation::Listening,
+            None => Dictation::Idle,
+        };
+        if self.is != Dictation::Writing {
+            self.writes_since = None;
+        } else if now - *self.writes_since.get_or_insert(now) > Duration::from_secs(120) {
+            self.is = Dictation::Idle;
+        }
+    }
+    fn again(&self) -> Option<Duration> {
+        match self.is {
+            Dictation::Idle => None,
+            Dictation::Listening => Some(Duration::from_millis(900)),
+            Dictation::Writing => Some(Duration::from_millis(300)),
+        }
+    }
+}
+
+enum Beat {
+    Mic(bool),
+    /// It was asked something from here.
+    Look,
+}
+static EAR: Mutex<Option<Sender<Beat>>> = Mutex::new(None);
+
+fn tell_ear(beat: Beat) {
+    let mut ear = EAR.lock().unwrap_or_else(|e| e.into_inner());
+    let sender = ear.get_or_insert_with(|| {
+        let (sender, beats) = channel();
+        util::quietly(move || {
+            let mut ear = Ear::default();
+            let mut shown = Dictation::Idle;
+            let mut show = |is: Dictation| {
+                if std::mem::replace(&mut shown, is) != is {
+                    crate::bar::hear(crate::bar::News::Dictation(is));
+                }
+            };
+            loop {
+                let beat = match ear.again() {
+                    None => beats.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                    Some(wait) => beats.recv_timeout(wait),
+                };
+                match beat {
+                    Ok(Beat::Mic(mic)) => ear.hold(mic),
+                    Ok(Beat::Look) | Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+                show(ear.is);
+                ear.told(ask_hex(), Instant::now());
+                show(ear.is);
+            }
+        });
+        sender
+    });
+    let _ = sender.send(beat);
+}
+
+/// Who has the microphone now: whether Hex is one of them.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn microphone(apps: &[String]) {
+    static WAS: Mutex<bool> = Mutex::new(false);
+    let own = |app: &String| ["hex", "hex.exe"].contains(&app.to_lowercase().as_str());
+    let is = apps.iter().any(own);
+    let was = std::mem::replace(&mut *WAS.lock().unwrap_or_else(|e| e.into_inner()), is);
+    if was != is {
+        tell_ear(Beat::Mic(is));
+    }
+}
+
 /// Hex's answer to a command line, from its exit code: 0 done, 3 not running.
 #[derive(Debug, PartialEq)]
 enum Heard {
@@ -280,7 +411,10 @@ pub(crate) async fn dictate() -> Result<(), String> {
         };
         let (answer, text) = toggle()?;
         match answer {
-            Heard::Yes => return Ok(()),
+            Heard::Yes => {
+                tell_ear(Beat::Look);
+                return Ok(());
+            }
             Heard::No => {
                 log::warn!("hex refused: {}", text.trim());
                 return Err("Hex refused".into());
@@ -292,6 +426,7 @@ pub(crate) async fn dictate() -> Result<(), String> {
         for _ in 0..12 {
             std::thread::sleep(Duration::from_millis(500));
             if toggle()?.0 == Heard::Yes {
+                tell_ear(Beat::Look);
                 return Ok(());
             }
         }
@@ -327,6 +462,61 @@ mod tests {
         assert_eq!(heard(1, "{\"status\":\"control-unavailable\"}"), Heard::No);
         assert_eq!(heard(0, "{\"status\":\"unsupported\"}"), Heard::No);
         assert_eq!(heard(2, "usage"), Heard::No);
+    }
+
+    #[test]
+    fn what_hex_does_is_read_from_its_status() {
+        let says = |state: &str, what: &str| {
+            let all = format!(
+                r#"{{"version":6,"status":"status","capture":{{"state":"{state}","recording":{what},"pending_jobs":0}}}}"#
+            );
+            doing(&all)
+        };
+        assert_eq!(says("idle", "null"), Some(Dictation::Idle));
+        assert_eq!(
+            says("recording", "\"dictation\""),
+            Some(Dictation::Listening)
+        );
+        assert_eq!(says("transcribing", "null"), Some(Dictation::Writing));
+        assert_eq!(says("recording", "\"service\""), Some(Dictation::Idle));
+        assert_eq!(says("unknown", "null"), None);
+        assert_eq!(doing("not running"), None);
+        assert_eq!(doing(r#"{"version":7}"#), None);
+    }
+
+    #[test]
+    fn a_dictation_is_followed_until_its_text_is_there() {
+        let now = Instant::now();
+        let mut ear = Ear::default();
+        assert_eq!(ear.again(), None, "nothing to ask");
+        ear.hold(true);
+        assert_eq!(ear.is, Dictation::Listening, "at once");
+        ear.told(Some(Dictation::Idle), now);
+        assert_eq!(ear.is, Dictation::Listening, "it has only just begun");
+        ear.told(Some(Dictation::Listening), now);
+        ear.hold(false);
+        ear.told(Some(Dictation::Writing), now);
+        assert_eq!(ear.is, Dictation::Writing);
+        ear.told(Some(Dictation::Idle), now);
+        assert_eq!((ear.is, ear.again()), (Dictation::Idle, None));
+        // One that keeps the microphone all day is not dictating all day.
+        ear.hold(true);
+        for _ in 0..4 {
+            ear.told(Some(Dictation::Idle), now);
+        }
+        assert_eq!((ear.is, ear.again()), (Dictation::Idle, None));
+        // It does not answer: as before, the microphone says it.
+        let mut ear = Ear::default();
+        ear.hold(true);
+        ear.told(None, now);
+        assert_eq!(ear.is, Dictation::Listening);
+        ear.hold(false);
+        ear.told(None, now);
+        assert_eq!(ear.is, Dictation::Idle);
+        // Nor is one that never ends believed for ever.
+        ear.told(Some(Dictation::Writing), now);
+        ear.told(Some(Dictation::Writing), now + Duration::from_secs(121));
+        assert_eq!(ear.is, Dictation::Idle);
     }
 
     #[test]

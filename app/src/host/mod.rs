@@ -67,6 +67,7 @@ fn ending() {
     log::info!("Booki ends");
     // Never leave Do not disturb on after Booki is gone.
     crate::dnd::restore();
+    crate::brain::keep();
     #[cfg(windows)]
     crate::bar::guard::lasted();
 }

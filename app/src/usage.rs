@@ -6,7 +6,7 @@
 //! names are ROT13-encoded paths, often starting with a known-folder GUID; the
 //! data is a small binary record. Booki reads it locally to put the apps you
 //! actually use at the top of its add lists. OS history is read-only; successful
-//! launches made through Booki are counted in a local file. Nothing is sent.
+//! launches made through Booki are counted on this PC (`brain.rs`). Nothing is sent.
 //!
 //! Parsing is pure and tested; only `frequent_apps()` touches the registry.
 
@@ -34,63 +34,36 @@ fn now_seconds() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
-pub fn clear_local() -> Result<(), String> {
-    let _guard = LOCAL_USAGE.lock().map_err(|e| e.to_string())?;
-    let file = crate::config::config_dir().join("app-usage.json");
-    match std::fs::remove_file(file) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.to_string()),
-    }
-}
-static LOCAL_USAGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub fn record_launch(path: &str) {
     if is_noise(path) {
         return;
     }
-    let Ok(_guard) = LOCAL_USAGE.lock() else {
-        return;
-    };
-    let file = crate::config::config_dir().join("app-usage.json");
-    let mut entries: Vec<UsedApp> = crate::sealed::read(&file)
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    if let Some(entry) = entries
-        .iter_mut()
-        .find(|entry| entry.path.eq_ignore_ascii_case(path))
-    {
-        entry.runs = entry.runs.saturating_add(1);
-        entry.last_used = now_seconds();
-    } else {
-        entries.push(UsedApp {
-            name: display_name(path),
-            path: path.into(),
-            runs: 1,
-            focus_ms: 0,
-            last_used: now_seconds(),
-        });
-    }
-    let entries = rank(entries, 200);
-    if let Ok(bytes) = serde_json::to_vec(&entries) {
-        if let Err(error) = crate::sealed::write(&file, &bytes) {
-            log::warn!("Could not save local app usage: {error}");
+    crate::brain::change(|all| {
+        let mut known = all.launched.iter_mut();
+        let known = known.find(|entry| entry.path.eq_ignore_ascii_case(path));
+        if let Some(entry) = known {
+            entry.runs = entry.runs.saturating_add(1);
+            entry.last_used = now_seconds();
+        } else {
+            all.launched.push(UsedApp {
+                name: display_name(path),
+                path: path.into(),
+                runs: 1,
+                focus_ms: 0,
+                last_used: now_seconds(),
+            });
         }
-    }
+        all.launched = rank(std::mem::take(&mut all.launched), 200);
+        true
+    });
 }
 pub fn suggestions(limit: usize) -> Vec<UsedApp> {
     let mut entries = frequent_apps(50);
-    let file = crate::config::config_dir().join("app-usage.json");
-    if let Some(bytes) = crate::sealed::read(&file) {
-        if let Ok(local) = serde_json::from_slice::<Vec<UsedApp>>(&bytes) {
-            for entry in local {
-                if !is_noise(&entry.path)
-                    && (is_packaged_app(&entry.path) || std::path::Path::new(&entry.path).is_file())
-                {
-                    entries.push(entry);
-                }
-            }
-        }
-    }
+    let own = crate::brain::read(|all| all.launched.clone());
+    entries.extend(own.into_iter().filter(|entry| {
+        !is_noise(&entry.path)
+            && (is_packaged_app(&entry.path) || std::path::Path::new(&entry.path).is_file())
+    }));
     let mut entries = rank(entries, limit);
     for entry in &mut entries {
         entry.name = crate::pin_care::app_name(&entry.path);

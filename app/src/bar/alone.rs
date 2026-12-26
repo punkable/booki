@@ -177,7 +177,8 @@ fn welcome() {
 }
 
 /// Once a week, what is spare on the dock and what is missing, and why: only
-/// when there is something, and not the same twice.
+/// when there is something, and not the same twice. It is worked out here, or
+/// by the Assistant for who wants her to.
 fn review() {
     const WEEK: u64 = 7 * 86_400;
     let cfg = config::snapshot();
@@ -201,6 +202,17 @@ fn review() {
         return keep("");
     }
     if now.saturating_sub(last) < WEEK {
+        return;
+    }
+    if cfg.assistant_weekly && crate::assistant::has_key() {
+        // Not from a plan that is nearly used up: another day.
+        let (does, done) = std::sync::mpsc::channel();
+        if !crate::assistant::plan_is_low() {
+            tell(Tell::Ponder(does));
+            if done.recv_timeout(Duration::from_secs(10)) == Ok(true) {
+                keep(&before);
+            }
+        }
         return;
     }
     let settings = serde_json::to_value(&*cfg).unwrap_or_default();

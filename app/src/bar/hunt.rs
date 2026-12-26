@@ -141,6 +141,8 @@ pub(crate) struct Things {
     /// Window, title and program.
     pub windows: Vec<(isize, String, String)>,
     pub deeds: Vec<Deed>,
+    /// Where each app that may well come next is, and how sure it is (0–1).
+    pub likely: Vec<(String, f32)>,
     pub loaded: bool,
 }
 
@@ -305,6 +307,9 @@ impl Hunt {
         let query = plain(self.query.trim());
         let query: String = query.chars().take(128).collect();
         let typed = !query.is_empty();
+        let likely = self.things.likely.iter();
+        let likely: HashMap<String, f32> =
+            likely.map(|(path, sure)| (path_key(path), *sure)).collect();
         let mut found: HashMap<String, (f32, usize, Hit)> = HashMap::new();
         let mut order = 0;
         let mut add = |hit: Hit, path: &str, also: &str, bonus: f32| {
@@ -327,7 +332,10 @@ impl Hunt {
                 Some(picks) if typed => picks.learned(&query, &key),
                 _ => 0.0,
             };
-            let total = points * 10.0 + bonus + learned;
+            // Of two that are as good, the one that is usual now. It never
+            // passes one that answers better what was typed.
+            let likely = likely.get(&key).copied().unwrap_or(0.0);
+            let total = points * 10.0 + bonus + learned + likely * 0.9;
             order += 1;
             if found.get(&key).is_none_or(|(before, ..)| *before < total) {
                 found.insert(key, (total, order, hit));
@@ -672,6 +680,26 @@ mod tests {
         one.asks = true;
         names(&mut one, &pins());
         assert!(matches!(one.hits.last(), Some(Hit::Ask(_))));
+    }
+
+    #[test]
+    fn of_two_that_are_as_good_the_usual_one_now_is_first() {
+        let mut hunt = hunt("fi");
+        let order = names(&mut hunt, &pins());
+        let (first, second) = (order[0].clone(), order[1].clone());
+        let path = |hunt: &Hunt, name: &str| {
+            let hit = hunt.hits.iter().find(|hit| hit.name() == name).unwrap();
+            hit.key()
+        };
+        let usual = path(&hunt, &second);
+        hunt.things.likely = vec![(usual, 1.0)];
+        let after = names(&mut hunt, &pins());
+        // It settles a tie and no more: one that is better stays first.
+        let place = |all: &[String], name: &str| all.iter().position(|one| one == name);
+        assert!(place(&after, &second) <= place(&order, &second));
+        assert!(after.contains(&first));
+        hunt.query = "firefox".into();
+        assert_eq!(names(&mut hunt, &pins())[0], "Firefox");
     }
 
     #[test]

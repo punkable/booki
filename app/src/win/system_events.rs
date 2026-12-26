@@ -596,6 +596,7 @@ pub fn start(deliver: Arc<dyn Fn(&str) + Send + Sync>) {
                 VOLUME.store(volume.is_some() && device_registered, Ordering::Relaxed);
                 batch.insert("volume");
                 deliver("ready");
+                deliver("device");
             }
             for kind in batch {
                 deliver(kind);

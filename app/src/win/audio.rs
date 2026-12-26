@@ -38,6 +38,27 @@ pub(crate) fn endpoint_volume() -> Result<IAudioEndpointVolume, String> {
     }
 }
 
+/// What sounds now is something that is worn, as Windows describes it.
+pub(crate) fn headphones_on() -> bool {
+    use windows::Win32::Foundation::PROPERTYKEY;
+    use windows::Win32::Media::Audio::{Headphones, Headset};
+    use windows::Win32::System::Com::STGM_READ;
+    /// PKEY_AudioEndpoint_FormFactor.
+    const SHAPE: PROPERTYKEY = PROPERTYKEY {
+        fmtid: windows::core::GUID::from_u128(0x1da5d803_d492_4edd_8c23_e0c0ffee7f0e),
+        pid: 0,
+    };
+    let _runtime = AudioRuntime::new();
+    let shape = || unsafe {
+        let all: IMMDeviceEnumerator =
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let device = all.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+        let told = device.OpenPropertyStore(STGM_READ).ok()?;
+        u32::try_from(&told.GetValue(&SHAPE).ok()?).ok()
+    };
+    shape().is_some_and(|shape| [Headphones.0 as u32, Headset.0 as u32].contains(&shape))
+}
+
 /// Master volume as (percent 0–100, muted).
 pub(crate) fn volume_get() -> Result<(u32, bool), String> {
     let _runtime = AudioRuntime::new();

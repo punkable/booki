@@ -251,7 +251,9 @@ Use-Booki 'hands' @{} {
   $one = Get-Windows 'BookiPanel' | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -like 'Registry*' } | Select-Object -First 1
   if (-not $one) { Trouble 'hands: nothing in the group'; return }
   $at = $one.Current.BoundingRectangle; Point-At ($at.X + $at.Width / 2) ($at.Y + $at.Height / 2); Do-Mouse 2; Point-At 800 200 20; Start-Sleep -Milliseconds 400; Save-Picture 'hands-group'
-  Do-Mouse 4; Start-Sleep -Seconds 1; if (-not (Get-Tile 'Registry')) { Trouble 'hands: it did not come out of its group' }
+  Do-Mouse 4; $let = Get-Date; do { Start-Sleep -Milliseconds 400; $out = Get-Tile 'Registry' } until ($out -or ((Get-Date) - $let).TotalSeconds -gt 6)
+  Save-Picture 'hands-group-after'; Say "hands, out of its group: $([int]((Get-Date) - $let).TotalMilliseconds) ms, $((Read-Ids) -join ', ')"
+  if (-not $out) { Trouble 'hands: it did not come out of its group' }
 }
 Remove-Item $desktop -Recurse -Force -ErrorAction SilentlyContinue
 # What it is made of, each over the same page.
@@ -263,6 +265,53 @@ foreach ($stuff in 'ink', 'glass', 'solid', 'none') {
       Get-Process powershell -ErrorAction SilentlyContinue | Where-Object Id -ne $PID | Stop-Process -Force
     }
   }
+}
+# What it had learned before it had one memory is taken in, offered, and judged by what is opened then.
+$now = Get-Date; $weekend = $now.DayOfWeek -in 'Saturday', 'Sunday'; $days = [ordered]@{}
+foreach ($n in 1..26) { $day = $now.Date.AddDays(-$n); if (($day.DayOfWeek -in 'Saturday', 'Sunday') -eq $weekend) { $days["$([int]($day - [datetime]'1970-01-01').TotalDays)"] = (1 -shl $now.Hour) -bor (1 -shl (($now.Hour + 1) % 24)) } }
+$fox = 'C:\Program Files\Mozilla Firefox\firefox.exe'
+Use-Booki 'brain' @{} {
+  Stop-Process -Id $running.Id -Force; Start-Sleep -Seconds 1; Get-ChildItem $data -File -Filter 'brain*' | Remove-Item -Force
+  @{ used = @{ $fox.ToLower() = $days }; after = @{}; never = @() } | ConvertTo-Json -Depth 6 -Compress | Set-Content (Join-Path $data 'foresight.json') -Encoding utf8NoBOM
+  $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out 'brain-again.log'); Start-Sleep -Seconds 9
+  Start-Process charmap; $since = Get-Date; do { Start-Sleep -Milliseconds 700; $offered = Get-Tile 'Firefox' } until ($offered -or ((Get-Date) - $since).TotalSeconds -gt 40)
+  Save-Picture 'brain-offers'; Say "brain, offers Firefox: $([bool]$offered), after $([int]((Get-Date) - $since).TotalSeconds) s"
+  if (-not $offered) { Trouble 'brain: the habit of these days is not offered' }
+  Start-Process $fox -ArgumentList 'about:blank'; $since = Get-Date; do { Start-Sleep -Seconds 1; $gone = -not (Get-Tile 'Firefox') } until ($gone -or ((Get-Date) - $since).TotalSeconds -gt 40)
+  Start-Sleep -Seconds 5; Save-Picture 'brain-opened'; if (-not $gone) { Trouble 'brain: it is open and still offered' }
+  $kept = Join-Path $data 'brain.json'; if (-not (Test-Path $kept)) { Trouble 'brain: nothing was kept'; return }
+  if (-not (Test-Sealed $kept)) { Trouble 'brain: it is there to be read' }
+  if (Test-Path (Join-Path $data 'foresight.json')) { Trouble 'brain: the old file is still there' }
+  $all = Read-Sealed $kept | ConvertFrom-Json; Say "brain, judged: $($all.next.judged -join ', '); tried: $($all.next.tried | ConvertTo-Json -Compress)"
+  if (-not ($all.next.judged -contains $true)) { Trouble 'brain: it was right and did not note it' }
+  Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+# Hex says what it is at. Not Hex itself: a small program in its place that answers as it documents.
+$hex = Join-Path $env:APPDATA 'hex'
+if (Test-Path $hex) { Say 'hex: it is on this PC, so nothing is put in its place' } else {
+  $bin = Join-Path $hex 'bin'; $null = New-Item -ItemType Directory -Force $bin
+  $code = Join-Path $env:TEMP 'hex.cs'; @'
+using System; using System.IO;
+class Hex { static int Main(string[] a) {
+  string f = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "state.txt"), s = File.Exists(f) ? File.ReadAllText(f) : "idle";
+  if (s == "transcribing" && DateTime.Now - File.GetLastWriteTime(f) > TimeSpan.FromSeconds(4)) { s = "idle"; File.WriteAllText(f, s); }
+  if (a.Length > 1 && a[0] == "dictation") { s = s == "idle" ? "recording" : "transcribing"; File.WriteAllText(f, s); Console.WriteLine("{\"version\":6,\"status\":\"ok\"}"); return 0; }
+  Console.WriteLine("{\"version\":6,\"status\":\"status\",\"capture\":{\"state\":\"" + s + "\",\"recording\":" + (s == "recording" ? "\"dictation\"" : "null") + ",\"pending_jobs\":0}}"); return 0;
+} }
+'@ | Set-Content $code
+  & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$bin\hex.com" $code | Out-Null
+  Use-Booki 'hex' @{ pinned = @(@{ id = 'mic'; kind = 'action'; action = 'dictate'; name = '' }) + $pins } {
+    $tile = Get-Tile 'Dictate'; if (-not $tile) { Trouble 'hex: there is no microphone'; return }
+    # What a screen reader is told of it.
+    function Read-Mic { ($Auto::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($Auto::ClassNameProperty, 'BookiHands')) | ForEach-Object { $_.FindAll('Children', $everything) } | Where-Object { $_.Current.Name -like 'Dictate*' } | Select-Object -First 1).Current.HelpText }
+    Save-Picture 'hex-idle'; $idle = Read-Mic
+    Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 2; Save-Picture 'hex-listens'; $listens = Read-Mic
+    Click; Start-Sleep -Milliseconds 1500; Save-Picture 'hex-writes'; $writes = Read-Mic
+    Start-Sleep -Seconds 6; Save-Picture 'hex-done'; $done = Read-Mic
+    Say "hex: '$idle', '$listens', '$writes', '$done'"
+    if (($idle, $listens, $writes | Sort-Object -Unique).Count -ne 3 -or $done -ne $idle) { Trouble "hex: it says '$idle', '$listens', '$writes', '$done'" }
+  }
+  Remove-Item $hex -Recurse -Force
 }
 Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
 

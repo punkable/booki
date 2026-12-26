@@ -19,6 +19,7 @@ mod apps;
 mod assistant;
 mod auto_profile;
 mod bar;
+mod brain;
 mod capture_use;
 mod carry;
 mod clipboard;

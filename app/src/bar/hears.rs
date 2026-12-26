@@ -5,6 +5,7 @@ use super::cards::{Coding, Copied, Device, Load, Media, Wifi};
 use super::skin::World;
 use super::tiles::{Guess, Open};
 use crate::capture_use::CaptureUse;
+use crate::partners::Dictation;
 use crate::plugin_tools::{AppUpdate, DownloadEvent};
 use crate::watch::screen::{Scene, Screen};
 use std::collections::BTreeMap;
@@ -35,6 +36,8 @@ pub(crate) enum News {
     /// The app that usually comes next; none when it is not known.
     Guess(Option<Guess>),
     Capture(CaptureUse),
+    /// What Hex is at.
+    Dictation(Dictation),
     World(Box<World>),
     Scene(Scene),
     /// A capture of the screen is being made.

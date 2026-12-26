@@ -212,6 +212,7 @@ pub(crate) fn read_reviewed_import(
 /// a backup, maybe from another person, neither gives nor takes it back.
 fn keep_consents(cfg: &mut Config, live: &Config) {
     cfg.assistant_global = live.assistant_global;
+    cfg.assistant_weekly = live.assistant_weekly;
     cfg.assistant_model.clone_from(&live.assistant_model);
     cfg.plugin_terms = live.plugin_terms;
 }
@@ -336,13 +337,16 @@ mod import_tests {
     fn a_file_from_elsewhere_gives_no_consent() {
         let mut file = Config {
             assistant_global: true,
+            assistant_weekly: true,
             assistant_model: "deepseek-v4-pro".into(),
             plugin_terms: 9,
             icon_size: 64,
             ..Default::default()
         };
         keep_consents(&mut file, &Config::default());
-        assert!(!file.assistant_global && file.assistant_model.is_empty());
+        assert!(
+            !file.assistant_weekly && !file.assistant_global && file.assistant_model.is_empty()
+        );
         assert_eq!((file.plugin_terms, file.icon_size), (0, 64));
     }
 }

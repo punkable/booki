@@ -28,9 +28,11 @@ pub(crate) struct Learned {
     pub days: u32,
     /// An app, its path and the hour it is opened at.
     pub hours: Vec<(String, String, u8)>,
-    /// One, and the one that comes after with its path.
+    /// One, or "@headphones", and the one that comes after with its path.
     pub pairs: Vec<(String, String, String)>,
     pub dismissed: usize,
+    /// How many of its last suggestions were right, and out of how many.
+    pub score: Option<(usize, usize)>,
 }
 
 fn face(name: &str, path: &str, place: [f32; 4]) -> Cell {
@@ -203,6 +205,12 @@ pub(super) fn learning(to: &mut Build) {
         );
         let texts = (to.t("learn.week"), to.t("learn.weekHint"));
         to.toggle("weeklyReview", true, texts.0, texts.1);
+        // It spends of a plan: only for who has one, and never by itself.
+        let has = to.state.talk.ready == Some(true);
+        if to.on("weeklyReview", true) && (has || to.on("assistantWeekly", false)) {
+            let texts = (to.t("learn.think"), to.t("learn.thinkHint"));
+            to.toggle("assistantWeekly", false, texts.0, texts.1);
+        }
     }
     let hint = to.t("notchPage.learnHint");
     to.toggle("notchLive.learn", true, to.t("notchPage.learn"), hint);
@@ -254,7 +262,11 @@ fn known(to: &mut Build, found: &Learned) {
         all.push((name.clone(), says, path.clone()));
     }
     for (before, after, path) in &found.pairs {
-        let says = to.words.with("learn.after", "name", before);
+        let says = match before.as_str() {
+            "@headphones" => to.t("suggest.headphones").to_string(),
+            "@screen" => to.t("suggest.screen").to_string(),
+            before => to.words.with("learn.after", "name", before),
+        };
         all.push((after.clone(), says, path.clone()));
     }
     if found.hours.is_empty() && found.pairs.is_empty() {
@@ -265,6 +277,12 @@ fn known(to: &mut Build, found: &Learned) {
         };
         let says = to.words.with(key, "n", &found.days.to_string());
         empty(to, &says);
+    }
+    if let Some((right, all)) = found.score {
+        let says = to.words.with("learn.score", "n", &right.to_string());
+        let says = says.replace("{all}", &all.to_string());
+        let hint = to.t("learn.scoreHint");
+        to.line(&says, hint, [0.0, 0.0]);
     }
     // Two beside each other when there is room.
     let many = if to.wide < 480.0 { 1 } else { 2 };
