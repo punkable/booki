@@ -96,8 +96,6 @@ pub(super) struct Desk {
     pub fly_anchor: Anchor,
     /// The notch's card.
     pub card: Option<Panel>,
-    /// The one that is seen to go in the place of one that was shut.
-    leaver: Option<Panel>,
     /// A folder that is being read opens then, and whether with the keyboard.
     pub fly_waits: Option<(Instant, bool)>,
     pub card_open: Option<Card>,
@@ -161,7 +159,6 @@ impl Default for Desk {
             flyout: None,
             fly_anchor: Anchor::Bar(0.0),
             card: None,
-            leaver: None,
             fly_waits: None,
             card_open: None,
             hunt: None,
@@ -400,23 +397,6 @@ impl Stage {
     }
 
     /// Put a sheet in one of the panels.
-    /// What it opens from: a tile, or the pointer.
-    fn origin_of(&self, anchor: Anchor) -> Option<[f32; 2]> {
-        match anchor {
-            Anchor::Point(at) => Some(at),
-            Anchor::Bar(along) => {
-                let [x, y, w, h] = self.notch.place().filter(|_| !self.out).unwrap_or(self.bar);
-                Some(match self.cfg.edge.as_str() {
-                    "top" => [along, y + h],
-                    "left" => [x + w, along],
-                    "right" => [x, along],
-                    _ => [along, y],
-                })
-            }
-            _ => None,
-        }
-    }
-
     pub(super) fn present(
         &mut self,
         slot: fn(&mut Desk) -> &mut Option<Panel>,
@@ -428,7 +408,6 @@ impl Stage {
         let card = matches!(anchor, Anchor::Corner(_));
         let at = self.spot(sheet.size, anchor);
         let scale = self.panel_scale();
-        let origin = self.origin_of(anchor);
         let Some(skin) = &self.skin else { return };
         let panel = slot(&mut self.desk);
         if panel.is_none() {
@@ -447,7 +426,6 @@ impl Stage {
         if let Some(panel) = panel {
             panel.calm = !self.world.animations;
             panel.simple = self.world.simple;
-            panel.origin = origin;
             panel.round(if card {
                 super::peek::RADIUS
             } else {
@@ -1026,24 +1004,8 @@ impl Stage {
         }
         let find = |picture: &Picture| pictures.get(picture);
         let mut rests = true;
-        let mut leaves = None;
         for panel in desk.all_mut() {
-            leaves = panel.leave().or(leaves);
             rests &= panel.step(paint, skin, &find, dt);
-        }
-        if let Some(one) = leaves {
-            if desk.leaver.is_none() {
-                desk.leaver = Panel::new(paint, true).ok();
-            }
-            if let Some(leaver) = &mut desk.leaver {
-                win::set_capture_visible(leaver.window().0 as isize, self.cfg.capture_visible);
-                if let Err(error) = leaver.go_for(one, paint, skin) {
-                    log::debug!("panel: {error}");
-                }
-            }
-        }
-        if let Some(leaver) = &mut desk.leaver {
-            rests &= leaver.step(paint, skin, &find, dt);
         }
         if let Some(prefs) = &mut desk.prefs {
             if prefs.state.shows.is_some() {

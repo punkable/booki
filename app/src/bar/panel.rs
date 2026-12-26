@@ -155,36 +155,6 @@ pub(super) struct Body {
     pub melts: bool,
 }
 
-/// What another window needs to be seen going.
-pub(super) enum Leave {
-    /// It is folded, just as it was painted.
-    Folds(Still),
-    /// It goes into something else, that it becomes.
-    Grows(Box<Going>),
-}
-pub(super) struct Going {
-    grow: Grow,
-    at: [f32; 2],
-    sheet: Sheet,
-    scale: f32,
-    radius: f32,
-    dense: f32,
-}
-
-/// A panel as it is on the screen: its picture, where its window is, and in it
-/// its body.
-#[derive(Clone)]
-pub(super) struct Still {
-    picture: CompositionDrawingSurface,
-    size: [f32; 2],
-    room: [f32; 4],
-    body: ([f32; 4], f32),
-    /// Where it goes back to, and how small it is there.
-    into: [f32; 2],
-    from: [f32; 2],
-    scale: f32,
-}
-
 /// The corner of what hangs from the bar: near the one of the bar itself.
 pub(super) const ROUND: f32 = 18.0;
 
@@ -206,10 +176,6 @@ impl Fold {
         Instant::now().saturating_duration_since(self.since) >= self.long
     }
 }
-/// The window that is seen to go is there this much after it is asked for: the
-/// other one is still under it.
-const HANDS_OVER: Duration = Duration::from_millis(34);
-
 thread_local! {
     /// Something was shut, and the frames of its going are to be drawn.
     static LEAVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -245,14 +211,13 @@ pub(super) struct Panel {
     /// It opens once it is painted.
     opens: bool,
     folds: Option<Fold>,
-    /// What it is called from, or the body it comes out of.
-    pub origin: Option<[f32; 2]>,
+    /// The body it comes out of.
     pub born: Option<Body>,
     /// What it goes back into when it is shut.
     pub back_to: Option<Body>,
-    /// It was shut and is still seen to go: how many pictures of the screen
-    /// are left when another window does it for it.
-    leaving: Option<u8>,
+    /// It was shut and is still seen to go, by itself: another window in its
+    /// place would be there a moment too late.
+    leaving: bool,
     /// It is painted as it was for this many pictures of the screen: until the
     /// one it stands for is gone.
     stands: u8,
@@ -491,10 +456,9 @@ impl Panel {
                 ends: false,
                 opens: false,
                 folds: None,
-                origin: None,
                 born: None,
                 back_to: None,
-                leaving: None,
+                leaving: false,
                 stands: 0,
                 thick: None,
                 sheet: Sheet::default(),
@@ -665,18 +629,19 @@ impl Panel {
         let again = self.shown;
         let same = again && self.sheet.title == sheet.title;
         let plain = self.framed || self.calm;
-        // What is seen now, wherever it was going.
+        let left = std::mem::take(&mut self.leaving);
         // One that was being folded opens again from there.
-        let folded = self.leaving.is_some() && self.folds.is_some();
+        let folded = left && self.folds.is_some();
         // Only the same thing changes its size: another one just opens.
         let there = !plain && same && !folded;
         let there = (there && !self.simple).then(|| self.seen_body());
         let was_to = again.then(|| self.frame());
+        let was_place = (again || left).then_some(self.room);
+        let titled = self.sheet.title == sheet.title;
         let old: Vec<super::sheet::Cell> = match again && self.grows.is_some() {
             true => self.sheet.cells.clone(),
             false => Vec::new(),
         };
-        let left = self.leaving.take().is_some();
         self.thick = None;
         if !same {
             (self.scroll, self.wanted) = (0.0, 0.0);
@@ -734,7 +699,15 @@ impl Panel {
         if self.simple {
             self.born = None;
         }
-        if plain || (again && there.is_none()) {
+        // Another thing, or the same one somewhere else: Windows moves its window
+        // before what is in it, and it is not seen until both are there.
+        let moved = was_place
+            .is_some_and(|[x, y, w, h]| [w, h] == [to[2], to[3]] && [x, y] != [to[0], to[1]]);
+        if !self.framed && (again || left) && (!titled || (moved && self.simple)) {
+            self.unfolded();
+            self.root.SetOpacity(0.0)?;
+            (self.grows, self.ends, self.opens, self.stands) = (None, false, !self.calm, 0);
+        } else if plain || (again && there.is_none()) {
             self.grows = None;
         } else if there.is_none() && self.born.is_none() {
             // All that it is comes at once.
@@ -809,14 +782,7 @@ impl Panel {
     }
 
     /// Windows moves it from here on, however busy this thread is.
-    fn fold(
-        &mut self,
-        paint: &Paint,
-        opens: bool,
-        away: [f32; 2],
-        from: [f32; 2],
-        waits: Duration,
-    ) -> Result<()> {
+    fn fold(&mut self, paint: &Paint, opens: bool, away: [f32; 2], from: [f32; 2]) -> Result<()> {
         const PICTURES: usize = 12;
         let compositor = &paint.compositor;
         let pace = grow::pace(self.simple);
@@ -834,8 +800,6 @@ impl Panel {
         }
         ways.SetDuration(long.into())?;
         much.SetDuration(long.into())?;
-        ways.SetDelayTime(waits.into())?;
-        much.SetDelayTime(waits.into())?;
         self.root.SetOffset(at(from[0]))?;
         self.root.SetOpacity(from[1])?;
         self.root.StartAnimation(h!("Offset"), &ways)?;
@@ -843,7 +807,7 @@ impl Panel {
         self.folds = Some(Fold {
             opens,
             from,
-            since: Instant::now() + waits,
+            since: Instant::now(),
             long,
         });
         Ok(())
@@ -899,7 +863,7 @@ impl Panel {
         }
         let into = self.called_from();
         let from = self.folds.map_or([1.0, 0.0], |fold| fold.now());
-        self.fold(paint, true, into, from, Duration::ZERO)
+        self.fold(paint, true, into, from)
     }
 
     /// What is seen through it, in the shape of its body.
@@ -1059,7 +1023,7 @@ impl Panel {
         let Some(to) = back else {
             // Its picture is all that is left of it.
             self.sheet.cells.clear();
-            self.leaving = Some(if self.quiet { u8::MAX } else { 2 });
+            self.leaving = true;
             LEAVES.set(true);
             return;
         };
@@ -1085,7 +1049,7 @@ impl Panel {
         grow.melts = to.melts;
         self.grows = Some(grow);
         // One that has the keyboard gives it back, and another is seen to go.
-        self.leaving = Some(if self.quiet { u8::MAX } else { 2 });
+        self.leaving = true;
         LEAVES.set(true);
     }
 
@@ -1093,7 +1057,7 @@ impl Panel {
     fn gone(&mut self) {
         let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         self.sheet = Sheet::default();
-        (self.grows, self.leaving, self.origin) = (None, None, None);
+        (self.grows, self.leaving) = (None, false);
         // Nothing is kept for what is not seen.
         (self.surface, self.fresh, self.goes) = (None, None, false);
         (self.holds, self.ends, self.opens, self.seen) = (false, false, false, None);
@@ -1103,81 +1067,6 @@ impl Panel {
             .SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
     }
 
-    /// What another one has to be seen to do for it.
-    pub(super) fn leave(&self) -> Option<Leave> {
-        if self.leaving != Some(2) {
-            return None;
-        }
-        let grow = self.grows.as_ref().filter(|grow| grow.leaves);
-        let Some(grow) = grow.cloned() else {
-            return self.still().map(Leave::Folds);
-        };
-        Some(Leave::Grows(Box::new(Going {
-            grow,
-            at: self.at,
-            sheet: self.sheet.clone(),
-            scale: self.scale,
-            radius: self.radius,
-            dense: self.dense(),
-        })))
-    }
-    fn still(&self) -> Option<Still> {
-        let (picture, size) = self.seen.clone()?;
-        Some(Still {
-            picture,
-            size,
-            room: self.room,
-            body: self.body_now(),
-            into: self.called_from(),
-            from: self.folds.map_or([0.0, 1.0], |fold| fold.now()),
-            scale: self.scale,
-        })
-    }
-
-    /// It is the one that is seen to go, in the place of another.
-    pub(super) fn go_for(&mut self, one: Leave, paint: &Paint, skin: &Skin) -> Result<()> {
-        self.gone();
-        self.leaving = Some(u8::MAX);
-        match one {
-            Leave::Folds(one) => {
-                let [x, y, w, h] = one.room;
-                (self.at, self.scale, self.room) = ([x, y], one.scale, one.room);
-                self.radius = one.body.1 / one.scale;
-                self.sheet.size = [w, h].map(|side| side / one.scale);
-                let brush = paint
-                    .compositor
-                    .CreateSurfaceBrushWithSurface(&one.picture)?;
-                self.page.SetBrush(&brush)?;
-                self.page.SetSize(Vector2::new(one.size[0], one.size[1]))?;
-                self.behind(paint, skin.back)?;
-                self.hangs(one.room)?;
-                self.glass(one.body, one.room, one.size)?;
-                self.seen = Some((one.picture, one.size));
-                self.fold(paint, false, one.into, one.from, HANDS_OVER)?;
-                let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
-                let [x, y, w, h] = one.room.map(|side| side as i32);
-                unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how)? };
-            }
-            Leave::Grows(one) => {
-                let Going {
-                    grow,
-                    at,
-                    sheet,
-                    scale,
-                    radius,
-                    dense,
-                } = *one;
-                (self.scale, self.radius) = (scale, radius);
-                (self.at, self.sheet) = (at, sheet);
-                self.thick = Some(dense);
-                self.grows = Some(grow);
-                self.stands = 3;
-                self.ground(paint, skin)?;
-                self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            }
-        }
-        Ok(())
-    }
     /// How much of the fill it has: more where there is much to read.
     fn dense(&self) -> f32 {
         let large = self.sheet.view[1] > 0.0 && self.sheet.size[0] > 400.0;
@@ -1779,21 +1668,12 @@ impl Panel {
 
     /// One frame. True when nothing moves any more.
     pub(super) fn step(&mut self, paint: &Paint, skin: &Skin, find: Find, dt: f32) -> bool {
-        if let Some(left) = self.leaving {
-            if left != u8::MAX {
-                if left == 0 {
-                    self.gone();
-                    return true;
-                }
-                self.leaving = Some(left - 1);
-                return false;
-            }
+        if self.leaving {
             if self.grows.as_ref().is_none_or(|grows| !grows.leaves) {
-                // One that says something goes by itself.
                 if self.folds.is_none_or(|fold| fold.opens) {
                     let from = self.folds.map_or([0.0, 1.0], |fold| fold.now());
                     let into = self.called_from();
-                    if self.fold(paint, false, into, from, Duration::ZERO).is_err() {
+                    if self.fold(paint, false, into, from).is_err() {
                         self.folds = None;
                     }
                 }
