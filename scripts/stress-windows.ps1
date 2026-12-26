@@ -62,7 +62,11 @@ function Get-Tiles {
 }
 function Get-Tile([string]$Name) { Get-Tiles | Where-Object Name -Like "$Name*" | Select-Object -First 1 }
 function Click-Named([string]$Name) {
-  foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Children', $everything)) { if ($one.Current.Name -like $Name) { $at = $one.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; return } } }
+  # A busy PC may take a moment to open it.
+  foreach ($try in 1..5) {
+    foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Children', $everything)) { if ($one.Current.Name -like $Name) { $at = $one.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; return } } }
+    Start-Sleep -Milliseconds 400
+  }
   Trouble "nothing is called $Name"
 }
 function Read-Config { Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json }
