@@ -363,7 +363,7 @@ impl Gauge {
             if field.is_none() {
                 hint = cell.name.clone();
                 field = Some(if cell.look == Look::Paper {
-                    Field::new(&self.written, 20_000).lined()
+                    Field::new(&self.written, crate::clipboard::CLIP_EDIT_MAX).lined()
                 } else {
                     Field::new(&self.written, 200)
                 });

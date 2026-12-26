@@ -5,8 +5,7 @@ use super::*;
 use crate::clipboard_images::{self, ClipImage, Copied};
 use std::collections::HashSet;
 
-/// One clipboard-history entry (newest first). `text` is capped to keep the
-/// list light; ids are monotonic so a list can tell its items apart.
+/// One clipboard-history entry (newest first), with all of its text; ids are monotonic so a list can tell its items apart.
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub(crate) struct ClipEntry {
     pub(crate) id: u64,
@@ -25,7 +24,13 @@ pub(crate) const CLIP_HISTORY_MAX: usize = 60;
 
 pub(crate) const CLIP_HISTORY_HARD_MAX: usize = 200;
 
-pub(crate) const CLIP_TEXT_MAX: usize = 8000; // guard against pasting a huge document
+/// Longer than this, a text is not kept: half of one would be pasted some day
+/// as if it was whole.
+pub(crate) const CLIP_TEXT_MAX: usize = 200_000;
+/// All of them together, in bytes. The oldest go, favorites last.
+const CLIP_TEXTS_MAX: usize = 8 * 1024 * 1024;
+/// One can be written in up to this long.
+pub(crate) const CLIP_EDIT_MAX: usize = 20_000;
 
 pub(crate) const CLIP_DPAPI_MAGIC: &[u8] = b"booki-dpapi-v1\n";
 
@@ -65,14 +70,18 @@ pub(crate) fn clip_prune_locked(hist: &mut Vec<ClipEntry>, cfg: &Config) -> bool
         let cutoff = clip_now_ms().saturating_sub(max_age);
         hist.retain(|entry| entry.favorite || entry.ts >= cutoff);
     }
-    // Pictures share one allowance: the oldest go, favorites last.
-    let mut room = clipboard_images::MAX_TOTAL;
+    // Pictures share one allowance, and texts another: the oldest go,
+    // favorites last.
+    let (mut pictures, mut texts) = (clipboard_images::MAX_TOTAL, CLIP_TEXTS_MAX);
     let mut over = HashSet::new();
     for favorite in [true, false] {
         for entry in hist.iter().filter(|e| e.favorite == favorite) {
-            let Some(image) = &entry.image else { continue };
-            match room.checked_sub(image.bytes) {
-                Some(left) => room = left,
+            let (room, takes) = match &entry.image {
+                Some(image) => (&mut pictures, image.bytes),
+                None => (&mut texts, entry.text.len()),
+            };
+            match room.checked_sub(takes) {
+                Some(left) => *room = left,
                 None => {
                     over.insert(entry.id);
                 }
@@ -123,7 +132,8 @@ fn summary() -> ClipSummary {
     let hist = CLIP_HISTORY.lock().unwrap();
     ClipSummary {
         count: hist.len(),
-        preview: hist.first().map(|e| e.text.clone()),
+        // Its card has a line for it.
+        preview: hist.first().map(|e| e.text.chars().take(300).collect()),
         image: hist
             .first()
             .and_then(|e| Some(e.image.as_ref()?.id.clone())),
@@ -310,20 +320,15 @@ pub(crate) fn clip_looks_sensitive(text: &str) -> bool {
 /// Add or move to front a piece of clipboard text.
 pub(crate) fn clip_remember(text: &str) {
     let cfg = config::load();
-    let text = if text.chars().count() > CLIP_TEXT_MAX {
-        text.chars().take(CLIP_TEXT_MAX).collect::<String>()
-    } else {
-        text.to_string()
-    };
-    if text.trim().is_empty() {
+    if text.trim().is_empty() || text.chars().count() > CLIP_TEXT_MAX {
         return;
     }
     // A key of the Assistant never stays, whatever was chosen for the others.
-    let key = text.trim().starts_with("oc_sk_") && clip_looks_sensitive(&text);
-    if key || cfg.clipboard_sensitive_guard && clip_looks_sensitive(&text) {
+    let key = text.trim().starts_with("oc_sk_") && clip_looks_sensitive(text);
+    if key || cfg.clipboard_sensitive_guard && clip_looks_sensitive(text) {
         return;
     }
-    clip_push(&cfg, text, None);
+    clip_push(&cfg, text.to_string(), None);
 }
 
 /// Add or move to front a copied picture.
@@ -583,6 +588,28 @@ mod prune_tests {
         assert!(clip_prune_locked(&mut hist, &cfg));
         let ids: Vec<u64> = hist.iter().map(|e| e.id).collect();
         assert_eq!(ids, vec![5, 4, 2]);
+    }
+
+    #[test]
+    fn long_texts_are_whole_and_share_an_allowance_of_their_own() {
+        let cfg = Config {
+            clipboard_retention_days: 0,
+            ..Config::default()
+        };
+        let long = |id: u64, favorite: bool| ClipEntry {
+            text: "x".repeat(CLIP_TEXTS_MAX / 2 - 10),
+            ..entry(id, favorite)
+        };
+        let mut hist = vec![
+            entry(5, false),
+            long(4, false),
+            long(3, false),
+            long(2, true),
+        ];
+        assert!(clip_prune_locked(&mut hist, &cfg));
+        let ids: Vec<u64> = hist.iter().map(|e| e.id).collect();
+        assert_eq!(ids, vec![5, 4, 2], "a favorite stays");
+        assert_eq!(hist[1].text.len(), CLIP_TEXTS_MAX / 2 - 10);
     }
 
     #[test]

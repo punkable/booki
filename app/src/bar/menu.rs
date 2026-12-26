@@ -532,7 +532,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             };
             let private = Clip::Private(one.id, !one.private);
             all.push(row(glyph, text(says), does(private)));
-            if !one.image {
+            if one.writes {
                 all.push(row("pencil", text("clip.edit"), does(Clip::Edit(one.id))));
             }
             all.push(Item::Line);

@@ -26,7 +26,8 @@ pub(crate) struct Which {
     pub id: u64,
     pub kept: bool,
     pub private: bool,
-    pub image: bool,
+    /// It can be written in: it is a text, and not a whole book.
+    pub writes: bool,
 }
 
 #[derive(Default)]
@@ -217,7 +218,7 @@ impl Clips {
             id: one.id,
             kept: one.favorite,
             private: one.private,
-            image: one.image.is_some(),
+            writes: one.image.is_none() && one.text.len() <= crate::clipboard::CLIP_EDIT_MAX,
         };
         let row = Cell::new([x, y, wide, tall], Look::Plate, name)
             .says(&*info)
