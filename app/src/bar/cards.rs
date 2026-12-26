@@ -287,8 +287,8 @@ pub(crate) fn lay(value: &str, narrow: bool, [named, fits]: [bool; 2]) -> Lay {
     // An hour, a day or a temperature is known for what it is.
     let figure = value.starts_with(|c: char| c.is_ascii_digit() || c == '-');
     match () {
+        _ if narrow && nothing => Lay::Glyph,
         _ if named || !narrow => Lay::Both,
-        _ if nothing => Lay::Glyph,
         _ if figure => Lay::Value,
         _ if fits => Lay::GlyphAndValue,
         _ => Lay::Glyph,
@@ -1487,6 +1487,7 @@ mod tests {
         assert_eq!(lay("Games", true, room), Lay::Both);
         assert_eq!(lay("Madrid", false, tight), Lay::Both, "a wide one is read");
         assert_eq!(lay("—", true, small), Lay::Glyph);
+        assert_eq!(lay("—", true, room), Lay::Glyph, "a dash says nothing");
         assert_eq!(lay("12°", true, small), Lay::Value);
         assert_eq!(lay("On", true, small), Lay::GlyphAndValue);
         assert_eq!(lay("A very long network", true, tight), Lay::Glyph);
