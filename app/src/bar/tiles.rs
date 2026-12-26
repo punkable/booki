@@ -728,7 +728,7 @@ mod tests {
         assert_eq!(card(r"C:\Apps\launcher.exe", "Opera GX Browser"), browser);
         let tune = "shell:AppsFolder\\SpotifyAB.SpotifyMusic_zpd!Spotify";
         assert_eq!(card(tune, "Spotify"), Some(AppCard::Player));
-        assert_eq!(card(r"C:\Users\zenon\draw.exe", "Draw"), None);
+        assert_eq!(card(r"C:\Tools\zenon\draw.exe", "Draw"), None);
         assert_eq!(card(r"C:\Games\Frozen.exe", "Frozen"), None);
     }
 
