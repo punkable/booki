@@ -125,7 +125,7 @@ $env:BOOKI_SAMPLE = @{
 } | ConvertTo-Json -Depth 5 -Compress
 function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Where-Object Name -ne 'wallpaper.json' | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en'; iconSize = 48; spacing = 6; edgeGap = 14; magnification = $true; zoom = 1.35 }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en'; iconSize = 48; spacing = 8; edgeGap = 14; magnification = $true; zoom = 1.35 }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = if ($Page) { $Page } else { $null }; $null = [Booki.Desk]::SetCursorPos(4, 4)
@@ -162,7 +162,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
   $wears = { param($name) $icon, $file = $own[$name].Split(' '); $path = Join-Path $made "$file.exe"; if (-not (Test-Path $path)) { $null = New-Item -ItemType File $path }; @{ id = "o-$name"; kind = 'app'; name = $name; path = $path; icon = (Join-Path $art "$icon.png") } }
   $inside = { param($id, $name, $colour, $names) @{ id = $id; kind = 'group'; name = $name; style = @{ color = $colour }; children = @($names | ForEach-Object { $one = & $wears $_; $one.id = "$id-$_"; $one }) } }
   $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
-  $mica = @{ surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'custom'; accent = '#dfaa75'; cornerRadius = 20; iconSize = 50; spacing = 8 }
+  $ink = @{ surfaceStyle = 'ink'; colorSource = 'custom'; accent = '#dfaa75'; cornerRadius = 18; iconSize = 50; spacing = 8 }
   $keepsake = "Trip to Lisbon`nTickets, charger, umbrella"
   $nice = @((& $wears 'Browser'), (& $wears 'Mail'), (& $wears 'Chat'), (& $wears 'Code'), (& $inside 'studio' 'Studio' '#e67f45' @('Paint', 'Photos', 'Camera', 'Movies', 'Music', 'Notes', 'Books', 'Maps')), (& $inside 'play' 'Play' '#3f7f78' @('Games', 'Movies', 'Music', 'Store')), $album, @{ id = 'line'; kind = 'separator' },
     (& $widget 'clock' @{}), (& $widget 'weather' @{ city = 'Lisbon'; latitude = 38.72; longitude = -9.14 }), (& $widget 'system' @{ metrics = @('cpu', 'ram', 'disk') }), (& $widget 'media' @{ color = '#7d4470' }),
@@ -174,12 +174,12 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
     $grow = { $null = [Booki.Desk]::SetCursorPos(4, 4); Send-Keys '^{ESC}'; Start-Sleep -Milliseconds 500; Send-Keys '{ESC}' }
     $own = { param($Name) foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiPanel'))) { if ($window.Current.Name -like '*Settings*') { return $window } } }
     foreach ($page in 'home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'activity', 'plugins', 'system') {
-      Use-Booki "wide-$page" (@{ theme = 'light'; pinned = $nice } + $mica) $page { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1500; Save-Picture "wide-$page" }
+      Use-Booki "wide-$page" (@{ theme = 'light'; pinned = $nice } + $ink) $page { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1500; Save-Picture "wide-$page" }
     }
     '{"say": "On it. The ones you use most go first, and the rest in groups with a name. If you would rather keep something out of its group, tell me which and I leave it at hand.", "do": ["tidy"], "settings": {"theme": "dark", "iconSize": 44, "autoHideMode": "smart", "magnification": false}, "remember": ["Likes a tidy dock"], "next": ["Bring it back by day", "Make it smaller"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
     foreach ($big in $false, $true) {
       $label = if ($big) { 'chat-wide' } else { 'chat' }
-      Use-Booki $label (@{ theme = 'light'; pinned = $messy } + $mica) 'assistant' {
+      Use-Booki $label (@{ theme = 'light'; pinned = $messy } + $ink) 'assistant' {
         if ($big) { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1200 }
         Save-Picture "$label-1"; Send-Keys 'Tidy up my dock, and make it dark and out of my way'; Start-Sleep -Milliseconds 300; Save-Picture "$label-2"; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 6500; Save-Picture "$label-3"
         $yes = Find-In 'BookiPanel' 'Apply'; if ($yes) { Move-Hand $yes[0] $yes[1]; Push-Button; Start-Sleep -Milliseconds 2500; Save-Picture "$label-4" } else { Say "$label`: nothing to apply is in sight" }
@@ -206,7 +206,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
   if ($Moves) {
     Use-Ground 'day'; $away = { $null = [Booki.Desk]::SetCursorPos(960, 420) }
     $press = { param($Name, $What, $Wait = 1100) Slide-To $What[0] $What[1] 200; Start-Sleep -Milliseconds 700; Mark $Name; Push-Button; Start-Sleep -Milliseconds $Wait }
-    Use-Booki 'moves-panels' (@{ theme = 'light'; pinned = $nice; magnification = $false } + $mica) '' { & $away
+    Use-Booki 'moves-panels' (@{ theme = 'light'; pinned = $nice; magnification = $false } + $ink) '' { & $away
       $folder = Find-Tile 'Holidays*'; $group = Find-Tile 'Studio*'; $app = Find-Tile 'Mail*'; $clock = Find-Tile 'Clock*'
       Film-It 'moves-panels' { param($watch)
         & $press 'folder' $folder; & $press 'folderShuts' $folder; & $press 'group' $group; Slide-To 960 420 200; Mark 'groupShuts'; Push-Button; Start-Sleep -Milliseconds 1000
@@ -215,17 +215,17 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
         Mark 'finds'; [System.Windows.Forms.SendKeys]::SendWait('^% '); Start-Sleep -Milliseconds 1100; Mark 'findsShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
     # The other two ways: they fade, or are there at once.
     foreach ($how in 'simple', 'none') {
-      Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; motion = $how; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { & $away
+      Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; motion = $how; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { & $away
         Film-It "moves-$how" { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Slide-To $pill[0] $pill[1] 250; Mark 'dock'; Push-Button; Start-Sleep -Milliseconds 900; $folder = Find-Tile 'Holidays*'; & $press 'folder' $folder; & $press 'folderShuts' $folder; Mark 'leaves'; Slide-To 960 420 200; Start-Sleep -Milliseconds 1500; Mark 'end' } }
     }
-    Use-Booki 'moves-tiles' (@{ theme = 'light'; pinned = $nice } + $mica) '' { & $away
+    Use-Booki 'moves-tiles' (@{ theme = 'light'; pinned = $nice } + $ink) '' { & $away
       $mail = Find-Tile 'Mail*'; $code = Find-Tile 'Code*'; $chat = Find-Tile 'Chat*'
       Film-It 'moves-tiles' { param($watch)
         Mark 'name'; Slide-To $mail[0] $mail[1] 300; Start-Sleep -Milliseconds 1000; Mark 'nextName'; Slide-To $chat[0] $chat[1] 200; Start-Sleep -Milliseconds 700; Mark 'noName'; Slide-To 960 420 200; Start-Sleep -Milliseconds 700
         Slide-To $mail[0] $mail[1] 200; $null = [Booki.Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Mark 'drags'; Slide-To ($code[0] + 14) $code[1] 700; Mark 'drops'; [Booki.Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900
         $chat = Find-Tile 'Chat*'; Slide-To $chat[0] $chat[1] 200; [Booki.Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Slide-To $chat[0] ($chat[1] - 260) 500; Mark 'leaves'; [Booki.Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1300
         $undo = Find-In 'BookiPanel' 'Undo*'; if ($undo) { Slide-To $undo[0] $undo[1] 200; Mark 'undo'; Push-Button; Start-Sleep -Milliseconds 1200 } else { Say 'moves: there is no Undo' }; Mark 'end' } }
-    Use-Booki 'moves-prefs' (@{ theme = 'light'; pinned = $nice } + $mica) 'notch' { & $away
+    Use-Booki 'moves-prefs' (@{ theme = 'light'; pinned = $nice } + $ink) 'notch' { & $away
       $in = { param($Name) $one = Find-In 'BookiPanel' $Name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $Name; Push-Button; Start-Sleep -Milliseconds 700 } else { Say "moves: there is no $Name" } }
       Film-It 'moves-prefs' { param($watch) & $in 'Focus timer'; & $in 'Floating notch'; & $in 'Hide and place'; & $in 'Hide in fullscreen'; & $in 'Never'; & $in 'Appearance'; & $in 'Home'; Mark 'end' } }
     Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
@@ -237,45 +237,45 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
       $pill = Find-In 'BookiHands' 'Show*'; if (-not $pill) { throw 'there is no notch' }
       Slide-To $pill[0] $pill[1] 300; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1300; Mark 'leaves'; Slide-To 960 560 250; Start-Sleep -Milliseconds 1700; Mark 'end' }
     foreach ($edge in 'bottom', 'top', 'left', 'right') {
-      Use-Booki "flow-$edge" (@{ theme = 'light'; pinned = @($nice | Select-Object -First 11); edge = $edge; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It "flow-$edge" $round }
+      Use-Booki "flow-$edge" (@{ theme = 'light'; pinned = @($nice | Select-Object -First 11); edge = $edge; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It "flow-$edge" $round }
     }
-    Use-Booki 'flow-tab' (@{ theme = 'dark'; pinned = $nice; notchPosition = 'start'; autoHideMode = 'edge'; notchMode = 'attached' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It 'flow-tab' $round }
+    Use-Booki 'flow-tab' (@{ theme = 'dark'; pinned = $nice; notchPosition = 'start'; autoHideMode = 'edge'; notchMode = 'attached' } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It 'flow-tab' $round }
     # Turned round half way, again and again.
-    Use-Booki 'flow-hurry' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
+    Use-Booki 'flow-hurry' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
       Film-It 'flow-hurry' { param($watch) $pill = Find-In 'BookiHands' 'Show*'; foreach ($n in 1..4) { Slide-To $pill[0] $pill[1] 120; Mark "press$n"; Push-Button; Start-Sleep -Milliseconds (120 * $n); Slide-To 960 560 90; Start-Sleep -Milliseconds (160 + 130 * $n) }; Start-Sleep -Milliseconds 1200; Mark 'end' } }
     # A window that wants the room.
-    Use-Booki 'flow-smart' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'smart'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 300)
+    Use-Booki 'flow-smart' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'smart'; notchMode = 'floating' } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 300)
       Film-It 'flow-smart' { param($watch) $code = "Add-Type -A System.Windows.Forms; `$f = New-Object Windows.Forms.Form; `$f.Text = 'Work'; `$f.StartPosition = 'Manual'; `$f.Left = 460; `$f.Top = 420; `$f.Width = 1000; `$f.Height = 640; `$f.BackColor = 'White'; `$t = New-Object Windows.Forms.Timer; `$t.Interval = 3500; `$t.add_Tick({ `$f.Close() }); `$t.Start(); `$f.Show(); `$f.Hide(); [Windows.Forms.Application]::Run(`$f)"
         Mark 'opens'; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))); Start-Sleep -Milliseconds 8000; Mark 'end' } }
     # The notch under the pointer: its line, and then all of it.
-    Use-Booki 'flow-hover' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true } } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
+    Use-Booki 'flow-hover' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true } } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
       Film-It 'flow-hover' { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Mark 'over'; Slide-To $pill[0] $pill[1] 300; Start-Sleep -Milliseconds 2600; Mark 'leaves'; Slide-To 960 560 250; Start-Sleep -Milliseconds 1500; Mark 'end' } }
     # The notch, open, turns into the dock; the dot, opened to be read, stays beside it.
     foreach ($kind in 'floating', 'smart') {
-      Use-Booki "flow-one-$kind" (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = $kind; notchLive = @{ hoverPreview = $true } } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
+      Use-Booki "flow-one-$kind" (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = $kind; notchLive = @{ hoverPreview = $true } } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560)
         Film-It "flow-one-$kind" { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Slide-To $pill[0] $pill[1] 250; Start-Sleep -Milliseconds 1700; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1500; Slide-To 700 985 300; Start-Sleep -Milliseconds 900; Mark 'leaves'; Slide-To 960 560 250; Start-Sleep -Milliseconds 1500; Mark 'end' } }
     }
     # A panel, a group and a menu: each opens from what it was called from, and goes back.
-    Use-Booki 'flow-panels' (@{ theme = 'light'; pinned = $nice } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); $group = Find-Tile 'Studio*'; $clock = Find-Tile 'Clock*'; $system = Find-Tile 'System*'
+    Use-Booki 'flow-panels' (@{ theme = 'light'; pinned = $nice } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); $group = Find-Tile 'Studio*'; $clock = Find-Tile 'Clock*'; $system = Find-Tile 'System*'
       Film-It 'flow-panels' { param($watch) Slide-To $group[0] $group[1] 250; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1100; if ($clock) { Slide-To $clock[0] $clock[1] 250; Mark 'clock'; Push-Button; Start-Sleep -Milliseconds 1100 }; if ($system) { Slide-To $system[0] $system[1] 250; Mark 'system'; Push-Button; Start-Sleep -Milliseconds 1100 }; Mark 'shuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
     # With the animations of Windows off nothing flows: it is there, or it is not.
     Add-Type -Namespace Booki -Name Calm -MemberDefinition '[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint what, uint a, System.IntPtr b, uint keep);'
     $null = [Booki.Calm]::SystemParametersInfo(0x1043, 0, [IntPtr]::Zero, 3)
-    Use-Booki 'flow-calm' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating' } + $mica) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It 'flow-calm' $round }
+    Use-Booki 'flow-calm' (@{ theme = 'light'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { $null = [Booki.Desk]::SetCursorPos(960, 560); Film-It 'flow-calm' $round }
     $null = [Booki.Calm]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)
     Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
   }
   # She is not in her pond: in the film she is drawn over it, and moves.
   # The icons, a group and a folder of photos.
   Use-Ground 'pond-day'
-  Use-Booki 'film-dock' (@{ theme = 'light'; pinned = $nice } + $mica) '' {
+  Use-Booki 'film-dock' (@{ theme = 'light'; pinned = $nice } + $ink) '' {
     $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1]); $first = Find-Tile 'Browser*'; $studio = Find-Tile 'Studio*'; $album = Find-Tile 'Holidays*'; $row = $first[1]
     Film-It 'dock' { param($watch) Slide-To ($first[0] - 10) $row 700; Mark 'sweep'; Slide-To $album[0] $row 1500; Slide-To $first[0] $row 1300; Slide-To $studio[0] $row 600; Mark 'group'; Push-Button; Start-Sleep -Milliseconds 1700
       Slide-To $album[0] $row 400; Mark 'folder'; Push-Button; Start-Sleep -Milliseconds 2600; Mark 'end' }
   }
   # The dock goes away, and the notch is what is left.
   Use-Ground 'pond-night'
-  Use-Booki 'film-notch' (@{ theme = 'dark'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $false; notchLive = @{ hoverPreview = $true } } + $mica) '' {
+  Use-Booki 'film-notch' (@{ theme = 'dark'; pinned = $nice; autoHideMode = 'edge'; notchMode = 'floating'; notchAgents = $false; notchLive = @{ hoverPreview = $true } } + $ink) '' {
     $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 24; $null = [Booki.Desk]::SetCursorPos(760, 640)
     Film-It 'notch' { param($watch) Start-Sleep -Milliseconds 500; Slide-To $half $low 800; Mark 'over'; Start-Sleep -Milliseconds 2600; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 1800; Slide-To 900 600 700; Mark 'leaves'; Start-Sleep -Milliseconds 1800; Mark 'end' }
   }
@@ -284,7 +284,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
   $env:BOOKI_ANSWERS = Join-Path $env:TEMP 'answers.txt'
   '{"say": "On it. The ones you use most go first, and the rest in groups with a name.", "do": ["tidy"]}' | Set-Content $env:BOOKI_ANSWERS -Encoding utf8NoBOM
   $album = @{ id = 'holidays'; kind = 'folder'; name = 'Holidays'; path = $photos; icon = (Join-Path $art 'folder.png') }
-  Use-Booki 'film-magic' (@{ theme = 'light'; pinned = $messy } + $mica) '' {
+  Use-Booki 'film-magic' (@{ theme = 'light'; pinned = $messy } + $ink) '' {
     $null = [Booki.Desk]::SetCursorPos($home2[0], $home2[1])
     Film-It 'magic' { param($watch) $her = Find-In 'BookiHands' 'Assistant*'; Slide-To $her[0] $her[1] 700; Mark 'press'; Push-Button; Start-Sleep -Milliseconds 700; Slide-To ($her[0] - 420) ($her[1] - 420) 500; Mark 'types'
       foreach ($letter in 'Tidy up my dock, please'.ToCharArray()) { [System.Windows.Forms.SendKeys]::SendWait([string]$letter); Start-Sleep -Milliseconds 45 }; Start-Sleep -Milliseconds 250; Mark 'asks'; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
@@ -310,14 +310,14 @@ foreach ($one in @(@('light', 'day'), @('dark', 'night'))) {
 }
 # One dock, six styles, short enough for the largest: those of Settings, as `styles()` in prefs/look.rs has them.
 Use-Ground 'day'
-foreach ($look in @(@{ n = 'booki'; surfaceStyle = 'glass' }, @{ n = 'windows'; surfaceStyle = 'acrylic'; iconSize = 40; spacing = 4; cornerRadius = 8 }, @{ n = 'desk'; surfaceStyle = 'mica'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; spacing = 8; cornerRadius = 18 },
-    @{ n = 'air'; surfaceStyle = 'none'; iconSize = 56; spacing = 10; cornerRadius = 12 }, @{ n = 'ink'; surfaceStyle = 'solid'; accent = '#8d96a3'; theme = 'dark'; iconSize = 44; cornerRadius = 22 }, @{ n = 'candy'; surfaceStyle = 'clear'; surfaceColor = 'accent'; accent = '#e8639b'; iconSize = 52; spacing = 8; cornerRadius = 24 })) {
-  $config = @{ theme = 'light'; cornerRadius = 16; pinned = @($pins | Where-Object { $_.widget -notin 'notes', 'focus' }) }; foreach ($key in $look.Keys) { if ($key -ne 'n') { $config[$key] = $look[$key] } }
+foreach ($look in @(@{ n = 'booki'; surfaceStyle = 'ink'; spacing = 8 }, @{ n = 'windows'; surfaceStyle = 'ink'; surfaceColor = 'accent'; colorSource = 'windows'; iconSize = 40; spacing = 4; cornerRadius = 8 }, @{ n = 'desk'; surfaceStyle = 'solid'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; spacing = 8; cornerRadius = 18 },
+    @{ n = 'air'; surfaceStyle = 'none'; iconSize = 56; spacing = 10; cornerRadius = 12 }, @{ n = 'ink'; surfaceStyle = 'solid'; accent = '#8d96a3'; theme = 'dark'; iconSize = 44; cornerRadius = 22 }, @{ n = 'candy'; surfaceStyle = 'glass'; surfaceColor = 'accent'; accent = '#e8639b'; iconSize = 52; spacing = 8; cornerRadius = 24 })) {
+  $config = @{ theme = 'light'; cornerRadius = 17; pinned = @($pins | Where-Object { $_.widget -notin 'notes', 'focus' }) }; foreach ($key in $look.Keys) { if ($key -ne 'n') { $config[$key] = $look[$key] } }
   Use-Booki "look-$($look.n)" $config '' $null
 }
 # What moves.
 $half = [int]($wide / 2)
-Use-Booki 'moves' @{ surfaceStyle = 'glass'; theme = 'light' } '' {
+Use-Booki 'moves' @{ surfaceStyle = 'ink'; theme = 'light' } '' {
   $from = Find-Tile 'Chrome*'; $to = Find-Tile 'Weather*'; $row = $from[1]
   # The whole of what grows, there and back: a number with a point, or it goes in two jumps.
   Save-Clip 'clip-magnify' @(([Math]::Max(0, $from[0] - 90)), ($tall - 230), 1280, 230) 110 { param($n) $part = [Math]::Sin([Math]::Min(1.0, $n / 100.0) * [Math]::PI); $null = [Booki.Desk]::SetCursorPos([int]($from[0] - 50 + ($to[0] - $from[0] - 60) * $part), $row) }

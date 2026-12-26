@@ -58,7 +58,7 @@ const social = (lang, dark, tall) => {
     <p style="position:absolute;left:80px;top:${84 + 158}px;font:500 40px/1.25 Inter;letter-spacing:-.01em;color:${ink}">${SAYS[lang]}</p>`;
 };
 const looks = ["booki", "windows", "desk", "air", "ink", "candy"];
-const panel = (name, x, y, scale = 1.1) => placed(part(name, places[name], scale, null, `border-radius:${8 * scale}px`), x, y);
+const panel = (name, x, y, scale = 1.1) => placed(part(name, places[name], scale, null, `border-radius:${18 * scale}px`), x, y);
 
 const pictures = {
   "banner-light": [1600, 730, () => banner(false), "#f3e4cb"],

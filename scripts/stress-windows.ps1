@@ -255,7 +255,7 @@ Use-Booki 'hands' @{} {
 }
 Remove-Item $desktop -Recurse -Force -ErrorAction SilentlyContinue
 # What it is made of, each over the same page.
-foreach ($stuff in 'glass', 'acrylic', 'mica', 'clear', 'solid', 'none') {
+foreach ($stuff in 'ink', 'glass', 'solid', 'none') {
   foreach ($theme in 'dark', 'light') {
     Use-Booki "material-$stuff-$theme" @{ surfaceStyle = $stuff; theme = $theme } {
       Start-Process powershell -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object Windows.Forms.Form -Property @{ Text = 'A page'; StartPosition = 'Manual'; Left = 420; Top = 380; Width = 420; Height = 360; BackColor = 'White' }; `$t = New-Object Windows.Forms.Label -Property @{ Dock = 'Fill'; Font = 'Segoe UI,13'; Text = ('Words behind the dock, to see what it does. ' * 40) }; `$f.Controls.Add(`$t); `$f.ShowDialog()"
