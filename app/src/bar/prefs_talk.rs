@@ -233,24 +233,20 @@ impl Stage {
             }
             return self.keep_prefs();
         }
-        spawn(async move {
-            let mut patch = serde_json::Map::new();
-            let mut now = serde_json::to_value(&*crate::config::snapshot()).unwrap_or_default();
-            for (path, value) in all {
-                // "notchLive.media" is kept with the rest of its own.
-                let whole = path.split('.').next().unwrap_or(&path).to_string();
-                super::prefs::build::put(&mut now, &path, value);
-                patch.insert(whole.clone(), now[&whole].clone());
-            }
-            let patch = Some(Value::Object(patch));
-            let saved = crate::settings_file::save_config(None, patch, None, None).await;
-            if let Err(error) = saved {
-                log::warn!("assistant: a change was not saved: {error}");
-                super::desk::fail("status.saveError");
-            }
-            crate::bar::look_again();
-            super::screen::tell(super::screen::Tell::Settings);
-        });
+        let mut patch = serde_json::Map::new();
+        let mut now = serde_json::to_value(&self.cfg).unwrap_or_default();
+        for (path, value) in all {
+            // "notchLive.media" is kept with the rest of its own.
+            let whole = path.split('.').next().unwrap_or(&path).to_string();
+            super::prefs::build::put(&mut now, &path, value);
+            patch.insert(whole.clone(), now[&whole].clone());
+        }
+        if let Err(error) = crate::settings_file::change_settings(Value::Object(patch)) {
+            log::warn!("assistant: a change was not saved: {error}");
+            super::desk::fail("status.saveError");
+        }
+        crate::bar::look_again();
+        super::screen::tell(super::screen::Tell::Settings);
     }
 
     /// Have the dock put right, on this PC and at once.

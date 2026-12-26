@@ -128,6 +128,14 @@ pub(crate) struct Notes {
 
 impl Notes {
     fn show(&mut self, note: Note, now: Instant) {
+        // One that waits to be answered was not answered by this: a reminder is
+        // there again after what was just done is said.
+        let waits = |old: &Note| old.news && (old.urgent || !old.buttons.is_empty());
+        if let Some(old) = self.now.take().filter(waits) {
+            if old != note {
+                self.waiting.push_front(old);
+            }
+        }
         self.until = note.stays.map(|stays| now + stays);
         self.now = Some(note);
     }
@@ -153,8 +161,12 @@ impl Notes {
         } else {
             self.waiting.push_back(note);
         }
-        let old = (self.waiting.len() > WAIT).then(|| self.waiting.pop_front());
-        (false, old.flatten())
+        if self.waiting.len() <= WAIT {
+            return (false, None);
+        }
+        // The oldest goes, and what cannot wait is the last to.
+        let old = self.waiting.iter().position(|note| !note.urgent);
+        (false, self.waiting.remove(old.unwrap_or(0)))
     }
 
     /// What is on the screen was answered, or its time is over.
@@ -478,6 +490,33 @@ mod tests {
         }
         let old = notes.say(news("more"), false, start).1.unwrap();
         assert_eq!(old.text, "0");
+    }
+
+    #[test]
+    fn a_reminder_is_there_again_after_something_else_is_said() {
+        let (mut notes, start) = (Notes::default(), Instant::now());
+        let rings = Note {
+            urgent: true,
+            ..Note::news(
+                "bell",
+                "Call Ana",
+                vec![Button::new("", "Done", Act::Close)],
+            )
+        };
+        notes.say(rings.clone(), false, start);
+        assert!(notes.say(Note::done("trash", "Removed"), false, start).0);
+        assert_eq!(shown(&notes), "Removed");
+        assert!(notes.due(true, false, start + SOME), "even if it is quiet");
+        assert_eq!(shown(&notes), "Call Ana");
+        // Answered, it does not come back.
+        notes.end();
+        assert!(!notes.due(false, false, start + LONG));
+        // And of too many, it is not the one that goes.
+        notes.say(Note::ask("trash", "Empty it?"), false, start);
+        for at in 0..WAIT {
+            notes.say(news(&format!("{at}")), false, start);
+        }
+        assert_eq!(notes.say(rings, false, start).1.unwrap().text, "0");
     }
 
     #[test]

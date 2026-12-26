@@ -756,6 +756,25 @@ mod migration_tests {
     }
 
     #[test]
+    fn a_change_of_settings_touches_only_what_it_names() {
+        let all = |cfg: &Config| serde_json::to_value(cfg).unwrap();
+        let mut cfg = Config::default();
+        let mut before = all(&cfg);
+        store::put_on(&mut cfg, &serde_json::json!({ "iconSize": 61 })).unwrap();
+        before["iconSize"] = 61.into();
+        assert_eq!(all(&cfg), before);
+        for wrong in [
+            serde_json::json!({ "revision": 9 }),
+            serde_json::json!({ "iconSize": 40, "nothingLikeThis": 1 }),
+            serde_json::json!({ "iconSize": "large" }),
+            serde_json::json!(3),
+        ] {
+            assert!(store::put_on(&mut cfg, &wrong).is_err(), "{wrong}");
+            assert_eq!(all(&cfg), before, "nothing of it stays: {wrong}");
+        }
+    }
+
+    #[test]
     fn old_finishes_become_a_style_and_a_fill() {
         for (old, tint, want, want_color) in [
             ("acrylic", "", "glass", "auto"),

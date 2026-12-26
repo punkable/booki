@@ -199,22 +199,26 @@ pub fn save(config: &Config) -> Result<(), String> {
     .map(drop)
 }
 
-/// Merge only edited top-level keys while holding the same lock as all writes.
-pub fn patch(patch: serde_json::Value) -> Result<Config, String> {
-    patch_checked(patch, None, None)
+/// These settings, by their names, with the rest as they are.
+pub(super) fn put_on(current: &mut Config, patch: &serde_json::Value) -> Result<(), String> {
+    let mut all = serde_json::to_value(&*current).map_err(|e| e.to_string())?;
+    for (key, value) in patch.as_object().ok_or("invalid config patch")? {
+        if key == "revision" || all.get(key).is_none() {
+            return Err(format!("unknown or protected config field: {key}"));
+        }
+        all[key] = value.clone();
+    }
+    *current = serde_json::from_value(all).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
-pub fn patch_checked(
-    patch: serde_json::Value,
-    base: Option<&serde_json::Value>,
-    expected: Option<u64>,
-) -> Result<Config, String> {
-    update(|current| {
-        let now = serde_json::to_value(&*current).map_err(|e| e.to_string())?;
-        let merged = crate::config_transaction::merge(now, &patch, base, expected)?;
-        *current = serde_json::from_value(merged).map_err(|e| e.to_string())?;
-        Ok(())
-    })
+pub fn patch(patch: serde_json::Value) -> Result<Config, String> {
+    update(|current| put_on(current, &patch))
+}
+
+/// The same from the thread that draws (`update_soon`).
+pub fn patch_soon(patch: serde_json::Value) -> Result<(), String> {
+    update_soon(|current| put_on(current, &patch))
 }
 
 /// Change the latest settings, and be sure that it is on the disk. It waits for

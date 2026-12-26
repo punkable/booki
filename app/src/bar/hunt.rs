@@ -201,7 +201,9 @@ impl Picks {
     /// Twice is a habit: enough to pass a better-looking match; once only
     /// settles a tie.
     fn learned(&self, query: &str, key: &str) -> f32 {
-        let known = self.0.iter().find(|(own, _)| own == query);
+        // Of a long one its beginning is what was learned.
+        let query: String = query.chars().take(LETTERS).collect();
+        let known = self.0.iter().find(|(own, _)| own == query.trim());
         let times = known.and_then(|(_, all)| all.iter().find(|(own, _)| own == key));
         times.map_or(0.0, |(_, times)| (4.0 + times * 7.0).min(24.0))
     }

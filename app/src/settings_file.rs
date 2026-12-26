@@ -2,30 +2,15 @@
 //! putting them into effect.
 use super::*;
 
-// Async so the fsync'd write never stalls the dock's UI thread (Settings
-// saves on every slider step).
-pub(crate) async fn save_config(
-    config: Option<Config>,
-    patch: Option<serde_json::Value>,
-    base: Option<serde_json::Value>,
-    expected_revision: Option<u64>,
-) -> Result<Config, String> {
-    let (before, config) = util::blocking(move || {
-        let before = config::load();
-        let after = if let Some(patch) = patch {
-            config::patch_checked(patch, base.as_ref(), expected_revision)
-        } else if let Some(config) = config {
-            config::save(&config).map(|_| config::load())
-        } else {
-            Err("missing config or patch".into())
-        };
-        after.map(|after| (before, after))
-    })
-    .await??;
-    // Settings saves on every toggle and slider step. Touch the windows and the
-    // clipboard file only when a setting they depend on changed: each of these
-    // runs on the UI thread or rewrites a file, and doing all of them on every
-    // save made Settings and the dock stall.
+/// What was changed in Settings, by its names. It is so from this moment, in the
+/// order it was asked for, and is written in a moment by another thread.
+pub(crate) fn change_settings(patch: serde_json::Value) -> Result<(), String> {
+    let before = config::snapshot();
+    config::patch_soon(patch)?;
+    let now = config::snapshot();
+    if before.capture_visible != now.capture_visible {
+        apply_capture_policy(now.capture_visible);
+    }
     let clip = |c: &Config| {
         (
             c.clipboard_persist,
@@ -34,13 +19,11 @@ pub(crate) async fn save_config(
             c.clipboard_sensitive_guard,
         )
     };
-    if clip(&before) != clip(&config) {
-        clip_apply_config(&config);
+    if clip(&before) != clip(&now) {
+        // It rewrites a file. The last one to do it finds the last settings.
+        std::thread::spawn(|| clip_apply_config(&config::snapshot()));
     }
-    if before.capture_visible != config.capture_visible {
-        apply_capture_policy(config.capture_visible);
-    }
-    Ok(config)
+    Ok(())
 }
 pub(crate) fn acknowledge_config_recovery() -> Result<(), String> {
     if config::recovery_status().blocked {

@@ -88,8 +88,6 @@ pub(crate) enum Fact {
     Programs(Vec<Program>),
     Taken(Vec<String>),
     Update(Update),
-    /// These were kept, or could not be.
-    Kept(Map<String, Value>, bool),
     Told(u8, &'static str),
     /// A folder was chosen for a setting.
     Chosen(&'static str, Value),
@@ -553,14 +551,6 @@ impl Stage {
                 if open.state.page == "profiles" {
                     open.panel.scroll_to(0.0);
                 }
-            }
-            Fact::Kept(kept, well) => {
-                // What was changed again meanwhile still waits.
-                open.waits.retain(|key, value| kept.get(key) != Some(value));
-                if !well {
-                    open.state.told = Some((3, text("status.saveError").into()));
-                }
-                self.refresh();
             }
             Fact::Chosen(path, value) => {
                 self.set_pref(path, value);
@@ -1381,17 +1371,18 @@ impl Stage {
         if open.waits.is_empty() {
             return;
         }
-        let all = open.waits.clone();
-        spawn(async move {
-            let patch = Value::Object(all.clone());
-            let saved = crate::settings_file::save_config(None, Some(patch), None, None).await;
-            if let Err(error) = &saved {
-                log::warn!("Settings: a change was not saved: {error}");
+        let all = std::mem::take(&mut open.waits);
+        match crate::settings_file::change_settings(Value::Object(all)) {
+            Ok(()) => {
+                crate::bar::look_again();
+                tell(Tell::Settings);
             }
-            crate::bar::look_again();
-            tell(Tell::Settings);
-            know(Fact::Kept(all, saved.is_ok()));
-        });
+            Err(error) => {
+                log::warn!("Settings: a change was not saved: {error}");
+                open.state.told = Some((3, text("status.saveError").into()));
+            }
+        }
+        self.refresh();
     }
 
     /// The viewer goes back to the dock once a way to move was seen.
