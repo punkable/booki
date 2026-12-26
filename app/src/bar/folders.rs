@@ -79,7 +79,8 @@ impl Stage {
     pub(super) fn open_flyout(&mut self, id: &str, anchor: Anchor, keys: bool) {
         self.close_panels();
         let Some(pin) = self.any_pin(id) else { return };
-        let flyout = Flyout::new(&pin, words(native_text::current()));
+        let slim = self.cfg.group_opens == "list" && pin.kind == "group" && id != super::pins::HUB;
+        let flyout = Flyout::new(&pin, words(native_text::current()), slim);
         let folder = flyout.folder;
         self.desk.flyout = Some(flyout);
         self.desk.fly_anchor = anchor;
@@ -140,6 +141,7 @@ impl Stage {
             measure: &measure,
             card: &|pin| card(pin, &sight),
             tallest: self.tallest(),
+            usual: &self.cfg.group_look,
         };
         Some(flyout.sheet(&pin, &on))
     }
@@ -285,7 +287,7 @@ impl Stage {
         }
     }
 
-    fn use_in_flyout(&mut self, act: Act, held: Held) {
+    pub(super) fn use_in_flyout(&mut self, act: Act, held: Held) {
         if self.run_in_flyout(&act) {
             return;
         }
@@ -314,10 +316,7 @@ impl Stage {
                 let at = self.shown.iter().position(|shown| shown.tile.id == *id);
                 self.open_flyout(id, self.beside_tile(at), false);
             }
-            if let Some(flyout) = &mut self.desk.flyout {
-                flyout.looks = true;
-            }
-            self.show_flyout(false);
+            self.edit_group(false);
             return true;
         }
         let Some(flyout) = &mut self.desk.flyout else {
@@ -326,12 +325,8 @@ impl Stage {
         let mut kept = None;
         match act {
             Act::Rename(id) if *id == flyout.id => {
-                flyout.writing = Writing::Name;
                 self.close_menu();
-                self.show_flyout(false);
-                if let Some(fly) = &mut self.desk.fly {
-                    fly.write_in(true);
-                }
+                self.edit_group(true);
                 return true;
             }
             Act::View(view) => kept = Some(flyout.see_as(view)),
@@ -339,7 +334,15 @@ impl Stage {
                 kept = Some(flyout.sort(order));
                 self.read_folder(0);
             }
-            Act::Look => flyout.looks = !flyout.looks,
+            Act::Look if flyout.looks => {
+                self.end_edition();
+                return true;
+            }
+            Act::Look => {
+                self.edit_group(false);
+                return true;
+            }
+            Act::Unfold(which) => flyout.unfolded.push(which),
             Act::Search => {
                 let on = flyout.writing != Writing::Search;
                 flyout.writing = if on {
@@ -370,7 +373,8 @@ impl Stage {
                 self.read_folder(0);
             }
             Act::Style(id, ..) if flyout.looks && *id == flyout.id => {
-                // Chosen where it is seen: it stays.
+                // Chosen where it is seen: it stays, and what was written too.
+                self.keep_group_name();
                 if let Act::Style(id, key, value) = act.clone() {
                     self.change(|pins| pins::style(pins, &id, key, value));
                 }
@@ -423,8 +427,7 @@ impl Stage {
     fn entered_in_flyout(&mut self, held: Held) {
         let writing = self.desk.flyout.as_ref().map(|flyout| flyout.writing);
         if writing == Some(Writing::Name) {
-            self.keep_group_name();
-            return self.show_flyout(false);
+            return self.end_edition();
         }
         // The first of what the search left.
         let first = self.desk.fly.as_ref().and_then(|fly| {
@@ -436,18 +439,46 @@ impl Stage {
         }
     }
 
-    fn keep_group_name(&mut self) {
+    /// Its name, how it is seen, its colour and its drawing; `writes`: its
+    /// name to begin with.
+    fn edit_group(&mut self, writes: bool) {
         let Some(flyout) = &mut self.desk.flyout else {
+            return;
+        };
+        (flyout.looks, flyout.writing) = (true, Writing::Name);
+        self.show_flyout(false);
+        if let Some(fly) = self.desk.fly.as_mut().filter(|_| writes) {
+            fly.write_in(true);
+        }
+    }
+
+    /// Back to what it holds, with all that was chosen.
+    fn end_edition(&mut self) {
+        self.keep_group_name();
+        if let Some(flyout) = &mut self.desk.flyout {
+            (flyout.looks, flyout.writing) = (false, Writing::Nothing);
+            flyout.unfolded.clear();
+        }
+        self.show_flyout(false);
+    }
+
+    /// What is written of its name, while it is being edited.
+    fn keep_group_name(&mut self) {
+        let Some(flyout) = &self.desk.flyout else {
             return;
         };
         if flyout.writing != Writing::Name {
             return;
         }
-        flyout.writing = Writing::Nothing;
         let id = flyout.id.clone();
+        let words = words(native_text::current());
+        let was = self
+            .any_pin(&id)
+            .map(|pin| super::tiles::name_of(&pin, words));
         let written = self.desk.fly.as_mut().and_then(Panel::field);
         let name = written.map(|field| field.text().trim().to_string());
-        if let Some(name) = name.filter(|name| !name.is_empty()) {
+        let name = name.filter(|name| !name.is_empty() && Some(name) != was.as_ref());
+        if let Some(name) = name {
             self.change(|pins| {
                 if let Some(pin) = pins::find_mut(pins, &id) {
                     pin.name = name;
@@ -461,10 +492,10 @@ impl Stage {
         let Some(flyout) = &mut self.desk.flyout else {
             return;
         };
-        if flyout.writing == Writing::Name || flyout.looks {
-            flyout.writing = Writing::Nothing;
-            flyout.looks = false;
-        } else if flyout.writing == Writing::Search && !flyout.query.is_empty() {
+        if flyout.looks {
+            return self.end_edition();
+        }
+        if flyout.writing == Writing::Search && !flyout.query.is_empty() {
             flyout.query.clear();
             flyout.writing = Writing::Nothing;
             if flyout.folder {

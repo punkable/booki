@@ -2,7 +2,7 @@
 use super::cards::{self, Body, Card, Lay, Ring};
 use super::paint::{Align, Box4, Corner, Pen, Pixels, Type};
 use super::skin::{Skin, Tint};
-use super::tiles::{Face, Mini, Picture, Stand, Tile};
+use super::tiles::{seats, Face, Mini, Picture, Shows, Stand, Tile};
 use crate::colour::{hex, mix, Rgb};
 use std::rc::Rc;
 use windows::core::Result;
@@ -108,12 +108,13 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
             glyph,
             cover,
             minis,
+            shows,
+            many,
         } => group(
             pen,
             *colour,
-            glyph.as_deref(),
-            cover.as_ref(),
-            minis,
+            (glyph.as_deref(), cover.as_ref()),
+            (minis, *shows, *many),
             at,
             look,
         )?,
@@ -443,41 +444,44 @@ fn icon(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, look: &Look) -> R
     }
 }
 
+/// The ink of a drawing on a veil of its colour: that colour, as light or as
+/// dark as it takes to be read.
+pub(super) fn ink_on_veil(colour: Rgb, dark: bool) -> Rgb {
+    match dark {
+        true => mix(colour, WHITE, 0.62),
+        false => mix(colour, [0; 3], 0.42),
+    }
+}
+
 fn group(
     pen: &Pen,
     colour: Option<Rgb>,
-    glyph: Option<&str>,
-    cover: Option<&Picture>,
-    minis: &[Mini],
+    (glyph, cover): (Option<&str>, Option<&Picture>),
+    (minis, shows, many): (&[Mini], Shows, usize),
     at: Box4,
     look: &Look,
 ) -> Result<()> {
     let radius = look.skin.tile_radius;
-    let box4 = centered(at, look.size * 0.84);
+    let box4 = centered(at, look.size * 0.88);
     let corner = Corner::Round((radius * 0.85).max(4.0).min(box4[2] * 0.34));
     // A little more light under the pointer.
     let more: f32 = if look.over { 1.35 } else { 1.0 };
-    if let Some(glyph) = glyph {
-        let fill = colour.unwrap_or(look.skin.accent);
-        pen.plate(box4, corner, (fill, 1.0))?;
-        pen.line(box4, corner, 1.0, ([0; 3], 0.08))?;
-        if look.over {
-            pen.plate(box4, corner, (WHITE, 0.1))?;
-        }
-        let ink = super::skin::text_on(fill);
-        return pen.glyph(
-            &format!("lib:{glyph}"),
-            centered(box4, box4[2] * 0.52),
-            (ink, 1.0),
-        );
-    }
+    // Its colour is a veil: what is on it goes on being read.
     let (fill, line) = match colour {
-        Some(colour) => ((colour, 0.26 * more), (colour, 0.45)),
-        None if look.skin.dark => ((WHITE, 0.07 * more), look.rim()),
+        Some(colour) => ((colour, 0.28 * more), (colour, 0.5)),
+        None if look.skin.dark => ((WHITE, 0.08 * more), look.rim()),
         None => ((look.skin.fill.0, (0.6 * more).min(1.0)), look.rim()),
     };
     pen.plate(box4, corner, fill)?;
     pen.line(box4, corner, 1.0, line)?;
+    if let Some(glyph) = glyph {
+        let ink = match colour {
+            Some(colour) => (ink_on_veil(colour, look.skin.dark), 1.0),
+            None => look.ink(0.94),
+        };
+        let place = centered(box4, box4[2] * 0.56);
+        return pen.glyph(&format!("lib:{glyph}"), place, ink);
+    }
     match cover {
         Some(Picture::Drawn(name, worn)) => return drawn(pen, name, worn, box4, look),
         Some(cover) => {
@@ -488,41 +492,37 @@ fn group(
         None => {}
     }
     if minis.is_empty() {
-        return pen.glyph("grid", centered(box4, box4[2] * 0.58), look.ink(0.82));
+        return pen.glyph("grid", centered(box4, box4[2] * 0.52), look.ink(0.7));
     }
-    const GAP: f32 = 3.0;
-    let side = (box4[2] - 8.0) / 2.0 - 4.0 + GAP / 2.0;
-    let rows = minis.len().div_ceil(2);
-    let tall = rows as f32 * side + (rows as f32 - 1.0) * GAP;
-    let top = box4[1] + (box4[3] - tall) / 2.0;
-    for (row, pair) in minis.chunks(2).enumerate() {
-        let wide = pair.len() as f32 * side + (pair.len() as f32 - 1.0) * GAP;
-        let left = box4[0] + (box4[2] - wide) / 2.0;
-        for (column, mini) in pair.iter().enumerate() {
-            let at = [
-                left + column as f32 * (side + GAP),
-                top + row as f32 * (side + GAP),
-                side,
-                side,
-            ];
-            match mini {
-                Mini::Picture(Picture::Drawn(name, worn), _) => drawn(pen, name, worn, at, look)?,
-                Mini::Picture(picture, stand) => match (look.find)(picture) {
-                    Some(pixels) => pen.icon(&pixels, at, false)?,
-                    None => plain(pen, stand, at, (radius * 0.35).max(2.0), side * 0.62, 0.7)?,
-                },
-                Mini::Glyph(glyph, colour) => {
-                    let ink = match colour {
-                        Some(colour) => {
-                            let corner = Corner::Round((radius * 0.35).max(2.0));
-                            pen.plate(at, corner, (*colour, 0.22))?;
-                            // Dark tints are lost on a dark bar.
-                            (mix(*colour, look.skin.ink, 0.25), 1.0)
-                        }
-                        None => look.ink(0.82),
-                    };
-                    pen.glyph(glyph, centered(at, side * 0.7), ink)?;
-                }
+    let left = many.saturating_sub(3);
+    for (nth, [x, y, side]) in seats(shows, many).into_iter().enumerate() {
+        let whole = box4[2];
+        let side = side * whole;
+        let at = [box4[0] + x * whole, box4[1] + y * whole, side, side];
+        if shows == Shows::Mosaic && nth == 3 && many > 4 {
+            pen.plate(at, Corner::Round(side * 0.28), look.ink(0.16))?;
+            let how = Type::new(side * 0.52, 700).centered();
+            pen.words(&format!("+{left}"), at, how, look.ink(0.95))?;
+            continue;
+        }
+        let Some(mini) = minis.get(nth) else { break };
+        match mini {
+            Mini::Picture(Picture::Drawn(name, worn), _) => drawn(pen, name, worn, at, look)?,
+            Mini::Picture(picture, stand) => match (look.find)(picture) {
+                Some(pixels) => pen.icon(&pixels, at, false)?,
+                None => plain(pen, stand, at, (side * 0.24).max(2.0), side * 0.62, 0.7)?,
+            },
+            Mini::Glyph(glyph, colour) => {
+                let ink = match colour {
+                    Some(colour) => {
+                        let corner = Corner::Round((side * 0.24).max(2.0));
+                        pen.plate(at, corner, (*colour, 0.22))?;
+                        // Dark tints are lost on a dark bar.
+                        (mix(*colour, look.skin.ink, 0.25), 1.0)
+                    }
+                    None => look.ink(0.82),
+                };
+                pen.glyph(glyph, centered(at, side * 0.7), ink)?;
             }
         }
     }

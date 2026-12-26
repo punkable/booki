@@ -438,6 +438,14 @@ pub struct Config {
     /// Set in a profile's file once Booki keeps it up to date by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_saved: bool,
+    /// How a group with no icon of its own is seen: "mosaic", its first apps
+    /// alike, or "lead", the first one large and the rest beside it.
+    #[serde(default = "default_group_look")]
+    pub group_look: String,
+    /// How it opens: "panel", or "list", where pressing it, sliding to an app
+    /// and letting go opens that one.
+    #[serde(default = "default_group_opens")]
+    pub group_opens: String,
     /// How the tucked-away dock comes back: "click" (only clicking the notch —
     /// nothing auto-reveals) or "hover" (hovering the notch, or pushing the
     /// cursor against its screen edge, brings it out).
@@ -535,6 +543,14 @@ fn default_hotkey_modifier() -> String {
     "Alt".into()
 }
 
+fn default_group_look() -> String {
+    "mosaic".into()
+}
+
+fn default_group_opens() -> String {
+    "panel".into()
+}
+
 fn default_notch_trigger() -> String {
     "click".into()
 }
@@ -623,6 +639,8 @@ impl Default for Config {
             profile_rules: ProfileRules::default(),
             app_notices: AppNoticeRules::default(),
             auto_saved: false,
+            group_look: default_group_look(),
+            group_opens: default_group_opens(),
             notch_trigger: default_notch_trigger(),
             notch_visibility: default_notch_visibility(),
             notch_agents: true,

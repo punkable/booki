@@ -145,7 +145,7 @@ pub(super) struct Desk {
 }
 
 /// The panel of all the widgets.
-pub(super) const HUB: &str = "__widgets";
+pub(super) use super::pins::HUB;
 
 impl Default for Desk {
     fn default() -> Self {
@@ -521,6 +521,12 @@ impl Stage {
                 _ => None,
             },
             profiles: self.desk.profiles.as_deref(),
+            inside: self
+                .desk
+                .flyout
+                .as_ref()
+                .filter(|flyout| !flyout.folder)
+                .map(|flyout| flyout.id.as_str()),
             seen: self
                 .desk
                 .flyout
@@ -1187,7 +1193,10 @@ impl Stage {
                 self.close_flyout();
                 self.ask_name(id);
             }
-            Act::Named | Act::Close => {}
+            Act::First(id) => {
+                self.change(|pins| pins::first(pins, &id));
+            }
+            Act::Named | Act::Close | Act::Unfold(_) => {}
             Act::ChangeIcon(id) => choose_icon(id),
             Act::ClearIcon(id) => {
                 self.change(|pins| {

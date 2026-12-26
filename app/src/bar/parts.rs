@@ -844,30 +844,59 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             glyph,
             colour,
             minis,
+            shows,
+            many,
         } => {
-            let round = Corner::Round(9.0);
-            let fill = colour.map_or(mood.ink(0.09), |colour| (colour, 1.0));
+            let round = Corner::Round(w * 0.24);
+            let fill = colour.map_or(mood.ink(0.09), |colour| (colour, 0.28));
             pen.plate(at, round, fill)?;
+            pen.line(
+                at,
+                round,
+                1.0,
+                colour.map_or(mood.ink(0.07), |colour| (colour, 0.5)),
+            )?;
             if let Some(glyph) = glyph {
                 let ink = match colour {
-                    Some(colour) => (super::skin::text_on(*colour), 1.0),
+                    Some(colour) => (draw::ink_on_veil(*colour, mood.skin.dark), 1.0),
                     None => mood.ink(0.95),
                 };
                 pen.glyph(glyph, centered(at, w * 0.56), ink)?;
             } else if minis.is_empty() {
                 pen.glyph("grid", centered(at, w * 0.5), mood.ink(0.8))?;
-            } else {
-                let side = (w - 13.0) / 2.0;
-                for (n, (picture, stand)) in minis.iter().enumerate() {
-                    let (column, row) = ((n % 2) as f32, (n / 2) as f32);
-                    let step = side + 3.0;
-                    let place = [x + 5.0 + column * step, y + 5.0 + row * step, side, side];
+            }
+            for (nth, [left, top, side]) in super::tiles::seats(*shows, *many)
+                .into_iter()
+                .enumerate()
+                .filter(|_| glyph.is_none())
+            {
+                let place = [x + left * w, y + top * w, side * w, side * w];
+                if *shows == super::tiles::Shows::Mosaic && nth == 3 && *many > 4 {
+                    pen.plate(place, Corner::Round(place[2] * 0.28), mood.ink(0.16))?;
+                    let how = Type::new(place[2] * 0.52, 700).centered();
+                    pen.words(&format!("+{}", many - 3), place, how, mood.ink(0.95))?;
+                } else if let Some((picture, stand)) = minis.get(nth) {
                     face(pen, picture, stand, place, mood)?;
                 }
             }
             if mood.over {
                 pen.line(at, round, 2.0, (mood.skin.mark, 0.9))?;
             }
+        }
+        Look::Way => {
+            let round = Corner::Round(CARD);
+            let on = cell.on == Some(true);
+            let much = if on || mood.over { 0.09 } else { 0.045 };
+            pen.plate(at, round, mood.ink(much))?;
+            let line = if on {
+                (mood.skin.mark, 1.0)
+            } else {
+                mood.ink(0.08)
+            };
+            pen.line(at, round, if on { 2.0 } else { 1.0 }, line)?;
+            let under = [x + 4.0, y + h - 26.0, w - 8.0, 18.0];
+            let how = Type::new(12.0, if on { 600 } else { 400 }).centered();
+            pen.words(&cell.name, under, how, mood.ink(0.95))?;
         }
         Look::Crumb(last) => {
             light(pen, at, RADIUS, mood)?;

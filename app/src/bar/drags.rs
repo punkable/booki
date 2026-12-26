@@ -64,6 +64,23 @@ impl Stage {
         if let Some(sizes) = press.sizes {
             return self.pull_end(sizes);
         }
+        if press.slides {
+            // Along the dock it is the group itself that is moved.
+            let [along, _] = self.along([at[0] - press.from[0], at[1] - press.from[1]]);
+            let along = (along - self.scroll).abs();
+            let on_bar = self.pulled(at) <= 0.0;
+            if !(on_bar && along > 9.0) {
+                if let Some(fly) = &mut self.desk.fly {
+                    fly.under();
+                }
+                return;
+            }
+            self.close_flyout();
+            if let Some(press) = &mut self.press {
+                press.slides = false;
+            }
+            return;
+        }
         let Some(id) = press.id.clone().filter(|_| !press.beside) else {
             // The bar itself: it goes to another edge.
             if moved > 20.0 {

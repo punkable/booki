@@ -162,7 +162,7 @@ enum Takes {
 /// The settings it may propose, and only with values Settings itself offers.
 /// What is about privacy, keys and other programs is not here: that is changed
 /// by hand.
-const SETTINGS: [(&str, Takes); 37] = [
+const SETTINGS: [(&str, Takes); 39] = [
     ("theme", Takes::One(&["system", "light", "dark", "auto"])),
     (
         "surfaceStyle",
@@ -184,6 +184,8 @@ const SETTINGS: [(&str, Takes); 37] = [
     ("cornerRadius", Takes::Number(0, 24)),
     ("magnification", Takes::Flag),
     ("appTiles", Takes::Flag),
+    ("groupLook", Takes::One(&["mosaic", "lead"])),
+    ("groupOpens", Takes::One(&["panel", "list"])),
     ("showLabels", Takes::Flag),
     ("showIndicators", Takes::Flag),
     ("edge", Takes::One(&["bottom", "top", "left", "right"])),

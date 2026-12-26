@@ -125,7 +125,7 @@ fn icon(to: &mut Build, pin: &PinnedApp, at: [f32; 4]) {
                 let look = Look::Tinted(cards::glyph_of(widget), cards::accent(widget));
                 Cell::new(inside, look, "")
             }
-            _ => face(pin, inside),
+            _ => face(pin, inside, to.text("groupLook", "mosaic")),
         });
     }
     // Over its icon: what tells that it is picked is around it.

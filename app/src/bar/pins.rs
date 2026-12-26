@@ -1,6 +1,9 @@
 //! Changing what is pinned: the same rules the pages have (src/pins.js).
 use crate::config::PinnedApp;
 
+/// All the widgets together, seen as if they were a group.
+pub(crate) const HUB: &str = "__widgets";
+
 /// Where a pin was, to put it back.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Place {
@@ -294,6 +297,16 @@ pub(crate) fn separator_after(pins: &mut Vec<PinnedApp>, id: &str) {
         ..Default::default()
     };
     pins.insert(at, line);
+}
+
+/// Before the rest of its group: it is the one that is seen best.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn first(pins: &mut Vec<PinnedApp>, id: &str) {
+    let Some(group) = group_of(pins, id) else {
+        return;
+    };
+    let (group, head) = (group.id.clone(), group.children[0].id.clone());
+    place(pins, id, Some(&group), Some(&head));
 }
 
 /// Before another one of the bar or of a group; at its end when none is named.

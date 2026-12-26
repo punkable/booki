@@ -15,7 +15,7 @@ use super::prefs::Pref;
 use super::scribbles::Scribble;
 use super::skin::Tint;
 use super::sky::Air;
-use super::tiles::{Picture, Stand};
+use super::tiles::{Picture, Shows, Stand};
 use crate::colour::Rgb;
 use serde_json::Value;
 
@@ -86,6 +86,10 @@ pub(crate) enum Act {
     /// What another app said.
     OpenNotice(String, u32),
     AskEmptyBin,
+    /// More colours, or more drawings, to choose from.
+    Unfold(&'static str),
+    /// Before the rest of its group.
+    First(String),
     EmptyBin,
     /// Files: into a folder, or thrown away.
     Move(Vec<String>, String),
@@ -220,7 +224,11 @@ pub(crate) enum Look {
         glyph: Option<String>,
         colour: Option<Rgb>,
         minis: Vec<(Picture, Stand)>,
+        shows: Shows,
+        many: usize,
     },
+    /// A way to be seen, to choose it: what is over it shows it.
+    Way,
     /// One of the folders gone through; the last, where one is.
     Crumb(bool),
     Swatch(Rgb),

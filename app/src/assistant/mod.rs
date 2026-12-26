@@ -185,7 +185,7 @@ different with separators, without being asked. Example: \"junta mis juegos\" ->
 [\"p2\", \"p5\"]}]}.\n\
 - \"remove\" takes things off: only what the person wants gone.\n\
 - \"settings\" has only what changes, with the keys you are given in \"settings\". theme: system, light, dark, \
-auto. surfaceStyle (material): ink (dense, steeped in the colours of what is behind), glass (clearer), solid, none (only the icons); materialStrength 0-100 is how opaque ink and glass are. appTiles: each app in a tile of its own. animations: false makes everything be there or not, at once. \
+auto. surfaceStyle (material): ink (dense, steeped in the colours of what is behind), glass (clearer), solid, none (only the icons); materialStrength 0-100 is how opaque ink and glass are. appTiles: each app in a tile of its own. groupLook: mosaic (its apps alike) or lead (the first one large, the rest beside it); groupOpens: panel, or list (press it, slide to an app and let go). animations: false makes everything be there or not, at once. \
 surfaceColor: auto, wallpaper, accent or #rrggbb. accent: #rrggbb. colorSource: custom, windows, wallpaper. \
 iconSize 28-80, spacing 0-20, cornerRadius 0-24. edge: bottom, top, left, right. notchPosition, the place along \
 the edge: start, center, end. edgeGap 0-72. autoHideMode: off never hides, smart hides under windows, edge \
@@ -237,6 +237,22 @@ Widgets are live cards. The launcher finds apps, files, sums and settings. Profi
 const AGAIN: &str = "Nothing would change with that answer. If the request asks for something to be done, \
 answer again with the \"do\", \"dock\", \"remove\", \"settings\" or \"acts\" that does it. If it is only a question, or \
 nothing here can do it, answer with \"onlySays\": true. Only the JSON object.";
+
+/// The drawing that suits a group, by what it holds.
+pub(crate) fn drawing_of(group: &PinnedApp) -> &'static str {
+    match tidy::mostly(group) {
+        Some("web") => "globe",
+        Some("chat") => "chat",
+        Some("work") => "doc",
+        Some("code") => "code",
+        Some("ai") => "star",
+        Some("make") => "palette",
+        Some("media") => "music",
+        Some("games") => "gamepad",
+        Some("tools") => "settings",
+        _ => "folder",
+    }
+}
 
 /// Where these apps would go on that dock: for each, the id of a group. It is
 /// told here, on this PC, by what was learned and by what each app is for.

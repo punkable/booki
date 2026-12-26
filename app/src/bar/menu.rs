@@ -37,6 +37,8 @@ pub(crate) struct Around<'a> {
     /// How the group or the folder that is open is seen: its view, and the
     /// order of a folder.
     pub seen: Option<(&'a str, Option<&'a str>)>,
+    /// The group that is open: its menu is asked for inside it.
+    pub inside: Option<&'a str>,
     pub guess: Option<(&'a str, &'a str, &'a str, String)>,
     /// How wide a text of this size and weight is.
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
@@ -87,6 +89,12 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     let kind = pin.kind.as_str();
     let dictates = pin.action.as_deref() == Some("dictate");
     let says = match kind {
+        _ if parent.is_some() => {
+            let group = parent
+                .map(|group| name_of(group, words))
+                .unwrap_or_default();
+            words.with("m.inside", "group", &group)
+        }
         "separator" => String::new(),
         "action" if dictates => "Hex".into(),
         "action" => text("m.settings"),
@@ -141,6 +149,8 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
                 all.push(row("download", says, Act::New(New::One(id.into()))));
             }
         }
+        // It is open: nobody asks it to open.
+        "group" if on.inside == Some(&*pin.id) => {}
         "folder" | "group" | "widget" => {
             let glyph = if kind == "widget" { "app" } else { "folder" };
             all.push(row(glyph, text("m.open"), Act::Open(id())));
@@ -162,10 +172,22 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
             let act = Act::Style(id(), "openAll", next);
             all.push(row(glyph, text("group.openAllClick"), act));
         }
+        all.push(Item::Line);
+        let app = Act::AddTo(id(), false);
+        all.push(row("plus", text("m.addApp"), app));
         let folder = Act::AddTo(id(), true);
         all.push(row("folder-plus", text("m.addFolder"), folder));
+        all.push(Item::Line);
         let look = Act::Customize(id());
-        all.push(row("pencil", text("refine.customize"), look));
+        all.push(row("pencil", text("m.editGroup"), look));
+        if on.inside == Some(&*pin.id) {
+            // A list is only a list.
+            if on.cfg.group_opens != "list" {
+                all.push(Item::Next("grid", text("refine.groupView"), Menu::Views));
+            }
+            all.push(row("search", text("refine.searchGroup"), Act::Search));
+        }
+        all.push(row("ungroup", text("group.ungroup"), Act::Ungroup(id())));
     }
     if kind == "widget" {
         if matches!(pin.widget.as_deref(), Some("media" | "volume")) {
@@ -217,11 +239,29 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         all.push(Item::Next("grid", says, Menu::Organize(id())));
     }
     all.push(Item::Line);
-    if parent.is_some() {
+    if let Some(group) = parent {
+        if group
+            .children
+            .first()
+            .is_some_and(|first| first.id != pin.id)
+        {
+            all.push(row("chevron-left", text("m.first"), Act::First(id())));
+        }
         all.push(row("take-out", text("group.takeOut"), Act::TakeOut(id())));
     }
     let gone = Act::Remove(id());
-    all.push(Item::Row("trash", text("m.remove"), gone, Kind::Danger));
+    let says = match (parent, kind) {
+        (Some(_), _) => "m.removeMember",
+        (_, "group") => "m.removeGroup",
+        _ => "m.remove",
+    };
+    all.push(Item::Row("trash", text(says), gone, Kind::Danger));
+    if let Some(group) = parent {
+        // From one of its apps, what is of the group is a step away.
+        all.push(Item::Line);
+        let says = words.with("m.ofGroup", "name", &name_of(group, words));
+        all.push(Item::Next("grid", says, Menu::Pin(group.id.clone())));
+    }
     if parent.is_none() {
         all.push(Item::Line);
         all.push(Item::Next("settings", text("m.dockMenu"), Menu::Dock));
@@ -313,10 +353,6 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             all.push(Item::Head(text("refine.organize"), String::new()));
             let line = Act::Separator(id.clone());
             all.push(row("minus", text("m.addSep"), line));
-            if pin.kind == "group" {
-                let apart = Act::Ungroup(id.clone());
-                all.push(row("ungroup", text("group.ungroup"), apart));
-            }
             if pin.kind == "app" && is_link(pin) {
                 let store = Act::Shortcut(id.clone(), false);
                 all.push(row("folder", text("shortcut.store"), store));
@@ -715,6 +751,7 @@ mod tests {
             profiles: None,
             away: &[],
             seen: None,
+            inside: None,
             newer: None,
             guess: None,
             measure: &measure,
@@ -785,8 +822,17 @@ mod tests {
         let group = of("g");
         assert!(says(&group).contains(&"Open all"), "{:?}", says(&group));
         let app = of("a");
-        assert!(says(&app).ends_with(&["Take out of group", "Remove from dock"]));
-        assert!(!says(&app).contains(&"Organize"));
+        let own = says(&app);
+        assert!(own.ends_with(&[
+            "Take out to the dock",
+            "Remove from group",
+            "—",
+            "Group «Work»"
+        ]));
+        assert!(!own.contains(&"Make it the first"), "it is already");
+        assert!(says(&of("b")).contains(&"Make it the first"));
+        assert!(says(&group).ends_with(&["Remove the group", "—", "Dock menu"]));
+        assert!(!own.contains(&"Organize"));
         let widget = of("w");
         let sizes: Vec<_> = widget
             .cells

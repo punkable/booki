@@ -222,16 +222,47 @@ function Find-On([string]$Class, [string]$Like) {
   }
 }
 function Push-At($At) { if (-not $At) { return $false }; foreach ($n in 6..0) { $null = [Booki.Win]::SetCursorPos($At[0] - 4 * $n, $At[1]); Start-Sleep -Milliseconds 20 }; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); $true }
+# A group: how it is seen, its panel, its edition, a menu for each place, and one move to open an app.
+function Test-Groups {
+  $app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/$path" } }
+  $many = @((& $app 'g1' 'Paint' 'System32/mspaint.exe'), (& $app 'g2' 'Notepad' 'System32/notepad.exe'), (& $app 'g3' 'Explorer' 'explorer.exe'), (& $app 'g4' 'Task Manager' 'System32/Taskmgr.exe'), (& $app 'g5' 'Registry' 'regedit.exe'), (& $app 'g6' 'Character Map' 'System32/charmap.exe'))
+  $script:more = @(@{ id = 'six'; kind = 'group'; name = 'Seis cosas'; children = $many }, @{ id = 'three'; kind = 'group'; name = 'Tres'; children = @($many[0..2] | ForEach-Object { $one = $_.Clone(); $one.id += 'b'; $one }) }, @{ id = 'drawn'; kind = 'group'; name = 'Dibujo'; style = @{ glyph = 'heart'; color = '#bb2649' }; children = @($many[3..4] | ForEach-Object { $one = $_.Clone(); $one.id += 'c'; $one }) })
+  foreach ($look in 'mosaic', 'lead') {
+    $tone = $(if ($look -eq 'mosaic') { 'dark' } else { 'light' }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es'; groupLook = $look }
+    Start-Settings "prefs-groups-$look" $tone '' $true; Start-Sleep 9; Save-Screen "groups-$look"
+    if (-not (Push-At (Find-On 'BookiHands' 'Seis cosas*'))) { Fail 'groups: it is not on the dock' }; Start-Sleep -Milliseconds 900; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 400; Save-Screen "groups-$look-panel"
+    if ($look -eq 'mosaic') {
+      $right = { param($At) $null = [Booki.Win]::SetCursorPos($At[0], $At[1]); Start-Sleep -Milliseconds 120; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 800 }
+      & $right (Find-On 'BookiPanel' 'Notepad'); Save-Screen 'groups-menu-app'; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 400
+      $null = Push-At (Find-On 'BookiPanel' $names['es']['text']['library.more']); Start-Sleep -Milliseconds 800; Save-Screen 'groups-menu-group'
+      if (-not (Push-At (Find-On 'BookiPanel' $names['es']['text']['m.editGroup']))) { Fail 'groups: nothing edits it' }; Start-Sleep -Milliseconds 800; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 300; Save-Screen 'groups-edit'
+      $null = Push-At (Find-On 'BookiPanel' $names['es']['text']['group.own']); Start-Sleep -Milliseconds 700; Save-Screen 'groups-edit-own'
+      $null = Push-At (Find-On 'BookiPanel' $names['es']['text']['w.done']); Start-Sleep -Milliseconds 700; Save-Screen 'groups-edited'; if (-not (Find-On 'BookiPanel' 'Task Manager')) { Fail 'groups: leaving the edition shut the group' }
+      $style = ((Read-Config).pinned | Where-Object id -eq 'six').style; Say "groups: it is seen as '$($style.groupLook)' (icon is right)"
+    }
+    Stop-Settings "prefs-groups-$look"
+  }
+  # Pressed, taken to an app and let go.
+  Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
+  $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; groupLook = 'lead'; groupOpens = 'list' }; Start-Settings 'prefs-groups-list' 'dark' '' $true; Start-Sleep 9
+  $at = Find-On 'BookiHands' 'Seis cosas*'; $null = [Booki.Win]::SetCursorPos($at[0], $at[1]); Start-Sleep -Milliseconds 150; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 600; Save-Screen 'groups-list-pressed'
+  $to = Find-On 'BookiPanel' 'Character Map'; if (-not $to) { Fail 'groups: pressing it opened no list'; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) } else {
+    foreach ($n in 1..12) { $null = [Booki.Win]::SetCursorPos([int]($at[0] + ($to[0] - $at[0]) * $n / 12), [int]($at[1] + ($to[1] - $at[1]) * $n / 12)); Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 250; Save-Screen 'groups-list-over'; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep 3; Save-Screen 'groups-list-opened'
+    if (Get-Process charmap -ErrorAction SilentlyContinue) { Say 'groups: one move opened the app' } else { Fail 'groups: the app was not opened by letting go on it' }; Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force; if (Find-On 'BookiPanel' 'Character Map') { Fail 'groups: the list is still there' } }
+  $null = Push-At (Find-On 'BookiHands' 'Seis cosas*'); $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 700; Save-Screen 'groups-list-click'; if (-not (Find-On 'BookiPanel' 'Character Map')) { Fail 'groups: with a plain click the list did not stay' }
+  $null = Push-At (Find-On 'BookiHands' 'Seis cosas*'); Start-Sleep -Milliseconds 700; if (Find-On 'BookiPanel' 'Character Map') { Fail 'groups: another click does not shut it' }
+  $script:keeps = $null; $script:more = @(); Stop-Settings 'prefs-groups-list'
+}
 # The end of a widget is pulled, and it is another length.
 function Test-Sizes {
   $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; spacing = 8 }; Start-Settings 'prefs-sizes' 'dark' '' $true; Start-Sleep 9
   $place = { foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands'))) { foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like 'Focus*') { $one.Current.BoundingRectangle } } } }
   $span = { $pin = (Read-Config).pinned | Where-Object id -eq 'focus'; if ($pin.style.span) { [int]$pin.style.span } else { 2 } }
-  $pull = { param($By, $Label, [bool]$Stops) $box = @(& $place)[0]; if (-not $box) { Fail 'sizes: the widget is not on the dock'; return }; $x = [int]($box.Right - 3); $y = [int]($box.Y + $box.Height / 2)
+  $pull = { param([int]$By, $Label, [bool]$Stops) $box = @(& $place)[0]; if (-not $box) { Fail 'sizes: the widget is not on the dock'; return }; $x = [int]($box.Right - 3); $y = [int]($box.Y + $box.Height / 2)
     foreach ($n in 5..0) { $null = [Booki.Win]::SetCursorPos($x - 3 * $n, $y); Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 250; Save-Screen "$Label-end"
     [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); foreach ($n in 1..12) { $null = [Booki.Win]::SetCursorPos($x + [int]($By * $n / 12), $y); Start-Sleep -Milliseconds 35 }; Start-Sleep -Milliseconds 350; Save-Screen "$Label-pulled"
     if ($Stops) { Send-Keys '{ESC}'; Start-Sleep -Milliseconds 300 }; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-  & $pull 70 'sizes-more'; $more = & $span; & $pull -130 'sizes-less'; $less = & $span; & $pull 4 'sizes-still'; $still = & $span; Save-Screen 'sizes-still'
+  & $pull 70 'sizes-more'; $more = & $span; & $pull (-130) 'sizes-less'; $less = & $span; & $pull 4 'sizes-still'; $still = & $span; Save-Screen 'sizes-still'
   Say "sizes: 2, pulled out $more (3 is right), pushed in $less (1 is right), only pressed $still (1 is right)"; if ($more -ne 3 -or $less -ne 1 -or $still -ne 1) { Fail 'sizes: a widget is not as long as it was pulled' }
   $script:keeps = $null; Stop-Settings 'prefs-sizes'
 }
@@ -309,7 +340,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

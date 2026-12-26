@@ -3,7 +3,7 @@
 use super::super::cards;
 use super::super::flyout::COLOURS;
 use super::super::sheet::{Act, Box4, Cell, Kind, Look, Menu};
-use super::super::tiles::{colour_of, glyph_of, name_of, picture, stand, Picture};
+use super::super::tiles::{name_of, picture, stand, Picture};
 use super::super::words::{library, Words};
 use super::build::{words, Build};
 use super::widgets::{crumbs, head};
@@ -81,20 +81,9 @@ pub(super) fn kind(pin: &PinnedApp, words: &Words) -> String {
 }
 
 /// What a pin looks like, in a square.
-pub(super) fn face(pin: &PinnedApp, at: Box4) -> Cell {
+pub(super) fn face(pin: &PinnedApp, at: Box4, usual: &str) -> Cell {
     let look = match pin.kind.as_str() {
-        "group" => {
-            let some = pin.children.iter().filter(|child| child.kind != "widget");
-            let mini = |child: &PinnedApp| {
-                let stand = stand(&child.name, &child.path, &child.kind);
-                (picture(child), stand)
-            };
-            Look::Badge {
-                glyph: glyph_of(pin),
-                colour: colour_of(pin),
-                minis: some.take(4).map(mini).collect(),
-            }
-        }
+        "group" => super::super::tiles::badge(pin, usual),
         "widget" => {
             let widget = cards::widget_of(pin);
             Look::Emblem(cards::glyph_of(widget), cards::accent(widget))
@@ -149,6 +138,29 @@ pub(super) fn page(to: &mut Build) {
         to.y += tall + 18.0;
     }
     adds(to, &all, &query);
+    if query.is_empty() && all.iter().any(|pin| pin.kind == "group") {
+        groups(to);
+    }
+}
+
+/// How groups are seen and how they open, for all of them.
+fn groups(to: &mut Build) {
+    to.section("grid", to.t("group.all"));
+    let now = to.text("groupLook", "mosaic").to_string();
+    let options = [
+        ("mosaic", to.t("group.mosaic")),
+        ("lead", to.t("group.lead")),
+    ];
+    let texts = (to.t("group.look"), to.t("group.lookHint"));
+    to.segments("groupLook", &now, texts, &options);
+    let now = to.text("groupOpens", "panel").to_string();
+    let options = [("panel", to.t("group.panel")), ("list", to.t("group.list"))];
+    let hint = to.t(match now.as_str() {
+        "list" => "group.listHint",
+        _ => "group.panelHint",
+    });
+    to.segments("groupOpens", &now, (to.t("group.opens"), hint), &options);
+    to.end("");
 }
 
 /// Beside the name of the page: a step back, and to have it put in order.
@@ -310,7 +322,12 @@ pub(super) fn tile(to: &mut Build, pin: &PinnedApp, at: Box4) {
     let cell = Cell::new(at, Look::Line2, &*name).says(&*kind);
     let menu = Menu::Pin(pin.id.clone());
     to.push(cell.of(&*pin.id).chosen(on).does(does).menu(menu));
-    to.push(face(pin, [x + (wide - 40.0) / 2.0, y + 10.0, 40.0, 40.0]));
+    let usual = to.text("groupLook", "mosaic").to_string();
+    to.push(face(
+        pin,
+        [x + (wide - 40.0) / 2.0, y + 10.0, 40.0, 40.0],
+        &usual,
+    ));
     let room = wide - 8.0;
     let tall = to
         .tall(&name, 12.0, room)
@@ -747,7 +764,8 @@ fn detail(to: &mut Build, pin: &PinnedApp, all: &[PinnedApp]) {
     crumbs(to, to.t("overhaul.appsFolders"), &name);
     to.open();
     let [x, y, wide, _] = to.row(84.0);
-    to.push(face(pin, [x + 18.0, y + 16.0, 52.0, 52.0]));
+    let usual = to.text("groupLook", "mosaic").to_string();
+    to.push(face(pin, [x + 18.0, y + 16.0, 52.0, 52.0], &usual));
     let title = [x + 86.0, y + 20.0, wide - 150.0, 22.0];
     to.push(Cell::new(title, words(16.0, true, false), &*name));
     let about = kind(pin, to.words);

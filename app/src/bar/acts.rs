@@ -42,6 +42,8 @@ pub(super) struct Press {
     /// The end of a widget is being pulled: how long it was, where on the
     /// screen it was taken and whether it has been another length since.
     pub sizes: Option<Sizes>,
+    /// Its list opened with it: letting go on one of them opens that one.
+    pub slides: bool,
 }
 #[derive(Clone, Copy)]
 pub(super) struct Sizes {
@@ -177,6 +179,48 @@ impl Stage {
         }
     }
 
+    /// A group that opens as a list does it as soon as it is pressed, unless
+    /// this very press shut it.
+    fn slide_begins(&mut self) {
+        let Some(at) = self.touched().filter(|_| self.cfg.group_opens == "list") else {
+            return;
+        };
+        let id = self.shown[at].tile.id.clone();
+        let Some(pin) = self.pin(&id).filter(|pin| pin.kind == "group") else {
+            return;
+        };
+        let held = hands::held().shift;
+        if self.desk.closed.as_ref() == Some(&id) || (Style::of(&pin).on("openAll") && !held) {
+            return;
+        }
+        self.open_flyout(&id, self.beside_tile(Some(at)), false);
+        // What opens may take the hand.
+        self.hands.hold();
+        if let Some(press) = &mut self.press {
+            press.slides = true;
+        }
+    }
+
+    /// Let go: on one of the list it opens it; where it began the list stays;
+    /// anywhere else it was thought better of.
+    fn end_slide(&mut self) {
+        let one = self.desk.fly.as_mut().and_then(super::panel::Panel::under);
+        if let Some(act) = one {
+            self.use_in_flyout(act, hands::held());
+        } else if self.over.is_none() || self.touched().is_none() {
+            let on = self
+                .desk
+                .fly
+                .as_ref()
+                .is_some_and(super::panel::Panel::over_it);
+            if !on {
+                self.close_flyout();
+            }
+        }
+        self.see_busy();
+        self.wake();
+    }
+
     /// The widget whose end the pointer is on, to pull it, and how many icons
     /// long it is. What it reads decides how long the one of the system is.
     pub(super) fn at_end(&self) -> Option<(usize, u8)> {
@@ -287,7 +331,9 @@ impl Stage {
             edge: false,
             beside: self.touched_by(NEAR).is_none(),
             sizes,
+            slides: false,
         });
+        self.slide_begins();
         self.see_busy();
         self.wake();
         if let Some(at) = self.over {
@@ -328,6 +374,9 @@ impl Stage {
             self.see_busy();
             self.see_end();
             return self.wake();
+        }
+        if press.slides && press.drag.is_none() {
+            return self.end_slide();
         }
         match press.drag {
             Some(drag) => self.drop_tile(press.id.unwrap_or_default(), drag),

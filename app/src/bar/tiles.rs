@@ -48,6 +48,9 @@ pub(crate) enum Face {
         glyph: Option<String>,
         cover: Option<Picture>,
         minis: Vec<Mini>,
+        shows: Shows,
+        /// How many it holds in all.
+        many: usize,
     },
     /// Settings, or dictation while it listens.
     Action {
@@ -313,11 +316,97 @@ pub(crate) fn glyph_of(pin: &PinnedApp) -> Option<String> {
     super::words::glyph(&name).map(|_| name)
 }
 
-fn group(pin: &PinnedApp) -> Face {
+/// What is seen of a group in its place.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) enum Shows {
+    /// Its first apps, alike.
+    #[default]
+    Mosaic,
+    /// The first one, large, and the rest beside it.
+    Lead,
+    /// A drawing of its own.
+    Own,
+}
+/// As this one says; if not, by its own drawing or as they usually are.
+pub(crate) fn shows(pin: &PinnedApp, usual: &str) -> Shows {
+    let own = || glyph_of(pin).is_some() || chosen(pin).is_some();
+    match (Style::of(pin).text("groupLook"), usual) {
+        ("icon", _) => Shows::Own,
+        ("lead", _) => Shows::Lead,
+        ("mosaic", _) => Shows::Mosaic,
+        _ if own() => Shows::Own,
+        (_, "lead") => Shows::Lead,
+        _ => Shows::Mosaic,
+    }
+}
+/// The drawing it has, or the one that suits what is in it.
+pub(crate) fn drawing_of(pin: &PinnedApp) -> String {
+    glyph_of(pin).unwrap_or_else(|| format!("lib:{}", crate::assistant::drawing_of(pin)))
+}
+
+/// Where each of its apps is seen, in parts of the side of its tile: from the
+/// left, from the top, and its side. When there are more than fit, the last of
+/// a mosaic says how many.
+pub(crate) fn seats(shows: Shows, many: usize) -> Vec<[f32; 3]> {
+    let two = |side: f32, gap: f32| {
+        let from = (1.0 - side * 2.0 - gap) / 2.0;
+        (from, from + side + gap, side)
+    };
+    match (shows, many) {
+        (Shows::Own, _) | (_, 0) => Vec::new(),
+        (_, 1) => vec![[0.17, 0.17, 0.66]],
+        (Shows::Lead, _) => {
+            const BIG: f32 = 0.58;
+            const SMALL: f32 = 0.21;
+            const GAP: f32 = 0.05;
+            let rest = (many - 1).min(3);
+            let from = (1.0 - rest as f32 * (SMALL + GAP) + GAP) / 2.0;
+            let mut all = vec![[0.09, (1.0 - BIG) / 2.0, BIG]];
+            all.extend((0..rest).map(|nth| [0.71, from + nth as f32 * (SMALL + GAP), SMALL]));
+            all
+        }
+        (_, 2) => {
+            let (a, b, side) = two(0.41, 0.05);
+            let y = (1.0 - side) / 2.0;
+            vec![[a, y, side], [b, y, side]]
+        }
+        (_, 3) => {
+            let (a, b, side) = two(0.38, 0.06);
+            vec![[(1.0 - side) / 2.0, a, side], [a, b, side], [b, b, side]]
+        }
+        _ => {
+            let (a, b, side) = two(0.38, 0.06);
+            vec![[a, a, side], [b, a, side], [a, b, side], [b, b, side]]
+        }
+    }
+}
+
+/// The same, for a panel or a page: its apps, and no widget.
+pub(crate) fn badge(pin: &PinnedApp, usual: &str) -> super::sheet::Look {
+    badge_as(pin, shows(pin, usual))
+}
+pub(crate) fn badge_as(pin: &PinnedApp, shows: Shows) -> super::sheet::Look {
+    let some = || pin.children.iter().filter(|child| child.kind != "widget");
+    let mini = |child: &PinnedApp| {
+        let stand = stand(&child.name, &child.path, &child.kind);
+        (picture(child), stand)
+    };
+    super::sheet::Look::Badge {
+        glyph: (shows == Shows::Own).then(|| drawing_of(pin)),
+        colour: colour_of(pin),
+        minis: some().take(4).map(mini).collect(),
+        shows,
+        many: some().count(),
+    }
+}
+
+fn group(pin: &PinnedApp, usual: &str) -> Face {
     let style = Style::of(pin);
-    let glyph = Some(style.text("glyph"))
-        .filter(|name| super::words::glyph(&format!("lib:{name}")).is_some())
-        .map(str::to_string);
+    let shows = shows(pin, usual);
+    let own = shows == Shows::Own;
+    let cover = chosen(pin).filter(|_| own && glyph_of(pin).is_none());
+    let glyph =
+        (own && cover.is_none()).then(|| drawing_of(pin).trim_start_matches("lib:").to_string());
     let mini = |child: &PinnedApp| match child.kind.as_str() {
         "widget" => {
             let widget = cards::widget_of(child);
@@ -329,9 +418,11 @@ fn group(pin: &PinnedApp) -> Face {
     };
     Face::Group {
         colour: group_colour(&style),
-        cover: chosen(pin).filter(|_| glyph.is_none()),
+        cover,
         glyph,
         minis: pin.children.iter().take(4).map(mini).collect(),
+        shows,
+        many: pin.children.len(),
     }
 }
 
@@ -553,7 +644,7 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
             let mut count = count_of(pin, &around.unread);
             let (length, face) = match pin.kind.as_str() {
                 "separator" => (Length::Line, Face::Line),
-                "group" => (Length::Icon, group(pin)),
+                "group" => (Length::Icon, group(pin, &cfg.group_look)),
                 "trash" => {
                     count = around.trash;
                     (
@@ -893,5 +984,52 @@ mod tests {
             "b"
         );
         assert!(player(&cfg.pinned, "vlc.exe").is_none() && player(&cfg.pinned, "").is_none());
+    }
+
+    #[test]
+    fn what_a_group_holds_is_seen_whole_and_apart() {
+        for shows in [Shows::Mosaic, Shows::Lead] {
+            for many in 1..9 {
+                let all = seats(shows, many);
+                assert_eq!(all.len(), many.min(4), "{shows:?} {many}");
+                for (nth, a) in all.iter().enumerate() {
+                    let inside = a[0] >= 0.05 && a[1] >= 0.05;
+                    assert!(inside && a[0] + a[2] <= 0.95 && a[1] + a[2] <= 0.95);
+                    for b in &all[nth + 1..] {
+                        let apart = a[0] + a[2] <= b[0] + 0.001
+                            || b[0] + b[2] <= a[0] + 0.001
+                            || a[1] + a[2] <= b[1] + 0.001
+                            || b[1] + b[2] <= a[1] + 0.001;
+                        assert!(apart, "{shows:?} {many}: {a:?} {b:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_group_is_seen_as_it_says_or_as_they_usually_are() {
+        let of = |style: serde_json::Value| -> PinnedApp {
+            serde_json::from_value(serde_json::json!({
+                "id": "g", "kind": "group", "style": style,
+                "children": [{ "id": "a", "kind": "app", "name": "Steam", "path": "steam.exe" }]
+            }))
+            .unwrap()
+        };
+        let plain = of(serde_json::json!({}));
+        assert_eq!(shows(&plain, "mosaic"), Shows::Mosaic);
+        assert_eq!(shows(&plain, "lead"), Shows::Lead);
+        let drawn = of(serde_json::json!({ "glyph": "heart" }));
+        assert_eq!(shows(&drawn, "lead"), Shows::Own);
+        let back = of(serde_json::json!({ "glyph": "heart", "groupLook": "mosaic" }));
+        assert_eq!(
+            shows(&back, "lead"),
+            Shows::Mosaic,
+            "and its drawing is kept"
+        );
+        let asked = of(serde_json::json!({ "groupLook": "icon" }));
+        assert!(
+            matches!(group(&asked, "mosaic"), Face::Group { glyph: Some(glyph), .. } if glyph == "gamepad")
+        );
     }
 }

@@ -1080,6 +1080,14 @@ impl Panel {
         Some((cell.name.clone(), at.map(f32::round)))
     }
 
+    /// What the pointer is on, though the hand was put down somewhere else:
+    /// it is lit, and what it would do is told.
+    pub(super) fn under(&mut self) -> Option<Act> {
+        self.look_under();
+        let cell = self.sheet.cells.get(self.over?)?;
+        cell.act.clone().filter(|_| !cell.fixed)
+    }
+
     fn look_under(&mut self) {
         let over = self.pointer().and_then(|at| self.sheet.at(at, self.scroll));
         if over != self.over {
