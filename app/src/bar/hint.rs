@@ -25,8 +25,8 @@ pub(super) struct Hint {
     visual: SpriteVisual,
     /// The name, the line under it and the place.
     shown: Option<(String, String, [i32; 4])>,
-    /// The size of its window, that may be more than the name needs.
-    room: [f32; 2],
+    /// Where its window is: a strip that names move in.
+    strip: [f32; 4],
     /// It fades, and is out of the way then.
     pub gone_at: Option<Instant>,
     /// Nothing moves on this PC.
@@ -34,6 +34,21 @@ pub(super) struct Hint {
 }
 const COMES: Duration = Duration::from_millis(110);
 const GOES: Duration = Duration::from_millis(90);
+
+/// The part of the screen along the bar where names are seen: as long as the
+/// screen, and with room for one with more lines or by a tile that grew.
+fn strip(edge: &str, at: [f32; 2], [w, h]: [f32; 2], area: [f32; 4], more: f32) -> [f32; 4] {
+    let [x, y, wide, tall] = area;
+    let (from, side) = match edge {
+        "left" | "right" => (at[0], w),
+        _ => (at[1], h),
+    };
+    let (from, side) = ((from - more).floor(), (side + more * 2.0).ceil());
+    match edge {
+        "left" | "right" => [from, y, side, tall],
+        _ => [x, from, wide, side],
+    }
+}
 
 impl Hint {
     pub(super) fn new(paint: &Paint) -> Result<Self> {
@@ -49,7 +64,7 @@ impl Hint {
             _target: target,
             visual,
             shown: None,
-            room: [0.0; 2],
+            strip: [0.0; 4],
             gone_at: None,
             calm: false,
         })
@@ -86,6 +101,12 @@ impl Hint {
         if self.gone_at.take_if(|at| now >= *at).is_some() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
         }
+    }
+
+    fn put(&self) {
+        let [x, y, w, h] = self.strip.map(|side| side as i32);
+        let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
+        let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
     }
 
     /// From however much is seen of it now.
@@ -139,33 +160,27 @@ impl Hint {
             inside(x, area[0], area[2], w),
             inside(y, area[1], area[3], h),
         ];
-        // Windows changes the size of a window before what is in it is another:
-        // from one name to the next it never gets smaller, and none is cut.
+        // Windows moves a window one picture before what is in it: this one is
+        // a strip along the bar that stays, and only the name moves in it.
+        let holds = |[x, y, wide, tall]: [f32; 4]| {
+            at[0] >= x && at[1] >= y && at[0] + w <= x + wide && at[1] + h <= y + tall
+        };
         let seen = self.shown.is_some() || self.gone_at.is_some();
-        let room = match seen {
-            true => [self.room[0].max(w), self.room[1].max(h)],
-            false => [w, h],
-        };
-        let [more, tall] = [room[0] - w, room[1] - h];
-        let off = match edge {
-            "top" => [more / 2.0, 0.0],
-            "left" => [0.0, tall / 2.0],
-            "right" => [more, tall / 2.0],
-            _ => [more / 2.0, tall],
-        };
-        let off = off.map(f32::floor);
-        let place = [at[0] - off[0], at[1] - off[1], room[0], room[1]].map(|side| side as i32);
+        if !seen || !holds(self.strip) {
+            self.strip = strip(edge, at, [w, h], area, 96.0 * scale);
+        }
+        let place = [at[0], at[1], w, h].map(|side| side as i32);
+        let off = [at[0] - self.strip[0], at[1] - self.strip[1]];
         let next = (name.to_string(), detail.to_string(), place);
-        if let Some(shown) = &mut self.shown {
+        if let Some(shown) = &self.shown {
             if *shown == next {
                 return Ok(());
             }
             // Only going along with the hand.
             if (&shown.0, &shown.1, &shown.2[2..]) == (&next.0, &next.1, &place[2..]) {
-                let how = SWP_NOACTIVATE | SWP_NOSIZE;
-                let [x, y, ..] = place;
-                let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, 0, 0, how) };
-                shown.2 = place;
+                self.visual.SetOffset(Vector3::new(off[0], off[1], 0.0))?;
+                self.put();
+                self.shown = Some(next);
                 return Ok(());
             }
         }
@@ -200,9 +215,6 @@ impl Hint {
         self.visual.SetBrush(&brush)?;
         self.visual.SetSize(Vector2::new(w, h))?;
         self.visual.SetOffset(Vector3::new(off[0], off[1], 0.0))?;
-        self.room = room;
-        let [x, y, w, h] = place;
-        let how = SWP_NOACTIVATE | SWP_SHOWWINDOW;
         // From one to the next it is the same one: only the first comes in.
         if self.shown.is_none() {
             if self.gone_at.take().is_none() {
@@ -216,7 +228,7 @@ impl Hint {
             };
             self.fade(1.0, long)?;
         }
-        let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
+        self.put();
         self.shown = Some(next);
         Ok(())
     }
