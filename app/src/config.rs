@@ -118,7 +118,7 @@ fn default_radius() -> u32 {
     17
 }
 fn default_hide_delay() -> u32 {
-    650
+    450
 }
 fn default_notch_position() -> String {
     "center".into()

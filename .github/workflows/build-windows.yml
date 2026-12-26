@@ -89,6 +89,9 @@ jobs:
     # is no news for a mail.
     continue-on-error: true
     env:
+      # How quick it is to the eye is measured too: with nothing optimized, most
+      # of what is waited for would be the build's.
+      CARGO_PROFILE_DEV_OPT_LEVEL: "1"
       # The pictures show Booki itself, not its test edition.
       BOOKI_EDITION: ${{ inputs.measure != 'readme' && inputs.measure != 'film' && inputs.measure != 'flow' && inputs.measure != 'wide' && inputs.measure != 'moves' && inputs.measure != 'looks' && inputs.measure != 'pace' && 'dev' || '' }}
     steps:

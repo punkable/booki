@@ -91,7 +91,7 @@ fn dock(to: &mut Build) {
         ],
     );
     if hides != "off" {
-        let now = to.number("autoHideDelay", 650.0);
+        let now = to.number("autoHideDelay", 450.0);
         let says = (to.t("be.hideDelay"), to.t("be.hideDelayHint"), seconds(now));
         to.slider("autoHideDelay", (now, [0.0, 2500.0, 50.0]), says);
     }
@@ -489,7 +489,7 @@ fn notch(to: &mut Build) {
             to.toggle("notchLive.predict", true, to.t("presence.predict"), "");
         }
         if hover {
-            let now = to.number("revealDelay", 300.0);
+            let now = to.number("revealDelay", 120.0);
             let texts = (
                 to.t("beh.revealDelay"),
                 to.t("beh.revealDelayHint"),

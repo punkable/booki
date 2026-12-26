@@ -73,9 +73,12 @@ pub fn migrate(cfg: &mut Config) -> bool {
             cfg.magnification = false;
             cfg.magnify_style = default_anim();
         }
-        // The dock was waited for: nobody chose what was there from the start.
+        // It was waited for, coming and going: nobody chose what was there from the start.
         if cfg.reveal_delay == 300 {
             cfg.reveal_delay = default_reveal_delay();
+        }
+        if cfg.auto_hide_delay == 650 {
+            cfg.auto_hide_delay = default_hide_delay();
         }
         for look in &mut cfg.looks {
             forget_motion(look);

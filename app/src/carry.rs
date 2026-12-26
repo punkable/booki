@@ -23,8 +23,9 @@ const MOST_WORK: (u32, u32) = (512 * 1024, 12);
 
 /// How it looks and behaves. By name, so nothing of this PC goes along that
 /// was not thought of: no path, no screen, no folder, no consent and no key.
-const LOOK: [&str; 44] = [
+const LOOK: [&str; 45] = [
     "accent",
+    "animations",
     "appTiles",
     "autoHide",
     "autoHideDelay",
@@ -345,6 +346,11 @@ pub(crate) fn wear(live: &Config, came: &Came, parts: Parts) -> Result<Config, S
         }
     }
     let mut next: Config = serde_json::from_value(all).map_err(|e| e.to_string())?;
+    // As it was called in a file of before 2.4.
+    if next.magnify_style == "off" {
+        next.magnification = false;
+        next.magnify_style = "smooth".into();
+    }
     if let Some(dock) = came.dock.as_ref().filter(|_| parts.dock) {
         next.pinned = dock.clone();
         if !parts.notes {
