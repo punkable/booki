@@ -247,9 +247,6 @@ pub(crate) fn apply_config_snapshot(cfg: Config) -> Result<Config, String> {
     clip_apply_config(&cfg);
     apply_capture_policy(cfg.capture_visible);
     crate::bar::look_again();
-    // Same as import: always hand Settings a load()-migrated snapshot, so the
-    // cache save() just populated has to be dropped first (see import_config).
-    config::invalidate_cache();
     Ok(config::load())
 }
 pub(crate) fn apply_autostart(enabled: bool) -> Result<(), String> {

@@ -1188,7 +1188,7 @@ impl Stage {
     }
 
     fn skip_updates(&mut self, how: impl FnOnce(&mut Vec<String>)) {
-        let saved = crate::config::update(|cfg| {
+        let saved = crate::config::update_soon(|cfg| {
             how(&mut cfg.ignored_updates);
             let old = cfg.ignored_updates.len().saturating_sub(200);
             cfg.ignored_updates.drain(..old);

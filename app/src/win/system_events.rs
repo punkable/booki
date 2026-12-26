@@ -301,6 +301,15 @@ unsafe extern "system" fn window_event(
         answered(hwnd.0 as isize);
         crate::foresight::front(Some(hwnd.0 as isize));
     }
+    if matches!(
+        event,
+        EVENT_SYSTEM_FOREGROUND
+            | EVENT_SYSTEM_MOVESIZEEND
+            | EVENT_SYSTEM_MINIMIZESTART
+            | EVENT_SYSTEM_MINIMIZEEND
+    ) {
+        crate::watch::stir();
+    }
     if event == EVENT_SYSTEM_FOREGROUND
         || (object == 0
             && child == 0
@@ -400,7 +409,7 @@ fn watch_windows() {
         let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
         let foreground = SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_MINIMIZEEND,
             None,
             Some(window_event),
             0,
@@ -493,7 +502,9 @@ fn watch_catalog() {
         }
     });
 }
-/// One wake-up queue for the process, with a 100ms coalescing window.
+/// What Windows says in this time is told once.
+const BURST: Duration = Duration::from_millis(40);
+/// One wake-up queue for the process.
 pub fn start(deliver: Arc<dyn Fn(&str) + Send + Sync>) {
     let (tx, rx) = sync_channel::<()>(1);
     if QUEUE.set(tx).is_err() {
@@ -570,7 +581,7 @@ pub fn start(deliver: Arc<dyn Fn(&str) + Send + Sync>) {
             // Let a burst settle, then take everything that is pending. A
             // signal set after this drain sends a fresh wake.
             let started = Instant::now();
-            while let Some(remaining) = Duration::from_millis(100).checked_sub(started.elapsed()) {
+            while let Some(remaining) = BURST.checked_sub(started.elapsed()) {
                 if rx.recv_timeout(remaining).is_err() {
                     break;
                 }

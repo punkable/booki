@@ -22,7 +22,6 @@ pub(super) fn run() {
     // When Some, waiting to apply a "drop" (taskbar hid again).
     let mut pending_drop: Option<(std::time::Instant, (i32, i32, i32, i32))> = None;
     let mut cfg = config::snapshot();
-    let mut cfg_tick: u8 = 0;
 
     /// True when `next` means the dock must move inward
     /// (taskbar revealed on this edge).
@@ -60,15 +59,7 @@ pub(super) fn run() {
                 1200
             },
         ));
-        cfg_tick = cfg_tick.wrapping_add(1);
-        let cfg_every = if watching_taskbar || pending_drop.is_some() {
-            8
-        } else {
-            5
-        };
-        if cfg_tick.is_multiple_of(cfg_every) {
-            cfg = config::snapshot();
-        }
+        cfg = config::snapshot();
         if blackout {
             // A fullscreen game/video owns the screen; both
             // windows are hidden, so skip the monitor and
@@ -92,10 +83,6 @@ pub(super) fn run() {
             continue;
         };
 
-        let apply = |_edge: &str| {
-            crate::bar::look_again();
-        };
-
         // First observation: establish baseline, don't jump.
         if last_seen.is_none() {
             last_seen = Some(area);
@@ -116,7 +103,7 @@ pub(super) fn run() {
             if !cfg.taskbar_follow {
                 pending_drop = None;
                 if last_applied != Some(area) {
-                    apply(edge);
+                    crate::bar::look_again();
                     last_applied = Some(area);
                 }
                 continue;
@@ -129,7 +116,7 @@ pub(super) fn run() {
             if rising {
                 // Taskbar revealed → climb immediately.
                 pending_drop = None;
-                apply(edge);
+                crate::bar::look_again();
                 last_applied = Some(area);
                 continue;
             }
@@ -140,7 +127,7 @@ pub(super) fn run() {
                 let settle = cfg.taskbar_settle_ms.clamp(0, 5000);
                 if settle == 0 {
                     pending_drop = None;
-                    apply(edge);
+                    crate::bar::look_again();
                     last_applied = Some(area);
                 } else {
                     pending_drop = Some((
@@ -166,7 +153,7 @@ pub(super) fn run() {
 
         if let Some((deadline, pending_area)) = pending_drop {
             if std::time::Instant::now() >= deadline {
-                apply(edge);
+                crate::bar::look_again();
                 last_applied = Some(pending_area);
                 last_seen = Some(pending_area);
                 pending_drop = None;

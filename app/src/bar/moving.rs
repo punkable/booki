@@ -135,7 +135,7 @@ impl Stage {
 
     /// Another edge, and maybe another screen, from now on.
     pub(super) fn set_edge(&mut self, edge: &str, screen: Option<(i32, String)>) {
-        let saved = config::update(|cfg| {
+        let saved = config::update_soon(|cfg| {
             cfg.edge = edge.into();
             if let Some((index, name)) = screen {
                 (cfg.monitor, cfg.monitor_name) = (index, name);
@@ -143,7 +143,7 @@ impl Stage {
             Ok(())
         });
         match saved {
-            Ok(_) => crate::bar::look_again(),
+            Ok(()) => crate::bar::look_again(),
             Err(_) => fail("status.saveError"),
         }
     }

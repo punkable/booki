@@ -284,7 +284,7 @@ pub(super) fn text(key: &str) -> &'static str {
 /// Keep a change of what is pinned, from any thread.
 pub(super) fn keep(edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
     let mut seen = None;
-    let saved = config::update(|cfg| {
+    let saved = config::update_soon(|cfg| {
         let before = cfg
             .usage_recommendations_enabled
             .then(|| cfg.pinned.clone());
@@ -293,7 +293,7 @@ pub(super) fn keep(edit: impl FnOnce(&mut Vec<PinnedApp>)) -> bool {
         Ok(())
     });
     match saved {
-        Ok(_) => {
+        Ok(()) => {
             // Where the person has things says where they want the next ones.
             if let Some((before, after)) = seen {
                 crate::assistant::memory::see(before, after);

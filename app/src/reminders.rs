@@ -85,7 +85,8 @@ fn due(reminder: &Reminder, now: &Moment, now_ms: i64) -> Option<String> {
     if done {
         return None;
     }
-    if reminder.snooze > 0 {
+    // One that was put off and never answered rings again on its next day.
+    if reminder.snooze > 0 && !passed_by(reminder, now, now_ms) {
         return (now_ms >= reminder.snooze).then(|| format!("snooze {}", reminder.snooze));
     }
     let at = clock::minutes_of(&reminder.at)?;
@@ -97,6 +98,21 @@ fn due(reminder: &Reminder, now: &Moment, now_ms: i64) -> Option<String> {
     }
     (reminder.days.contains(&now.day) && now.date >= reminder.date && now.minute >= at)
         .then(|| format!("{} {}", now.date, reminder.at))
+}
+
+/// Whether its time came again after what it was put off until.
+fn passed_by(reminder: &Reminder, now: &Moment, now_ms: i64) -> bool {
+    let Some(at) = clock::minutes_of(&reminder.at) else {
+        return false;
+    };
+    let last = (0..7u8).find(|back| {
+        let day = (now.day + 7 - back) % 7;
+        reminder.days.contains(&day) && (*back > 0 || now.minute >= at)
+    });
+    last.is_some_and(|back| {
+        let since = i64::from(back) * 1440 + i64::from(now.minute) - i64::from(at);
+        now_ms - since * 60_000 > reminder.snooze
+    })
 }
 
 fn told_path() -> PathBuf {
@@ -322,6 +338,32 @@ mod tests {
         assert_eq!(due(&r, &now("2026-12-26", 6, 10), 0), rung, "the same one");
         let done = Reminder { done: true, ..r };
         assert_eq!(due(&done, &now("2026-12-26", 6, 10), 0), None);
+    }
+
+    #[test]
+    fn one_put_off_and_never_answered_rings_again_another_day() {
+        const DAY: i64 = 24 * 60 * 60_000;
+        // Wednesday at 09:30, put off until 09:40.
+        let half_past = 1_000 * DAY;
+        let r = Reminder {
+            snooze: half_past + 10 * 60_000,
+            ..reminder(&[3, 4])
+        };
+        let at = |date, day, minute: u32, days: i64| {
+            let ms = half_past + days * DAY + (i64::from(minute) - 570) * 60_000;
+            due(&r, &now(date, day, minute), ms)
+        };
+        assert_eq!(at("2026-12-23", 3, 575, 0), None, "it waits");
+        let later = at("2026-12-23", 3, 580, 0);
+        assert!(later.is_some());
+        assert_eq!(at("2026-12-24", 4, 100, 1), later, "said already");
+        let next = at("2026-12-24", 4, 570, 1);
+        assert_eq!(next.as_deref(), Some("2026-12-24 09:30"));
+        for (date, day, days) in [("2026-12-25", 5, 2), ("2026-12-29", 2, 6)] {
+            assert_eq!(at(date, day, 5, days), None, "not one of its days");
+            assert_eq!(at(date, day, 700, days), None, "not one of its days");
+        }
+        assert!(at("2026-12-30", 3, 570, 7).is_some());
     }
 
     #[test]

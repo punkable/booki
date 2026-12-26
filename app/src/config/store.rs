@@ -1,21 +1,20 @@
 //! The settings file: reading, saving and telling who follows it.
 use super::*;
 
+/// Who changes the settings. Held only for what is done in memory, so whoever
+/// draws never waits here for a disk.
 pub(super) static WRITE_LOCK: Mutex<()> = Mutex::new(());
+/// Who writes them on the disk, and the last revision that is there. Taken
+/// after `WRITE_LOCK` or without it, never before.
+static DISK: Mutex<u64> = Mutex::new(0);
+/// Somebody is on the way to write what changed.
+static LATER: AtomicBool = AtomicBool::new(false);
+/// A burst of changes is written once.
+const SOON: Duration = Duration::from_millis(120);
 
-/// In-memory copy of what is on disk.
-///
-/// `load()` used to read and parse `config.json` on every single call, and it is
-/// called from 39 places — including watcher loops that tick every 80ms and
-/// 300ms, and four times per `set_dock_frame` (which the dock issues on every
-/// reframe). With an auto-hide taskbar that worked out to roughly twelve full
-/// read+parse cycles per second, forever.
-///
-/// This is safe to cache because `save()` below is the only writer of
-/// `config.json`: import and profile-apply write elsewhere and then call it, so
-/// there is exactly one place to keep in sync. The trade-off is that editing
-/// `config.json` by hand while Booki is running no longer takes effect until
-/// restart — it never really did, since the app rewrites the file constantly.
+/// The settings as they are. What is on the disk follows them: at once for who
+/// has to be sure (`update`, `save`, `patch`), and a moment later for who is
+/// drawing (`update_soon`).
 pub(super) static CACHE: RwLock<Option<Arc<Config>>> = RwLock::new(None);
 
 /// Directory where Booki stores its data.
@@ -47,7 +46,7 @@ pub(super) fn read_config(path: &std::path::Path) -> Option<Config> {
 
 /// What a version before 2.2.3 left open is sealed, with nobody writing it.
 pub(crate) fn seal() {
-    let Ok(_guard) = WRITE_LOCK.lock() else {
+    let Ok(_disk) = DISK.lock() else {
         return;
     };
     for path in [config_path(), backup_path()] {
@@ -91,8 +90,8 @@ pub(super) fn load_locked() -> Config {
     cfg
 }
 
-/// Invalidate the cache so the next `load()` re-reads the file. For paths that
-/// replace `config.json` behind `save()`'s back (import, restore).
+/// Read them again from the disk.
+#[cfg(test)]
 pub fn invalidate_cache() {
     if let Ok(mut w) = CACHE.write() {
         *w = None;
@@ -117,12 +116,9 @@ pub fn acknowledge_recovery() {
 
 /// An explicitly reviewed import may replace damaged data; retain the block on failure.
 pub fn save_replacement(cfg: &Config) -> Result<(), String> {
-    let _guard = WRITE_LOCK
-        .lock()
-        .map_err(|_| "config lock failed".to_string())?;
     let previous = recovery_status();
     acknowledge_recovery();
-    let result = save_locked(cfg);
+    let result = save(cfg);
     if result.is_err() {
         if let Ok(mut status) = RECOVERY.lock() {
             *status = Some(previous);
@@ -154,7 +150,7 @@ pub(super) fn load_from_disk() -> Config {
         return cfg;
     }
     if migrate(&mut cfg) {
-        let _ = save_locked(&cfg);
+        let _ = put(&settled(&cfg));
     }
     // Named groups are durable containers, including empty and single-item
     // groups. Loading a profile or changing a preference never ungroups them.
@@ -164,16 +160,13 @@ pub(super) fn load_from_disk() -> Config {
     if !cfg.onboarded && !cfg.pinned.is_empty() {
         cfg.onboarded = true;
         cfg.settings_intro_seen = true;
-        let _ = save_locked(&cfg);
+        let _ = put(&settled(&cfg));
     }
     cfg.revision = read_config(&path).map_or(cfg.revision, |saved| saved.revision);
+    *DISK.lock().unwrap_or_else(|e| e.into_inner()) = cfg.revision;
     cfg
 }
 
-/// Persist config to disk, creating the directory if needed.
-///
-/// Writes to a temp file then renames, so a crash mid-write can never leave a
-/// truncated/corrupt config that would wipe the user's pinned apps.
 /// Services that act on settings (backup, focus timers, automatic profiles)
 /// wait here instead of re-reading the config on a timer. The message is only
 /// "something changed": a receiver reads `snapshot()` for what is true now.
@@ -199,10 +192,11 @@ pub fn announce_change() {
 }
 
 pub fn save(config: &Config) -> Result<(), String> {
-    let _guard = WRITE_LOCK
-        .lock()
-        .map_err(|_| "config lock failed".to_string())?;
-    save_locked(config)
+    change(|current| {
+        *current = config.clone();
+        Ok(())
+    })
+    .map(drop)
 }
 
 /// Merge only edited top-level keys while holding the same lock as all writes.
@@ -215,98 +209,147 @@ pub fn patch_checked(
     base: Option<&serde_json::Value>,
     expected: Option<u64>,
 ) -> Result<Config, String> {
-    let _guard = WRITE_LOCK
-        .lock()
-        .map_err(|_| "config lock failed".to_string())?;
-    let current = serde_json::to_value(load_locked()).map_err(|e| e.to_string())?;
-    let merged = crate::config_transaction::merge(current, &patch, base, expected)?;
-    let updated: Config = serde_json::from_value(merged).map_err(|e| e.to_string())?;
-    save_locked(&updated)?;
-    Ok(load_locked())
+    update(|current| {
+        let now = serde_json::to_value(&*current).map_err(|e| e.to_string())?;
+        let merged = crate::config_transaction::merge(now, &patch, base, expected)?;
+        *current = serde_json::from_value(merged).map_err(|e| e.to_string())?;
+        Ok(())
+    })
 }
 
-/// Apply a native mutation to the latest config in the same write transaction.
+/// Change the latest settings, and be sure that it is on the disk. It waits for
+/// it: not for the thread that draws.
 pub fn update(edit: impl FnOnce(&mut Config) -> Result<(), String>) -> Result<Config, String> {
-    let _guard = WRITE_LOCK
-        .lock()
-        .map_err(|_| "config lock failed".to_string())?;
-    let mut current = load_locked();
-    edit(&mut current)?;
-    save_locked(&current)?;
-    Ok(load_locked())
+    change(edit).map(|now| (*now).clone())
 }
 
-pub(super) fn save_locked(config: &Config) -> Result<(), String> {
-    if recovery_status().blocked {
-        return Err("BOOKI_RECOVERY_REQUIRED".into());
-    }
+/// Change them now, and have them written in a moment by somebody else. Only
+/// an edit that says no, or settings that could not be read, are an error; a
+/// disk that refuses is tried again, and the person is told.
+pub fn update_soon(edit: impl FnOnce(&mut Config) -> Result<(), String>) -> Result<(), String> {
+    commit(edit)?;
+    write_later();
+    Ok(())
+}
 
-    let dir = config_dir();
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // Preserve named group containers. Only an explicit Ungroup or
-    // Remove operation changes their identity.
-    //
-    // Preserve one-way progress flags: Settings often holds a stale snapshot and
-    // used to rewrite onboarded/seenVersion back to false/"" on every slider save.
-    let mut to_write = config.clone();
-    // Only canonical values reach disk, whatever an older version wrote.
-    if !matches!(to_write.notch_mode.trim(), "floating" | "smart") {
-        to_write.notch_mode = "attached".into();
+fn change(edit: impl FnOnce(&mut Config) -> Result<(), String>) -> Result<Arc<Config>, String> {
+    let (before, now) = commit(edit)?;
+    if let Err(error) = flush() {
+        // As if nothing had been done, unless something else was since then.
+        let _guard = WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cache = CACHE.write().unwrap_or_else(|e| e.into_inner());
+        if cache.as_ref().is_some_and(|there| Arc::ptr_eq(there, &now)) {
+            *cache = Some(before);
+            drop(cache);
+            announce_change();
+            return Err(error);
+        }
+        drop(cache);
+        log::warn!("the settings are not on the disk yet: {error}");
+        write_later();
     }
-    canonical_look(&mut to_write);
+    Ok(now)
+}
+
+/// The change in memory, that everybody sees from now on: what there was, and
+/// what there is.
+fn commit(
+    edit: impl FnOnce(&mut Config) -> Result<(), String>,
+) -> Result<(Arc<Config>, Arc<Config>), String> {
+    let now = {
+        let _guard = WRITE_LOCK
+            .lock()
+            .map_err(|_| "config lock failed".to_string())?;
+        let mut next = load_locked();
+        if recovery_status().blocked {
+            return Err("BOOKI_RECOVERY_REQUIRED".into());
+        }
+        let before = Arc::new(next.clone());
+        edit(&mut next)?;
+        let next = Arc::new(settled(&next));
+        if let Ok(mut cache) = CACHE.write() {
+            *cache = Some(next.clone());
+        }
+        (before, next)
+    };
+    announce_change();
+    Ok(now)
+}
+
+/// As they are kept: only values there are, one more than the last revision,
+/// and what only goes forward does not go back, whoever saves an older copy.
+fn settled(config: &Config) -> Config {
+    let mut next = config.clone();
+    if !matches!(next.notch_mode.trim(), "floating" | "smart") {
+        next.notch_mode = "attached".into();
+    }
+    canonical_look(&mut next);
     // The cache mirrors what is on disk, so it answers this without a read.
-    let existing = CACHE
-        .read()
-        .ok()
-        .and_then(|g| g.clone())
-        .or_else(|| read_config(&config_path()).map(Arc::new));
-    to_write.revision = existing
-        .as_ref()
-        .map_or(1, |saved| saved.revision.saturating_add(1));
-    if let Some(existing) = existing {
-        if existing.onboarded {
-            to_write.onboarded = true;
-        }
-        if existing.settings_intro_seen {
-            to_write.settings_intro_seen = true;
-        }
-        if to_write.seen_version.is_empty() && !existing.seen_version.is_empty() {
-            to_write.seen_version.clone_from(&existing.seen_version);
+    let there = CACHE.read().ok().and_then(|cache| cache.clone());
+    let there = there.or_else(|| read_config(&config_path()).map(Arc::new));
+    next.revision = there.as_ref().map_or(0, |there| there.revision) + 1;
+    if let Some(there) = there {
+        next.onboarded |= there.onboarded;
+        next.settings_intro_seen |= there.settings_intro_seen;
+        if next.seen_version.is_empty() {
+            next.seen_version.clone_from(&there.seen_version);
         }
     }
-    let text = serde_json::to_vec(&to_write).map_err(|e| e.to_string())?;
+    next
+}
+
+/// Write what is new, if there is. Also when Booki ends.
+pub(crate) fn flush() -> Result<(), String> {
+    let mut there = DISK.lock().unwrap_or_else(|e| e.into_inner());
+    let now = CACHE.read().ok().and_then(|cache| cache.clone());
+    let Some(now) = now.filter(|now| now.revision > *there) else {
+        return Ok(());
+    };
+    put(&now)?;
+    *there = now.revision;
+    Ok(())
+}
+
+fn write_later() {
+    if LATER.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut wait = SOON;
+        loop {
+            std::thread::sleep(wait);
+            LATER.store(false, Ordering::Release);
+            let Err(error) = flush() else { return };
+            if wait == SOON {
+                log::warn!("the settings could not be written, and are tried again: {error}");
+                crate::bar::not_saved();
+            }
+            wait = (wait * 4).clamp(Duration::from_secs(2), Duration::from_secs(60));
+            // Another one has it now.
+            if LATER.swap(true, Ordering::AcqRel) {
+                return;
+            }
+        }
+    });
+}
+
+/// On the disk: into a file beside it, all the way, and then in its place. A
+/// power cut leaves the old one or the new one, never half of one.
+fn put(config: &Config) -> Result<(), String> {
+    let text = serde_json::to_vec(config).map_err(|e| e.to_string())?;
     let shut = crate::sealed::shut(&text);
-    let final_path = config_path();
-    // WRITE_LOCK serializes the complete read/modify/write transaction in this
-    // process. The pid also isolates its temporary file from another process.
-    let tmp_path = dir.join(format!("config.json.{}.tmp", std::process::id()));
-    // Write the temp file and flush it all the way to disk before renaming, so a
-    // power loss right after the rename can't leave an empty/zero-length config.
-    {
-        use std::io::Write;
-        let mut f = fs::File::create(&tmp_path).map_err(|e| e.to_string())?;
-        f.write_all(&shut).map_err(|e| e.to_string())?;
-        f.sync_all().map_err(|e| e.to_string())?;
-    }
-    crate::snapshot::replace(&tmp_path, &final_path).map_err(|e| e.to_string())?;
-    // Cache what was actually persisted, not the caller's value: the two differ
-    // (notch_mode is normalized, multi_notch_enabled forced off, and the
-    // one-way progress flags above are restored from disk). Caching the input
-    // would let the cache drift from the file.
-    if let Ok(mut w) = CACHE.write() {
-        *w = Some(Arc::new(to_write));
-    }
+    crate::snapshot::write_bytes(&config_path(), &shut)?;
     // Keep a redundant last-good copy so a later corruption of config.json can be
     // healed on the next load without losing the user's setup. Best-effort.
     if let Err(error) = crate::snapshot::write_bytes(&backup_path(), &shut) {
         log::warn!("Configuration saved; recovery snapshot could not be refreshed: {error}");
     }
-    announce_change();
     Ok(())
 }
 
 /// Take a consistent snapshot under the same lock used by settings writes.
 pub fn backup_for_update() -> Result<(), String> {
-    let _guard = WRITE_LOCK.lock().map_err(|e| e.to_string())?;
+    flush()?;
+    let _disk = DISK.lock().map_err(|e| e.to_string())?;
     crate::update_backup::snapshot(&config_dir()).map(|_| ())
 }

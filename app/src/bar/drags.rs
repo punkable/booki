@@ -295,14 +295,12 @@ impl Stage {
                 .filter(|id| order.iter().any(|other| other == id))
                 .collect();
             if before != order {
-                let saved = config::update(|cfg| {
+                let saved = config::update_soon(|cfg| {
                     rearrange(&mut cfg.pinned, &order);
                     Ok(())
                 });
                 match saved {
-                    Ok(_) => {
-                        crate::bar::look_again();
-                    }
+                    Ok(()) => crate::bar::look_again(),
                     Err(error) => log::warn!("bar: the new order was not saved: {error}"),
                 }
             }

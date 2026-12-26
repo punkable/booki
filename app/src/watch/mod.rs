@@ -19,6 +19,29 @@ pub(super) fn display_on() -> bool {
     crate::win::system_events::DISPLAY_ON.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Windows said that something is in front, was moved or was minimized.
+#[cfg(windows)]
+static STIRRED: (std::sync::Mutex<bool>, std::sync::Condvar) =
+    (std::sync::Mutex::new(false), std::sync::Condvar::new());
+
+/// Look now, and not at the next turn.
+#[cfg(windows)]
+pub(crate) fn stir() {
+    *STIRRED.0.lock().unwrap_or_else(|e| e.into_inner()) = true;
+    STIRRED.1.notify_one();
+}
+
+/// Sleep this long, or until something stirs. Whether it did.
+#[cfg(windows)]
+pub(super) fn rest(long: std::time::Duration) -> bool {
+    let stirred = STIRRED.0.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut stirred, _) = STIRRED
+        .1
+        .wait_timeout_while(stirred, long, |stirred| !*stirred)
+        .unwrap_or_else(|e| e.into_inner());
+    std::mem::take(&mut *stirred)
+}
+
 #[cfg(windows)]
 pub(crate) fn start() {
     std::thread::spawn(foreground::run);

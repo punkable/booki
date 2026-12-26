@@ -43,6 +43,10 @@ pub(crate) struct Settled<T> {
 
 #[cfg_attr(not(windows), allow(dead_code))]
 impl<T: Copy + PartialEq> Settled<T> {
+    /// It says something else than before, and was seen only once.
+    pub fn doubts(&self) -> bool {
+        self.candidate != self.value
+    }
     /// The new value, once, when it has settled.
     pub fn update(&mut self, now: T) -> Option<T> {
         if now == self.candidate {

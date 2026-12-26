@@ -246,6 +246,13 @@ pub(crate) fn say(note: Note) {
     let _ = note;
 }
 
+/// The disk would not take the settings. They are as the person left them, and
+/// are tried again.
+pub(crate) fn not_saved() {
+    #[cfg(windows)]
+    desk::fail("status.saveError");
+}
+
 /// Files, or a link, were let go on the bar.
 #[cfg(windows)]
 pub(crate) fn dropped(paths: Vec<String>, link: Option<String>) {

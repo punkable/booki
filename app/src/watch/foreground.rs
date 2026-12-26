@@ -1,14 +1,21 @@
-//! What is in front, looked at every 300 ms: the desktop, a window over the
-//! dock's place, a maximized or fullscreen app, a capture tool, and the
-//! pointer reaching for a tucked dock. The windows decide what to do with it.
+//! What is in front: the desktop, a window over the dock's place, a maximized
+//! or fullscreen app, a capture tool. Looked at when Windows says that it
+//! changed, and a few times a second for what it does not say: a film that
+//! takes the screen in the same window, the pointer that reaches for a tucked
+//! dock. The windows decide what to do with it.
 use super::screen::{away_from, Scene, Screen, Settled, SCENE};
-use super::{display_on, DISPLAY_OFF_MS};
+use super::{display_on, rest, DISPLAY_OFF_MS};
 use crate::bar::{self, News};
 use crate::{approach::Approach, config, win, DOCK_HOME_RECT, FULLSCREEN_BLACKOUT};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-const LOOK_MS: u64 = 300;
+const LOOK: Duration = Duration::from_millis(300);
+/// What was just seen is looked at once more before it counts.
+const SURE: Duration = Duration::from_millis(100);
+/// The pointer is looked at this often while pushing the edge brings the dock,
+/// and only then.
+const EDGE: Duration = Duration::from_millis(90);
 
 /// Some apps create their own topmost window after Booki and can slide above
 /// the dock or the notch. Only a window that is on screen is lifted, so a
@@ -34,16 +41,41 @@ pub(super) fn run() {
     let (mut desk_last, mut desk_here) = (false, false);
     let mut neighbours = crate::make_room::Neighbours::default();
     let mut tick: u32 = 0;
-    // Two looks at the edge, so a fast swipe-by can't trigger it, and a
-    // cooldown so it fires once per push.
+    // Two looks at the edge, so a fast swipe-by can't trigger it, and once per
+    // push.
     let mut edge_streak: u8 = 0;
-    let mut edge_cooldown: u8 = 0;
+    let mut pushed_at: Option<Instant> = None;
+    let mut looked = Instant::now();
     loop {
         if !display_on() {
             std::thread::sleep(Duration::from_millis(DISPLAY_OFF_MS));
             continue;
         }
-        std::thread::sleep(Duration::from_millis(LOOK_MS));
+        let unsure = occluded.doubts() || fullscreen.doubts() || desktop.doubts() || away.doubts();
+        let asleep = !crate::dock_window::is_out() && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed);
+        let edge = (asleep && config::snapshot().notch_trigger == "hover")
+            .then(crate::dock_window::anchor);
+        let wait = if unsure { SURE } else { LOOK }.saturating_sub(looked.elapsed());
+        // The pointer pressed against the dock's edge reveals a tucked dock.
+        if let Some(dock) = edge {
+            if win::cursor_at_edge(&config::snapshot().edge, dock) {
+                edge_streak = edge_streak.saturating_add(1);
+            } else {
+                edge_streak = 0;
+            }
+            let again = pushed_at.is_none_or(|at| at.elapsed() > Duration::from_millis(1800));
+            if edge_streak >= 2 && again {
+                pushed_at = Some(Instant::now());
+                crate::bar::call(crate::bar::Call::Beckon { pushed: true });
+            }
+            if !rest(wait.min(EDGE)) && wait > EDGE {
+                continue;
+            }
+        } else {
+            edge_streak = 0;
+            rest(wait);
+        }
+        looked = Instant::now();
         tick = tick.wrapping_add(1);
         // From here on only Windows is asked about them, never the UI thread.
         let dock_hwnd = crate::dock_window::anchor();
@@ -150,19 +182,6 @@ pub(super) fn run() {
             } else {
                 // The notch forgets the pointer when it hides.
                 near_last = false;
-            }
-        }
-        // The pointer pressed against the dock's edge reveals a tucked dock.
-        if cfg.notch_trigger == "hover" {
-            edge_cooldown = edge_cooldown.saturating_sub(1);
-            if win::cursor_at_edge(&cfg.edge, dock_hwnd) {
-                edge_streak = edge_streak.saturating_add(1);
-            } else {
-                edge_streak = 0;
-            }
-            if edge_streak >= 2 && edge_cooldown == 0 {
-                edge_cooldown = 6; // ≈1.8 s between triggers
-                crate::bar::call(crate::bar::Call::Beckon { pushed: true });
             }
         }
     }
