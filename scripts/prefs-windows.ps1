@@ -171,18 +171,18 @@ function Test-Copy {
   if (Test-Path $open) { Fail 'copy: the one that can be read is still there' }
   foreach ($never in 'secret', 'notes', 'correct horse') { if ((Get-Content $shut -Raw) -match $never) { Fail "copy: it can be read: $never" } }
   $was = (Get-Item $shut).LastWriteTimeUtc; Use-Named $titles['appearance']; Use-Named $text['theme.dark']; Start-Sleep -Seconds 7; if ((Get-Item $shut).LastWriteTimeUtc -le $was) { Fail 'copy: it does not follow a change' }
-  Use-Named $titles['profiles']; Turn-Wheel 30; Use-Named $text['backup.restore']; Start-Sleep -Seconds 3; Save-Window 'copy-back'; if (-not (Find-Named $text['integral.currentDock'])) { Fail 'copy: it does not open on the PC that made it' }
+  Use-Named $titles['profiles']; Turn-Wheel 30; Use-Named $text['backup.restore']; Start-Sleep -Seconds 3; Save-Window 'copy-back'; if (-not (Find-Named $text['prof.apply'])) { Fail 'copy: it does not open on the PC that made it' }
   Stop-Settings 'prefs-copy'
   # Another PC, that does not have what this one keeps.
   $script:keeps.iconSize = 40; Start-Settings 'prefs-copy-there' 'light' 'profiles'; Turn-Wheel 30; Use-Named $text['backup.restore']; Start-Sleep -Seconds 3; Save-Window 'copy-asks'
-  Send-Keys 'correct horse{ENTER}'; Start-Sleep -Seconds 4; Save-Window 'copy-there'; if (-not (Find-Named $text['integral.currentDock'])) { Fail 'copy: its password does not open it' }
+  Send-Keys 'correct horse{ENTER}'; Start-Sleep -Seconds 4; Save-Window 'copy-there'; if (-not (Find-Named $text['prof.apply'])) { Fail 'copy: its password does not open it' }
   Stop-Settings 'prefs-copy-there'; $script:keeps = $null; Remove-Item $folder -Recurse -Force
 }
 # A way of working asked for in words: its dock is another, and the one there was is kept.
 function Test-Modes {
   $answers = Join-Path $env:TEMP 'modes.txt'; $env:BOOKI_ANSWERS = $answers; $hour = (Get-Date).Hour
   $from = '{0:00}:00' -f (($hour + 23) % 24); $to = '{0:00}:59' -f (($hour + 1) % 24)
-  "{`"say`": `"A dock for work.`", `"remove`": [`"paint`"], `"settings`": {`"iconSize`": 40}, `"acts`": [{`"act`": `"newProfile`", `"name`": `"Work`", `"from`": `"$from`", `"to`": `"$to`", `"days`": [0,1,2,3,4,5,6]}]}" | Set-Content $answers -Encoding utf8NoBOM
+  "{`"say`": `"A dock for work.`", `"remove`": [`"p3`"], `"settings`": {`"iconSize`": 40}, `"acts`": [{`"act`": `"newProfile`", `"name`": `"Work`", `"from`": `"$from`", `"to`": `"$to`", `"days`": [0,1,2,3,4,5,6]}]}" | Set-Content $answers -Encoding utf8NoBOM
   Start-Settings 'prefs-modes' 'dark' 'assistant'; $was = Read-Board; Use-Named $text['assist.placeholder']; Send-Keys 'a work mode{ENTER}'; Start-Sleep -Seconds 5; Save-Window 'modes-asked'
   Use-Named $text['assist.accept']; Start-Sleep -Seconds 6; Save-Window 'modes-made'; $now = Read-Config
   Say "modes: $(Read-Board); in $($now.lastProfile), from $($now.profileRules.scheduleFrom) to $($now.profileRules.scheduleTo), otherwise $($now.profileRules.otherProfile)"
