@@ -231,6 +231,15 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
     Use-Booki 'moves-prefs' (@{ theme = 'light'; pinned = $nice } + $ink) 'notch' { & $away
       $in = { param($Name) $one = Find-In 'BookiPanel' $Name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $Name; Push-Button; Start-Sleep -Milliseconds 700 } else { Say "moves: there is no $Name" } }
       Film-It 'moves-prefs' { param($watch) & $in 'Focus timer'; & $in 'Floating notch'; & $in 'Hide and place'; & $in 'Hide in fullscreen'; & $in 'Never'; & $in 'Appearance'; & $in 'Home'; Mark 'end' } }
+    # Over the taskbar; and with it hidden by Windows, from the end of the screen.
+    Add-Type -Namespace Booki -Name Tray -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct Data { public int size; public System.IntPtr window; public uint call; public uint edge; public int l, t, r, b; public System.IntPtr param; } [DllImport("shell32.dll")] public static extern System.IntPtr SHAppBarMessage(uint what, ref Data data);'
+    $tray = [Booki.Desk]::FindWindowW('Shell_TrayWnd', [NullString]::Value); $null = [Booki.Desk]::ShowWindow($tray, 5)
+    foreach ($how in 'over', 'end') {
+      $said = [Booki.Tray+Data]::new(); $said.size = [Runtime.InteropServices.Marshal]::SizeOf($said); $said.window = $tray; $said.param = [IntPtr]$(if ($how -eq 'end') { 1 } else { 0 }); $null = [Booki.Tray]::SHAppBarMessage(10, [ref]$said); Start-Sleep -Milliseconds 1500
+      Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { & $away
+        Film-It "moves-$how" { param($watch) foreach ($n in 1, 2) { $pill = Find-In 'BookiHands' 'Show*'; if (-not $pill) { throw 'there is no notch' }; Slide-To $pill[0] $pill[1] 250; Mark "dock$n"; Push-Button; Start-Sleep -Milliseconds 1100; Mark "leaves$n"; Slide-To 960 420 200; Start-Sleep -Milliseconds 1700 }; Mark 'end' } }
+    }
+    $said.param = [IntPtr]::Zero; $null = [Booki.Tray]::SHAppBarMessage(10, [ref]$said); $null = [Booki.Desk]::ShowWindow($tray, 0)
     # Each way to move, seen in the viewer when it is chosen.
     Use-Booki 'moves-show' (@{ theme = 'light'; pinned = $nice } + $ink) 'appearance' { Move-Hand 1100 620; foreach ($k in 1..40) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 30; if ($k % 8 -eq 0) { Start-Sleep -Milliseconds 400; $one = Find-In 'BookiPanel' 'Fluid'; if ($one -and $one[1] -gt 420 -and $one[1] -lt 780) { break } } }
       Film-It 'moves-show' { param($watch) foreach ($name in 'Fluid', 'None', 'Instant, but soft') { $one = Find-In 'BookiPanel' $name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $name; Push-Button; Start-Sleep -Milliseconds 3900 } else { Say "moves: there is no $name" } }; Mark 'end' } }

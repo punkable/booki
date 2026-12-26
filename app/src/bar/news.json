@@ -1,6 +1,29 @@
 {
  "en": [
   {
+   "version": "2.3.1",
+   "date": "Dec 26, 2026",
+   "headline": "Quick, calm and in its place",
+   "sections": [
+    [
+     "sparkles",
+     "Animations",
+     [
+      "Nothing blinks when it is shut: folders, groups, menus and panels are seen to go once, and one never flashes as an empty box when another follows it.",
+      "Things are there as you click, without a jolt. If you like to see them move, choose Fluid, or None: the viewer in Appearance plays the one you pick.",
+      "The dock comes out right over the taskbar, and no longer from under it. With the taskbar hidden, it comes from the edge of the screen."
+     ]
+    ],
+    [
+     "palette",
+     "Appearance",
+     [
+      "Calmer materials: Ink takes less colour from what is behind, Glass has one thin edge and no glow, and panels have their corners and nothing of Windows’ behind them."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.3.0",
    "date": "Dec 26, 2026",
    "headline": "A new look, and a dock that thinks with you",
@@ -97,36 +120,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.2.0",
-   "date": "Dec 25, 2026",
-   "headline": "Booki comes to the talk",
-   "sections": [
-    [
-     "sparkles",
-     "Assistant",
-     [
-      "She is there now: she listens, thinks, writes to you before your eyes, and gets an orange on her head when it is done. What she proposes comes once she has said it.",
-      "She has a place on your dock: write to her there, or from the launcher, and she waits for you to read what she answers. It is one conversation, here and in Settings.",
-      "When she puts your dock right you see it happen: a light goes over it, and every icon flies to its place.",
-      "She knows who she is and what is hers to do. She keeps to your dock, answers a hello without spending your plan, and remembers what you like, encrypted on your PC and yours to take out.",
-      "Nothing of yours is lost: what you do while she thinks stays, and the five docks of before her changes are kept, each with its way back.",
-      "Tidying parts apps, groups and widgets with lines, gives the groups a title and knows many more apps. Films go with games when there are few, and what the Assistant learns of an app stays learned."
-     ]
-    ],
-    [
-     "check",
-     "Reliability",
-     [
-      "The dock no longer moves for the windows of others. The notch rises a little, in its middle, only while Hex or another one listens to you, and comes back.",
-      "The dock and the notch no longer flash or jump when they come and go. What was just done is said for less time, and goes with the dock."
-     ]
-    ]
-   ]
   }
  ],
  "es": [
+  {
+   "version": "2.3.1",
+   "date": "26 dic 2026",
+   "headline": "Rápido, sereno y en su sitio",
+   "sections": [
+    [
+     "sparkles",
+     "Animaciones",
+     [
+      "Nada parpadea al cerrarse: carpetas, grupos, menús y paneles se van de una vez, y al pasar de uno a otro ya no asoma un recuadro vacío.",
+      "Todo está ahí en cuanto pulsas, sin brusquedad. Si te gusta ver el movimiento, elige Fluidas, o Ninguna: el visor de Apariencia te enseña la que elijas.",
+      "El dock sale justo encima de la barra de tareas, y ya no de debajo. Con la barra oculta, sale del borde de la pantalla."
+     ]
+    ],
+    [
+     "palette",
+     "Apariencia",
+     [
+      "Materiales más serenos: Tinta toma menos color de lo de detrás, Vidrio tiene un solo borde fino y sin brillo, y los paneles, sus esquinas sin nada de Windows asomando."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.3.0",
    "date": "26 dic 2026",
@@ -224,36 +243,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.2.0",
-   "date": "25 dic 2026",
-   "headline": "Booki viene a la conversación",
-   "sections": [
-    [
-     "sparkles",
-     "Asistente",
-     [
-      "Ahora está ahí: te escucha, piensa, te escribe delante de ti y le cae una naranja en la cabeza cuando termina. Lo que propone llega cuando ha acabado de decirlo.",
-      "Tiene su sitio en tu dock: escríbele ahí o desde el buscador, y espera a que leas lo que te responde. Es una sola conversación, ahí y en Ajustes.",
-      "Cuando arregla tu dock, lo ves pasar: una luz lo recorre y cada icono vuela a su sitio.",
-      "Sabe quién es y qué le toca. Se ciñe a tu dock, responde a un hola sin gastar tu plan y recuerda lo que te gusta, cifrado en tu PC y con salida cuando quieras.",
-      "Nada tuyo se pierde: lo que haces mientras piensa se queda, y se guardan los cinco docks de antes de sus cambios, cada uno con su vuelta atrás.",
-      "Al ordenar separa apps, grupos y widgets con líneas, pone título a los grupos y conoce muchas más apps. Las películas van con los juegos si hay pocas, y lo que el Asistente aprende de una app se queda aprendido."
-     ]
-    ],
-    [
-     "check",
-     "Fiabilidad",
-     [
-      "El dock ya no se mueve por las ventanas de otros programas. El notch sube un poco, en su centro, solo mientras Hex u otro te escucha, y vuelve.",
-      "El dock y el notch ya no parpadean ni saltan al aparecer y esconderse. Lo que se acaba de hacer se dice menos tiempo y se va con el dock."
-     ]
-    ]
-   ]
   }
  ],
  "pt": [
+  {
+   "version": "2.3.1",
+   "date": "26 de dez. de 2026",
+   "headline": "Rápido, sereno e no lugar",
+   "sections": [
+    [
+     "sparkles",
+     "Animações",
+     [
+      "Nada pisca ao fechar: pastas, grupos, menus e painéis somem de uma vez, e ao passar de um para outro não aparece mais uma caixa vazia.",
+      "Tudo está lá assim que você clica, sem tranco. Se gosta de ver o movimento, escolha Fluidas, ou Nenhuma: o visor de Aparência mostra a que você escolher.",
+      "O dock sai logo acima da barra de tarefas, e não mais de baixo dela. Com a barra oculta, sai da borda da tela."
+     ]
+    ],
+    [
+     "palette",
+     "Aparência",
+     [
+      "Materiais mais serenos: Tinta pega menos cor do que está atrás, Vidro tem uma só borda fina e sem brilho, e os painéis, seus cantos sem nada do Windows aparecendo."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.3.0",
    "date": "26 de dez. de 2026",
@@ -351,36 +366,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.2.0",
-   "date": "25 de dez. de 2026",
-   "headline": "O Booki entra na conversa",
-   "sections": [
-    [
-     "sparkles",
-     "Assistente",
-     [
-      "Agora ele está lá: ouve, pensa, escreve diante de você e ganha uma laranja na cabeça quando termina. O que propõe vem depois de dizê-lo.",
-      "Ele tem um lugar no seu dock: escreva ali ou pelo buscador, e ele espera você ler a resposta. É uma só conversa, ali e nos Ajustes.",
-      "Quando ele arruma o seu dock, você vê acontecer: uma luz passa por ele e cada ícone voa para o seu lugar.",
-      "Sabe quem é e o que lhe cabe. Cuida só do seu dock, responde a um oi sem gastar seu plano e lembra do que você gosta, criptografado no seu PC e fácil de apagar.",
-      "Nada seu se perde: o que você faz enquanto ele pensa fica, e os cinco docks de antes das mudanças são guardados, cada um com a sua volta.",
-      "Ao organizar, separa apps, grupos e widgets com linhas, dá título aos grupos e conhece muito mais apps. Filmes vão com jogos quando são poucos, e o que o Assistente aprende de um app fica aprendido."
-     ]
-    ],
-    [
-     "check",
-     "Confiabilidade",
-     [
-      "O dock não se move mais por causa das janelas de outros programas. O notch sobe um pouco, no centro, só enquanto o Hex ou outro ouve você, e volta.",
-      "O dock e o notch não piscam nem saltam mais ao aparecer e sumir. O que acabou de ser feito é dito por menos tempo e some com o dock."
-     ]
-    ]
-   ]
   }
  ],
  "fr": [
+  {
+   "version": "2.3.1",
+   "date": "26 déc. 2026",
+   "headline": "Rapide, calme et à sa place",
+   "sections": [
+    [
+     "sparkles",
+     "Animations",
+     [
+      "Rien ne clignote en se fermant : dossiers, groupes, menus et panneaux partent en une fois, et aucun cadre vide n’apparaît en passant de l’un à l’autre.",
+      "Tout est là dès le clic, sans à-coup. Si vous aimez voir le mouvement, choisissez Fluides, ou Aucune : l’aperçu d’Apparence joue celle que vous prenez.",
+      "Le dock sort juste au-dessus de la barre des tâches, et non plus de dessous. Barre masquée, il sort du bord de l’écran."
+     ]
+    ],
+    [
+     "palette",
+     "Apparence",
+     [
+      "Des matières plus calmes : Encre prend moins de couleur à ce qu’il y a derrière, Verre a un seul bord fin et sans éclat, et les panneaux ont leurs coins, sans rien de Windows qui dépasse."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.3.0",
    "date": "26 déc. 2026",
@@ -478,36 +489,32 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.2.0",
-   "date": "25 déc. 2026",
-   "headline": "Booki rejoint la conversation",
-   "sections": [
-    [
-     "sparkles",
-     "Assistant",
-     [
-      "Le voilà : il écoute, réfléchit, vous écrit sous vos yeux et reçoit une orange sur la tête quand c’est fait. Ce qu’il propose arrive une fois qu’il l’a dit.",
-      "Il a sa place sur votre dock : écrivez-lui là ou depuis le lanceur, il attend que vous ayez lu sa réponse. C’est une seule conversation, ici et dans les Réglages.",
-      "Quand il range votre dock, vous le voyez faire : une lumière le parcourt et chaque icône vole à sa place.",
-      "Il sait qui il est et ce qui lui revient. Il s’en tient à votre dock, répond à un bonjour sans entamer votre offre et retient ce que vous aimez, chiffré sur votre PC et effaçable.",
-      "Rien de ce qui est à vous n’est perdu : ce que vous faites pendant qu’il réfléchit reste, et les cinq docks d’avant ses changements sont gardés, chacun avec son retour.",
-      "Le rangement sépare apps, groupes et widgets par des lignes, donne un titre aux groupes et connaît bien plus d’apps. Les films vont avec les jeux s’il y en a peu, et ce que l’Assistant apprend d’une app reste appris."
-     ]
-    ],
-    [
-     "check",
-     "Fiabilité",
-     [
-      "Le dock ne bouge plus pour les fenêtres des autres programmes. L’encoche monte un peu, en son milieu, seulement pendant que Hex ou un autre vous écoute, puis revient.",
-      "Le dock et l’encoche ne clignotent plus et ne sautent plus en apparaissant ou en partant. Ce qui vient d’être fait s’affiche moins longtemps et part avec le dock."
-     ]
-    ]
-   ]
   }
  ],
  "de": [
+  {
+   "version": "2.3.1",
+   "date": "26. Dez. 2026",
+   "headline": "Schnell, ruhig und am richtigen Platz",
+   "sections": [
+    [
+     "sparkles",
+     "Animationen",
+     [
+      "Nichts flackert beim Schließen: Ordner, Gruppen, Menüs und Fenster gehen in einem Zug, und beim Wechsel blitzt kein leerer Kasten mehr auf.",
+      "Alles ist beim Klick da, ohne zu springen. Wer Bewegung mag, wählt Fließend, oder Keine: Die Vorschau in Darstellung spielt die gewählte vor.",
+      "Das Dock erscheint direkt über der Taskleiste und nicht mehr darunter hervor. Ist sie ausgeblendet, kommt es vom Bildschirmrand."
+     ]
+    ],
+    [
+     "palette",
+     "Aussehen",
+     [
+      "Ruhigere Materialien: Tinte nimmt weniger Farbe vom Hintergrund auf, Glas hat nur eine feine Kante ohne Leuchten, und Fenster haben eigene Ecken, hinter denen nichts von Windows hervorschaut."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.3.0",
    "date": "26. Dez. 2026",
@@ -602,33 +609,6 @@
      [
       "Der Assistent am Dock antwortet auch bei geschlossenen Einstellungen. In 2.2.0 gab es kein Feld zum Schreiben.",
       "Bei offenem Fenster geht der erste Klick auf etwas anderes nicht mehr verloren."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.2.0",
-   "date": "25. Dez. 2026",
-   "headline": "Booki kommt ins Gespräch",
-   "sections": [
-    [
-     "sparkles",
-     "Assistent",
-     [
-      "Jetzt ist es da: Es hört zu, denkt nach, schreibt dir vor deinen Augen und bekommt eine Orange auf den Kopf, wenn es fertig ist. Vorschläge kommen, sobald es ausgeredet hat.",
-      "Es hat einen Platz auf deinem Dock: Schreib ihm dort oder im Starter, und es wartet, bis du die Antwort gelesen hast. Es ist ein Gespräch, hier und in den Einstellungen.",
-      "Wenn es dein Dock in Ordnung bringt, siehst du es geschehen: Ein Licht zieht darüber, und jedes Symbol fliegt an seinen Platz.",
-      "Es weiß, wer es ist und was seine Aufgabe ist. Es bleibt bei deinem Dock, beantwortet ein Hallo ohne deinen Tarif und merkt sich, was du magst, verschlüsselt auf deinem PC und jederzeit löschbar.",
-      "Nichts von dir geht verloren: Was du tust, während es nachdenkt, bleibt, und die fünf Docks vor seinen Änderungen werden aufbewahrt, jedes mit einem Weg zurück.",
-      "Beim Aufräumen trennen Linien Apps, Gruppen und Widgets, Gruppen bekommen einen Titel, und viel mehr Apps sind bekannt. Filme kommen zu den Spielen, wenn es wenige sind, und was der Assistent über eine App lernt, bleibt gelernt."
-     ]
-    ],
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Das Dock bewegt sich nicht mehr wegen fremder Fenster. Die Notch steigt nur ein wenig, in ihrer Mitte, solange Hex oder ein anderes Programm dir zuhört, und kommt zurück.",
-      "Dock und Notch blitzen und springen beim Erscheinen und Verschwinden nicht mehr. Was gerade getan wurde, wird kürzer gezeigt und geht mit dem Dock."
      ]
     ]
    ]

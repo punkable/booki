@@ -1859,7 +1859,7 @@ impl Panel {
                 // Glass is as thin as its words let it be.
                 true if skin.finish == Finish::Polished => {
                     let read = 1.0 - (1.0 - skin.fill.1) * (1.0 - skin.under);
-                    read.max(0.72).min(self.dense())
+                    read.max(0.84).min(self.dense())
                 }
                 // The ink has taken the light away already; by day there may be a
                 // dark window behind, and small grey words over it.
