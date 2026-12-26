@@ -81,9 +81,9 @@ const star = (world, tall, edge) => {
 /* The top of the dock in the footage: she leans on it, or stands behind. */
 const DOCK = 948;
 const host = star(day.world, 430), guard = star(night.world, pick(450, 330), TALL ? 0 : DOCK + 4), helper = star(magic.world, 470, DOCK + 2);
-const ripples = svg(`<ellipse cx="0" cy="0" rx="190" ry="17" fill="#7fa3a6" opacity=".5"/>`); night.world.insertBefore(ripples, guard);
+const ripples = svg(`<ellipse cx="0" cy="0" rx="190" ry="17" fill="#7fa3a6" opacity=".5"/>`, "overflow:visible"); night.world.insertBefore(ripples, guard);
 /* While the widgets are told she is in the water at the end of the dock, and hides none of them. */
-const swims = star(day.world, 400, DOCK + 4), rings = svg(`<ellipse cx="0" cy="0" rx="165" ry="15" fill="#d3e6da" opacity=".7"/>`); day.world.insertBefore(rings, swims);
+const swims = star(day.world, 400, DOCK + 4), rings = svg(`<ellipse cx="0" cy="0" rx="165" ry="15" fill="#d3e6da" opacity=".7"/>`, "overflow:visible"); day.world.insertBefore(rings, swims);
 /* A tag tells what a thing of the footage is: it grows out of it on a stem. */
 const tag = (world, glyph, says, [x, foot], up, colour, size, lies = -50) => {
   const s = el(`<div style="position:absolute;left:${x}px;top:${foot}px;width:0;height:0"><i style="position:absolute;left:-1.5px;bottom:0;width:3px;background:${colour};border-radius:2px;transform-origin:50% 100%"></i><i style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:9px;background:${colour}"></i>
@@ -197,7 +197,7 @@ window.seek = async (now) => {
     shot(night.shot, "notch", keys(t, [[6.6, o + m.leaves - 0.25], [8.2, o + m.leaves + 1.35], [8.21, o + m.over - 0.35], [10.5, o + m.over + 1.94]], flat)[0]);
     const [x, y, z] = keys(t, pick([[6.6, 960, 760, 1.35], [8.0, 960, 800, 1.55], [8.9, 960, 860, 2.3], [10.5, 960, 860, 2.4]], [[6.6, 960, 610, 1.3], [8.0, 960, 660, 1.5], [8.9, 960, 780, 2.3], [10.5, 960, 780, 2.4]]));
     look(night.world, x, y, z);
-    hang(aside, pick(96, 130), pick(110)); hang(posted, pick(96, 130));
+    hang(aside, pick(96, 78), pick(110)); hang(posted, pick(96, 130));
     if (TALL) guard.at({ ...RIG.doing("leans", t), bar: 2, y: 78 + 420 * (1 - back(lin(t, 7.2, 7.6))) + 500 * ease(lin(t, 8.3, 8.55)), overL: t > 7.4 && t < 8.35 ? 2 : 1, overR: t > 7.4 && t < 8.35 ? 2 : 1, gladL: 1, gladR: 1, shades: out3(lin(t, 7.5, 7.85)) }, 960, 572 + 62 * 330 / 528);
     else { const aside = ease(lin(t, 6.98, 7.42)), hops = Math.abs(Math.sin(aside * Math.PI * 2)) * 34; guard.at({ ...blendAct("startled", "cool", t - 6.85, t - 7.35, lin(t, 7.4, 7.6)), lean: Math.sin(aside * Math.PI) * -9 }, mix(985, 1442, aside), DOCK + 96 - hops); }
     ripples.style.display = TALL ? "none" : ""; ripples.style.transform = `translate(${mix(985, 1442, ease(lin(t, 6.98, 7.42)))}px, ${DOCK + 2}px)`;
