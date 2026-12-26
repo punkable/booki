@@ -200,12 +200,20 @@ impl Notch {
         self.settle(edge);
     }
 
+    /// How much of it is seen. Nothing while its window is away: what it said
+    /// last would be there for an instant as it comes back.
+    fn light(&self) -> f32 {
+        match self.covered || self.unseen > 0 || !self.shows() {
+            true => 0.0,
+            false => self.now[2],
+        }
+    }
+
     /// Its card is over it, or not any more.
     pub(super) fn covered(&mut self, covered: bool) {
         self.covered = covered;
         self.dirty = true;
-        let opacity = if covered { 0.0 } else { self.now[2] };
-        let _ = self.visual.SetOpacity(opacity);
+        let _ = self.visual.SetOpacity(self.light());
     }
 
     pub(super) fn frame(&self) -> [f32; 4] {
@@ -554,11 +562,7 @@ impl Notch {
         let Some((surface, _)) = &self.surface else {
             return Ok(());
         };
-        self.visual.SetOpacity(if self.covered || self.unseen > 0 {
-            0.0
-        } else {
-            self.now[2]
-        })?;
+        self.visual.SetOpacity(self.light())?;
         let [x, y, w, h] = self.pill();
         // Out of the way, it goes into its edge.
         let into = self.now[3] * 0.7;
