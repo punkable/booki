@@ -109,6 +109,13 @@ fn counts(a: &Cell, b: &Cell) -> bool {
     let alike = std::mem::discriminant(&a.look) == std::mem::discriminant(&b.look);
     alike && figure(a) && figure(b)
 }
+/// Both sheets say the same, but for a figure that went on.
+pub(crate) fn alike(a: &[Cell], b: &[Cell]) -> bool {
+    let one = |(a, b): (&Cell, &Cell)| {
+        (a.name == b.name && a.id == b.id && a.act == b.act) || counts(a, b)
+    };
+    a.len() == b.len() && a.iter().zip(b).all(one)
+}
 /// How large its letters are, beside those of the other.
 fn letters(cell: &Cell) -> Option<f32> {
     match cell.look {
@@ -348,6 +355,14 @@ mod tests {
         );
         assert_eq!(grow.cell_at(0, has[0].at, 0.0).size, 0.5);
         assert_eq!(grow.cell_at(0, has[0].at, 1.0).size, 1.0);
+    }
+
+    #[test]
+    fn the_same_card_is_known_when_a_second_goes_by() {
+        let of = |names: [&str; 2]| names.map(|name| cell(name, [0.0; 4]).cell);
+        assert!(alike(&of(["14:30", "Focus"]), &of(["14:29", "Focus"])));
+        assert!(!alike(&of(["Open", "Mail"]), &of(["Open", "Code"])));
+        assert!(!alike(&of(["Open", "Mail"]), &of(["Open", "Mail"])[..1]));
     }
 
     #[test]

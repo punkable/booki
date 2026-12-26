@@ -638,6 +638,7 @@ impl Panel {
         let was_to = again.then(|| self.frame());
         let was_place = (again || left).then_some(self.room);
         let titled = self.sheet.title == sheet.title;
+        let alike = grow::alike(&self.sheet.cells, &sheet.cells);
         let old: Vec<super::sheet::Cell> = match again && self.grows.is_some() {
             true => self.sheet.cells.clone(),
             false => Vec::new(),
@@ -703,7 +704,7 @@ impl Panel {
         // before what is in it, and it is not seen until both are there.
         let moved = was_place
             .is_some_and(|[x, y, w, h]| [w, h] == [to[2], to[3]] && [x, y] != [to[0], to[1]]);
-        if !self.framed && (again || left) && (!titled || (moved && self.simple)) {
+        if !self.framed && (again || left) && (!titled || (moved && self.simple && !alike)) {
             self.unfolded();
             self.root.SetOpacity(0.0)?;
             (self.grows, self.ends, self.opens, self.stands) = (None, false, !self.calm, 0);
