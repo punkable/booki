@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.3.1/Booki_2.3.1_x64-setup.exe"><b>Download for Windows v2.3.1 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.3.1/Booki_2.3.1_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.3.1.md">What's new v2.3.1</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.4.0/Booki_2.4.0_x64-setup.exe"><b>Download for Windows v2.4.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.4.0/Booki_2.4.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.4.0.md">What's new v2.4.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -208,27 +208,24 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.3.1 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.4.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.3.1
+## What's new in 2.4.0
 
-Quick, calm and in its place
+Quick, and soft to the eye
 
-- Nothing blinks when it is shut: folders, groups, menus and panels are seen to go once, and one never flashes as an empty box when another follows it.
-- Things are there as you click, without a jolt. If you like to see them move, choose Fluid, or None: the viewer in Appearance plays the one you pick.
-- The dock comes out right over the taskbar, and no longer from under it. With the taskbar hidden, it comes from the edge of the screen.
-- The dock comes back by itself after a game, a film or a capture of the screen that ends with nothing over it. Sent away by hand, it stays away.
-- Calmer materials: Ink takes less colour from what is behind, Glass has one thin edge and no glow, and panels have their corners and nothing of Windows’ behind them.
-- The dock answers your hand: an icon gives when you press it, and switches and choices slide to their place. In a menu, a letter takes you to what begins with it. Small words are easier to read on Glass and No background.
-- What Booki learns is one memory now, encrypted on your PC: what the launcher sees serves the dock. It checks whether its suggestions were right, suggests less of what fails, and tells you its score in Settings › Learning. Put your headphones on, and it offers what you usually open then.
-- If you want, once a week the Assistant looks at your dock and proposes one change with its reason. It is off until you turn it on, and nothing changes until you accept.
-- The widget of your updates counts them again, a suggestion goes away when it no longer applies, and a name that does not fit is a drawing instead of half a word.
-- With Hex, the microphone of the dock says when it listens and when it is still writing what you said.
-- In the Assistant, each model says roughly how much of your OpenCode plan it uses.
+- One way to move, thought through again: what you open comes out of what you touched, it is there in a tenth of a second and its end is soft. Windows itself moves it, so it stays smooth when the PC is busy.
+- Animations are a switch now, on or off, in place of three names that were hard to tell apart. Off, things are there or they are not.
+- Less waiting everywhere: the dock comes and goes sooner, names appear sooner and glide from icon to icon, and the photos of a folder come several at a time.
+- Your changes are kept on another thread: a slow disk no longer holds the dock while you move an icon.
+- Apps opened from the dock at sign-in no longer run at low priority, closed Store apps show no dot, and dropping a file on an app keeps the options it is opened with.
+- Folders leave out what Windows hides, Open with is Windows' own list, and what a password manager copied can be pasted again.
+- A repeating reminder that was put off and never answered rings again on its next day, and an update that was downloaded is kept if you leave it for later.
+- Settings say things as they are: words that only a programmer would understand are gone, and each option says what it does.
 
-[Full release notes](docs/releases/v2.3.1.md)
+[Full release notes](docs/releases/v2.4.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -236,9 +233,9 @@ Quick, calm and in its place
 
 | Version | What changed |
 |---|---|
+| [2.3.1](docs/releases/v2.3.1.md) | Quick, calm and in its place |
 | [2.3.0](docs/releases/v2.3.0.md) | A new look, and a dock that thinks with you |
 | [2.2.3](docs/releases/v2.2.3.md) | Yours, locked and easy to carry |
-| [2.2.2](docs/releases/v2.2.2.md) | One body, one glass |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

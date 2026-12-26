@@ -166,4 +166,13 @@ export default {
   "release200.settings": "Les Paramètres sont rangés par catégories, chaque page avec sa couleur. Applis et dossiers et Widgets sont nouvelles.",
   "release200.updates": "Les mises à jour de vos applis s’affichent avec leur icône, et les composants de Windows sont à part.",
   "release200.usage": "Le widget d’usage de l’IA lit de nouveau Codex, et désormais OpenCode.",
+  "release240.headline": "Rapide, et doux à l'œil",
+  "release240.moves": "Une seule façon de bouger, entièrement repensée : ce que vous ouvrez sort de ce que vous touchez, il est là en un dixième de seconde et finit en douceur. C'est Windows qui le déplace : cela reste fluide même quand le PC est occupé.",
+  "release240.switch": "Les animations sont maintenant un simple interrupteur, au lieu de trois noms difficiles à distinguer. Sans elles, les choses sont là ou n'y sont pas.",
+  "release240.waits": "Moins d'attente partout : le dock vient et repart plus tôt, les noms apparaissent plus vite et glissent d'une icône à l'autre, et les photos d'un dossier arrivent par plusieurs.",
+  "release240.disk": "Vos changements sont enregistrés à part : un disque lent ne retient plus le dock pendant que vous déplacez une icône.",
+  "release240.words": "Les Réglages disent les choses telles qu'elles sont : plus de mots que seul un programmeur comprend, et chaque option dit ce qu'elle fait.",
+  "release240.apps": "Les apps ouvertes depuis le dock à l'ouverture de session ne tournent plus en priorité basse, celles du Store fermées n'ont plus de point, et déposer un fichier sur une app garde ses options d'ouverture.",
+  "release240.files": "Les dossiers laissent de côté ce que Windows masque, Ouvrir avec est la liste de Windows, et ce qu'un gestionnaire de mots de passe a copié peut de nouveau être collé.",
+  "release240.rings": "Un rappel répété, reporté et resté sans réponse, sonne de nouveau à son prochain jour, et une mise à jour déjà téléchargée est gardée si vous la remettez à plus tard.",
 };

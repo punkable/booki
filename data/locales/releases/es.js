@@ -166,4 +166,13 @@ export default {
   "release200.settings": "Ajustes está ordenado por categorías, cada página con su color. Las de Apps y carpetas y de Widgets son nuevas.",
   "release200.updates": "Las actualizaciones de tus apps se ven con su icono, y las piezas de Windows van aparte.",
   "release200.usage": "El widget de uso de IA vuelve a leer Codex y ahora también OpenCode.",
+  "release240.headline": "Rápido, y suave a la vista",
+  "release240.moves": "Una sola forma de moverse, pensada de nuevo: lo que abres sale de lo que tocas, está ahí en una décima de segundo y termina con suavidad. Lo mueve el propio Windows, así que sigue fluido aunque el PC esté ocupado.",
+  "release240.switch": "Las animaciones son ahora un interruptor, sí o no, en lugar de tres nombres difíciles de distinguir. Sin ellas, las cosas están o no están.",
+  "release240.waits": "Menos esperas en todas partes: el dock viene y se va antes, los nombres salen antes y se deslizan de un icono a otro, y las fotos de una carpeta llegan de varias en varias.",
+  "release240.disk": "Tus cambios se guardan aparte: un disco lento ya no frena el dock mientras mueves un icono.",
+  "release240.words": "Ajustes dice las cosas como son: fuera las palabras que solo entiende un programador, y cada opción cuenta lo que hace.",
+  "release240.apps": "Las apps que abres desde el dock al iniciar sesión ya no van con prioridad baja, las de la Store cerradas no muestran punto, y soltar un archivo en una app respeta las opciones con que se abre.",
+  "release240.files": "Las carpetas dejan fuera lo que Windows oculta, Abrir con es la lista del propio Windows, y lo que copió un gestor de contraseñas se puede volver a pegar.",
+  "release240.rings": "Un recordatorio que se repite, si lo pospones y no lo respondes, vuelve a sonar su próximo día; y una actualización ya descargada se conserva si la dejas para luego.",
 };

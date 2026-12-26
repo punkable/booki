@@ -166,4 +166,13 @@ export default {
   "release200.settings": "Settings is arranged in categories, each page with its colour. Apps & folders and Widgets are new.",
   "release200.updates": "Updates for your apps show their icon, with the parts of Windows apart.",
   "release200.usage": "The AI usage widget reads Codex again, and now OpenCode too.",
+  "release240.headline": "Quick, and soft to the eye",
+  "release240.moves": "One way to move, thought through again: what you open comes out of what you touched, it is there in a tenth of a second and its end is soft. Windows itself moves it, so it stays smooth when the PC is busy.",
+  "release240.switch": "Animations are a switch now, on or off, in place of three names that were hard to tell apart. Off, things are there or they are not.",
+  "release240.waits": "Less waiting everywhere: the dock comes and goes sooner, names appear sooner and glide from icon to icon, and the photos of a folder come several at a time.",
+  "release240.disk": "Your changes are kept on another thread: a slow disk no longer holds the dock while you move an icon.",
+  "release240.words": "Settings say things as they are: words that only a programmer would understand are gone, and each option says what it does.",
+  "release240.apps": "Apps opened from the dock at sign-in no longer run at low priority, closed Store apps show no dot, and dropping a file on an app keeps the options it is opened with.",
+  "release240.files": "Folders leave out what Windows hides, Open with is Windows' own list, and what a password manager copied can be pasted again.",
+  "release240.rings": "A repeating reminder that was put off and never answered rings again on its next day, and an update that was downloaded is kept if you leave it for later.",
 };

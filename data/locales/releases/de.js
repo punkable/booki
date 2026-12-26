@@ -166,4 +166,13 @@ export default {
   "release200.settings": "Die Einstellungen sind nach Kategorien geordnet, jede Seite mit ihrer Farbe. Apps und Ordner sowie Widgets sind neu.",
   "release200.updates": "Updates deiner Apps zeigen ihr Symbol, Teile von Windows stehen getrennt.",
   "release200.usage": "Das KI-Widget liest wieder Codex und jetzt auch OpenCode.",
+  "release240.headline": "Schnell, und sanft fürs Auge",
+  "release240.moves": "Eine einzige Art, sich zu bewegen, neu durchdacht: Was du öffnest, kommt aus dem, was du berührst, ist in einer Zehntelsekunde da und endet sanft. Windows selbst bewegt es, also bleibt es flüssig, auch wenn der PC beschäftigt ist.",
+  "release240.switch": "Animationen sind jetzt ein Schalter, an oder aus, statt dreier Namen, die kaum zu unterscheiden waren. Ohne sie sind die Dinge da oder eben nicht.",
+  "release240.waits": "Überall weniger Warten: Das Dock kommt und geht früher, Namen erscheinen eher und gleiten von Symbol zu Symbol, und die Fotos eines Ordners kommen mehrere auf einmal.",
+  "release240.disk": "Deine Änderungen werden nebenher gesichert: Eine langsame Festplatte hält das Dock nicht mehr auf, während du ein Symbol verschiebst.",
+  "release240.words": "Die Einstellungen sagen, was Sache ist: Wörter, die nur Programmierer verstehen, sind weg, und jede Option sagt, was sie tut.",
+  "release240.apps": "Apps, die du bei der Anmeldung über das Dock öffnest, laufen nicht mehr mit niedriger Priorität, geschlossene Store-Apps zeigen keinen Punkt, und eine Datei auf einer App abzulegen behält deren Startoptionen.",
+  "release240.files": "Ordner lassen weg, was Windows versteckt, Öffnen mit ist die Liste von Windows selbst, und was ein Passwortmanager kopiert hat, lässt sich wieder einfügen.",
+  "release240.rings": "Eine wiederkehrende Erinnerung, die verschoben und nie beantwortet wurde, meldet sich an ihrem nächsten Tag wieder, und ein geladenes Update bleibt erhalten, wenn du es auf später verschiebst.",
 };

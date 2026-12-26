@@ -1,6 +1,33 @@
 {
  "en": [
   {
+   "version": "2.4.0",
+   "date": "Dec 26, 2026",
+   "headline": "Quick, and soft to the eye",
+   "sections": [
+    [
+     "sparkles",
+     "Animations",
+     [
+      "One way to move, thought through again: what you open comes out of what you touched, it is there in a tenth of a second and its end is soft. Windows itself moves it, so it stays smooth when the PC is busy.",
+      "Animations are a switch now, on or off, in place of three names that were hard to tell apart. Off, things are there or they are not.",
+      "Less waiting everywhere: the dock comes and goes sooner, names appear sooner and glide from icon to icon, and the photos of a folder come several at a time.",
+      "Your changes are kept on another thread: a slow disk no longer holds the dock while you move an icon."
+     ]
+    ],
+    [
+     "check",
+     "Your dock",
+     [
+      "Apps opened from the dock at sign-in no longer run at low priority, closed Store apps show no dot, and dropping a file on an app keeps the options it is opened with.",
+      "Folders leave out what Windows hides, Open with is Windows' own list, and what a password manager copied can be pasted again.",
+      "A repeating reminder that was put off and never answered rings again on its next day, and an update that was downloaded is kept if you leave it for later.",
+      "Settings say things as they are: words that only a programmer would understand are gone, and each option says what it does."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.3.1",
    "date": "Dec 26, 2026",
    "headline": "Quick, calm and in its place",
@@ -106,42 +133,36 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.2.2",
-   "date": "Dec 25, 2026",
-   "headline": "One body, one glass",
+   "version": "2.4.0",
+   "date": "26 dic 2026",
+   "headline": "Rápido, y suave a la vista",
    "sections": [
     [
      "sparkles",
-     "Smoother and more comfortable",
+     "Animaciones",
      [
-      "The notch and the dock are one body: it grows and shrinks, and what is in it finds its new place. An open notch turns into the dock, and panels, groups and menus open and shut in the same way.",
-      "Settings make use of a large window: cards go in two columns, and the board and the library have all the room.",
-      "The conversation with the Assistant has a page for itself: you always see where to write, and what is proposed is right under the answer, with its buttons.",
-      "Updating programs goes on with its panel shut, shows how far it is and says in plain words why one failed. One app is updated from its own menu."
-     ]
-    ],
-    [
-     "widgets",
-     "Widgets",
-     [
-      "The AI widget is about OpenCode only, and in full: what is left of your plan, tokens, answers and cost of each day, and whether it is working. What Booki had put in the settings of other AI tools is taken out.",
-      "Two devices are seen at once, and one that is switched off keeps its name and its last level instead of a question mark."
+      "Una sola forma de moverse, pensada de nuevo: lo que abres sale de lo que tocas, está ahí en una décima de segundo y termina con suavidad. Lo mueve el propio Windows, así que sigue fluido aunque el PC esté ocupado.",
+      "Las animaciones son ahora un interruptor, sí o no, en lugar de tres nombres difíciles de distinguir. Sin ellas, las cosas están o no están.",
+      "Menos esperas en todas partes: el dock viene y se va antes, los nombres salen antes y se deslizan de un icono a otro, y las fotos de una carpeta llegan de varias en varias.",
+      "Tus cambios se guardan aparte: un disco lento ya no frena el dock mientras mueves un icono."
      ]
     ],
     [
      "check",
-     "Reliability",
+     "Tu dock",
      [
-      "The Assistant on the dock answers also with Settings shut. In 2.2.0 there was nowhere to write.",
-      "With a panel open, the first click on something else is no longer lost."
+      "Las apps que abres desde el dock al iniciar sesión ya no van con prioridad baja, las de la Store cerradas no muestran punto, y soltar un archivo en una app respeta las opciones con que se abre.",
+      "Las carpetas dejan fuera lo que Windows oculta, Abrir con es la lista del propio Windows, y lo que copió un gestor de contraseñas se puede volver a pegar.",
+      "Un recordatorio que se repite, si lo pospones y no lo respondes, vuelve a sonar su próximo día; y una actualización ya descargada se conserva si la dejas para luego.",
+      "Ajustes dice las cosas como son: fuera las palabras que solo entiende un programador, y cada opción cuenta lo que hace."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "2.3.1",
    "date": "26 dic 2026",
@@ -248,42 +269,36 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.2.2",
-   "date": "25 dic 2026",
-   "headline": "Un solo cuerpo, un solo cristal",
+   "version": "2.4.0",
+   "date": "26 de dez. de 2026",
+   "headline": "Rápido, e suave aos olhos",
    "sections": [
     [
      "sparkles",
-     "Más suave y más cómodo",
+     "Animações",
      [
-      "El notch y el dock son un solo cuerpo: crece y se encoge, y lo que lleva dentro encuentra su nuevo sitio. Un notch abierto se convierte en el dock, y los paneles, grupos y menús se abren y cierran igual.",
-      "Ajustes aprovecha una ventana grande: las tarjetas van en dos columnas, y el tablero y la biblioteca usan todo el ancho.",
-      "La conversación con el Asistente tiene su propia página: siempre ves dónde escribir, y lo que propone está justo bajo su respuesta, con sus botones.",
-      "Actualizar programas sigue aunque cierres el panel, enseña cuánto lleva y dice con palabras claras por qué falló uno. Cada app se actualiza también desde su menú."
-     ]
-    ],
-    [
-     "widgets",
-     "Widgets",
-     [
-      "El widget de IA es solo de OpenCode, y completo: lo que queda de tu plan, tokens, respuestas y coste de cada día, y si está trabajando. Lo que Booki había puesto en los ajustes de otras IA se quita.",
-      "Se ven dos dispositivos a la vez, y el que está apagado conserva su nombre y su último nivel en vez de una interrogación."
+      "Um só jeito de se mover, pensado de novo: o que você abre sai do que tocou, está ali em um décimo de segundo e termina com suavidade. Quem move é o próprio Windows, então continua fluido mesmo com o PC ocupado.",
+      "As animações agora são uma chave, sim ou não, em vez de três nomes difíceis de distinguir. Sem elas, as coisas estão ou não estão.",
+      "Menos espera em todo lugar: o dock vem e vai mais cedo, os nomes aparecem antes e deslizam de um ícone a outro, e as fotos de uma pasta chegam várias de cada vez.",
+      "Suas mudanças são guardadas à parte: um disco lento não segura mais o dock enquanto você move um ícone."
      ]
     ],
     [
      "check",
-     "Fiabilidad",
+     "Seu dock",
      [
-      "El Asistente del dock responde también con Ajustes cerrado. En la 2.2.0 no había dónde escribirle.",
-      "Con un panel abierto, el primer clic en otra cosa ya no se pierde."
+      "Os apps abertos pelo dock ao iniciar a sessão não ficam mais com prioridade baixa, os da Store fechados não mostram ponto, e soltar um arquivo em um app mantém as opções com que ele abre.",
+      "As pastas deixam de fora o que o Windows oculta, Abrir com é a lista do próprio Windows, e o que um gerenciador de senhas copiou pode ser colado de novo.",
+      "Um lembrete que se repete, se você adia e não responde, volta a tocar no próximo dia dele; e uma atualização já baixada fica guardada se você deixar para depois.",
+      "Os Ajustes dizem as coisas como são: saíram as palavras que só um programador entende, e cada opção conta o que faz."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "2.3.1",
    "date": "26 de dez. de 2026",
@@ -390,42 +405,36 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.2.2",
-   "date": "25 de dez. de 2026",
-   "headline": "Um só corpo, um só vidro",
+   "version": "2.4.0",
+   "date": "26 déc. 2026",
+   "headline": "Rapide, et doux à l'œil",
    "sections": [
     [
      "sparkles",
-     "Mais suave e mais cômodo",
+     "Animations",
      [
-      "O notch e o dock são um só corpo: ele cresce e encolhe, e o que está dentro encontra seu novo lugar. Um notch aberto vira o dock, e painéis, grupos e menus abrem e fecham do mesmo jeito.",
-      "As Configurações aproveitam uma janela grande: os cartões vão em duas colunas, e o quadro e a biblioteca usam toda a largura.",
-      "A conversa com o Assistente tem uma página própria: você sempre vê onde escrever, e o que ele propõe fica logo abaixo da resposta, com seus botões.",
-      "A atualização de programas continua com o painel fechado, mostra o andamento e diz com palavras claras por que uma falhou. Cada app também se atualiza pelo seu menu."
-     ]
-    ],
-    [
-     "widgets",
-     "Widgets",
-     [
-      "O widget de IA é só do OpenCode, e completo: o que resta do seu plano, tokens, respostas e custo de cada dia, e se está trabalhando. O que o Booki tinha posto nas configurações de outras IAs é retirado.",
-      "Dois dispositivos aparecem ao mesmo tempo, e o que está desligado mantém o nome e o último nível em vez de uma interrogação."
+      "Une seule façon de bouger, entièrement repensée : ce que vous ouvrez sort de ce que vous touchez, il est là en un dixième de seconde et finit en douceur. C'est Windows qui le déplace : cela reste fluide même quand le PC est occupé.",
+      "Les animations sont maintenant un simple interrupteur, au lieu de trois noms difficiles à distinguer. Sans elles, les choses sont là ou n'y sont pas.",
+      "Moins d'attente partout : le dock vient et repart plus tôt, les noms apparaissent plus vite et glissent d'une icône à l'autre, et les photos d'un dossier arrivent par plusieurs.",
+      "Vos changements sont enregistrés à part : un disque lent ne retient plus le dock pendant que vous déplacez une icône."
      ]
     ],
     [
      "check",
-     "Confiabilidade",
+     "Votre dock",
      [
-      "O Assistente do dock responde também com as Configurações fechadas. Na 2.2.0 não havia onde escrever.",
-      "Com um painel aberto, o primeiro clique em outra coisa não se perde mais."
+      "Les apps ouvertes depuis le dock à l'ouverture de session ne tournent plus en priorité basse, celles du Store fermées n'ont plus de point, et déposer un fichier sur une app garde ses options d'ouverture.",
+      "Les dossiers laissent de côté ce que Windows masque, Ouvrir avec est la liste de Windows, et ce qu'un gestionnaire de mots de passe a copié peut de nouveau être collé.",
+      "Un rappel répété, reporté et resté sans réponse, sonne de nouveau à son prochain jour, et une mise à jour déjà téléchargée est gardée si vous la remettez à plus tard.",
+      "Les Réglages disent les choses telles qu'elles sont : plus de mots que seul un programmeur comprend, et chaque option dit ce qu'elle fait."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "2.3.1",
    "date": "26 déc. 2026",
@@ -532,42 +541,36 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.2.2",
-   "date": "25 déc. 2026",
-   "headline": "Un seul corps, un seul verre",
+   "version": "2.4.0",
+   "date": "26. Dez. 2026",
+   "headline": "Schnell, und sanft fürs Auge",
    "sections": [
     [
      "sparkles",
-     "Plus fluide et plus confortable",
+     "Animationen",
      [
-      "L’encoche et le dock ne font qu’un : ce corps grandit et rétrécit, et son contenu trouve sa nouvelle place. Une encoche ouverte devient le dock ; panneaux, groupes et menus s’ouvrent et se ferment de même.",
-      "Les Paramètres profitent d’une grande fenêtre : les cartes vont sur deux colonnes, et le tableau et la bibliothèque prennent toute la largeur.",
-      "La conversation avec l’Assistant a sa propre page : vous voyez toujours où écrire, et ce qu’il propose est juste sous sa réponse, avec ses boutons.",
-      "La mise à jour des programmes continue panneau fermé, montre sa progression et dit clairement pourquoi l’une a échoué. Chaque application se met aussi à jour depuis son menu."
-     ]
-    ],
-    [
-     "widgets",
-     "Widgets",
-     [
-      "Le widget d’IA ne concerne plus qu’OpenCode, mais en entier : ce qui reste de votre forfait, jetons, réponses et coût de chaque jour, et s’il travaille. Ce que Booki avait mis dans les réglages d’autres outils d’IA est retiré.",
-      "Deux appareils sont visibles à la fois, et celui qui est éteint garde son nom et son dernier niveau au lieu d’un point d’interrogation."
+      "Eine einzige Art, sich zu bewegen, neu durchdacht: Was du öffnest, kommt aus dem, was du berührst, ist in einer Zehntelsekunde da und endet sanft. Windows selbst bewegt es, also bleibt es flüssig, auch wenn der PC beschäftigt ist.",
+      "Animationen sind jetzt ein Schalter, an oder aus, statt dreier Namen, die kaum zu unterscheiden waren. Ohne sie sind die Dinge da oder eben nicht.",
+      "Überall weniger Warten: Das Dock kommt und geht früher, Namen erscheinen eher und gleiten von Symbol zu Symbol, und die Fotos eines Ordners kommen mehrere auf einmal.",
+      "Deine Änderungen werden nebenher gesichert: Eine langsame Festplatte hält das Dock nicht mehr auf, während du ein Symbol verschiebst."
      ]
     ],
     [
      "check",
-     "Fiabilité",
+     "Dein Dock",
      [
-      "L’Assistant du dock répond aussi quand les Paramètres sont fermés. Dans la 2.2.0, il n’y avait nulle part où écrire.",
-      "Avec un panneau ouvert, le premier clic ailleurs n’est plus perdu."
+      "Apps, die du bei der Anmeldung über das Dock öffnest, laufen nicht mehr mit niedriger Priorität, geschlossene Store-Apps zeigen keinen Punkt, und eine Datei auf einer App abzulegen behält deren Startoptionen.",
+      "Ordner lassen weg, was Windows versteckt, Öffnen mit ist die Liste von Windows selbst, und was ein Passwortmanager kopiert hat, lässt sich wieder einfügen.",
+      "Eine wiederkehrende Erinnerung, die verschoben und nie beantwortet wurde, meldet sich an ihrem nächsten Tag wieder, und ein geladenes Update bleibt erhalten, wenn du es auf später verschiebst.",
+      "Die Einstellungen sagen, was Sache ist: Wörter, die nur Programmierer verstehen, sind weg, und jede Option sagt, was sie tut."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "2.3.1",
    "date": "26. Dez. 2026",
@@ -671,39 +674,6 @@
      "Zuverlässigkeit",
      [
       "Was in den Einstellungen aufgeklappt ist, hat wieder seinen Pfeil."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.2.2",
-   "date": "25. Dez. 2026",
-   "headline": "Ein Körper, ein Glas",
-   "sections": [
-    [
-     "sparkles",
-     "Weicher und bequemer",
-     [
-      "Notch und Dock sind ein Körper: Er wächst und schrumpft, und sein Inhalt findet den neuen Platz. Eine offene Notch wird zum Dock; Fenster, Gruppen und Menüs öffnen und schließen genauso.",
-      "Die Einstellungen nutzen ein großes Fenster: Karten stehen in zwei Spalten, Tafel und Bibliothek haben die ganze Breite.",
-      "Das Gespräch mit dem Assistenten hat eine eigene Seite: Das Schreibfeld ist immer sichtbar, und der Vorschlag steht direkt unter der Antwort, mit seinen Knöpfen.",
-      "Programme werden auch bei geschlossenem Fenster weiter aktualisiert, mit Fortschritt und klaren Worten, warum etwas fehlschlug. Eine einzelne App aktualisierst du über ihr Menü."
-     ]
-    ],
-    [
-     "widgets",
-     "Widgets",
-     [
-      "Das KI-Widget dreht sich nur um OpenCode, dafür ganz: Rest deines Plans, Tokens, Antworten und Kosten je Tag, und ob es arbeitet. Was Booki in die Einstellungen anderer KI-Werkzeuge geschrieben hatte, wird entfernt.",
-      "Zwei Geräte sind gleichzeitig zu sehen, und ein ausgeschaltetes behält Namen und letzten Stand statt eines Fragezeichens."
-     ]
-    ],
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Der Assistent am Dock antwortet auch bei geschlossenen Einstellungen. In 2.2.0 gab es kein Feld zum Schreiben.",
-      "Bei offenem Fenster geht der erste Klick auf etwas anderes nicht mehr verloren."
      ]
     ]
    ]

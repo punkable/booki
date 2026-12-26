@@ -166,4 +166,13 @@ export default {
   "release200.settings": "As Configurações estão organizadas por categorias, cada página com a sua cor. Apps e pastas e Widgets são novas.",
   "release200.updates": "As atualizações dos seus apps aparecem com o ícone, e as peças do Windows ficam à parte.",
   "release200.usage": "O widget de uso de IA volta a ler o Codex e agora também o OpenCode.",
+  "release240.headline": "Rápido, e suave aos olhos",
+  "release240.moves": "Um só jeito de se mover, pensado de novo: o que você abre sai do que tocou, está ali em um décimo de segundo e termina com suavidade. Quem move é o próprio Windows, então continua fluido mesmo com o PC ocupado.",
+  "release240.switch": "As animações agora são uma chave, sim ou não, em vez de três nomes difíceis de distinguir. Sem elas, as coisas estão ou não estão.",
+  "release240.waits": "Menos espera em todo lugar: o dock vem e vai mais cedo, os nomes aparecem antes e deslizam de um ícone a outro, e as fotos de uma pasta chegam várias de cada vez.",
+  "release240.disk": "Suas mudanças são guardadas à parte: um disco lento não segura mais o dock enquanto você move um ícone.",
+  "release240.words": "Os Ajustes dizem as coisas como são: saíram as palavras que só um programador entende, e cada opção conta o que faz.",
+  "release240.apps": "Os apps abertos pelo dock ao iniciar a sessão não ficam mais com prioridade baixa, os da Store fechados não mostram ponto, e soltar um arquivo em um app mantém as opções com que ele abre.",
+  "release240.files": "As pastas deixam de fora o que o Windows oculta, Abrir com é a lista do próprio Windows, e o que um gerenciador de senhas copiou pode ser colado de novo.",
+  "release240.rings": "Um lembrete que se repete, se você adia e não responde, volta a tocar no próximo dia dele; e uma atualização já baixada fica guardada se você deixar para depois.",
 };
