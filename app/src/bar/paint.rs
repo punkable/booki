@@ -70,11 +70,17 @@ fn device(soft: bool) -> Result<ID3D11Device> {
     make(D3D_DRIVER_TYPE_HARDWARE).or_else(|_| make(D3D_DRIVER_TYPE_WARP))
 }
 
+const KEEPS: u64 = 24 * 1024 * 1024;
+
 fn drawing_device(card: &ID3D11Device) -> Result<ID2D1Device> {
     let dxgi: IDXGIDevice = card.cast()?;
     unsafe {
         let factory: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
-        factory.CreateDevice(&dxgi)
+        let device = factory.CreateDevice(&dxgi)?;
+        // What it keeps in case it is drawn again: its own measure is made for
+        // a program that fills the screen.
+        device.SetMaximumTextureMemory(KEEPS);
+        Ok(device)
     }
 }
 
@@ -116,16 +122,16 @@ impl Paint {
         Ok(())
     }
 
-    /// What was kept in case it was drawn again goes: something large was
-    /// closed.
-    pub(super) fn trim(&self) {
+    /// What was kept in case it was drawn again goes, if it was not used for
+    /// this long.
+    pub(super) fn trim(&self, unused: std::time::Duration) {
         use windows::Win32::Graphics::Dxgi::IDXGIDevice3;
         use windows::Win32::System::WinRT::Composition::ICompositionGraphicsDeviceInterop;
         let trim = || -> Result<()> {
             let graphics: ICompositionGraphicsDeviceInterop = self.graphics.cast()?;
             unsafe {
                 let drawing: ID2D1Device = graphics.GetRenderingDevice()?.cast()?;
-                drawing.ClearResources(0);
+                drawing.ClearResources(unused.as_millis() as u32);
                 self.card.borrow().cast::<IDXGIDevice3>()?.Trim();
             }
             Ok(())

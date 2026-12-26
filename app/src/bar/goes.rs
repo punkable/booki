@@ -9,6 +9,13 @@ use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+/// So long after something opened or changed, what was drawn for it and has
+/// not been since is given back.
+const TRIMS: Duration = Duration::from_secs(10);
+pub(super) fn trims() -> Instant {
+    Instant::now() + TRIMS
+}
+
 impl Stage {
     // ───────────────────────── Coming and going ─────────────────────────
 
@@ -215,6 +222,9 @@ impl Stage {
             self.notch.covered(false);
             self.wake();
         }
+        if self.trims_at.take_if(|at| now >= *at).is_some() {
+            self.paint.trim(TRIMS / 2);
+        }
         if self.leaves_at.is_some_and(|at| now >= at) {
             // What it flowed into is there before it goes: nothing blinks.
             let flowed = self.flows_until.is_some();
@@ -254,6 +264,7 @@ impl Stage {
             self.leaves_at,
             self.notch_goes_at,
             self.uncover_at,
+            self.trims_at,
             self.flows_until,
             self.starting.as_ref().map(|(_, at)| *at),
             self.hint_at,

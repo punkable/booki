@@ -28,7 +28,14 @@ pub(super) fn capture_lines(
 /// of its console, where "Café" is not UTF-8.
 fn text_of(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).unwrap_or_else(|error| {
-        let bytes = error.into_bytes();
+        // Cut in the middle of its last letter, for being long: the rest is well.
+        let cut = error.utf8_error().error_len().is_none();
+        let well = error.utf8_error().valid_up_to();
+        let mut bytes = error.into_bytes();
+        if cut && well > 0 {
+            bytes.truncate(well);
+            return String::from_utf8_lossy(&bytes).into_owned();
+        }
         #[cfg(windows)]
         {
             use windows::Win32::Globalization::{

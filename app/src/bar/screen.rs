@@ -341,6 +341,8 @@ pub(super) struct Stage {
     pub(super) notch_goes_at: Option<Instant>,
     /// When it is seen again, after its card.
     pub(super) uncover_at: Option<Instant>,
+    /// When what was drawn and is not any more is given back.
+    pub(super) trims_at: Option<Instant>,
     /// Where the open card goes: into the dock that comes out.
     pub(super) card_into: Option<[f32; 4]>,
     /// The bar is on its way until then.
@@ -474,6 +476,7 @@ impl Stage {
             leaves_at: None,
             notch_goes_at: None,
             uncover_at: None,
+            trims_at: None,
             card_into: None,
             slides_until: Default::default(),
             liquid: Default::default(),

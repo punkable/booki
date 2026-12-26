@@ -252,7 +252,7 @@ impl Stage {
             // Three megabytes that only these previews need.
             self.pictures.forget(&desk);
         }
-        self.paint.trim();
+        self.paint.trim(Duration::ZERO);
         win::platform::give_back(Duration::from_secs(3));
         self.close_menu();
     }
@@ -312,6 +312,7 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
+        self.trims_at.get_or_insert_with(super::goes::trims);
         // One conversation, wherever it is seen.
         open.state.talk = self.desk.chat.talk.clone();
         if open.state.page == "appearance" && open.state.before.is_none() {
