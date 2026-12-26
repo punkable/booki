@@ -82,6 +82,8 @@ const star = (world, tall, edge) => {
 const DOCK = 948;
 const host = star(day.world, 430), guard = star(night.world, pick(450, 330), TALL ? 0 : DOCK + 4), helper = star(magic.world, 470, DOCK + 2);
 const ripples = svg(`<ellipse cx="0" cy="0" rx="190" ry="17" fill="#7fa3a6" opacity=".5"/>`); night.world.insertBefore(ripples, guard);
+/* While the widgets are told she is in the water at the end of the dock, and hides none of them. */
+const swims = star(day.world, 400, DOCK + 4), rings = svg(`<ellipse cx="0" cy="0" rx="165" ry="15" fill="#d3e6da" opacity=".7"/>`); day.world.insertBefore(rings, swims);
 /* A tag tells what a thing of the footage is: it grows out of it on a stem. */
 const tag = (world, glyph, says, [x, foot], up, colour, size, lies = -50) => {
   const s = el(`<div style="position:absolute;left:${x}px;top:${foot}px;width:0;height:0"><i style="position:absolute;left:-1.5px;bottom:0;width:3px;background:${colour};border-radius:2px;transform-origin:50% 100%"></i><i style="position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:9px;background:${colour}"></i>
@@ -90,7 +92,7 @@ const tag = (world, glyph, says, [x, foot], up, colour, size, lies = -50) => {
   s.at = (t, from, gone) => { const u = lin(t, from, from + 0.3), g = 1 - ease(lin(t, gone, gone + 0.16)); stem.style.height = up * out3(u) * g + "px"; dot.style.scale = back(u) * g; chip.style.transform = `translate(${lies}%, ${(1 - out3(u)) * up}px) scale(${Math.max(0, back(lin(t, from + 0.06, from + 0.36))) * g})`; chip.style.opacity = g; };
   return s;
 };
-const things = [["clock", "Time", 800, 58, "#5b8def"], ["cloud", "Weather", 912, 122, "#4aa3c7"], ["cpu", "Your PC", 1064, 58, "#8764b8"], ["music", "Music", 1236, 122, "#e3008c"], ["note", "Notes", 1416, 58, "#c98a00"], ["timer", "Focus", 1548, 122, "#e67f45"]]
+const things = [["clock", "Time", 800, 58, "#5b8def"], ["cloud", "Weather", 919, 122, "#4aa3c7"], ["cpu", "Your PC", 1064, 58, "#8764b8"], ["music", "Music", 1236, 122, "#e3008c"], ["note", "Notes", 1416, 58, "#c98a00"], ["timer", "Focus", 1557, 122, "#e67f45"]]
   .map(([g, n, x, up, c]) => tag(day.world, ART.glyphs[g] ? g : "clock", n, [x, 950], up, c, 25));
 /* They come out of the notch as a fan. */
 const tells = [["timer", "Focus timer", 884, 40, "#e67f45", -86], ["music", "Music", 922, 86, "#e3008c", -84], ["bell", "Reminders", 960, 132, "#5b8def", -50], ["download", "Downloads", 998, 86, "#2f9e6b", -16], ["battery", "Battery", 1036, 40, "#c98a00", -14]]
@@ -182,7 +184,8 @@ window.seek = async (now) => {
     look(day.world, x, y, z);
     hang(apps, pick(96, 130), pick(110)); hang(folders, pick(96, 130), pick(110)); hang(live, pick(96, 130), pick(1010));
     { const up = back(lin(t, 3.2, 3.6)), here = lin(t, 3.2, 3.6) > 0.6 ? 2 : 1, seen = keys(t, [[3.6, -0.9], [4.3, -0.9], [4.7, 0.9], [7, 0.9]])[0], p = RIG.doing("leans", t);
-      host.at({ ...p, bar: 2, y: 78 + 420 * (1 - up), overL: here, overR: here, lookX: seen, turn: seen * 0.3, gladL: 0, eyeL: p.eyeR, browR: out3(lin(t, 4.45, 4.6)) * (1 - lin(t, 5.4, 5.6)), browTurnR: -10 }, pick(1010, 860), DOCK + 62 * 430 / 528); }
+      host.at({ ...p, bar: 2, y: 78 + 420 * (1 - up) + 520 * ease(lin(t, 4.42, 4.74)), overL: here, overR: here, lookX: seen, turn: seen * 0.3, gladL: 0, eyeL: p.eyeR, browR: out3(lin(t, 4.45, 4.6)) * (1 - lin(t, 5.4, 5.6)), browTurnR: -10 }, pick(1010, 860), DOCK + 62 * 430 / 528); }
+    { const up = TALL ? 0 : back(lin(t, 4.95, 5.35)); swims.at(RIG.doing("thumb", t - 5.1), 1722, DOCK + 92 + 440 * (1 - up)); rings.style.opacity = up; rings.style.transform = `translate(1722px, ${DOCK + 3}px)`; }
     things.forEach((one, n) => one.at(t, 4.62 + n * 0.17, 6.5));
     sign(apps, t, [3.36], 3.7); sign(folders, t, [3.84], 4.34); sign(live, t, [4.5, 4.96], 6.6);
   }

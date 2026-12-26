@@ -45,6 +45,9 @@ function Close-Notices {
   }
 }
 Close-Notices
+# It is ten in the morning on her pond, whenever these are taken.
+$zone = Get-TimeZone -ListAvailable | Where-Object { -not $_.SupportsDaylightSavingTime -and $_.BaseUtcOffset.Minutes -eq 0 -and ([DateTime]::UtcNow.Hour + $_.BaseUtcOffset.Hours + 24) % 24 -eq 10 } | Select-Object -First 1
+if ($zone) { Set-TimeZone -Id $zone.Id; [TimeZoneInfo]::ClearCachedData(); Say "it is $((Get-Date).ToString('HH:mm')) in $($zone.Id)" } else { Say 'there is no zone where it is ten now' }
 # A clean desktop: a wallpaper of Windows, no icons, the taskbar out of the way.
 $wall = Get-ChildItem 'C:/Windows/Web' -Recurse -Filter *.jpg | Sort-Object Length -Descending; Say "wallpapers: $(($wall | Select-Object -First 12 | ForEach-Object { $_.FullName.Substring(15) }) -join ', ')"
 function Set-Ground([string]$File) { $null = [Booki.Desk]::SystemParametersInfoW(20, 0, $File, 3); $env:BOOKI_BEHIND = $File; Start-Sleep -Seconds 1 }
