@@ -184,6 +184,9 @@ pub(super) fn something_leaves() -> bool {
     LEAVES.take()
 }
 
+/// Whether something that was told to Windows has not arrived yet.
+type OnItsWay = Box<dyn Fn() -> bool>;
+
 pub(super) struct Panel {
     window: HWND,
     _target: DesktopWindowTarget,
@@ -206,6 +209,8 @@ pub(super) struct Panel {
     /// Windows has to know how what there is hangs from the window before that
     /// one moves: a picture of the screen goes by first.
     holds: bool,
+    /// What Windows was told last of how its content hangs, until it has it.
+    sent: Option<(OnItsWay, Instant)>,
     /// It has grown, and its window is to be as large as it.
     ends: bool,
     /// It opens once it is painted.
@@ -455,6 +460,7 @@ impl Panel {
                 grows: None,
                 room: [0.0; 4],
                 holds: false,
+                sent: None,
                 ends: false,
                 opens: false,
                 folds: None,
@@ -901,7 +907,7 @@ impl Panel {
     /// The window goes to another place and size, and Windows moves it before
     /// it shows what is new in it: what there was hangs so from the window that
     /// it stays where it is on the screen.
-    fn hangs(&self, is: [f32; 4]) -> Result<()> {
+    fn hangs(&mut self, is: [f32; 4]) -> Result<()> {
         let was = self.room;
         let part = |side: usize| {
             let more = is[side + 2] - was[side + 2];
@@ -920,7 +926,27 @@ impl Panel {
             blur.SetAnchorPoint(Vector2::new(x, y))?;
             blur.SetRelativeOffsetAdjustment(Vector3::new(x, y, 0.0))?;
         }
+        // The window does not go before Windows has taken this in.
+        self.sent = match self.shown && !self.framed {
+            true => self.root.Compositor()?.RequestCommitAsync().ok(),
+            false => None,
+        }
+        .map(|sent| -> (OnItsWay, Instant) {
+            // `AsyncStatus::Started`, that has no name here.
+            let still = move || sent.Status().is_ok_and(|is| is.0 == 0);
+            (Box::new(still), Instant::now())
+        });
         Ok(())
+    }
+
+    /// What was said last of what is in it has not arrived yet. On a busy PC it
+    /// takes some pictures, and moved in between, what there was jumped to the
+    /// corner of the window. It is not waited for for ever.
+    fn waits_for_windows(&mut self) -> bool {
+        const MOST: Duration = Duration::from_millis(150);
+        let sent = self.sent.take();
+        self.sent = sent.filter(|(still, since)| since.elapsed() < MOST && still());
+        self.sent.is_some()
     }
 
     /// What its window covers: all that it goes through while it grows.
@@ -1075,6 +1101,7 @@ impl Panel {
         // Nothing is kept for what is not seen.
         (self.surface, self.fresh, self.goes) = (None, None, false);
         (self.holds, self.ends, self.opens, self.seen) = (false, false, false, None);
+        self.sent = None;
         self.unfolded();
         // It rests unseen. Windows shows a window at once, and what is said of
         // what is in it a moment later: the next thing to open would be seen
@@ -1735,7 +1762,7 @@ impl Panel {
         if !self.shown {
             return true;
         }
-        if std::mem::take(&mut self.holds) {
+        if std::mem::take(&mut self.holds) || self.waits_for_windows() {
             return false;
         }
         let mut growing = self.grows.is_some();
