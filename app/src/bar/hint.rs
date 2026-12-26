@@ -100,6 +100,9 @@ impl Hint {
     pub(super) fn due(&mut self, now: Instant) {
         if self.gone_at.take_if(|at| now >= *at).is_some() {
             let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+            // The next one is not seen first as this one.
+            let _ = self.visual.StopAnimation(h!("Opacity"));
+            let _ = self.visual.SetOpacity(0.0);
         }
     }
 

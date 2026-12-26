@@ -769,8 +769,8 @@ impl Panel {
             self.holds = true;
         } else {
             self.unfolded();
-            let first = if self.calm { 1.0 } else { 0.0 };
-            let _ = self.root.SetOpacity(first);
+            // Until it is painted, however it comes (`arrive`).
+            let _ = self.root.SetOpacity(0.0);
             self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         self.shown = true;
@@ -1076,6 +1076,12 @@ impl Panel {
         (self.surface, self.fresh, self.goes) = (None, None, false);
         (self.holds, self.ends, self.opens, self.seen) = (false, false, false, None);
         self.unfolded();
+        // It rests unseen. Windows shows a window at once, and what is said of
+        // what is in it a moment later: the next thing to open would be seen
+        // first as this one's glass, empty and of its size.
+        if !self.framed {
+            let _ = self.root.SetOpacity(0.0);
+        }
         let _ = self
             .page
             .SetBrush(None::<&windows::UI::Composition::CompositionBrush>);
