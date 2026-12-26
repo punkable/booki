@@ -465,17 +465,17 @@ fn little_notch(
 /// The desktop, small, with what the dock does on it.
 fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()> {
     let [x, y, w, h] = at;
-    let round = Corner::Round(6.0);
+    let round = Corner::Round(if w > 360.0 { CARD } else { PRESS });
     let how = if w > 360.0 { Seen::Sharp } else { Seen::Small };
     let own = wall(mood, how);
-    pen.clipped(at, |pen| {
+    pen.inside(at, round, |pen| {
         match &own {
             Some(picture) => pen.through(picture, at, at, round)?,
             // There is none, or it is still being read: sky and water.
             None => {
                 pen.plate(at, round, (sky(mood), 1.0))?;
                 let water = [x, y + h * 0.55, w, h * 0.45];
-                pen.plate(water, round, (dusk(mood), 1.0))?;
+                pen.plate(water, Corner::Round(0.0), (dusk(mood), 1.0))?;
             }
         }
         let Some(scene) = scene else { return Ok(()) };

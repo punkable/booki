@@ -62,7 +62,7 @@ fn blend(a: Tint, b: Tint) -> Tint {
 pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()> {
     let size = look.size;
     let at = [ROOM, ROOM, width, size];
-    let round = Corner::Round(look.skin.tile_radius.min(size / 2.0));
+    let round = Corner::Round(look.skin.tile_radius.min(size * 0.38));
     if look.over
         && matches!(
             tile.face,
@@ -446,7 +446,7 @@ fn group(
 ) -> Result<()> {
     let radius = look.skin.tile_radius;
     let box4 = centered(at, look.size * 0.84);
-    let corner = Corner::Round((radius * 0.85).max(4.0));
+    let corner = Corner::Round((radius * 0.85).max(4.0).min(box4[2] * 0.34));
     // A little more light under the pointer.
     let more: f32 = if look.over { 1.35 } else { 1.0 };
     if let Some(glyph) = glyph {
@@ -544,7 +544,8 @@ impl Wear {
 
 /// The corner of a tile: the one of the bar, less what there is between them.
 fn tile_corner([_, _, w, h]: Box4, look: &Look) -> Corner {
-    Corner::Soft((look.skin.tile_radius + 2.0).min(w.min(h) / 2.0))
+    // Of a small one, the same part and no more: it is never a circle.
+    Corner::Soft((look.skin.tile_radius + 2.0).min(w.min(h) * 0.4))
 }
 /// What a widget stands on, and an app if it is wanted: a veil of light and an
 /// edge that is hardly there.
@@ -643,13 +644,15 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
             if vertical || label.is_empty() {
                 pen.words(value, [x + pad, y, inner, h], how, (wear.ink, dim))?;
             } else {
-                let (first, second) = (large * 1.1, size * 0.26);
+                // It is read in a small dock too.
+                let small = (size * 0.215).max(9.6);
+                let (first, second) = (large * 1.1, small * 1.21);
                 let top = y + (h - first - second) / 2.0;
                 pen.words(value, [x + pad, top, inner, first], how, (wear.ink, dim))?;
                 pen.words(
                     label,
                     [x + pad, top + first, inner, second],
-                    Type::new(size * 0.215, 500).centered(),
+                    Type::new(small, 500).centered(),
                     wear.quiet,
                 )?;
             }
