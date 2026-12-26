@@ -367,3 +367,25 @@ pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is sent to the bin is in it, and does not wait for an answer where
+    /// there is one: the folder of the person is on such a disk.
+    #[test]
+    fn a_file_goes_to_the_bin_and_is_not_gone() {
+        let home = std::env::var("LOCALAPPDATA").unwrap();
+        let file = format!("{home}/booki-bin-{}.txt", std::process::id());
+        std::fs::write(&file, b"1").unwrap();
+        let before = trash_count().unwrap();
+        let (tells, hears) = std::sync::mpsc::channel();
+        let path = file.clone();
+        std::thread::spawn(move || tells.send(trash_paths(&[path])));
+        let done = hears.recv_timeout(std::time::Duration::from_secs(20));
+        done.expect("it asks nothing").unwrap();
+        assert!(!std::path::Path::new(&file).exists());
+        assert_eq!(trash_count(), Some(before + 1));
+    }
+}
