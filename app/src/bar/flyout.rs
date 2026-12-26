@@ -723,12 +723,12 @@ impl Flyout {
             cells.push(Cell::new(at, Look::Label, words.get(key)));
             flow.down();
         };
-        let all = |flow: &mut Flow, cells: &mut Vec<Cell>, which: &'static str| {
+        let all = |flow: &mut Flow, cells: &mut Vec<Cell>, which: &'static str, high: f32| {
             let says = words.get("group.more");
             let long = (on.measure)(says, 13.0, 600) + 24.0;
             let kind = Kind::Quiet;
             let look = Look::Button { glyph: "", kind };
-            let [x, y, w, h] = flow.put(long, 34.0);
+            let [x, y, w, h] = flow.put(long, high);
             let at = [x, y + (h - 32.0) / 2.0, w, 32.0];
             cells.push(Cell::new(at, look, says).does(Act::Unfold(which)));
         };
@@ -772,7 +772,7 @@ impl Flyout {
             cells.push(one.chosen(chosen == hex));
         }
         if !unfolded {
-            all(flow, cells, "color");
+            all(flow, cells, "color", 34.0);
         }
         if now != Shows::Own {
             return;
@@ -811,7 +811,7 @@ impl Flyout {
             cells.push(one.chosen(has == name));
         }
         if !unfolded {
-            all(flow, cells, "icon");
+            all(flow, cells, "icon", 40.0);
         }
     }
 }

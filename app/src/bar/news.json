@@ -30,11 +30,20 @@
      ]
     ],
     [
+     "grid",
+     "Groups",
+     [
+      "Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.",
+      "They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.",
+      "Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.",
+      "A widget is made longer or shorter by pulling its end, right on the dock."
+     ]
+    ],
+    [
      "sliders",
      "Settings",
      [
       "The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.",
-      "A widget is made longer or shorter by pulling its end, right on the dock.",
       "Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.",
       "Appearance plays each change in its viewer and tells in a line what it does, movement too.",
       "System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone."
@@ -179,11 +188,20 @@
      ]
     ],
     [
+     "grid",
+     "Grupos",
+     [
+      "Los grupos se entienden mejor: en mosaico, con una app grande y las demás al lado, o con su icono. El color los tiñe y ya no los tapa.",
+      "Se abren en un panel con su nombre y las acciones escritas, o con un gesto: pulsas, deslizas hasta una app y sueltas.",
+      "Al editar un grupo ves pocas opciones, y más si las pides. El clic derecho ofrece lo que toca: una app, una app dentro de un grupo o el grupo.",
+      "Un widget se alarga o se acorta tirando de su borde, en el propio dock."
+     ]
+    ],
+    [
      "sliders",
      "Ajustes",
      [
       "El dock ya no se va mientras lo cambia el Asistente, o lo cambias tú: se queda hasta que ves cómo queda.",
-      "Un widget se alarga o se acorta tirando de su borde, en el propio dock.",
       "Apps y widgets te propone lo que de verdad usas y no está en tu dock, con su razón y cómo decir que no; y lo nuevo en este PC, tus carpetas y los widgets que aún no tienes.",
       "Apariencia enseña cada cambio en la vista de arriba y cuenta en una línea qué hace, también el movimiento.",
       "Sistema dice de un vistazo cómo está Booki, y va por orden: idioma e inicio, atajos, tus datos y qué hacer si algo va mal. Volver a los ajustes del principio se puede deshacer."
@@ -328,11 +346,20 @@
      ]
     ],
     [
+     "grid",
+     "Grupos",
+     [
+      "Os grupos ficam mais claros: em mosaico, com um app grande e os demais ao lado, ou com seu ícone. A cor os tinge e não os cobre mais.",
+      "Abrem em um painel com o nome e as ações escritas, ou com um gesto: pressione, deslize até um app e solte.",
+      "Ao editar um grupo você vê poucas opções, e mais se pedir. O clique direito oferece o que cabe: um app, um app em um grupo ou o grupo.",
+      "Um widget fica maior ou menor puxando a borda, no próprio dock."
+     ]
+    ],
+    [
      "sliders",
      "Ajustes",
      [
       "O dock não some mais enquanto o Assistente o muda, ou você: fica até você ver como ficou.",
-      "Um widget fica maior ou menor puxando a borda, no próprio dock.",
       "Apps e widgets propõe o que você realmente usa e não está no dock, com o motivo e como dizer não; e o que é novo neste PC, suas pastas e os widgets que ainda não tem.",
       "Aparência mostra cada mudança na prévia de cima e conta em uma linha o que faz, também o movimento.",
       "Sistema diz de relance como está o Booki, e está em ordem: idioma e início, atalhos, seus dados e o que fazer se algo der errado. Voltar aos ajustes iniciais pode ser desfeito."
@@ -477,11 +504,20 @@
      ]
     ],
     [
+     "grid",
+     "Groupes",
+     [
+      "Les groupes sont plus clairs : en mosaïque, une app en grand et les autres à côté, ou leur propre icône. La couleur les teinte sans les couvrir.",
+      "Ils s'ouvrent dans un panneau avec leur nom et des actions écrites, ou d'un geste : appuyez, glissez jusqu'à une app, relâchez.",
+      "Modifier un groupe montre peu de choix, et plus sur demande. Le clic droit propose ce qui convient : une app, une app d'un groupe ou le groupe.",
+      "Un widget s'allonge ou se raccourcit en tirant son bord, sur le dock même."
+     ]
+    ],
+    [
      "sliders",
      "Réglages",
      [
       "Le dock ne part plus pendant que l'Assistant le change, ou vous : il reste le temps de voir le résultat.",
-      "Un widget s'allonge ou se raccourcit en tirant son bord, sur le dock même.",
       "Apps et widgets propose ce que vous utilisez vraiment et qui n'est pas dans le dock, avec sa raison et de quoi refuser ; et les nouveautés de ce PC, vos dossiers et les widgets que vous n'avez pas.",
       "Apparence montre chaque changement dans l'aperçu et dit en une ligne ce qu'il fait, mouvement compris.",
       "Système dit d'un coup d'œil comment va Booki, dans l'ordre : langue et démarrage, raccourcis, vos données et quoi faire en cas de problème. Revenir aux réglages d'origine peut s'annuler."
@@ -626,11 +662,20 @@
      ]
     ],
     [
+     "grid",
+     "Gruppen",
+     [
+      "Gruppen sind klarer: als Mosaik, eine App groß und der Rest daneben, oder mit eigenem Symbol. Die Farbe tönt sie nur noch.",
+      "Sie öffnen sich als Fenster mit Namen und beschrifteten Aktionen, oder mit einer Geste: drücken, zur App ziehen, loslassen.",
+      "Beim Bearbeiten siehst du wenige Optionen und auf Wunsch mehr. Der Rechtsklick bietet, was passt: App, App in einer Gruppe oder Gruppe.",
+      "Ein Widget wird länger oder kürzer, wenn du an seinem Rand ziehst, direkt im Dock."
+     ]
+    ],
+    [
      "sliders",
      "Einstellungen",
      [
       "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast.",
-      "Ein Widget wird länger oder kürzer, wenn du an seinem Rand ziehst, direkt im Dock.",
       "Apps und Widgets schlägt vor, was du wirklich nutzt und nicht im Dock ist, mit Grund und einem Nein; dazu Neues auf diesem PC, deine Ordner und Widgets, die du noch nicht hast.",
       "Aussehen zeigt jede Änderung in der Vorschau und sagt in einer Zeile, was sie tut, auch bei Bewegung.",
       "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen."

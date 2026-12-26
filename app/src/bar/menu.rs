@@ -234,7 +234,9 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
             all.push(row(glyph, text(&format!("hub.size.{size}")), act));
         }
     }
-    if parent.is_none() && kind != "separator" {
+    // Inside a group nothing is said of the dock.
+    let inside = on.inside == Some(&*pin.id);
+    if parent.is_none() && kind != "separator" && !inside {
         let says = text("refine.organize");
         all.push(Item::Next("grid", says, Menu::Organize(id())));
     }
@@ -262,7 +264,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         let says = words.with("m.ofGroup", "name", &name_of(group, words));
         all.push(Item::Next("grid", says, Menu::Pin(group.id.clone())));
     }
-    if parent.is_none() {
+    if parent.is_none() && !inside {
         all.push(Item::Line);
         all.push(Item::Next("settings", text("m.dockMenu"), Menu::Dock));
     }

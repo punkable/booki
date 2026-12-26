@@ -66,10 +66,11 @@ impl Stage {
         }
         if press.slides {
             // Along the dock it is the group itself that is moved.
-            let [along, _] = self.along([at[0] - press.from[0], at[1] - press.from[1]]);
-            let along = (along - self.scroll).abs();
+            let [along, across] = self.along([at[0] - press.from[0], at[1] - press.from[1]]);
+            let (along, across) = ((along - self.scroll).abs(), across.abs());
             let on_bar = self.pulled(at) <= 0.0;
-            if !(on_bar && along > 9.0) {
+            // A hand on its way to the list goes aside a little too.
+            if !(on_bar && along > 14.0 && along > across * 2.5) {
                 if let Some(fly) = &mut self.desk.fly {
                     fly.under();
                 }

@@ -54,7 +54,13 @@ pub(super) struct Sizes {
 
 impl Press {
     fn begins(&self) -> bool {
-        self.drag.is_none() && !self.edge && self.since.elapsed() < Duration::from_millis(400)
+        // Its list takes as long as it takes to be there: the hand is still
+        // down on it.
+        let slides = self.slides && hands::pressed();
+        slides
+            || self.drag.is_none()
+                && !self.edge
+                && self.since.elapsed() < Duration::from_millis(400)
     }
 }
 
@@ -193,12 +199,12 @@ impl Stage {
         if self.desk.closed.as_ref() == Some(&id) || (Style::of(&pin).on("openAll") && !held) {
             return;
         }
-        self.open_flyout(&id, self.beside_tile(Some(at)), false);
-        // What opens may take the hand.
-        self.hands.hold();
         if let Some(press) = &mut self.press {
             press.slides = true;
         }
+        self.open_flyout(&id, self.beside_tile(Some(at)), false);
+        // What opens may take the hand.
+        self.hands.hold();
     }
 
     /// Let go: on one of the list it opens it; where it began the list stays;
