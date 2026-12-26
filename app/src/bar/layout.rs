@@ -1,5 +1,4 @@
-//! Where everything goes, with the measures of the page's bar (dock.css), in
-//! units that Windows' scale turns into pixels.
+//! Where everything goes, in units that Windows' scale turns into pixels.
 
 /// Icons do not get smaller than this: past it the bar scrolls.
 const LEAST: f32 = 30.0;

@@ -42,8 +42,10 @@ pub(crate) enum Act {
     OpenPartner(&'static str),
     /// Settings, at one of its pages.
     Settings(Option<String>),
-    /// What only the page can show.
-    Ask(&'static str, Value),
+    /// The panel of a widget; none, what sounds now.
+    Panel(Option<String>),
+    /// All the widgets, to look at them or add one.
+    Widgets,
     /// Another menu in place of this one.
     Menu(Menu),
     Remove(String),
@@ -77,7 +79,6 @@ pub(crate) enum Act {
     Profile(String),
     Finish(&'static str),
     Undo,
-    /// An action of a notice that a page gave, by its place.
     /// Of the folder and the group that is open.
     View(&'static str),
     Order(&'static str),

@@ -28,9 +28,8 @@ pub(crate) struct Notice {
     pub body: String,
 }
 
-/// What the dock's page is told.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
+/// What is said of them beside the bar.
+#[derive(Clone, Debug, PartialEq)]
 struct Announcement {
     id: u32,
     app_id: String,

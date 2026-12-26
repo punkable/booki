@@ -169,7 +169,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     }
     if kind == "widget" {
         if matches!(pin.widget.as_deref(), Some("media" | "volume")) {
-            let more = Act::Ask("details", json!({ "id": pin.id }));
+            let more = Act::Panel(Some(pin.id.clone()));
             all.push(row("sliders", text("m.details"), more));
         }
         let page = Act::Settings(Some(format!("widget:{}", pin.id)));
@@ -325,12 +325,12 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             }
         }
         Menu::Dock => {
-            let ask = |what| Act::Ask(what, json!({}));
+            let add = Act::Settings(Some("apps:add".into()));
             all.push(Item::Head("Booki".into(), text("m.dockMenu")));
-            all.push(row("plus", text("add.open"), ask("add")));
+            all.push(row("plus", text("add.open"), add));
             all.push(row("search", text("launcher.menu"), Act::Search));
-            all.push(row("grid", text("refine.hub"), ask("hub")));
-            all.push(row("volume", text("refine.audio"), ask("audio")));
+            all.push(row("grid", text("refine.hub"), Act::Widgets));
+            all.push(row("volume", text("refine.audio"), Act::Panel(None)));
             all.push(Item::Line);
             let organize = text("refine.organize");
             all.push(Item::Next("pencil", organize, Menu::DockOrganize));

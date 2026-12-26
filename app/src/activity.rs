@@ -17,7 +17,7 @@ pub(crate) struct Entry {
     /// When, in milliseconds since 1970.
     #[serde(default)]
     pub at: i64,
-    /// "gone", "updates" or "held"; the page writes the sentence.
+    /// "gone", "updates" or "held"; Settings write the sentence.
     pub kind: String,
     /// The names it is about.
     #[serde(default)]

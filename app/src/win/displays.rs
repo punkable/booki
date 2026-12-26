@@ -1,5 +1,4 @@
-//! The screens, asked of Windows and not of the pages' thread: whoever draws
-//! never waits for a page that is still coming.
+//! The screens, asked of Windows each time: it answers at once.
 use crate::dock_window::Display;
 use windows::core::BOOL;
 use windows::Win32::Foundation::{LPARAM, RECT};

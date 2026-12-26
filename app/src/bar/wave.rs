@@ -1,6 +1,5 @@
 //! The wave: icons near the pointer grow and their neighbours step aside, so
-//! the one that is pointed at stays where it is. The same rules as the page's
-//! (src/dock/magnify.js), worked out once per frame.
+//! the one that is pointed at stays where it is. Worked out once per frame.
 
 /// How hard it pulls when it does not bounce: there in about a seventh of a
 /// second, and turned round half way it keeps the speed it had.

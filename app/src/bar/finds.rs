@@ -349,11 +349,9 @@ impl Stage {
                 });
             }
             "dictate" => self.dictate(),
-            "audio" => self.run(Act::Ask("audio", json!({})), Held::default()),
-            "widgets" => self.run(Act::Ask("hub", json!({})), Held::default()),
-            "settings" => {
-                spawn(crate::settings_window::open_settings());
-            }
+            "audio" => self.run(Act::Panel(None), Held::default()),
+            "widgets" => self.run(Act::Widgets, Held::default()),
+            "settings" => super::open_prefs(None),
             id => {
                 if let Some(name) = id.strip_prefix("profile:") {
                     self.run(Act::Profile(name.into()), Held::default());

@@ -24,6 +24,7 @@ export function currentRelease() {
   return { version: "2.3.1", date: "2026-12-26", headline: t("release231.headline"), sections: [
     { icon: "sparkles", title: t("motion.title"), notes: [t("release231.once"), t("release231.swift"), t("release231.taskbar"), t("release231.back")] },
     { icon: "palette", title: t("tab.appearance"), notes: [t("release231.calm"), t("release231.touch")] },
+    { icon: "check", title: t("tab.widgets"), notes: [t("release231.told"), t("release231.models")] },
   ] };
 }
 function release230() {

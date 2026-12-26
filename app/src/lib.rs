@@ -78,7 +78,6 @@ mod running;
 mod sealed;
 mod sensors;
 mod settings_file;
-mod settings_window;
 mod shortcuts;
 #[cfg(windows)]
 mod signals;
@@ -101,7 +100,6 @@ use directory::DirItem;
 use dock_window::*;
 use launch::*;
 use settings_file::*;
-use settings_window::*;
 use std::fs;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;

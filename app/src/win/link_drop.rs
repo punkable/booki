@@ -13,7 +13,7 @@ use windows::Win32::System::Ole::{
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
 
-/// The same target for the bar that Rust draws, which has no page under it.
+/// What takes the files that are let go on the bar or on the notch.
 /// `notch` is the window of the notch, when it is that one.
 pub(crate) fn target(notch: Option<isize>) -> IDropTarget {
     Target {
@@ -27,9 +27,9 @@ pub(crate) fn target(notch: Option<isize>) -> IDropTarget {
 #[implement(IDropTarget)]
 struct Target {
     valid: Cell<bool>,
-    /// It is the bar's, which steps in for the page.
+    /// It is the bar's.
     bar: bool,
-    /// It is the notch's: its page steps in as soon as it is there.
+    /// It is the notch's.
     notch: Option<isize>,
 }
 impl Target {

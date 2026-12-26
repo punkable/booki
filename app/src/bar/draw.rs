@@ -1,5 +1,4 @@
-//! What each thing on the bar looks like, with the measures of the page's
-//! (dock.css and widgets.css): everything in parts of an icon's side.
+//! What each thing on the bar looks like: everything in parts of an icon's side.
 use super::cards::{self, Body, Card, Lay, Ring};
 use super::paint::{Align, Box4, Corner, Pen, Pixels, Type};
 use super::skin::{Skin, Tint};

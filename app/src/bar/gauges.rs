@@ -113,7 +113,7 @@ pub(crate) enum Heard {
     Saves(bool),
     /// The window that was chosen: it is there, or not.
     Went(bool),
-    /// What a page left unsaved of a note.
+    /// What Booki 1 left unsaved of a note.
     Draft(String, String),
 }
 
@@ -1552,7 +1552,7 @@ impl Stage {
                 ..Default::default()
             };
         }
-        // A page may have left one that it could not keep.
+        // Booki 1 may have left one that it could not keep.
         spawn(async move {
             let found = crate::note_commands::read_note_draft(key.clone()).await;
             if let Ok(Some(text)) = found {

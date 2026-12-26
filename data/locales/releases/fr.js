@@ -35,6 +35,8 @@ export default {
   "release231.back": "Le dock revient tout seul après un jeu, un film ou une capture d’écran, s’il n’y a plus rien dessus. Renvoyé à la main, il reste caché.",
   "release231.touch": "Le dock répond à votre main : une icône cède quand vous appuyez, et interrupteurs et choix glissent à leur place. Dans un menu, une lettre mène à ce qui commence par elle. Les petits textes se lisent mieux avec Verre et Sans fond.",
   "release231.calm": "Des matières plus calmes : Encre prend moins de couleur à ce qu’il y a derrière, Verre a un seul bord fin et sans éclat, et les panneaux ont leurs coins, sans rien de Windows qui dépasse.",
+  "release231.told": "Le widget des mises à jour les compte à nouveau, une suggestion s'en va quand elle n'a plus lieu d'être, et un nom qui ne tient pas devient un dessin au lieu d'un demi-mot.",
+  "release231.models": "Dans l'Assistant, chaque modèle dit à peu près ce qu'il consomme de votre forfait OpenCode.",
   "release230.headline": "Une nouvelle allure et un dock qui réfléchit avec vous",
   "release230.glass": "Une nouvelle matière, Encre : l’arrière-plan fond et ne laisse que sa couleur, presque noir la nuit et brume le jour. Le verre est nouveau aussi, clair au centre et lumineux au bord.",
   "release230.looks": "Booki a sa propre police, des angles plus ronds et des widgets plus calmes. Une seule liste de looks remplace styles et thèmes. Acrylique, Transparent et Mica passent seuls au plus proche.",

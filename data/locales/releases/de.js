@@ -35,6 +35,8 @@ export default {
   "release231.back": "Das Dock kommt nach einem Spiel, einem Film oder einer Bildschirmaufnahme von selbst zurück, wenn nichts mehr darüber liegt. Von Hand weggeschickt, bleibt es weg.",
   "release231.touch": "Das Dock reagiert auf deine Hand: Ein Symbol gibt beim Drücken nach, Schalter und Auswahlen gleiten an ihren Platz. Im Menü springt ein Buchstabe zu dem, was damit beginnt. Kleine Texte sind auf Glas und Ohne Hintergrund besser lesbar.",
   "release231.calm": "Ruhigere Materialien: Tinte nimmt weniger Farbe vom Hintergrund auf, Glas hat nur eine feine Kante ohne Leuchten, und Fenster haben eigene Ecken, hinter denen nichts von Windows hervorschaut.",
+  "release231.told": "Das Widget der Updates zählt sie wieder, ein Vorschlag verschwindet, wenn er nicht mehr passt, und ein Name, der keinen Platz hat, wird ein Symbol statt eines halben Wortes.",
+  "release231.models": "Im Assistenten sagt jedes Modell ungefähr, wie viel es von deinem OpenCode-Plan braucht.",
   "release230.headline": "Ein neuer Look und ein Dock, das mitdenkt",
   "release230.glass": "Ein neues Material, Tinte: Was dahinter liegt, schmilzt und lässt nur seine Farbe, nachts fast schwarz, tags wie Nebel. Auch das Glas ist neu, in der Mitte klar und am Rand hell.",
   "release230.looks": "Booki hat eine eigene Schrift, rundere Ecken und ruhigere Widgets. Eine Liste von Looks ersetzt Stile und Themen. Acryl, Klar und Mica wechseln von selbst zum ähnlichsten.",

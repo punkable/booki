@@ -239,7 +239,7 @@ fn menu(window: HWND, [x, y]: [i32; 2]) {
         let _ = DestroyMenu(menu);
         match chosen.0 as usize {
             SHOW => crate::toggle_dock(),
-            SETTINGS => crate::open_settings_window(),
+            SETTINGS => crate::bar::open_prefs(None),
             QUIT => {
                 log::info!("Booki was closed from the notification area");
                 end();
@@ -324,7 +324,7 @@ unsafe extern "system" fn hears(window: HWND, what: u32, w: WPARAM, l: LPARAM) -
             match l.0 as u32 & 0xffff {
                 WM_CONTEXTMENU => menu(window, at),
                 NIN_SELECT | NIN_KEYSELECT => crate::toggle_dock(),
-                WM_LBUTTONDBLCLK => crate::open_settings_window(),
+                WM_LBUTTONDBLCLK => crate::bar::open_prefs(None),
                 _ => {}
             }
         }

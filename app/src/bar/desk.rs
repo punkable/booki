@@ -1120,24 +1120,17 @@ impl Stage {
             }
             Act::Dictate => self.dictate(),
             Act::Pref(pref) => self.use_pref(pref, None),
-            Act::Settings(None) => {
-                spawn(crate::settings_window::open_settings());
-            }
-            Act::Settings(Some(tab)) => {
-                spawn(crate::settings_window::open_settings_tab(tab));
-            }
-            Act::Ask("audio" | "details", more) => {
+            Act::Settings(place) => super::open_prefs(place),
+            Act::Panel(id) => {
                 self.close_flyout();
-                let id = more["id"].as_str().unwrap_or(AUDIO).to_string();
+                let id = id.unwrap_or_else(|| AUDIO.into());
                 let at = self.shown.iter().position(|shown| shown.tile.id == id);
                 self.open_gauge(&id, self.beside_tile(at), false);
             }
-            Act::Ask("hub", _) => {
+            Act::Widgets => {
                 let anchor = self.beside_tile(None);
                 self.open_flyout(HUB, anchor, false);
             }
-            Act::Ask("add", _) => self.open_prefs(Some("apps:add")),
-            Act::Ask(..) => {}
             Act::Search => self.open_hunt(),
             Act::Remove(id) => self.remove(&id, None),
             Act::TakeOut(id) => {

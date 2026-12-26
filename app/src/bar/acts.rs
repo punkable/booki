@@ -1,6 +1,4 @@
-//! What the bar does when it is used. Programs, music and volume are done
-//! here; the panel of a widget is asked of the dock's page, which is only on
-//! the screen meanwhile.
+//! What the bar does when it is used: programs, music and volume.
 use super::cards::{self, Style};
 use super::drags::Drag;
 use super::draw::{self, ROOM};
@@ -120,7 +118,7 @@ impl Stage {
                     self.down();
                     if self.press.as_ref().is_some_and(|press| press.id.is_none()) {
                         self.press = None;
-                        spawn(crate::settings_window::open_settings());
+                        super::open_prefs(None);
                     }
                 }
                 Hand::Middle(held) => self.middle(held),
@@ -343,7 +341,7 @@ impl Stage {
                 self.dictate();
             }
             "action" => {
-                spawn(crate::settings_window::open_settings());
+                super::open_prefs(None);
             }
             "group" if Style::of(&pin).on("openAll") && !held.shift => self.open_all(&pin),
             "folder" | "group" => {
@@ -850,7 +848,7 @@ fn private_window(pin: &PinnedApp) -> Option<&'static str> {
         .map(|(_, flag)| *flag)
 }
 
-/// Start a program off the bar's thread; the page says it when it fails.
+/// Start a program off the bar's thread; the bar says it when it fails.
 fn start(pin: PinnedApp, verb: Option<&'static str>) {
     std::thread::spawn(move || {
         let args = Some(pin.args.clone());

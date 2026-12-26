@@ -1,4 +1,4 @@
-//! Unsaved note drafts, for the page that edits them.
+//! Drafts of notes that Booki 1 left unsaved, to give them back.
 use super::*;
 pub(crate) async fn read_note_draft(id: String) -> Result<Option<String>, String> {
     crate::host::spawn_blocking(move || {

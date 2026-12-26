@@ -35,6 +35,8 @@ export default {
   "release231.back": "The dock comes back by itself after a game, a film or a capture of the screen that ends with nothing over it. Sent away by hand, it stays away.",
   "release231.touch": "The dock answers your hand: an icon gives when you press it, and switches and choices slide to their place. In a menu, a letter takes you to what begins with it. Small words are easier to read on Glass and No background.",
   "release231.calm": "Calmer materials: Ink takes less colour from what is behind, Glass has one thin edge and no glow, and panels have their corners and nothing of Windows’ behind them.",
+  "release231.told": "The widget of your updates counts them again, a suggestion goes away when it no longer applies, and a name that does not fit is a drawing instead of half a word.",
+  "release231.models": "In the Assistant, each model says roughly how much of your OpenCode plan it uses.",
   "release230.headline": "A new look, and a dock that thinks with you",
   "release230.glass": "A new material, ink: what is behind melts and keeps only its colour, almost black by night and a mist by day. And the glass is new too, clear in the middle and bright at its edge.",
   "release230.looks": "Booki has its own letters, rounder corners and calmer widgets. One list of looks takes the place of styles and themes. Acrylic, Clear and Mica change by themselves to their nearest.",

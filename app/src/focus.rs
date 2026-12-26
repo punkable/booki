@@ -1,6 +1,6 @@
 //! Focus blocks: Windows' Do not disturb while one runs and the notification
 //! when it ends. The widget only writes when a block ends (`style.endsAt`);
-//! this keeps the promise, whatever happens to the dock's page meanwhile.
+//! this keeps the promise, whatever happens to the dock meanwhile.
 use crate::clock::now_ms;
 use crate::config::{self, PinnedApp};
 use crate::readings::{refresh, Reading};
