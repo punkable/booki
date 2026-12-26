@@ -153,6 +153,20 @@ fn find_apps(updates: &mut [AppUpdate], apps: &[(String, String)]) {
     }
 }
 
+/// A line as the console has it: a letter of Chinese, Japanese or Korean takes
+/// two places, and what comes after it would be read out of its column.
+fn places(line: &str) -> Vec<char> {
+    let wide = |c: char| {
+        matches!(u32::from(c),
+            0x1100..=0x115f | 0x2e80..=0xa4cf | 0xac00..=0xd7a3 | 0xf900..=0xfaff
+            | 0xfe30..=0xfe6f | 0xff00..=0xff60 | 0xffe0..=0xffe6 | 0x1f300..=0x1faff
+            | 0x20000..=0x3fffd)
+    };
+    line.chars()
+        .flat_map(|c| std::iter::once(c).chain(wide(c).then_some('\0')))
+        .collect()
+}
+
 /// The table `winget upgrade` prints, read by its header's column starts.
 /// Works on any display language because it never matches header words,
 /// only the dashed separator line and the column gaps above it.
@@ -171,7 +185,7 @@ pub(super) fn parse_winget(text: &str) -> Vec<AppUpdate> {
         return Vec::new();
     };
     // Column starts: each position where a header word begins.
-    let chars: Vec<char> = header.chars().collect();
+    let chars = places(header);
     let mut starts = vec![0usize];
     let mut i = 1;
     while i < chars.len() {
@@ -190,11 +204,12 @@ pub(super) fn parse_winget(text: &str) -> Vec<AppUpdate> {
             .copied()
             .unwrap_or(row.len())
             .min(row.len());
-        row[from..to].iter().collect::<String>().trim().to_string()
+        let cell = row[from..to].iter().filter(|c| **c != '\0');
+        cell.collect::<String>().trim().to_string()
     };
     lines[sep + 1..]
         .iter()
-        .map(|l| l.chars().collect::<Vec<char>>())
+        .map(|l| places(l))
         .filter(|row| row.len() > starts[3])
         .filter_map(|row| {
             let (name, id) = (cell(&row, 0), cell(&row, 1));

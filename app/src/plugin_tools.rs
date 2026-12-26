@@ -146,9 +146,13 @@ mod download_tests {
 -----------------------------------------------------------------------------\r\n\
 Mozilla Firefox     Mozilla.Firefox          130.0     131.0.2    winget\r\n\
 7-Zip 23.01 (x64)   7zip.7zip                23.01     24.08      winget\r\n\
+微信                Tencent.WeChat           3.9.1     3.9.12     winget\r\n\
 2 actualizaciones disponibles.\r\n";
         let list = parse_winget(text);
-        assert_eq!(list.len(), 2);
+        assert_eq!(list.len(), 3);
+        // Its two letters take the place of four.
+        assert_eq!((&*list[2].name, &*list[2].id), ("微信", "Tencent.WeChat"));
+        assert_eq!(list[2].available, "3.9.12");
         assert_eq!(list[0].id, "Mozilla.Firefox");
         assert_eq!(list[1].name, "7-Zip");
         assert_eq!(list[1].available, "24.08");
