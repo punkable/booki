@@ -255,7 +255,7 @@ fn takes(model: &Value) -> Option<f64> {
     let price = |way: &str| text[way]["price"].as_f64();
     let limit = model["go"]["monthly_usage"]["go"].as_f64()?;
     let used = price("input")? * 6.0 + price("output")?;
-    (used > 0.0 && limit > 0.0).then(|| used / limit)
+    (used > 0.0 && limit > 0.0).then_some(used / limit)
 }
 
 /// Only models that answer in this format, and whose provider neither keeps
