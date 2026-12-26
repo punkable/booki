@@ -174,9 +174,6 @@ pub(super) fn something_leaves() -> bool {
     LEAVES.take()
 }
 
-/// Whether something that was told to Windows has not arrived yet.
-type OnItsWay = Box<dyn Fn() -> bool>;
-
 pub(super) struct Panel {
     window: HWND,
     _target: DesktopWindowTarget,
@@ -196,14 +193,12 @@ pub(super) struct Panel {
     /// Where its window is.
     room: [f32; 4],
     /// Windows has to know how what there is hangs from the window before that
-    /// one moves: a picture of the screen goes by first.
-    holds: bool,
+    /// one moves: so many pictures of the screen go by first.
+    waits: u8,
     /// Windows has shown its window before.
     known: bool,
     /// How many more pictures it is painted and waits for Windows.
     laid: u8,
-    /// What Windows was told last of how its content hangs, until it has it.
-    sent: Option<(OnItsWay, Instant)>,
     /// It opens once it is painted.
     opens: bool,
     folds: Option<Fold>,
@@ -442,10 +437,9 @@ impl Panel {
                 fresh: None,
                 goes: false,
                 room: [0.0; 4],
-                holds: false,
                 known: false,
                 laid: 0,
-                sent: None,
+                waits: 0,
                 opens: false,
                 folds: None,
                 leaving: false,
@@ -716,7 +710,6 @@ impl Panel {
             // Moved now, it would be seen empty, or out of its place, until
             // what is new in it is painted.
             self.goes = true;
-            self.holds = true;
         } else {
             self.unfolded();
             // Until it is painted, however it comes (`arrive`).
@@ -855,8 +848,8 @@ impl Panel {
         if !self.opens || std::mem::replace(&mut self.known, true) {
             return Ok(());
         }
-        self.laid = 2;
-        self.wait_for_windows()
+        self.laid = 3;
+        Ok(())
     }
 
     /// It was painted: now it is seen to open.
@@ -904,33 +897,19 @@ impl Panel {
             blur.SetAnchorPoint(Vector2::new(x, y))?;
             blur.SetRelativeOffsetAdjustment(Vector3::new(x, y, 0.0))?;
         }
-        // The window does not go before Windows has taken this in.
-        self.sent = None;
-        match self.shown && !self.framed {
-            true => self.wait_for_windows(),
-            false => Ok(()),
-        }
-    }
-
-    /// Nothing else until Windows has taken in what was said of it.
-    fn wait_for_windows(&mut self) -> Result<()> {
-        let sent = self.root.Compositor()?.RequestCommitAsync().ok();
-        self.sent = sent.map(|sent| -> (OnItsWay, Instant) {
-            // `AsyncStatus::Started`, that has no name here.
-            let still = move || sent.Status().is_ok_and(|is| is.0 == 0);
-            (Box::new(still), Instant::now())
-        });
+        // The window does not go before Windows has taken this in: some pictures,
+        // and only if something is seen of it that would jump. One that nobody
+        // has seen yet, or that keeps its size, waits for nothing.
+        const PICTURES: u8 = 3;
+        let grows = (0..2).any(|side| (is[side + 2] - was[side + 2]).abs() >= 0.5);
+        let jumps = grows && self.shown && !self.framed && self.seen.is_some();
+        self.waits = match (jumps, self.waits) {
+            (false, _) => 0,
+            (true, 0) => PICTURES,
+            // It changes again and again: it is not put off for ever.
+            (true, left) => left,
+        };
         Ok(())
-    }
-
-    /// What was said last of what is in it has not arrived yet. On a busy PC it
-    /// takes some pictures, and moved in between, what there was jumped to the
-    /// corner of the window. It is not waited for for ever.
-    fn waits_for_windows(&mut self) -> bool {
-        const MOST: Duration = Duration::from_millis(150);
-        let sent = self.sent.take();
-        self.sent = sent.filter(|(still, since)| since.elapsed() < MOST && still());
-        self.sent.is_some()
     }
 
     /// What it stands on, seen through it.
@@ -1004,9 +983,9 @@ impl Panel {
         self.leaving = false;
         // Nothing is kept for what is not seen.
         (self.surface, self.fresh, self.goes) = (None, None, false);
-        (self.holds, self.opens, self.seen) = (false, false, None);
+        (self.opens, self.seen) = (false, None);
         self.laid = 0;
-        self.sent = None;
+        self.waits = 0;
         self.unfolded();
         // It rests unseen. Windows shows a window at once, and what is said of
         // what is in it a moment later: the next thing to open would be seen
@@ -1644,7 +1623,8 @@ impl Panel {
         if !self.shown {
             return true;
         }
-        if std::mem::take(&mut self.holds) || self.waits_for_windows() {
+        if self.waits > 0 {
+            self.waits -= 1;
             return false;
         }
         self.go_line(paint);
