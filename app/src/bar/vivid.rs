@@ -177,7 +177,10 @@ pub(super) fn ink(
 }
 /// How much colour and how much light the ink leaves.
 pub(super) fn inked(dark: bool) -> [f32; 2] {
-    [1.9, super::skin::INK_LIGHT[usize::from(!dark)]]
+    [
+        if dark { 2.3 } else { 1.8 },
+        super::skin::INK_LIGHT[usize::from(!dark)],
+    ]
 }
 
 pub(super) fn vivid(

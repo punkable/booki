@@ -1047,6 +1047,14 @@ impl Panel {
     /// What it stands on, seen through it.
     fn behind(&mut self, paint: &Paint, back: Back) -> Result<()> {
         let compositor = &paint.compositor;
+        #[cfg(debug_assertions)]
+        if let Ok(mut stands) = super::paint::STANDS.lock() {
+            let here = self.space();
+            if *stands != here {
+                *stands = here;
+                self.back = Back::Nothing;
+            }
+        }
         if back != Back::Nothing && self.blur.is_none() {
             let blur = compositor.CreateSpriteVisual()?;
             let shape = compositor.CreateRoundedRectangleGeometry()?;

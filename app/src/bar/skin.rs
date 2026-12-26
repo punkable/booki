@@ -121,7 +121,7 @@ pub(crate) struct Skin {
 }
 
 /// How much light is left of what is behind the ink, by night and by day.
-pub(crate) const INK_LIGHT: [f32; 2] = [0.23, 1.06];
+pub(crate) const INK_LIGHT: [f32; 2] = [0.27, 1.06];
 
 impl Skin {
     /// Windows' high contrast.

@@ -25,6 +25,8 @@ use windows::Win32::System::WinRT::Composition::{
     ICompositionDrawingSurfaceInterop, ICompositorInterop,
 };
 use windows::Win32::UI::Shell::SHCreateMemStream;
+#[cfg(debug_assertions)]
+use windows::UI::Composition::CompositionStretch;
 use windows::UI::Composition::{
     CompositionBrush, CompositionDrawingSurface, CompositionEffectBrush, CompositionGraphicsDevice,
     CompositionSurfaceBrush, Compositor,
@@ -77,7 +79,7 @@ fn drawing_device(card: &ID3D11Device) -> Result<ID2D1Device> {
     }
 }
 
-/// Where the bar is on the screen, for the pictures.
+/// Where what is painted is on the screen, for the pictures.
 #[cfg(debug_assertions)]
 pub(super) static STANDS: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([0.0, 0.0, 1.0, 1.0]);
 
@@ -160,17 +162,19 @@ impl Paint {
             Some(picture.smaller(4).blurred(6))
         });
         let picture = picture.as_ref()?;
-        let [x, y, w, h] = *STANDS.lock().ok()?;
+        let [x, y, ..] = *STANDS.lock().ok()?;
         Some((|| {
-            let surface = self.surface([w, h])?;
+            let screen = [0.0, 0.0, 1920.0, 1080.0];
+            let surface = self.surface([screen[2], screen[3]])?;
             self.draw(&surface, 1.0, |pen| {
-                let screen = [-x, -y, 1920.0, 1080.0];
-                let part = [0.0, 0.0, w, h];
-                pen.through(picture, screen, part, Corner::Round(0.0))
+                pen.through(picture, screen, screen, Corner::Round(0.0))
             })?;
-            self.compositor
-                .CreateSurfaceBrushWithSurface(&surface)?
-                .cast()
+            let brush = self.compositor.CreateSurfaceBrushWithSurface(&surface)?;
+            brush.SetStretch(CompositionStretch::None)?;
+            brush.SetHorizontalAlignmentRatio(0.0)?;
+            brush.SetVerticalAlignmentRatio(0.0)?;
+            brush.SetOffset(Vector2::new(-x, -y))?;
+            brush.cast()
         })())
     }
 
