@@ -2058,8 +2058,12 @@ impl Panel {
                     let read = 1.0 - (1.0 - skin.fill.1) * (1.0 - skin.under);
                     read.max(0.72).min(self.dense())
                 }
-                // The ink has taken the light away already.
-                true if skin.finish == Finish::Grain => skin.fill.1 + 0.08,
+                // The ink has taken the light away already; by day there may be a
+                // dark window behind, and small grey words over it.
+                true if skin.finish == Finish::Grain => {
+                    let more = if skin.dark { 0.08 } else { 0.2 };
+                    (skin.fill.1 + more).min(0.96)
+                }
                 true => self.dense(),
                 false => 0.98,
             }),
