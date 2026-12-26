@@ -710,9 +710,10 @@ impl Stage {
             return;
         }
         let now = Instant::now();
+        let quiet = !self.cfg.show_labels || self.desk.busy();
         let speaks = self
             .over
-            .filter(|&at| !matches!(self.shown[at].tile.face, Face::Line) && !self.desk.busy());
+            .filter(|&at| !quiet && !matches!(self.shown[at].tile.face, Face::Line));
         // The first waits for a hand that rests; after it, the next one comes
         // at once.
         if self.hint.shows() {

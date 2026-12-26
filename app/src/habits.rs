@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 const LOOK: Duration = Duration::from_secs(60);
 /// Opened within this many looks of each other counts as together.
@@ -147,10 +147,10 @@ fn load() -> Habits {
         .unwrap_or_default()
 }
 
+/// Of the person's own calendar, as all that is learned counts: by the world's,
+/// an evening in America was tomorrow already.
 pub(crate) fn today() -> u32 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |now| (now.as_secs() / 86_400) as u32)
+    crate::clock::local_now().day_number()
 }
 
 fn apps(pins: &[PinnedApp]) -> impl Iterator<Item = &PinnedApp> {

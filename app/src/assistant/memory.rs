@@ -217,7 +217,12 @@ pub(crate) fn read() -> Memory {
         .clone()
 }
 
+/// One change at a time: of two things learned at once, both are kept. Who only
+/// reads does not wait for it.
+static CHANGES: Mutex<()> = Mutex::new(());
+
 fn change(edit: impl FnOnce(&mut Memory) -> bool) {
+    let _one = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
     let mut now = read();
     if !edit(&mut now) {
         return;
@@ -295,6 +300,7 @@ pub(crate) fn drop_like(like: &str) {
     change(|all| all.unlearn(&[like.to_string()]));
 }
 pub(crate) fn clear() {
+    let _one = CHANGES.lock().unwrap_or_else(|e| e.into_inner());
     *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(Memory::default());
     let _ = std::fs::remove_file(file());
 }
