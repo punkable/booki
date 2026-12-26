@@ -1,0 +1,6 @@
+# The Rust that Booki is checked and built with, here and on GitHub. "The last
+# one" brings new rules on a day of its own choosing, and the 2.3.1 stopped at
+# one that nobody had seen. It is raised by hand, here and in the workflows.
+[toolchain]
+channel = "1.101.0"
+components = ["clippy", "rustfmt"]

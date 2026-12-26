@@ -128,7 +128,7 @@ pub(crate) unsafe fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {
 
     // Win32 gives us BGRA; PNG wants RGBA.
     let mut has_alpha = false;
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
         if px[3] != 0 {
             has_alpha = true;
@@ -136,7 +136,7 @@ pub(crate) unsafe fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {
     }
     // Some legacy icons carry no alpha channel — treat them as fully opaque.
     if !has_alpha {
-        for px in buf.chunks_exact_mut(4) {
+        for px in buf.as_chunks_mut::<4>().0 {
             px[3] = 255;
         }
     }
@@ -238,20 +238,20 @@ pub(crate) unsafe fn hbitmap_png(hbmp: HBITMAP) -> Option<Vec<u8>> {
     // BGRA → RGBA; JPEG-sourced thumbnails often carry a zeroed alpha channel —
     // treat those as fully opaque.
     let mut has_alpha = false;
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
         if px[3] != 0 {
             has_alpha = true;
         }
     }
     if !has_alpha {
-        for px in buf.chunks_exact_mut(4) {
+        for px in buf.as_chunks_mut::<4>().0 {
             px[3] = 255;
         }
     } else {
         // Shell bitmaps are premultiplied ARGB; PNG wants straight alpha —
         // un-premultiply or semi-transparent edges render darkened.
-        for px in buf.chunks_exact_mut(4) {
+        for px in buf.as_chunks_mut::<4>().0 {
             let a = px[3] as u32;
             if a > 0 && a < 255 {
                 for channel in px.iter_mut().take(3) {

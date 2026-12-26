@@ -1449,7 +1449,7 @@ impl Pixels {
     /// Its colours as an effect leaves them: how much colour, and how much light.
     pub(super) fn coloured(mut self, how: [f32; 2]) -> Self {
         let all = super::vivid::matrix(how);
-        for one in self.data.chunks_exact_mut(4) {
+        for one in self.data.as_chunks_mut::<4>().0 {
             // Blue goes first in here.
             let from = [one[2], one[1], one[0]].map(f32::from);
             let to = |at: usize| {
@@ -1521,7 +1521,7 @@ impl Pixels {
         let picture = image::load_from_memory(file).ok()?.to_rgba8();
         let (width, height) = picture.dimensions();
         let mut data = picture.into_raw();
-        for pixel in data.chunks_exact_mut(4) {
+        for pixel in data.as_chunks_mut::<4>().0 {
             let alpha = u16::from(pixel[3]);
             let [r, g, b] = [pixel[0], pixel[1], pixel[2]]
                 .map(|part| ((u16::from(part) * alpha + 127) / 255) as u8);

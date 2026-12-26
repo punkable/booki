@@ -184,6 +184,11 @@ impl Stage {
                 Aim::Before(place) => self.move_tile(moved, place),
             }
         }
+        // Its picture goes on in the name, by the pointer: the icon itself would
+        // be cut where the window of the bar ends.
+        let _ = self.shown[moved]
+            .visual
+            .SetOpacity(if leaves { 0.0 } else { 0.92 });
         if let Some(drag) = self.press.as_mut().and_then(|press| press.drag.as_mut()) {
             (drag.armed, drag.groups) = next;
             (drag.at, drag.leaves, drag.away) = (at, leaves, far > 30.0);
