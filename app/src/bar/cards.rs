@@ -440,6 +440,14 @@ fn metrics(style: &Style) -> Vec<&'static str> {
 /// How many devices are seen at once unless something else is said.
 const SOME_DEVICES: u8 = 2;
 
+/// How many it is once its end was pulled this far, when each more is `step`
+/// long. Half of the way is enough: there its end is right under the hand.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn pulled(was: u8, by: f32, step: f32) -> u8 {
+    let more = (by / step.max(1.0)).round();
+    (f32::from(was) + more).clamp(1.0, 3.0) as u8
+}
+
 /// How many icons wide a widget is.
 pub(crate) fn cells(pin: &PinnedApp) -> u8 {
     let style = Style::of(pin);
@@ -1393,6 +1401,19 @@ mod tests {
     }
     fn of<T: serde::de::DeserializeOwned>(value: Value) -> T {
         serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_widget_is_as_long_as_its_end_is_pulled() {
+        assert_eq!(
+            pulled(1, 20.0, 54.0),
+            1,
+            "a hand that shakes changes nothing"
+        );
+        assert_eq!(pulled(1, 28.0, 54.0), 2);
+        assert_eq!(pulled(1, 400.0, 54.0), 3);
+        assert_eq!(pulled(3, -60.0, 54.0), 2);
+        assert_eq!(pulled(2, -400.0, 54.0), 1);
     }
 
     #[test]

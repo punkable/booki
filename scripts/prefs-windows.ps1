@@ -222,6 +222,19 @@ function Find-On([string]$Class, [string]$Like) {
   }
 }
 function Push-At($At) { if (-not $At) { return $false }; foreach ($n in 6..0) { $null = [Booki.Win]::SetCursorPos($At[0] - 4 * $n, $At[1]); Start-Sleep -Milliseconds 20 }; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); $true }
+# The end of a widget is pulled, and it is another length.
+function Test-Sizes {
+  $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; spacing = 8 }; Start-Settings 'prefs-sizes' 'dark' '' $true; Start-Sleep 9
+  $place = { foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands'))) { foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like 'Focus*') { $one.Current.BoundingRectangle } } } }
+  $span = { $pin = (Read-Config).pinned | Where-Object id -eq 'focus'; if ($pin.style.span) { [int]$pin.style.span } else { 2 } }
+  $pull = { param($By, $Label, [bool]$Stops) $box = @(& $place)[0]; if (-not $box) { Fail 'sizes: the widget is not on the dock'; return }; $x = [int]($box.Right - 3); $y = [int]($box.Y + $box.Height / 2)
+    foreach ($n in 5..0) { $null = [Booki.Win]::SetCursorPos($x - 3 * $n, $y); Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 250; Save-Screen "$Label-end"
+    [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); foreach ($n in 1..12) { $null = [Booki.Win]::SetCursorPos($x + [int]($By * $n / 12), $y); Start-Sleep -Milliseconds 35 }; Start-Sleep -Milliseconds 350; Save-Screen "$Label-pulled"
+    if ($Stops) { Send-Keys '{ESC}'; Start-Sleep -Milliseconds 300 }; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
+  & $pull 70 'sizes-more'; $more = & $span; & $pull -130 'sizes-less'; $less = & $span; & $pull 4 'sizes-still'; $still = & $span; Save-Screen 'sizes-still'
+  Say "sizes: 2, pulled out $more (3 is right), pushed in $less (1 is right), only pressed $still (1 is right)"; if ($more -ne 3 -or $less -ne 1 -or $still -ne 1) { Fail 'sizes: a widget is not as long as it was pulled' }
+  $script:keeps = $null; Stop-Settings 'prefs-sizes'
+}
 # With the dock that hides by itself, what she does is seen: it does not leave in the middle.
 function Test-Stays {
   $answers = Join-Path $env:TEMP 'stays.txt'; $env:BOOKI_ANSWERS = $answers; $env:BOOKI_DND = 'off'
@@ -296,7 +309,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

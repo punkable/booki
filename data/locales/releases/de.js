@@ -166,6 +166,7 @@ export default {
   "release200.settings": "Die Einstellungen sind nach Kategorien geordnet, jede Seite mit ihrer Farbe. Apps und Ordner sowie Widgets sind neu.",
   "release200.updates": "Updates deiner Apps zeigen ihr Symbol, Teile von Windows stehen getrennt.",
   "release200.usage": "Das KI-Widget liest wieder Codex und jetzt auch OpenCode.",
+  "release250.pull": "Ein Widget wird länger oder kürzer, wenn du an seinem Rand ziehst, direkt im Dock.",
   "release250.stays": "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast.",
   "release250.settings": "Einstellungen",
   "release250.offers": "Apps und Widgets schlägt vor, was du wirklich nutzt und nicht im Dock ist, mit Grund und einem Nein; dazu Neues auf diesem PC, deine Ordner und Widgets, die du noch nicht hast.",

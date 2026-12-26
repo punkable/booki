@@ -28,6 +28,8 @@ pub(super) struct Look<'a> {
     /// Whether the open apps have their dots.
     pub dots: bool,
     pub launching: bool,
+    /// The pointer is on its end, that can be pulled.
+    pub end: bool,
     pub find: Find<'a>,
 }
 
@@ -152,7 +154,13 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
             pen.line(face, round, 1.0, line)?;
             pen.glyph("trash", centered(face, face[2] * 0.55), ink)?;
         }
-        Face::Card(card) => self::card(pen, card, at, look)?,
+        Face::Card(card) => {
+            self::card(pen, card, at, look)?;
+            if look.end {
+                let grip = [at[0] + at[2] - 6.0, at[1] + at[3] * 0.3, 3.0, at[3] * 0.4];
+                pen.plate(grip, Corner::Round(1.5), (look.skin.mark, 1.0))?;
+            }
+        }
         Face::Wide {
             picture,
             stand,
@@ -409,6 +417,7 @@ fn alone<'a>(skin: &'a Skin, find: Find<'a>, size: f32, over: bool) -> Look<'a> 
         focus: false,
         dots: false,
         launching: false,
+        end: false,
         find,
     }
 }

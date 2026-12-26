@@ -353,6 +353,8 @@ pub(super) struct Stage {
     pub(super) liquid: super::liquid::Liquid,
     pub(super) flows_until: Option<Instant>,
     pub(super) press: Option<Press>,
+    /// The widget whose end the pointer is on.
+    pub(super) end: Option<String>,
     /// What has the keyboard, and what had it.
     pub(super) focus: Option<usize>,
     pub(super) keyed: usize,
@@ -485,6 +487,7 @@ impl Stage {
             liquid: Default::default(),
             flows_until: None,
             press: None,
+            end: None,
             focus: None,
             keyed: 0,
             target: None,
@@ -1049,6 +1052,7 @@ impl Stage {
             focus: self.focus == Some(at),
             dots: self.cfg.show_indicators,
             launching: acts::starting(self, shown),
+            end: self.end.as_ref() == Some(&shown.tile.id),
             find: &find,
         };
         let width = if self.vertical() {

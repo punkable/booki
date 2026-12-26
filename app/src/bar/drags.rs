@@ -1,5 +1,7 @@
 //! A tile in the hand: moved along the bar, put on another one, taken off; or
 //! the bar itself on its way to another edge.
+use super::acts::{pointer_at, Sizes};
+use super::cards::{cells, pulled};
 use super::notes::Button;
 use super::rearrange;
 use super::reorder::{aim, Aim, Other};
@@ -59,6 +61,9 @@ impl Stage {
             }
             return self.carry_bar();
         }
+        if let Some(sizes) = press.sizes {
+            return self.pull_end(sizes);
+        }
         let Some(id) = press.id.clone().filter(|_| !press.beside) else {
             // The bar itself: it goes to another edge.
             if moved > 20.0 {
@@ -109,6 +114,38 @@ impl Stage {
         }
         let _ = self.shown[tile].visual.SetOpacity(0.92);
         self.drag(at);
+    }
+
+    /// The end of a widget goes with the hand: each length it can have, seen
+    /// as soon as it is reached. Escape leaves it as it was.
+    fn pull_end(&mut self, sizes: Sizes) {
+        let id = self.press.as_ref().and_then(|press| press.id.clone());
+        let (Some(id), Some([x, _])) = (id, pointer_at()) else {
+            return;
+        };
+        let step = self.layout.size + self.cfg.spacing as f32;
+        let by = (x - sizes.from) as f32 / self.scale.max(0.1);
+        let stops = win::platform::escape_is_down();
+        let wanted = if stops {
+            sizes.was
+        } else {
+            pulled(sizes.was, by, step)
+        };
+        let pin = self.cfg.pinned.iter().find(|pin| pin.id == id);
+        if pin.is_some_and(|pin| cells(pin) != wanted) {
+            if let Some(sizes) = self.press.as_mut().and_then(|press| press.sizes.as_mut()) {
+                sizes.moved = true;
+            }
+            self.change(|pins| {
+                super::pins::style(pins, &id, "span", serde_json::json!(wanted));
+            });
+        }
+        if stops {
+            self.press = None;
+            self.hands.let_go();
+            self.see_busy();
+            self.see_end();
+        }
     }
 
     pub(super) fn dragged(&self) -> Option<(usize, &Drag)> {

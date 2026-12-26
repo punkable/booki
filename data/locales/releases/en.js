@@ -166,6 +166,7 @@ export default {
   "release200.settings": "Settings is arranged in categories, each page with its colour. Apps & folders and Widgets are new.",
   "release200.updates": "Updates for your apps show their icon, with the parts of Windows apart.",
   "release200.usage": "The AI usage widget reads Codex again, and now OpenCode too.",
+  "release250.pull": "A widget is made longer or shorter by pulling its end, right on the dock.",
   "release250.stays": "The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.",
   "release250.settings": "Settings",
   "release250.offers": "Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.",

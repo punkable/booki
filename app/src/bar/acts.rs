@@ -39,6 +39,15 @@ pub(super) struct Press {
     /// Not right on a tile: a click still goes to the nearest one, but it is
     /// the bar that is dragged.
     pub beside: bool,
+    /// The end of a widget is being pulled: how long it was, where on the
+    /// screen it was taken and whether it has been another length since.
+    pub sizes: Option<Sizes>,
+}
+#[derive(Clone, Copy)]
+pub(super) struct Sizes {
+    pub was: u8,
+    pub from: i32,
+    pub moved: bool,
 }
 
 impl Press {
@@ -98,6 +107,7 @@ impl Stage {
                         self.comings.pointer(true, now);
                         self.reach();
                     }
+                    self.see_end();
                     self.wake();
                 }
                 Hand::Left => {
@@ -167,11 +177,52 @@ impl Stage {
         }
     }
 
+    /// The widget whose end the pointer is on, to pull it, and how many icons
+    /// long it is. What it reads decides how long the one of the system is.
+    pub(super) fn at_end(&self) -> Option<(usize, u8)> {
+        const REACH: f32 = 7.0;
+        if self.vertical() {
+            return None;
+        }
+        let at = self.over?;
+        let shown = self.shown.get(at)?;
+        let pin = self.cfg.pinned.iter().find(|pin| pin.id == shown.tile.id)?;
+        let sized = pin.kind == "widget" && cards::widget_of(pin) != "system";
+        if !sized || !matches!(shown.tile.face, Face::Card(_)) {
+            return None;
+        }
+        let [along, across] = self.along(self.on_bar()?);
+        let end = shown.place.at + shown.place.length;
+        let inside = (self.layout.pad[1]..self.layout.pad[1] + self.layout.size).contains(&across);
+        ((end - REACH..=end + 1.0).contains(&along) && inside).then(|| (at, cards::cells(pin)))
+    }
+
+    /// Its end is told apart, and the pointer says that it can be pulled.
+    pub(super) fn see_end(&mut self) {
+        let pulls = self
+            .press
+            .as_ref()
+            .is_some_and(|press| press.sizes.is_some());
+        let now = match &self.press {
+            Some(press) if pulls => press.id.clone(),
+            Some(_) => None,
+            None => self.at_end().map(|(at, _)| self.shown[at].tile.id.clone()),
+        };
+        hands::sizes(now.is_some());
+        if now != self.end {
+            let was = std::mem::replace(&mut self.end, now);
+            for id in [was, self.end.clone()].into_iter().flatten() {
+                self.repaint(&id);
+            }
+        }
+    }
+
     pub(super) fn pointer_left(&mut self) {
         if std::mem::replace(&mut self.near, false) {
             self.comings.pointer(false, Instant::now());
             self.wake();
         }
+        self.see_end();
         self.reach();
     }
 
@@ -222,6 +273,12 @@ impl Stage {
             .over
             .and_then(|at| self.shown.get(at))
             .map(|shown| shown.tile.id.clone());
+        let sizes = self.at_end().zip(pointer_at());
+        let sizes = sizes.map(|((_, was), [from, _])| Sizes {
+            was,
+            from,
+            moved: false,
+        });
         self.press = Some(Press {
             id,
             from,
@@ -229,6 +286,7 @@ impl Stage {
             drag: None,
             edge: false,
             beside: self.touched_by(NEAR).is_none(),
+            sizes,
         });
         self.see_busy();
         self.wake();
@@ -264,6 +322,12 @@ impl Stage {
             self.put_bar(false);
             self.reach();
             return;
+        }
+        if press.sizes.is_some_and(|sizes| sizes.moved) {
+            // It was pulled, and not pressed.
+            self.see_busy();
+            self.see_end();
+            return self.wake();
         }
         match press.drag {
             Some(drag) => self.drop_tile(press.id.unwrap_or_default(), drag),
