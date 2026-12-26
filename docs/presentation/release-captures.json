@@ -1,20 +1,20 @@
 {
-  "version": "2.2.3",
+  "version": "2.3.0",
   "edition": "official",
   "kind": "Booki on a real Windows, with made-up notes, tasks and readings",
   "files": {
-    "docs/presentation/banner-light.jpg": "ad66a30a782e233af056619fff3532baa7a32ef2e130c104685458f79ccb6be3",
-    "docs/presentation/banner-dark.jpg": "7fb886f90f8941c1c873967eeda88f8aa4562f812fa9c264fdddc49569317973",
-    "docs/presentation/social-square-en.jpg": "2c4e1173b8af4fe853e0216d07aa1bbd1c4bc16a00146005abb3c00f0caa56ce",
-    "docs/presentation/social-square-es.jpg": "a4912f6bdd1ab64a995db3ea10bf4d241a6b7ec06eb249fd871aa266906cfacc",
-    "docs/presentation/social-story-en.jpg": "e5ba6ccdae5ec52e06f1fbfa2c4bd255625c6267809aa84c3b333d23bb9cc6c5",
-    "docs/presentation/social-story-es.jpg": "0a19ff3b83d2679e42ce35b7408002c7776e87fe05233a3db686a9bed73bcd93",
-    "docs/presentation/hero-en.jpg": "bcb75e4c7d0e700fac84d0c2675f38024f67ff3637d8297876f5b445841d0c8a",
-    "docs/presentation/dark-en.jpg": "3ee6961f8c9018ae22c6e4613e24c49f802fab72ca71cf980bb659196b9a2902",
-    "docs/presentation/settings-en.jpg": "57bccf1e4857a7a915e5773ab255c9274eac8d950a70c1f0a3fc06cd63d5fe97",
-    "docs/presentation/looks-en.jpg": "275d91f95bf3a53b4aa10eed761ffde2aaa21040514b5cbeca2a4a67f2c7c562",
-    "docs/presentation/groups-en.jpg": "60ade0d3f3bbf797893e6f5570be374958d47b6397db76849a9ae027f4724877",
-    "docs/presentation/widgets-en.jpg": "8408007c68b3df7c8e4bdef9e2f369a0c7d43bb56b7cab459112057b96675d38",
+    "docs/presentation/banner-light.jpg": "27906ecfb3b139259bed5ec3d8f39565b41e2e37074c1207c7b9202285ce394d",
+    "docs/presentation/banner-dark.jpg": "f9d6e60ca4cde6b2971e1069834409a511db430b2705a5d0e449a06c186d6a3e",
+    "docs/presentation/social-square-en.jpg": "9747a049efb1931e26bb3463243a4fe90132db531a5a1411739d56d19cf9a2f0",
+    "docs/presentation/social-square-es.jpg": "6e999afa6e5a255cc3c4b539f5d53c1adbf68d00ffead69a111fd324fc0945ea",
+    "docs/presentation/social-story-en.jpg": "4db04c9b67b6770518884be49054078975a996ed0f2fc5363bd5669094eacf24",
+    "docs/presentation/social-story-es.jpg": "ef1f35b64e76b0e57500fc97b40f5233f1996604c1ce2c68edc85b481f71f583",
+    "docs/presentation/hero-en.jpg": "3b5224754f586441c9fdebe8b1204ee139db8dd3cfd5d4269a96689aa37d7225",
+    "docs/presentation/dark-en.jpg": "02ab690a1d97853155339d3a4f75c8515a9106b3ff49b88340ce503b9e88f42f",
+    "docs/presentation/settings-en.jpg": "deaf33e8fe73c36b944cb987d8e327e7606a5710576b77f78dc1ad440b69a57b",
+    "docs/presentation/looks-en.jpg": "9a7b46a4c0d8b23f833d8f54b720bf749cb98ad85dbc31d1218c08a39cfc1853",
+    "docs/presentation/groups-en.jpg": "703010f1801dd91d0b32ff037320625cad8a98fe0a61d7f3970cf5af0102b668",
+    "docs/presentation/widgets-en.jpg": "fc37b08f1735b41794a9b8141aa8eafa2f235c75258d0b53e6aa18f9c1aeb4a8",
     "docs/presentation/island-en.jpg": "d77714450a852bced995719163384dd6204a5ddf1fda93bf6409c1ada0823ebb"
   }
 }
