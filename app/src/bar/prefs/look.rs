@@ -279,9 +279,13 @@ pub(super) fn page(to: &mut Build) {
     let shown = tried.map_or_else(|| to.now.clone(), |(patch, _)| to.with(patch));
     let tall = (to.high * 0.27).clamp(104.0, 210.0);
     let [x, y, ..] = to.stage(&shown, tall);
-    let name = match tried {
-        Some((_, name)) => to.words.with("themes.trying", "name", name),
-        None => {
+    let name = match (tried, &to.state.shows) {
+        (_, Some(how)) => {
+            let how = to.words.of("motion", how, "swift");
+            format!("{} · {how}", to.t("motion.title"))
+        }
+        (Some((_, name)), _) => to.words.with("themes.trying", "name", name),
+        _ => {
             let theme = worn.filter(|_| !making).map(|at| &all[at]);
             let stuff = to.words.of("finish", &style, "glass");
             format!("{} · {stuff}", themes::name(theme, to.words))
@@ -391,17 +395,17 @@ pub(super) fn page(to: &mut Build) {
         to.slider(path, (now, range), (to.t(key), "", format!("{now:.0} px")));
     }
 
-    let now = to.text("motion", "fluid").to_string();
+    let now = to.text("motion", "swift").to_string();
     let options = [
+        ("swift", to.t("motion.swift")),
         ("fluid", to.t("motion.fluid")),
-        ("simple", to.t("motion.simple")),
         ("none", to.t("motion.none")),
     ];
     let hint = match now.as_str() {
         _ if !to.eyes.world.animates => "motion.windows",
-        "simple" => "motion.simpleHint",
+        "fluid" => "motion.fluidHint",
         "none" => "motion.noneHint",
-        _ => "motion.fluidHint",
+        _ => "motion.swiftHint",
     };
     let texts = (to.t("motion.title"), to.t(hint));
     to.segments("motion", &now, texts, &options);

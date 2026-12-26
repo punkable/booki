@@ -156,6 +156,8 @@ pub(crate) struct Prefs {
     pub sought: Option<String>,
     /// What is worn while the hand is on it, and its name.
     pub trying: Option<(Value, String)>,
+    /// The way to move that is seen in the viewer now.
+    pub shows: Option<String>,
     /// How it looked before another theme was put on.
     pub before: Option<Value>,
     /// A colour of one's own is being made; the last one, and its hue.
@@ -221,6 +223,7 @@ impl Default for Prefs {
             told: None,
             sought: None,
             trying: None,
+            shows: None,
             before: None,
             making: false,
             mine: String::new(),

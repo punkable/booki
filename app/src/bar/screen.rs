@@ -11,7 +11,7 @@ use super::hint::Hint;
 use super::layout::{self, layout, stand, Layout, Measures};
 use super::notch::Notch;
 use super::notes::Note;
-use super::paint::{Corner, Paint};
+use super::paint::Paint;
 use super::pictures::Pictures;
 use super::skin::{skin, Back, Finish, Skin, World};
 use super::tiles::{pictures_of, tiles, Around, Face, Picture, Tile};
@@ -52,8 +52,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionDrawingSurface, CompositionEasingFunction, CompositionEffectBrush,
-    CompositionRoundedRectangleGeometry, CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
+    CompositionDrawingSurface, CompositionEasingFunction, CompositionRoundedRectangleGeometry,
+    CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
 };
 use windows_numerics::{Vector2, Vector3};
 
@@ -273,15 +273,6 @@ struct Ground {
     back: Back,
     fill: SpriteVisual,
     surface: Option<(CompositionDrawingSurface, [f32; 2])>,
-    /// The edge of the glass, and for which size and which tone.
-    rim: Option<Rim>,
-    /// This Windows cannot make it.
-    rimless: bool,
-}
-struct Rim {
-    visual: SpriteVisual,
-    brush: CompositionEffectBrush,
-    of: ([f32; 2], f32, bool),
 }
 
 pub(super) struct Stage {
@@ -433,8 +424,6 @@ impl Stage {
                 back: Back::Nothing,
                 fill,
                 surface: None,
-                rim: None,
-                rimless: false,
             },
             row,
             ease,
@@ -1063,10 +1052,6 @@ impl Stage {
             for at in 0..self.shown.len() {
                 self.paint_tile(at);
             }
-            // What was drawn of its edge went with the other card.
-            if let Some(rim) = &mut self.ground.rim {
-                rim.of.0 = [0.0; 2];
-            }
             let _ = self.lay_ground();
             // The notch and whatever is open too.
             self.hint.hide();
@@ -1146,28 +1131,12 @@ impl Stage {
                 self.ground.back = back;
             }
             blur.SetIsVisible(back != Back::Nothing)?;
-            blur.SetOpacity(skin.veil)?;
             // Half a pixel in: the outline covers its edge.
             let edge = 0.5;
             blur.SetSize(Vector2::new(w, h))?;
             shape.SetOffset(Vector2::new(edge, edge))?;
             shape.SetSize(Vector2::new(w - edge * 2.0, h - edge * 2.0))?;
             shape.SetCornerRadius(Vector2::new(radius, radius))?;
-        }
-        let of = ([w, h], radius, skin.dark);
-        let shown = back == Back::Vivid;
-        if let Some(rim) = &self.ground.rim {
-            rim.visual.SetIsVisible(shown)?;
-        }
-        let had = self.ground.rim.as_ref().map(|rim| rim.of);
-        if shown && had != Some(of) && !self.ground.rimless {
-            match self.lay_rim(of) {
-                Ok(rim) => self.ground.rim = Some(rim),
-                Err(error) => {
-                    log::warn!("bar: the glass has no edge here: {error}");
-                    self.ground.rimless = true;
-                }
-            }
         }
         let around = AROUND * self.scale;
         let size = [w + around * 2.0, h + around * 2.0];
@@ -1187,7 +1156,7 @@ impl Stage {
             if skin.fill.1 > 0.0 {
                 // A thick pane is further from what is under it.
                 let (falls, much) = match skin.finish {
-                    Finish::Polished => ([pad * 0.42, pad * 0.8], 0.2),
+                    Finish::Polished => ([pad * 0.36, pad * 0.72], 0.18),
                     _ => ([pad / 3.0, pad * 2.0 / 3.0], 0.16),
                 };
                 pen.shadow(box4, radius / self.scale, falls, ([0; 3], much))?;
@@ -1222,53 +1191,6 @@ impl Stage {
         if let Some((blur, _)) = &self.ground.blur {
             put(blur, around);
         }
-        if let Some(rim) = &self.ground.rim {
-            put(&rim.visual, around);
-        }
-    }
-
-    /// The edge of the glass, for a bar of that size. Windows makes its brush
-    /// once: another size only changes where there is some of it.
-    fn lay_rim(&self, of: ([f32; 2], f32, bool)) -> Result<Rim> {
-        let (size, radius, dark) = of;
-        let compositor = &self.paint.compositor;
-        let mask = self.paint.surface(size)?;
-        let [w, h] = size.map(|side| side / self.scale);
-        let radius = radius / self.scale;
-        self.paint.draw(&mask, self.scale, |pen| {
-            for step in 0..15 {
-                let step = step as f32;
-                let ring = [step, step, w - step * 2.0, h - step * 2.0];
-                let corner = Corner::Round((radius - step).max(0.0));
-                pen.line(ring, corner, 1.4, ([255; 3], 0.85 * (-step / 4.2).exp()))?;
-            }
-            Ok(())
-        })?;
-        let mask = compositor.CreateSurfaceBrushWithSurface(&mask)?;
-        let there = self.ground.rim.as_ref();
-        let visual = match there {
-            Some(rim) => rim.visual.clone(),
-            None => {
-                let visual = compositor.CreateSpriteVisual()?;
-                let around = (REACH * self.scale).ceil();
-                visual.SetOffset(Vector3::new(around, around, 0.0))?;
-                // Over what is blurred, under what is painted.
-                self.root
-                    .Children()?
-                    .InsertBelow(&visual, &self.ground.fill)?;
-                visual
-            }
-        };
-        let brush = match there.filter(|rim| rim.of.2 == dark) {
-            Some(rim) => {
-                super::vivid::reshape(&rim.brush, &mask)?;
-                rim.brush.clone()
-            }
-            None => self.paint.rim(&mask, dark)?,
-        };
-        visual.SetBrush(&brush)?;
-        visual.SetSize(Vector2::new(size[0], size[1]))?;
-        Ok(Rim { visual, brush, of })
     }
 
     pub(super) fn settle_window(&mut self) {
@@ -1284,9 +1206,6 @@ impl Stage {
         offset(&self.ground.fill, around - AROUND * self.scale);
         if let Some((blur, _)) = &self.ground.blur {
             offset(blur, around);
-        }
-        if let Some(rim) = &self.ground.rim {
-            offset(&rim.visual, around);
         }
         // Hidden, it is left with nothing on it: Windows shows a window one
         // frame before what is new on it, and the whole bar was seen there.
@@ -1489,6 +1408,7 @@ impl Stage {
             calm: !self.world.animations,
         };
         let notch = self.step_notch(dt) & self.step_desk(dt) & self.step_card();
+        self.end_show();
         if !self.out {
             self.moves = !notch;
             return;
@@ -1682,6 +1602,8 @@ impl Stage {
             // Where a slide may have left it.
             self.root.StopAnimation(windows::core::h!("Offset"))?;
             self.root.SetOffset(self.base())?;
+            self.root.StopAnimation(windows::core::h!("Opacity"))?;
+            self.root.SetOpacity(1.0)?;
             let on = super::liquid::On {
                 compositor: &self.paint.compositor,
                 factory: &super::paint::Paint::shapes()?,
@@ -1768,55 +1690,84 @@ impl Stage {
         }
     }
 
-    /// Into its edge, or out of it.
-    pub(super) fn slide(&self, out: bool) {
+    /// Whether something of Windows is between the dock and the end of the
+    /// screen, as the taskbar: then it does not come from under it.
+    fn over_the_taskbar(&self) -> bool {
+        let Some(screen) = crate::dock_window::pick_monitor(&self.app) else {
+            return false;
+        };
+        let ([left, top], [wide, tall]) = (screen.at, screen.size);
+        let whole = [left, top, wide as i32, tall as i32].map(|side| side as f32);
+        super::comings::beside(&self.cfg.edge, self.area, whole)
+    }
+
+    /// Into its edge, or out of it. How long it takes. Over the taskbar it
+    /// rises a little, right there where it will be; with nothing under it, it
+    /// comes from the end of the screen.
+    pub(super) fn slide(&self, out: bool) -> Duration {
+        let pace = super::grow::pace(self.world.simple);
+        let near = self.over_the_taskbar();
+        let long = if out { pace.comes } else { pace.goes };
+        // All of its depth is further than a few pixels.
+        let long = Duration::from_secs_f32(if near { long } else { long * 1.35 });
         let moved = || -> Result<()> {
             let compositor = &self.paint.compositor;
+            let (offset, seen) = (windows::core::h!("Offset"), windows::core::h!("Opacity"));
             // With the animations of Windows off it is there, or it is not.
             if !self.world.animations {
-                self.root.StopAnimation(windows::core::h!("Offset"))?;
+                self.root.StopAnimation(offset)?;
+                self.root.StopAnimation(seen)?;
+                self.root.SetOpacity(1.0)?;
                 return self.root.SetOffset(self.base());
             }
-            let depth = (self.layout.depth + 12.0) * self.scale;
+            let depth = match near {
+                true => pace.rises.min(self.cfg.edge_gap as f32 + 4.0),
+                false => self.layout.depth + self.cfg.edge_gap as f32 + 8.0,
+            } * self.scale;
             let hidden = match self.cfg.edge.as_str() {
                 "top" => [0.0, -depth],
                 "left" => [-depth, 0.0],
                 "right" => [depth, 0.0],
                 _ => [0.0, depth],
             };
-            let [from, to] = if out {
-                [hidden, [0.0, 0.0]]
-            } else {
-                [[0.0, 0.0], hidden]
-            };
             let rise = self.base();
-            let time = Duration::from_millis([167, 250][usize::from(out)]);
+            let away = Vector3::new(hidden[0], hidden[1], 0.0) + rise;
             let ease = &self.ease[usize::from(!out)];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
+            let much = compositor.CreateScalarKeyFrameAnimation()?;
             // Turned round half way, it goes on from where it is: from the
             // beginning, it would be seen to jump.
             let half = self
                 .slides_until
                 .get()
                 .is_some_and(|end| Instant::now() < end);
-            if half {
-                way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
+            if out && !half {
+                self.root.StopAnimation(seen)?;
+                self.root.SetOpacity(0.0)?;
+                way.InsertKeyFrame(0.0, away)?;
             } else {
-                way.InsertKeyFrame(0.0, Vector3::new(from[0], from[1], 0.0) + rise)?;
+                way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
             }
-            self.slides_until.set(Some(Instant::now() + time));
+            much.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
+            self.slides_until.set(Some(Instant::now() + long));
             self.based.set([rise.X, rise.Y]);
-            way.InsertKeyFrameWithEasingFunction(
-                1.0,
-                Vector3::new(to[0], to[1], 0.0) + rise,
-                ease,
-            )?;
-            way.SetDuration(time.into())?;
-            self.root.StartAnimation(windows::core::h!("Offset"), &way)
+            let (to, end) = if out { (rise, 1.0) } else { (away, 0.0) };
+            way.InsertKeyFrameWithEasingFunction(1.0, to, ease)?;
+            // From the end of the screen it is seen all the way.
+            let whole = if out && !near { 0.3 } else { 1.0 };
+            much.InsertKeyFrame(whole, end)?;
+            if whole < 1.0 {
+                much.InsertKeyFrame(1.0, end)?;
+            }
+            way.SetDuration(long.into())?;
+            much.SetDuration(long.into())?;
+            self.root.StartAnimation(offset, &way)?;
+            self.root.StartAnimation(seen, &much)
         };
         if let Err(error) = moved() {
             log::debug!("bar: {error}");
         }
+        long
     }
 
     /// How long until something changes by itself.

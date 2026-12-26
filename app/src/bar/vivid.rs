@@ -7,23 +7,18 @@ use windows::Graphics::Effects::{
     IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectSource_Impl, IGraphicsEffect_Impl,
 };
 use windows::Win32::Foundation::{E_BOUNDS, E_INVALIDARG};
-use windows::Win32::Graphics::Direct2D::{
-    CLSID_D2D1ColorMatrix, CLSID_D2D1Composite, CLSID_D2D1GaussianBlur,
-};
+use windows::Win32::Graphics::Direct2D::{CLSID_D2D1ColorMatrix, CLSID_D2D1GaussianBlur};
 use windows::Win32::System::WinRT::Graphics::Direct2D::{
     IGraphicsEffectD2D1Interop, IGraphicsEffectD2D1Interop_Impl, GRAPHICS_EFFECT_PROPERTY_MAPPING,
 };
 use windows::UI::Composition::{
-    CompositionBrush, CompositionEffectBrush, CompositionEffectSourceParameter,
-    CompositionSurfaceBrush, Compositor,
+    CompositionBrush, CompositionEffectBrush, CompositionEffectSourceParameter, Compositor,
 };
 
 /// How much more colour there is, and how much more light.
-const BODY: [f32; 2] = [1.6, 1.03];
+const BODY: [f32; 2] = [1.2, 1.0];
 /// `D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED`.
 const PREMULTIPLIED: u32 = 1;
-/// `D2D1_COMPOSITE_MODE_DESTINATION_IN`: the first one where the second is.
-const INSIDE: u32 = 3;
 
 enum Value {
     Many([f32; 20]),
@@ -128,40 +123,6 @@ impl IGraphicsEffectD2D1Interop_Impl for Effect_Impl {
     }
 }
 
-/// What is behind at the edge of the glass, where the mask is.
-pub(super) fn rim(
-    compositor: &Compositor,
-    behind: &CompositionBrush,
-    mask: &CompositionSurfaceBrush,
-    dark: bool,
-) -> Result<CompositionEffectBrush> {
-    let [ground, edge] = ["behind", "edge"].map(HSTRING::from);
-    let source = CompositionEffectSourceParameter::Create(&ground)?.cast()?;
-    let bright: IGraphicsEffectSource =
-        coloured(source, [1.9, if dark { 1.7 } else { 1.22 }]).into();
-    let effect: IGraphicsEffect = Effect {
-        name: "edge",
-        id: CLSID_D2D1Composite,
-        values: vec![Value::One(INSIDE)],
-        sources: vec![
-            bright,
-            CompositionEffectSourceParameter::Create(&edge)?.cast()?,
-        ],
-    }
-    .into();
-    let brush = compositor.CreateEffectFactory(&effect)?.CreateBrush()?;
-    brush.SetSourceParameter(&ground, behind)?;
-    brush.SetSourceParameter(&edge, mask)?;
-    Ok(brush)
-}
-/// The same glass, with its edge somewhere else.
-pub(super) fn reshape(
-    brush: &CompositionEffectBrush,
-    mask: &CompositionSurfaceBrush,
-) -> Result<()> {
-    brush.SetSourceParameter(&HSTRING::from("edge"), mask)
-}
-
 /// The colours of what is behind, and hardly its light.
 pub(super) fn ink(
     compositor: &Compositor,
@@ -178,7 +139,7 @@ pub(super) fn ink(
 /// How much colour and how much light the ink leaves.
 pub(super) fn inked(dark: bool) -> [f32; 2] {
     [
-        if dark { 2.3 } else { 1.8 },
+        if dark { 1.35 } else { 1.2 },
         super::skin::INK_LIGHT[usize::from(!dark)],
     ]
 }

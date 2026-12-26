@@ -28,8 +28,7 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 #[cfg(debug_assertions)]
 use windows::UI::Composition::CompositionStretch;
 use windows::UI::Composition::{
-    CompositionBrush, CompositionDrawingSurface, CompositionEffectBrush, CompositionGraphicsDevice,
-    CompositionSurfaceBrush, Compositor,
+    CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice, Compositor,
 };
 use windows_numerics::{Matrix3x2, Vector2};
 
@@ -207,17 +206,6 @@ impl Paint {
         Ok(blur)
     }
 
-    /// What is behind, brighter and with more colour, only at the edge of a
-    /// surface: `mask` says how much at each point.
-    pub(super) fn rim(
-        &self,
-        mask: &CompositionSurfaceBrush,
-        dark: bool,
-    ) -> Result<CompositionEffectBrush> {
-        super::vivid::rim(&self.compositor, &self.host()?, mask, dark)
-    }
-
-    /// A new picture of that many pixels.
     pub(super) fn surface(&self, size: [f32; 2]) -> Result<CompositionDrawingSurface> {
         self.graphics.CreateDrawingSurface(
             Size {
@@ -691,41 +679,19 @@ impl Pen<'_> {
         Ok(())
     }
 
-    /// The light in a pane of glass: it gathers at the edge, that is thick and
-    /// round, and shines on two corners, the one it comes in by and the one it
-    /// leaves by.
+    /// The light in a pane of glass: a little of it from above, and one thin
+    /// edge that is lighter where it comes in. What glows is not glass.
     pub(super) fn polish(&self, at: Box4, radius: f32, skin: &Skin) -> Result<()> {
-        let [x, y, w, h] = at;
         let round = Corner::Round(radius);
-        let much = if skin.dark { 0.5 } else { 1.0 };
-        let light = |alpha: f32| ([255; 3], (alpha * much).min(1.0));
-        let sheen = [(0.0, light(0.2)), (0.42, light(0.02)), (1.0, light(0.09))];
+        let much = if skin.dark { 0.42 } else { 1.0 };
+        let light = |alpha: f32| ([255; 3], alpha * much);
+        let sheen = [(0.0, light(0.12)), (0.5, light(0.0)), (1.0, light(0.03))];
         self.poured(at, round, &sheen, None)?;
-        // Deeper in there is less of it.
-        let deep = (w.min(h) / 2.0).min(13.0) as usize;
-        for step in 0..deep {
-            let step = step as f32;
-            let ring = inset(at, step);
-            let corner = Corner::Round((radius - step).max(0.0));
-            self.line(ring, corner, 1.3, light(0.36 * (-step / 3.4).exp()))?;
-        }
         // So that it has an edge on white too.
-        self.line(
-            at,
-            round,
-            1.0,
-            ([0; 3], if skin.dark { 0.22 } else { 0.07 }),
-        )?;
-        let shine = [
-            (0.0, light(1.0)),
-            (0.16, light(0.55)),
-            (0.42, light(0.16)),
-            (0.66, light(0.12)),
-            (0.88, light(0.5)),
-            (1.0, light(0.9)),
-        ];
-        let ways = [[x, y], [x + w, y + h]];
-        self.poured_along(at, round, &shine, Some(1.4), ways)
+        let shade = if skin.dark { 0.3 } else { 0.1 };
+        self.line(at, round, 1.0, ([0; 3], shade))?;
+        let edge = [(0.0, light(0.5)), (0.5, light(0.24)), (1.0, light(0.16))];
+        self.poured(at, round, &edge, Some(1.0))
     }
 
     /// Colours from the top to the bottom of a shape, or along its outline.

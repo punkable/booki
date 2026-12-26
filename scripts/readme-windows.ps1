@@ -216,8 +216,8 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
         Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; Mark 'menuShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
         & $press 'clock' $clock; Mark 'clockShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Slide-To 960 420 200
         Mark 'finds'; [System.Windows.Forms.SendKeys]::SendWait('^% '); Start-Sleep -Milliseconds 1100; Mark 'findsShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
-    # The other two ways: they fade, or are there at once.
-    foreach ($how in 'simple', 'none') {
+    # The other two ways: slower, or with nothing that moves.
+    foreach ($how in 'fluid', 'none') {
       Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; motion = $how; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { & $away
         Film-It "moves-$how" { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Slide-To $pill[0] $pill[1] 250; Mark 'dock'; Push-Button; Start-Sleep -Milliseconds 900; $folder = Find-Tile 'Holidays*'; & $press 'folder' $folder; & $press 'folderShuts' $folder; Mark 'leaves'; Slide-To 960 420 200; Start-Sleep -Milliseconds 1500; Mark 'end' } }
     }
@@ -231,6 +231,9 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks) {
     Use-Booki 'moves-prefs' (@{ theme = 'light'; pinned = $nice } + $ink) 'notch' { & $away
       $in = { param($Name) $one = Find-In 'BookiPanel' $Name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $Name; Push-Button; Start-Sleep -Milliseconds 700 } else { Say "moves: there is no $Name" } }
       Film-It 'moves-prefs' { param($watch) & $in 'Focus timer'; & $in 'Floating notch'; & $in 'Hide and place'; & $in 'Hide in fullscreen'; & $in 'Never'; & $in 'Appearance'; & $in 'Home'; Mark 'end' } }
+    # Each way to move, seen in the viewer when it is chosen.
+    Use-Booki 'moves-show' (@{ theme = 'light'; pinned = $nice } + $ink) 'appearance' { Move-Hand 1100 620; foreach ($k in 1..40) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 30; if ($k % 8 -eq 0) { Start-Sleep -Milliseconds 400; $one = Find-In 'BookiPanel' 'Fluid'; if ($one -and $one[1] -gt 420 -and $one[1] -lt 780) { break } } }
+      Film-It 'moves-show' { param($watch) foreach ($name in 'Fluid', 'None', 'Instant, but soft') { $one = Find-In 'BookiPanel' $name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $name; Push-Button; Start-Sleep -Milliseconds 3900 } else { Say "moves: there is no $name" } }; Mark 'end' } }
     Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
   }
   # The dock out of the notch and into it, wherever they are and whatever hides it.

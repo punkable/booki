@@ -236,6 +236,7 @@ impl Stage {
 
     pub(super) fn shut_prefs(&mut self) {
         self.keep_prefs();
+        super::shows::stop();
         if let Some(mut open) = self.desk.prefs.take() {
             if open.state.writing == "ask" {
                 self.desk.chat.kept = std::mem::take(&mut open.state.written);
@@ -404,6 +405,8 @@ impl Stage {
         }
         open.state.page = page;
         open.state.trying = None;
+        open.state.shows = None;
+        super::shows::stop();
         open.state.making = false;
         open.state.before = None;
         open.state.pin = None;
@@ -1394,6 +1397,17 @@ impl Stage {
         });
     }
 
+    /// The viewer goes back to the dock once a way to move was seen.
+    pub(super) fn end_show(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if open.state.shows.is_some() && super::shows::now().is_none() {
+            open.state.shows = None;
+            self.show_prefs(Some(false));
+        }
+    }
+
     fn arm(&mut self, what: &'static str, long: Duration) -> bool {
         let Some(open) = &mut self.desk.prefs else {
             return false;
@@ -1434,6 +1448,12 @@ impl Stage {
             }
             Pref::Set(path, value) => {
                 open.state.trying = None;
+                if path == "motion" && self.world.animates {
+                    // It is seen, and not only read.
+                    let how = value.as_str().unwrap_or_default();
+                    super::shows::begin(how);
+                    open.state.shows = Some(how.into());
+                }
                 if path == "monitor" {
                     let screens = open.state.facts.screens.iter();
                     let mut screens = screens.filter(|one| json!(one.index) == value);

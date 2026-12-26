@@ -233,7 +233,11 @@ fn stage(pen: &Pen, sample: &Sample, at: Box4, page: bool, mood: &Mood) -> Resul
     if page {
         paper(pen, at)?;
     }
-    let [x, y, w, h] = at;
+    stands(pen, sample, at, [0.0; 2], page, mood)
+}
+
+/// Where the bar of a sample is on its desktop, and how small.
+fn place_of(sample: &Sample, [x, y, w, h]: Box4) -> (Box4, f32) {
     let part = sample.fits([w, h]);
     let (long, deep) = (sample.long * part, sample.depth * part);
     let gap = (h * 0.09).min(14.0);
@@ -243,12 +247,126 @@ fn stage(pen: &Pen, sample: &Sample, at: Box4, page: bool, mood: &Mood) -> Resul
         "right" => [x + w - gap - deep, y + (h - long) / 2.0],
         _ => [x + (w - long) / 2.0, y + h - gap - deep],
     };
-    // Windows blurs what is behind the real one: here it is told by hand.
-    let bar = if sample.upright() {
-        [from[0], from[1], deep, long]
+    let size = if sample.upright() {
+        [deep, long]
     } else {
-        [from[0], from[1], long, deep]
+        [long, deep]
     };
+    ([from[0], from[1], size[0], size[1]], part)
+}
+
+/// The dock in the viewer while a way to move is seen: into the notch, out of
+/// it, and something that is opened from it.
+fn shown_moving(
+    pen: &Pen,
+    sample: &Sample,
+    at: Box4,
+    seen: super::shows::Seen,
+    mood: &Mood,
+) -> Result<()> {
+    desktop(pen, at, None, mood)?;
+    let ([x, y, w, h], part) = place_of(sample, at);
+    // Towards its edge, and away from it.
+    let [ox, oy] = match sample.edge.as_str() {
+        "top" => [0.0, -1.0],
+        "left" => [-1.0, 0.0],
+        "right" => [1.0, 0.0],
+        _ => [0.0, 1.0],
+    };
+    // The notch, on the side of the edge.
+    let (long, thin) = (74.0 * part, 18.0 * part);
+    let (pw, ph) = if ox == 0.0 {
+        (long, thin)
+    } else {
+        (thin, long)
+    };
+    let pill = [
+        x + (w - pw) / 2.0 * (1.0 + ox),
+        y + (h - ph) / 2.0 * (1.0 + oy),
+        pw,
+        ph,
+    ];
+    let body = if seen.part < 1.0 {
+        seen.part
+    } else {
+        seen.dock[1]
+    };
+    if body < 1.0 && seen.part >= 1.0 {
+        pen.seen_so(at, 1.0 - body, |pen| {
+            pen.plate(pill, Corner::Round(thin / 2.0), ([16; 3], 0.94))
+        })?;
+    }
+    let far = seen.dock[0] * part;
+    let draw = |pen: &Pen| stands(pen, sample, at, [ox * far, oy * far], false, mood);
+    if seen.part < 1.0 {
+        let grown = super::grow::between(pill, [x, y, w, h], seen.part);
+        let ends = sample.skin.radius.min(sample.depth / 2.0) * part;
+        let round = thin / 2.0 + (ends - thin / 2.0) * seen.part;
+        pen.inside(grown, Corner::Round(round), |pen| {
+            pen.plate(
+                grown,
+                Corner::Round(0.0),
+                ([16; 3], 0.94 * (1.0 - seen.part)),
+            )?;
+            pen.seen_so(at, (seen.part * 3.0).min(1.0), draw)
+        })?;
+    } else {
+        pen.seen_so(at, seen.dock[1], draw)?;
+    }
+    let [far, much] = seen.panel;
+    if much <= 0.0 {
+        return Ok(());
+    }
+    // What is opened: a small group, over the first tiles.
+    let room = 10.0;
+    let (bw, bh) = (132.0, 78.0f32.min(at[3] - h - room * 3.0).max(40.0));
+    let box4 = match sample.edge.as_str() {
+        "top" => [x + 14.0, y + h + room, bw, bh],
+        "left" => [x + w + room, y + 6.0, bw, bh],
+        "right" => [x - room - bw, y + 6.0, bw, bh],
+        _ => [x + 14.0, y - room - bh, bw, bh],
+    };
+    let box4 = [box4[0] + ox * far, box4[1] + oy * far, bw, bh];
+    pen.seen_so(at, much, |pen| {
+        let round = Corner::Round(11.0);
+        let dark = sample.skin.dark;
+        let fill = if dark { [0x1c; 3] } else { [0xf7; 3] };
+        pen.plate(box4, round, (fill, 0.95))?;
+        pen.line(
+            box4,
+            round,
+            1.0,
+            (if dark { [255; 3] } else { [0; 3] }, 0.1),
+        )?;
+        let head = [box4[0] + 12.0, box4[1] + 11.0, 46.0, 6.0];
+        pen.plate(head, Corner::Round(3.0), (sample.skin.ink, 0.6))?;
+        let side = 20.0;
+        let rows = if bh > 72.0 { 2 } else { 1 };
+        for nth in 0..rows * 4 {
+            let tint = match nth % 4 {
+                0 => sample.skin.accent,
+                more => LITTLE[more - 1],
+            };
+            let left = box4[0] + 12.0 + (nth % 4) as f32 * (side + 9.0);
+            let top = box4[1] + 25.0 + (nth / 4) as f32 * (side + 5.0);
+            pen.plate([left, top, side, side], Corner::Round(6.0), (tint, 0.9))?;
+        }
+        Ok(())
+    })
+}
+
+/// The bar and what is seen through it, this far from its place.
+fn stands(
+    pen: &Pen,
+    sample: &Sample,
+    at: Box4,
+    [dx, dy]: [f32; 2],
+    page: bool,
+    mood: &Mood,
+) -> Result<()> {
+    let ([bx, by, bw, bh], part) = place_of(sample, at);
+    let bar = [bx + dx, by + dy, bw, bh];
+    // Windows blurs what is behind the real one: here it is told by hand.
     let radius = sample.skin.radius.min(sample.depth / 2.0) * part;
     let behind = match sample.skin.back {
         Back::Nothing => None,
@@ -257,32 +375,28 @@ fn stage(pen: &Pen, sample: &Sample, at: Box4, page: bool, mood: &Mood) -> Resul
     };
     if let Some(how) = behind {
         let round = Corner::Round(radius);
-        // Of a clear glass, only a part is blurred.
-        pen.seen_so(bar, sample.skin.veil, |pen| {
-            match wall(mood, how) {
-                Some(picture) => pen.through(&picture, at, bar, round)?,
-                None => pen.plate(bar, round, (dusk(mood), 1.0))?,
-            }
-            if page && how == Seen::Frosted {
-                // The page too, with no edge to it.
-                let [left, _, wide, _] = leaf(at);
-                let edge = 9.0;
-                for step in 0..6 {
-                    let off = edge * (step as f32 / 5.0 * 2.0 - 1.0);
-                    let (from, to) = (
-                        (left + off).max(bar[0]),
-                        (left + wide - off).min(bar[0] + bar[2]),
-                    );
-                    if to > from {
-                        let part = [from, bar[1], to - from, bar[3]];
-                        pen.plate(part, Corner::Round(2.0), ([0xe4; 3], 0.27))?;
-                    }
+        match wall(mood, how) {
+            Some(picture) => pen.through(&picture, at, bar, round)?,
+            None => pen.plate(bar, round, (dusk(mood), 1.0))?,
+        }
+        if page && how == Seen::Frosted {
+            // The page too, with no edge to it.
+            let [left, _, wide, _] = leaf(at);
+            let edge = 9.0;
+            for step in 0..6 {
+                let off = edge * (step as f32 / 5.0 * 2.0 - 1.0);
+                let (from, to) = (
+                    (left + off).max(bar[0]),
+                    (left + wide - off).min(bar[0] + bar[2]),
+                );
+                if to > from {
+                    let part = [from, bar[1], to - from, bar[3]];
+                    pen.plate(part, Corner::Round(2.0), ([0xe4; 3], 0.27))?;
                 }
             }
-            Ok(())
-        })?;
+        }
     }
-    pen.moved(from, part, |pen| rank(pen, sample, mood))
+    pen.moved([bar[0], bar[1]], part, |pen| rank(pen, sample, mood))
 }
 
 /// The bar of a sample and its tiles, as big as they are, from the corner.
@@ -1070,7 +1184,12 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.glyph("check", mark, (mood.skin.mark, 1.0))?;
             }
         }
-        Look::Stage(sample) => stage(pen, sample, at, false, mood)?,
+        Look::Stage(sample) => match super::shows::now() {
+            Some(seen) => pen.inside(at, Corner::Round(CARD), |pen| {
+                shown_moving(pen, sample, at, seen, mood)
+            })?,
+            None => stage(pen, sample, at, false, mood)?,
+        },
         Look::Carried(sample, part) => {
             pen.moved([x, y], *part, |pen| rank(pen, sample, mood))?;
         }

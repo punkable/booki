@@ -60,6 +60,18 @@ pub(crate) enum Move {
     },
 }
 
+/// Whether what is free of the screen ends before the screen does, on this
+/// edge: the taskbar is there. A line of it that peeks out is not.
+pub(crate) fn beside(edge: &str, free: [f32; 4], whole: [f32; 4]) -> bool {
+    let ends = |[x, y, w, h]: [f32; 4]| match edge {
+        "top" => y,
+        "left" => x,
+        "right" => x + w,
+        _ => y + h,
+    };
+    (ends(free) - ends(whole)).abs() >= 8.0
+}
+
 #[derive(Default, Debug)]
 pub(crate) struct Comings {
     habit: Habit,
@@ -404,6 +416,19 @@ mod tests {
     }
     fn covered() -> Scene {
         scene(|s| s.occluded = true)
+    }
+
+    #[test]
+    fn it_knows_whether_the_taskbar_is_under_it() {
+        let whole = [0.0, 0.0, 1920.0, 1080.0];
+        assert!(beside("bottom", [0.0, 0.0, 1920.0, 1032.0], whole));
+        assert!(!beside("bottom", whole, whole), "hidden, or none");
+        assert!(!beside("bottom", [0.0, 0.0, 1920.0, 1078.0], whole));
+        assert!(!beside("top", [0.0, 0.0, 1920.0, 1032.0], whole));
+        assert!(beside("left", [48.0, 0.0, 1872.0, 1080.0], whole));
+        // On a second screen, to the left of the first.
+        let other = [-1920.0, 0.0, 1920.0, 1080.0];
+        assert!(!beside("right", other, other));
     }
 
     #[test]

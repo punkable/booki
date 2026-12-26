@@ -2,7 +2,7 @@
 use super::*;
 
 /// Latest config schema revision written by this build.
-pub const SETTINGS_REV: u32 = 14;
+pub const SETTINGS_REV: u32 = 15;
 
 /// Bring a config from any older build up to `SETTINGS_REV`. Pure, so the
 /// same steps run on load and on restored profiles and backups. Returns
@@ -64,6 +64,11 @@ pub fn migrate(cfg: &mut Config) -> bool {
     if cfg.settings_rev < 14 {
         fresh_look(cfg);
         canonical_look(cfg);
+    }
+    // rev 15: almost at once, for everybody but who wants nothing to move. The
+    // slower one was the default for a few days, and nobody chose it.
+    if cfg.settings_rev < 15 && cfg.motion != "none" {
+        cfg.motion = "swift".into();
     }
     cfg.legacy = Legacy::default();
     cfg.settings_rev = SETTINGS_REV;

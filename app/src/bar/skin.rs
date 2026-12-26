@@ -37,7 +37,7 @@ pub(crate) struct World {
     /// What Windows says of it, whatever the person wants here.
     #[serde(skip)]
     pub animates: bool,
-    /// They fade, and nothing grows or changes its shape.
+    /// Everything is there almost at once, and nothing changes its shape.
     #[serde(skip)]
     pub simple: bool,
     pub high_contrast: bool,
@@ -51,7 +51,7 @@ impl World {
     /// As the person chose in Appearance; Windows' own switch goes first.
     pub(crate) fn follow(&mut self, motion: &str) {
         self.animations = self.animates && motion != "none";
-        self.simple = motion == "simple";
+        self.simple = motion != "fluid";
     }
 }
 impl Default for World {
@@ -62,7 +62,7 @@ impl Default for World {
             transparency: true,
             animations: true,
             animates: true,
-            simple: false,
+            simple: true,
             high_contrast: false,
             text_scale: 100.0,
             wallpaper: None,
@@ -75,7 +75,7 @@ impl Default for World {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Back {
     Nothing,
-    /// Whatever is there, blurred and with more colour than it has.
+    /// Whatever is there, blurred, and a little more vivid.
     Vivid,
     /// Only the colours of it: all of it melts, its light goes and its colour
     /// stays. By night, or by day.
@@ -86,8 +86,7 @@ pub(crate) enum Back {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Finish {
     Plain,
-    /// A thick pane: it is clear in the middle, and at its edge it gathers the
-    /// light and the colour of what is behind.
+    /// A pane: the light comes from above, and it has one thin edge.
     Polished,
     /// A grain nobody sees, so that a dark shade has no steps in it.
     Grain,
@@ -108,8 +107,6 @@ pub(crate) struct Skin {
     pub line: Tint,
     /// What Windows puts behind the fill.
     pub back: Back,
-    /// How much of what is behind is blurred: the rest is seen as it is.
-    pub veil: f32,
     /// How much of the fill goes under what has words, when the bar itself is
     /// too thin for them to be read (0: nothing).
     pub under: f32,
@@ -121,7 +118,7 @@ pub(crate) struct Skin {
 }
 
 /// How much light is left of what is behind the ink, by night and by day.
-pub(crate) const INK_LIGHT: [f32; 2] = [0.27, 1.06];
+pub(crate) const INK_LIGHT: [f32; 2] = [0.24, 1.04];
 
 impl Skin {
     /// Windows' high contrast.
@@ -251,7 +248,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             fill: (fill, 1.0),
             line: (ink, 1.0),
             back: Back::Nothing,
-            veil: 1.0,
             under: 0.0,
             finish: Finish::Plain,
             radius: cfg.corner_radius as f32 + 8.0,
@@ -312,10 +308,10 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
     let alpha = match style {
         _ if reduced => 1.0,
         Style::Solid => 1.0,
-        Style::Glass => 0.02 + strength * strength * 0.46,
+        Style::Glass => 0.1 + strength * 0.5,
         Style::Ink if !inked => (0.62 + strength * 0.32).max(read),
-        Style::Ink if dark => (0.08 + strength * 0.35).max(read),
-        Style::Ink => (0.38 + strength * 0.4).max(read),
+        Style::Ink if dark => (0.3 + strength * 0.42).max(read),
+        Style::Ink => (0.5 + strength * 0.36).max(read),
         Style::Bare => 0.0,
     };
     let under = match style {
@@ -350,10 +346,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             Style::Glass if cfg.native_material => Back::Vivid,
             Style::Ink if inked => Back::Ink(dark),
             _ => Back::Nothing,
-        },
-        veil: match style {
-            Style::Glass => 0.4 + strength * 0.55,
-            _ => 1.0,
         },
         under,
         finish: match style {
@@ -498,7 +490,6 @@ mod tests {
         assert_eq!((glass.back, glass.finish), (Back::Vivid, Finish::Polished));
         assert_eq!((ink.back, ink.finish), (Back::Ink(true), Finish::Grain));
         assert!(glass.fill.1 < ink.fill.1, "glass is thinner");
-        assert!(glass.veil < 1.0 && ink.veil == 1.0, "and clearer");
         let mist = look(|c| {
             c.surface_style = "ink".into();
             c.theme = "light".into();
@@ -509,11 +500,11 @@ mod tests {
         assert!(none.fill.1 == 0.0 && none.line.1 == 0.0 && none.under > 0.6);
         let dense = |much| {
             let look = look(|c| c.material_strength = much);
-            [look.fill.1, look.veil]
+            look.fill.1
         };
         let (clear, usual, full) = (dense(0), dense(60), dense(100));
-        assert!((0..2).all(|at| clear[at] < usual[at] && usual[at] < full[at]));
-        assert!(clear[0] < 0.05, "at its clearest there is hardly a fill");
+        assert!(clear < usual && usual < full);
+        assert!(clear <= 0.1, "at its clearest there is hardly a fill");
         let world = World {
             wallpaper: Some(Picture {
                 accent: Some("#336699".into()),

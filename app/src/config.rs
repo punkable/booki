@@ -130,7 +130,7 @@ fn default_surface_style() -> String {
     "ink".into()
 }
 fn default_motion() -> String {
-    "fluid".into()
+    "swift".into()
 }
 fn default_anim() -> String {
     "smooth".into()
@@ -338,8 +338,8 @@ pub struct Config {
     pub native_material: bool,
     #[serde(default = "default_true")]
     pub always_on_top: bool,
-    /// How things open, are shut and move: "fluid" (each grows out of what
-    /// called it), "simple" (they fade, quickly) or "none" (at once).
+    /// How things open, are shut and move: "swift" (almost at once), "fluid"
+    /// (slower, and the dock opens out of the notch) or "none".
     #[serde(default = "default_motion")]
     pub motion: String,
     /// Magnify animation style: "spring" | "smooth" | "off".

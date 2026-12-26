@@ -443,15 +443,8 @@ impl Stage {
                 }
             }
         }
-        // One was just shut, and this is the same body with other things in it.
-        let fresh = !quiet && !panel.as_ref().is_some_and(|panel| panel.shown);
-        let before = self.desk.leaver.as_mut().filter(|_| fresh);
-        let before = before.and_then(Panel::taken);
         let panel = slot(&mut self.desk);
         if let Some(panel) = panel {
-            if fresh && panel.born.is_none() {
-                panel.born = before;
-            }
             panel.calm = !self.world.animations;
             panel.simple = self.world.simple;
             panel.origin = origin;
@@ -1053,6 +1046,11 @@ impl Stage {
             rests &= leaver.step(paint, skin, &find, dt);
         }
         if let Some(prefs) = &mut desk.prefs {
+            if prefs.state.shows.is_some() {
+                // A way to move is being seen in the viewer.
+                prefs.panel.touch();
+                rests = false;
+            }
             rests &= prefs.panel.step(paint, &prefs.skin, &find, dt);
         }
         rests

@@ -103,6 +103,8 @@ mod screen;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) mod scribbles;
 mod sheet;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod shows;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sky;

@@ -9,9 +9,6 @@ use serde_json::Value;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-/// Going into the edge takes this long.
-const LEAVES: Duration = Duration::from_millis(183);
-
 impl Stage {
     // ───────────────────────── Coming and going ─────────────────────────
 
@@ -167,9 +164,10 @@ impl Stage {
         self.close_card();
         let leaves = self.flow(false).unwrap_or_else(|| {
             self.settle_body();
-            self.slide(false);
+            let long = self.slide(false);
             match self.world.animations {
-                true => LEAVES,
+                // And one picture of the screen, so that all of it is seen.
+                true => long + Duration::from_millis(17),
                 false => Duration::ZERO,
             }
         });

@@ -46,27 +46,47 @@ pub(crate) fn union(a: Box4, b: Box4) -> Box4 {
     );
     [x, y, right - x, low - y]
 }
-/// A panel that opens or is shut is one picture, with all that is in it: it
-/// grows out of what it was called from, and goes back there. How long it takes.
-pub(crate) const UNFOLDS: f32 = 0.26;
-pub(crate) const FOLDS: f32 = 0.2;
-/// How small it is there; and when it was called from nowhere.
-pub(crate) const SMALL: f32 = 0.3;
-pub(crate) const NEAR: f32 = 0.92;
+/// A panel that opens or is shut is one picture, with all that is in it, at
+/// its own size: it rises a little from the side the dock is on and is seen.
+/// Letters that grow are never sharp, and nobody waits for them. How long it
+/// takes to come and to go, and how far it rises, in units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Pace {
+    pub comes: f32,
+    pub goes: f32,
+    pub rises: f32,
+}
+/// There at once, only not from one picture of the screen to the next.
+pub(crate) const SWIFT: Pace = Pace {
+    comes: 0.11,
+    goes: 0.08,
+    rises: 5.0,
+};
+pub(crate) const FLUID: Pace = Pace {
+    comes: 0.2,
+    goes: 0.13,
+    rises: 14.0,
+};
+pub(crate) fn pace(simple: bool) -> Pace {
+    if simple {
+        SWIFT
+    } else {
+        FLUID
+    }
+}
 
-/// How large it is and how much of it is seen, this part of its time after it
-/// was `from`. It is gone while it still gets smaller: there is never an empty
-/// box that waits, nor one that ends at once.
-pub(crate) fn fold(opens: bool, from: [f32; 2], small: f32, time: f32) -> [f32; 2] {
+/// How far from its place it is (1: all it rises) and how much of it is seen,
+/// this part of its time after it was `from`.
+pub(crate) fn fold(opens: bool, from: [f32; 2], time: f32) -> [f32; 2] {
     let time = time.clamp(0.0, 1.0);
     match opens {
         true => [
-            mix(from[0], 1.0, spring(time)),
-            mix(from[1], 1.0, smooth(time / 0.36)),
+            mix(from[0], 0.0, 1.0 - (1.0 - time).powi(3)),
+            mix(from[1], 1.0, smooth(time / 0.7)),
         ],
         false => [
-            mix(from[0], small, time.powf(1.7)),
-            mix(from[1], 0.0, smooth((time - 0.12) / 0.88)),
+            mix(from[0], 0.6, time * time),
+            mix(from[1], 0.0, smooth(time)),
         ],
     }
 }
@@ -360,29 +380,25 @@ mod tests {
     }
 
     #[test]
-    fn a_panel_opens_and_is_shut_with_no_jump_at_any_picture_of_the_screen() {
-        for (opens, long) in [(true, UNFOLDS), (false, FOLDS)] {
-            for from in [[1.0, 1.0], [SMALL, 0.0], [0.6, 0.5]] {
-                let pictures = (long * 60.0).ceil() as usize;
-                let at = |nth: usize| fold(opens, from, SMALL, nth as f32 / pictures as f32);
+    fn a_panel_comes_and_goes_with_no_jump_and_is_quick() {
+        for pace in [SWIFT, FLUID] {
+            assert!(pace.comes <= 0.2 && pace.goes < pace.comes);
+            for (opens, from) in [
+                (true, [1.0, 0.0]),
+                (true, [0.3, 0.6]),
+                (false, [0.0, 1.0]),
+                (false, [0.4, 0.5]),
+            ] {
+                let at = |nth: usize| fold(opens, from, nth as f32 / 24.0);
                 assert_eq!(at(0), from, "it goes on from where it was");
-                let end = if opens { [1.0, 1.0] } else { [SMALL, 0.0] };
-                let last = at(pictures);
-                assert!(
-                    (last[0] - end[0]).abs() < 0.001 && last[1] == end[1],
-                    "{last:?}"
-                );
-                for nth in 0..pictures {
-                    let (a, b) = (at(nth), at(nth + 1));
-                    assert!((a[0] - b[0]).abs() < 0.17, "{opens} {nth}: {a:?} {b:?}");
-                    assert!((a[1] - b[1]).abs() < 0.3, "{opens} {nth}: {a:?} {b:?}");
-                    if !opens {
-                        assert!(b[0] <= a[0] && b[1] <= a[1], "it only goes");
-                    }
+                assert_eq!(at(24)[1], if opens { 1.0 } else { 0.0 });
+                if opens {
+                    assert_eq!(at(24)[0], 0.0, "in its place");
                 }
-                if !opens {
-                    let before = at(pictures - 1);
-                    assert!(before[1] < 0.06, "nothing vanishes at once: {before:?}");
+                for nth in 0..24 {
+                    let (a, b) = (at(nth), at(nth + 1));
+                    assert!((b[1] >= a[1]) == opens || a[1] == b[1], "one way only");
+                    assert!((a[1] - b[1]).abs() < 0.12, "{opens} {nth}: {a:?} {b:?}");
                 }
             }
         }

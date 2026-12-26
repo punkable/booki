@@ -18,12 +18,12 @@ use windows::UI::Color;
 use windows::UI::Composition::{
     CompositionPath, CompositionPathGeometry, Compositor, ContainerVisual, ShapeVisual,
 };
-use windows_numerics::{Vector2, Vector3};
+use windows_numerics::Vector2;
 
-const OUT: Duration = Duration::from_millis(480);
-const IN: Duration = Duration::from_millis(380);
+const OUT: Duration = Duration::from_millis(300);
+const IN: Duration = Duration::from_millis(220);
 /// The shadow of the bar is let in, or taken away, in this much more.
-const RIM: Duration = Duration::from_millis(90);
+const RIM: Duration = Duration::from_millis(60);
 /// On its way from one to the other.
 #[derive(Clone, Copy, Debug)]
 struct Way {
@@ -196,67 +196,28 @@ impl Liquid {
         on.root.Children()?.InsertAtTop(&line)?;
         *self.line.borrow_mut() = Some(line);
         self.tiles(on, out, time)?;
-        if out {
-            self.gives(on, time)?;
-        }
         self.way.set(Some(way));
         Ok(time)
     }
 
-    /// Glass has weight: when it arrives, all of it gives a little and is still.
-    fn gives(&self, on: &On, time: Duration) -> Result<()> {
-        let [x, y, w, h] = on.bar;
-        let grows = on.compositor.CreateVector3KeyFrameAnimation()?;
-        let one = Vector3::new(1.0, 1.0, 1.0);
-        let much = 1.0 + 5.0 * on.scale / w.max(h);
-        let ease = on
-            .compositor
-            .CreateCubicBezierEasingFunction(Vector2::new(0.4, 0.0), Vector2::new(0.2, 1.0))?;
-        grows.InsertKeyFrame(0.0, one)?;
-        grows.InsertKeyFrameWithEasingFunction(0.58, Vector3::new(much, much, 1.0), &ease)?;
-        grows.InsertKeyFrameWithEasingFunction(1.0, one, &ease)?;
-        grows.SetDuration(time.into())?;
-        // From its edge of the screen, that stays where it is.
-        let [cx, cy] = match on.edge {
-            "top" => [x + w / 2.0, y],
-            "left" => [x, y + h / 2.0],
-            "right" => [x + w, y + h / 2.0],
-            _ => [x + w / 2.0, y + h],
-        };
-        on.root.SetCenterPoint(Vector3::new(cx, cy, 0.0))?;
-        on.root.StartAnimation(h!("Scale"), &grows)
-    }
-
-    /// The tiles come up once the bar is there for them, and sink before it goes.
+    /// The tiles are there all the way: what grows uncovers them, and what
+    /// closes covers them. A bar that is emptied first is a black stain.
     fn tiles(&self, on: &On, out: bool, time: Duration) -> Result<()> {
-        let [_, _, w, h] = on.bar;
         let fades = on.compositor.CreateScalarKeyFrameAnimation()?;
-        let grows = on.compositor.CreateVector3KeyFrameAnimation()?;
-        let small = Vector3::new(0.94, 0.94, 1.0);
-        let whole = Vector3::new(1.0, 1.0, 1.0);
-        let ease = on
-            .compositor
-            .CreateCubicBezierEasingFunction(Vector2::new(0.1, 0.9), Vector2::new(0.2, 1.0))?;
         fades.InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))?;
-        grows.InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))?;
         if out {
             if self.way.get().is_none() {
                 on.row.SetOpacity(0.0)?;
-                on.row.SetScale(small)?;
             }
-            // Under the glass while it grows over them.
-            fades.InsertExpressionKeyFrame(0.16, h!("this.StartingValue"))?;
-            fades.InsertKeyFrame(0.5, 1.0)?;
-            grows.InsertKeyFrameWithEasingFunction(1.0, whole, &ease)?;
+            fades.InsertKeyFrame(0.3, 1.0)?;
+            fades.InsertKeyFrame(1.0, 1.0)?;
         } else {
-            fades.InsertKeyFrame(0.34, 0.0)?;
-            grows.InsertKeyFrame(0.5, small)?;
+            // The pill has its own words by then.
+            fades.InsertExpressionKeyFrame(0.35, h!("this.StartingValue"))?;
+            fades.InsertKeyFrame(0.8, 0.0)?;
         }
         fades.SetDuration(time.into())?;
-        grows.SetDuration(time.into())?;
-        on.row.SetCenterPoint(Vector3::new(w / 2.0, h / 2.0, 0.0))?;
-        on.row.StartAnimation(h!("Opacity"), &fades)?;
-        on.row.StartAnimation(h!("Scale"), &grows)
+        on.row.StartAnimation(h!("Opacity"), &fades)
     }
 
     /// It is all the bar, or all the pill: nothing of this is left.
@@ -266,11 +227,8 @@ impl Liquid {
         }
         let ended = || -> Result<()> {
             self.end(root, row)?;
-            for what in [h!("Opacity"), h!("Scale")] {
-                row.StopAnimation(what)?;
-            }
-            row.SetOpacity(1.0)?;
-            row.SetScale(Vector3::new(1.0, 1.0, 1.0))
+            row.StopAnimation(h!("Opacity"))?;
+            row.SetOpacity(1.0)
         };
         if let Err(error) = ended() {
             log::debug!("liquid: {error}");
@@ -281,8 +239,6 @@ impl Liquid {
         if let Some(line) = self.line.borrow_mut().take() {
             root.Children()?.Remove(&line)?;
         }
-        root.StopAnimation(h!("Scale"))?;
-        root.SetScale(Vector3::new(1.0, 1.0, 1.0))?;
         root.SetClip(None)
     }
 }
