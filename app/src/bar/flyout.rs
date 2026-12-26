@@ -375,7 +375,12 @@ impl Flyout {
                 Act::Menu(Menu::Add(self.id.clone())),
             ));
         }
-        tools.push(("x", "stack.close", Act::Close));
+        if self.looks {
+            // Out of choosing how it looks, and not out of the group.
+            tools = vec![("x", "w.done", Act::Look)];
+        } else {
+            tools.push(("x", "stack.close", Act::Close));
+        }
         let mut end = WIDE - 8.0;
         for (glyph, says, act) in tools.into_iter().rev() {
             end -= 34.0;
@@ -929,6 +934,10 @@ mod tests {
             .filter(|cell| cell.on == Some(true))
             .count();
         assert_eq!(on, 2, "both by themselves");
+        // Its cross leaves this, and not the group.
+        assert!(look.cells.iter().all(|cell| cell.act != Some(Act::Close)));
+        let ways = look.cells.iter().filter(|cell| cell.act == Some(Act::Look));
+        assert!(ways.count() >= 2, "the cross, and what says it is done");
         let glyphs = look
             .cells
             .iter()
