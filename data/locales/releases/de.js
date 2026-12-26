@@ -32,6 +32,7 @@ export default {
   "release231.once": "Nichts flackert beim Schließen: Ordner, Gruppen, Menüs und Fenster gehen in einem Zug, und beim Wechsel blitzt kein leerer Kasten mehr auf.",
   "release231.swift": "Alles ist beim Klick da, ohne zu springen. Wer Bewegung mag, wählt Fließend, oder Keine: Die Vorschau in Darstellung spielt die gewählte vor.",
   "release231.taskbar": "Das Dock erscheint direkt über der Taskleiste und nicht mehr darunter hervor. Ist sie ausgeblendet, kommt es vom Bildschirmrand.",
+  "release231.back": "Das Dock kommt nach einem Spiel, einem Film oder einer Bildschirmaufnahme von selbst zurück, wenn nichts mehr darüber liegt. Von Hand weggeschickt, bleibt es weg.",
   "release231.calm": "Ruhigere Materialien: Tinte nimmt weniger Farbe vom Hintergrund auf, Glas hat nur eine feine Kante ohne Leuchten, und Fenster haben eigene Ecken, hinter denen nichts von Windows hervorschaut.",
   "release230.headline": "Ein neuer Look und ein Dock, das mitdenkt",
   "release230.glass": "Ein neues Material, Tinte: Was dahinter liegt, schmilzt und lässt nur seine Farbe, nachts fast schwarz, tags wie Nebel. Auch das Glas ist neu, in der Mitte klar und am Rand hell.",

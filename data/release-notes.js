@@ -22,7 +22,7 @@ export function previousReleases() { return [release230(), release223(), release
 
 export function currentRelease() {
   return { version: "2.3.1", date: "2026-12-26", headline: t("release231.headline"), sections: [
-    { icon: "sparkles", title: t("motion.title"), notes: [t("release231.once"), t("release231.swift"), t("release231.taskbar")] },
+    { icon: "sparkles", title: t("motion.title"), notes: [t("release231.once"), t("release231.swift"), t("release231.taskbar"), t("release231.back")] },
     { icon: "palette", title: t("tab.appearance"), notes: [t("release231.calm")] },
   ] };
 }

@@ -32,6 +32,7 @@ export default {
   "release231.once": "Nada parpadea al cerrarse: carpetas, grupos, menús y paneles se van de una vez, y al pasar de uno a otro ya no asoma un recuadro vacío.",
   "release231.swift": "Todo está ahí en cuanto pulsas, sin brusquedad. Si te gusta ver el movimiento, elige Fluidas, o Ninguna: el visor de Apariencia te enseña la que elijas.",
   "release231.taskbar": "El dock sale justo encima de la barra de tareas, y ya no de debajo. Con la barra oculta, sale del borde de la pantalla.",
+  "release231.back": "El dock vuelve solo después de un juego, una película o una captura de pantalla, si no queda nada encima. Si lo escondes a mano, se queda escondido.",
   "release231.calm": "Materiales más serenos: Tinta toma menos color de lo de detrás, Vidrio tiene un solo borde fino y sin brillo, y los paneles, sus esquinas sin nada de Windows asomando.",
   "release230.headline": "Un aspecto nuevo y un dock que piensa contigo",
   "release230.glass": "Un material nuevo, Tinta: lo de detrás se funde y solo deja su color, casi negro de noche y niebla de día. Y el vidrio también es nuevo, claro en el centro y con luz en el borde.",

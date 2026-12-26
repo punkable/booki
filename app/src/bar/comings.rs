@@ -72,7 +72,7 @@ pub(crate) fn beside(edge: &str, free: [f32; 4], whole: [f32; 4]) -> bool {
     (ends(free) - ends(whole)).abs() >= 8.0
 }
 
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub(crate) struct Comings {
     habit: Habit,
     pub(crate) scene: Scene,
@@ -121,8 +121,12 @@ impl Comings {
         if (self.quiet || self.scene.away) && !self.summoned {
             return if self.pointer { None } else { Some(false) };
         }
-        if self.habit.mode == Mode::Stays || self.summoned {
+        if self.summoned {
             return Some(true);
+        }
+        if self.habit.mode == Mode::Stays {
+            // Only a hand sends it away, and only a hand brings it back.
+            return Some(!self.dismissed);
         }
         if self.dismissed {
             return Some(false);
@@ -156,6 +160,13 @@ impl Comings {
     fn leave(&mut self, now: Instant) {
         if self.out && self.wanted() == Some(false) {
             self.hide_at = Some(now + self.habit.delay);
+        }
+    }
+
+    /// Come back in a moment, if nothing changes until then.
+    fn return_soon(&mut self, now: Instant) {
+        if !self.out && self.wanted() == Some(true) {
+            self.show_at = Some(now + CLEAR);
         }
     }
 
@@ -248,6 +259,8 @@ impl Comings {
         self.still = still;
         if !still {
             self.leave(now);
+            // What changed on the screen meanwhile was not looked at.
+            self.return_soon(now);
         }
     }
 
@@ -269,8 +282,10 @@ impl Comings {
             }
             self.fullscreen = false;
             let desk = self.habit.mode == Mode::Smart && scene.desktop && !self.dismissed;
-            self.out = self.was_out || self.habit.mode == Mode::Stays || desk;
+            let stays = self.habit.mode == Mode::Stays && !self.dismissed;
+            self.out = self.was_out || stays || desk;
             self.leave(now);
+            self.return_soon(now);
             return Some(Move::Return { out: self.out });
         }
         if scene.away != was.away {
@@ -282,7 +297,7 @@ impl Comings {
             return None;
         }
         // Back to work in an app: what was sent away by hand is forgotten.
-        if scene.occluded {
+        if scene.occluded && self.habit.mode != Mode::Stays {
             self.dismissed = false;
         }
         if self.preview_until.is_some() || self.fullscreen || self.habit.mode != Mode::Smart {
@@ -556,5 +571,143 @@ mod tests {
         dock.still(true, now);
         assert_eq!(dock.look(scene(|s| s.fullscreen = true), now), None);
         assert_eq!(dock.due(now + WAIT * 2), None);
+    }
+
+    /// Everything that can happen to it, in every order: all the states there
+    /// are, and not only those somebody thought of.
+    mod all {
+        use super::*;
+        use std::collections::{HashSet, VecDeque};
+
+        /// The state. Of its times, which comes first: how long is left of each
+        /// changes nothing.
+        fn key(c: &Comings) -> String {
+            let times = [c.hide_at, c.show_at, c.forget_at, c.preview_until];
+            let mut order: Vec<_> = times.iter().flatten().collect();
+            order.sort();
+            order.dedup();
+            let nth =
+                |at: &Option<Instant>| at.and_then(|at| order.iter().position(|one| **one == at));
+            let is = [
+                c.out,
+                c.quiet,
+                c.still,
+                c.pointer,
+                c.busy,
+                c.summoned,
+                c.visited,
+                c.dismissed,
+                c.fullscreen,
+                c.was_out,
+            ];
+            format!("{is:?}{:?}{:?}", c.scene, times.each_ref().map(nth))
+        }
+
+        fn scenes() -> [Scene; 5] {
+            [
+                Scene::default(),
+                covered(),
+                scene(|s| s.desktop = true),
+                scene(|s| s.away = true),
+                scene(|s| s.fullscreen = true),
+            ]
+        }
+
+        /// What can happen: its name, and what is told to do.
+        fn happens(dock: &mut Comings, what: usize, now: &mut Instant) -> Option<Move> {
+            match what {
+                0 | 1 => dock.pointer(what == 0, *now),
+                2 | 3 => dock.busy(what == 2, *now),
+                4 => dock.done(*now),
+                5 | 6 => return dock.quiet(what == 5, *now),
+                7 | 8 => dock.still(what == 7, *now),
+                9 => return dock.summon(*now),
+                10 | 11 => return dock.beckon(what == 10, *now),
+                12 => return dock.toggle(*now),
+                13 => return dock.preview(*now),
+                14..=18 => return dock.look(scenes()[what - 14], *now),
+                _ => {
+                    // Time goes by until the next thing that is due.
+                    *now = dock.next()?.max(*now);
+                    return dock.due(*now);
+                }
+            }
+            None
+        }
+        const NAMES: [&str; 20] = [
+            "in", "out", "busy", "free", "done", "quiet", "loud", "still", "moves", "summon",
+            "push", "edge", "toggle", "preview", "clear", "covered", "desktop", "away", "game",
+            "waits",
+        ];
+
+        /// Left alone, nothing over it and nothing of it open, it ends where it
+        /// should be.
+        fn settles(mut dock: Comings, mut now: Instant, how: &str) {
+            if dock.pointer {
+                dock.pointer(false, now);
+            }
+            if dock.busy {
+                dock.busy(false, now);
+            }
+            if dock.still {
+                dock.still(false, now);
+            }
+            for _ in 0..12 {
+                if dock.next().is_none() {
+                    break;
+                }
+                happens(&mut dock, 19, &mut now);
+            }
+            assert!(dock.next().is_none(), "it never rests: {how}\n{dock:?}");
+            if let Some(out) = dock.wanted() {
+                assert_eq!(
+                    dock.out(),
+                    out,
+                    "left where it should not be: {how}\n{dock:?}"
+                );
+            }
+        }
+
+        #[test]
+        fn it_is_never_stuck_whatever_happens_and_in_any_order() {
+            for (mode, hover) in [
+                (Mode::Stays, true),
+                (Mode::Smart, true),
+                (Mode::Smart, false),
+                (Mode::Edge, true),
+                (Mode::Edge, false),
+            ] {
+                let (first, now) = dock(mode, hover);
+                let mut seen = HashSet::from([key(&first)]);
+                let mut left = VecDeque::from([(first, now, String::new())]);
+                while let Some((dock, now, how)) = left.pop_front() {
+                    settles(dock.clone(), now, &format!("{mode:?} {hover}:{how}"));
+                    let mut asked = dock.clone();
+                    asked.summon(now);
+                    assert!(
+                        asked.out() || asked.fullscreen,
+                        "asked for and not there: {how}"
+                    );
+                    for (what, name) in NAMES.iter().enumerate() {
+                        let (mut next, mut later) = (dock.clone(), now);
+                        let was = next.out();
+                        let told = happens(&mut next, what, &mut later);
+                        let is = next.out();
+                        // What is told to the windows is what it believes.
+                        let right = match told {
+                            None => was == is,
+                            Some(Move::ComeOut) => !was && is,
+                            Some(Move::Tuck | Move::Vanish) => !is,
+                            Some(Move::Return { out }) => out == is,
+                        };
+                        assert!(right, "{told:?}, from {was} to {is}: {mode:?} {how} {name}");
+                        if seen.insert(key(&next)) {
+                            left.push_back((next, later, format!("{how} {name}")));
+                        }
+                    }
+                }
+                println!("{mode:?} {hover}: {} states", seen.len());
+            }
+        }
     }
 }
