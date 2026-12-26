@@ -25,7 +25,7 @@ const TICK: Duration = Duration::from_millis(500);
 
 pub(super) struct Card {
     small: bool,
-    opened: Instant,
+    pub(super) opened: Instant,
     /// Something in it was used.
     used: bool,
     leaves: Option<Instant>,
@@ -94,7 +94,8 @@ impl Stage {
             let anchor = self.card_place(sheet.size);
             if self.desk.card.is_none() {
                 self.desk.card = Panel::new(&self.paint, true).ok();
-                if let Some(card) = &self.desk.card {
+                if let Some(card) = &mut self.desk.card {
+                    card.of_notch = true;
                     let window = card.window().0 as isize;
                     crate::win::set_capture_visible(window, self.cfg.capture_visible);
                 }

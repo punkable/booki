@@ -201,8 +201,14 @@ impl Stage {
         if self.notch_goes_at.take_if(|at| now >= *at).is_some() {
             if self.out {
                 self.notch.stand(false, &self.cfg.edge, false);
-            } else if self.desk.card_open.is_some() {
-                self.notch.covered(true);
+            } else if let Some(open) = &self.desk.card_open {
+                // Not before its card is there, or there would be neither.
+                let late = open.opened.elapsed() > Duration::from_millis(500);
+                if late || self.desk.card.as_ref().is_some_and(|card| card.covers()) {
+                    self.notch.covered(true);
+                } else {
+                    self.notch_goes_at = Some(now + Duration::from_millis(15));
+                }
             }
         }
         if self.uncover_at.take_if(|at| now >= *at).is_some() && self.desk.card_open.is_none() {

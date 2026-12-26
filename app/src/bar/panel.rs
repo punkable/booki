@@ -148,6 +148,13 @@ enum Takes {
 /// The corner of what hangs from the bar: near the one of the bar itself.
 pub(super) const ROUND: f32 = 18.0;
 
+/// The card of the notch begins this many times smaller than what else opens
+/// does (`motion::SHRINKS`): nearly as small as the notch.
+const SPROUTS: f32 = 3.0;
+
+/// The card is there enough for the notch under it to go.
+const COVERS: Duration = Duration::from_millis(45);
+
 /// It opens, or is shut, moved by Windows.
 #[derive(Clone, Copy, Debug)]
 struct Fold {
@@ -197,6 +204,9 @@ pub(super) struct Panel {
     waits: u8,
     /// Windows has shown its window before.
     known: bool,
+    /// The card of the notch has more to say: how large it was, next to how
+    /// large it is now.
+    swells: Option<f32>,
     /// How many more pictures it is painted and waits for Windows.
     laid: u8,
     /// It opens once it is painted.
@@ -237,6 +247,8 @@ pub(super) struct Panel {
     pub shown: bool,
     /// It does not take the keyboard: a notice.
     quiet: bool,
+    /// It is the card of the notch, and comes out of it.
+    pub(super) of_notch: bool,
     /// It is a window like any other: with its frame, and as big as it is made.
     framed: bool,
     dirty: bool,
@@ -440,6 +452,7 @@ impl Panel {
                 known: false,
                 laid: 0,
                 waits: 0,
+                swells: None,
                 opens: false,
                 folds: None,
                 leaving: false,
@@ -464,6 +477,7 @@ impl Panel {
                 out_of: None,
                 shown: false,
                 quiet,
+                of_notch: false,
                 framed: false,
                 dirty: false,
                 written_at: Instant::now(),
@@ -692,6 +706,10 @@ impl Panel {
             // All that it is comes at once.
             self.opens = true;
         }
+        self.swells = was_place
+            .filter(|_| self.of_notch && !self.calm && !self.opens)
+            .map(|[_, _, w, h]| (w / to[2]).max(h / to[3]).max(0.6))
+            .filter(|less| *less < 0.97);
         self.keys = keys || (again && self.keys);
         if self.keys && self.focus.is_none() && !writing {
             self.focus = self.sheet.go(None, Way::First);
@@ -734,8 +752,18 @@ impl Panel {
     /// How far it is, in pixels, when it is not there yet: towards the side it
     /// was called from.
     fn called_from(&self) -> [f32; 2] {
+        // The card of the notch grows where it is: it is the notch.
+        if self.of_notch {
+            return [0.0; 2];
+        }
         let far = (motion::RISES * self.scale).round();
         self.from.map(|side| side * far)
+    }
+
+    /// It is seen enough for what is under it to go.
+    pub(super) fn covers(&self) -> bool {
+        let seen = |fold: Fold| fold.since.elapsed() >= COVERS;
+        self.shown && !self.opens && self.laid == 0 && self.folds.is_none_or(seen)
     }
 
     /// The point it grows from, in its window: what was touched, or the middle
@@ -823,7 +851,7 @@ impl Panel {
     }
 
     /// What was painted is seen, and the window goes with it.
-    fn arrive(&mut self) -> Result<()> {
+    fn arrive(&mut self, paint: &Paint) -> Result<()> {
         let [w, h] = self.surface.as_ref().map_or([0.0; 2], |(_, size)| *size);
         if let Some(brush) = self.fresh.take() {
             self.page.SetBrush(&brush)?;
@@ -831,6 +859,11 @@ impl Panel {
             self.seen.clone_from(&self.surface);
         }
         self.glass([w, h])?;
+        if let Some(less) = self.swells.take().filter(|_| !self.opens) {
+            // From the size it had, all of it seen.
+            let far = (1.0 - less) / motion::SHRINKS;
+            self.fold(paint, true, [0.0; 2], [far, 1.0])?;
+        }
         if !self.framed && self.folds.is_none() && !self.opens {
             self.root.SetOpacity(1.0)?;
         }
@@ -858,7 +891,8 @@ impl Panel {
             return Ok(());
         }
         let into = self.called_from();
-        let from = self.folds.map_or([1.0, 0.0], |fold| fold.now());
+        let begins = if self.of_notch { SPROUTS } else { 1.0 };
+        let from = self.folds.map_or([begins, 0.0], |fold| fold.now());
         motion::clocked("opens");
         self.fold(paint, true, into, from)
     }
@@ -1671,7 +1705,7 @@ impl Panel {
             if self.opens {
                 motion::clocked("painted");
             }
-            if let Err(error) = self.arrive().and_then(|()| self.lay()) {
+            if let Err(error) = self.arrive(paint).and_then(|()| self.lay()) {
                 log::debug!("panel: {error}");
             }
         }
