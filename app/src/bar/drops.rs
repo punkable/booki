@@ -153,10 +153,9 @@ impl Stage {
                     }
                 });
                 for path in paths {
-                    let with = PinnedApp {
-                        args: vec![path],
-                        ..pin.clone()
-                    };
+                    // With what it is always opened with.
+                    let mut with = pin.clone();
+                    with.args.push(path);
                     self.launch(with, None);
                 }
             }

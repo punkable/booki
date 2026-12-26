@@ -10,7 +10,7 @@ use std::time::Duration;
 pub(crate) type Box4 = [f32; 4];
 
 /// A panel, a menu or a notice comes out of what was touched, and goes.
-pub(crate) const COMES: Duration = Duration::from_millis(230);
+pub(crate) const COMES: Duration = Duration::from_millis(240);
 pub(crate) const GOES: Duration = Duration::from_millis(110);
 /// The dock out of its edge, and into it.
 pub(crate) const DOCK_COMES: Duration = Duration::from_millis(240);
@@ -32,8 +32,8 @@ pub(crate) const STEPS_ASIDE: Duration = Duration::from_millis(240);
 pub(crate) const TURNS: Duration = Duration::from_millis(160);
 
 /// How far from its place a panel begins, in units, and how much smaller.
-pub(crate) const RISES: f32 = 10.0;
-pub(crate) const SHRINKS: f32 = 0.07;
+pub(crate) const RISES: f32 = 12.0;
+pub(crate) const SHRINKS: f32 = 0.1;
 
 pub(crate) fn mix(a: f32, b: f32, part: f32) -> f32 {
     a + (b - a) * part
@@ -65,14 +65,14 @@ pub(crate) fn spring(time: f32) -> f32 {
 }
 
 /// How far from its place it is (1: as far as it begins) and how much of it is
-/// seen, this part of its time after it was `from`. It can be read long before
-/// it rests; and what goes is out of the way from the first moment.
+/// seen, this part of its time after it was `from`. It is whole while there is
+/// still some way to go, or nobody would see it come, and only its end is slow; and what goes is out of the way from the first moment.
 pub(crate) fn fold(opens: bool, from: [f32; 2], time: f32) -> [f32; 2] {
     let time = time.clamp(0.0, 1.0);
     match opens {
         true => [
             mix(from[0], 0.0, spring(time)),
-            mix(from[1], 1.0, smooth(time / 0.36)),
+            mix(from[1], 1.0, smooth(time / 0.28)),
         ],
         false => [
             mix(from[0], 0.55, time * time),

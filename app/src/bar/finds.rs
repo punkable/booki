@@ -13,8 +13,11 @@ use crate::config::PinnedApp;
 use crate::host::{block_on, spawn};
 use crate::{brain, native_text, win};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+/// The last thing that was typed to look for files.
+static SOUGHT: AtomicU32 = AtomicU32::new(0);
 const COPIED: Duration = Duration::from_millis(700);
 
 /// The timer of a focus block, started or stopped.
@@ -242,10 +245,14 @@ impl Stage {
             panel.scroll_to(0.0);
         }
         self.look_for_hits();
+        let asked = SOUGHT.fetch_add(1, Ordering::AcqRel) + 1;
         if files {
             std::thread::spawn(move || {
-                // More letters are on their way; only the last is answered.
+                // More letters are on their way: only the last is looked for.
                 std::thread::sleep(Duration::from_millis(140));
+                if SOUGHT.load(Ordering::Acquire) != asked {
+                    return;
+                }
                 let found = block_on(crate::file_search::search_files(query.clone()));
                 let files = found
                     .into_iter()
@@ -269,8 +276,7 @@ impl Stage {
             return;
         };
         if let Hit::Answer(answer) = &hit {
-            win::set_clipboard_text(&answer.copy);
-            hunt.copied = true;
+            hunt.copied = win::set_clipboard_text(&answer.copy);
             self.desk.copied_at = Some(Instant::now());
             return self.look_for_hits();
         }

@@ -1,6 +1,7 @@
 //! Media session and system volume, for the Music and Volume widgets.
 
 use super::*;
+use std::future::Future;
 
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct MediaInfo {
@@ -185,15 +186,22 @@ fn apply_volume_request() -> Result<(), String> {
     let _ = muted;
     win::volume_set(percent)
 }
-pub(crate) async fn volume_set(pct: u32) -> Result<(), String> {
-    *VOLUME_WANTED.lock().unwrap_or_else(|e| e.into_inner()) = (pct, None);
-    util::blocking(|| {
-        let _turn = VOLUME_TURN.lock().unwrap_or_else(|e| e.into_inner());
-        apply_volume_request()?;
-        crate::readings::refresh(crate::readings::Reading::Volume);
-        Ok(())
-    })
-    .await?
+/// Noted at once, where it is asked for: two that begin together may run in
+/// any order, and the last one asked for is the one that stays.
+fn want_volume(percent: u32, muted: Option<bool>) -> impl Future<Output = Result<(), String>> {
+    *VOLUME_WANTED.lock().unwrap_or_else(|e| e.into_inner()) = (percent, muted);
+    async {
+        util::blocking(|| {
+            let _turn = VOLUME_TURN.lock().unwrap_or_else(|e| e.into_inner());
+            apply_volume_request()?;
+            crate::readings::refresh(crate::readings::Reading::Volume);
+            Ok(())
+        })
+        .await?
+    }
+}
+pub(crate) fn volume_set(percent: u32) -> impl Future<Output = Result<(), String>> {
+    want_volume(percent, None)
 }
 pub(crate) async fn app_volumes() -> Result<Vec<win::AppVolume>, String> {
     #[cfg(windows)]
@@ -216,21 +224,9 @@ pub(crate) async fn app_volume_set(id: String, percent: u32, muted: bool) -> Res
         Err("Core Audio requires Windows".into())
     }
 }
-pub(crate) async fn volume_set_state(percent: u32, muted: bool) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        *VOLUME_WANTED.lock().unwrap_or_else(|e| e.into_inner()) = (percent, Some(muted));
-        util::blocking(|| {
-            let _turn = VOLUME_TURN.lock().unwrap_or_else(|e| e.into_inner());
-            apply_volume_request()?;
-            crate::readings::refresh(crate::readings::Reading::Volume);
-            Ok(())
-        })
-        .await?
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (percent, muted);
-        Err("Core Audio requires Windows".into())
-    }
+pub(crate) fn volume_set_state(
+    percent: u32,
+    muted: bool,
+) -> impl Future<Output = Result<(), String>> {
+    want_volume(percent, Some(muted))
 }

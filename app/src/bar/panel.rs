@@ -198,6 +198,10 @@ pub(super) struct Panel {
     /// Windows has to know how what there is hangs from the window before that
     /// one moves: a picture of the screen goes by first.
     holds: bool,
+    /// Windows has shown its window before.
+    known: bool,
+    /// How many more pictures it is painted and waits for Windows.
+    laid: u8,
     /// What Windows was told last of how its content hangs, until it has it.
     sent: Option<(OnItsWay, Instant)>,
     /// It opens once it is painted.
@@ -439,6 +443,8 @@ impl Panel {
                 goes: false,
                 room: [0.0; 4],
                 holds: false,
+                known: false,
+                laid: 0,
                 sent: None,
                 opens: false,
                 folds: None,
@@ -842,6 +848,17 @@ impl Panel {
         Ok(())
     }
 
+    /// The first time, Windows takes some pictures to have a window with what is
+    /// in it, and all of its opening was over before it was seen. So it is all
+    /// there, not seen yet, and then it opens.
+    fn lay(&mut self) -> Result<()> {
+        if !self.opens || std::mem::replace(&mut self.known, true) {
+            return Ok(());
+        }
+        self.laid = 2;
+        self.wait_for_windows()
+    }
+
     /// It was painted: now it is seen to open.
     fn unfold(&mut self, paint: &Paint) -> Result<()> {
         if !std::mem::take(&mut self.opens) {
@@ -887,11 +904,17 @@ impl Panel {
             blur.SetRelativeOffsetAdjustment(Vector3::new(x, y, 0.0))?;
         }
         // The window does not go before Windows has taken this in.
-        self.sent = match self.shown && !self.framed {
-            true => self.root.Compositor()?.RequestCommitAsync().ok(),
-            false => None,
+        self.sent = None;
+        match self.shown && !self.framed {
+            true => self.wait_for_windows(),
+            false => Ok(()),
         }
-        .map(|sent| -> (OnItsWay, Instant) {
+    }
+
+    /// Nothing else until Windows has taken in what was said of it.
+    fn wait_for_windows(&mut self) -> Result<()> {
+        let sent = self.root.Compositor()?.RequestCommitAsync().ok();
+        self.sent = sent.map(|sent| -> (OnItsWay, Instant) {
             // `AsyncStatus::Started`, that has no name here.
             let still = move || sent.Status().is_ok_and(|is| is.0 == 0);
             (Box::new(still), Instant::now())
@@ -981,6 +1004,7 @@ impl Panel {
         // Nothing is kept for what is not seen.
         (self.surface, self.fresh, self.goes) = (None, None, false);
         (self.holds, self.opens, self.seen) = (false, false, None);
+        self.laid = 0;
         self.sent = None;
         self.unfolded();
         // It rests unseen. Windows shows a window at once, and what is said of
@@ -1663,9 +1687,16 @@ impl Panel {
             if let Err(error) = self.paint(paint, skin, find) {
                 log::debug!("panel: {error}");
             }
-            if let Err(error) = self.arrive().and_then(|()| self.unfold(paint)) {
+            if let Err(error) = self.arrive().and_then(|()| self.lay()) {
                 log::debug!("panel: {error}");
             }
+        }
+        if self.laid > 0 {
+            self.laid -= 1;
+            return false;
+        }
+        if let Err(error) = self.unfold(paint) {
+            log::debug!("panel: {error}");
         }
         rests
     }

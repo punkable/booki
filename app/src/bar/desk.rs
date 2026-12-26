@@ -69,7 +69,6 @@ pub(crate) enum Known {
     /// What is in a folder from a place on, for the question of this number.
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
-    /// What the launcher looks through, and the files of a query.
     /// What the panel of a widget asked for.
     Heard(super::gauges::Heard),
     /// What Settings asked for.
@@ -78,6 +77,7 @@ pub(crate) enum Known {
     Sounds(Vec<Sound>),
     /// What was copied.
     Clips(Vec<ClipEntry>),
+    /// What the launcher looks through, and the files of a query.
     Things(Things),
     Found(String, Vec<FileHit>),
 }
@@ -620,6 +620,8 @@ impl Stage {
 
     pub(super) fn known(&mut self, known: Known) {
         match known {
+            // One that was asked for before may answer after.
+            Known::Recents(id, _) if self.desk.which != Some(Menu::Recents(id.clone())) => {}
             Known::Recents(id, all) => self.desk.recents = Some((id, all)),
             Known::Profiles(all) => {
                 self.desk.profiles = Some(all);

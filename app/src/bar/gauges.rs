@@ -101,7 +101,6 @@ pub(crate) enum Heard {
     /// For the pictures: these are on their way.
     #[cfg(debug_assertions)]
     Going(Vec<String>),
-    /// The windows of the AI tools, and the ones that call.
     /// The windows of OpenCode, and whether one asks for attention.
     Minds(Vec<isize>, bool),
     /// The sensors, and whether their program is here.
@@ -928,6 +927,12 @@ impl Stage {
     }
 
     pub(super) fn heard(&mut self, what: Heard) {
+        // The card says it too, with its panel open or not.
+        if let Heard::Radio(on) = what {
+            self.around.readings.bluetooth = Some(on);
+            self.refresh();
+            return self.renew_gauge();
+        }
         // Every update is told, whether its panel is still open or not.
         if let Heard::Fetched(id, done) = what {
             return self.fetched(id, done);
@@ -969,7 +974,6 @@ impl Stage {
                 gauge.links.busy = None;
                 gauge.links.failed = (!well).then_some(which);
             }
-            Heard::Radio(on) => self.around.readings.bluetooth = Some(on),
             Heard::Lights(all) => gauge.links.lights = Some(all),
             Heard::Forecast(place, answer) if gauge.sky.place == place => {
                 gauge.sky.forecast = Some(answer);

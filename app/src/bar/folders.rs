@@ -90,7 +90,9 @@ impl Stage {
         self.follow_readings();
         if folder {
             // What it has is there at once, nearly always: it opens with it,
-            // and not empty first.
+            // and not empty first. So does its own icon.
+            self.pictures
+                .want(&super::tiles::Picture::Of(pin.path.clone()));
             self.desk.fly_waits = Some((Instant::now() + READS, keys));
             return;
         }
