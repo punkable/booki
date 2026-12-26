@@ -806,6 +806,7 @@ impl Stage {
         let before = self.desk.prefs.is_some().then(|| self.cfg.pinned.clone());
         let saved = keep(edit);
         if saved {
+            self.was_changed();
             self.refresh();
             if let Some(before) = before.filter(|before| *before != self.cfg.pinned) {
                 self.step_kept(before);
@@ -813,6 +814,12 @@ impl Stage {
             self.renew_flyout();
         }
         saved
+    }
+
+    /// Something of the dock is another way: it is there to be seen a moment.
+    pub(super) fn was_changed(&mut self) {
+        const SEEN: Duration = Duration::from_secs(3);
+        self.comings.linger(SEEN, Instant::now());
     }
 
     /// Off the dock, with a way to have it back.

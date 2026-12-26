@@ -185,7 +185,7 @@ different with separators, without being asked. Example: \"junta mis juegos\" ->
 [\"p2\", \"p5\"]}]}.\n\
 - \"remove\" takes things off: only what the person wants gone.\n\
 - \"settings\" has only what changes, with the keys you are given in \"settings\". theme: system, light, dark, \
-auto. surfaceStyle (material): ink (dense, steeped in the colours of what is behind), glass (clearer), solid, none (only the icons); materialStrength 0-100 is how opaque ink and glass are. appTiles: each app in a tile of its own. motion: swift (almost at once, the usual), fluid (slower), none. \
+auto. surfaceStyle (material): ink (dense, steeped in the colours of what is behind), glass (clearer), solid, none (only the icons); materialStrength 0-100 is how opaque ink and glass are. appTiles: each app in a tile of its own. animations: false makes everything be there or not, at once. \
 surfaceColor: auto, wallpaper, accent or #rrggbb. accent: #rrggbb. colorSource: custom, windows, wallpaper. \
 iconSize 28-80, spacing 0-20, cornerRadius 0-24. edge: bottom, top, left, right. notchPosition, the place along \
 the edge: start, center, end. edgeGap 0-72. autoHideMode: off never hides, smart hides under windows, edge \
@@ -205,7 +205,7 @@ is for work. {\"act\": \"update\", \"names\": [names]} or {\"act\": \"update\", 
 only when the person asks for that. You are not told which have a newer version: Booki looks, and says it. \
 \"now\" is the person's date and time.\n\
 - \"page\" shows a button to a page of Settings when it is the place to go on: home, apps, widgets, dock, notch (and notices), \
-appearance, profiles, activity, learning, plugins, system, about. Privacy, the clipboard, keyboard shortcuts, \
+appearance, profiles, activity, learning, plugins, updates (of Booki itself), system, about. Privacy, the clipboard, keyboard shortcuts, \
 starting with Windows, notifications of other apps and plugins are changed there by hand: say so and give the page.\n\
 - \"memory\" is what you know that this person likes: follow it without saying so. When they tell you something that \
 will still be true another day (\"I like games at the end\"), put it in \"remember\", short and in their language; never \

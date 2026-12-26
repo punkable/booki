@@ -33,6 +33,7 @@
      "sliders",
      "Settings",
      [
+      "The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.",
       "Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.",
       "Appearance plays each change in its viewer and tells in a line what it does, movement too.",
       "System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone."
@@ -180,6 +181,7 @@
      "sliders",
      "Ajustes",
      [
+      "El dock ya no se va mientras lo cambia el Asistente, o lo cambias tú: se queda hasta que ves cómo queda.",
       "Apps y widgets te propone lo que de verdad usas y no está en tu dock, con su razón y cómo decir que no; y lo nuevo en este PC, tus carpetas y los widgets que aún no tienes.",
       "Apariencia enseña cada cambio en la vista de arriba y cuenta en una línea qué hace, también el movimiento.",
       "Sistema dice de un vistazo cómo está Booki, y va por orden: idioma e inicio, atajos, tus datos y qué hacer si algo va mal. Volver a los ajustes del principio se puede deshacer."
@@ -327,6 +329,7 @@
      "sliders",
      "Ajustes",
      [
+      "O dock não some mais enquanto o Assistente o muda, ou você: fica até você ver como ficou.",
       "Apps e widgets propõe o que você realmente usa e não está no dock, com o motivo e como dizer não; e o que é novo neste PC, suas pastas e os widgets que ainda não tem.",
       "Aparência mostra cada mudança na prévia de cima e conta em uma linha o que faz, também o movimento.",
       "Sistema diz de relance como está o Booki, e está em ordem: idioma e início, atalhos, seus dados e o que fazer se algo der errado. Voltar aos ajustes iniciais pode ser desfeito."
@@ -474,6 +477,7 @@
      "sliders",
      "Réglages",
      [
+      "Le dock ne part plus pendant que l'Assistant le change, ou vous : il reste le temps de voir le résultat.",
       "Apps et widgets propose ce que vous utilisez vraiment et qui n'est pas dans le dock, avec sa raison et de quoi refuser ; et les nouveautés de ce PC, vos dossiers et les widgets que vous n'avez pas.",
       "Apparence montre chaque changement dans l'aperçu et dit en une ligne ce qu'il fait, mouvement compris.",
       "Système dit d'un coup d'œil comment va Booki, dans l'ordre : langue et démarrage, raccourcis, vos données et quoi faire en cas de problème. Revenir aux réglages d'origine peut s'annuler."
@@ -621,6 +625,7 @@
      "sliders",
      "Einstellungen",
      [
+      "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast.",
       "Apps und Widgets schlägt vor, was du wirklich nutzt und nicht im Dock ist, mit Grund und einem Nein; dazu Neues auf diesem PC, deine Ordner und Widgets, die du noch nicht hast.",
       "Aussehen zeigt jede Änderung in der Vorschau und sagt in einer Zeile, was sie tut, auch bei Bewegung.",
       "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen."

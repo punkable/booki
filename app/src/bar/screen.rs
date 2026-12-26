@@ -300,6 +300,8 @@ pub(super) struct Stage {
     /// change is taken for hers.
     pub(super) spell: Option<super::magic::Spell>,
     pub(super) casts: Option<Instant>,
+    /// When to look again whether the dock is still being changed.
+    pub(super) looks_at: Option<Instant>,
     /// Where the bar was before the last change.
     pub(super) bar_was: [f32; 4],
     /// How far from its place it is, in pixels, over who dictates.
@@ -448,6 +450,7 @@ impl Stage {
             goes: None,
             spell: None,
             casts: None,
+            looks_at: None,
             bar_was: [0.0; 4],
             lift: 0,
             glides: false,
@@ -624,6 +627,7 @@ impl Stage {
         let sight = &mut self.notch.sight;
         match news {
             News::Scene(scene) => {
+                self.see_changes(at);
                 let next = self.comings.look(scene, at);
                 self.follow(next);
             }

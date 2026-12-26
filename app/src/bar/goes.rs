@@ -202,6 +202,29 @@ impl Stage {
         }
     }
 
+    /// Whether the dock is being changed: by her, or in Settings. It is not to
+    /// leave in the middle of it, nor before how it is left was seen.
+    pub(super) fn see_changes(&mut self, now: Instant) {
+        const HERS: Duration = Duration::from_secs(5);
+        const MINE: Duration = Duration::from_millis(1200);
+        // Not "dock": there is chosen when it hides, and it is seen to.
+        const PAGES: [&str; 4] = ["apps", "widgets", "appearance", "assistant"];
+        let awaited = self.casts.is_some_and(|until| now < until);
+        let hers = awaited || self.spell.is_some() || self.desk.chat.works();
+        let mine = self.desk.prefs.as_ref().is_some_and(|open| {
+            PAGES.contains(&open.state.page)
+                && open.panel.has_keyboard()
+                // Over what is read it would only be in the way.
+                && !open.panel.is_under(self.bar)
+        });
+        let out = self.comings.out();
+        let more = [(hers, HERS), (mine, MINE)];
+        let more = more.into_iter().find(|(yes, _)| *yes && out);
+        self.comings.keep(more.map(|(_, more)| more), now);
+        // Nothing says that another window came to the front.
+        self.looks_at = more.map(|_| now + Duration::from_millis(600));
+    }
+
     /// What was due by now. False when nothing was.
     pub(super) fn due(&mut self) {
         let now = Instant::now();
@@ -249,6 +272,7 @@ impl Stage {
         if let Some((id, _)) = self.starting.take_if(|(_, at)| now >= *at) {
             self.repaint(&id);
         }
+        self.see_changes(now);
         let next = self.comings.due(now);
         self.follow(next);
         self.due_notes(now);
@@ -274,6 +298,7 @@ impl Stage {
             self.desk.fly_waits.map(|(at, _)| at),
             self.hint.gone_at,
             self.comings.next(),
+            self.looks_at,
         ]
         .into_iter()
         .flatten()

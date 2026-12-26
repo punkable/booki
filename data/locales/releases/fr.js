@@ -166,6 +166,7 @@ export default {
   "release200.settings": "Les Paramètres sont rangés par catégories, chaque page avec sa couleur. Applis et dossiers et Widgets sont nouvelles.",
   "release200.updates": "Les mises à jour de vos applis s’affichent avec leur icône, et les composants de Windows sont à part.",
   "release200.usage": "Le widget d’usage de l’IA lit de nouveau Codex, et désormais OpenCode.",
+  "release250.stays": "Le dock ne part plus pendant que l'Assistant le change, ou vous : il reste le temps de voir le résultat.",
   "release250.settings": "Réglages",
   "release250.offers": "Apps et widgets propose ce que vous utilisez vraiment et qui n'est pas dans le dock, avec sa raison et de quoi refuser ; et les nouveautés de ce PC, vos dossiers et les widgets que vous n'avez pas.",
   "release250.viewer": "Apparence montre chaque changement dans l'aperçu et dit en une ligne ce qu'il fait, mouvement compris.",

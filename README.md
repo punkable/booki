@@ -220,6 +220,7 @@ Updates that tell you what you gain
 - It goes on with Settings closed: the notch shows how far it is, and Booki tells you when it is ready.
 - You choose the moment: now, or once you have left the PC alone for ten minutes with nothing going on.
 - When it comes back, Booki says what changed, in a line, whichever version it is.
+- The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.
 - Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.
 - Appearance plays each change in its viewer and tells in a line what it does, movement too.
 - System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.

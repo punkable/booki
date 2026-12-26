@@ -1393,15 +1393,20 @@ impl Stage {
             return;
         }
         let all = std::mem::take(&mut open.waits);
+        let mut seen = false;
         match crate::settings_file::change_settings(Value::Object(all)) {
             Ok(()) => {
                 crate::bar::look_again();
                 tell(Tell::Settings);
+                seen = open.state.page != "dock";
             }
             Err(error) => {
                 log::warn!("Settings: a change was not saved: {error}");
                 open.state.told = Some((3, text("status.saveError").into()));
             }
+        }
+        if seen {
+            self.was_changed();
         }
         self.refresh();
     }

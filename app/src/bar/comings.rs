@@ -96,6 +96,10 @@ pub(crate) struct Comings {
     show_at: Option<Instant>,
     forget_at: Option<Instant>,
     preview_until: Option<Instant>,
+    /// It is being changed, and seen to change: it does not leave meanwhile,
+    /// nor for this long after.
+    kept: Option<Duration>,
+    kept_until: Option<Instant>,
 }
 
 impl Comings {
@@ -116,7 +120,7 @@ impl Comings {
         if self.fullscreen {
             return Some(false);
         }
-        if self.preview_until.is_some() {
+        if self.preview_until.is_some() || self.is_kept() {
             return None;
         }
         if (self.quiet || self.scene.away) && !self.summoned {
@@ -178,12 +182,40 @@ impl Comings {
         }
         (self.summoned, self.dismissed) = (false, false);
         // It is seen first and leaves after: one that began away seemed gone.
-        if habit.mode == Mode::Smart && self.scene.occluded && !self.scene.desktop {
+        let covered = self.scene.occluded && !self.scene.desktop;
+        if habit.mode == Mode::Smart && covered && !self.is_kept() {
             return self.tuck();
         }
         let come = self.come();
         self.leave(now);
         come
+    }
+
+    fn is_kept(&self) -> bool {
+        self.kept.is_some() || self.kept_until.is_some()
+    }
+
+    /// It is being changed, or no longer: then it stays that much more, for
+    /// how it is left to be seen. It never brings it out.
+    pub(crate) fn keep(&mut self, more: Option<Duration>, now: Instant) {
+        match (more, self.kept) {
+            (Some(more), had) => self.kept = Some(had.map_or(more, |had| had.max(more))),
+            (None, Some(more)) => {
+                self.kept = None;
+                self.linger(more, now);
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// Something of it was just changed.
+    pub(crate) fn linger(&mut self, more: Duration, now: Instant) {
+        if !self.out {
+            self.return_soon(now);
+            return;
+        }
+        let until = now + more;
+        self.kept_until = Some(self.kept_until.map_or(until, |had| had.max(until)));
     }
 
     /// The settings that matter here, begun again only if they are others.
@@ -360,6 +392,8 @@ impl Comings {
         }
         self.summoned = false;
         self.dismissed = true;
+        // Sent away by hand, whatever is being done to it.
+        self.kept_until = None;
         self.tuck()
     }
 
@@ -370,6 +404,7 @@ impl Comings {
             self.show_at,
             self.forget_at,
             self.preview_until,
+            self.kept_until,
         ]
         .into_iter()
         .flatten()
@@ -381,6 +416,11 @@ impl Comings {
         if is(self.preview_until) {
             self.preview_until = None;
             return self.begin(self.habit, now);
+        }
+        if is(self.kept_until) {
+            self.kept_until = None;
+            self.leave(now);
+            self.return_soon(now);
         }
         if is(self.forget_at) {
             self.forget_at = None;
@@ -558,6 +598,30 @@ mod tests {
     }
 
     #[test]
+    fn it_does_not_leave_while_it_is_changed_nor_at_once_after() {
+        let more = Duration::from_secs(5);
+        for mode in [Mode::Edge, Mode::Smart] {
+            let (mut dock, now) = dock(mode, true);
+            dock.look(covered(), now);
+            dock.summon(now);
+            dock.busy(true, now);
+            dock.keep(Some(more), now);
+            // Her panel shuts, and the pointer is elsewhere.
+            dock.busy(false, now);
+            assert_eq!(dock.due(now + WAIT * 4), None, "{mode:?}: it is changing");
+            let end = now + WAIT * 5;
+            dock.keep(None, end);
+            assert_eq!(dock.due(end + more / 2), None, "{mode:?}: it is looked at");
+            assert_eq!(dock.due(end + more), None);
+            assert_eq!(dock.due(end + more + WAIT), Some(Move::Tuck), "{mode:?}");
+            // By hand it goes whenever it is told.
+            dock.summon(end);
+            dock.keep(Some(more), end);
+            assert_eq!(dock.toggle(end), Some(Move::Tuck));
+        }
+    }
+
+    #[test]
     fn a_new_place_is_seen_even_with_a_window_over_it() {
         let (mut dock, now) = dock(Mode::Smart, true);
         dock.look(covered(), now);
@@ -583,7 +647,13 @@ mod tests {
         /// The state. Of its times, which comes first: how long is left of each
         /// changes nothing.
         fn key(c: &Comings) -> String {
-            let times = [c.hide_at, c.show_at, c.forget_at, c.preview_until];
+            let times = [
+                c.hide_at,
+                c.show_at,
+                c.forget_at,
+                c.preview_until,
+                c.kept_until,
+            ];
             let mut order: Vec<_> = times.iter().flatten().collect();
             order.sort();
             order.dedup();
@@ -600,6 +670,7 @@ mod tests {
                 c.dismissed,
                 c.fullscreen,
                 c.was_out,
+                c.kept.is_some(),
             ];
             format!("{is:?}{:?}{:?}", c.scene, times.each_ref().map(nth))
         }
@@ -627,6 +698,8 @@ mod tests {
                 12 => return dock.toggle(*now),
                 13 => return dock.preview(*now),
                 14..=18 => return dock.look(scenes()[what - 14], *now),
+                19 => dock.keep(Some(WAIT * 4), *now),
+                20 => dock.keep(None, *now),
                 _ => {
                     // Time goes by until the next thing that is due.
                     *now = dock.next()?.max(*now);
@@ -635,10 +708,10 @@ mod tests {
             }
             None
         }
-        const NAMES: [&str; 20] = [
+        const NAMES: [&str; 22] = [
             "in", "out", "busy", "free", "done", "quiet", "loud", "still", "moves", "summon",
             "push", "edge", "toggle", "preview", "clear", "covered", "desktop", "away", "game",
-            "waits",
+            "changes", "changed", "waits",
         ];
 
         /// Left alone, nothing over it and nothing of it open, it ends where it
@@ -653,11 +726,12 @@ mod tests {
             if dock.still {
                 dock.still(false, now);
             }
+            dock.keep(None, now);
             for _ in 0..12 {
                 if dock.next().is_none() {
                     break;
                 }
-                happens(&mut dock, 19, &mut now);
+                happens(&mut dock, 21, &mut now);
             }
             assert!(dock.next().is_none(), "it never rests: {how}\n{dock:?}");
             if let Some(out) = dock.wanted() {

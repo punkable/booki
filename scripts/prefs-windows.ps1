@@ -215,6 +215,27 @@ function Test-Carry {
   Use-Named $titles['apps']; Use-Named $text['act.undo']; Start-Sleep -Seconds 1; Say "carry: and back: $((Read-Board) -eq $was) (True is right)"; Expect-Board $was
   Stop-Settings 'prefs-carry-in'; Remove-Item Env:BOOKI_FILE; Remove-Item $file -ErrorAction SilentlyContinue
 }
+function Find-On([string]$Class, [string]$Like) {
+  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, $Class))) {
+    if ($window.Current.Name -like '*Settings*') { continue }
+    foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like $Like) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) } }
+  }
+}
+function Push-At($At) { if (-not $At) { return $false }; foreach ($n in 6..0) { $null = [Booki.Win]::SetCursorPos($At[0] - 4 * $n, $At[1]); Start-Sleep -Milliseconds 20 }; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); $true }
+# With the dock that hides by itself, what she does is seen: it does not leave in the middle.
+function Test-Stays {
+  $answers = Join-Path $env:TEMP 'stays.txt'; $env:BOOKI_ANSWERS = $answers; $env:BOOKI_DND = 'off'
+  @('{"say": "The games go together.", "dock": [{"id": "new", "name": "Games", "items": ["p2", "p3"]}]}') | Set-Content $answers -Encoding utf8NoBOM
+  $script:more = @(@{ id = 'her'; kind = 'widget'; widget = 'assistant' }); $script:keeps = @{ autoHideMode = 'edge'; autoHideDelay = 500 }; Start-Settings 'prefs-stays' 'light' '' $true; Start-Sleep 3; if (-not (Find-On 'BookiHands' 'Assistant*')) { Send-Keys '^%b'; $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $null = Push-At @([int]($area.Width / 2), [int]($area.Height - 60)); Start-Sleep 1 }
+  Save-Screen 'stays-0'; if (-not (Push-At (Find-On 'BookiHands' 'Assistant*'))) { Fail 'stays: she is not on the dock' }; Start-Sleep 1; Send-Keys 'my games together{ENTER}'; Start-Sleep 5; Save-Screen 'stays-asked'
+  $at = Find-On 'BookiPanel' 'Apply'; if (-not (Push-At $at)) { Fail 'stays: there is nothing to apply' }
+  # Away at once, and her panel shut: the dock has nothing that holds it but what is being done.
+  Start-Sleep -Milliseconds 150; Send-Keys '{ESC}'; $null = [Booki.Win]::SetCursorPos(30, 300); $watch = [Diagnostics.Stopwatch]::StartNew(); $seen = @()
+  foreach ($shot in 1..26) { $there = [bool](Find-On 'BookiHands' 'Explorer*'); $seen += "$([int]($watch.ElapsedMilliseconds / 100) / 10)=$(if ($there) { 'dock' } else { 'away' })"; if ($shot % 3 -eq 1) { Save-Screen "stays-$shot" }; Start-Sleep -Milliseconds 330 }
+  Say "stays: $($seen -join ' ')"; Say "stays: it is $(Read-Board)"
+  $first = @($seen | Where-Object { $_ -like '*away' })[0]; if ($first -and [double]($first -split '=')[0] -lt 4) { Fail "stays: it left at $first" }; if (-not $first) { Fail 'stays: it never left again' }
+  $script:keeps = $null; $script:more = @(); Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_DND; Stop-Settings 'prefs-stays'
+}
 # An update from its beginning to its end but for putting it: an older Booki
 # that finds the one that is published, with what a list tells of it.
 function Test-Update {
@@ -275,7 +296,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return
@@ -409,13 +430,6 @@ $told = @((Get-Settings).FindAll('Children', [System.Windows.Automation.Conditio
 if ('All of it, at once.' -notin $told -or 'Apply' -notin $told) { Fail 'still: without animations the answer is not there' } else { Say 'still: the answer is there without animations' }
 $null = [Booki.Win]::SetFlag(0x1043, 0, [IntPtr]1, 3); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-still'
 # The Assistant by the dock: asked there, waited for while one is somewhere else, and seen to put the dock right.
-function Find-On([string]$Class, [string]$Like) {
-  foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, $Class))) {
-    if ($window.Current.Name -like '*Settings*') { continue }
-    foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like $Like) { $box = $one.Current.BoundingRectangle; return @([int]($box.X + $box.Width / 2), [int]($box.Y + $box.Height / 2)) } }
-  }
-}
-function Push-At($At) { if (-not $At) { return $false }; foreach ($n in 6..0) { $null = [Booki.Win]::SetCursorPos($At[0] - 4 * $n, $At[1]); Start-Sleep -Milliseconds 20 }; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); $true }
 function Save-Burst([string]$Label, [int]$Many) {
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $all = @(); $watch = [Diagnostics.Stopwatch]::StartNew()
   foreach ($n in 0..($Many - 1)) { $image = [System.Drawing.Bitmap]::new($area.Width, 190); $on = [System.Drawing.Graphics]::FromImage($image); $on.CopyFromScreen(0, $area.Height - 230, 0, 0, $image.Size); $on.Dispose(); $all += $image; $rest = 45 * ($n + 1) - $watch.ElapsedMilliseconds; if ($rest -gt 0) { Start-Sleep -Milliseconds $rest } }
