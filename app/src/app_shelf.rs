@@ -52,6 +52,16 @@ fn is_used(app: &usage::UsedApp, now: u64) -> bool {
     lately && (much || (app.runs >= TIMES && app.focus_ms >= WHILE_MS))
 }
 
+/// Many that came the same day are a PC that was set up, and none is news.
+fn really_new(mut came: HashMap<String, u32>) -> HashMap<String, u32> {
+    const TOGETHER: usize = 6;
+    let mut days: HashMap<u32, usize> = HashMap::new();
+    came.values()
+        .for_each(|day| *days.entry(*day).or_default() += 1);
+    came.retain(|_, day| days[day] < TOGETHER);
+    came
+}
+
 /// Reading a shortcut opens its file: once is enough while nothing changes.
 static KEYS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
@@ -352,6 +362,7 @@ pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
                 new.then(|| (item.path.clone(), days as u32))
             })
             .collect();
+        let came = really_new(came);
         let installed = installed
             .into_iter()
             .map(|item| (item.name, item.path))
@@ -489,6 +500,14 @@ mod tests {
         ] {
             assert!(!is_helper(name, path), "{name}");
         }
+    }
+
+    #[test]
+    fn a_pc_that_was_set_up_has_no_news() {
+        let setup = (0..20).map(|n| (format!("{n}.lnk"), 12));
+        let all: HashMap<String, u32> = setup.chain([("game.lnk".into(), 2)]).collect();
+        let new: Vec<_> = really_new(all).into_keys().collect();
+        assert_eq!(new, ["game.lnk"]);
     }
 
     #[test]

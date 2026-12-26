@@ -751,7 +751,7 @@ export default {
   "look.shape": "Shape and movement",
   "look.tiles": "Apps in tiles",
   "look.tilesHint": "Each app on a tile of its own, as widgets are.",
-  "lookPage.hint": "Choose a look and change what you like. You see it at once.",
+  "lookPage.hint": "Pick a look, and change what you like of it.",
   "m.addFolder": "Add folder…",
   "m.addSep": "Add separator",
   "m.app": "App",

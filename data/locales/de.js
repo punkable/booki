@@ -751,7 +751,7 @@ export default {
   "look.shape": "Form und Bewegung",
   "look.tiles": "Apps in Kacheln",
   "look.tilesHint": "Jede App auf ihrer eigenen Kachel, wie die Widgets.",
-  "lookPage.hint": "Wähle einen Look und ändere, was du willst. Du siehst es sofort.",
+  "lookPage.hint": "Wähl ein Aussehen und ändere, was du willst.",
   "m.addFolder": "Ordner hinzufügen…",
   "m.addSep": "Trenner hinzufügen",
   "m.app": "App",

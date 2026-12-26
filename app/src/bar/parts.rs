@@ -1458,6 +1458,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
         Look::Goes(chip, goes) => {
+            // It goes with the row, that is moved with the page.
+            let chip = &[x + chip[0], y + chip[1], chip[2], chip[3]];
             let round = Corner::Round(CARD);
             pen.plate(at, round, mood.ink(0.04))?;
             pen.line(at, round, 1.0, mood.ink(0.07))?;

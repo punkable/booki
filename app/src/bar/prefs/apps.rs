@@ -589,12 +589,7 @@ fn rows(
             let goes = goes.as_str();
             let most = wide * 0.5;
             let long = ((to.measure)(goes, 12.5, 600) + 40.0).min(most);
-            let chip = [
-                place[0] + wide - long - 38.0,
-                place[1] + (place[3] - 28.0) / 2.0,
-                long,
-                28.0,
-            ];
+            let chip = [wide - long - 38.0, (place[3] - 28.0) / 2.0, long, 28.0];
             cell.look = Look::Goes(chip, goes.to_string());
         }
         to.cells.push(cell.does(act("app-pin", &row)));

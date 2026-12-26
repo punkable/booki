@@ -189,6 +189,12 @@ pub(crate) fn bring(
         let now = whole.map_or(here, |whole| here * 100 / whole) as i64;
         if now != told {
             told = now;
+            // For who looks at how it is told, in the edition of tests.
+            #[cfg(debug_assertions)]
+            if let Some(slow) = std::env::var_os("BOOKI_UPDATE_SLOW") {
+                let slow = slow.to_string_lossy().parse().unwrap_or(0);
+                std::thread::sleep(Duration::from_millis(slow));
+            }
             if !tells(here, whole) {
                 return Err(STOPPED.into());
             }

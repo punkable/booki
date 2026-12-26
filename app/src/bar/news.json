@@ -28,6 +28,15 @@
       "You choose the moment: now, or once you have left the PC alone for ten minutes with nothing going on.",
       "When it comes back, Booki says what changed, in a line, whichever version it is."
      ]
+    ],
+    [
+     "sliders",
+     "Settings",
+     [
+      "Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.",
+      "Appearance plays each change in its viewer and tells in a line what it does, movement too.",
+      "System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone."
+     ]
     ]
    ]
   },
@@ -165,6 +174,15 @@
       "Sigue adelante con Ajustes cerrado: el notch enseña cuánto lleva y Booki te avisa cuando está lista.",
       "Tú eliges el momento: ahora, o cuando lleves diez minutos sin tocar el PC y no haya nada en marcha.",
       "Al volver, Booki te dice en una línea qué ha cambiado, sea la versión que sea."
+     ]
+    ],
+    [
+     "sliders",
+     "Ajustes",
+     [
+      "Apps y widgets te propone lo que de verdad usas y no está en tu dock, con su razón y cómo decir que no; y lo nuevo en este PC, tus carpetas y los widgets que aún no tienes.",
+      "Apariencia enseña cada cambio en la vista de arriba y cuenta en una línea qué hace, también el movimiento.",
+      "Sistema dice de un vistazo cómo está Booki, y va por orden: idioma e inicio, atajos, tus datos y qué hacer si algo va mal. Volver a los ajustes del principio se puede deshacer."
      ]
     ]
    ]
@@ -304,6 +322,15 @@
       "Você escolhe o momento: agora, ou após dez minutos sem tocar no PC e sem nada em andamento.",
       "Ao voltar, o Booki diz em uma linha o que mudou, seja qual for a versão."
      ]
+    ],
+    [
+     "sliders",
+     "Ajustes",
+     [
+      "Apps e widgets propõe o que você realmente usa e não está no dock, com o motivo e como dizer não; e o que é novo neste PC, suas pastas e os widgets que ainda não tem.",
+      "Aparência mostra cada mudança na prévia de cima e conta em uma linha o que faz, também o movimento.",
+      "Sistema diz de relance como está o Booki, e está em ordem: idioma e início, atalhos, seus dados e o que fazer se algo der errado. Voltar aos ajustes iniciais pode ser desfeito."
+     ]
     ]
    ]
   },
@@ -442,6 +469,15 @@
       "Vous choisissez le moment : tout de suite, ou après dix minutes sans toucher au PC et sans rien en cours.",
       "À son retour, Booki dit en une ligne ce qui a changé, quelle que soit la version."
      ]
+    ],
+    [
+     "sliders",
+     "Réglages",
+     [
+      "Apps et widgets propose ce que vous utilisez vraiment et qui n'est pas dans le dock, avec sa raison et de quoi refuser ; et les nouveautés de ce PC, vos dossiers et les widgets que vous n'avez pas.",
+      "Apparence montre chaque changement dans l'aperçu et dit en une ligne ce qu'il fait, mouvement compris.",
+      "Système dit d'un coup d'œil comment va Booki, dans l'ordre : langue et démarrage, raccourcis, vos données et quoi faire en cas de problème. Revenir aux réglages d'origine peut s'annuler."
+     ]
     ]
    ]
   },
@@ -579,6 +615,15 @@
       "Es läuft bei geschlossenen Einstellungen weiter: Die Notch zeigt den Stand, und Booki meldet, wenn es bereit ist.",
       "Du wählst den Moment: jetzt, oder wenn du den PC zehn Minuten nicht berührt hast und nichts läuft.",
       "Danach sagt Booki in einer Zeile, was sich geändert hat, bei jeder Version."
+     ]
+    ],
+    [
+     "sliders",
+     "Einstellungen",
+     [
+      "Apps und Widgets schlägt vor, was du wirklich nutzt und nicht im Dock ist, mit Grund und einem Nein; dazu Neues auf diesem PC, deine Ordner und Widgets, die du noch nicht hast.",
+      "Aussehen zeigt jede Änderung in der Vorschau und sagt in einer Zeile, was sie tut, auch bei Bewegung.",
+      "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen."
      ]
     ]
    ]

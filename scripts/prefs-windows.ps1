@@ -218,7 +218,7 @@ function Test-Carry {
 # An update from its beginning to its end but for putting it: an older Booki
 # that finds the one that is published, with what a list tells of it.
 function Test-Update {
-  $list = Join-Path $env:TEMP 'booki-list.json'; $env:BOOKI_UPDATE_LIST = $list; $env:BOOKI_UPDATE_FROM = '2.3.0'
+  $list = Join-Path $env:TEMP 'booki-list.json'; $env:BOOKI_UPDATE_LIST = $list; $env:BOOKI_UPDATE_FROM = '2.3.0'; $env:BOOKI_UPDATE_SLOW = '45'
   $all = Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json' | ConvertTo-Json -Depth 9 | ConvertFrom-Json -AsHashtable
   $brings = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/news.json') -Raw | ConvertFrom-Json -AsHashtable; $all['news'] = @{}
   foreach ($lang in $brings.Keys) { $one = @($brings[$lang] | Where-Object { $_.gains.Count })[0]; $all.news[$lang] = @{ headline = $one.headline; gains = $one.gains; sections = @($one.sections | ForEach-Object { , @($_[1], $_[2]) }) } }
@@ -234,23 +234,23 @@ function Test-Update {
       Use-Named $words['overhaul.home']; Save-Window 'renew-home'; Use-Named $words['updates.title']
     }
     $get = Find-Named $words['updates.get']; $get.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    foreach ($shot in 0..7) { Save-Screen "renew-comes-$lang-$shot" }
+    foreach ($shot in 0..7) { Start-Sleep -Milliseconds 350; Save-Screen "renew-comes-$lang-$shot" }
     $ready = $null; foreach ($try in 1..60) { $ready = Find-Once $words['updates.put']; if ($ready) { break }; Start-Sleep -Milliseconds 500 }
     if (-not $ready) { Fail "update: it did not get ready ($lang)" }; Save-Window "renew-ready-$lang"
     Use-Named $words['updates.calm']; Save-Window "renew-calm-$lang"
-    $copies = @(Get-ChildItem $data -Recurse -File | Where-Object { $_.Name -like '*update*' -or $_.Directory.Name -like '*update*' }); Say "update: copies of the settings: $($copies.Name -join ', ')"
+    $copies = @(Get-ChildItem (Join-Path $data 'update-backups') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*update-backups*' }); Say "update: copies of the settings: $($copies.Name -join ', ')"; if ($copies.Name -notcontains 'config.json') { Fail 'update: the settings were not copied' }
     Stop-Settings "prefs-renew-$lang"
   }
   # Beside the page: it goes on, and it is told when it is there.
   Start-Settings 'prefs-renew-away' 'dark' 'updates'; Start-Sleep -Seconds 2; (Find-Named $text['updates.get']).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $null = [Booki.Win]::PostMessageW([IntPtr](Get-Settings).Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-  foreach ($shot in 0..11) { Save-Screen "renew-away-$shot"; Start-Sleep -Milliseconds 250 }; Start-Sleep -Seconds 4; Save-Screen 'renew-away-end'; Stop-Settings 'prefs-renew-away'
+  foreach ($shot in 0..15) { Save-Screen "renew-away-$shot"; Start-Sleep -Milliseconds 420 }; Start-Sleep -Seconds 2; Save-Screen 'renew-away-end'; Stop-Settings 'prefs-renew-away'
   # Signed by another, and with nowhere to look.
   $wrong = $good | ConvertFrom-Json -AsHashtable; $other = $wrong.platforms.'windows-aarch64'.signature; $wrong.platforms.'windows-x86_64'.signature = $other; $wrong | ConvertTo-Json -Depth 12 | Set-Content $list -Encoding utf8NoBOM
   Start-Settings 'prefs-renew-wrong' 'dark' 'updates'; Start-Sleep -Seconds 2; Use-Named $text['updates.get']; Start-Sleep -Seconds 12; Save-Window 'renew-wrong'; if (Find-Once $text['updates.put']) { Fail 'update: one with another signature could be put' } else { Say 'update: one with another signature is not put' }; Stop-Settings 'prefs-renew-wrong'
   Remove-Item $list; Start-Settings 'prefs-renew-none' 'light' 'updates'; Start-Sleep -Seconds 2; Save-Window 'renew-none'; Stop-Settings 'prefs-renew-none'
   # Up to date.
   Set-Content $list $good -Encoding utf8NoBOM; $env:BOOKI_UPDATE_FROM = $version; Start-Settings 'prefs-renew-now' 'dark' 'updates'; Start-Sleep -Seconds 2; Save-Window 'renew-now'; Stop-Settings 'prefs-renew-now'
-  Remove-Item Env:BOOKI_UPDATE_LIST, Env:BOOKI_UPDATE_FROM; $script:keeps = $null
+  Remove-Item Env:BOOKI_UPDATE_LIST, Env:BOOKI_UPDATE_FROM, Env:BOOKI_UPDATE_SLOW; $script:keeps = $null
 }
 # What is changed in Appearance is seen and told at once in the viewer.
 function Test-Viewer {

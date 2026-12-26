@@ -751,7 +751,7 @@ export default {
   "look.shape": "Forma e movimento",
   "look.tiles": "Apps em blocos",
   "look.tilesHint": "Cada app no seu bloco, como os widgets.",
-  "lookPage.hint": "Escolha uma aparência e mude o que quiser. Aparece na hora.",
+  "lookPage.hint": "Escolha um visual e mude o que quiser.",
   "m.addFolder": "Adicionar pasta…",
   "m.addSep": "Adicionar separador",
   "m.app": "App",

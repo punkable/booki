@@ -348,11 +348,13 @@ pub(super) fn page(to: &mut Build) {
     let mut end = x + wide;
     let changed = to.state.before.as_ref();
     let changed = changed.is_some_and(|before| !wears(to.now, before));
-    let mut buttons = vec![("sparkles", "themes.surprise", "surprise")];
-    if changed {
-        buttons.push(("undo", "themes.back", "look-back"));
-    }
-    for (glyph, key, act) in buttons {
+    // The way back has its room from the beginning: when it comes, nothing of
+    // the page moves.
+    let buttons = [
+        ("sparkles", "themes.surprise", "surprise", true),
+        ("undo", "themes.back", "look-back", changed),
+    ];
+    for (glyph, key, act, there) in buttons {
         let says = to.t(key);
         let long = (to.measure)(says, 13.0, 600) + 46.0;
         end -= long;
@@ -361,7 +363,9 @@ pub(super) fn page(to: &mut Build) {
             kind: Kind::Plain,
         };
         let act = Act::Pref(Pref::Do(act, String::new()));
-        to.push(Cell::new([end, y + 6.0, long, 32.0], look, says).does(act));
+        if there {
+            to.push(Cell::new([end, y + 6.0, long, 32.0], look, says).does(act));
+        }
         end -= 8.0;
     }
     to.wide = (end - x).max(200.0);

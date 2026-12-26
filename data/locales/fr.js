@@ -751,7 +751,7 @@ export default {
   "look.shape": "Forme et mouvement",
   "look.tiles": "Apps dans des cases",
   "look.tilesHint": "Chaque app dans sa case, comme les widgets.",
-  "lookPage.hint": "Choisissez un style et changez ce que vous voulez. C’est immédiat.",
+  "lookPage.hint": "Choisissez un style et changez ce que vous voulez.",
   "m.addFolder": "Ajouter un dossier…",
   "m.addSep": "Ajouter un séparateur",
   "m.app": "App",

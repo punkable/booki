@@ -751,7 +751,7 @@ export default {
   "look.shape": "Forma y movimiento",
   "look.tiles": "Apps en casillas",
   "look.tilesHint": "Cada app en su casilla, como los widgets.",
-  "lookPage.hint": "Elige un aspecto y cámbiale lo que quieras. Se ve al momento.",
+  "lookPage.hint": "Elige un aspecto y cámbiale lo que quieras.",
   "m.addFolder": "Añadir carpeta…",
   "m.addSep": "Añadir separador",
   "m.app": "App",
