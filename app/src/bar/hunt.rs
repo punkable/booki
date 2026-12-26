@@ -7,6 +7,7 @@ use super::sums::{answer, Answer};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::words::Words;
 use crate::config::PinnedApp;
+pub(crate) use crate::util::plain;
 use std::collections::HashMap;
 
 const WIDE: f32 = 432.0;
@@ -18,21 +19,6 @@ pub(crate) const FILE_LETTERS: usize = 3;
 const LETTERS: usize = 12;
 const QUERIES: usize = 300;
 const PER_QUERY: usize = 4;
-
-/// Letters without their marks and in one case.
-pub(crate) fn plain(text: &str) -> String {
-    let bare = |c: char| match c {
-        'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'í' | 'ì' | 'î' | 'ï' => 'i',
-        'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
-        'ú' | 'ù' | 'û' | 'ü' => 'u',
-        'ñ' => 'n',
-        'ç' => 'c',
-        c => c,
-    };
-    text.to_lowercase().chars().map(bare).collect()
-}
 
 fn path_key(path: &str) -> String {
     let path = path.replace('\\', "/").to_lowercase();

@@ -1,4 +1,5 @@
 //! Folder discovery and filtering are independent of the flyout and its page size.
+use crate::util::plain;
 use serde::Serialize;
 use std::{fs, path::Path, time::SystemTime};
 
@@ -102,26 +103,23 @@ pub fn read(
     query: &str,
     order: &str,
 ) -> Result<Vec<DirItem>, String> {
-    let terms: Vec<String> = query
-        .chars()
-        .take(256)
-        .collect::<String>()
-        .to_lowercase()
-        .split_whitespace()
-        .map(String::from)
-        .collect();
+    let query: String = query.chars().take(256).collect();
+    let terms: Vec<String> = plain(&query).split_whitespace().map(String::from).collect();
     let mut entries = Vec::new();
     for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
-        let entry = entry.map_err(|error| error.to_string())?;
+        // One that cannot be read does not take the others with it.
+        let Ok(entry) = entry else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
         if is_hidden(&name, &entry) {
             continue;
         }
-        let key = name.to_lowercase();
+        let key = plain(&name);
         if !terms.iter().all(|term| key.contains(term)) {
             continue;
         }
-        let kind = entry.file_type().map_err(|error| error.to_string())?;
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
         let is_dir = kind.is_dir() || (kind.is_symlink() && entry.path().is_dir());
         // Windows hands these over with the name; asking costs nothing more.
         let metadata = entry.metadata().ok();
@@ -187,6 +185,22 @@ mod tests {
         assert_eq!(last.len(), 5);
         assert_eq!(last[4].name, "File 099.txt");
         assert!(read(&root.join("missing"), 0, 25, "", "name").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn accents_change_neither_the_order_nor_what_is_found() {
+        let root = std::env::temp_dir().join(format!("booki-accents-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        for name in ["zeta.txt", "\u{c1}rea.txt", "M\u{fa}sica.txt", "beta.txt"] {
+            fs::write(root.join(name), b"1").unwrap();
+        }
+        let names = |query: &str| -> Vec<String> {
+            let all = read(&root, 0, 9, query, "name").unwrap();
+            all.into_iter().map(|one| one.name).collect()
+        };
+        let order = ["\u{c1}rea.txt", "beta.txt", "M\u{fa}sica.txt", "zeta.txt"];
+        assert_eq!(names(""), order);
+        assert_eq!(names("musica"), ["M\u{fa}sica.txt"]);
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

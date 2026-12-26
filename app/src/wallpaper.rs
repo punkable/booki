@@ -133,6 +133,13 @@ fn plain(colour: [u8; 3]) -> Wallpaper {
     describe(&[colour], 1)
 }
 
+/// By what is in it: many a picture is called .png and is something else, and
+/// Windows shows it all the same.
+fn picture(path: &str) -> Option<image::DynamicImage> {
+    let read = image::ImageReader::open(path).ok()?;
+    read.with_guessed_format().ok()?.decode().ok()
+}
+
 type Read = (String, Option<SystemTime>, Wallpaper);
 static LAST: Mutex<Option<Read>> = Mutex::new(None);
 
@@ -146,7 +153,7 @@ fn read(path: &str) -> Option<Wallpaper> {
             return Some(seen.clone());
         }
     }
-    let small = image::open(path).ok()?.thumbnail(LOOK, LOOK).to_rgb8();
+    let small = picture(path)?.thumbnail(LOOK, LOOK).to_rgb8();
     let pixels: Vec<[u8; 3]> = small.pixels().map(|p| p.0).collect();
     let seen = describe(&pixels, small.width() as usize);
     *last = Some((path.to_string(), modified, seen.clone()));
@@ -157,8 +164,8 @@ fn read(path: &str) -> Option<Wallpaper> {
 /// width on a sharp display, and light enough to hand over at once.
 pub(crate) fn copy(path: &str) -> Option<Vec<u8>> {
     const SIZE: (u32, u32) = (1360, 560);
-    let picture = image::open(path).ok()?;
-    let copy = picture.resize_to_fill(SIZE.0, SIZE.1, image::imageops::FilterType::Triangle);
+    let whole = picture(path)?;
+    let copy = whole.resize_to_fill(SIZE.0, SIZE.1, image::imageops::FilterType::Triangle);
     let mut jpeg = Vec::new();
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 82);
     copy.to_rgb8().write_with_encoder(encoder).ok()?;

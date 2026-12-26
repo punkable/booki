@@ -2269,7 +2269,7 @@ fn programs() -> Vec<Program> {
             path: one.exe,
         });
     }
-    all.sort_by_key(|one| one.name.to_lowercase());
+    all.sort_by_key(|one| crate::util::plain(&one.name));
     all
 }
 

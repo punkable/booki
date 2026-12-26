@@ -128,11 +128,15 @@ pub(crate) fn start() {
                 if told.as_ref() != Some(&now) {
                     bar::hear(News::Coding(now.clone()));
                 }
-                waits |= plan.see(&now.windows, crate::clock::now_ms() / 1000);
-                told = Some(now);
-                if let Ok(bytes) = serde_json::to_vec(&plan) {
-                    let _ = crate::sealed::write(&file(), &bytes);
+                // With no answer it says nothing of the plan: what was known is
+                // still what is known.
+                if !now.windows.is_empty() {
+                    waits |= plan.see(&now.windows, crate::clock::now_ms() / 1000);
+                    if let Ok(bytes) = serde_json::to_vec(&plan) {
+                        let _ = crate::sealed::write(&file(), &bytes);
+                    }
                 }
+                told = Some(now);
                 due = Instant::now() + EVERY * slowdown;
             }
             waits &= cfg.notch_agents;

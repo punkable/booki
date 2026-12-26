@@ -353,6 +353,17 @@ pub(crate) enum AppCard {
     Calendar,
 }
 
+/// `name` where a word begins; a short one is all of the word, or "zen" would be
+/// in "Frozen" and in "Zenkit".
+fn begins_word(said: &str, name: &str) -> bool {
+    said.match_indices(name).any(|(at, _)| {
+        let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+        let before = said[..at].chars().next_back();
+        let after = said[at + name.len()..].chars().next();
+        !letter(before) && (name.len() > 5 || !letter(after))
+    })
+}
+
 pub(crate) fn app_card(pin: &PinnedApp) -> Option<AppCard> {
     const PLAYERS: [&str; 16] = [
         "spotify",
@@ -388,8 +399,10 @@ pub(crate) fn app_card(pin: &PinnedApp) -> Option<AppCard> {
     if pin.kind != "app" {
         return None;
     }
-    let said = format!("{} {}", pin.path, pin.name).to_lowercase();
-    let is = |names: &[&str]| names.iter().any(|name| said.contains(name));
+    // Its file and what it is called: the folders before it may be anybody's.
+    let file = pin.path.rsplit(['\\', '/']).next().unwrap_or("");
+    let said = format!("{file} {}", pin.name).to_lowercase();
+    let is = |names: &[&str]| names.iter().any(|name| begins_word(&said, name));
     let kinds: [(&[&str], AppCard); 3] = [
         (&PLAYERS, AppCard::Player),
         (&BROWSERS, AppCard::Browser),
@@ -698,6 +711,25 @@ mod tests {
     }
     fn at<'a>(all: &'a [Tile], id: &str) -> &'a Tile {
         all.iter().find(|tile| tile.id == id).unwrap()
+    }
+
+    #[test]
+    fn an_app_is_told_by_its_own_name() {
+        let card = |path: &str, name: &str| {
+            app_card(&PinnedApp {
+                kind: "app".into(),
+                path: path.into(),
+                name: name.into(),
+                ..Default::default()
+            })
+        };
+        let browser = Some(AppCard::Browser);
+        assert_eq!(card(r"C:\Program Files\Zen\zen.exe", "Zen"), browser);
+        assert_eq!(card(r"C:\Apps\launcher.exe", "Opera GX Browser"), browser);
+        let tune = "shell:AppsFolder\\SpotifyAB.SpotifyMusic_zpd!Spotify";
+        assert_eq!(card(tune, "Spotify"), Some(AppCard::Player));
+        assert_eq!(card(r"C:\Users\zenon\draw.exe", "Draw"), None);
+        assert_eq!(card(r"C:\Games\Frozen.exe", "Frozen"), None);
     }
 
     #[test]

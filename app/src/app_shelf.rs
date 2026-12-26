@@ -230,7 +230,7 @@ fn arrange(
     }
     apps.retain(|app| !is_booki(&app.key));
     apps.retain(|app| app.used.is_some() || app.open || !listed || at_catalog(app, &at, catalog));
-    apps.sort_by_cached_key(|app| app.name.to_lowercase());
+    apps.sort_by_cached_key(|app| crate::util::plain(&app.name));
     apps
 }
 

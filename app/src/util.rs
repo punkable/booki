@@ -85,6 +85,27 @@ pub fn png_data_uri(png: &[u8]) -> String {
     format!("data:image/png;base64,{text}")
 }
 
+/// A letter without its accent.
+fn bare(c: char) -> char {
+    match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ñ' => 'n',
+        'ç' => 'c',
+        c => c,
+    }
+}
+
+/// Letters without their accents, all small: to look for a name, and to put
+/// names in order ("Área" is not after the Z).
+pub(crate) fn plain(text: &str) -> String {
+    let small = text.trim().chars().flat_map(char::to_lowercase);
+    small.map(bare).collect()
+}
+
 /// What a page wrote with `encodeURIComponent`.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn percent_decoded(text: &str) -> String {

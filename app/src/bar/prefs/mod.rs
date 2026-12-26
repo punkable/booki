@@ -23,6 +23,7 @@ use super::tiles::Around;
 use super::words::{Now, Words};
 use crate::colour::{parse, Rgb};
 use crate::config::PinnedApp;
+pub(crate) use crate::util::plain;
 use build::{words as text, Build, Measure};
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub(crate) use keys::accelerator;
@@ -335,25 +336,6 @@ fn sought() -> &'static Sought {
     ALL.get_or_init(|| {
         serde_json::from_str(include_str!("../search.json")).expect("the search is well written")
     })
-}
-
-/// Letters without their accents, all small.
-pub(crate) fn plain(text: &str) -> String {
-    let bare = |c: char| match c {
-        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'í' | 'ì' | 'î' | 'ï' => 'i',
-        'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
-        'ú' | 'ù' | 'û' | 'ü' => 'u',
-        'ñ' => 'n',
-        'ç' => 'c',
-        c => c,
-    };
-    text.trim()
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(bare)
-        .collect()
 }
 
 /// How well the letters of a word are in a text, in their order.

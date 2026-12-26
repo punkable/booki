@@ -31,7 +31,7 @@ pub(crate) fn names() -> Vec<String> {
             }
         }
     }
-    names.sort_by_key(|n| n.to_lowercase());
+    names.sort_by_key(|n| crate::util::plain(n));
     names
 }
 

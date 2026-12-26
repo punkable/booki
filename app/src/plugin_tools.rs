@@ -68,7 +68,7 @@ pub async fn rgb_profiles() -> Result<Vec<String>, String> {
                     .flatten()
             })
             .collect();
-        names.sort_by_key(|n| n.to_lowercase());
+        names.sort_by_key(|n| crate::util::plain(n));
         names.dedup();
         Ok(names)
     })

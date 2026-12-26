@@ -79,11 +79,11 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
             if items.len() <= 1 {
                 general.append(&mut items);
             } else {
-                items.sort_by_key(|a| a.name.to_lowercase());
+                items.sort_by_cached_key(|a| crate::util::plain(&a.name));
                 groups.push(AppGroup { name, items });
             }
         }
-        groups.sort_by_key(|a| a.name.to_lowercase());
+        groups.sort_by_cached_key(|a| crate::util::plain(&a.name));
         for (name, path) in win::packaged_apps() {
             if seen.insert(path.to_lowercase()) {
                 general.push(DirItem {
@@ -94,7 +94,7 @@ pub(crate) fn scan_installed_apps() -> Vec<AppGroup> {
                 });
             }
         }
-        general.sort_by_key(|a| a.name.to_lowercase());
+        general.sort_by_cached_key(|a| crate::util::plain(&a.name));
         if !general.is_empty() {
             groups.push(AppGroup {
                 name: String::new(),
