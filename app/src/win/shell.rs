@@ -180,11 +180,13 @@ pub(crate) fn sync_context_menu(
 }
 
 /// Send files/folders to the Recycle Bin (undoable — NOT a permanent delete).
-/// Confirmation happens in Booki's own UI, so the shell dialog is suppressed.
+/// Confirmation happens in Booki's own UI, so the shell dialog is suppressed;
+/// but where there is no bin (a USB stick, a network drive) or it does not fit
+/// in it, it would be gone for good: then Windows asks before.
 pub(crate) fn trash_paths(paths: &[String]) -> Result<(), String> {
     use windows::Win32::UI::Shell::{
-        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FO_DELETE,
-        SHFILEOPSTRUCTW,
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
+        FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
     };
     if paths.is_empty() {
         return Ok(());
@@ -195,16 +197,22 @@ pub(crate) fn trash_paths(paths: &[String]) -> Result<(), String> {
     // pFrom is a double-null-terminated list of null-separated paths.
     let mut buf: Vec<u16> = Vec::new();
     for p in paths {
-        buf.extend(p.encode_utf16());
+        buf.extend(p.replace('/', "\\").encode_utf16());
         buf.push(0);
     }
     buf.push(0);
     let mut op = SHFILEOPSTRUCTW {
         wFunc: FO_DELETE,
         pFrom: PCWSTR(buf.as_ptr()),
-        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMATION.0 | FOF_SILENT.0 | FOF_NOERRORUI.0) as u16,
+        fFlags: (FOF_ALLOWUNDO.0
+            | FOF_NOCONFIRMATION.0
+            | FOF_SILENT.0
+            | FOF_NOERRORUI.0
+            | FOF_WANTNUKEWARNING.0) as u16,
         ..Default::default()
     };
+    // That question needs a single-threaded apartment, which a worker lacks.
+    let _runtime = AudioRuntime::new();
     let code = unsafe { SHFileOperationW(&mut op) };
     if code != 0 {
         Err(format!("could not send to the recycle bin (code {code})"))
@@ -334,11 +342,11 @@ pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
     crate::util::check_shell_path(dest)?;
     let mut from: Vec<u16> = Vec::new();
     for p in paths {
-        from.extend(p.encode_utf16());
+        from.extend(p.replace('/', "\\").encode_utf16());
         from.push(0);
     }
     from.push(0);
-    let mut to: Vec<u16> = dest.encode_utf16().collect();
+    let mut to: Vec<u16> = dest.replace('/', "\\").encode_utf16().collect();
     to.push(0);
     to.push(0);
     let mut op = SHFILEOPSTRUCTW {
