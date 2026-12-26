@@ -61,7 +61,12 @@ pub fn search(city: &str) -> Result<Vec<Value>, String> {
     }
     let data = request(
         "https://geocoding-api.open-meteo.com/v1/search",
-        &[("name", city.into()), ("count", "5".into())],
+        &[
+            ("name", city.into()),
+            ("count", "5".into()),
+            // Its name as the person writes it: Sevilla, and not Seville.
+            ("language", crate::native_text::current().into()),
+        ],
     )?;
     Ok(data
         .get("results")

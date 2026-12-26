@@ -24,6 +24,27 @@ pub(super) fn capture_lines(
     capture_cancellable(program, args, seconds, on_line, None)
 }
 
+/// What a tool printed. The old ones of Windows (`netsh`) write in the letters
+/// of its console, where "Café" is not UTF-8.
+fn text_of(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|error| {
+        let bytes = error.into_bytes();
+        #[cfg(windows)]
+        {
+            use windows::Win32::Globalization::{
+                MultiByteToWideChar, CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS,
+            };
+            let how = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
+            let mut wide = vec![0u16; bytes.len()];
+            let long = unsafe { MultiByteToWideChar(CP_OEMCP, how, &bytes, Some(&mut wide)) };
+            if long > 0 {
+                return String::from_utf16_lossy(&wide[..long as usize]);
+            }
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    })
+}
+
 pub(super) fn capture_cancellable(
     program: &Path,
     args: &[&str],
@@ -76,7 +97,7 @@ pub(super) fn capture_cancellable(
             let retain = n.min((256 * 1024usize).saturating_sub(kept.len()));
             kept.extend_from_slice(&buffer[..retain]);
         }
-        String::from_utf8_lossy(&kept).into_owned()
+        text_of(kept)
     }
     let out = std::thread::spawn(move || drain(stdout, on_line));
     let err = std::thread::spawn(move || drain(stderr, None));

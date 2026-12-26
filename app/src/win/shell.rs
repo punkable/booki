@@ -228,6 +228,28 @@ pub(crate) fn empty_trash() -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+/// The list of Windows with the programs that open a file, and then it is
+/// opened. Until it is answered.
+pub(crate) fn open_with(path: &str) -> Result<(), String> {
+    use windows::Win32::UI::Shell::{
+        SHOpenWithDialog, OAIF_ALLOW_REGISTRATION, OAIF_EXEC, OPENASINFO,
+    };
+    crate::util::check_shell_path(path)?;
+    let file = wide(&path.replace('/', "\\"));
+    let asked = OPENASINFO {
+        pcszFile: PCWSTR(file.as_ptr()),
+        oaifInFlags: OAIF_ALLOW_REGISTRATION | OAIF_EXEC,
+        ..Default::default()
+    };
+    let done = with_com(|| unsafe { SHOpenWithDialog(None, &asked) });
+    // Nothing was chosen: that is an answer too.
+    let cancelled = windows::Win32::Foundation::ERROR_CANCELLED.to_hresult();
+    match done {
+        Err(error) if error.code() != cancelled => Err(error.to_string()),
+        _ => Ok(()),
+    }
+}
+
 pub(super) fn with_com<T>(act: impl FnOnce() -> T) -> T {
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
     let ours = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();

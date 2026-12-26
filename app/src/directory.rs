@@ -28,6 +28,23 @@ pub(crate) const PICTURES: &[&str] = &[
     "mkv", "mov", "avi", "webm", "m4v", "wmv",
 ];
 
+/// What Windows and programs keep for themselves in a folder, as Explorer
+/// leaves it out: `desktop.ini`, `Thumbs.db`, the lock of an open document.
+fn is_hidden(name: &str, entry: &fs::DirEntry) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const HIDDEN: u32 = 0x2;
+        let hides = |seen: fs::Metadata| seen.file_attributes() & HIDDEN != 0;
+        if entry.metadata().is_ok_and(hides) {
+            return true;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = entry;
+    name.starts_with('.') || name.eq_ignore_ascii_case("desktop.ini")
+}
+
 pub fn summary(path: &Path) -> Result<Summary, String> {
     let mut found = Summary::default();
     for entry in fs::read_dir(path)
@@ -35,7 +52,7 @@ pub fn summary(path: &Path) -> Result<Summary, String> {
         .flatten()
     {
         let name = entry.file_name().to_string_lossy().to_lowercase();
-        if name.starts_with('.') {
+        if is_hidden(&name, &entry) {
             continue;
         }
         if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
@@ -97,7 +114,7 @@ pub fn read(
     for entry in fs::read_dir(path).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
+        if is_hidden(&name, &entry) {
             continue;
         }
         let key = name.to_lowercase();

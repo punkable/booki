@@ -7,12 +7,7 @@ use super::*;
 pub(crate) async fn open_with(path: String) -> Result<(), String> {
     #[cfg(windows)]
     {
-        std::process::Command::new("rundll32.exe")
-            .arg("shell32.dll,OpenAs_RunDLL")
-            .arg(&path)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        util::blocking(move || win::open_with(&path)).await?
     }
     #[cfg(not(windows))]
     {
