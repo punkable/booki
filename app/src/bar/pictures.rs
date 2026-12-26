@@ -21,19 +21,27 @@ pub(super) struct Pictures {
     ask_afar: Sender<Picture>,
 }
 
-/// Reads one after another, on a thread of its own.
-fn reader<F>(found: Arc<Mutex<F>>) -> Sender<Picture>
+/// So many read at once. A folder of photos is there three times sooner, and
+/// one that takes long does not hold up the others.
+const READERS: usize = 3;
+
+/// Reads what it is asked for, on threads of its own.
+fn reader<F>(many: usize, found: Arc<Mutex<F>>) -> Sender<Picture>
 where
     F: Fn(Picture, Option<Pixels>) + Send + 'static,
 {
     let (ask, asked) = channel::<Picture>();
-    std::thread::spawn(move || {
-        for picture in asked {
+    let asked = Arc::new(Mutex::new(asked));
+    for _ in 0..many {
+        let (asked, found) = (asked.clone(), found.clone());
+        std::thread::spawn(move || loop {
+            let next = asked.lock().unwrap_or_else(|e| e.into_inner()).recv();
+            let Ok(picture) = next else { return };
             let pixels = read(&picture);
             let found = found.lock().unwrap_or_else(|e| e.into_inner());
             found(picture, pixels);
-        }
-    });
+        });
+    }
     ask
 }
 
@@ -44,7 +52,7 @@ impl Pictures {
         F: Fn(Picture, Option<Pixels>) + Send + 'static,
     {
         let found = Arc::new(Mutex::new(found));
-        let (ask, ask_afar) = (reader(found.clone()), reader(found));
+        let (ask, ask_afar) = (reader(READERS, found.clone()), reader(1, found));
         Self {
             known: HashMap::new(),
             asked: HashSet::new(),
@@ -133,9 +141,13 @@ fn read(picture: &Picture) -> Option<Pixels> {
         },
         // One on a share that is not there would hold up all the others.
         Picture::Thumb(path, _) if path.starts_with("\\\\") => icon_cache::icon(path),
-        Picture::Thumb(path, big) => win::file_thumbnail(path, if *big { 320 } else { 96 })
-            .and_then(|art| decode(&art))
-            .or_else(|| icon_cache::icon(path)),
+        Picture::Thumb(path, big) => {
+            let side = if *big { 320 } else { 96 };
+            if let Some(made) = win::file_thumbnail(path, side) {
+                return Some(Pixels::made(made, side as u32));
+            }
+            icon_cache::icon(path)
+        }
         Picture::Drawn(..) => None,
     }?;
     Pixels::read(&file)

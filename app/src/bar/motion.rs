@@ -22,6 +22,10 @@ pub(crate) const FLOWS_IN: Duration = Duration::from_millis(190);
 pub(crate) const NAME_COMES: Duration = Duration::from_millis(90);
 pub(crate) const NAME_GOES: Duration = Duration::from_millis(80);
 pub(crate) const NAME_FOLLOWS: Duration = Duration::from_millis(170);
+/// A hand that rests on something is told its name after this, and the name of
+/// the next thing at once.
+pub(crate) const FIRST_NAME: Duration = Duration::from_millis(220);
+pub(crate) const NEXT_NAME: Duration = Duration::from_millis(30);
 /// The bar makes room for somebody who dictates, and is back.
 pub(crate) const STEPS_ASIDE: Duration = Duration::from_millis(240);
 /// A switch that is turned, a choice that slides to another.

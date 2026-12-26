@@ -1,6 +1,5 @@
 //! Icons and thumbnails, as PNG.
 use super::*;
-use base64::Engine;
 use std::ffi::c_void;
 use windows::core::PCWSTR;
 use windows::Win32::Graphics::Gdi::{
@@ -158,18 +157,13 @@ pub(crate) fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>
 
 /// Explorer-grade thumbnail for a file (photos, videos — anything the Shell
 /// can preview) via IShellItemImageFactory. Warm requests hit the system
-/// thumbnail cache, so they're near-instant. Returns a PNG data URI.
-pub(crate) fn file_thumbnail(path: &str, size: i32) -> Option<String> {
+/// thumbnail cache, so they're near-instant. As Windows has it, which is as it
+/// is drawn: its size, and its colours with blue first and what is seen of each
+/// already in them.
+pub(crate) fn file_thumbnail(path: &str, size: i32) -> Option<(u32, u32, Vec<u8>)> {
     use windows::Win32::UI::Shell::{SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_RESIZETOFIT};
-    let png = unsafe {
-        shell_image_png(
-            path,
-            size,
-            SIIGBF(SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0),
-        )
-    }?;
-    let b64 = base64::engine::general_purpose::STANDARD.encode(png);
-    Some(format!("data:image/png;base64,{b64}"))
+    let how = SIIGBF(SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0);
+    unsafe { shell_image(path, size, how, |picture| bgra_of(picture)) }
 }
 
 pub(crate) unsafe fn shell_image_png(
@@ -177,16 +171,25 @@ pub(crate) unsafe fn shell_image_png(
     size: i32,
     flags: windows::Win32::UI::Shell::SIIGBF,
 ) -> Option<Vec<u8>> {
+    shell_image(path, size, flags, |picture| hbitmap_png(picture))
+}
+
+unsafe fn shell_image<T>(
+    path: &str,
+    size: i32,
+    flags: windows::Win32::UI::Shell::SIIGBF,
+    reads: impl FnOnce(HBITMAP) -> Option<T>,
+) -> Option<T> {
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName};
     let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
     let result = (|| {
         let item: IShellItemImageFactory =
             SHCreateItemFromParsingName(PCWSTR(wide(path).as_ptr()), None).ok()?;
-        let hbmp = item.GetImage(SIZE { cx: size, cy: size }, flags).ok()?;
-        let png = hbitmap_png(hbmp);
-        let _ = DeleteObject(HGDIOBJ(hbmp.0));
-        png
+        let picture = item.GetImage(SIZE { cx: size, cy: size }, flags).ok()?;
+        let read = reads(picture);
+        let _ = DeleteObject(HGDIOBJ(picture.0));
+        read
     })();
     if initialized {
         windows::Win32::System::Com::CoUninitialize();
@@ -194,7 +197,9 @@ pub(crate) unsafe fn shell_image_png(
     result
 }
 
-pub(crate) unsafe fn hbitmap_png(hbmp: HBITMAP) -> Option<Vec<u8>> {
+/// The rows of a picture from the top, blue first. One whose fourth channel is
+/// all empty, as those of a photo often are, is whole.
+unsafe fn bgra_of(hbmp: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
     let mut bm = BITMAP::default();
     let got = GetObjectW(
         HGDIOBJ(hbmp.0),
@@ -235,30 +240,25 @@ pub(crate) unsafe fn hbitmap_png(hbmp: HBITMAP) -> Option<Vec<u8>> {
     if scan == 0 {
         return None;
     }
-    // BGRA → RGBA; JPEG-sourced thumbnails often carry a zeroed alpha channel —
-    // treat those as fully opaque.
-    let mut has_alpha = false;
-    for px in buf.as_chunks_mut::<4>().0 {
-        px.swap(0, 2);
-        if px[3] != 0 {
-            has_alpha = true;
-        }
+    let pixels = buf.as_chunks_mut::<4>().0;
+    if pixels.iter().all(|one| one[3] == 0) {
+        pixels.iter_mut().for_each(|one| one[3] = 255);
     }
-    if !has_alpha {
-        for px in buf.as_chunks_mut::<4>().0 {
-            px[3] = 255;
-        }
-    } else {
-        // Shell bitmaps are premultiplied ARGB; PNG wants straight alpha —
-        // un-premultiply or semi-transparent edges render darkened.
-        for px in buf.as_chunks_mut::<4>().0 {
-            let a = px[3] as u32;
-            if a > 0 && a < 255 {
-                for channel in px.iter_mut().take(3) {
-                    *channel = ((*channel as u32 * 255 + a / 2) / a).min(255) as u8;
-                }
+    Some((width as u32, height as u32, buf))
+}
+
+pub(crate) unsafe fn hbitmap_png(hbmp: HBITMAP) -> Option<Vec<u8>> {
+    let (width, height, mut buf) = bgra_of(hbmp)?;
+    // PNG wants red first, and its colours apart from how much is seen of them:
+    // together, what is half seen at an edge comes out dark.
+    for [blue, green, red, seen] in buf.as_chunks_mut::<4>().0 {
+        std::mem::swap(blue, red);
+        let all = u32::from(*seen);
+        if all > 0 && all < 255 {
+            for part in [blue, green, red] {
+                *part = ((u32::from(*part) * 255 + all / 2) / all).min(255) as u8;
             }
         }
     }
-    encode_png(width as u32, height as u32, &buf)
+    encode_png(width, height, &buf)
 }

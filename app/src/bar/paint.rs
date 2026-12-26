@@ -1446,6 +1446,20 @@ pub(super) struct Pixels {
 }
 
 impl Pixels {
+    /// As Windows gives them (`win::file_thumbnail`). It may have a larger one
+    /// at hand: not so much of it is kept.
+    pub(super) fn made((width, height, data): (u32, u32, Vec<u8>), side: u32) -> Self {
+        let whole = Self {
+            width,
+            height,
+            data,
+        };
+        match width.max(height) / side.max(1) {
+            0 | 1 => whole,
+            by => whole.smaller(by),
+        }
+    }
+
     /// Its colours as an effect leaves them: how much colour, and how much light.
     pub(super) fn coloured(mut self, how: [f32; 2]) -> Self {
         let all = super::vivid::matrix(how);

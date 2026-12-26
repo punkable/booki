@@ -9,6 +9,7 @@ use super::gauge::{Gauge, Sound, Trace, AUDIO};
 use super::hands::Held;
 use super::hunt::{FileHit, Hunt, Things};
 use super::menu::{self, Around};
+use super::motion;
 use super::notes::{self, Button, Devices, Note, Notes};
 use super::panel::{Panel, Used};
 use super::peek::Card;
@@ -882,7 +883,11 @@ impl Stage {
             self.hint.hide();
         }
         // The first waits for a hand that rests; the next one comes at once.
-        let waits = Duration::from_millis(if told { 60 } else { 450 });
+        let waits = if told {
+            motion::NEXT_NAME
+        } else {
+            motion::FIRST_NAME
+        };
         self.desk.name_at = named.is_some().then(|| Instant::now() + waits);
         self.desk.named = named;
     }
@@ -1219,12 +1224,12 @@ impl Stage {
                 });
             }
             Act::Finish(style) => {
-                let saved = config::update(|cfg| {
+                let saved = config::update_soon(|cfg| {
                     cfg.surface_style = style.into();
                     Ok(())
                 });
                 match saved {
-                    Ok(_) => {
+                    Ok(()) => {
                         crate::bar::look_again();
                         self.refresh();
                     }

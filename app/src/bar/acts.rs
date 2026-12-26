@@ -731,8 +731,11 @@ impl Stage {
         if self.hint.shows() {
             self.warm = now + Duration::from_millis(500);
         }
-        self.hint_at =
-            speaks.map(|_| now + Duration::from_millis(if now < self.warm { 40 } else { 400 }));
+        let waits = match now < self.warm {
+            true => super::motion::NEXT_NAME,
+            false => super::motion::FIRST_NAME,
+        };
+        self.hint_at = speaks.map(|_| now + waits);
         if speaks.is_none() || now >= self.warm {
             self.hint.hide();
         }
