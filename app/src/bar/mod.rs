@@ -112,6 +112,8 @@ mod sky;
 mod spell;
 mod sums;
 pub(crate) mod tiles;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod turns;
 #[cfg(windows)]
 mod vivid;
 mod warmth;

@@ -33,6 +33,7 @@ export default {
   "release231.swift": "Tudo está lá assim que você clica, sem tranco. Se gosta de ver o movimento, escolha Fluidas, ou Nenhuma: o visor de Aparência mostra a que você escolher.",
   "release231.taskbar": "O dock sai logo acima da barra de tarefas, e não mais de baixo dela. Com a barra oculta, sai da borda da tela.",
   "release231.back": "O dock volta sozinho depois de um jogo, um filme ou uma captura de tela, se não houver nada por cima. Se você o esconder à mão, ele fica escondido.",
+  "release231.touch": "O dock responde à sua mão: um ícone cede quando você o pressiona, e interruptores e seletores deslizam até o lugar. Num menu, uma letra leva ao que começa com ela. O texto pequeno se lê melhor com Vidro e Sem fundo.",
   "release231.calm": "Materiais mais serenos: Tinta pega menos cor do que está atrás, Vidro tem uma só borda fina e sem brilho, e os painéis, seus cantos sem nada do Windows aparecendo.",
   "release230.headline": "Uma aparência nova e um dock que pensa com você",
   "release230.glass": "Um material novo, Tinta: o que está atrás se funde e deixa só a cor, quase preto à noite e névoa de dia. E o vidro também é novo, claro no centro e com luz na borda.",

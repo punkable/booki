@@ -526,7 +526,7 @@ export default {
   "finish.densityHint": "Lower is clearer. Higher covers more and is easier to read.",
   "finish.desc": "What it is made of. Rest on one to try it.",
   "finish.glass": "Glass",
-  "finish.glassHint": "Clear in the middle, with the light at its edge",
+  "finish.glassHint": "Thin and frosted: more of what is behind",
   "finish.ink": "Ink",
   "finish.inkHint": "Dense, steeped in the colours behind: almost black by night, a mist by day",
   "finish.none": "No background",

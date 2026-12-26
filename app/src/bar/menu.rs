@@ -680,6 +680,7 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
         cells,
         view: [fixed, tall - fixed - PAD],
         long: whole - fixed - PAD,
+        letters: true,
         ..Default::default()
     })
 }

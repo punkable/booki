@@ -1413,6 +1413,7 @@ impl Stage {
             self.moves = !notch;
             return;
         }
+        self.wave.pressed = (0..self.shown.len()).find(|&at| self.pressed(at) && !dragging);
         let mut rests = self.wave.step(along.filter(|_| grows), how, dt);
         rests &= notch & self.step_spell();
         // While it lasts, the spell has them.

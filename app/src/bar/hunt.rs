@@ -570,6 +570,7 @@ impl Hunt {
             field: Some(Field::new(&self.query, 256)),
             hint: words.get("launcher.placeholder").into(),
             tint: None,
+            letters: false,
         }
     }
 }

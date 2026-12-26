@@ -210,10 +210,13 @@ fn legible(fill: Rgb, ink: Rgb, behind: [f32; 2]) -> f32 {
     // Light ink fears a light backdrop, dark ink a dark one.
     let back = [behind[usize::from(light)].round() as u8; 3];
     // A widget's text sits on a plate of the ink itself.
-    let plate = if light { 0.07 } else { 0.0 };
+    let plate = if light { 0.08 } else { 0.0 };
+    // So much for the ink itself that the small words, which have less of it,
+    // are read too.
+    let enough = if light { 7.6 } else { 4.6 };
     (0..100)
         .map(|step| step as f32 / 100.0)
-        .find(|alpha| contrast(ink, mix(mix(back, fill, *alpha), ink, plate)) >= 4.5)
+        .find(|alpha| contrast(ink, mix(mix(back, fill, *alpha), ink, plate)) >= enough)
         .unwrap_or(1.0)
 }
 
@@ -434,6 +437,38 @@ mod tests {
                     });
                     let least = worst[0].min(worst[1]);
                     assert!(least >= 4.4, "{theme} {colour} {style}: {least}");
+                }
+            }
+        }
+    }
+
+    /// The small words of a widget, over the worst that can be behind the dock.
+    #[test]
+    fn the_small_words_are_read_too() {
+        for theme in ["light", "dark"] {
+            for style in STYLES {
+                for strength in [0, 60, 100] {
+                    let look = look(|c| {
+                        c.theme = theme.into();
+                        c.surface_style = style.into();
+                        c.material_strength = strength;
+                    });
+                    let (fill, alpha) = look.fill;
+                    let alpha = 1.0 - (1.0 - alpha) * (1.0 - look.under);
+                    let left = match look.back {
+                        Back::Ink(dark) => INK_LIGHT[usize::from(!dark)].min(1.0),
+                        _ => 1.0,
+                    };
+                    let plate = if look.dark { 0.08 } else { 0.5 };
+                    let least = [BLACK, WHITE]
+                        .map(|back| {
+                            let ground = mix(mix(BLACK, back, left), fill, alpha);
+                            let ground = mix(ground, WHITE, plate);
+                            contrast(mix(ground, look.ink, 0.68), ground)
+                        })
+                        .into_iter()
+                        .fold(f32::MAX, |a, b| a.min(b as f32));
+                    assert!(least >= 4.4, "{theme} {style} {strength}: {least:.2}");
                 }
             }
         }

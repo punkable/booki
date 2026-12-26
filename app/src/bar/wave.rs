@@ -2,8 +2,11 @@
 //! the one that is pointed at stays where it is. The same rules as the page's
 //! (src/dock/magnify.js), worked out once per frame.
 
-/// Seconds to close about 63% of the way.
-const TAU: f32 = 0.045;
+/// How hard it pulls when it does not bounce: there in about a seventh of a
+/// second, and turned round half way it keeps the speed it had.
+const PULL: f32 = 34.0;
+/// What is held down gives this much.
+const PRESSED: f32 = 0.92;
 const STIFFNESS: f32 = 520.0;
 /// About half of critical: one bounce that is seen.
 const DAMPING: f32 = 24.0;
@@ -45,6 +48,8 @@ pub(crate) struct Manner {
 pub(crate) struct Wave {
     items: Vec<Item>,
     now: Vec<(Pose, Pose)>,
+    /// The one that is held down.
+    pub(crate) pressed: Option<usize>,
 }
 
 impl Wave {
@@ -53,6 +58,7 @@ impl Wave {
         Self {
             now: vec![(REST, still); items.len()],
             items,
+            pressed: None,
         }
     }
 
@@ -105,13 +111,11 @@ impl Wave {
     /// Move everything `dt` seconds on. True once all of it rests.
     pub(crate) fn step(&mut self, pointer: Option<f32>, how: Manner, dt: f32) -> bool {
         let dt = dt.clamp(0.0, 0.1);
-        let close = if how.calm {
-            1.0
-        } else {
-            1.0 - (-dt / TAU).exp()
-        };
         let mut rests = true;
-        let wanted = self.wanted(pointer, how);
+        let mut wanted = self.wanted(pointer, how);
+        if let Some(pose) = self.pressed.and_then(|at| wanted.get_mut(at)) {
+            pose.scale *= PRESSED;
+        }
         for ((pose, speed), target) in self.now.iter_mut().zip(wanted) {
             for (value, speed, target, near) in [
                 (&mut pose.scale, &mut speed.scale, target.scale, 0.002),
@@ -126,9 +130,16 @@ impl Wave {
                         *value += *speed * step;
                         left -= STEP;
                     }
+                } else if how.calm {
+                    (*value, *speed) = (target, 0.0);
                 } else {
-                    *value += (target - *value) * close;
-                    *speed = 0.0;
+                    // The spring that does not go past, exactly: it is the same
+                    // however many pictures a second there are.
+                    let off = *value - target;
+                    let push = *speed + PULL * off;
+                    let left = (-PULL * dt).exp();
+                    *value = target + (off + push * dt) * left;
+                    *speed = (push - PULL * (off + push * dt)) * left;
                 }
                 // At rest is there and no longer moving: a spring crosses it.
                 if (target - *value).abs() > near || speed.abs() > near * 20.0 {
@@ -196,6 +207,25 @@ mod tests {
             pose.scale
         };
         assert!((after(60.0) - after(240.0)).abs() < 0.005);
+    }
+
+    #[test]
+    fn what_is_held_down_gives_and_comes_back_with_no_jump() {
+        let mut wave = Wave::new(bar());
+        wave.pressed = Some(5);
+        let mut before = 1.0;
+        let mut turn = |wave: &mut Wave, pictures: usize| {
+            for _ in 0..pictures {
+                wave.step(None, HOW, 1.0 / 60.0);
+                let now = wave.poses().nth(5).unwrap().scale;
+                assert!((now - before).abs() < 0.03, "{before} {now}");
+                before = now;
+            }
+            before
+        };
+        assert!(turn(&mut wave, 3) < 0.98, "at once, a widget too");
+        wave.pressed = None;
+        assert!(turn(&mut wave, 30) == 1.0);
     }
 
     #[test]

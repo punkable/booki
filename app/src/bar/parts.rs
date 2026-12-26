@@ -28,6 +28,10 @@ pub(super) struct Mood<'a> {
     pub focus: bool,
     /// How far it has opened under the hand (0–1).
     pub grow: f32,
+    /// How far it is from what it was to what it is, once it was turned (1: it
+    /// is there), and of a tray of choices where what is chosen is meanwhile.
+    pub turn: f32,
+    pub slides: Option<Box4>,
     pub field: Option<&'a Field>,
     /// Said while the field is empty.
     pub hint: &'a str,
@@ -479,21 +483,36 @@ fn many(size: f32, tall: f32) -> Type {
 fn switch(pen: &Pen, on: bool, at: Box4, mood: &Mood) -> Result<()> {
     let [x, y, w, h] = at;
     let round = Corner::Round(h / 2.0);
-    if on {
-        pen.plate(at, round, (mood.skin.accent, 1.0))?;
-    } else {
+    // How much of it is on: all or nothing, but while it is turned.
+    let part = if on { mood.turn } else { 1.0 - mood.turn };
+    if part < 1.0 {
         pen.plate(at, round, mood.ink(0.06))?;
         pen.line(at, round, 1.0, mood.ink(0.55))?;
     }
+    if part > 0.0 {
+        pen.plate(at, round, (mood.skin.accent, part))?;
+    }
     let side = if mood.over { h - 6.0 } else { h - 8.0 };
-    let from = if on { x + w - h / 2.0 } else { x + h / 2.0 };
-    let knob = [from - side / 2.0, y + (h - side) / 2.0, side, side];
-    let ink = if on {
+    let middle = x + h / 2.0 + (w - h) * part;
+    // It stretches a little on its way.
+    let long = side + 5.0 * (1.0 - (part * 2.0 - 1.0).abs());
+    let knob = [middle - long / 2.0, y + (h - side) / 2.0, long, side];
+    let ink = if part > 0.5 {
         (mood.skin.on_accent, 1.0)
     } else {
         mood.ink(0.72)
     };
     pen.plate(knob, Corner::Round(side / 2.0), ink)
+}
+
+/// What is chosen among several on a tray.
+fn picked(pen: &Pen, at: Box4, mood: &Mood) -> Result<()> {
+    let [x, y, w, h] = at;
+    let light = if mood.skin.dark { 0.14 } else { 1.0 };
+    pen.plate(at, Corner::Round(6.0), ([255; 3], light))?;
+    pen.line(at, Corner::Round(6.0), 1.0, mood.ink(0.08))?;
+    let mark = [x + w / 2.0 - 8.0, y + h - 4.0, 16.0, 3.0];
+    pen.plate(mark, Corner::Round(1.5), (mood.skin.mark, 1.0))
 }
 
 /// A row that can be used, inside its card.
@@ -1265,6 +1284,19 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.plate(*bar, round, (fill, part))?;
             pen.line(*bar, round, 1.0, mood.ink(0.13))?;
         }
+        Look::Tinted(glyph, colour) => {
+            // As a widget stands on the dock: on a veil, not on a colour.
+            let round = Corner::Soft(w * 0.28);
+            let (fill, line) = if mood.skin.dark {
+                (0.1, 0.09)
+            } else {
+                (0.62, 0.7)
+            };
+            pen.plate(at, round, ([255; 3], fill))?;
+            pen.line(at, round, 1.0, ([255; 3], line))?;
+            let tint = crate::colour::mix(*colour, mood.skin.ink, 0.22);
+            pen.glyph(glyph, centered(at, w * 0.52), (tint, 1.0))?;
+        }
         Look::Pin(line, lost) => {
             let on = cell.on == Some(true);
             if *line {
@@ -1537,19 +1569,17 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Tray => {
             pen.plate(at, Corner::Round(CARD), mood.ink(0.06))?;
             pen.line(at, Corner::Round(CARD), 1.0, mood.ink(0.06))?;
+            if let Some([left, top, wide, tall]) = mood.slides {
+                picked(pen, [x + left, y + top, wide, tall], mood)?;
+            }
         }
         Look::Segment => {
             let on = cell.on == Some(true);
             if on {
-                let fill = if mood.skin.dark {
-                    ([255; 3], 0.14)
-                } else {
-                    ([255; 3], 1.0)
-                };
-                pen.plate(at, Corner::Round(6.0), fill)?;
-                pen.line(at, Corner::Round(6.0), 1.0, mood.ink(0.08))?;
-                let mark = [x + w / 2.0 - 8.0, y + h - 4.0, 16.0, 3.0];
-                pen.plate(mark, Corner::Round(1.5), (mood.skin.mark, 1.0))?;
+                // On its way, the tray has it.
+                if mood.turn >= 1.0 {
+                    picked(pen, at, mood)?;
+                }
             } else {
                 light(pen, at, 6.0, mood)?;
             }

@@ -526,7 +526,7 @@ export default {
   "finish.densityHint": "Menos es más claro. Más tapa más y se lee mejor.",
   "finish.desc": "De qué está hecho. Pasa el ratón para probarlo.",
   "finish.glass": "Vidrio",
-  "finish.glassHint": "Claro en el centro, con la luz en el borde",
+  "finish.glassHint": "Fino y esmerilado: deja ver más lo de detrás",
   "finish.ink": "Tinta",
   "finish.inkHint": "Denso, teñido por lo que hay detrás: casi negro de noche, niebla de día",
   "finish.none": "Sin fondo",

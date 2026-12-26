@@ -182,7 +182,7 @@ fn styles() -> [(&'static str, Value); 6] {
             of(
                 ["ink", "auto", "custom", "#dfaa75", "system"],
                 [48, 8, 17],
-                1.25,
+                1.0,
             ),
         ),
         (
@@ -198,7 +198,7 @@ fn styles() -> [(&'static str, Value); 6] {
             of(
                 ["solid", "wallpaper", "wallpaper", "#dfaa75", "system"],
                 [48, 8, 18],
-                1.25,
+                1.0,
             ),
         ),
         (
@@ -214,7 +214,7 @@ fn styles() -> [(&'static str, Value); 6] {
             of(
                 ["solid", "auto", "custom", "#8d96a3", "dark"],
                 [44, 6, 22],
-                1.15,
+                1.0,
             ),
         ),
         (
@@ -415,8 +415,8 @@ pub(super) fn page(to: &mut Build) {
         to.t("look.tiles"),
         to.t("look.tilesHint"),
     );
-    to.toggle("magnification", true, to.t("be.magnify"), "");
-    if to.on("magnification", true) {
+    to.toggle("magnification", false, to.t("be.magnify"), "");
+    if to.on("magnification", false) {
         let now = (to.number("zoom", 1.25) * 100.0)
             .round()
             .clamp(110.0, 150.0);

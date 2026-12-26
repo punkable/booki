@@ -33,6 +33,7 @@ export default {
   "release231.swift": "Things are there as you click, without a jolt. If you like to see them move, choose Fluid, or None: the viewer in Appearance plays the one you pick.",
   "release231.taskbar": "The dock comes out right over the taskbar, and no longer from under it. With the taskbar hidden, it comes from the edge of the screen.",
   "release231.back": "The dock comes back by itself after a game, a film or a capture of the screen that ends with nothing over it. Sent away by hand, it stays away.",
+  "release231.touch": "The dock answers your hand: an icon gives when you press it, and switches and choices slide to their place. In a menu, a letter takes you to what begins with it. Small words are easier to read on Glass and No background.",
   "release231.calm": "Calmer materials: Ink takes less colour from what is behind, Glass has one thin edge and no glow, and panels have their corners and nothing of Windows’ behind them.",
   "release230.headline": "A new look, and a dock that thinks with you",
   "release230.glass": "A new material, ink: what is behind melts and keeps only its colour, almost black by night and a mist by day. And the glass is new too, clear in the middle and bright at its edge.",

@@ -229,6 +229,8 @@ pub(super) struct Panel {
     pub over: Option<usize>,
     /// Where the cell under the hand is, and since when it is.
     lit: ([f32; 4], Instant),
+    /// What was turned just now, and when.
+    turned: Option<(Vec<super::turns::Turn>, Instant)>,
     pub focus: Option<usize>,
     /// The keyboard was used: its place is shown.
     keys: bool,
@@ -472,6 +474,7 @@ impl Panel {
                 wanted: 0.0,
                 press: None,
                 loose: String::new(),
+                turned: None,
                 carries: false,
                 mark: None,
                 radius: ROUND,
@@ -672,6 +675,16 @@ impl Panel {
                 new.is_some_and(|new| is(new) || (new.name == old.name && new.stops()))
             });
             self.focus = near.or_else(|| sheet.cells.iter().position(is));
+        }
+        // What is turned is seen to turn; a page that is another one is not.
+        let turned = match again && !self.calm {
+            true => super::turns::turns(&self.sheet.cells, &sheet.cells),
+            false => Vec::new(),
+        };
+        if !turned.is_empty() {
+            self.turned = Some((turned, Instant::now()));
+        } else if self.sheet.cells.len() != sheet.cells.len() {
+            self.turned = None;
         }
         self.sheet = sheet;
         // The caret stays where it was.
@@ -1441,6 +1454,13 @@ impl Panel {
             if letter.is_control() || (letter == ' ' && self.loose.is_empty()) {
                 return;
             }
+            if self.sheet.letters {
+                if let Some(at) = self.sheet.begins(self.focus, letter) {
+                    self.keys = true;
+                    self.go(Some(at));
+                }
+                return;
+            }
             if self.sheet.field.is_none() {
                 // Several can come before there is where to write them.
                 self.loose.push(letter);
@@ -1752,6 +1772,14 @@ impl Panel {
         if self.writing() {
             self.dirty = true; // the caret
         }
+        if let Some((_, since)) = &self.turned {
+            // Once more when it is there.
+            if since.elapsed().as_secs_f32() > super::turns::LONG {
+                self.turned = None;
+            }
+            self.dirty = true;
+            rests = false;
+        }
         let lit = self.over.and_then(|at| self.sheet.cells.get(at));
         if lit.is_some_and(|cell| matches!(cell.look, Look::Scene(_))) && self.grown() < 1.0 {
             self.dirty = true; // it opens
@@ -1773,6 +1801,33 @@ impl Panel {
             }
         }
         rests
+    }
+
+    /// How far a cell is from what it was, and where what is chosen on a tray
+    /// is meanwhile.
+    fn turning(&self, at: usize) -> (f32, Option<[f32; 4]>) {
+        use super::turns::{Turn, LONG};
+        let Some((turns, since)) = &self.turned else {
+            return (1.0, None);
+        };
+        let part = super::body::spring(since.elapsed().as_secs_f32() / LONG);
+        for turn in turns {
+            match *turn {
+                Turn::Switch(cell) if cell == at => return (part, None),
+                Turn::Slides { chosen, .. } if chosen == at && part < 1.0 => return (part, None),
+                Turn::Slides { tray, chosen, from } if tray == at && part < 1.0 => {
+                    let cells = &self.sheet.cells;
+                    let (Some(tray), Some(to)) = (cells.get(tray), cells.get(chosen)) else {
+                        continue;
+                    };
+                    let [x, y, w, h] = to.at;
+                    let to = [x - tray.at[0], y - tray.at[1], w, h];
+                    return (1.0, Some(grow::between(from, to, part)));
+                }
+                _ => {}
+            }
+        }
+        (1.0, None)
     }
 
     /// How far what the hand is on has opened (0–1).
@@ -1885,6 +1940,7 @@ impl Panel {
             let here = self.focus == Some(at);
             let pressed = self.press.as_ref().and_then(|press| press.cell) == Some(at);
             let writes = cell.writes();
+            let (turn, slides) = self.turning(at);
             let mood = Mood {
                 skin,
                 find,
@@ -1898,6 +1954,8 @@ impl Panel {
                 },
                 field: sheet.field.as_ref().filter(|_| writes),
                 hint: &sheet.hint,
+                turn,
+                slides,
                 caret,
                 shift: self.shift,
             };
@@ -2013,6 +2071,8 @@ impl Panel {
             grow: f32::from(u8::from(over || focus)),
             field: self.sheet.field.as_ref().filter(|_| writes),
             hint: &self.sheet.hint,
+            turn: 1.0,
+            slides: None,
             caret,
             shift: self.shift,
         };

@@ -338,7 +338,7 @@ fn sought() -> &'static Sought {
 }
 
 /// Letters without their accents, all small.
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     let bare = |c: char| match c {
         'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
         'é' | 'è' | 'ê' | 'ë' => 'e',
@@ -538,6 +538,7 @@ impl Prefs {
                 _ => cells_hint,
             },
             tint: None,
+            letters: false,
         };
         (sheet, there)
     }

@@ -1,5 +1,6 @@
 //! The dock as it is, in the page of the apps: one bar, in its order, with its
 //! lines as thin as they are. What is picked opens under it.
+use super::super::cards;
 use super::super::flyout::COLOURS;
 use super::super::sheet::{Act, Cell, Kind, Look, Menu};
 use super::super::tiles::name_of;
@@ -114,7 +115,14 @@ fn icon(to: &mut Build, pin: &PinnedApp, at: [f32; 4]) {
         let less = if pin.kind == "trash" { 9.0 } else { 0.0 };
         let [x, y, w, h] = at;
         let inside = [x + less, y + less, w - 2.0 * less, h - 2.0 * less];
-        to.push(face(pin, inside));
+        to.push(match pin.kind.as_str() {
+            "widget" => {
+                let widget = cards::widget_of(pin);
+                let look = Look::Tinted(cards::glyph_of(widget), cards::accent(widget));
+                Cell::new(inside, look, "")
+            }
+            _ => face(pin, inside),
+        });
     }
     // Over its icon: what tells that it is picked is around it.
     to.push(cell.does(act("pin-fold", &pin.id)));

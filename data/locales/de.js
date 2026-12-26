@@ -526,7 +526,7 @@ export default {
   "finish.densityHint": "Weniger ist klarer. Mehr deckt stärker und ist besser lesbar.",
   "finish.desc": "Woraus es besteht. Zeige darauf, um es zu testen.",
   "finish.glass": "Glas",
-  "finish.glassHint": "In der Mitte klar, das Licht am Rand",
+  "finish.glassHint": "Dünn und mattiert: mehr vom Hintergrund",
   "finish.ink": "Tinte",
   "finish.inkHint": "Dicht, getränkt in den Farben dahinter: nachts fast schwarz, tags wie Nebel",
   "finish.none": "Ohne Hintergrund",

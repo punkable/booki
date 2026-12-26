@@ -234,6 +234,8 @@ pub(crate) enum Look {
     Side,
     /// A glyph on a little plate.
     Chip(&'static str),
+    /// A glyph in its colour, on a veil: a widget where the dock is arranged.
+    Tinted(&'static str, Rgb),
     /// A round button; a quiet one has no plate.
     Round(&'static str, bool),
     /// An agent and how it is: at work, waiting or in trouble.
@@ -538,6 +540,8 @@ pub(crate) struct Sheet {
     pub hint: String,
     /// A colour of its own, for a group.
     pub tint: Option<Rgb>,
+    /// A letter goes to the next one that begins with it: a menu.
+    pub letters: bool,
 }
 
 impl Sheet {
@@ -562,6 +566,20 @@ impl Sheet {
         self.cells
             .iter()
             .rposition(|cell| (cell.stops() || cell.menu.is_some()) && inside(cell))
+    }
+
+    /// The next one after `from` whose name begins with that letter, with or
+    /// without its accent.
+    pub(crate) fn begins(&self, from: Option<usize>, letter: char) -> Option<usize> {
+        let first = |text: &str| super::prefs::plain(text).chars().next();
+        let letter = first(&letter.to_string())?;
+        let many = self.cells.len();
+        let after = from.map_or(0, |at| at + 1);
+        let mut all = (0..many).map(|step| (after + step) % many.max(1));
+        all.find(|&at| {
+            let cell = &self.cells[at];
+            cell.stops() && first(&cell.name) == Some(letter)
+        })
     }
 
     /// Where the keyboard goes from a cell.

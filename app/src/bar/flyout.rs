@@ -472,6 +472,7 @@ impl Flyout {
             field,
             hint,
             tint: colour,
+            letters: false,
         }
     }
 
