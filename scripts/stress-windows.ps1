@@ -251,9 +251,9 @@ Use-Booki 'hands' @{} {
   $one = Get-Windows 'BookiPanel' | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -like 'Registry*' } | Select-Object -First 1
   if (-not $one) { Trouble 'hands: nothing in the group'; return }
   $at = $one.Current.BoundingRectangle; Point-At ($at.X + $at.Width / 2) ($at.Y + $at.Height / 2); Do-Mouse 2; Point-At 800 200 20; Start-Sleep -Milliseconds 400; Save-Picture 'hands-group'
-  Do-Mouse 4; $let = Get-Date; do { Start-Sleep -Milliseconds 400; $out = Get-Tile 'Registry' } until ($out -or ((Get-Date) - $let).TotalSeconds -gt 6)
+  Do-Mouse 4; $let = Get-Date; do { Start-Sleep -Milliseconds 400; $free = Get-Tile 'Registry' } until ($free -or ((Get-Date) - $let).TotalSeconds -gt 6)
   Save-Picture 'hands-group-after'; Say "hands, out of its group: $([int]((Get-Date) - $let).TotalMilliseconds) ms, $((Read-Ids) -join ', ')"
-  if (-not $out) { Trouble 'hands: it did not come out of its group' }
+  if (-not $free) { Trouble 'hands: it did not come out of its group' }
 }
 Remove-Item $desktop -Recurse -Force -ErrorAction SilentlyContinue
 # What it is made of, each over the same page.
