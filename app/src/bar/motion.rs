@@ -1,0 +1,118 @@
+//! How everything of Booki moves. There is one way, and it can be turned off.
+//!
+//! It is quick because of when things happen, not because little does: what is
+//! touched answers at once, most of the way is over in a tenth of a second and
+//! the rest is a soft end that nobody waits for. All of it is given to Windows'
+//! compositor, that moves pictures already painted: nothing is painted again
+//! because it moves.
+use std::time::Duration;
+
+pub(crate) type Box4 = [f32; 4];
+
+/// A panel, a menu or a notice comes out of what was touched, and goes.
+pub(crate) const COMES: Duration = Duration::from_millis(230);
+pub(crate) const GOES: Duration = Duration::from_millis(110);
+/// The dock out of its edge, and into it.
+pub(crate) const DOCK_COMES: Duration = Duration::from_millis(240);
+pub(crate) const DOCK_GOES: Duration = Duration::from_millis(150);
+/// The dock out of the notch, that is the same body, and into it.
+pub(crate) const FLOWS_OUT: Duration = Duration::from_millis(260);
+pub(crate) const FLOWS_IN: Duration = Duration::from_millis(190);
+/// A name beside the bar: it comes, it goes, and it goes along to the next.
+pub(crate) const NAME_COMES: Duration = Duration::from_millis(90);
+pub(crate) const NAME_GOES: Duration = Duration::from_millis(80);
+pub(crate) const NAME_FOLLOWS: Duration = Duration::from_millis(170);
+/// The bar makes room for somebody who dictates, and is back.
+pub(crate) const STEPS_ASIDE: Duration = Duration::from_millis(240);
+/// A switch that is turned, a choice that slides to another.
+pub(crate) const TURNS: Duration = Duration::from_millis(160);
+
+/// How far from its place a panel begins, in units, and how much smaller.
+pub(crate) const RISES: f32 = 10.0;
+pub(crate) const SHRINKS: f32 = 0.07;
+
+pub(crate) fn mix(a: f32, b: f32, part: f32) -> f32 {
+    a + (b - a) * part
+}
+pub(crate) fn between(a: Box4, b: Box4, part: f32) -> Box4 {
+    std::array::from_fn(|side| mix(a[side], b[side], part))
+}
+/// The smallest box with both in it.
+pub(crate) fn union(a: Box4, b: Box4) -> Box4 {
+    let (x, y) = (a[0].min(b[0]), a[1].min(b[1]));
+    let (right, low) = (
+        (a[0] + a[2]).max(b[0] + b[2]),
+        (a[1] + a[3]).max(b[1] + b[3]),
+    );
+    [x, y, right - x, low - y]
+}
+/// It begins and ends slowly: for what is only seen more or less.
+pub(crate) fn smooth(part: f32) -> f32 {
+    let part = part.clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
+}
+/// A spring that is let go: it sets off at once and arrives softly, without
+/// going past. How far it is at this part of its time: nine tenths of the way
+/// at the half of it.
+pub(crate) fn spring(time: f32) -> f32 {
+    const PULL: f32 = 7.8;
+    let at = |time: f32| 1.0 - (-PULL * time).exp() * (1.0 + PULL * time);
+    at(time.clamp(0.0, 1.0)) / at(1.0)
+}
+
+/// How far from its place it is (1: as far as it begins) and how much of it is
+/// seen, this part of its time after it was `from`. It can be read long before
+/// it rests; and what goes is out of the way from the first moment.
+pub(crate) fn fold(opens: bool, from: [f32; 2], time: f32) -> [f32; 2] {
+    let time = time.clamp(0.0, 1.0);
+    match opens {
+        true => [
+            mix(from[0], 0.0, spring(time)),
+            mix(from[1], 1.0, smooth(time / 0.36)),
+        ],
+        false => [
+            mix(from[0], 0.55, time * time),
+            mix(from[1], 0.0, 1.0 - (1.0 - time).powi(2)),
+        ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn most_of_the_way_is_over_at_once_and_nothing_goes_back() {
+        let ms = |all: Duration, ms: f32| ms / 1000.0 / all.as_secs_f32();
+        for all in [COMES, DOCK_COMES, FLOWS_OUT, NAME_FOLLOWS, STEPS_ASIDE] {
+            assert!(spring(ms(all, 135.0)) > 0.89, "{all:?} feels slow");
+            assert!(all <= Duration::from_millis(260), "{all:?} is waited for");
+        }
+        let mut last = 0.0;
+        for step in 0..=100 {
+            let now = spring(step as f32 / 100.0);
+            assert!(now >= last && now <= 1.0);
+            last = now;
+        }
+        assert_eq!((spring(0.0), spring(1.0)), (0.0, 1.0));
+    }
+
+    #[test]
+    fn a_panel_is_read_before_it_rests_and_turns_round_from_where_it_is() {
+        let [far, seen] = fold(true, [1.0, 0.0], 90.0 / 230.0);
+        assert!(seen > 0.98 && far < 0.25, "{far} {seen}");
+        assert_eq!(fold(true, [1.0, 0.0], 1.0), [0.0, 1.0]);
+        let half = fold(true, [1.0, 0.0], 0.3);
+        assert_eq!(fold(false, half, 0.0), half);
+        assert_eq!(fold(false, half, 1.0)[1], 0.0);
+        // Half seen a quarter of its time after it was told to go.
+        assert!(fold(false, [0.0, 1.0], 0.3)[1] < 0.5);
+    }
+
+    #[test]
+    fn a_box_with_both_and_one_between() {
+        let (a, b) = ([0.0, 0.0, 10.0, 10.0], [20.0, 5.0, 10.0, 15.0]);
+        assert_eq!(union(a, b), [0.0, 0.0, 30.0, 20.0]);
+        assert_eq!(between(a, b, 0.5), [10.0, 2.5, 10.0, 12.5]);
+    }
+}

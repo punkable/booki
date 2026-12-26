@@ -1,6 +1,7 @@
 //! The body that the notch and the dock are (body.rs), moved by Windows with
 //! its compositor: it is as smooth as the screen, whatever Booki does.
-use super::body::{mix, spring, Body};
+use super::body::Body;
+use super::motion::{mix, spring, FLOWS_IN, FLOWS_OUT};
 use super::skin::Tint;
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -20,8 +21,6 @@ use windows::UI::Composition::{
 };
 use windows_numerics::Vector2;
 
-const OUT: Duration = Duration::from_millis(300);
-const IN: Duration = Duration::from_millis(220);
 /// The shadow of the bar is let in, or taken away, in this much more.
 const RIM: Duration = Duration::from_millis(60);
 /// On its way from one to the other.
@@ -115,7 +114,7 @@ impl Liquid {
             None => 1.0,
         };
         let left = if out { 1.0 - from } else { from };
-        let whole = if out { OUT } else { IN };
+        let whole = if out { FLOWS_OUT } else { FLOWS_IN };
         let long = whole.mul_f32(left.clamp(0.3, 1.0));
         let way = Way {
             out,

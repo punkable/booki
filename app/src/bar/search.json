@@ -203,7 +203,7 @@
   [
    "motion.title",
    "appearance",
-   "animaciones animacion movimiento transiciones velocidad rapido instantaneo sencillas dinamicas efectos animations motion speed fast instant transitions"
+   "animaciones animacion movimiento transiciones velocidad rapido apagar efectos animations motion speed fast instant transitions"
   ],
   [
    "be.magnify",
@@ -216,7 +216,7 @@
    ""
   ],
   [
-   "be.anim",
+   "be.bounce",
    "appearance",
    ""
   ],
@@ -440,6 +440,6 @@
   "learn.week": "learn.on",
   "learn.known": "learn.on",
   "be.zoom": "be.magnify",
-  "be.anim": "be.magnify"
+  "be.bounce": "be.magnify"
  }
 }

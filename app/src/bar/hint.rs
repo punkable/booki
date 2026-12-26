@@ -1,4 +1,5 @@
 //! The name of what the pointer is on, beside the bar.
+use super::motion;
 use super::paint::{Corner, Paint, Pixels, Type};
 use super::screen::make_window;
 use super::skin::Skin;
@@ -32,8 +33,6 @@ pub(super) struct Hint {
     /// Nothing moves on this PC.
     pub calm: bool,
 }
-const COMES: Duration = Duration::from_millis(110);
-const GOES: Duration = Duration::from_millis(90);
 
 /// The part of the screen where names are seen: all that is free of it. The
 /// name moves in a window that never does, along the bar or with the hand that
@@ -82,9 +81,9 @@ impl Hint {
         if self.shown.take().is_none() {
             return;
         }
-        self.gone_at = Some(Instant::now() + GOES);
-        if self.calm || self.fade(0.0, GOES).is_err() {
-            self.due(Instant::now() + GOES);
+        self.gone_at = Some(Instant::now() + motion::NAME_GOES);
+        if self.calm || self.fade(0.0, motion::NAME_GOES).is_err() {
+            self.due(Instant::now() + motion::NAME_GOES);
         }
     }
 
@@ -111,6 +110,19 @@ impl Hint {
         way.InsertKeyFrame(1.0, to)?;
         way.SetDuration(long.into())?;
         self.visual.StartAnimation(h!("Opacity"), &way)
+    }
+
+    /// To the next one, from wherever it is.
+    fn goes_along(&self, there: Vector3) -> Result<()> {
+        let compositor = self.visual.Compositor()?;
+        let way = compositor.CreateVector3KeyFrameAnimation()?;
+        // What a spring does (motion.rs), as Windows writes it.
+        let ease = compositor
+            .CreateCubicBezierEasingFunction(Vector2::new(0.16, 0.9), Vector2::new(0.3, 1.0))?;
+        way.InsertExpressionKeyFrame(0.0, h!("this.StartingValue"))?;
+        way.InsertKeyFrameWithEasingFunction(1.0, there, &ease)?;
+        way.SetDuration(motion::NAME_FOLLOWS.into())?;
+        self.visual.StartAnimation(h!("Offset"), &way)
     }
 
     /// `beside` is the middle of what it speaks of, on the bar's inner side.
@@ -167,6 +179,7 @@ impl Hint {
             }
             // Only going along with the hand.
             if (&shown.0, &shown.1, &shown.2[2..]) == (&next.0, &next.1, &place[2..]) {
+                self.visual.StopAnimation(h!("Offset"))?;
                 self.visual.SetOffset(Vector3::new(off[0], off[1], 0.0))?;
                 self.put();
                 self.shown = Some(next);
@@ -203,17 +216,23 @@ impl Hint {
         let brush = paint.compositor.CreateSurfaceBrushWithSurface(&surface)?;
         self.visual.SetBrush(&brush)?;
         self.visual.SetSize(Vector2::new(w, h))?;
-        self.visual.SetOffset(Vector3::new(off[0], off[1], 0.0))?;
-        // From one to the next it is the same one: only the first comes in.
+        // From one to the next it is the same one: only the first comes in, and
+        // it goes along to where the hand is now.
+        let there = Vector3::new(off[0], off[1], 0.0);
+        if self.shown.is_some() && !self.calm {
+            self.goes_along(there)?;
+        } else {
+            self.visual.StopAnimation(h!("Offset"))?;
+            self.visual.SetOffset(there)?;
+        }
         if self.shown.is_none() {
             if self.gone_at.take().is_none() {
                 self.visual.StopAnimation(h!("Opacity"))?;
                 self.visual.SetOpacity(0.0)?;
             }
-            let long = if self.calm {
-                Duration::from_millis(1)
-            } else {
-                COMES
+            let long = match self.calm {
+                true => Duration::from_millis(1),
+                false => motion::NAME_COMES,
             };
             self.fade(1.0, long)?;
         }

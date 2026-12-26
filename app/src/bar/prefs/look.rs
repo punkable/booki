@@ -123,7 +123,7 @@ impl Build<'_> {
 }
 
 /// What a whole look is made of.
-pub(crate) const LOOK: [&str; 15] = [
+pub(crate) const LOOK: [&str; 14] = [
     "surfaceStyle",
     "materialStrength",
     "surfaceColor",
@@ -138,7 +138,6 @@ pub(crate) const LOOK: [&str; 15] = [
     "zoom",
     "magnifyStyle",
     "appTiles",
-    "motion",
 ];
 /// How it looks now, to come back to it or to keep it.
 pub(crate) fn look_of(now: &Value) -> Value {
@@ -279,11 +278,8 @@ pub(super) fn page(to: &mut Build) {
     let shown = tried.map_or_else(|| to.now.clone(), |(patch, _)| to.with(patch));
     let tall = (to.high * 0.27).clamp(104.0, 210.0);
     let [x, y, ..] = to.stage(&shown, tall);
-    let name = match (tried, &to.state.shows) {
-        (_, Some(how)) => {
-            let how = to.words.of("motion", how, "swift");
-            format!("{} · {how}", to.t("motion.title"))
-        }
+    let name = match (tried, to.state.shows) {
+        (_, true) => to.t("motion.title").to_string(),
         (Some((_, name)), _) => to.words.with("themes.trying", "name", name),
         _ => {
             let theme = worn.filter(|_| !making).map(|at| &all[at]);
@@ -395,20 +391,18 @@ pub(super) fn page(to: &mut Build) {
         to.slider(path, (now, range), (to.t(key), "", format!("{now:.0} px")));
     }
 
-    let now = to.text("motion", "swift").to_string();
-    let options = [
-        ("swift", to.t("motion.swift")),
-        ("fluid", to.t("motion.fluid")),
-        ("none", to.t("motion.none")),
-    ];
-    let hint = match now.as_str() {
-        _ if !to.eyes.world.animates => "motion.windows",
-        "fluid" => "motion.fluidHint",
-        "none" => "motion.noneHint",
-        _ => "motion.swiftHint",
-    };
-    let texts = (to.t("motion.title"), to.t(hint));
-    to.segments("motion", &now, texts, &options);
+    // Windows' own switch goes first: then there is nothing to choose.
+    let animates = to.eyes.world.animates;
+    let hint = to.t(if animates {
+        "motion.hint"
+    } else {
+        "motion.windows"
+    });
+    if animates {
+        to.toggle("animations", true, to.t("motion.title"), hint);
+    } else {
+        to.line(to.t("motion.title"), hint, [0.0; 2]);
+    }
     to.toggle(
         "appTiles",
         false,
@@ -422,13 +416,10 @@ pub(super) fn page(to: &mut Build) {
             .clamp(110.0, 150.0);
         let texts = (to.t("be.zoom"), "", format!("{now:.0}%"));
         to.slider("zoom", (now / 100.0, [1.1, 1.5, 0.05]), texts);
-        let now = to.text("magnifyStyle", "smooth");
-        let options = [
-            ("spring", to.t("anim.springShort")),
-            ("smooth", to.t("anim.smoothShort")),
-            ("off", to.t("anim.offShort")),
-        ];
-        to.segments("magnifyStyle", now, (to.t("be.anim"), ""), &options);
+        let bounces = to.text("magnifyStyle", "smooth") == "spring";
+        let next = if bounces { "smooth" } else { "spring" };
+        let act = Act::Pref(Pref::Set("magnifyStyle", next.into()));
+        to.switch(bounces, act, to.t("be.bounce"), "");
     }
     to.toggle("showLabels", true, to.t("be.showLabels"), "");
     to.toggle("showIndicators", true, to.t("be.showIndicators"), "");

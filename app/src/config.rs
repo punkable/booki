@@ -131,9 +131,6 @@ fn default_surface_style() -> String {
     // One finish for dock + notch.
     "ink".into()
 }
-fn default_motion() -> String {
-    "swift".into()
-}
 fn default_anim() -> String {
     "smooth".into()
 }
@@ -344,11 +341,10 @@ pub struct Config {
     pub native_material: bool,
     #[serde(default = "default_true")]
     pub always_on_top: bool,
-    /// How things open, are shut and move: "swift" (almost at once), "fluid"
-    /// (slower, and the dock opens out of the notch) or "none".
-    #[serde(default = "default_motion")]
-    pub motion: String,
-    /// Magnify animation style: "spring" | "smooth" | "off".
+    /// Things are seen to come, to go and to move.
+    #[serde(default = "default_true")]
+    pub animations: bool,
+    /// How the icons grow under the pointer: "smooth", or "spring" (they bounce).
     #[serde(default = "default_anim")]
     pub magnify_style: String,
     /// Global hotkey accelerator to toggle the dock (e.g. "Alt+Space"); empty = none.
@@ -525,6 +521,8 @@ pub struct Legacy {
     pub notch_edge: Option<String>,
     pub notch_style: Option<String>,
     pub multi_notch_enabled: bool,
+    /// "swift", "fluid" or "none", until 2.4.
+    pub motion: Option<String>,
 }
 
 fn default_hotkey_modifier() -> String {
@@ -540,7 +538,7 @@ fn default_notch_music() -> String {
 }
 
 fn default_reveal_delay() -> u32 {
-    300
+    120
 }
 
 fn default_notch_visibility() -> String {
@@ -587,7 +585,7 @@ impl Default for Config {
             glass_effect: String::new(),
             native_material: true,
             always_on_top: true,
-            motion: default_motion(),
+            animations: true,
             magnify_style: default_anim(),
             hotkey: String::new(),
             launcher_hotkey: default_launcher_hotkey(),
@@ -896,6 +894,36 @@ mod migration_tests {
         cfg.focus_if_running = false;
         assert!(!migrate(&mut cfg), "a later choice of off is kept");
         assert!(!cfg.focus_if_running);
+    }
+
+    #[test]
+    fn one_way_to_move_and_no_switch_that_undoes_another_at_rev_16() {
+        let old = |motion: &str, style: &str, delay: u32| {
+            let mut cfg: Config = serde_json::from_value(serde_json::json!({
+                "settingsRev": 15, "motion": motion, "magnification": true,
+                "magnifyStyle": style, "revealDelay": delay,
+                "looks": [{ "name": "Mine", "look": { "motion": motion, "zoom": 1.2 } }],
+            }))
+            .unwrap();
+            assert!(migrate(&mut cfg));
+            cfg
+        };
+        assert!(old("swift", "spring", 300).animations && old("fluid", "smooth", 300).animations);
+        assert!(!old("none", "smooth", 300).animations);
+        let off = old("swift", "off", 600);
+        assert_eq!(
+            (off.magnification, off.magnify_style.as_str()),
+            (false, "smooth")
+        );
+        assert_eq!(
+            (off.reveal_delay, old("swift", "spring", 300).reveal_delay),
+            (600, 120)
+        );
+        assert!(old("swift", "spring", 300).magnification);
+        let look = &old("swift", "smooth", 300).looks[0]["look"];
+        assert_eq!(look, &serde_json::json!({ "zoom": 1.2 }));
+        let kept = serde_json::to_value(off).unwrap();
+        assert!(kept.get("motion").is_none());
     }
 
     #[test]

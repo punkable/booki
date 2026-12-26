@@ -402,8 +402,8 @@ impl Stage {
                 .cast()
         };
         let ease = [
-            curve([0.0, 0.0], [0.0, 1.0])?,
-            curve([0.7, 0.0], [1.0, 0.5])?,
+            curve([0.12, 0.8], [0.2, 1.0])?,
+            curve([0.4, 0.0], [0.9, 0.6])?,
         ];
         let hands = Hands::new(false)?;
         let notch = Notch::new(&paint)?;
@@ -692,7 +692,7 @@ impl Stage {
             News::World(world) => {
                 self.world = *world;
                 self.world.animates = self.world.animations;
-                self.world.follow(&self.cfg.motion);
+                self.world.follow(self.cfg.animations);
                 self.hint.calm = !self.world.animations;
                 super::panel::read_at(self.world.text_scale);
             }
@@ -735,7 +735,7 @@ impl Stage {
         }
         self.stale = false;
         self.cfg = config::snapshot().as_ref().clone();
-        self.world.follow(&self.cfg.motion);
+        self.world.follow(self.cfg.animations);
         self.hint.calm = !self.world.animations;
         self.notch.sight.follow(&self.cfg);
         self.notch.touch();
@@ -930,7 +930,7 @@ impl Stage {
         } else if self.slides.is_some()
             && others
             && self.flows_until.is_none()
-            && !self.world.simple
+            && self.world.animations
         {
             self.begin_spell(&born, old, true);
         } else {
@@ -1354,10 +1354,7 @@ impl Stage {
             }
             self.over_changed();
         }
-        let grows = self.cfg.magnification
-            && self.cfg.magnify_style != "off"
-            && self.layout.beyond() <= 0.0
-            && !dragging;
+        let grows = self.cfg.magnification && self.layout.beyond() <= 0.0 && !dragging;
         let how = Manner {
             size: self.layout.size,
             zoom: self.cfg.zoom,
@@ -1525,7 +1522,7 @@ impl Stage {
     /// there is no notch for it, or nothing is to move.
     pub(super) fn flow(&mut self, out: bool) -> Option<Duration> {
         let [x, y, w, h] = self.bar;
-        if !self.world.animations || self.world.simple || w <= 0.0 {
+        if !self.world.animations || w <= 0.0 {
             return None;
         }
         let line = self.skin.as_ref()?.line;
@@ -1637,7 +1634,7 @@ impl Stage {
             let way = self.paint.compositor.CreateVector3KeyFrameAnimation()?;
             way.InsertExpressionKeyFrame(0.0, windows::core::h!("this.StartingValue"))?;
             way.InsertKeyFrameWithEasingFunction(1.0, self.base(), &self.ease[0])?;
-            let long = Duration::from_millis(300);
+            let long = super::motion::STEPS_ASIDE;
             way.SetDuration(long.into())?;
             self.slides_until.set(Some(Instant::now() + long));
             self.based.set([self.base().X, self.base().Y]);
@@ -1663,11 +1660,11 @@ impl Stage {
     /// rises a little, right there where it will be; with nothing under it, it
     /// comes from the end of the screen.
     pub(super) fn slide(&self, out: bool) -> Duration {
-        let pace = super::grow::pace(self.world.simple);
         let near = self.over_the_taskbar();
-        let long = if out { pace.comes } else { pace.goes };
-        // All of its depth is further than a few pixels.
-        let long = Duration::from_secs_f32(if near { long } else { long * 1.35 });
+        let long = match out {
+            true => super::motion::DOCK_COMES,
+            false => super::motion::DOCK_GOES,
+        };
         let moved = || -> Result<()> {
             let compositor = &self.paint.compositor;
             let (offset, seen) = (windows::core::h!("Offset"), windows::core::h!("Opacity"));
@@ -1679,7 +1676,7 @@ impl Stage {
                 return self.root.SetOffset(self.base());
             }
             let depth = match near {
-                true => pace.rises.min(self.cfg.edge_gap as f32 + 4.0),
+                true => super::motion::RISES.min(self.cfg.edge_gap as f32 + 4.0),
                 false => self.layout.depth + self.cfg.edge_gap as f32 + 8.0,
             } * self.scale;
             let hidden = match self.cfg.edge.as_str() {

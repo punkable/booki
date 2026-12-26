@@ -169,7 +169,7 @@ const SETTINGS: [(&str, Takes); 37] = [
         Takes::One(&["ink", "glass", "solid", "none"]),
     ),
     ("materialStrength", Takes::Number(0, 100)),
-    ("motion", Takes::One(&["swift", "fluid", "none"])),
+    ("animations", Takes::Flag),
     (
         "surfaceColor",
         Takes::OneOrColour(&["auto", "wallpaper", "accent"]),

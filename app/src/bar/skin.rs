@@ -24,8 +24,6 @@ pub(crate) struct World {
     pub animations: bool,
     /// What Windows says of it, whatever the person wants here.
     pub animates: bool,
-    /// Everything is there almost at once, and nothing changes its shape.
-    pub simple: bool,
     pub high_contrast: bool,
     pub text_scale: f32,
     pub wallpaper: Option<Picture>,
@@ -35,9 +33,8 @@ pub(crate) struct World {
 }
 impl World {
     /// As the person chose in Appearance; Windows' own switch goes first.
-    pub(crate) fn follow(&mut self, motion: &str) {
-        self.animations = self.animates && motion != "none";
-        self.simple = motion != "fluid";
+    pub(crate) fn follow(&mut self, animations: bool) {
+        self.animations = self.animates && animations;
     }
 }
 impl Default for World {
@@ -48,7 +45,6 @@ impl Default for World {
             transparency: true,
             animations: true,
             animates: true,
-            simple: true,
             high_contrast: false,
             text_scale: 100.0,
             wallpaper: None,

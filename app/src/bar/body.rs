@@ -1,26 +1,12 @@
 //! The dock comes out of the notch and goes back into it as one body: a single
 //! capsule, even and with round ends at every moment, that grows from the pill
 //! until it is the bar. Here is what it looks like; liquid.rs has Windows move it.
+use super::motion::{mix, smooth};
 use std::f32::consts::FRAC_PI_2;
 
 /// Points at each round corner, and along each side.
 const CORNER: usize = 7;
 const SIDE: usize = 21;
-
-pub(super) fn mix(a: f32, b: f32, part: f32) -> f32 {
-    a + (b - a) * part
-}
-fn smooth(part: f32) -> f32 {
-    let part = part.clamp(0.0, 1.0);
-    part * part * (3.0 - 2.0 * part)
-}
-/// A spring that is let go: it sets off at once and arrives softly, without
-/// going past. How far it is at this part of its time.
-pub(super) fn spring(time: f32) -> f32 {
-    const PULL: f32 = 7.5;
-    let at = |time: f32| 1.0 - (-PULL * time).exp() * (1.0 + PULL * time);
-    at(time.clamp(0.0, 1.0)) / at(1.0)
-}
 
 /// The two bodies it is between, along the edge and away from it. The bar goes
 /// from 0 to `long` and from 0 to `deep`.
@@ -135,7 +121,6 @@ mod tests {
             let ends = points.iter().filter(|[x, _]| x - left < 0.01).count();
             assert!(ends <= 2 && right > left && high > low, "{part}");
         }
-        assert!((0..50).all(|at| spring(at as f32 / 50.0) < spring((at + 1) as f32 / 50.0)));
     }
 
     #[test]

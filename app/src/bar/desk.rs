@@ -407,6 +407,11 @@ impl Stage {
         let (quiet, keys) = how;
         let card = matches!(anchor, Anchor::Corner(_));
         let at = self.spot(sheet.size, anchor);
+        let out_of = match anchor {
+            Anchor::Bar(along) => Some([along; 2]),
+            Anchor::Point(at) => Some(at),
+            Anchor::Open | Anchor::Corner(_) => None,
+        };
         let scale = self.panel_scale();
         let Some(skin) = &self.skin else { return };
         let panel = slot(&mut self.desk);
@@ -425,7 +430,7 @@ impl Stage {
         let panel = slot(&mut self.desk);
         if let Some(panel) = panel {
             panel.calm = !self.world.animations;
-            panel.simple = self.world.simple;
+            panel.out_of = out_of;
             panel.round(if card {
                 super::peek::RADIUS
             } else {
@@ -1008,8 +1013,8 @@ impl Stage {
             rests &= panel.step(paint, skin, &find, dt);
         }
         if let Some(prefs) = &mut desk.prefs {
-            if prefs.state.shows.is_some() {
-                // A way to move is being seen in the viewer.
+            if prefs.state.shows {
+                // How things move is being seen in the viewer.
                 prefs.panel.touch();
                 rests = false;
             }

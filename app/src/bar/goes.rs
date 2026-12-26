@@ -126,7 +126,7 @@ impl Stage {
         // They are one: an open notch turns into the dock. Only the dot, opened
         // to be read, stays beside it.
         let card = self.desk.card.as_ref().filter(|card| card.shown);
-        let card = card.map(|card| card.seen_body().at);
+        let card = card.map(|card| card.frame());
         let stays = card.is_some() && self.stays_open();
         self.card_into = card.filter(|_| !stays).map(|at| self.in_bar(at));
         let flows = self.flow(true).is_some();

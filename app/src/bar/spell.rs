@@ -79,9 +79,9 @@ pub(super) fn cast(part: Part, t: f32) -> Cast {
 
 /// Somebody took one off, or put one: no light and no turns, they all go to
 /// their place at once, and the bar with them.
-pub(super) const MOVES: f32 = 0.34;
+pub(super) const MOVES: f32 = 0.25;
 pub(super) fn step_aside(part: Part, t: f32) -> Cast {
-    let far = super::body::spring(t / MOVES);
+    let far = super::motion::spring(t / MOVES);
     if part.born {
         return Cast {
             scale: 0.4 + 0.6 * far,

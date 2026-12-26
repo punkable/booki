@@ -303,7 +303,7 @@ fn shown_moving(
     let far = seen.dock[0] * part;
     let draw = |pen: &Pen| stands(pen, sample, at, [ox * far, oy * far], false, mood);
     if seen.part < 1.0 {
-        let grown = super::grow::between(pill, [x, y, w, h], seen.part);
+        let grown = super::motion::between(pill, [x, y, w, h], seen.part);
         let ends = sample.skin.radius.min(sample.depth / 2.0) * part;
         let round = thin / 2.0 + (ends - thin / 2.0) * seen.part;
         pen.inside(grown, Corner::Round(round), |pen| {

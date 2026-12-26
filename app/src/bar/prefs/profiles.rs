@@ -65,7 +65,7 @@ const LABELS: [(&str, &str); 38] = [
     ("positionHotkeys", "sc.positions"),
     ("clipboardPersist", "clip.memory"),
     ("usageRecommendationsEnabled", "learn.on"),
-    ("motion", "motion.title"),
+    ("animations", "motion.title"),
     ("reduceTransparency", "overhaul.reduceTransparency"),
     ("captureVisible", "gen.captureVisible"),
 ];

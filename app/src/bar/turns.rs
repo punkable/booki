@@ -3,9 +3,6 @@
 //! and the next one; panel.rs paints it on its way.
 use super::sheet::{Box4, Cell, Look};
 
-/// How long it takes, in seconds.
-pub(crate) const LONG: f32 = 0.15;
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Turn {
     /// This one went on or off.
@@ -45,6 +42,23 @@ fn choices(cells: &[Cell], tray: usize) -> (Vec<&str>, Option<usize>) {
     (names, chosen)
 }
 
+/// A figure that goes on: the time that is left, before and after a second.
+fn counts(a: &Cell, b: &Cell) -> bool {
+    let figure = |cell: &Cell| {
+        let some = cell.name.chars().any(|one| one.is_ascii_digit());
+        let only = |one: char| one.is_ascii_digit() || ":.% ".contains(one);
+        some && cell.act.is_none() && cell.name.chars().all(only)
+    };
+    let alike = std::mem::discriminant(&a.look) == std::mem::discriminant(&b.look);
+    alike && figure(a) && figure(b)
+}
+/// Both sheets say the same, but for a figure that went on.
+pub(crate) fn alike(a: &[Cell], b: &[Cell]) -> bool {
+    let one = |(a, b): (&Cell, &Cell)| {
+        (a.name == b.name && a.id == b.id && a.act == b.act) || counts(a, b)
+    };
+    a.len() == b.len() && a.iter().zip(b).all(one)
+}
 /// What was turned from one to the other.
 pub(crate) fn turns(old: &[Cell], new: &[Cell]) -> Vec<Turn> {
     let mut all = Vec::new();
@@ -102,6 +116,17 @@ mod tests {
             all.push(Cell::new(at, Look::Segment, name).chosen(nth == which));
         }
         all
+    }
+
+    #[test]
+    fn a_figure_that_goes_on_is_the_same_thing() {
+        let of = |all: [&str; 2]| {
+            all.map(|name| Cell::new([0.0; 4], Look::Head, name))
+                .to_vec()
+        };
+        assert!(alike(&of(["14:30", "Focus"]), &of(["14:29", "Focus"])));
+        assert!(!alike(&of(["Open", "Mail"]), &of(["Open", "Code"])));
+        assert!(!alike(&of(["Open", "Mail"]), &of(["Open", "Mail"])[..1]));
     }
 
     #[test]

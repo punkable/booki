@@ -9,7 +9,7 @@ export const SEARCH_INDEX = [
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["ap.theme", "appearance"], ["themes.title", "appearance"], ["styles.title", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
   ["ap.iconSize", "appearance"], ["ap.spacing", "appearance"], ["ap.radius", "appearance"],
-  ["dock.more", "dock"], ["motion.title", "appearance"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.anim", "appearance"], ["overhaul.overflow", "dock"],
+  ["dock.more", "dock"], ["motion.title", "appearance"], ["be.magnify", "appearance"], ["be.zoom", "appearance"], ["be.bounce", "appearance"], ["overhaul.overflow", "dock"],
   ["be.showLabels", "appearance"], ["be.showIndicators", "appearance"], ["be.focusRunning", "dock"], ["be.alwaysOnTop", "dock"],
   ["be.taskbarFollow", "dock"],
   ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.week", "learning"], ["look.tiles", "appearance"], ["learn.known", "learning"], ["learn.forget", "learning"],
@@ -31,12 +31,12 @@ export const SEARCH_PARENT = {
   // Shown once a plan is connected.
   "assist.model": "assist.title", "assist.global": "assist.title", "assist.quota": "assist.title",
   "look.tiles": "finish.title", "learn.next": "learn.on", "learn.week": "learn.on", "learn.known": "learn.on",
-  "be.zoom": "be.magnify", "be.anim": "be.magnify",
+  "be.zoom": "be.magnify", "be.bounce": "be.magnify",
 };
 
 
 export const SEARCH_ALIASES = {
-  "motion.title": "animaciones animacion movimiento transiciones velocidad rapido instantaneo sencillas dinamicas efectos animations motion speed fast instant transitions",
+  "motion.title": "animaciones animacion movimiento transiciones velocidad rapido apagar efectos animations motion speed fast instant transitions",
   "ab.updates": "actualizar booki buscar actualizaciones update updates",
   "plugins.title": "plugins complementos instalar quitar configurar headsetcontrol audio yt-dlp descargas winget actualizaciones openrgb iluminacion librehardwaremonitor sensores temperaturas",
   "ap.theme": "tema theme claro oscuro light dark modo mode",

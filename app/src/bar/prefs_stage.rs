@@ -405,7 +405,7 @@ impl Stage {
         }
         open.state.page = page;
         open.state.trying = None;
-        open.state.shows = None;
+        open.state.shows = false;
         super::shows::stop();
         open.state.making = false;
         open.state.before = None;
@@ -1399,8 +1399,8 @@ impl Stage {
         let Some(open) = &mut self.desk.prefs else {
             return;
         };
-        if open.state.shows.is_some() && super::shows::now().is_none() {
-            open.state.shows = None;
+        if open.state.shows && super::shows::now().is_none() {
+            open.state.shows = false;
             self.show_prefs(Some(false));
         }
     }
@@ -1445,11 +1445,13 @@ impl Stage {
             }
             Pref::Set(path, value) => {
                 open.state.trying = None;
-                if path == "motion" && self.world.animates {
+                if path == "animations" {
                     // It is seen, and not only read.
-                    let how = value.as_str().unwrap_or_default();
-                    super::shows::begin(how);
-                    open.state.shows = Some(how.into());
+                    let shows = self.world.animates && value == json!(true);
+                    if shows {
+                        super::shows::begin();
+                    }
+                    open.state.shows = shows;
                 }
                 if path == "monitor" {
                     let screens = open.state.facts.screens.iter();

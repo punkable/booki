@@ -2,7 +2,7 @@
 use super::*;
 
 /// Latest config schema revision written by this build.
-pub const SETTINGS_REV: u32 = 15;
+pub const SETTINGS_REV: u32 = 16;
 
 /// Bring a config from any older build up to `SETTINGS_REV`. Pure, so the
 /// same steps run on load and on restored profiles and backups. Returns
@@ -65,14 +65,37 @@ pub fn migrate(cfg: &mut Config) -> bool {
         fresh_look(cfg);
         canonical_look(cfg);
     }
-    // rev 15: almost at once, for everybody but who wants nothing to move. The
-    // slower one was the default for a few days, and nobody chose it.
-    if cfg.settings_rev < 15 && cfg.motion != "none" {
-        cfg.motion = "swift".into();
+    // rev 16: one way to move, that is on or off. And the icons that grow under
+    // the pointer could be on and not move: that was off.
+    if cfg.settings_rev < 16 {
+        cfg.animations = cfg.legacy.motion.as_deref() != Some("none");
+        if cfg.magnify_style == "off" {
+            cfg.magnification = false;
+            cfg.magnify_style = default_anim();
+        }
+        // The dock was waited for: nobody chose what was there from the start.
+        if cfg.reveal_delay == 300 {
+            cfg.reveal_delay = default_reveal_delay();
+        }
+        for look in &mut cfg.looks {
+            forget_motion(look);
+        }
     }
     cfg.legacy = Legacy::default();
     cfg.settings_rev = SETTINGS_REV;
     true
+}
+
+/// A look that was kept says nothing any more of how things move.
+fn forget_motion(look: &mut serde_json::Value) {
+    match look {
+        serde_json::Value::Object(all) => {
+            all.shift_remove("motion");
+            all.values_mut().for_each(forget_motion);
+        }
+        serde_json::Value::Array(all) => all.iter_mut().for_each(forget_motion),
+        _ => {}
+    }
 }
 
 /// acrylic → glass; tinted → glass with its colour (black when it had none);

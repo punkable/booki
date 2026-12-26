@@ -128,7 +128,7 @@ $env:BOOKI_SAMPLE = @{
 } | ConvertTo-Json -Depth 5 -Compress
 function Use-Booki([string]$Label, [hashtable]$Look, [string]$Page, [scriptblock]$Then) {
   $null = New-Item -ItemType Directory -Force $data; Get-ChildItem $data -File | Where-Object Name -ne 'wallpaper.json' | Remove-Item -Force
-  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en'; iconSize = 46; spacing = 7; edgeGap = 14; magnification = $true; zoom = 1.35 }
+  $config = @{ pinned = $pins; theme = 'dark'; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 16; language = 'en'; iconSize = 46; spacing = 7; edgeGap = 14; magnification = $true; zoom = 1.35 }
   foreach ($key in $Look.Keys) { $config[$key] = $Look[$key] }
   $config | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   $env:BOOKI_PREFS = if ($Page) { $Page } else { $null }; $null = [Booki.Desk]::SetCursorPos(4, 4)
@@ -217,7 +217,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
       $camera = [Diagnostics.Process]::Start($info); Start-Sleep -Milliseconds 1500; try { & $Do } catch { Say "$Label`: $_" }; & $turn 'end'; Start-Sleep -Milliseconds 400; $camera.StandardInput.Write('q'); $null = $camera.WaitForExit(30000); Say "$Label`: $($script:told -join ', ')" }
     $ways = if ($env:BOOKI_WAYS) { $env:BOOKI_WAYS -split ' ' } else { @('') }
     foreach ($how in $ways) {
-      $look = @{ theme = 'light'; pinned = $nice; magnification = $false } + $ink; if ($how) { $look.motion = $how }
+      $look = @{ theme = 'light'; pinned = $nice; magnification = $false } + $ink; if ($how) { $look.animations = $how -ne 'none' }
       Use-Booki "pace-panels$how" $look '' { $null = [Booki.Desk]::SetCursorPos(960, 460)
         $folder = Find-Tile 'Holidays*'; $group = Find-Tile 'Studio*'; $app = Find-Tile 'Mail*'; $clock = Find-Tile 'Clock*'
         & $shoot "pace-panels$how" { foreach ($n in 1..3) { & $press 'folder' $folder; & $press 'folder shuts' $null; & $press 'group' $group; & $key 'group shuts' '{ESC}'; & $press 'menu' $app 700 8 16; & $key 'menu shuts' '{ESC}'; & $press 'clock' $clock; & $key 'clock shuts' '{ESC}'; & $key 'finds' '^% '; & $key 'finds shuts' '{ESC}' } } }
@@ -238,9 +238,9 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
         Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; Mark 'menuShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
         & $press 'clock' $clock; Mark 'clockShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Slide-To 960 420 200
         Mark 'finds'; [System.Windows.Forms.SendKeys]::SendWait('^% '); Start-Sleep -Milliseconds 1100; Mark 'findsShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
-    # The other two ways: slower, or with nothing that moves.
+    # With the dock out of the notch, and with nothing that moves.
     foreach ($how in 'fluid', 'none') {
-      Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; motion = $how; autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { & $away
+      Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; animations = ($how -ne 'none'); autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { & $away
         Film-It "moves-$how" { param($watch) $pill = Find-In 'BookiHands' 'Show*'; Slide-To $pill[0] $pill[1] 250; Mark 'dock'; Push-Button; Start-Sleep -Milliseconds 900; $folder = Find-Tile 'Holidays*'; & $press 'folder' $folder; & $press 'folderShuts' $folder; Mark 'leaves'; Slide-To 960 420 200; Start-Sleep -Milliseconds 1500; Mark 'end' } }
     }
     Use-Booki 'moves-tiles' (@{ theme = 'light'; pinned = $nice } + $ink) '' { & $away
@@ -262,9 +262,9 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
         Film-It "moves-$how" { param($watch) foreach ($n in 1, 2) { $pill = Find-In 'BookiHands' 'Show*'; if (-not $pill) { throw 'there is no notch' }; Slide-To $pill[0] $pill[1] 250; Mark "dock$n"; Push-Button; Start-Sleep -Milliseconds 1100; Mark "leaves$n"; Slide-To 960 420 200; Start-Sleep -Milliseconds 1700 }; Mark 'end' } }
     }
     $said.param = [IntPtr]::Zero; $null = [Booki.Tray]::SHAppBarMessage(10, [ref]$said); $null = [Booki.Desk]::ShowWindow($tray, 0)
-    # Each way to move, seen in the viewer when it is chosen.
-    Use-Booki 'moves-show' (@{ theme = 'light'; pinned = $nice } + $ink) 'appearance' { Move-Hand 1100 620; foreach ($k in 1..40) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 30; if ($k % 8 -eq 0) { Start-Sleep -Milliseconds 400; $one = Find-In 'BookiPanel' 'Fluid'; if ($one -and $one[1] -gt 420 -and $one[1] -lt 780) { break } } }
-      Film-It 'moves-show' { param($watch) foreach ($name in 'Fluid', 'None', 'Instant, but soft') { $one = Find-In 'BookiPanel' $name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $name; Push-Button; Start-Sleep -Milliseconds 3900 } else { Say "moves: there is no $name" } }; Mark 'end' } }
+    # How things move, seen in the viewer when it is turned on.
+    Use-Booki 'moves-show' (@{ theme = 'light'; pinned = $nice } + $ink) 'appearance' { Move-Hand 1100 620; foreach ($k in 1..40) { [Booki.Desk]::mouse_event(0x800, 0, 0, -120, [IntPtr]::Zero); Start-Sleep -Milliseconds 30; if ($k % 8 -eq 0) { Start-Sleep -Milliseconds 400; $one = Find-In 'BookiPanel' 'Animations'; if ($one -and $one[1] -gt 420 -and $one[1] -lt 780) { break } } }
+      Film-It 'moves-show' { param($watch) foreach ($n in 1..4) { $name = "turn$n"; $one = Find-In 'BookiPanel' 'Animations'; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $name; Push-Button; Start-Sleep -Milliseconds 3900 } else { Say "moves: there is no $name" } }; Mark 'end' } }
     Get-ChildItem $Out -Filter *.mp4 | ForEach-Object { Say "$($_.Name) $([int]($_.Length / 1KB)) KB" }; $env:BOOKI_SAMPLE = $null; return
   }
   # The dock out of the notch and into it, wherever they are and whatever hides it.

@@ -273,7 +273,7 @@ impl Stage {
         if let Some((left, part)) = spell.ground {
             let still = 1.0
                 - match spell.plain {
-                    true => super::body::spring(t / MOVES),
+                    true => super::motion::spring(t / MOVES),
                     false => ground(t),
                 };
             self.stretch_ground(left * still, 1.0 + (part - 1.0) * still);
