@@ -162,3 +162,19 @@ Use-Booki 'chats' @{} {
   if (@(Read-Names) -notcontains 'Ana Ruiz') { Trouble 'chats: what was read is gone' } else { Say 'chats: what was read stays here' }
 }
 Remove-Item Env:BOOKI_NOTICES
+
+# Anarlog, by its command line: what came out of a meeting, and its tasks.
+$page = @{ schema_version = '1'; command = 'meetings.list'; data = @(@{ id = 'm-1'; title = 'Weekly plan'; started_at = [DateTime]::UtcNow.AddHours(-2).ToString('yyyy-MM-ddTHH:mm:ssZ') }, @{ id = 'm-2'; title = 'Call with the printer'; started_at = [DateTime]::UtcNow.AddDays(-2).ToString('yyyy-MM-ddTHH:mm:ssZ') }) }
+$one = @{ schema_version = '1'; command = 'meetings.get'; data = @{ id = 'm-1'; title = 'Weekly plan'; note = $null; summaries = @(@{ markdown = "## Decided`n- **The poster** goes out on Friday`n- Ana looks for a room" }); participants = @(@{ display_name = 'Ana Ruiz' }, @{ display_name = 'Luis' }); action_items = @(@{ id = 'a'; text = 'Send the poster to the printer'; status = 'open'; completed_at = $null }, @{ id = 'b'; text = 'Ask for the budget'; status = 'open'; completed_at = $null }, @{ id = 'c'; text = 'Old thing'; status = 'done'; completed_at = '2026-12-01T10:00:00Z' }) } }
+Set-Content (Join-Path $made 'list.json') ($page | ConvertTo-Json -Depth 8 -Compress) -Encoding ascii; Set-Content (Join-Path $made 'get.json') ($one | ConvertTo-Json -Depth 8 -Compress) -Encoding ascii
+Set-Content (Join-Path $made 'anarlog.cmd') "@echo off`r`ntype `"$made\%3.json`"`r`nexit /b 0" -Encoding ascii
+$env:BOOKI_ANARLOG = Join-Path $made 'anarlog.cmd'
+$pins = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'meets'; kind = 'widget'; widget = 'meetings' }, @{ id = 'focus'; kind = 'widget'; widget = 'focus' })
+Use-Booki 'meets' @{} {
+  $tile = Get-Tile 'Meetings'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1800; Save-Picture 'meets'
+  Click-Named 'Weekly plan'; Start-Sleep -Milliseconds 1200; Save-Picture 'meets-open'
+  Click-Named 'Add 2 to my tasks'; Start-Sleep -Milliseconds 1500; Save-Picture 'meets-taken'
+  $tasks = @((Read-Config).pinned | Where-Object widget -eq 'focus' | ForEach-Object { $_.style.tasks.text }); Say "meets: tasks $($tasks -join ' | ')"
+  if ($tasks.Count -ne 2 -or $tasks -notcontains 'Ask for the budget') { Trouble 'meets: its tasks were not taken' }
+}
+Remove-Item Env:BOOKI_ANARLOG

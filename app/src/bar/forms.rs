@@ -111,7 +111,7 @@ pub(crate) fn forms(widget: &str) -> &'static [Form] {
         "battery" => &BATTERY,
         "notes" => &NOTES,
         "clipboard" => &COPIED,
-        "wifi" | "bluetooth" | "winsettings" | "lighting" => &STATE,
+        "wifi" | "bluetooth" | "winsettings" | "lighting" | "meetings" => &STATE,
         "ai" | "updates" | "collector" | "mail" | "messages" => &COUNT,
         "assistant" => &STATE,
         _ => &[],
@@ -559,7 +559,7 @@ pub(crate) fn art(pin: &PinnedApp, card: &Card, on: &Sight) -> Option<Art> {
                 label: on.words.get("w.clipboard").into(),
             }
         }
-        ("wifi" | "bluetooth" | "winsettings" | "lighting", _) => {
+        ("wifi" | "bluetooth" | "winsettings" | "lighting" | "meetings", _) => {
             let (value, label) = lines();
             let on = !card.dim;
             let (glyph, tint) = (card.glyph, card.tint);
@@ -632,7 +632,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const ALL: [&str; 20] = [
+    const ALL: [&str; 21] = [
         "clock",
         "calendar",
         "focus",
@@ -652,6 +652,7 @@ mod tests {
         "updates",
         "mail",
         "messages",
+        "meetings",
         "assistant",
     ];
     fn pin(widget: &str, style: Value) -> PinnedApp {

@@ -33,7 +33,7 @@ const TEXTS = [
   "w.aiMonth", "w.aiRemaining", "w.aiResets", "w.aiTokens", "w.aiWeek",
   "w.battery", "w.bluetooth", "w.calendar", "w.clipboard", "w.clock", "w.collector", "w.devices", "w.devicesNone", "w.disk",
   "w.focus", "w.lighting", "w.media", "w.mediaIdle", "w.muted", "w.net", "w.notes", "w.notesEmpty", "w.system", "w.updates", "w.volume",
-  "w.mail", "widget.mailDesc", "w.messages", "widget.messagesDesc", "w.weather", "w.wifi", "w.winsettings", "widget.lightingDesc", "widget.winsettingsDesc",
+  "w.mail", "widget.mailDesc", "w.meetings", "widget.meetingsDesc", "w.messages", "widget.messagesDesc", "w.weather", "w.wifi", "w.winsettings", "widget.lightingDesc", "widget.winsettingsDesc",
 ];
 
 /** Without its size, nor what only a page needs to be told. */

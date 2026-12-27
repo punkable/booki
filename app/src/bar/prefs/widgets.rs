@@ -34,6 +34,7 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
             "ai",
             "messages",
             "mail",
+            "meetings",
             "notes",
             "clipboard",
             "focus",
@@ -44,7 +45,8 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     ),
 ];
 /// Words people look for that are not in a widget's name.
-const ALSO: [(&str, &str); 5] = [
+const ALSO: [(&str, &str); 6] = [
+    ("meetings", "anarlog hyprnote reuniones notas transcript"),
     (
         "messages",
         "whatsapp zapfast telegram discord signal chat mensajes",
@@ -693,7 +695,7 @@ fn content(to: &mut Build, widget: &str) {
     }
     if matches!(
         widget,
-        "devices" | "system" | "updates" | "lighting" | "mail"
+        "devices" | "system" | "updates" | "lighting" | "mail" | "meetings"
     ) {
         to.leads(
             to.t("plugins.title"),
@@ -902,7 +904,7 @@ mod tests {
                 .map(|cell| cell.name.clone())
                 .collect()
         };
-        assert_eq!(names(&prefs).len(), 21);
+        assert_eq!(names(&prefs).len(), 22);
         prefs.written = "tokens".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();

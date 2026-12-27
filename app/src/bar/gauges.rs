@@ -96,6 +96,12 @@ pub(crate) enum Heard {
     Chosen(Result<Value, String>),
     /// What a mail says in short.
     Short(u64, Result<String, String>),
+    /// The meetings there were, and what came out of one.
+    Meets(Result<Vec<crate::kin::meets::Meeting>, crate::kin::meets::Why>),
+    Met(
+        String,
+        Result<crate::kin::meets::Told, crate::kin::meets::Why>,
+    ),
     /// Words to answer a chat with.
     Words(u32, Result<String, String>),
     /// Something of the mail was done, well or not.
@@ -146,6 +152,10 @@ fn look_finely(first: impl FnOnce() -> Result<(), crate::kin::logi::Why> + Send 
         }
         hears(Heard::Fine(crate::kin::logi::fine()));
     });
+}
+
+fn look_at_meets() {
+    std::thread::spawn(|| hears(Heard::Meets(crate::kin::meets::last())));
 }
 
 /// A picture that was copied, as a file for a while.
@@ -961,6 +971,57 @@ impl Stage {
         self.wake();
     }
 
+    fn use_meet(&mut self, meet: super::meets::Meet) {
+        use super::meets::Meet;
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let meets = &mut gauge.meets;
+        match meet {
+            Meet::Unfold(id) => {
+                (meets.told, meets.taken) = (None, false);
+                if meets.open.as_ref() == Some(&id) {
+                    meets.open = None;
+                } else {
+                    meets.open = Some(id.clone());
+                    std::thread::spawn(move || {
+                        let told = crate::kin::meets::read(&id);
+                        hears(Heard::Met(id, told));
+                    });
+                }
+            }
+            Meet::Look => {
+                meets.all = None;
+                look_at_meets();
+            }
+            Meet::Copy => {
+                let Some(Ok(told)) = &meets.told else { return };
+                spawn(crate::clipboard::clipboard_copy(told.summary.clone()));
+                let says = super::desk::text("clip.copied");
+                self.say(super::notes::Note::done("copy", says));
+            }
+            Meet::Tasks => {
+                let Some(Ok(told)) = meets.told.clone().filter(|_| !meets.taken) else {
+                    return;
+                };
+                meets.taken = true;
+                let now = super::screen::now();
+                let many = told.tasks.len().to_string();
+                self.change(|pins| {
+                    for text in &told.tasks {
+                        let act = json!({ "act": "task", "text": text });
+                        crate::assistant::add(&act, pins, &now);
+                    }
+                });
+                let words = words(native_text::current());
+                let says = words.with("meets.added", "n", &many);
+                self.say(super::notes::Note::done("check", says));
+            }
+        }
+        self.show_gauge(false);
+        self.wake();
+    }
+
     pub(super) fn use_talk(&mut self, talk: super::chats::Talk) {
         use super::chats::{self, Talk};
         let chats = match &self.around.readings.chats {
@@ -1433,6 +1494,7 @@ impl Stage {
             Act::Link(link) => return self.use_link(link),
             Act::Post(post) => return self.use_post(post),
             Act::Talks(talk) => return self.use_talk(talk),
+            Act::Meet(meet) => return self.use_meet(meet),
             Act::Sky(air) => return self.use_sky(air),
             Act::New(new) => return self.use_fresh(new),
             Act::Chore(chore) => return self.use_chore(chore),
@@ -1529,6 +1591,7 @@ impl Stage {
                 }
             }
             "messages" => self.ask_ready(),
+            "meetings" => look_at_meets(),
             "mail" => {
                 self.ask_ready();
                 crate::on_screen::mail_soon();
@@ -1647,6 +1710,12 @@ impl Stage {
                         return self.help_failed(&error);
                     }
                     _ => {}
+                }
+            }
+            Heard::Meets(all) => gauge.meets.all = Some(all),
+            Heard::Met(id, told) => {
+                if gauge.meets.open.as_ref() == Some(&id) {
+                    gauge.meets.told = Some(told);
                 }
             }
             Heard::Words(id, answer) => {

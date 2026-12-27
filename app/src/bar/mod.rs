@@ -77,6 +77,7 @@ mod liquid;
 #[cfg(windows)]
 mod magic;
 mod mail;
+mod meets;
 mod menu;
 mod menus;
 mod minds;

@@ -51,6 +51,7 @@ const THEMES: [Theme; 9] = [
         &[
             "messages",
             "mail",
+            "meetings",
             "ai",
             "updates",
             "collector",

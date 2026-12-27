@@ -16,7 +16,8 @@ const HANDLED: [One; 3] = [
     ("openrgb", "OpenRGB", "lightbulb", "lighting"),
 ];
 /// What gives Booki something it has not by itself.
-const FEEDS: [One; 3] = [
+const FEEDS: [One; 4] = [
+    ("anarlog", "Anarlog", "people", "meetings"),
     ("yt-dlp", "yt-dlp", "download", "collector"),
     (
         "librehardwaremonitor",
@@ -26,7 +27,8 @@ const FEEDS: [One; 3] = [
     ),
     ("headsetcontrol", "HeadsetControl", "headphones", "devices"),
 ];
-const SITES: [(&str, &str); 2] = [
+const SITES: [(&str, &str); 3] = [
+    ("anarlog", "https://anarlog.so"),
     ("godwit", "https://godwit.email"),
     ("openlogi", "https://openlogi.org"),
 ];

@@ -454,6 +454,7 @@ pub(crate) fn glyph_of(widget: &str) -> &'static str {
         "winsettings" => "settings",
         "mail" => "mail",
         "messages" => "chat",
+        "meetings" => "people",
         _ => "activity",
     }
 }
@@ -468,6 +469,7 @@ pub(crate) fn accent(widget: &str) -> Rgb {
         "collector" | "bluetooth" => "#0f6cbd",
         "mail" => "#3b8eea",
         "updates" | "messages" => "#30a46c",
+        "meetings" => "#8e6fd8",
         "calendar" | "media" | "lighting" => "#e3008c",
         "notes" => "#ffb900",
         "assistant" => "#dfaa75",
@@ -947,6 +949,13 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 }
             }
         },
+        "meetings" => {
+            card.hint = on.words.get("widget.meetingsDesc").into();
+            card.body = Body::Lines {
+                value: on.words.get("w.meetings").into(),
+                label: "Anarlog".into(),
+            };
+        }
         "messages" => {
             let name = on.words.get("w.messages");
             here = !matches!(on.seen.chats, Some(Err(())));

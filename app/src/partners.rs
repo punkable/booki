@@ -118,6 +118,10 @@ pub(crate) async fn partner_status(id: String) -> Partner {
     util::blocking(move || match id.as_str() {
         "blip" => find_blip(),
         "hex" => find_hex(),
+        "anarlog" => Partner {
+            installed: crate::kin::meets::there(),
+            path: None,
+        },
         "godwit" => Partner {
             installed: crate::kin::post::there(),
             path: crate::kin::post::window().map(|path| path.to_string_lossy().into_owned()),

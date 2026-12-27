@@ -3,6 +3,7 @@
 //! that one is used: nothing is read from their files.
 pub(crate) mod lamps;
 pub(crate) mod logi;
+pub(crate) mod meets;
 pub(crate) mod post;
 
 use std::path::PathBuf;

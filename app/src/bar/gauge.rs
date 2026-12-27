@@ -68,6 +68,7 @@ pub(crate) struct Gauge {
     pub minds: Minds,
     pub mail: super::mail::Mail,
     pub talks: super::chats::Talks,
+    pub meets: super::meets::Meets,
     pub form: Form,
     pub warmth: super::warmth::Warmth,
     /// What is written in its field.
@@ -121,6 +122,7 @@ pub(crate) fn has(widget: &str) -> bool {
             | "collector"
             | "mail"
             | "messages"
+            | "meetings"
             | ASSISTANT
     )
 }
@@ -377,6 +379,7 @@ impl Gauge {
                 .fresh
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
             "collector" => self.form.cells(&mut cells, top, on.jobs, on.measure, words),
+            "meetings" => self.meets.cells(&mut cells, top, (words, &on.now)),
             "messages" => {
                 let (chats, told) = (on.seen.chats.as_ref(), (words, &on.now));
                 self.talks.cells(&mut cells, top, chats, on.reads, told)

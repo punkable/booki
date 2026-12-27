@@ -19,6 +19,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::bar::words::Now;
+#[cfg_attr(not(windows), allow(unused_imports))]
+pub(crate) use acts::add;
 pub(crate) use acts::{Also, Hours};
 pub(crate) use go::windows;
 

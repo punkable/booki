@@ -153,6 +153,7 @@ pub(crate) enum Act {
     /// The mail, and the messages.
     Post(super::mail::Post),
     Talks(super::chats::Talk),
+    Meet(super::meets::Meet),
     /// Of the panels: what this PC is connected to, the weather, updates and
     /// the time to focus.
     Link(Link),

@@ -148,6 +148,7 @@ const iconMap = {
   "pin-off": iconPinOff,
   shield: iconShield,
   bell: iconBell,
+  people: () => S(`<circle cx="9" cy="8" r="3.5"/><path d="M2.500 19.500c0-3.300 2.900-5.500 6.500-5.500s6.500 2.200 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18.500 14.600c1.900.8 3 2.500 3 4.900"/>`),
   chat: () => S(`<path d="M20 14.500a2.500 2.500 0 0 1-2.500 2.500H8.500L4.500 20.500V6.500A2.500 2.500 0 0 1 7 4h10.500A2.500 2.500 0 0 1 20 6.500z"/>`),
   mail: () => S(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3.6 7.4 8.400 5.900 8.400-5.900"/>`),
   // Several windows opening at once.

@@ -145,6 +145,12 @@ fn note(act: &Value, pins: &mut Vec<PinnedApp>, now: &Now) -> Option<Also> {
     })
 }
 
+/// Something to do, from elsewhere in Booki: in the widget of the tasks.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn add(act: &Value, pins: &mut Vec<PinnedApp>, now: &Now) {
+    task(act, pins, now);
+}
+
 /// Do in these pins what goes in them, and say all of it.
 pub(super) fn apply(
     acts: &[Value],
