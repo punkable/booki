@@ -245,7 +245,6 @@ function Test-Groups {
     }
     Stop-Settings "prefs-groups-$look"
   }
-  Test-Slide
 }
 # Pressed, taken to an app and let go.
 function Test-Slide {
@@ -347,7 +346,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Slide; return; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

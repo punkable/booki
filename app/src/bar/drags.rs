@@ -65,8 +65,15 @@ impl Stage {
             return self.pull_end(sizes);
         }
         if press.slides {
+            let from = press.from;
+            if !super::hands::pressed() {
+                // It was let go, and somebody else heard it.
+                self.press = None;
+                return self.end_slide();
+            }
+            self.wake();
             // Along the dock it is the group itself that is moved.
-            let [along, across] = self.along([at[0] - press.from[0], at[1] - press.from[1]]);
+            let [along, across] = self.along([at[0] - from[0], at[1] - from[1]]);
             let (along, across) = ((along - self.scroll).abs(), across.abs());
             let on_bar = self.pulled(at) <= 0.0;
             // A hand on its way to the list goes aside a little too.
