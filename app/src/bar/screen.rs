@@ -266,6 +266,8 @@ pub(super) struct Shown {
     pub visual: SpriteVisual,
     /// How far it still is from its place, along the bar.
     pub shift: f32,
+    /// How much of it was seen, at an end of a bar that does not fit.
+    pub part: f32,
     /// The bars that dance while it plays, moved by Windows.
     bars: RefCell<Option<Bars>>,
     faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
@@ -1070,6 +1072,7 @@ impl Stage {
             faces,
             face: 0,
             shift: 0.0,
+            part: 1.0,
             bars: RefCell::default(),
         })
     }
@@ -1686,6 +1689,19 @@ impl Stage {
                 let _ = shown.visual.SetRotationAngleInDegrees(cast.turn);
             }
             let rests = grown == 1.0 && lift == 0.0 && push == 0.0 && shown.shift == 0.0;
+            let taken = held.is_some_and(|(held, _)| held == at);
+            let begins = shown.place.at + push + shown.shift;
+            let (part, first) = match taken {
+                true => (1.0, false),
+                false => self.layout.at_end(begins, shown.place.length, self.scroll),
+            };
+            let grown = grown * part.max(0.01);
+            if cast.is_none() && shown.part != part {
+                // The last of it is not seen at all: it would be a speck.
+                let seen = ((part - 0.3) / 0.5).clamp(0.0, 1.0);
+                let _ = shown.visual.SetOpacity(seen);
+                shown.part = part;
+            }
             let mut along = shown.place.at - ROOM + push + shown.shift;
             let mut across = pad[1] - ROOM + away * lift;
             if let Some((_, from)) = held.filter(|(held, _)| *held == at) {
@@ -1713,6 +1729,12 @@ impl Stage {
                 "left" => [ROOM, middle],
                 "right" => [ROOM + size, middle],
                 _ => [middle, ROOM + size],
+            };
+            let from = match (part < 1.0, vertical) {
+                (false, _) => from,
+                // Against the end of the bar, and in the middle across it.
+                (true, true) => [ROOM + size / 2.0, ROOM + if first { length } else { 0.0 }],
+                (true, false) => [ROOM + if first { length } else { 0.0 }, ROOM + size / 2.0],
             };
             let from = from.map(|units| units * scale);
             let _ = shown

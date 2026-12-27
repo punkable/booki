@@ -307,6 +307,9 @@ pub(super) struct Type {
     /// Lines there may be; what is left over ends in an ellipsis.
     pub lines: u32,
     pub slanted: bool,
+    /// From the top of its room, and not in the middle of it: what is beside
+    /// another one begins where that one does.
+    pub top: bool,
 }
 impl Type {
     pub(super) const fn new(size: f32, weight: i32) -> Self {
@@ -317,6 +320,7 @@ impl Type {
             display: false,
             lines: 1,
             slanted: false,
+            top: false,
         }
     }
     pub(super) const fn centered(self) -> Self {
@@ -449,7 +453,10 @@ fn type_set(
         } else {
             DWRITE_WORD_WRAPPING_NO_WRAP
         })?;
-        format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+        format.SetParagraphAlignment(match how.top {
+            true => DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
+            false => DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+        })?;
         format.SetTextAlignment(match how.align {
             Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
             Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,

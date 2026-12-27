@@ -2,7 +2,7 @@
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::super::tiles::{stand, Picture};
 use super::super::words::Words;
-use super::build::{at, words, Build};
+use super::build::{at, words, Build, IN};
 use super::pages::chosen_apps;
 use super::{Pref, Program};
 use serde_json::Value;
@@ -57,7 +57,7 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
             0.0
         };
         let when = (to.measure)(&one.when, 12.0, 400) + 14.0;
-        let room = to.wide - 62.0 - when - button - 28.0;
+        let room = to.wide - 62.0 - when - button - 32.0;
         let title = to.tall(&one.title, 13.0, room);
         let under = to.tall(&one.detail, 12.0, room);
         let high = (title + under + 24.0).max(52.0);
@@ -77,10 +77,10 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
             let place = [x + 56.0, top + title, room, under + 1.0];
             to.push(Cell::new(place, words(12.0, false, true), &*one.detail));
         }
-        let place = [x + wide - 24.0 - button - when, y, when, high];
+        let place = [x + wide - IN - 12.0 - button - when, y, when, high];
         to.push(Cell::new(place, Look::Side, &*one.when));
         let place = [
-            x + wide - 12.0 - button,
+            x + wide - IN - button,
             y + (high - 32.0) / 2.0,
             button,
             32.0,
@@ -105,7 +105,7 @@ fn asleep(to: &mut Build, says: &str) {
     let tall = to.tall(says, 12.5, to.wide - 104.0);
     let high = (tall + 32.0).max(72.0);
     let [x, y, wide, _] = to.row(high);
-    let bed = [x + 18.0, y + (high - 56.0) / 2.0, 56.0, 56.0];
+    let bed = [x + IN, y + (high - 56.0) / 2.0, 56.0, 56.0];
     to.push(Cell::new(bed, Look::Logo("brand:asleep"), ""));
     let place = [x + 88.0, y + (high - tall) / 2.0, wide - 104.0, tall + 2.0];
     to.push(Cell::new(place, words(12.5, false, true), says));
@@ -132,10 +132,10 @@ pub(super) fn activity(to: &mut Build) {
         let [x, y, ..] = to.row(48.0);
         let look = Look::Button {
             glyph: "",
-            kind: Kind::Quiet,
+            kind: Kind::Plain,
         };
         let act = Act::Pref(Pref::Do("forget-deeds", String::new()));
-        to.push(Cell::new([x + 8.0, y + 8.0, wide, 32.0], look, says).does(act));
+        to.push(Cell::new([x + IN, y + 8.0, wide, 32.0], look, says).does(act));
     }
     to.end("");
 }

@@ -6,7 +6,7 @@ use super::super::shows::Show;
 use super::super::skin::{skin, Skin, STYLES};
 use super::super::tiles::{pictures_of, tiles, Face, Picture, Tile};
 use super::super::words::Words;
-use super::build::{put, words, Build};
+use super::build::{put, words, Build, IN};
 use super::{themes, Eyes, Pref};
 use crate::colour::{hex, parse, seen};
 use crate::config::Config;
@@ -692,7 +692,7 @@ fn colours_row(to: &mut Build, all: &[themes::Theme], worn: Option<usize>) {
     let look = mine.map_or(Look::Icon("dropper"), Look::Swatch);
     to.push(Cell::new(last, look, says).does(act).chosen(worn.is_none()));
     let name = themes::name(worn.map(|at| &all[at]), to.words);
-    let under = [x + 18.0, y + 14.0 + rows * step - 2.0, wide - 36.0, 20.0];
+    let under = [x + IN, y + 14.0 + rows * step - 2.0, wide - IN * 2.0, 20.0];
     to.push(Cell::new(under, words(12.5, false, true), name));
 }
 

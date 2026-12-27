@@ -3,7 +3,7 @@
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::super::tiles::{stand, Picture};
 use super::super::words::Words;
-use super::build::{at, words, Build};
+use super::build::{at, words, Build, IN, TIP};
 use super::widgets::head;
 use super::Pref;
 use crate::config::PinnedApp;
@@ -206,7 +206,7 @@ fn done(to: &mut Build, label: &str, hint: &str) {
 
 /// How it is set, and where to change it.
 fn glance(to: &mut Build) {
-    head(to, to.t("home.atGlance"), 0, None);
+    head(to, ("sliders", to.t("home.atGlance")), 0, None);
     let hides = match to.text("autoHideMode", "smart") {
         "off" => "beh.never",
         "edge" => "beh.idle",
@@ -291,7 +291,7 @@ fn ideas(to: &mut Build) {
         let label = [x + from, y + (high - tall) / 2.0, room, tall];
         to.push(Cell::new(label, words(13.0, false, false), &*title));
         let place = [
-            x + wide - button - 52.0,
+            x + wide - TIP - 30.0 - 6.0 - button,
             y + (high - 32.0) / 2.0,
             button,
             32.0,
@@ -306,7 +306,7 @@ fn ideas(to: &mut Build) {
                 .says(&*title)
                 .does(act("idea", &nth)),
         );
-        let place = [x + wide - 42.0, y + (high - 30.0) / 2.0, 30.0, 30.0];
+        let place = [x + wide - TIP - 30.0, y + (high - 30.0) / 2.0, 30.0, 30.0];
         let never = Cell::new(place, Look::Icon("x"), to.t("ideas.dismiss"));
         to.push(never.says(&*title).does(act("idea-never", &nth)));
     }
@@ -342,15 +342,15 @@ fn tip(to: &mut Build, [_, widgets, groups]: [usize; 3]) {
     let says = to.t(says);
     let label = to.t(label);
     let button = (to.measure)(label, 13.0, 600) + 30.0;
-    let room = to.wide - 78.0 - button - 88.0;
+    let room = to.wide - 86.0 - button - 88.0;
     let tall = to.tall(says, 13.0, room);
     let high = (tall + 28.0).max(70.0);
     let [x, y, wide, _] = to.row(high);
-    let logo = [x + 4.0, y + (high - 62.0) / 2.0, 62.0, 62.0];
+    let logo = [x + IN - 6.0, y + (high - 62.0) / 2.0, 62.0, 62.0];
     to.push(Cell::new(logo, Look::Logo("brand:points"), ""));
-    let place = [x + 70.0, y + (high - tall) / 2.0, room, tall];
+    let place = [x + 78.0, y + (high - tall) / 2.0, room, tall];
     to.push(Cell::new(place, words(13.0, false, false), says));
-    let mut end = x + wide - 10.0;
+    let mut end = x + wide - TIP + 2.0;
     for (glyph, key, does) in [
         ("x", "guide.hide", "tips-off"),
         ("chevron-right", "guide.next", "tip-next"),
@@ -399,9 +399,9 @@ fn weight(to: &mut Build) {
     .flatten()
     .collect();
     let [x, y, wide, _] = to.row(74.0);
-    let part = wide / all.len() as f32;
+    let part = (wide - IN) / all.len() as f32;
     for (nth, (value, label)) in all.into_iter().enumerate() {
-        let x = x + nth as f32 * part + 18.0;
+        let x = x + nth as f32 * part + IN;
         let place = [x, y + 13.0, part - 24.0, 26.0];
         to.push(Cell::new(place, words(18.0, true, false), value));
         let place = [x, y + 40.0, part - 24.0, 18.0];

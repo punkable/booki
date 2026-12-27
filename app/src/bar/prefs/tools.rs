@@ -2,7 +2,7 @@
 //! what each one gives and the one thing to do next.
 use super::super::cards;
 use super::super::sheet::{Act, Cell, Kind, Look};
-use super::build::{words, Build};
+use super::build::{words, Build, IN};
 use super::widgets::{collector, head};
 use super::Pref;
 use crate::colour::{parse, Rgb};
@@ -87,12 +87,15 @@ pub(super) fn page(to: &mut Build) {
     let (on, rest): (Vec<_>, Vec<_>) = ALL
         .into_iter()
         .partition(|(id, ..)| of(id).is_some_and(|tool| tool.installed));
-    for (title, some) in [("plugins.yours", on), ("plugins.more", rest)] {
+    for (glyph, title, some) in [
+        ("check", "plugins.yours", on),
+        ("plugins", "plugins.more", rest),
+    ] {
         if some.is_empty() {
             continue;
         }
         to.level();
-        head(to, to.t(title), 0, None);
+        head(to, (glyph, to.t(title)), 0, None);
         for (id, name, glyph, hue) in some {
             let tool = of(id).unwrap_or_else(|| Tool {
                 id: id.into(),
@@ -144,11 +147,12 @@ fn row(
     );
     to.push(cell.says(gain).does(Act::Pref(Pref::Fold(id))));
     to.push(Cell::new(
-        [x + 14.0, y + 14.0, 38.0, 38.0],
+        [x + IN, y + 14.0, 38.0, 38.0],
         Look::Emblem(glyph, tint),
         "",
     ));
-    let mut end = x + wide - 14.0;
+    // The drawing has air at its sides.
+    let mut end = x + wide - IN + 3.0;
     let mark = [end - 14.0, y + 26.0, 14.0, 14.0];
     let chevron = if open { "chevron-up" } else { "chevron-down" };
     to.push(Cell::new(mark, Look::Mark(chevron, Kind::Quiet), ""));
@@ -175,14 +179,14 @@ fn row(
         to.push(cell.does(act(does, &about)));
     }
     let room = end - x - 76.0;
-    let title = [x + 64.0, y + 14.0, room, 20.0];
+    let title = [x + 66.0, y + 14.0, room, 20.0];
     to.push(Cell::new(title, words(14.0, true, false), name));
     let state = match () {
         () if tool.installed && tool.outdated => format!("{} · {gain}", to.t("plugins.outdated")),
         () if tool.installed => format!("{} · {gain}", to.t("plugins.active")),
         () => gain.to_string(),
     };
-    let under = [x + 64.0, y + 34.0, room, 17.0];
+    let under = [x + 66.0, y + 34.0, room, 17.0];
     to.push(Cell::new(under, words(12.0, false, true), state));
     if let Some((_, why)) = to.state.facts.trouble.iter().find(|(one, _)| one == id) {
         let why = why.clone();
@@ -256,21 +260,21 @@ fn terms(to: &mut Build, id: &str) {
         .map_or(id, |(_, name, ..)| name);
     let title = to.words.with("plugins.beforeInstall", "name", name);
     to.open();
-    let room = to.wide - 36.0;
+    let room = to.wide - IN * 2.0;
     let (how, says) = (to.t("plugins.howItWorks"), to.t("plugins.terms"));
     let (a, b) = (to.tall(how, 13.0, room), to.tall(says, 13.0, room));
     let [x, y, ..] = to.row(a + b + 126.0);
-    let place = [x + 18.0, y + 16.0, room, 22.0];
+    let place = [x + IN, y + 16.0, room, 22.0];
     to.push(Cell::new(place, words(15.0, true, false), title));
     to.push(Cell::new(
-        [x + 18.0, y + 44.0, room, a + 2.0],
+        [x + IN, y + 44.0, room, a + 2.0],
         words(13.0, false, false),
         how,
     ));
-    let place = [x + 18.0, y + 54.0 + a, room, b + 2.0];
+    let place = [x + IN, y + 54.0 + a, room, b + 2.0];
     to.push(Cell::new(place, words(13.0, false, false), says));
     let top = y + a + b + 72.0;
-    let mut left = x + 18.0;
+    let mut left = x + IN;
     for (key, kind, does) in [
         ("plugins.acceptInstall", Kind::Primary, act("terms-yes", id)),
         ("trash.cancel", Kind::Plain, act("terms-no", "")),

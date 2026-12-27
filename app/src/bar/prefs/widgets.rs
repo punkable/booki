@@ -4,7 +4,7 @@ use super::super::agenda::Told;
 use super::super::cards::{self, card, Readings, Sight};
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::super::words::Words;
-use super::build::{at, words, Build, Choice};
+use super::build::{at, words, Build, Choice, IN};
 use super::look::{colour, TINT};
 use super::Pref;
 use crate::colour::{hex, parse};
@@ -177,7 +177,7 @@ pub(super) fn page(to: &mut Build) {
     }
     to.title("widgets", to.t("tab.widgets"), to.t("apps.widgetsHint"));
     if !pins.is_empty() {
-        head(to, to.t("gallery.onDock"), pins.len(), None);
+        head(to, ("dock", to.t("gallery.onDock")), pins.len(), None);
         let many = columns(to, 190.0);
         let wide = (to.wide - 10.0 * (many - 1.0)) / many;
         for (at, (pin, group)) in pins.iter().enumerate() {
@@ -201,7 +201,7 @@ pub(super) fn page(to: &mut Build) {
         }
         to.y += (pins.len() as f32 / many).ceil() * 126.0 + 14.0;
     }
-    head(to, to.t("gallery.explore"), 0, Some("widgets"));
+    head(to, ("grid", to.t("gallery.explore")), 0, Some("widgets"));
     let query = if to.state.writing == "widgets" {
         to.state.written.trim().to_lowercase()
     } else {
@@ -253,7 +253,9 @@ pub(super) fn page(to: &mut Build) {
             let title = [place[0] + 14.0, place[1] + 78.0, wide - 60.0, 18.0];
             to.push(Cell::new(title, words(13.0, true, false), name));
             let text = about(widget).to_string();
-            let line = [place[0] + 14.0, place[1] + 97.0, wide - 28.0, under + 2.0];
+            // Its own height: beside a longer one it begins where that does.
+            let own = to.tall(&text, 11.5, wide - 28.0);
+            let line = [place[0] + 14.0, place[1] + 97.0, wide - 28.0, own + 2.0];
             to.push(Cell::new(line, words(11.5, false, true), text));
             let key = if here.is_empty() {
                 "widgetFlow.addNamed"
@@ -331,10 +333,18 @@ fn shown(to: &mut Build, pin: &PinnedApp, [x, y, w, h]: [f32; 4]) {
 
 /// The name of a part of the page, how many there are, and where to look for
 /// one.
-pub(super) fn head(to: &mut Build, title: &str, many: usize, search: Option<&'static str>) {
+pub(super) fn head(
+    to: &mut Build,
+    (glyph, title): (&'static str, &str),
+    many: usize,
+    search: Option<&'static str>,
+) {
     to.places.push((title.into(), to.y));
-    let long = (to.measure)(title, 15.0, 600) + 6.0;
-    let place = [to.x + 2.0, to.y + 4.0, long, 22.0];
+    let mark = [to.x + 2.0, to.y + 7.0, 16.0, 16.0];
+    to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
+    let words_long = (to.measure)(title, 15.0, 600) + 6.0;
+    let long = 24.0 + words_long;
+    let place = [to.x + 26.0, to.y + 4.0, words_long, 22.0];
     to.push(Cell::new(place, words(15.0, true, false), title));
     if many > 0 {
         let place = [to.x + long + 8.0, to.y + 5.0, 40.0, 22.0];
@@ -379,7 +389,7 @@ fn detail(to: &mut Build, pin: &PinnedApp, group: Option<&String>) {
     to.open();
     let [x, y, wide, _] = to.row(96.0);
     let half = (wide * 0.42).min(260.0);
-    shown(to, pin, [x + 14.0, y + 14.0, half, 68.0]);
+    shown(to, pin, [x + IN, y + 14.0, half, 68.0]);
     let says = match group {
         Some(group) if group.is_empty() => to.t("gallery.onDock").to_string(),
         Some(group) => to.words.with("gallery.inGroup", "group", group),
@@ -391,7 +401,7 @@ fn detail(to: &mut Build, pin: &PinnedApp, group: Option<&String>) {
     };
     let label = to.t(label);
     let long = (to.measure)(label, 13.0, 600) + 48.0;
-    let button = [x + wide - long - 14.0, y + 32.0, long, 32.0];
+    let button = [x + wide - long - IN, y + 32.0, long, 32.0];
     let left = x + half + 30.0;
     let room = button[0] - left - 10.0;
     let title = [left, y + 26.0, room, 20.0];
@@ -455,7 +465,7 @@ fn shapes(to: &mut Build, pin: &PinnedApp) {
     const TALL: f32 = 44.0;
     let mut places = Vec::new();
     let (mut x, mut y) = (0.0, 0.0);
-    let room = to.wide - 28.0;
+    let room = to.wide - IN * 2.0;
     for form in all {
         let mut worn = pin.clone();
         wear(&mut worn, form);
@@ -473,7 +483,7 @@ fn shapes(to: &mut Build, pin: &PinnedApp) {
     }
     let [left, top, ..] = to.row(y + TALL + 40.0 + 28.0);
     for (form, worn, name, [x, y, wide], long) in places {
-        let (x, y) = (left + 14.0 + x, top + 14.0 + y);
+        let (x, y) = (left + IN + x, top + 14.0 + y);
         let cell = Cell::new([x, y, wide, TALL + 40.0], Look::Way, name);
         let cell = cell.chosen(form.key == now);
         to.push(cell.does(act("widget-form", form.key)));
@@ -532,7 +542,7 @@ fn content(to: &mut Build, widget: &str) {
             to.field("city", field, to.t("weather.searchCity"), "");
             to.y += 42.0;
             for (nth, (name, about)) in to.state.facts.cities.iter().enumerate() {
-                let place = [to.x + 12.0, to.y, to.wide - 24.0, 44.0];
+                let place = [to.x + 4.0, to.y, to.wide - 8.0, 44.0];
                 let cell = Cell::new(place, Look::Two, &**name).says(&**about);
                 to.cells.push(cell.does(act("city", &nth.to_string())));
                 to.y += 46.0;
@@ -698,9 +708,9 @@ fn agenda(to: &mut Build, all: &Told) {
     });
     let long = (to.measure)(says, 13.0, 600) + 36.0;
     let [x, y, w, h] = to.row(52.0);
-    let field = [x + 14.0, y + 9.0, w - 28.0 - long - 8.0, h - 18.0];
+    let field = [x + IN, y + 9.0, w - IN * 2.0 - long - 8.0, h - 18.0];
     to.field("agenda", field, to.t("agenda.link"), "");
-    let go = [x + w - 14.0 - long, y + 9.0, long, h - 18.0];
+    let go = [x + w - IN - long, y + 9.0, long, h - 18.0];
     let kind = Kind::Plain;
     let cell = Cell::new(go, Look::Button { glyph: "", kind }, says);
     to.push(match all.busy {

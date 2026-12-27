@@ -5,7 +5,7 @@ use super::super::flyout::COLOURS;
 use super::super::sheet::{Act, Box4, Cell, Kind, Look, Menu};
 use super::super::tiles::{name_of, picture, stand, Picture};
 use super::super::words::{library, Words};
-use super::build::{words, Build};
+use super::build::{words, Build, IN, TIP};
 use super::widgets::{crumbs, head};
 use super::{strip, Pref};
 use crate::colour::parse;
@@ -204,9 +204,9 @@ fn adds(to: &mut Build, all: &[PinnedApp], query: &str) {
         }
         None => to.t("library.title").to_string(),
     };
-    head(to, &title, 0, None);
+    head(to, ("plus", &title), 0, None);
     let top = to.y - 42.0;
-    let long = (to.measure)(&title, 15.0, 600) + 24.0;
+    let long = (to.measure)(&title, 15.0, 600) + 48.0;
     let wide = (to.wide - long).clamp(110.0, 270.0);
     let place = [to.x + to.wide - wide, top, wide, 32.0];
     to.field("apps", place, to.t("library.search"), "");
@@ -691,7 +691,7 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
         return;
     }
     if inside {
-        head(to, to.t("library.title"), 0, None);
+        head(to, ("plus", to.t("library.title")), 0, None);
     }
     // Where each one would go: the group that was asked for, or the one that
     // suits it by what is learned of this dock.
@@ -765,13 +765,13 @@ fn detail(to: &mut Build, pin: &PinnedApp, all: &[PinnedApp]) {
     to.open();
     let [x, y, wide, _] = to.row(84.0);
     let usual = to.text("groupLook", "mosaic").to_string();
-    to.push(face(pin, [x + 18.0, y + 16.0, 52.0, 52.0], &usual));
-    let title = [x + 86.0, y + 20.0, wide - 150.0, 22.0];
+    to.push(face(pin, [x + IN, y + 16.0, 52.0, 52.0], &usual));
+    let title = [x + 84.0, y + 20.0, wide - 148.0, 22.0];
     to.push(Cell::new(title, words(16.0, true, false), &*name));
     let about = kind(pin, to.words);
-    let under = [x + 86.0, y + 43.0, wide - 150.0, 18.0];
+    let under = [x + 84.0, y + 43.0, wide - 148.0, 18.0];
     to.push(Cell::new(under, words(12.5, false, true), about));
-    let more = [x + wide - 48.0, y + 26.0, 32.0, 32.0];
+    let more = [x + wide - TIP - 32.0, y + 26.0, 32.0, 32.0];
     let menu = Act::Menu(Menu::Pin(pin.id.clone()));
     to.push(Cell::new(more, Look::Icon("more"), to.t("library.more")).does(menu));
     if pin.kind != "separator" {
@@ -801,7 +801,12 @@ fn detail(to: &mut Build, pin: &PinnedApp, all: &[PinnedApp]) {
         to.section("keyboard", to.t("sc.pin"));
         super::pages::pin_shortcut(to, pin);
         to.end("");
-        head(to, to.t("apps.inDock"), pin.children.len(), None);
+        head(
+            to,
+            ("folder", to.t("apps.inDock")),
+            pin.children.len(),
+            None,
+        );
         if pin.children.is_empty() {
             let says = to.t("library.groupEmpty");
             let tall = to.tall(says, 13.0, to.wide);

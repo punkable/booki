@@ -2,7 +2,7 @@
 //! happens. The key is only handed over here: it is kept elsewhere.
 use super::super::capy::State;
 use super::super::sheet::{Act, Cell, Kind, Look};
-use super::build::{words, Build};
+use super::build::{words, Build, IN};
 use super::Pref;
 use crate::assistant::{care, Also};
 use crate::config::PinnedApp;
@@ -247,17 +247,17 @@ fn helps(to: &mut Build) {
 fn deeds(to: &mut Build) {
     to.section_that("sparkles", to.t("assist.can"), to.t("assist.calm"));
     let many = if to.wide < 480.0 { 1 } else { 2 };
-    let room = to.wide - 28.0;
+    let room = to.wide - IN * 2.0;
     let part = (room - 10.0 * (many as f32 - 1.0)) / many as f32;
     let lines = 1 + (DEEDS.len() - 1).div_ceil(many);
     let [x, y, ..] = to.row(lines as f32 * 50.0 + 18.0);
     for (nth, (deed, key, glyph)) in DEEDS.into_iter().enumerate() {
         // The first one is what most people come for.
         let place = if nth == 0 {
-            [x + 14.0, y + 14.0, room, 42.0]
+            [x + IN, y + 14.0, room, 42.0]
         } else {
             let (column, line) = ((nth - 1) % many, 1 + (nth - 1) / many);
-            let left = x + 14.0 + column as f32 * (part + 10.0);
+            let left = x + IN + column as f32 * (part + 10.0);
             [left, y + 14.0 + line as f32 * 50.0, part, 42.0]
         };
         let kind = if nth == 0 { Kind::Primary } else { Kind::Plain };
@@ -298,7 +298,7 @@ fn told(to: &mut Build, says: &str, does: Option<(&str, &'static str)>) {
     let room = to.wide - if does.is_some() { 180.0 } else { 64.0 };
     let tall = to.tall(says, 13.0, room).max(18.0) + 32.0;
     let [x, y, wide, _] = to.row(tall);
-    let mark = [x + 18.0, y + 17.0, 16.0, 16.0];
+    let mark = [x + IN, y + 17.0, 16.0, 16.0];
     to.push(Cell::new(mark, Look::Mark("check", Kind::Primary), ""));
     let place = [x + 46.0, y + 16.0, room, tall - 30.0];
     to.push(Cell::new(place, words(13.0, true, false), says));
@@ -308,7 +308,7 @@ fn told(to: &mut Build, says: &str, does: Option<(&str, &'static str)>) {
             glyph: "",
             kind: Kind::Plain,
         };
-        let place = [x + wide - long - 14.0, y + 9.0, long, 32.0];
+        let place = [x + wide - long - IN, y + 9.0, long, 32.0];
         to.push(Cell::new(place, look, label).does(act(does, "")));
     }
 }
@@ -327,7 +327,7 @@ fn changes(to: &mut Build, mut all: Vec<(&'static str, String)>) {
         let room = to.wide - 64.0;
         let tall = to.tall(&says, 13.0, room);
         let [x, y, ..] = to.row_plain(tall + 12.0);
-        let mark = [x + 18.0, y + 7.0, 15.0, 15.0];
+        let mark = [x + IN, y + 7.0, 15.0, 15.0];
         to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
         let place = [x + 46.0, y + 5.0, room, tall + 2.0];
         to.push(Cell::new(place, words(13.0, false, false), says));
@@ -506,7 +506,7 @@ pub(crate) fn small(to: &mut Build) {
 pub(crate) fn asks(to: &mut Build, y: f32, dictates: bool) {
     let talk = &to.state.talk;
     let side = 38.0;
-    let mut end = to.x + to.wide - 14.0 - side;
+    let mut end = to.x + to.wide - IN - side;
     let (says, does) = if talk.busy {
         ("clip.cancel", "ask-stop")
     } else {
@@ -526,7 +526,7 @@ pub(crate) fn asks(to: &mut Build, y: f32, dictates: bool) {
         let mic = Cell::new(place, Look::Icon("mic"), to.t("hex.dictate"));
         to.push(mic.does(Act::Dictate).stays());
     }
-    let place = [to.x + 14.0, y + 12.0, end - to.x - 24.0, side];
+    let place = [to.x + IN, y + 12.0, end - to.x - 26.0, side];
     to.push(Cell::new(place, Look::Field, hint).stays());
 }
 
@@ -554,9 +554,9 @@ fn welcome(to: &mut Build, state: State) {
         quiet,
         middle: true,
     };
-    let place = [x + 14.0, less + 134.0, wide - 28.0, 28.0];
+    let place = [x + IN, less + 134.0, wide - IN * 2.0, 28.0];
     to.push(Cell::new(place, middle(20.0, true, false), greets));
-    let place = [x + 14.0, less + 164.0, wide - 28.0, 20.0];
+    let place = [x + IN, less + 164.0, wide - IN * 2.0, 20.0];
     to.push(Cell::new(
         place,
         middle(13.0, false, true),
@@ -567,11 +567,11 @@ fn welcome(to: &mut Build, state: State) {
         all.truncate(3);
     }
     let many = if to.wide < 480.0 { 1 } else { 2 };
-    let part = (wide - 28.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
+    let part = (wide - IN * 2.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
     let [x, y, ..] = to.row_plain(all.len().div_ceil(many) as f32 * 58.0 + 8.0);
     for (nth, (glyph, says, does)) in all.into_iter().enumerate() {
         let place = [
-            x + 14.0 + (nth % many) as f32 * (part + 10.0),
+            x + IN + (nth % many) as f32 * (part + 10.0),
             y + 6.0 + (nth / many) as f32 * 58.0,
             part,
             50.0,
@@ -699,7 +699,7 @@ fn said(to: &mut Build, talk: &Talk, state: State) {
     if waits {
         let [x, y, ..] = to.row_plain(FACE + 14.0);
         to.push(Cell::new(
-            [x + 14.0, y + 7.0, FACE, FACE],
+            [x + IN, y + 7.0, FACE, FACE],
             Look::Capy(state),
             "",
         ));
@@ -738,15 +738,11 @@ fn bubble(to: &mut Build, its: bool, says: &str, typed: usize, face: Option<Stat
     let whole = (tall + 30.0).max(least);
     let [x, y, wide, _] = to.row_plain(whole);
     if let Some(state) = face {
-        let place = [x + 14.0, y + 7.0, FACE, FACE];
+        let place = [x + IN, y + 7.0, FACE, FACE];
         to.push(Cell::new(place, Look::Capy(state), ""));
     }
     let y = y + (whole - tall - 30.0) / 2.0;
-    let left = if its {
-        x + HERS
-    } else {
-        x + wide - long - 14.0
-    };
+    let left = if its { x + HERS } else { x + wide - long - IN };
     let place = [left, y + 8.0, long, tall + 20.0];
     to.push(Cell::new(place, Look::Bubble(!its), ""));
     let mut down = y + 17.0;
@@ -767,21 +763,21 @@ fn bubble(to: &mut Build, its: bool, says: &str, typed: usize, face: Option<Stat
 fn aside(to: &mut Build, glyph: &'static str, says: &str, does: Option<(&str, Act)>) {
     let long = does
         .as_ref()
-        .map_or(0.0, |(label, _)| (to.measure)(label, 13.0, 600) + 40.0);
+        .map_or(0.0, |(label, _)| (to.measure)(label, 13.0, 600) + 42.0);
     let room = to.wide - 64.0 - long;
     let tall = to.tall(says, 13.0, room);
     let [x, y, wide, _] = to.row((tall + 26.0).max(if long > 0.0 { 50.0 } else { 0.0 }));
     let high = (tall + 26.0).max(if long > 0.0 { 50.0 } else { 0.0 });
-    let mark = [x + 18.0, y + (high - 15.0) / 2.0, 15.0, 15.0];
+    let mark = [x + IN, y + (high - 15.0) / 2.0, 15.0, 15.0];
     to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
-    let place = [x + 46.0, y + (high - tall) / 2.0 - 1.0, room, tall + 2.0];
+    let place = [x + 44.0, y + (high - tall) / 2.0 - 1.0, room, tall + 2.0];
     to.push(Cell::new(place, words(13.0, false, false), says));
     if let Some((label, does)) = does {
         let look = Look::Button {
             glyph: "",
             kind: Kind::Plain,
         };
-        let place = [x + wide - long, y + (high - 32.0) / 2.0, long - 14.0, 32.0];
+        let place = [x + wide - long, y + (high - 32.0) / 2.0, long - IN, 32.0];
         to.push(Cell::new(place, look, label).does(does));
     }
 }
@@ -911,7 +907,7 @@ fn follow(to: &mut Build, next: &[String]) {
         .iter()
         .map(|says| (says.clone(), Kind::Plain, act("ask", says)))
         .collect();
-    let room = to.wide - 28.0;
+    let room = to.wide - IN * 2.0;
     let long: Vec<f32> = all
         .iter()
         .map(|(says, ..)| ((to.measure)(says, 13.0, 600) + 28.0).min(room))
@@ -926,7 +922,7 @@ fn follow(to: &mut Build, next: &[String]) {
     }
     let [x, y, ..] = to.row_plain(line * 38.0 + 46.0);
     for ((says, kind, does), [left, down, long, tall]) in all.into_iter().zip(places) {
-        let place = [x + 14.0 + left, y + down, long, tall];
+        let place = [x + IN + left, y + down, long, tall];
         let look = Look::Button { glyph: "", kind };
         to.push(Cell::new(place, look, says).does(does));
     }
@@ -995,7 +991,7 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
         all.push((glyph, says, kind, does));
     }
     // What does not fit beside the rest goes under them.
-    let room = to.wide - 28.0;
+    let room = to.wide - IN * 2.0;
     let (mut left, mut line) = (0.0, 0.0);
     let mut places = Vec::new();
     for (glyph, says, ..) in &all {
@@ -1010,7 +1006,7 @@ fn proposal(to: &mut Build, (pins, settings): &(Option<Value>, Map<String, Value
     let [x, y, ..] = to.row_plain(54.0 + line * 38.0);
     for ((glyph, says, kind, does), [left, down, long]) in all.into_iter().zip(places) {
         let look = Look::Button { glyph, kind };
-        let place = [x + 14.0 + left, y + 11.0 + down, long, 32.0];
+        let place = [x + IN + left, y + 11.0 + down, long, 32.0];
         to.push(Cell::new(place, look, says).does(act(does, "")));
     }
 }
@@ -1367,7 +1363,7 @@ fn sends(to: &mut Build) {
         let lines = says.split('\n').filter(|line| !line.is_empty());
         let tall: f32 = lines.map(|line| to.tall(line, 12.0, room)).sum();
         let [x, y, ..] = to.row(title + tall + 24.0);
-        let mark = [x + 18.0, y + 13.0, 14.0, 14.0];
+        let mark = [x + IN, y + 13.0, 14.0, 14.0];
         to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
         let place = [x + 46.0, y + 11.0, room, title + 1.0];
         to.push(Cell::new(place, words(13.0, true, false), to.t(key)));

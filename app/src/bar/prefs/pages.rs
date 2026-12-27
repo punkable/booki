@@ -2,7 +2,7 @@
 use super::super::notes::Tone;
 use super::super::pill::{said, Glance, Said};
 use super::super::sheet::{Act, Cell, Kind, Look, Scene, Stands};
-use super::build::{at, words, Build, Choice};
+use super::build::{at, words, Build, Choice, IN};
 use super::{spoken, Pref, Program, Update};
 use serde_json::{json, Value};
 
@@ -111,21 +111,21 @@ fn happens(to: &mut Build) {
     let window = to.state.at_what.min(2);
     let (seen, key) = stands(to, window);
     let says = to.t(key);
-    let under = to.tall(says, 13.0, to.wide - 28.0);
+    let under = to.tall(says, 13.0, to.wide - IN * 2.0);
     let [x, y, w, _] = to.row(14.0 + 34.0 + 10.0 + 150.0 + 12.0 + under + 14.0);
-    let part = (w - 28.0 - 16.0) / 3.0;
+    let part = (w - IN * 2.0 - 16.0) / 3.0;
     let ways = ["happens.free", "happens.window", "happens.full"];
     for (nth, key) in ways.into_iter().enumerate() {
-        let place = [x + 14.0 + nth as f32 * (part + 8.0), y + 14.0, part, 34.0];
+        let place = [x + IN + nth as f32 * (part + 8.0), y + 14.0, part, 34.0];
         let on = nth as u8 == window;
         let kind = if on { Kind::Primary } else { Kind::Plain };
         let cell = Cell::new(place, Look::Button { glyph: "", kind }, to.t(key));
         let does = Act::Pref(Pref::Do("at-what", nth.to_string()));
         to.push(cell.chosen(on).does(does));
     }
-    let place = [x + 14.0, y + 58.0, w - 28.0, 150.0];
+    let place = [x + IN, y + 58.0, w - IN * 2.0, 150.0];
     to.push(Cell::new(place, Look::Happens(window, seen), ""));
-    let place = [x + 14.0, y + 220.0, w - 28.0, under + 2.0];
+    let place = [x + IN, y + 220.0, w - IN * 2.0, under + 2.0];
     to.push(Cell::new(place, words(13.0, false, false), says));
     to.end("");
 }
@@ -294,9 +294,9 @@ fn dock(to: &mut Build) {
 pub(super) fn place(to: &mut Build) {
     let tall = (to.wide * 0.36).clamp(150.0, 230.0);
     let hint = to.t("be.positionHint");
-    let under = to.tall(hint, 12.0, to.wide - 28.0) + 2.0;
+    let under = to.tall(hint, 12.0, to.wide - IN * 2.0) + 2.0;
     let [x, y, wide, _] = to.row(tall + 34.0 + under);
-    let all = [x + 14.0, y + 14.0, wide - 28.0, tall];
+    let all = [x + IN, y + 14.0, wide - IN * 2.0, tall];
     let label = to.t("be.position");
     to.places.push((label.into(), y));
     to.push(Cell::new(all, Look::Screen, ""));
@@ -530,7 +530,7 @@ fn notch(to: &mut Build) {
     let [x, y, w, _] = to.row(128.0);
     let quiet = said.is_none();
     let look = Look::Says(said, notch_scene(to));
-    to.push(Cell::new([x + 14.0, y + 14.0, w - 28.0, 114.0], look, ""));
+    to.push(Cell::new([x + IN, y + 14.0, w - IN * 2.0, 114.0], look, ""));
     if quiet {
         let says = to.t("hears.quiet");
         let long = ((to.measure)(says, 12.0, 600) + 28.0).min(w - 60.0);
@@ -648,10 +648,11 @@ fn keys_row(to: &mut Build, path: &'static str, kept: &str, (label, hint): (&str
     };
     let side = (to.wide * 0.4).clamp(170.0, 240.0);
     let [x, y, w, h] = to.line(label, hint, [side, 34.0]);
-    let keys = Cell::new([x, y, w - 40.0, h], Look::Keys, says).says(label);
+    let keys = Cell::new([x, y, w, h], Look::Keys, says).says(label);
     to.push(keys.chosen(listens).does(Act::Pref(Pref::Keys(path))));
     if !kept.is_empty() {
-        let none = [x + w - 34.0, y, 34.0, h];
+        // In it, at its end.
+        let none = [x + w - h, y, h, h];
         let none = Cell::new(none, Look::Icon("x"), to.t("sc.clear")).says(label);
         to.push(none.does(Act::Pref(Pref::NoKeys(path))));
     }
@@ -847,7 +848,7 @@ fn about(to: &mut Build) {
         let tall = to.tall(to.t(key), 12.5, wide - 62.0);
         let [x, y, ..] = to.row((tall + 22.0).max(42.0));
         let high = (tall + 22.0).max(42.0);
-        let mark = [x + 18.0, y + (high - 16.0) / 2.0, 16.0, 16.0];
+        let mark = [x + IN, y + (high - 16.0) / 2.0, 16.0, 16.0];
         to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
         let place = [
             x + 46.0,

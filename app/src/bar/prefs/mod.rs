@@ -731,6 +731,307 @@ pub(crate) mod tests {
         }
     }
 
+    /// Each page as somebody has it who uses everything, and each of the pages
+    /// that open from them: their name, what is known, and the settings.
+    fn every_page() -> Vec<(String, Prefs, Value)> {
+        let app = |id: &str, name: &str| json!({ "id": id, "name": name, "kind": "app", "path": format!("C:/{id}.exe") });
+        let mut pins = vec![
+            app("one", "Explorador"),
+            json!({ "id": "group", "name": "Trabajo", "kind": "group", "children": [app("two", "Notas"), app("three", "Pintura")] }),
+            json!({ "id": "folder", "name": "Descargas", "kind": "folder", "path": "C:/Users/me/Downloads" }),
+            json!({ "id": "web", "name": "Un sitio", "kind": "web", "path": "https://example.com" }),
+        ];
+        let widgets = widgets::SHELVES.iter().flat_map(|(_, all)| *all);
+        let widgets: Vec<&str> = widgets.copied().collect();
+        for widget in &widgets {
+            pins.push(json!({ "id": format!("w-{widget}"), "name": "", "kind": "widget", "path": "", "widget": widget }));
+        }
+        let mut now = usual();
+        now["pinned"] = pins.into();
+        now["menus"] = Value::Null;
+        let now = serde_json::to_value(serde_json::from_value::<Config>(now).unwrap()).unwrap();
+        let program = |name: &str| Program {
+            id: name.into(),
+            name: name.into(),
+            path: format!("C:/{name}.exe"),
+        };
+        let deed = |id, mine| told::Deed {
+            id,
+            glyph: "sliders",
+            app: None,
+            title: "Posición".into(),
+            detail: "De abajo a la izquierda".into(),
+            when: "hace 2 h".into(),
+            undone: false,
+            back: true,
+            mine,
+        };
+        let offer = |name: &str, used| apps::Offer {
+            name: name.into(),
+            path: format!("C:/{name}.exe"),
+            key: name.into(),
+            days: 9,
+            minutes: 400,
+            used,
+            ..Default::default()
+        };
+        let tool = |id: &str, installed, outdated| tools::Tool {
+            id: id.into(),
+            installed,
+            outdated,
+            version: installed.then(|| "1.2".into()),
+            source: installed.then(|| "booki".into()),
+            latest: "1.3".into(),
+            license: "MIT".into(),
+            page: "https://example.com".into(),
+            ..Default::default()
+        };
+        let facts = || Facts {
+            autostart: Some(true),
+            screens: (0..2)
+                .map(|index| Screen {
+                    index,
+                    name: format!("Pantalla {index}"),
+                    size: [1920, 1080],
+                    primary: index == 0,
+                })
+                .collect(),
+            programs: vec![program("Uno"), program("Dos")],
+            taken: vec!["Ctrl+Alt+Space".into()],
+            version: "2.5.0".into(),
+            update: Update::There(update::Offer {
+                version: "2.6.0".into(),
+                size: 3_000_000,
+                own: true,
+                ..Default::default()
+            }),
+            looked: 1,
+            deeds: Some(vec![deed(1, true), deed(2, false), deed(3, true)]),
+            learned: told::Learned {
+                days: 20,
+                hours: vec![("Notas".into(), "C:/two.exe".into(), 9)],
+                pairs: vec![("Notas".into(), "Pintura".into(), "C:/three.exe".into())],
+                dismissed: 3,
+                score: Some((7, 9)),
+            },
+            access: Some("denied".into()),
+            senders: vec![program("Correo")],
+            cities: vec![("Madrid".into(), "España".into())],
+            shelf: Some(Shelf {
+                apps: vec![offer("Correo", Some(0)), offer("Mapas", None)],
+                known: 14,
+                folders: vec![("documents".into(), "C:/Users/me/Documents".into())],
+                ..Default::default()
+            }),
+            ideas: vec![home::Idea {
+                kind: "add",
+                apps: vec![("Correo".into(), "C:/Correo.exe".into(), String::new())],
+                weeks: 0,
+                days: [9, 14],
+            }],
+            most: Some((vec![("Notas".into(), "C:/two.exe".into(), 12)], 14)),
+            weight: Some(crate::metrics::AppUsage {
+                memory: 50,
+                cpu: 0.2,
+            }),
+            rest: Some(9),
+            profiles: Some(vec![
+                profiles::Profile {
+                    name: "Trabajo".into(),
+                    now: Some(now.clone()),
+                    recovered: false,
+                },
+                profiles::Profile {
+                    name: "Juegos".into(),
+                    now: None,
+                    recovered: true,
+                },
+            ]),
+            deleted: vec![("x".into(), "Viejo".into())],
+            tools: vec![
+                tool("yt-dlp", true, true),
+                tool("winget", true, false),
+                tool("openrgb", false, false),
+            ],
+            trouble: vec![("openrgb".into(), "tools.failed".into())],
+            recovery: Some(("BOOKI_CONFIG".into(), true)),
+            clip_failed: true,
+            ..Default::default()
+        };
+        let mut all = Vec::new();
+        let mut add = |what: String, page: &'static str, with: &dyn Fn(&mut Prefs)| {
+            let mut prefs = Prefs {
+                page,
+                facts: facts(),
+                steps: 2,
+                ..Default::default()
+            };
+            prefs.open.extend([
+                "dock.more",
+                "notch.more",
+                "faq",
+                "donate",
+                "sends",
+                "blip",
+                "yt-dlp",
+                "winget",
+                ask::MORE,
+            ]);
+            with(&mut prefs);
+            all.push((what, prefs, now.clone()));
+        };
+        for (page, ..) in all_pages() {
+            add(page.to_string(), page, &|_| {});
+            add(format!("{page}, connected"), page, &|prefs| {
+                prefs.talk.ready = Some(true);
+                prefs.talk.said = vec![(false, "Hola".into()), (true, "Dime".into())];
+                prefs.talk.past = vec![(1, 7)];
+                prefs.talk.quota = vec![("5 h".into(), 40.0, String::new())];
+                prefs.setup_seen = true;
+            });
+            add(format!("{page}, not connected"), page, &|prefs| {
+                prefs.talk.ready = Some(false)
+            });
+        }
+        for id in ["one", "group", "folder", "web"] {
+            add(format!("pin {id}"), "apps", &|prefs| {
+                prefs.pin = Some(id.into())
+            });
+            add(format!("picked {id}"), "apps", &|prefs| {
+                prefs.opened = Some(id.into())
+            });
+        }
+        for widget in &widgets {
+            add(format!("widget {widget}"), "widgets", &|prefs| {
+                prefs.pin = Some(format!("w-{widget}"));
+            });
+        }
+        for (kind, _) in super::super::menus::KINDS {
+            add(format!("menu {kind}"), "menus", &|prefs| prefs.kind = kind);
+        }
+        for step in 0..3 {
+            add(format!("step {step}"), "start", &|prefs| prefs.step = step);
+        }
+        for list in ["", "all", "widgets"] {
+            add(format!("list {list}"), "apps", &|prefs| prefs.list = list);
+        }
+        add("news".into(), "about", &|prefs| prefs.news = true);
+        all
+    }
+
+    /// In a card, what is at the right of each row ends at the same line,
+    /// whatever it is and on whatever page.
+    #[test]
+    fn what_is_at_the_right_of_a_card_ends_at_the_same_line() {
+        let mut odd = std::collections::BTreeSet::new();
+        for (what, prefs, now) in every_page() {
+            for width in [LEAST[0], 960.0, 1600.0] {
+                let sheet = drawn(&prefs, &now, width, "es");
+                let cards = sheet.cells.iter().filter(|cell| cell.look == Look::Card);
+                for card in cards.map(|card| card.at) {
+                    let [cx, cy, cw, ch] = card;
+                    let edge = cx + cw;
+                    let inside = |cell: &&Cell| {
+                        let [x, y, w, h] = cell.at;
+                        x >= cx && x + w <= edge + 0.5 && y >= cy - 0.5 && y + h <= cy + ch + 0.5
+                    };
+                    let words = |look: &Look| matches!(look, Look::Words { .. } | Look::Mark(..));
+                    let bare = |look: &Look| matches!(look, Look::Line | Look::Card);
+                    // Where each sort of thing begins and ends, from the edge.
+                    let line = |cell: &Cell| {
+                        Some(match cell.look {
+                            Look::Toggle(_) | Look::Leads | Look::Fold(_) => 0.0,
+                            Look::Icon(_) => super::build::TIP,
+                            Look::Two => 4.0,
+                            // Where a hand is seen over it; what it says begins inside.
+                            Look::Line2 => return None,
+                            Look::Logo(_) => super::build::IN - 6.0,
+                            _ => super::build::IN,
+                        })
+                    };
+                    // In something that has a line of its own.
+                    let within = |look: &Look| matches!(look, Look::Segment | Look::Spot(..));
+                    let on = || {
+                        sheet.cells.iter().filter(inside).filter(|cell| {
+                            !bare(&cell.look) && !within(&cell.look) && cell.at[2] > 0.0
+                        })
+                    };
+                    for cell in on() {
+                        let [x, y, w, h] = cell.at;
+                        let middle = y + h / 2.0;
+                        let beside = |other: &&Cell| {
+                            let [_, oy, _, oh] = other.at;
+                            oy < middle && oy + oh > middle
+                        };
+                        let mut note = |side: &str, far: f32| {
+                            let look = format!("{:?}", cell.look);
+                            let look = look.split([' ', '(', '{']).next().unwrap_or("").to_string();
+                            let wants = line(cell).unwrap_or(0.0);
+                            odd.insert(format!(
+                                "{what} {width}: {look}/{side} «{}» {far:.0} and not {wants:.0}",
+                                cell.name
+                            ));
+                        };
+                        // The one that clears a shortcut is in its box, and the
+                        // drawings to choose from go one after another.
+                        let many = on()
+                            .filter(beside)
+                            .filter(|other| matches!(other.look, Look::Icon(_)))
+                            .count();
+                        let boxed = on().filter(beside).any(|other| other.look == Look::Keys);
+                        if cell.look != Look::Keys
+                            && matches!(cell.look, Look::Icon(_))
+                            && (boxed || many > 2)
+                        {
+                            continue;
+                        }
+                        let last = !on()
+                            .filter(beside)
+                            .any(|other| !words(&other.look) && other.at[0] >= x + w - 1.0);
+                        let far = edge - x - w;
+                        // What goes one after another ends where it ends.
+                        let near = if matches!(cell.look, Look::Keys | Look::Drop | Look::Tray) {
+                            80.0
+                        } else {
+                            34.0
+                        };
+                        let flows = matches!(cell.look, Look::Swatch(..) | Look::Way);
+                        if last
+                            && !words(&cell.look)
+                            && !flows
+                            && far < near
+                            && line(cell).is_some_and(|line| (far - line).abs() > 1.0)
+                        {
+                            note("right", far);
+                        }
+                        let first = !on().filter(beside).any(|other| other.at[0] + 1.0 < x);
+                        let far = x - cx;
+                        // A drawing is in the middle of what a face takes.
+                        let far = if matches!(cell.look, Look::Mark(..)) {
+                            far - (28.0 - w).max(0.0) / 2.0 * f32::from(u8::from(far > 20.0))
+                        } else {
+                            far
+                        };
+                        if first
+                            && !matches!(cell.look, Look::Icon(_))
+                            && far < 30.0
+                            && line(cell).is_some_and(|line| (far - line).abs() > 1.0)
+                        {
+                            note("left", far);
+                        }
+                    }
+                }
+            }
+        }
+        let all: Vec<_> = odd.into_iter().collect();
+        assert!(
+            all.is_empty(),
+            "{} out of line:\n{}",
+            all.len(),
+            all.join("\n")
+        );
+    }
+
     /// Values nobody would choose, the same ones each time.
     pub(crate) struct Dice(pub u64);
     impl Dice {

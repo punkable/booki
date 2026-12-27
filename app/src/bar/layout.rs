@@ -87,6 +87,20 @@ impl Layout {
         (self.length - self.shown).max(0.0)
     }
 
+    /// Of a bar that does not fit, how much is seen of what is at an end
+    /// (0–1), and whether it is the one where it begins. What is cut in two is
+    /// made as small as the room there is for it.
+    pub(crate) fn at_end(&self, from: f32, long: f32, scroll: f32) -> (f32, bool) {
+        if self.beyond() <= 0.0 || long <= 0.0 {
+            return (1.0, false);
+        }
+        let edge = self.pad[0].min(PAD);
+        let begins = from - scroll;
+        let first = (begins + long - edge) / long;
+        let last = (self.shown - edge - begins) / long;
+        (first.min(last).clamp(0.0, 1.0), first < last)
+    }
+
     /// What is at that point of the bar; the gaps go to their neighbours.
     pub(crate) fn at(&self, x: f32) -> Option<usize> {
         let half = self.places.get(1).map_or(0.0, |next| {
@@ -191,6 +205,45 @@ mod tests {
         vertical: false,
         scrolls: false,
     };
+
+    #[test]
+    fn what_does_not_fit_shrinks_at_the_end_and_never_crosses_it() {
+        let many = [Length::Icons(3); 12];
+        let how = Measures {
+            scrolls: true,
+            ..HOW
+        };
+        let bar = layout(&many, how, 900.0, "center");
+        assert!(bar.beyond() > 0.0);
+        for step in 0..=40 {
+            let scroll = bar.beyond() * step as f32 / 40.0;
+            for one in &bar.places {
+                let (part, first) = bar.at_end(one.at, one.length, scroll);
+                assert!((0.0..=1.0).contains(&part));
+                if part == 0.0 {
+                    continue;
+                }
+                // Held at the side that is on the bar, as small as `part`.
+                let begins = one.at - scroll;
+                let from = begins
+                    + if first {
+                        one.length * (1.0 - part)
+                    } else {
+                        0.0
+                    };
+                let to = from + one.length * part;
+                assert!(from >= bar.pad[0].min(PAD) - 0.01, "{scroll} {from}");
+                assert!(
+                    to <= bar.shown - bar.pad[0].min(PAD) + 0.01,
+                    "{scroll} {to}"
+                );
+            }
+        }
+        // At its beginning, the first one is whole; at its end, the last.
+        let (one, last) = (bar.places[0], bar.places[11]);
+        assert_eq!(bar.at_end(one.at, one.length, 0.0).0, 1.0);
+        assert!(bar.at_end(last.at, last.length, bar.beyond()).0 > 0.999);
+    }
 
     #[test]
     fn between_the_icons_and_around_them_is_the_dock() {

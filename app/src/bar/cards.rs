@@ -1212,7 +1212,6 @@ fn focus(card: &mut Card, style: &Style, on: &Sight) {
     } else {
         (name.into(), time)
     };
-    card.mark = on.seen.quiet.then_some("moon");
     card.buttons = match runs && seconds > 0 {
         true => &[Push::Wait, Push::Five],
         false => &[Push::Begin, Push::Five],

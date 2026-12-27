@@ -8,7 +8,9 @@ use serde_json::Value;
 /// How wide a text is: its size and its weight.
 pub(crate) type Measure<'a> = &'a dyn Fn(&str, f32, i32) -> f32;
 
-const IN: f32 = 16.0;
+pub(crate) const IN: f32 = 16.0;
+/// And what is pressed by its drawing alone, which has air around it.
+pub(crate) const TIP: f32 = 6.0;
 
 /// One of a few: what is kept, and how it is called.
 #[derive(Clone, PartialEq, Debug)]
@@ -597,17 +599,22 @@ impl<'a> Build<'a> {
         let button = act
             .as_ref()
             .map_or(0.0, |(says, _)| (self.measure)(says, 13.0, 600) + 28.0);
-        let room = self.wide - 60.0 - button;
-        let tall = self.tall(says, 12.5, room);
         let inside = self.card.is_some();
+        let less = if inside { IN * 2.0 } else { 0.0 };
+        let room = self.wide - less - 60.0 - button;
+        let tall = self.tall(says, 12.5, room);
         let high = (tall + 24.0).max(48.0);
         let [x, y] = if inside {
             let [x, y, ..] = self.row(high + 16.0);
-            [x + 8.0, y + 8.0]
+            [x + IN, y + 8.0]
         } else {
             [self.x, self.y]
         };
-        let wide = if inside { self.wide - 16.0 } else { self.wide };
+        let wide = if inside {
+            self.wide - IN * 2.0
+        } else {
+            self.wide
+        };
         self.push(Cell::new([x, y, wide, high], Look::Told(tone), ""));
         let place = [x + 40.0, y + (high - tall) / 2.0 - 1.0, room, tall + 2.0];
         self.push(Cell::new(place, words(12.5, false, false), says));

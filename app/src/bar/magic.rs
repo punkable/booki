@@ -203,8 +203,9 @@ impl Stage {
         if spell.ground.is_some() {
             self.stretch_ground(0.0, 1.0);
         }
-        for shown in &self.shown {
+        for shown in &mut self.shown {
             let _ = shown.visual.SetOpacity(1.0);
+            shown.part = 1.0;
             let _ = shown.visual.SetRotationAngleInDegrees(0.0);
         }
     }

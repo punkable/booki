@@ -598,6 +598,7 @@ pub(super) const fn grounds(dark: bool) -> (crate::colour::Rgb, crate::colour::R
 fn many(size: f32, tall: f32) -> Type {
     let mut how = Type::new(size, 400);
     how.lines = ((tall / (size * 1.3)) as u32).max(1);
+    how.top = how.lines > 1;
     how
 }
 
@@ -645,7 +646,9 @@ fn row_light(pen: &Pen, [x, y, w, h]: Box4, mood: &Mood) -> Result<()> {
 fn said(pen: &Pen, cell: &super::sheet::Cell, at: Box4, name: f32, mood: &Mood) -> Result<()> {
     let [x, y, w, h] = at;
     if cell.detail.is_empty() {
-        return pen.words(&cell.name, at, many(13.5, name), mood.ink(1.0));
+        let mut how = many(13.5, name);
+        how.top = false;
+        return pen.words(&cell.name, at, how, mood.ink(1.0));
     }
     let under = h - 24.0 - name;
     let place = [x, y + 12.0, w, name];
@@ -1920,12 +1923,13 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 19.0
             };
             said(pen, cell, [x + 16.0, y, w - 68.0, h], name, mood)?;
-            let glyph = match &cell.look {
-                Look::Fold(true) => "chevron-up",
-                Look::Fold(false) => "chevron-down",
-                _ => "chevron-right",
+            // What is drawn ends where the buttons do: its box has air.
+            let (glyph, air) = match &cell.look {
+                Look::Fold(true) => ("chevron-up", 3.0),
+                Look::Fold(false) => ("chevron-down", 3.0),
+                _ => ("chevron-right", 5.0),
             };
-            let mark = [x + w - 34.0, y + (h - 14.0) / 2.0, 14.0, 14.0];
+            let mark = [x + w - 30.0 + air, y + (h - 14.0) / 2.0, 14.0, 14.0];
             pen.glyph(glyph, mark, mood.ink(0.7))?;
         }
         Look::Pick => {

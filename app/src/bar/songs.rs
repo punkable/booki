@@ -127,19 +127,22 @@ pub(super) fn player(pen: &Pen, card: &Card, at: Box4, look: &Look, inks: &Inks)
             let much = if look.skin.dark { 0.4 } else { 0.34 };
             pen.washed(at, (tint, much), [size * 0.6, w * 0.82])?;
         }
+        let press = shows || !playing;
         match (cover(art_id, look), &card.player) {
             (Some(pixels), _) => pen.cover(&pixels, box4, Corner::Round(0.0))?,
             (None, player) => {
                 pen.plate(box4, Corner::Round(0.0), (tint, 0.9))?;
                 let icon = player.as_ref().and_then(|path| (look.find)(path));
                 match icon {
+                    // With nothing to cover there is only what pressing it does.
+                    _ if press => {}
                     Some(icon) => pen.icon(&icon, centered(box4, size * 0.62), false)?,
                     None => pen.glyph("music", centered(box4, size * 0.42), (WHITE, 1.0))?,
                 }
             }
         }
         // It says what pressing it does: near, and while nothing sounds.
-        if shows || !playing {
+        if press {
             pen.plate(box4, Corner::Round(0.0), ([0; 3], 0.42))?;
             let glyph = if *playing {
                 "media:pause"
