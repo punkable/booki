@@ -15,16 +15,16 @@ const WHITE: Rgb = [255; 3];
 
 /// The way back and the way on, the last one first, by the size of the bar.
 const WAYS: [&str; 2] = ["next", "prev"];
-const KEY: f32 = 0.5;
+const KEY: f32 = 0.38;
 /// Between the song and what is at the end, so that they never touch.
-const APART: f32 = 0.24;
+const APART: f32 = 0.16;
 /// Less than this, by the size of the bar, says nothing of a song.
 const SONG: f32 = 0.9;
 
 /// Where the bars that dance are, and how high at the most.
 pub(super) const BARS: usize = 5;
-pub(super) const BAR: [f32; 2] = [0.055, 0.42];
-const STEP: f32 = 0.1;
+pub(super) const BAR: [f32; 2] = [0.05, 0.4];
+const STEP: f32 = 0.085;
 
 /// The cover: a square at the end of the card, from edge to edge.
 fn face([x, y, w, _]: Box4, size: f32) -> Box4 {
@@ -36,7 +36,7 @@ fn face([x, y, w, _]: Box4, size: f32) -> Box4 {
 pub(super) fn buttons(at: Box4, size: f32, near: bool) -> Vec<(&'static str, Box4)> {
     let mut all = vec![("toggle", face(at, size))];
     let side = size * KEY;
-    if !near || at[2] < size * (1.0 + 2.0 * KEY + 0.3) {
+    if !near || at[2] < size * (1.0 + 2.0 * KEY + 0.2) {
         return all;
     }
     let mut right = at[0] + at[2] - size * 0.1;
@@ -50,7 +50,7 @@ pub(super) fn buttons(at: Box4, size: f32, near: bool) -> Vec<(&'static str, Box
 /// Where the first of the bars begins, from the corner of the tile.
 pub(super) fn dances_at(at: Box4, size: f32) -> [f32; 2] {
     let long = STEP * size * (BARS - 1) as f32 + BAR[0] * size;
-    [at[0] + at[2] - size * 0.24 - long, at[1] + size / 2.0]
+    [at[0] + at[2] - size * 0.2 - long, at[1] + size / 2.0]
 }
 pub(super) fn step(size: f32) -> f32 {
     STEP * size
@@ -172,7 +172,7 @@ pub(super) fn player(pen: &Pen, card: &Card, at: Box4, look: &Look, inks: &Inks)
             "media:prev"
         };
         pen.glyph(glyph, centered(*place, size * 0.27), (inks.ink, 0.92))?;
-        until = until.min(place[0] - size * 0.06);
+        until = until.min(place[0] - size * 0.1);
     }
     if all.len() == 1 && dances(card, w, size) {
         let [from, middle] = dances_at(at, size);
@@ -191,7 +191,7 @@ pub(super) fn player(pen: &Pen, card: &Card, at: Box4, look: &Look, inks: &Inks)
             }
         }
     }
-    let left = box4[0] + box4[2] + size * 0.24;
+    let left = box4[0] + box4[2] + size * 0.2;
     let wide = until - left;
     if wide < size * SONG {
         return Ok(());
@@ -199,34 +199,31 @@ pub(super) fn player(pen: &Pen, card: &Card, at: Box4, look: &Look, inks: &Inks)
     let (first, second) = (size * 0.36, size * 0.28);
     let top = y + (h - first - second) / 2.0 - size * 0.02;
     let how = Type::new(size * 0.27, 650);
-    pen.words(title, [left, top, wide, first], how, (inks.ink, 1.0))?;
+    pen.fading(title, [left, top, wide, first], how, (inks.ink, 1.0))?;
     let how = Type::new((size * 0.21).max(9.6), 500);
     let under = [left, top + first, wide, second];
     match (card.form, card.part, &card.times) {
         ("track", Some(part), Some([gone, whole])) => {
             // Where it is, between what is gone and all of it.
             let [a, b] = [gone, whole].map(|text| pen.wide(text, how).ceil() + 1.0);
+            let gap = size * 0.12;
+            let long = wide - a - b - gap * 2.0;
+            if long < size * 0.5 {
+                let both = format!("{gone} / {whole}");
+                return pen.fading(&both, under, how, inks.quiet);
+            }
             pen.words(gone, under, how, inks.quiet)?;
             let end = [left + wide - b, under[1], b, second];
             pen.words(whole, end, how, inks.quiet)?;
-            let gap = size * 0.12;
-            let long = wide - a - b - gap * 2.0;
-            if long > size * 0.3 {
-                let thick = (size * 0.075).max(3.0);
-                let bar = [
-                    left + a + gap,
-                    under[1] + (second - thick) / 2.0,
-                    long,
-                    thick,
-                ];
-                let round = Corner::Round(thick / 2.0);
-                pen.plate(bar, round, inks.track)?;
-                let full = [bar[0], bar[1], (long * part).max(thick), thick];
-                pen.plate(full, round, inks.mark)?;
-            }
-            Ok(())
+            let thick = (size * 0.075).max(3.0);
+            let middle = under[1] + (second - thick) / 2.0;
+            let bar = [left + a + gap, middle, long, thick];
+            let round = Corner::Round(thick / 2.0);
+            pen.plate(bar, round, inks.track)?;
+            let full = [bar[0], bar[1], (long * part).max(thick), thick];
+            pen.plate(full, round, inks.mark)
         }
-        _ => pen.words(artist, under, how, inks.quiet),
+        _ => pen.fading(artist, under, how, inks.quiet),
     }
 }
 

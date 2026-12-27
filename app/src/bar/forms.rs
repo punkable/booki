@@ -392,7 +392,7 @@ pub(crate) fn art(pin: &PinnedApp, card: &Card, on: &Sight) -> Option<Art> {
             Art::Go {
                 value,
                 label,
-                glyph: if runs { "pause" } else { "play" },
+                glyph: if runs { "media:pause" } else { "media:play" },
             }
         }
         ("focus", _) => {
@@ -409,7 +409,7 @@ pub(crate) fn art(pin: &PinnedApp, card: &Card, on: &Sight) -> Option<Art> {
                     tint,
                     value,
                     label,
-                    glyph: if runs { "pause" } else { "play" },
+                    glyph: if runs { "media:pause" } else { "media:play" },
                 }
             } else {
                 Art::Hoop(Ring {

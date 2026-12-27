@@ -129,13 +129,13 @@ fn edge(pen: &Pen, at: Box4, corner: f32, part: f32, tint: Tint) -> Result<()> {
 
 /// A button that is always there.
 fn button(pen: &Pen, glyph: &str, at: Box4, look: &Look) -> Result<()> {
-    let round = Corner::Round(at[3] / 2.0);
-    pen.plate(at, round, (look.skin.accent, 1.0))?;
-    pen.glyph(
-        glyph,
-        centered(at, at[3] * 0.46),
-        (look.skin.on_accent, 1.0),
-    )
+    // A key: it has an edge, light on it, and it stands on the card.
+    let radius = at[3] * 0.32;
+    pen.shadow(at, radius, [1.0, 1.5], ([0; 3], 0.3))?;
+    pen.plate(at, Corner::Round(radius), (look.skin.accent, 1.0))?;
+    pen.polish(at, radius, look.skin)?;
+    let ink = (look.skin.on_accent, 1.0);
+    pen.glyph(glyph, centered(at, at[3] * 0.44), ink)
 }
 
 pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> Result<()> {

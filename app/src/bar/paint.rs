@@ -1172,6 +1172,44 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// One line that fades where there is no more room, instead of giving up
+    /// its last letters for three dots.
+    pub(super) fn fading(&self, text: &str, at: Box4, how: Type, tint: Tint) -> Result<()> {
+        let [x, y, w, h] = at;
+        let long = self.wide(text, how).ceil() + 2.0;
+        if long <= w || w <= 0.0 {
+            return self.words(text, at, how, tint);
+        }
+        let stops = [(0.0, 1.0), (1.0, 0.0)].map(|(position, much)| D2D1_GRADIENT_STOP {
+            position,
+            color: colour(([0; 3], much)),
+        });
+        let ends = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: Vector2::new(x + (w - h * 1.2).max(w * 0.5), y),
+            endPoint: Vector2::new(x + w, y),
+        };
+        unsafe {
+            let on: &ID2D1RenderTarget = self.on;
+            let stops =
+                on.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
+            let brush = self.on.CreateLinearGradientBrush(&ends, None, &stops)?;
+            let layer = D2D1_LAYER_PARAMETERS1 {
+                contentBounds: rect([x, y - 2.0, w, h + 4.0]),
+                geometricMask: ManuallyDrop::new(None),
+                maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                maskTransform: Matrix3x2::identity(),
+                opacity: 1.0,
+                opacityBrush: ManuallyDrop::new(Some(brush.cast()?)),
+                layerOptions: D2D1_LAYER_OPTIONS1_NONE,
+            };
+            self.on.PushLayer(&layer, None);
+            let done = self.words(text, [x, y, long, h], how, tint);
+            self.on.PopLayer();
+            drop(ManuallyDrop::into_inner(layer.opacityBrush));
+            done
+        }
+    }
+
     pub(super) fn words(&self, text: &str, at: Box4, how: Type, tint: Tint) -> Result<()> {
         if text.is_empty() {
             return Ok(());
