@@ -87,10 +87,12 @@ impl Stage {
             let now = Instant::now();
             match wish {
                 Wish::Dock => {
+                    self.called = super::acts::pointer_at().zip(Some(now));
                     let next = self.comings.summon(now);
                     self.follow(next);
                 }
                 Wish::Beckon => {
+                    self.called = super::acts::pointer_at().zip(Some(now));
                     let next = self.comings.beckon(false, now);
                     self.follow(next);
                 }

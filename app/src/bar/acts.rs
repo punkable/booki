@@ -73,6 +73,8 @@ pub(super) fn pointer_at() -> Option<[i32; 2]> {
 
 /// What came with the pointer is seen after this long.
 const SEEN: Duration = Duration::from_millis(220);
+/// Two clicks are one habit when they are this close, as Windows has it.
+const TWICE: Duration = Duration::from_millis(500);
 
 impl Stage {
     fn pin(&self, id: &str) -> Option<PinnedApp> {
@@ -105,6 +107,25 @@ impl Stage {
 
     // ───────────────────────────── The hand ─────────────────────────────
 
+    /// The bar has just come out under a hand that has not moved: whoever
+    /// presses the notch twice does not want what is there now.
+    fn was_for_notch(&self) -> bool {
+        let near = |[x, y]: [i32; 2], [ox, oy]: [i32; 2]| {
+            f64::from(x - ox).hypot(f64::from(y - oy)) <= f64::from(6.0 * self.scale)
+        };
+        self.called.is_some_and(|(from, since)| {
+            since.elapsed() < TWICE && pointer_at().is_some_and(|at| near(at, from))
+        })
+    }
+
+    /// The first of the two clicks of a habit has done it: the second would
+    /// start a program again, put away its window or shut the folder. The
+    /// buttons of a widget are pressed as many times as one likes.
+    fn did_once(&self) -> bool {
+        self.touched()
+            .is_some_and(|at| self.button(at).is_none() && !self.gallery_open())
+    }
+
     pub(super) fn hands(&mut self) {
         for hand in hands::done(self.hands.window) {
             let now = Instant::now();
@@ -113,6 +134,11 @@ impl Stage {
                 Hand::Down | Hand::Twice | Hand::Middle(_) | Hand::Menu
             ) {
                 self.see_hand();
+            }
+            let presses = matches!(hand, Hand::Down | Hand::Twice | Hand::Middle(_));
+            if presses && self.was_for_notch() || hand == Hand::Twice && self.did_once() {
+                super::motion::told(|| format!("{hand:?} was one too many"));
+                continue;
             }
             if !matches!(hand, Hand::Moved) {
                 super::motion::told(|| {

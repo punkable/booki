@@ -429,6 +429,36 @@ foreach ($keys in 'keys', 'none', 'all') {
   }
 }
 $env:BOOKI_SAMPLE = $null; Remove-Item Env:BOOKI_TELLS
+# Pressed twice, out of habit: the second one neither opens what came under the hand nor undoes the first.
+$charmaps = 1..9 | ForEach-Object { & $app "map$_" "Map $_" 'C:/Windows/System32/charmap.exe' }
+function Click-Twice { Click; Start-Sleep -Milliseconds 90; Click }
+Use-Booki 'twice' @{ autoHideMode = 'edge'; notchMode = 'floating'; pinned = $charmaps } {
+  $many = { @(Get-Process charmap -ErrorAction SilentlyContinue).Count }
+  foreach ($n in 1..3) {
+    Point-At 512 200; Start-Sleep -Milliseconds 2200; $pill = Get-Windows 'BookiHands' | Where-Object { $_.Current.BoundingRectangle.Width -lt 400 -and -not $_.Current.IsOffscreen } | Select-Object -First 1
+    if (-not $pill) { Trouble 'twice: there is no notch'; Save-Picture 'twice-none'; break }
+    $at = $pill.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Start-Sleep -Milliseconds 300; Click-Twice; Start-Sleep -Milliseconds 1800
+    if (-not (Get-Tile 'Map')) { Trouble 'twice: the notch did not bring the dock'; Save-Picture "twice-dock-$n" }
+    if (& $many) { Trouble "twice: the notch opened $(& $many) programs"; Get-Process charmap | Stop-Process -Force }
+  }
+  $tile = Get-Tile 'Map 3'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 700; Click-Twice; Start-Sleep -Seconds 4
+  $now = & $many; Say "twice: a program that was shut was opened $now times"; if ($now -ne 1) { Trouble "twice: it was opened $now times" }
+  # Behind another one, and pressed twice, it is in front and stays there.
+  Start-Process notepad; Start-Sleep -Seconds 3; Point-At $tile.X ($tile.Y + 40); $tile = Get-Tile 'Map 3'
+  if (-not $tile) { $at = (Get-Windows 'BookiHands' | Select-Object -First 1).Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; Start-Sleep -Milliseconds 1200; $tile = Get-Tile 'Map 3' }
+  Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 700; Click-Twice; Start-Sleep -Seconds 2
+  $one = Get-Process charmap -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+  $state = if ($one) { $Auto::FromHandle($one.MainWindowHandle).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState } else { 'gone' }
+  Say "twice: one that was open is $state"; if ("$state" -ne 'Normal') { Trouble "twice: one that was open is $state"; Save-Picture 'twice-open' }
+}
+Use-Booki 'twice-folder' @{} {
+  foreach ($name in 'Things', 'Tools', 'Clock') {
+    $tile = Get-Tile $name; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 700; Click-Twice; Start-Sleep -Milliseconds 1500
+    $there = [bool](Get-Windows 'BookiPanel'); Say "twice: ${name} is open: $there"; if (-not $there) { Trouble "twice: $name opened and shut"; Save-Picture "twice-$name" }
+    # And once more, by itself, shuts it.
+    Click; Start-Sleep -Milliseconds 900; if (Get-Windows 'BookiPanel') { Trouble "twice: $name does not shut"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500 }
+  }
+}
 # The screen changes under it, and Windows' own shell starts again.
 Use-Booki 'screen' @{} {
   $mode = [Booki.Hand+Mode]::new(); $mode.size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $null = [Booki.Hand]::EnumDisplaySettingsW($null, -1, [ref]$mode); 

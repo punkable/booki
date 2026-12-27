@@ -408,6 +408,8 @@ pub(super) struct Stage {
     pub(super) laters: Vec<super::wishes::Later>,
     /// Since when the pointer is on the tile it is on.
     pub(super) over_since: Instant,
+    /// Where the hand was when it called the bar from the notch, and when.
+    pub(super) called: Option<([i32; 2], Instant)>,
     /// The widget whose end the pointer is on.
     pub(super) end: Option<String>,
     /// What has the keyboard, and what had it.
@@ -548,6 +550,7 @@ impl Stage {
             flows_until: None,
             press: None,
             over_since: Instant::now(),
+            called: None,
             laters: crate::brain::read(|all| all.laters.clone()),
             end: None,
             focus: None,

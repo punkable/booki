@@ -211,6 +211,7 @@ impl Stage {
 
     fn dock_comes(&mut self) {
         self.close_card();
+        self.called = pointer_at().zip(Some(Instant::now()));
         let next = self.comings.summon(Instant::now());
         self.follow(next);
     }
