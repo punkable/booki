@@ -452,9 +452,14 @@ impl Stage {
         if card.form == "go" {
             // It does not come: it is always there.
             let wide = self.over.and_then(|at| self.shown.get(at))?.place.length;
-            let [left, top, w, h] = cards::go_button(wide, self.layout.size);
-            let on = (left..left + w).contains(&x) && (top..top + h).contains(&y);
-            return on.then_some("chore");
+            let on = |[left, top, w, h]: [f32; 4]| {
+                (left..left + w).contains(&x) && (top..top + h).contains(&y)
+            };
+            if on(cards::go_button(wide, self.layout.size)) {
+                return Some("chore");
+            }
+            let five = cards::go_five(wide, self.layout.size);
+            return five.is_some_and(on).then_some("five");
         }
         const SEEN: Duration = Duration::from_millis(220);
         if self.over_since.elapsed() < SEEN {

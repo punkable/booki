@@ -234,7 +234,17 @@ pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> R
             let [left, top, side, _] = super::cards::go_button(w, size);
             let place = [x + left, y + top, side, side];
             button(pen, glyph, place, look)?;
-            let room = [x + pad, y, place[0] - x - pad - size * 0.06, h];
+            let mut until = place[0];
+            if let Some([left, top, long, side]) =
+                super::cards::go_five(w, size).filter(|_| look.over)
+            {
+                let place = [x + left, y + top, long, side];
+                pen.plate(place, Corner::Round(side * 0.3), inks.track)?;
+                let how = Type::new(side * 0.44, 700).centered();
+                pen.words("+5", place, how, inks.ink)?;
+                until = place[0];
+            }
+            let room = [x + pad, y, until - x - pad - size * 0.08, h];
             two(pen, [value, label], room, size, inks)
         }
         Art::Sky {

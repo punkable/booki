@@ -267,9 +267,9 @@ function Test-Pushes {
   $timers = foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands'))) { foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like 'Enfoque*') { $one.Current.BoundingRectangle } } }
   $short = $timers[0]; $long = $timers[-1]; $row = [int]($long.Y + $long.Height / 2); $size = $long.Height
   $null = [Booki.Win]::SetCursorPos([int]($short.X + $short.Width / 2), $row); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-short'
-  $null = [Booki.Win]::SetCursorPos([int]($long.Right - $size * 1.1), $row); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-timer'
+  $null = [Booki.Win]::SetCursorPos([int]($long.Right - $size * 0.48), $row); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-timer'
   $press = { [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-  & $press; $runs = [long](& $style).endsAt; Save-Screen 'pushes-runs'; $null = [Booki.Win]::SetCursorPos([int]($long.Right - $size * 0.4), $row); Start-Sleep -Milliseconds 500; & $press; $more = [long](& $style).endsAt
+  & $press; $runs = [long](& $style).endsAt; Save-Screen 'pushes-runs'; $null = [Booki.Win]::SetCursorPos([int]($long.Right - $size * 1.2), $row); Start-Sleep -Milliseconds 500; & $press; $more = [long](& $style).endsAt
   Say "pushes: it runs: $($runs -gt 0) (True is right); and $([int](($more - $runs) / 1000)) s more (300 is right)"; if ($runs -le 0 -or [Math]::Abs(($more - $runs) / 1000 - 300) -gt 3) { Fail 'pushes: the timer was not run from the dock' }
   if ($loud) { $null = [Booki.Win]::SetCursorPos($loud[0], $loud[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-loud' }
   $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos([int]($long.X + $size * 0.4), $row); Start-Sleep -Milliseconds 900; & $press; Save-Screen 'pushes-opens'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: what it says does not open it' }; $runs = [long](& $style).endsAt; if ($runs -ne $more) { Fail 'pushes: opening it changed the timer' }

@@ -340,6 +340,15 @@ impl Push {
 /// What a card says goes on being said at its start, where it is pressed to
 /// open it as always: this much of it, by the size of the bar.
 pub(crate) const SAYS: f32 = 1.04;
+/// Five minutes more, beside that button while the pointer is on the card, if
+/// there is room for it and for what the timer says.
+pub(crate) fn go_five(wide: f32, size: f32) -> Option<[f32; 4]> {
+    let [left, ..] = go_button(wide, size);
+    let (long, side) = (size * 0.72, size * 0.56);
+    let x = left - size * 0.12 - long;
+    (x >= size * 1.35).then_some([x, (size - side) / 2.0, long, side])
+}
+
 /// The button of a timer that has it always in sight.
 pub(crate) fn go_button(wide: f32, size: f32) -> [f32; 4] {
     let side = size * 0.56;
@@ -1533,6 +1542,15 @@ mod tests {
     }
     fn of<T: serde::de::DeserializeOwned>(value: Value) -> T {
         serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn five_minutes_more_only_where_they_fit() {
+        let size = 56.0;
+        assert_eq!(go_five(size * 2.0 + 8.0, size), None);
+        let [x, _, w, _] = go_five(size * 3.0 + 16.0, size).unwrap();
+        let [go, ..] = go_button(size * 3.0 + 16.0, size);
+        assert!(x > size * 1.35 && x + w < go);
     }
 
     #[test]
