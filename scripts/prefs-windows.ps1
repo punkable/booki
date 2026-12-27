@@ -627,6 +627,8 @@ Use-Named $es['assist.title']
 Turn-Wheel -5; Use-Named $es['assist.key']; Send-Keys 'oc_not_a_real_one'; Start-Sleep -Milliseconds 400; Save-Window 'in-key'
 $told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name; $value = $null; if ($_.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $value.Current.Value } }
 Say "the key is told: $([bool]($told -match 'not_a_real')) (False is right)"; Send-Keys '{ESC}'
+# Escape leaves the field and no more, however quick it goes up again.
+foreach ($n in 1..8) { if (-not (Get-Settings)) { Fail "in-key: Escape shut all of Settings ($n)"; break }; Use-Named $es['assist.key']; Send-Keys 'oc_x{ESC}' }
 Use-Named $es['tab.dock']; Send-Keys '{TAB}{TAB}{TAB}'; Save-Window 'in-keys'
 # Another size, the least it can be, and closed.
 $found = [IntPtr](Get-Settings).Current.NativeWindowHandle

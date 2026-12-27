@@ -10,7 +10,7 @@ use windows::Win32::System::Ole::RegisterDragDrop;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE,
-    TRACKMOUSEEVENT, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MENU, VK_SHIFT,
+    TRACKMOUSEEVENT, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetMessagePos, LoadCursorW, RegisterClassW, SetCursor,
@@ -28,6 +28,8 @@ pub(super) struct Held {
     pub shift: bool,
     pub ctrl: bool,
     pub alt: bool,
+    /// The key of Windows.
+    pub win: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -121,6 +123,7 @@ pub(super) fn held() -> Held {
         shift: down(VK_SHIFT),
         ctrl: down(VK_CONTROL),
         alt: down(VK_MENU),
+        win: down(VK_LWIN) || down(VK_RWIN),
     }
 }
 

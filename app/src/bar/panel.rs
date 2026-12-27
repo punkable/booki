@@ -214,6 +214,9 @@ pub(super) struct Panel {
     /// It was called, and nothing of it has been painted yet: another word of
     /// what it has changes nothing that is seen, and nothing is waited for.
     unseen: bool,
+    /// The last time it was to be shut, it was with Escape and not with the
+    /// cross of its window.
+    pub escaped: bool,
     /// Windows has shown its window before.
     known: bool,
     /// The card of the notch has more to say: how large it was, next to how
@@ -485,6 +488,7 @@ impl Panel {
                 waits: 0,
                 taken: None,
                 unseen: false,
+                escaped: false,
                 swells: None,
                 opens: false,
                 folds: None,
@@ -1342,7 +1346,10 @@ impl Panel {
                 Hand::Use(at) => self.use_cell(at, Held::default(), &mut used),
                 Hand::Focus(at) => self.go(Some(at)),
                 Hand::Sized => used.push(Used::Sized),
-                Hand::Shut => used.push(Used::Close),
+                Hand::Shut => {
+                    self.escaped = false;
+                    used.push(Used::Close);
+                }
                 Hand::Away if self.quiet || self.keeps_front() => {}
                 Hand::Away => used.push(Used::Away),
                 _ => {}
@@ -1520,6 +1527,7 @@ impl Panel {
     fn key(&mut self, key: u16, held: Held, used: &mut Vec<Used>) {
         let is = |code: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| key == code.0;
         if is(VK_ESCAPE) {
+            self.escaped = true;
             used.push(Used::Close);
             return;
         }

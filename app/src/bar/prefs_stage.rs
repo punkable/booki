@@ -876,7 +876,7 @@ impl Stage {
                     };
                     let inside = open.inside();
                     let busy = !open.state.written.is_empty() || open.state.writing != "search";
-                    let by_keys = win::platform::escape_is_down();
+                    let by_keys = open.panel.escaped;
                     if busy && by_keys {
                         open.state.written.clear();
                         open.state.writing = "search";
@@ -1050,12 +1050,7 @@ impl Stage {
             }
             return;
         };
-        let held = [
-            held.ctrl,
-            held.alt,
-            held.shift,
-            win::platform::win_is_down(),
-        ];
+        let held = [held.ctrl, held.alt, held.shift, held.win];
         let kept = prefs::accelerator(key, held);
         if kept.is_none() && key != ESCAPE {
             return;

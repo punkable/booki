@@ -200,16 +200,11 @@ pub fn system_backdrop(hwnd: isize, enabled: bool, dark: bool, acrylic: bool) ->
     allowed && applied && extended
 }
 
-fn is_down(key: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY) -> bool {
-    use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
-    unsafe { GetKeyState(i32::from(key.0)) < 0 }
-}
+/// While something is dragged, that is asked again and again. What was pressed
+/// comes with its own message (`bar::hands`): by then it may be up already.
 pub fn escape_is_down() -> bool {
-    is_down(windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE)
-}
-pub fn win_is_down() -> bool {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_RWIN};
-    is_down(VK_LWIN) || is_down(VK_RWIN)
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_ESCAPE};
+    unsafe { GetKeyState(i32::from(VK_ESCAPE.0)) < 0 }
 }
 /// This thread is for the efficient cores and a low clock (EcoQoS). Before
 /// Windows 11 it is only a hint; without it the thread works as any other.
