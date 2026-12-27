@@ -101,6 +101,8 @@ pub(crate) struct Flyout {
     /// to be left on coming back to one of them.
     downs: Vec<f32>,
     pub left: Option<f32>,
+    /// It is being put in order.
+    pub sorts: Option<Box<super::sorting::Sorting>>,
 }
 
 /// What it is laid out from.
@@ -235,8 +237,17 @@ impl Flyout {
     /// a folder of it, or its edition.
     fn place(&self) -> super::walks::Place {
         let deep = self.trail.len().saturating_sub(1);
-        let deep = deep + usize::from(self.home.is_some()) + usize::from(self.looks);
+        let deep = deep + usize::from(self.home.is_some());
+        let deep = deep + usize::from(self.looks) + usize::from(self.sorts.is_some());
         super::walks::Place::new(format!("flyout {}", self.root()), deep as i32)
+    }
+
+    /// What it is to show is not known yet.
+    pub(crate) fn waits(&self) -> bool {
+        match &self.sorts {
+            Some(sorting) => sorting.seen.is_none(),
+            None => matches!(self.state, State::Loading),
+        }
     }
 
     pub(crate) fn path(&self) -> &str {
@@ -248,6 +259,7 @@ impl Flyout {
         self.writing = Writing::Nothing;
         self.files.clear();
         self.inside = None;
+        self.sorts = None;
         self.state = State::Loading;
     }
     /// `down`: how far down this one is, to be found so on the way back.
@@ -364,6 +376,12 @@ impl Flyout {
         if !self.folder {
             return self.group_sheet(pin, on);
         }
+        if let Some(sorting) = &self.sorts {
+            let name = self.trail.last().map_or("", |(_, name)| name);
+            let mut sheet = sorting.sheet((self.path(), name), on);
+            sheet.place = self.place();
+            return sheet;
+        }
         // Its face, its name and how much it holds.
         let mut x = PAD;
         if inside {
@@ -386,12 +404,17 @@ impl Flyout {
         let name = name.unwrap_or_default();
         let looks_for = "integral.searchFolder";
         let explorer = Act::Launch(self.path().into(), Vec::new());
+        let sorts = Act::Sort(super::sorting::Sort::Open);
+        let holds = self.inside.as_ref();
+        let messy = holds.is_some_and(|inside| inside.files >= super::sorting::MESSY);
         let tools = [
-            ("search", looks_for, Act::Search),
-            ("sliders", "folder.look", Act::Menu(Menu::Views)),
-            ("external", "stack.openExplorer", explorer),
-            ("x", "stack.close", Act::Close),
+            Some(("search", looks_for, Act::Search)),
+            messy.then_some(("sort", "sort.open", sorts)),
+            Some(("sliders", "folder.look", Act::Menu(Menu::Views))),
+            Some(("external", "stack.openExplorer", explorer)),
+            Some(("x", "stack.close", Act::Close)),
         ];
+        let tools = tools.into_iter().flatten().collect::<Vec<_>>();
         let mut end = WIDE - 8.0;
         for (glyph, says, act) in tools.into_iter().rev() {
             end -= 34.0;
@@ -934,7 +957,7 @@ pub(crate) fn mark(sheet: &Sheet, before: Option<&str>) -> Option<[f32; 4]> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::super::words::{tests::NOW, words};
     use super::*;
 
@@ -942,6 +965,9 @@ mod tests {
         serde_json::from_value(value).unwrap()
     }
     fn sheet(flyout: &Flyout, pin: &PinnedApp) -> Sheet {
+        drawn_with(|on| flyout.sheet(pin, on))
+    }
+    pub(crate) fn drawn_with(draw: impl FnOnce(&On) -> Sheet) -> Sheet {
         let open = Open::default();
         let measure = |text: &str, size: f32, _: i32| text.chars().count() as f32 * size * 0.5;
         let seen = super::super::cards::Readings::default();
@@ -967,7 +993,7 @@ mod tests {
             tallest: 600.0,
             usual: "mosaic",
         };
-        flyout.sheet(pin, &on)
+        draw(&on)
     }
     fn group() -> PinnedApp {
         pin(

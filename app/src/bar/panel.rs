@@ -2023,6 +2023,12 @@ impl Panel {
         if self.writing() {
             self.dirty = true; // the caret
         }
+        // Settings and her talk have a beat of their own.
+        let waits = |cell: &super::sheet::Cell| cell.look == Look::Dots;
+        if !self.framed && !self.calm && self.sheet.cells.iter().any(waits) {
+            self.dirty = true;
+            rests = false;
+        }
         if self.walk.is_some() {
             // Once more when it is there, with nothing left of what there was.
             self.walk = self.walk.take().filter(|walk| !walk.over(Instant::now()));

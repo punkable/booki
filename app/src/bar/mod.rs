@@ -107,6 +107,8 @@ mod prefs_stage;
 mod prefs_talk;
 #[cfg(windows)]
 mod prefs_tools;
+#[cfg(windows)]
+mod puts;
 mod reorder;
 #[cfg(windows)]
 mod screen;
@@ -124,6 +126,8 @@ mod sky;
 mod sky_art;
 #[cfg(windows)]
 mod songs;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod sorting;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod spell;
 mod sums;

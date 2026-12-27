@@ -102,6 +102,13 @@ pub fn get_autostart() -> bool {
     false
 }
 
+pub fn move_new(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    if to.symlink_metadata().is_ok() {
+        return Err("there is one there already".into());
+    }
+    std::fs::rename(from, to).map_err(|error| error.to_string())
+}
+
 pub fn trash_paths(_paths: &[String]) -> Result<(), String> {
     Err("recycle bin is only available on Windows".into())
 }

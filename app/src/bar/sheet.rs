@@ -15,6 +15,7 @@ use super::prefs::Pref;
 use super::scribbles::Scribble;
 use super::skin::Tint;
 use super::sky::Air;
+use super::sorting::Sort;
 use super::tiles::{Picture, Shows, Stand};
 use crate::colour::Rgb;
 use serde_json::Value;
@@ -95,6 +96,8 @@ pub(crate) enum Act {
     EmptyBin,
     /// What is done with the files of a folder, from it.
     Files(Files),
+    /// A messy folder is put in order.
+    Sort(Sort),
     /// What is written is one more thing of the day; or several, put apart by
     /// OpenCode.
     DayAdd(bool),
@@ -212,6 +215,8 @@ pub(crate) enum Files {
     Unbin(Vec<String>),
     /// Where each of them is, and where it was.
     PutBack(Vec<[String; 2]>),
+    /// All that was put in order in this folder, as it was.
+    Unsort(String),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -311,6 +316,10 @@ pub(crate) enum Look {
         count: u32,
     },
     Photo(Picture, Stand),
+    /// A folder that is to be, with what goes in it; `on`: it is open.
+    Sorted,
+    /// A file that goes there, dim when it does not.
+    Sorts(Picture, Stand),
     Widget(Box<Card>),
     Field,
     /// A style of the dock, painted as it is.
@@ -572,6 +581,7 @@ impl Cell {
             Look::Face(picture, _)
             | Look::Small(picture, _)
             | Look::Photo(picture, _)
+            | Look::Sorts(picture, _)
             | Look::Tile { picture, .. } => {
                 vec![picture]
             }

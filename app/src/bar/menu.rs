@@ -787,6 +787,8 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             }
             let new = Act::Files(Files::NewFolder(path.clone()));
             all.push(row("folder-plus", text("m.newFolder"), new));
+            let sorts = Act::Sort(super::sorting::Sort::Open);
+            all.push(row("sort", text("sort.open"), sorts));
             all.push(Item::Line);
             all.push(Item::Next("sliders", text("folder.look"), Menu::Views));
             let opens = Act::Launch(path.clone(), Vec::new());
@@ -816,6 +818,9 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                         Act::View(one),
                     ));
                 }
+                all.push(Item::Line);
+                let sorts = Act::Sort(super::sorting::Sort::Open);
+                all.push(row("sort", text("sort.open"), sorts));
             } else {
                 for one in super::flyout::GROUP_VIEWS {
                     all.push(choice(

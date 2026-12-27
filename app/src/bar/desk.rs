@@ -76,6 +76,16 @@ pub(crate) enum Known {
     /// What is in a folder from a place on, for the question of this number.
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
+    /// What is loose in a folder, or why it is left alone; and what was last
+    /// put in order there.
+    Loose(
+        String,
+        Result<crate::sorts::Seen, crate::sorts::No>,
+        Option<crate::sorts::Done>,
+    ),
+    /// Where OpenCode says that these files go: of which folder, for which
+    /// question.
+    Sorted(String, u32, Vec<String>, Result<serde_json::Value, String>),
     /// The files of a folder are not those that were: what to rename of it, if
     /// it is new, or what went wrong.
     Moved(Option<String>, Option<&'static str>),
@@ -909,6 +919,10 @@ impl Stage {
                 }
                 self.renew_flyout();
             }
+            Known::Loose(path, seen, last) => self.found_loose(&path, seen, last),
+            Known::Sorted(path, number, told, answer) => {
+                self.sorted(&path, number, &told, answer);
+            }
             Known::Moved(new, wrong) => {
                 if let Some(wrong) = wrong {
                     fail(wrong);
@@ -1657,6 +1671,9 @@ impl Stage {
                 });
             }
             Act::Files(what) => self.do_files(what),
+            Act::Sort(what) => {
+                self.sort(what);
+            }
             Act::Tune(key, value) => self.tune(key, value),
             Act::Loud(session, percent, muted) => self.loud(session, percent, muted),
             Act::Song(what) => self.press_button("", what),

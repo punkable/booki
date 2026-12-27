@@ -34,7 +34,7 @@ pub(crate) const PICTURES: &[&str] = &[
 
 /// What Windows and programs keep for themselves in a folder, as Explorer
 /// leaves it out: `desktop.ini`, `Thumbs.db`, the lock of an open document.
-fn is_hidden(name: &str, entry: &fs::DirEntry) -> bool {
+pub(crate) fn is_hidden(name: &str, entry: &fs::DirEntry) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -159,7 +159,7 @@ pub fn read(
     Ok(entries
         .into_iter()
         .skip(offset)
-        .take(limit.clamp(1, 81))
+        .take(limit.clamp(1, 1_000))
         .map(|entry| entry.0)
         .collect())
 }

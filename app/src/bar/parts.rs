@@ -1311,6 +1311,46 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let side = if mood.over { 28.0 } else { 26.0 };
             face(pen, picture, stand, centered(at, side), mood)?;
         }
+        Look::Sorted => {
+            light(pen, at, PRESS, mood)?;
+            let mark = [x + 4.0, y + (h - 18.0) / 2.0, 18.0, 18.0];
+            pen.glyph("folder", mark, (mood.skin.mark, 1.0))?;
+            let folds = cell.on.is_some();
+            let end = if folds { 30.0 } else { 10.0 };
+            let quiet = Type::new(12.0, 400);
+            let long = pen.wide(&cell.detail, quiet) + 4.0;
+            let name = [x + 30.0, y, w - 38.0 - end - long, h];
+            pen.words(&cell.name, name, Type::new(13.5, 600), mood.ink(1.0))?;
+            let count = [x + w - end - long, y, long, h];
+            pen.words(&cell.detail, count, quiet, mood.ink(0.7))?;
+            if let Some(open) = cell.on {
+                let glyph = if open { "chevron-up" } else { "chevron-down" };
+                let mark = [x + w - 22.0, y + (h - 12.0) / 2.0, 12.0, 12.0];
+                pen.glyph(glyph, mark, mood.ink(0.7))?;
+            }
+        }
+        Look::Sorts(picture, stand) => {
+            light(pen, at, PRESS, mood)?;
+            let place = [x + 4.0, y + (h - 20.0) / 2.0, 20.0, 20.0];
+            let goes = cell.on == Some(true);
+            if goes {
+                face(pen, picture, stand, place, mood)?;
+            } else {
+                pen.glyph("file", centered(place, 16.0), mood.ink(0.35))?;
+            }
+            let ink = mood.ink(if goes { 1.0 } else { 0.45 });
+            let words = [x + 32.0, y, w - 40.0, h];
+            if cell.detail.is_empty() {
+                pen.words(&cell.name, words, Type::new(12.5, 400), ink)?;
+            } else {
+                // What it will be called, over what it is called.
+                let new = [words[0], y + 3.0, words[2], 17.0];
+                pen.words(&cell.name, new, Type::new(12.5, 600), ink)?;
+                let old = [words[0], y + 20.0, words[2], 15.0];
+                let quiet = mood.ink(if goes { 0.65 } else { 0.4 });
+                pen.words(&cell.detail, old, Type::new(11.0, 400), quiet)?;
+            }
+        }
         Look::Hit {
             face: icon,
             glyph,

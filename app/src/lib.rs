@@ -84,6 +84,8 @@ mod shortcuts;
 #[cfg(windows)]
 mod signals;
 mod snapshot;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod sorts;
 mod startup;
 mod update_backup;
 mod updates;

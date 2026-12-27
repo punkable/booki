@@ -10,6 +10,7 @@ use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Files, Kind, Menu, Sheet};
+use super::sorting::Sort;
 use super::tiles::{name_of, player, stand, Picture};
 use super::words::words;
 use crate::config::PinnedApp;
@@ -80,7 +81,7 @@ pub(super) fn tell_done(batch: Batch, paths: &[String], undo: Files) {
 }
 
 /// A folder is waited for no longer than this before it opens.
-const READS: Duration = Duration::from_millis(140);
+pub(super) const READS: Duration = Duration::from_millis(140);
 
 /// What a folder has, read while the hand is over its icon.
 struct Ahead {
@@ -189,7 +190,7 @@ impl Stage {
     /// What it shows may be different.
     pub(super) fn renew_flyout(&mut self) {
         let read = self.desk.flyout.as_ref();
-        if read.is_some_and(|flyout| !matches!(flyout.state, State::Loading)) {
+        if read.is_some_and(|flyout| !flyout.waits()) {
             if let Some((_, keys)) = self.desk.fly_waits.take() {
                 return self.show_flyout(keys);
             }
@@ -437,6 +438,9 @@ impl Stage {
             }
             return false;
         }
+        if let Act::Sort(what) = act {
+            return self.sort(what.clone());
+        }
         let mut kept = None;
         match act {
             Act::Rename(id) if *id == flyout.id => {
@@ -589,7 +593,7 @@ impl Stage {
         let Some(flyout) = &mut self.desk.flyout else {
             return;
         };
-        if matches!(flyout.writing, Writing::Name | Writing::File) {
+        if matches!(flyout.writing, Writing::Name | Writing::File) || flyout.sorts.is_some() {
             return;
         }
         // A letter with nothing to write it in: something is looked for.
@@ -679,6 +683,10 @@ impl Stage {
         if flyout.looks {
             return self.end_edition();
         }
+        if flyout.sorts.is_some() {
+            self.sort(Sort::Leave);
+            return;
+        }
         if flyout.writing == Writing::File {
             flyout.writing = Writing::Nothing;
         } else if flyout.writing == Writing::Search && !flyout.query.is_empty() {
@@ -694,6 +702,17 @@ impl Stage {
     }
 
     fn key_in_flyout(&mut self, key: u16, held: Held) {
+        let sorts = self
+            .desk
+            .flyout
+            .as_ref()
+            .is_some_and(|one| one.sorts.is_some());
+        if sorts {
+            if key == VK_BACK.0 {
+                self.sort(Sort::Leave);
+            }
+            return;
+        }
         let inside = self.desk.flyout.as_ref().map_or(0, |one| one.trail.len());
         if key == VK_F.0 && held.ctrl {
             self.run_in_flyout(&Act::Search);
@@ -777,6 +796,7 @@ impl Stage {
                 self.begins_moving();
                 std::thread::spawn(move || moved(crate::files::unbin(&paths)));
             }
+            Files::Unsort(folder) => self.unsort(folder),
             Files::PutBack(all) => {
                 self.begins_moving();
                 std::thread::spawn(move || moved(crate::files::put_back(&all)));

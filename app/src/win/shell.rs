@@ -1,7 +1,7 @@
 //! Explorer: folders, the Recycle Bin, moving files, the right-click entries
 //! and the wallpaper's colour.
 use super::*;
-use windows::core::PCWSTR;
+use windows::core::{HSTRING, PCWSTR};
 
 /// Number of items currently in the Recycle Bin (all drives). None on failure.
 pub(crate) fn trash_count() -> Option<u64> {
@@ -183,6 +183,17 @@ pub(crate) fn sync_context_menu(
 /// nothing that went wrong. DE_OPCANCELLED, and ERROR_CANCELLED.
 fn said_no(code: i32) -> bool {
     matches!(code, 0x75 | 1223)
+}
+
+/// To another place of the same disk, and only if nothing is there: Windows
+/// itself refuses it, and there is no moment between looking and moving.
+pub(crate) fn move_new(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVE_FILE_FLAGS};
+    let (from, to) = (
+        HSTRING::from(from.as_os_str()),
+        HSTRING::from(to.as_os_str()),
+    );
+    unsafe { MoveFileExW(&from, &to, MOVE_FILE_FLAGS(0)) }.map_err(|error| error.message())
 }
 
 /// Send files/folders to the Recycle Bin (undoable — NOT a permanent delete).

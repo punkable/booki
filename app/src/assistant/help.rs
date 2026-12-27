@@ -16,15 +16,18 @@ pub(crate) enum Part {
     Clip,
     /// The day: what there is to do.
     Day,
+    /// A messy folder: the names of what is in it.
+    Files,
 }
 impl Part {
-    pub(crate) const ALL: [Self; 3] = [Self::Search, Self::Clip, Self::Day];
+    pub(crate) const ALL: [Self; 4] = [Self::Search, Self::Clip, Self::Day, Self::Files];
     /// Its name in the settings (`aiHelp.search`).
     pub(crate) fn key(self) -> &'static str {
         match self {
             Self::Search => "search",
             Self::Clip => "clip",
             Self::Day => "day",
+            Self::Files => "files",
         }
     }
 }

@@ -123,7 +123,7 @@ pub use stub::{
     foreground_is_capture, foreground_maximized_on, foreground_occludes, foreground_place,
     forget_cut_files, get_autostart, index_rows, is_fullscreen_on, known_folders, let_menu_finish,
     list_windows, lock_screen, media_next, media_now_playing, media_prev, media_seek, media_toggle,
-    move_paths, move_window, notice_access, notice_list, notice_remove, on_fixed_disk,
+    move_new, move_paths, move_window, notice_access, notice_list, notice_remove, on_fixed_disk,
     packaged_apps, private_memory, protect_data, quiet_update_supported, raise_topmost,
     repair_autostart, send_with_blip, set_autostart, set_background_priority, set_capture_visible,
     set_clipboard_image, set_clipboard_text, shell_name, shortcut, sleep, sync_context_menu,

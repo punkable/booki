@@ -107,7 +107,7 @@ pub(crate) enum Unnamed {
 }
 
 /// What Windows lets a file be called.
-fn can_be_called(name: &str) -> bool {
+pub(crate) fn can_be_called(name: &str) -> bool {
     !name.is_empty()
         && name.encode_utf16().count() <= 240
         && !name.ends_with(['.', ' '])
@@ -165,7 +165,7 @@ pub(crate) fn new_folder(inside: &Path, name: &str) -> std::io::Result<PathBuf> 
 }
 
 /// A name that is free in that folder, as near to this one as can be.
-fn free_name(folder: &Path, name: &str, is_folder: bool) -> String {
+pub(crate) fn free_name(folder: &Path, name: &str, is_folder: bool) -> String {
     let (stem, kind) = split_name(name, is_folder);
     let taken = |name: &String| folder.join(name).symlink_metadata().is_ok();
     let near = (2..500).map(|nth| format!("{stem} ({nth}){kind}"));
