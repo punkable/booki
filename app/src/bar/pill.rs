@@ -88,9 +88,14 @@ pub(crate) fn said(glance: &Glance, words: &Words) -> Said {
             tone: Some(if *camera { CAMERA } else { MICROPHONE }),
             ..new(if *camera { "camera" } else { "mic" }, None)
         },
-        Glance::Song { title, .. } => Said {
+        Glance::Song { title, film, .. } => Said {
             name: title.clone(),
-            ..new("music", None)
+            ..new(if *film { "play" } else { "music" }, None)
+        },
+        Glance::Rest(rest) => Said {
+            name: rest.name.clone(),
+            value: rest.value.clone(),
+            ..new(rest.glyph, None)
         },
         Glance::Timer { left, part } => Said {
             name: format!("{}:{:02}", left / 60, left % 60),
@@ -133,6 +138,7 @@ pub(crate) enum Glance {
     Song {
         art: String,
         title: String,
+        film: bool,
     },
     Timer {
         left: i64,
@@ -145,6 +151,42 @@ pub(crate) enum Glance {
     },
     Done,
     Tray(usize),
+    /// Nothing happens, and this is what somebody wants there then.
+    Rest(super::rests::Rest),
+}
+
+/// What is let be seen and done, on the notch, of what plays.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) enum Lets {
+    Nothing,
+    See,
+    /// Its buttons. Of a film only the pause: another one takes a person to
+    /// the next episode.
+    Keys,
+    /// And its bar, dragged. A film was taken to its middle by a click that
+    /// was for the notch, so nobody has it without asking for it.
+    All,
+}
+impl Lets {
+    /// Before there were two kinds one switch was for both: "media".
+    pub(crate) fn of(live: &Map<String, Value>, film: bool) -> Self {
+        let own = live.get(if film { "film" } else { "song" });
+        match own.and_then(Value::as_str) {
+            Some("off") => Self::Nothing,
+            Some("see") => Self::See,
+            Some("all") => Self::All,
+            None if live.get("media") == Some(&Value::Bool(false)) => Self::Nothing,
+            _ => Self::Keys,
+        }
+    }
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Nothing => "off",
+            Self::See => "see",
+            Self::Keys => "keys",
+            Self::All => "all",
+        }
+    }
 }
 
 impl Glance {
@@ -158,12 +200,12 @@ impl Glance {
     }
     /// Something plays, and is seen to.
     pub(super) fn dances(&self) -> bool {
-        matches!(self, Self::Song { .. })
+        matches!(self, Self::Song { film: false, .. })
     }
     /// It moves by itself: how soon it looks different.
     pub(crate) fn ticks(&self) -> Option<Duration> {
         match self {
-            Self::Song { .. } | Self::Download { percent: None, .. } => {
+            Self::Song { film: false, .. } | Self::Download { percent: None, .. } => {
                 Some(Duration::from_millis(50))
             }
             Self::Timer { .. } => Some(Duration::from_secs(1)),
@@ -229,6 +271,7 @@ pub(crate) struct Sight {
     near: bool,
     left: Option<Instant>,
     nudged: Option<Instant>,
+    pub(super) rest: Option<super::rests::Rest>,
 }
 
 fn after(at: Option<Instant>, now: Instant) -> bool {
@@ -283,6 +326,11 @@ impl Sight {
         self.live.get(what) != Some(&Value::Bool(false))
     }
 
+    /// What plays is told there, if it is of a kind that somebody wants told.
+    fn tells(&self, media: &Media) -> bool {
+        Lets::of(&self.live, media.film()) != Lets::Nothing
+    }
+
     pub(crate) fn media(&mut self, next: Option<Media>, now: Instant) {
         let name = |media: &Option<Media>| {
             let media = media.as_ref().filter(|media| media.playing)?;
@@ -292,7 +340,8 @@ impl Sight {
         if was.is_some() || is.is_some() || self.heard.is_none() {
             self.heard = Some(now);
         }
-        if is.is_some() && is != was && !self.watching() {
+        let told = next.as_ref().is_some_and(|media| self.tells(media));
+        if is.is_some() && is != was && told && !self.watching() {
             self.song = Some(now + SONG);
             if was.is_some() && !self.yields() {
                 self.nudge(now);
@@ -458,7 +507,7 @@ impl Sight {
             return Some(Glance::Battery(level));
         }
         if let Some(media) = self.media.as_ref().filter(|media| media.playing) {
-            if self.shows("media") && (self.song_stays || after(self.song, now)) {
+            if self.tells(media) && (self.song_stays || after(self.song, now)) {
                 let new = after(self.song, now);
                 return Some(Glance::Song {
                     art: media.art_id.clone(),
@@ -467,6 +516,7 @@ impl Sight {
                     } else {
                         String::new()
                     },
+                    film: media.film(),
                 });
             }
         }
@@ -482,7 +532,12 @@ impl Sight {
         if level <= 15.0 {
             return Some(Glance::Battery(level));
         }
-        self.keeps_files().then_some(Glance::Tray(self.tray.len()))
+        if self.keeps_files() {
+            return Some(Glance::Tray(self.tray.len()));
+        }
+        // That somebody listens or looks is told before.
+        let rest = self.rest.clone().filter(|_| self.capturing().is_none());
+        rest.map(Glance::Rest)
     }
 
     fn timer(&self, clock: i64) -> Option<Glance> {
@@ -556,16 +611,20 @@ impl Sight {
         let media = self
             .media
             .as_ref()
-            .filter(|_| recent && self.shows("media"))?;
+            .filter(|media| recent && self.tells(media))?;
         (!media.title.is_empty() || !media.artist.is_empty()).then_some(media)
     }
-    /// What can be done there with what plays: nothing, its buttons, or its bar
-    /// too. A film was taken to its middle by a click that was for the notch,
-    /// so its bar only shows how far it is until somebody wants more.
-    pub(super) fn song_keys(&self) -> (bool, bool) {
-        let kept = self.live.get("songKeys").and_then(Value::as_str);
+    /// What plays is a film, and what can be done with it there.
+    pub(super) fn plays(&self) -> (bool, Lets) {
+        let film = self.media.as_ref().is_some_and(Media::film);
+        let lets = Lets::of(&self.live, film);
         let seeks = self.media.as_ref().is_some_and(|media| media.can_seek);
-        (kept != Some("none"), kept == Some("all") && seeks)
+        (film, if seeks { lets } else { lets.min(Lets::Keys) })
+    }
+    /// How long is left of it, in milliseconds.
+    pub(super) fn song_left(&self, now: Instant) -> Option<i64> {
+        let whole = self.media.as_ref()?.duration_ms? as f32;
+        Some((whole * (1.0 - self.song_part(now)?)) as i64)
     }
     /// How far the song is, going on by itself since it was read.
     pub(super) fn song_part(&self, now: Instant) -> Option<f32> {

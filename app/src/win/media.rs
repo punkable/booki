@@ -14,6 +14,8 @@ pub(crate) struct MediaSnapshot {
     pub duration_ms: Option<u64>,
     /// The player accepts a new position from outside.
     pub can_seek: bool,
+    /// The player says that it is a video. Browsers say that all is music.
+    pub video: bool,
     /// App that owns the session (AppUserModelID, lowercased), to match a pinned app.
     pub source: String,
 }
@@ -99,6 +101,10 @@ pub(crate) fn media_now_playing(want_cover: &dyn Fn(&str, &str) -> bool) -> Opti
         .as_ref()
         .and_then(|p| p.PlaybackStatus().ok())
         .is_some_and(|s| s == Status::Playing);
+    let video = playback
+        .as_ref()
+        .and_then(|p| p.PlaybackType().ok()?.Value().ok())
+        .is_some_and(|kind| kind == windows::Media::MediaPlaybackType::Video);
     let can_seek = playback
         .and_then(|p| p.Controls().ok())
         .and_then(|c| c.IsPlaybackPositionEnabled().ok())
@@ -146,6 +152,7 @@ pub(crate) fn media_now_playing(want_cover: &dyn Fn(&str, &str) -> bool) -> Opti
         position_ms,
         duration_ms,
         can_seek: can_seek && duration_ms.is_some(),
+        video,
         source,
     })
 }

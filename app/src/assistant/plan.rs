@@ -162,7 +162,7 @@ enum Takes {
 /// The settings it may propose, and only with values Settings itself offers.
 /// What is about privacy, keys and other programs is not here: that is changed
 /// by hand.
-const SETTINGS: [(&str, Takes); 40] = [
+const SETTINGS: [(&str, Takes); 41] = [
     ("theme", Takes::One(&["system", "light", "dark", "auto"])),
     (
         "surfaceStyle",
@@ -203,14 +203,18 @@ const SETTINGS: [(&str, Takes); 40] = [
     ("notchVisibility", Takes::One(&["always", "auto"])),
     ("notchMusic", Takes::One(&["brief", "playing"])),
     ("notchAgents", Takes::Flag),
-    ("notchLive.media", Takes::Flag),
+    ("notchLive.song", Takes::One(&["off", "see", "keys", "all"])),
+    ("notchLive.film", Takes::One(&["off", "see", "keys", "all"])),
+    (
+        "notchLive.rest",
+        Takes::One(&["none", "next", "weather", "text"]),
+    ),
     ("notchLive.timer", Takes::Flag),
     ("notchLive.battery", Takes::Flag),
     ("notchLive.volume", Takes::Flag),
     ("notchLive.download", Takes::Flag),
     ("notchLive.tray", Takes::Flag),
     ("notchLive.hideVideo", Takes::Flag),
-    ("notchLive.songKeys", Takes::One(&["none", "keys", "all"])),
     ("suggestNext", Takes::Flag),
 ];
 
@@ -1027,7 +1031,7 @@ mod tests {
             json!({ "iconSize": 80, "theme": "dark" })
         );
         let reply = read(
-            &json!({ "settings": { "accent": "#FF8800", "surfaceColor": "red", "notchLive": { "media": false },
+            &json!({ "settings": { "accent": "#FF8800", "surfaceColor": "red", "notchLive": { "film": "off", "song": "loud" },
                 "notchLive.timer": true, "captureVisible": true, "clipboardPersist": true, "assistantGlobal": true } })
             .to_string(),
         )
@@ -1035,7 +1039,7 @@ mod tests {
         let now = json!({ "colorSource": "windows", "notchLive": { "timer": true } });
         assert_eq!(
             Value::from(reply.settings(&now)),
-            json!({ "accent": "#ff8800", "colorSource": "custom", "notchLive.media": false }),
+            json!({ "accent": "#ff8800", "colorSource": "custom", "notchLive.film": "off" }),
             "what is private is not its business"
         );
     }

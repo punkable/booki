@@ -441,7 +441,11 @@ impl<'a> Build<'a> {
             .map(|(_, says)| (self.measure)(says, 12.5, 600));
         let wide: Vec<f32> = wide.map(|wide| (wide + 28.0).max(56.0)).collect();
         let whole = wide.iter().sum::<f32>() + 6.0;
-        let [x, y, w, h] = self.line(label, hint, [whole, 34.0]);
+        // Under its name, one that is nearly as wide as the card is as wide.
+        let room = self.wide - IN * 2.0;
+        let fills = whole > self.wide * 0.56 && room - whole < 80.0;
+        let side = if fills { room } else { whole };
+        let [x, y, w, h] = self.line(label, hint, [side, 34.0]);
         let part = (w - 6.0) / (whole - 6.0);
         self.push(Cell::new([x, y, w, h], Look::Tray, ""));
         let mut from = x + 3.0;

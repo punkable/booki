@@ -846,6 +846,9 @@ impl Stage {
         };
         self.said_at = now();
         let language = words(native_text::current());
+        let (live, pins) = (&self.cfg.notch_live, &self.cfg.pinned);
+        let seen = &self.around.readings;
+        self.notch.sight.rest = super::rests::rest(live, pins, seen, &self.said_at, language);
         let tiles = tiles(&self.cfg, &self.around, self.said_at, language);
         self.area = area;
         self.scale_now = scale;

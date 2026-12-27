@@ -110,6 +110,7 @@ mod prefs_tools;
 #[cfg(windows)]
 mod puts;
 mod reorder;
+mod rests;
 #[cfg(windows)]
 mod screen;
 #[cfg_attr(not(windows), allow(dead_code))]

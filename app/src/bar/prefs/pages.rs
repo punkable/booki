@@ -1,6 +1,7 @@
 //! What each page of Settings has.
 use super::super::notes::Tone;
-use super::super::pill::{said, Glance, Said};
+use super::super::pill::{said, Glance, Lets, Said};
+use super::super::rests::{own, Rest};
 use super::super::sheet::{Act, Cell, Kind, Look, Scene, Stands};
 use super::build::{at, words, Build, Choice, IN};
 use super::{spoken, Pref, Program, Update};
@@ -134,6 +135,18 @@ fn happens(to: &mut Build) {
 /// What the notch would say of each sort of news, with something of its own.
 fn hears(to: &Build) -> Option<Said> {
     let heard = to.state.heard.as_str();
+    if heard.starts_with("notchLive.rest") {
+        return rests(to);
+    }
+    let film = heard == "notchLive.film";
+    if film || heard == "notchLive.song" {
+        let song = Glance::Song {
+            art: String::new(),
+            title: to.t(if film { "hears.film" } else { "hears.song" }).into(),
+            film,
+        };
+        return (lets(to, film) != Lets::Nothing).then(|| said(&song, to.words));
+    }
     if !to.on(heard, heard != "notices.updates") {
         return None;
     }
@@ -168,10 +181,89 @@ fn hears(to: &Build) -> Option<Said> {
         "notices.devices" => note("headphones", Tone::News, to.t("hears.device")),
         "notices.updates" => note("refresh", Tone::News, to.t("hears.updates")),
         "notchAgents" => note("agent-working", Tone::Done, to.t("hears.ai")),
-        _ => glance(Glance::Song {
-            art: String::new(),
-            title: to.t("hears.song").into(),
-        }),
+        _ => None,
+    }
+}
+
+/// What it would say with nothing going on.
+fn rests(to: &Build) -> Option<Said> {
+    let rest = |glyph, name: &str, value: &str| Rest {
+        glyph,
+        name: name.into(),
+        value: value.into(),
+        more: String::new(),
+    };
+    let rest = match to.text("notchLive.rest", "none") {
+        "text" => own(to.text("notchLive.restText", ""))?,
+        "next" => rest("calendar", to.t("hears.next"), "16:30"),
+        "weather" => rest("cloud-sun", "19°", ""),
+        _ => return None,
+    };
+    Some(said(&Glance::Rest(rest), to.words))
+}
+
+fn lets(to: &Build, film: bool) -> Lets {
+    let live = at(to.now, "notchLive").as_object();
+    live.map_or(Lets::Keys, |live| Lets::of(live, film))
+}
+
+/// What of a song, or of a film, is seen there and can be done.
+fn plays(to: &mut Build, film: bool) {
+    let now = lets(to, film).name();
+    let (path, [label, own, keys, all]) = match film {
+        true => (
+            "notchLive.film",
+            [
+                to.t("notch.film"),
+                to.t("notch.film.keysHint"),
+                to.t("notch.film.keys"),
+                to.t("notch.film.all"),
+            ],
+        ),
+        false => (
+            "notchLive.song",
+            [
+                to.t("notch.song"),
+                to.t("notch.song.keysHint"),
+                to.t("notch.song.keys"),
+                to.t("notch.song.all"),
+            ],
+        ),
+    };
+    let hint = match now {
+        "off" => to.t("notch.plays.offHint"),
+        "see" => to.t("notch.plays.seeHint"),
+        "all" => to.t("notch.plays.allHint"),
+        _ => own,
+    };
+    let options = [
+        ("off", to.t("notch.plays.off")),
+        ("see", to.t("notch.plays.see")),
+        ("keys", keys),
+        ("all", all),
+    ];
+    to.segments(path, now, (label, hint), &options);
+}
+
+/// Something of one's own there, for when nothing happens.
+fn at_rest(to: &mut Build) {
+    let now = match to.text("notchLive.rest", "none") {
+        now @ ("next" | "weather" | "text") => now,
+        _ => "none",
+    };
+    let hint = to.words.get(&format!("notch.rest.{now}Hint"));
+    let options = [
+        ("none", to.t("notch.rest.none")),
+        ("next", to.t("notch.rest.next")),
+        ("weather", to.t("notch.rest.weather")),
+        ("text", to.t("notch.rest.text")),
+    ];
+    to.segments("notchLive.rest", now, (to.t("notch.rest"), hint), &options);
+    if now == "text" {
+        let has = to.text("notchLive.restText", "");
+        let side = [(to.wide * 0.5).min(320.0), 34.0];
+        let place = to.line(to.t("notch.rest.yours"), "", side);
+        to.field("notch.text", place, to.t("notch.rest.write"), has);
     }
 }
 
@@ -538,8 +630,9 @@ fn notch(to: &mut Build) {
         let place = [x + (w - long) / 2.0, y + 52.0, long, 26.0];
         to.push(Cell::new(place, Look::Caption, says));
     }
+    plays(to, false);
+    plays(to, true);
     to.tells(&[
-        (&["notchLive.media"], true, "music", "beh.liveMedia"),
         (&["notchLive.timer"], true, "timer", "beh.liveTimer"),
         (&["notchLive.battery"], true, "battery", "beh.liveBattery"),
         (&["notices.devices"], true, "headphones", "notices.devices"),
@@ -560,6 +653,7 @@ fn notch(to: &mut Build) {
         ),
         (&["notices.updates"], false, "refresh", "notices.updates"),
     ]);
+    at_rest(to);
     super::told::others(to);
 
     to.section("eye", to.t("notchPage.away"));
@@ -579,7 +673,10 @@ fn notch(to: &mut Build) {
         let hint = to.t("notices.critical");
         let name = to.t("presence.criticalPower");
         to.toggle("notchLive.criticalPower", true, name, hint);
-        if to.on("notchLive.media", true) {
+        if [false, true]
+            .iter()
+            .any(|film| lets(to, *film) != Lets::Nothing)
+        {
             let now = match to.text("notchMusic", "brief") {
                 "playing" => "playing",
                 _ => "brief",
@@ -593,22 +690,6 @@ fn notch(to: &mut Build) {
                 ("playing", to.t("notch.musicPlaying")),
             ];
             to.segments("notchMusic", now, (to.t("notch.music"), hint), &options);
-            let now = match to.text("notchLive.songKeys", "keys") {
-                now @ ("none" | "all") => now,
-                _ => "keys",
-            };
-            let hint = to.words.get(&format!("notch.keys.{now}Hint"));
-            let options = [
-                ("none", to.t("notch.keys.none")),
-                ("keys", to.t("notch.keys.keys")),
-                ("all", to.t("notch.keys.all")),
-            ];
-            to.segments(
-                "notchLive.songKeys",
-                now,
-                (to.t("notch.keys"), hint),
-                &options,
-            );
         }
         if aside {
             let now = match to.text("notchLive.overMaximized", "dim") {

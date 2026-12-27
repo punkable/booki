@@ -261,7 +261,7 @@ impl Default for Prefs {
             step: 0,
             kind: "app",
             at_what: 1,
-            heard: "notchLive.media".into(),
+            heard: "notchLive.song".into(),
             about: String::new(),
             review: None,
             asks: None,

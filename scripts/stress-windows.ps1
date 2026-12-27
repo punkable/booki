@@ -407,8 +407,8 @@ Use-Booki 'takes-off' @{} {
 }
 # A film plays, and the click that was for the notch comes when its card has opened under the hand.
 $env:BOOKI_TELLS = '1'; $env:BOOKI_SAMPLE = @{ media = @{ title = 'A film of two hours'; artist = 'Some Player'; playing = $true; position_ms = 1200000; duration_ms = 7200000; can_seek = $true } } | ConvertTo-Json -Depth 5
-foreach ($keys in 'keys', 'none', 'all') {
-  Use-Booki "film-$keys" @{ autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true; songKeys = $keys } } {
+foreach ($keys in 'keys', 'see', 'all') {
+  Use-Booki "film-$keys" @{ autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true; film = $keys } } {
     $told = { @(Get-Content (Join-Path $Out "film-$keys.log") | Where-Object { $_ -match 'what plays is taken' }).Count }
     $find = { Get-Windows 'BookiHands' | Where-Object { $_.Current.BoundingRectangle.Width -lt 400 -and -not $_.Current.IsOffscreen } | Select-Object -First 1 }
     # Whenever it comes: before the card is there, as it opens, as it grows and once it is whole.
@@ -429,6 +429,18 @@ foreach ($keys in 'keys', 'none', 'all') {
   }
 }
 $env:BOOKI_SAMPLE = $null; Remove-Item Env:BOOKI_TELLS
+# What somebody wants on the notch while nothing happens: a line of their own, and what comes next.
+$soon = (Get-Date).AddMinutes(50); if ($soon.Date -ne (Get-Date).Date) { $soon = (Get-Date).Date.AddMinutes(1439) }
+$task = @{ id = 'call'; text = 'Call Ana'; done = $false; remind = @{ at = $soon.ToString('HH:mm'); date = $soon.ToString('yyyy-MM-dd') } }
+$plans = @($pins) + @(@{ id = 'focus'; kind = 'widget'; widget = 'focus'; style = @{ tasks = @($task) } })
+foreach ($rest in 'none', 'text', 'next') {
+  Use-Booki "rest-$rest" @{ autoHideMode = 'edge'; notchMode = 'floating'; pinned = $plans; notchLive = @{ hoverPreview = $true; rest = $rest; restText = 'One thing at a time' } } {
+    Point-At 512 200; Start-Sleep -Milliseconds 2500; Save-Picture "rest-$rest"
+    $pill = Get-Windows 'BookiHands' | Where-Object { $_.Current.BoundingRectangle.Width -lt 500 -and -not $_.Current.IsOffscreen } | Select-Object -First 1
+    if (-not $pill) { Trouble "rest, ${rest}: there is no notch"; return }
+    $at = $pill.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Start-Sleep -Milliseconds 1700; Save-Picture "rest-$rest-card"
+  }
+}
 # Pressed twice, out of habit: the second one neither opens what came under the hand nor undoes the first.
 $charmaps = 1..9 | ForEach-Object { & $app "map$_" "Map $_" 'C:/Windows/System32/charmap.exe' }
 function Click-Twice { Click; Start-Sleep -Milliseconds 90; Click }

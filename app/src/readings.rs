@@ -149,6 +149,7 @@ fn differs(before: Option<&MediaInfo>, now: Option<&MediaInfo>, elapsed: Duratio
         && before.source == now.source
         && before.art_id == now.art_id
         && before.can_seek == now.can_seek
+        && before.video == now.video
         && before.duration_ms == now.duration_ms;
     if !same {
         return true;
@@ -239,6 +240,7 @@ mod tests {
             position_ms: Some(position_ms),
             duration_ms: Some(200_000),
             can_seek: true,
+            video: false,
             source: "player".into(),
         }
     }

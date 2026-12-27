@@ -4,8 +4,8 @@
 
 export const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "notch"], ["beh.hidden", "notch"], ["be.notchPresence", "notch"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
-  ["presence.preview", "notch"], ["notchPage.learn", "learning"], ["presence.hideVideo", "notch"], ["notch.keys", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "notch"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
-  ["notch.section", "notch"], ["beh.live", "notch"], ["beh.liveMedia", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["notices.ai", "notch"],
+  ["presence.preview", "notch"], ["notchPage.learn", "learning"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "notch"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
+  ["notch.section", "notch"], ["beh.live", "notch"], ["notch.song", "notch"], ["notch.film", "notch"], ["notch.rest", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["notices.ai", "notch"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["ap.theme", "appearance"], ["themes.title", "appearance"], ["styles.title", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
   ["ap.iconSize", "appearance"], ["ap.spacing", "appearance"], ["ap.radius", "appearance"],
@@ -25,7 +25,7 @@ export const SEARCH_INDEX = [
 export const SEARCH_PARENT = {
   "presence.preview": "beh.show",
   "presence.hideVideo": "be.notchPresence", "presence.maximized": "be.notchPresence", "presence.predict": "be.notchPresence",
-  "notch.music": "beh.live", "notch.keys": "beh.live", "be.hideDelay": "dock.behavior",
+  "notch.music": "beh.live", "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position", "ap.accent": "themes.title",
   "dock.intensity": "finish.title", "surface.color": "finish.title",
   // Shown once a plan is connected.
@@ -36,7 +36,9 @@ export const SEARCH_PARENT = {
 
 
 export const SEARCH_ALIASES = {
-  "notch.keys": "pelicula video cancion musica controles botones barra adelantar posicion clic sin querer reproduccion movie film song seek skip controls accidental click",
+  "notch.song": "musica cancion spotify podcast reproductor sonando music song player playing",
+  "notch.rest": "notch personalizado frase texto propio tiempo clima proxima tarea evento custom text weather next task event idle",
+  "notch.film": "pelicula serie youtube video cancion musica controles botones barra adelantar posicion clic sin querer reproduccion movie film song seek skip controls accidental click",
   "motion.title": "animaciones animacion movimiento transiciones velocidad rapido apagar efectos animations motion speed fast instant transitions",
   "updates.title": "actualizar booki buscar actualizaciones update updates nueva version reiniciar",
   "updates.auto": "automatico automatic actualizaciones buscar",

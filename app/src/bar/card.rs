@@ -1,6 +1,6 @@
 //! What the notch opens into: what is going on, who is at work and the files
 //! left on it. Small first, all of it for who stays.
-use super::pill::{Glance, Sight};
+use super::pill::{Glance, Lets, Sight};
 use super::sheet::{Act, Cell, Look, Sheet};
 use super::tiles::{stand, Picture};
 use super::words::{Now, Words};
@@ -73,7 +73,9 @@ impl Sight {
                 let named = !media.title.is_empty();
                 Now1 {
                     title: if named { &media.title } else { &media.artist }.clone(),
-                    sub: if named {
+                    sub: if let Some(left) = self.song_left(now).filter(|_| media.film()) {
+                        words.with("notch.left", "time", &super::minds::lasted(left))
+                    } else if named {
                         media.artist.clone()
                     } else {
                         String::new()
@@ -153,7 +155,7 @@ impl Sight {
             }
             Some(Glance::Capture { names, .. }) => Some(using(names)),
             Some(Glance::Song { .. }) => song(),
-            Some(Glance::Tray(_)) | None => None,
+            Some(Glance::Tray(_) | Glance::Rest(_)) | None => None,
         };
         if shown.is_some() {
             return shown;
@@ -166,6 +168,14 @@ impl Sight {
         }
         if self.keeps_files() || self.has_agents() {
             return None;
+        }
+        if let Some(rest) = &self.rest {
+            return Some(Now1 {
+                title: rest.name.clone(),
+                sub: rest.more.clone(),
+                mark: Some(rest.glyph),
+                ..Default::default()
+            });
         }
         Some(Now1 {
             big: true,
@@ -216,8 +226,8 @@ impl Sight {
                 cells.push(Cell::new(at, Look::Chip(mark), ""));
                 left += side + 14.0;
             }
-            let (keys, seeks) = self.song_keys();
-            if shown.song && keys {
+            let (film, lets) = self.plays();
+            if shown.song && lets >= Lets::Keys {
                 let playing = self.playing();
                 let play = if playing { "media:pause" } else { "media:play" };
                 let side = if small { 28.0 } else { 34.0 };
@@ -228,11 +238,11 @@ impl Sight {
                     cells.push(Cell::new(at, look, words.get(says)).does(Act::Song(what)));
                     right -= 2.0;
                 };
-                if !small {
+                if !small && !film {
                     key("media:next", "w.next", "next", 28.0, true);
                 }
                 key(play, "w.playPause", "toggle", side, false);
-                if !small {
+                if !small && !film {
                     key("media:prev", "w.prev", "prev", 28.0, true);
                 }
                 right -= 6.0;
@@ -284,7 +294,7 @@ impl Sight {
                 if let Some((part, colour)) = bar {
                     let at = [left, top + 1.0, room, 12.0];
                     let mut bar = Cell::new(at, Look::Bar(part, colour), words.get("media.seek"));
-                    if shown.song && seeks {
+                    if shown.song && lets == Lets::All {
                         bar = bar.does(Act::Seek);
                     }
                     cells.push(bar);
@@ -440,9 +450,9 @@ mod tests {
         assert_eq!(small.size, [232.0, 42.0]);
         assert_eq!(says(&small), ["Play / pause", "Song"]);
         let mut sight = sight;
-        sight.live.insert("songKeys".into(), json!("all"));
+        sight.live.insert("song".into(), json!("all"));
         assert_eq!(bar(&shown(&sight, false)), Some(Act::Seek));
-        sight.live.insert("songKeys".into(), json!("none"));
+        sight.live.insert("song".into(), json!("see"));
         let card = shown(&sight, false);
         assert_eq!(bar(&card), None);
         assert!(card.cells.iter().all(|cell| cell.act.is_none()));
@@ -450,6 +460,42 @@ mod tests {
             .cells
             .iter()
             .all(|cell| cell.act.is_none()));
+    }
+
+    #[test]
+    fn a_film_says_how_long_is_left_and_no_button_takes_it_elsewhere() {
+        let mut sight = self::sight();
+        let media = json!({ "title": "A film", "artist": "A player", "playing": true, "position_ms": 2_850_000, "duration_ms": 7_200_000, "can_seek": true });
+        sight.media(serde_json::from_value(media).ok(), Instant::now());
+        let card = shown(&sight, false);
+        assert_eq!(
+            says(&card),
+            [
+                "Play / pause",
+                "A film",
+                "1 h 12 min left",
+                "Position in the song"
+            ]
+        );
+        // What is let of songs is not let of films, nor the other way round.
+        sight.live.insert("song".into(), json!("all"));
+        assert!(shown(&sight, false)
+            .cells
+            .iter()
+            .all(|cell| cell.act != Some(Act::Seek)));
+        sight.live.insert("film".into(), json!("all"));
+        assert!(shown(&sight, false)
+            .cells
+            .iter()
+            .any(|cell| cell.act == Some(Act::Seek)));
+        sight.live.insert("film".into(), json!("off"));
+        assert!(!says(&shown(&sight, false)).contains(&"A film"));
+        // The switch of before was for both.
+        sight.live.clear();
+        sight.live.insert("media".into(), json!(false));
+        assert!(!says(&shown(&sight, false)).contains(&"A film"));
+        sight.live.insert("film".into(), json!("see"));
+        assert!(says(&shown(&sight, false)).contains(&"A film"));
     }
 
     #[test]

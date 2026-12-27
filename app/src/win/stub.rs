@@ -133,6 +133,7 @@ pub struct MediaSnapshot {
     pub position_ms: Option<u64>,
     pub duration_ms: Option<u64>,
     pub can_seek: bool,
+    pub video: bool,
     /// App that owns the session (AppUserModelID, lowercased), to match a pinned app.
     pub source: String,
 }

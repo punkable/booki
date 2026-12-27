@@ -26,6 +26,15 @@ pub(crate) struct Media {
     pub duration_ms: Option<u64>,
     /// The player lets others move through the song.
     pub can_seek: bool,
+    pub video: bool,
+}
+impl Media {
+    /// Something to sit and watch: the player says so, or it is as long as
+    /// nothing one only hears by the way. Browsers tell all as music.
+    pub(crate) fn film(&self) -> bool {
+        const LONG: u64 = 20 * 60_000;
+        self.video || self.duration_ms.is_some_and(|whole| whole >= LONG)
+    }
 }
 impl From<crate::media::MediaInfo> for Media {
     fn from(now: crate::media::MediaInfo) -> Self {
@@ -39,6 +48,7 @@ impl From<crate::media::MediaInfo> for Media {
             position_ms: now.position_ms,
             duration_ms: now.duration_ms,
             can_seek: now.can_seek,
+            video: now.video,
         }
     }
 }

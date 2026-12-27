@@ -16,6 +16,7 @@ pub(crate) struct MediaInfo {
     pub(crate) duration_ms: Option<u64>,
     /// The player lets others move through the song.
     pub(crate) can_seek: bool,
+    pub(crate) video: bool,
     pub(crate) source: String,
 }
 
@@ -77,6 +78,7 @@ pub(crate) fn read(fresh_cover: bool) -> Option<MediaInfo> {
                 position_ms: m.position_ms,
                 duration_ms: m.duration_ms,
                 can_seek: m.can_seek,
+                video: m.video,
                 source: m.source,
             }
         });

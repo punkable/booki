@@ -826,6 +826,12 @@ impl Stage {
                         match open.state.writing {
                             "pin.name" => self.name_pin(&written),
                             "carry.word" => open.state.carry.word.clone_from(&written),
+                            "notch.text" => {
+                                let most = super::rests::LETTERS;
+                                let text: String = written.chars().take(most).collect();
+                                open.keep_at = Some(Instant::now() + Duration::from_millis(500));
+                                self.set_pref("notchLive.restText", text.into());
+                            }
                             "copy.word" => open.state.copy_word.clone_from(&written),
                             // The key was refused, and is another one now.
                             "key" => self.desk.chat.talk.trouble = None,
@@ -891,7 +897,7 @@ impl Stage {
                         }
                         "profile.new" => self.do_pref("profile-new", String::new()),
                         "profile.name" | "profile.copy" => self.name_profile(),
-                        "pin.name" => {
+                        "pin.name" | "notch.text" => {
                             self.keep_prefs();
                             self.do_pref("stop-writing", String::new());
                         }
@@ -1654,6 +1660,12 @@ impl Stage {
                 }
                 if field == "copy.word" {
                     open.state.written.clone_from(&open.state.copy_word);
+                }
+                if field == "notch.text" {
+                    let kept = self.cfg.notch_live.get("restText");
+                    let kept = kept.and_then(serde_json::Value::as_str).unwrap_or("");
+                    open.state.written = kept.into();
+                    open.state.heard = "notchLive.rest".into();
                 }
                 if field == "pin.name" {
                     let pin = open.state.subject();

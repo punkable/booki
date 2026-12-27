@@ -44,6 +44,7 @@ fn one(line: &str) -> Option<Note> {
         "song" => Glance::Song {
             art: String::new(),
             title: part(1).into(),
+            film: false,
         },
         "done" => Glance::Done,
         "tray" => Glance::Tray(level as usize),
