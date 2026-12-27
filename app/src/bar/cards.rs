@@ -340,6 +340,12 @@ impl Push {
 /// What a card says goes on being said at its start, where it is pressed to
 /// open it as always: this much of it, by the size of the bar.
 pub(crate) const SAYS: f32 = 1.04;
+/// The button of a timer that has it always in sight.
+pub(crate) fn go_button(wide: f32, size: f32) -> [f32; 4] {
+    let side = size * 0.56;
+    [wide - size * 0.2 - side, (size - side) / 2.0, side, side]
+}
+
 /// Where they go in a card this wide and an icon high: at its end, as large as
 /// they can be hit without looking. With no room for them all, the one that
 /// matters most; with none for it, none.
@@ -1084,7 +1090,8 @@ pub(crate) fn degrees(celsius: Option<f32>, units: &str) -> String {
         } else {
             c
         };
-        format!("{}°", degrees.round())
+        // Never "-0".
+        format!("{}°", degrees.round() + 0.0)
     })
 }
 
@@ -1165,10 +1172,12 @@ fn focus(card: &mut Card, style: &Style, on: &Sight) {
     });
     let time = format!("{:02}:{:02}", seconds / 60, seconds % 60);
     let name = on.words.get("w.focus");
+    // Stopped halfway: what is left is what matters.
+    let waits = style.number("remaining").is_some_and(|left| left > 0.0);
     let (label, value) = if runs && seconds == 0 {
         card.alarm = true;
         (on.words.get("focus.finished").into(), time)
-    } else if runs {
+    } else if runs || waits {
         (next.unwrap_or_else(|| name.into()), time)
     } else if !tasks.is_empty() {
         let ticked = tasks.iter().filter(|task| done(task, &today)).count();

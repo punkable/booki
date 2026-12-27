@@ -347,11 +347,11 @@ function Test-Shapes {
   $env:BOOKI_SAMPLE = @{ media = @{ title = 'Marea'; artist = 'Costa Norte'; playing = $true; position_ms = 60000; duration_ms = 200000 }; volume = @(40, $false); battery = @(80, $false)
     devices = @(@{ name = 'Cascos'; level = 80; kind = 'headset' }, @{ name = 'Raton'; level = 45; kind = 'mouse' }, @{ name = 'Teclado'; level = 14; kind = 'keyboard' }) } | ConvertTo-Json -Depth 6 -Compress
   $one = { param($id, $widget, $form, $span, $more = @{}) $style = @{ form = $form } + $more; if ($span) { $style.span = $span }; @{ id = $id; kind = 'widget'; widget = $widget; style = $style } }
-  $tasks = @{ tasks = @(@{ id = '1'; text = 'Llamar a Ana'; remind = @{ at = '23:30'; date = $today; days = @() } }, @{ id = '2'; text = 'Cena con Leo'; remind = @{ at = '23:50'; date = $today; days = @() } }, @{ id = '3'; text = 'Comprar pan' }); minutes = 25; remaining = 930 }
+  $some = @{ minutes = 25; remaining = 930 }; $tasks = @{ tasks = @(@{ id = '1'; text = 'Llamar a Ana'; remind = @{ at = '23:30'; date = $today; days = @() } }, @{ id = '2'; text = 'Cena con Leo'; remind = @{ at = '23:50'; date = $today; days = @() } }, @{ id = '3'; text = 'Comprar pan' }); minutes = 25; remaining = 930 }
   $place = @{ city = 'Madrid'; latitude = 40.4165; longitude = -3.70256 }
   $rows = [ordered]@{
     'clock' = @((& $one 'a' 'clock' 'hands' 1), (& $one 'b' 'clock' 'night' 1), (& $one 'c' 'clock' 'time' 2), (& $one 'd' 'clock' 'date' 2), (& $one 'e' 'clock' 'leaf' 1), (& $one 'f' 'clock' 'week' 3))
-    'day' = @((& $one 'a' 'clock' 'next' 3), (& $one 'b' 'clock' 'three' 3), (& $one 'c' 'focus' 'go' 2 $tasks), (& $one 'd' 'focus' 'hoop' 1 $tasks), (& $one 'e' 'focus' 'edge' 2 $tasks))
+    'day' = @((& $one 'a' 'clock' 'next' 3), (& $one 'b' 'clock' 'three' 3), (& $one 'c' 'focus' 'go' 2 $tasks), (& $one 'd' 'focus' 'hoop' 1 $some), (& $one 'e' 'focus' 'edge' 2 $some))
     'song' = @((& $one 'a' 'media' 'cover' 1), (& $one 'b' 'media' 'buttons' 3), (& $one 'c' 'media' 'track' 3), (& $one 'd' 'volume' 'level' 1), (& $one 'e' 'volume' 'bar' 2), (& $one 'f' 'volume' 'hoop' 1))
     'pc' = @((& $one 'a' 'system' 'hoops' 0), (& $one 'b' 'system' 'graph' 2), (& $one 'c' 'devices' 'hoops' 3), (& $one 'd' 'devices' 'name' 2), (& $one 'e' 'battery' 'level' 1), (& $one 'f' 'battery' 'hoop' 1))
     'sky' = @((& $one 'a' 'weather' 'small' 1 $place), (& $one 'b' 'weather' 'now' 2 $place), (& $one 'c' 'weather' 'more' 3 $place), (& $one 'd' 'weather' 'hours' 3 $place), (& $one 'e' 'clock' 'sky' 3))
@@ -373,6 +373,9 @@ function Test-Shapes {
   Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700; Save-Screen 'gallery-shut'; if (Find-On 'BookiPanel' $t['form.night']) { Fail 'gallery: Escape does not shut it' }
   # Without the gallery a widget opens its panel, as always.
   $null = Push-At (Find-On 'BookiHands' 'Enfoque*'); Start-Sleep 1; Save-Screen 'gallery-after'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'gallery: a widget does not open after it' }
+  # The button of the timer is always in sight: pressed, it begins and opens nothing.
+  Send-Keys '{ESC}'; Start-Sleep -Milliseconds 700; $box = $null; foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands'))) { foreach ($tile in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($tile.Current.Name -like 'Enfoque*') { $box = $tile.Current.BoundingRectangle } } }
+  $null = Push-At @([int]($box.Right - 27), [int]($box.Y + $box.Height / 2)); Start-Sleep 2; Save-Screen 'gallery-timer'; $timer = @((Read-Config).pinned | Where-Object widget -eq 'focus')[0].style; Say "gallery: the timer ends at '$($timer.endsAt)'"; if (-not $timer.endsAt) { Fail 'gallery: the button of the timer did not begin it' }; if (Find-On 'BookiPanel' '*') { Fail 'gallery: the button of the timer opened its panel' }
   Remove-Item Env:BOOKI_SAMPLE, Env:BOOKI_LOUD; $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-gallery'
 }
 # What the notch and what is open say: each thing the notch shows, one message, one with a button and several that wait.

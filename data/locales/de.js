@@ -613,7 +613,6 @@ export default {
   "form.bar": "Balken",
   "form.controls": "Mit Knöpfen",
   "form.cover": "Cover",
-  "form.cpu": "Prozessor",
   "form.date": "Zeit und Datum",
   "form.edge": "Rand, der sich leert",
   "form.go": "Mit Knopf",

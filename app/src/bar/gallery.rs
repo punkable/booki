@@ -238,14 +238,21 @@ impl Gallery {
         let high = TALL + 40.0;
         for (widget, form) in all {
             let mine = target(self, on.pins, widget);
-            if widget != last {
+            let day = widget == "clock" && DAY.contains(&form.key);
+            let kind = if day { "day" } else { widget };
+            if kind != last {
                 if !last.is_empty() {
                     y += high + 10.0;
                 }
                 left = x;
-                last = widget;
+                last = kind;
                 let look = words_look(12.5, true, true);
-                cells.push(Cell::new([x, y, room, 20.0], look, words.widget(widget)));
+                let name = if day {
+                    words.get("day.title")
+                } else {
+                    words.widget(widget)
+                };
+                cells.push(Cell::new([x, y, room, 20.0], look, name));
                 y += 24.0;
             }
             let pin = sample(widget, form, mine);
@@ -281,9 +288,9 @@ impl Gallery {
         y += 44.0;
         // As high for all the subjects: it does not jump from one to another.
         let whole = y.max(least);
-        let tall = 432.0_f32.max(least).min(on.tallest);
-        let side = [0.0, 0.0, SIDE, tall];
-        cells.insert(0, Cell::new(side, Look::Held, "").stays());
+        let tall = 480.0_f32.max(least).min(on.tallest);
+        let side = [SIDE - 2.0, PAD, 1.0, tall - PAD * 2.0];
+        cells.insert(0, Cell::new(side, Look::Line, "").stays());
         Sheet {
             title: words.get("gallery.shapes").into(),
             size: [WIDE, tall],

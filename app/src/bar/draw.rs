@@ -633,7 +633,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
         pen.line(at, corner, 2.0, wear.tint(card.tint))?;
     }
     let vertical = look.vertical();
-    if look.over && !vertical {
+    if look.over && !vertical && card.form != "go" {
         let all = cards::pushes(card.buttons, at[2], size);
         for (push, [x, y, w, h]) in &all {
             let place = [at[0] + x, at[1] + y, *w, *h];
@@ -774,7 +774,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                     pen.glyph(glyph, centered(face, face[2] * 0.55), (ink, 1.0))?;
                 }
             }
-            if !vertical {
+            if !vertical && !small {
                 let mark = size * 0.5;
                 let right = at[0] + at[2] - size * 0.12;
                 let x = face[0] + face[2] + size * 0.18;
@@ -848,7 +848,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                     pen.glyph("music", centered(face, face[2] * 0.5), (WHITE, 1.0))?;
                 }
             }
-            if !vertical {
+            if !vertical && !small {
                 let all = look.over || card.form == "buttons";
                 let buttons = player_buttons(at, size, all);
                 let x = face[0] + face[2] + size * 0.18;
@@ -912,7 +912,11 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
 
 /// A small mark at its corner.
 fn marked(pen: &Pen, card: &Card, at: Box4, size: f32, ink: Tint) -> Result<()> {
-    let Some(mark) = card.mark else { return Ok(()) };
+    // Nor over what goes along that corner.
+    let rounds = matches!(card.form, "hoop" | "edge");
+    let Some(mark) = card.mark.filter(|_| !rounds) else {
+        return Ok(());
+    };
     let side = size * 0.22;
     let corner = [at[0] + at[2] - side - 3.0, at[1] + 3.0, side, side];
     pen.glyph(mark, corner, ink)

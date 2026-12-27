@@ -432,6 +432,8 @@ impl Stage {
         ];
         let buttons = match &shown.tile.face {
             Face::Card(card) => match &card.body {
+                // Only its cover: it opens.
+                cards::Body::Player { .. } if place[2] < self.layout.size * 1.5 => return None,
                 cards::Body::Player { .. } => draw::player_buttons(place, self.layout.size, true),
                 _ => return self.push(card, [along - place[0], across - place[1]]),
             },
@@ -447,6 +449,13 @@ impl Stage {
     /// The one of a card under the pointer. They came with it: one that comes
     /// and clicks at once did not see them, and opens the card.
     fn push(&self, card: &cards::Card, [x, y]: [f32; 2]) -> Option<&'static str> {
+        if card.form == "go" {
+            // It does not come: it is always there.
+            let wide = self.over.and_then(|at| self.shown.get(at))?.place.length;
+            let [left, top, w, h] = cards::go_button(wide, self.layout.size);
+            let on = (left..left + w).contains(&x) && (top..top + h).contains(&y);
+            return on.then_some("chore");
+        }
         const SEEN: Duration = Duration::from_millis(220);
         if self.over_since.elapsed() < SEEN {
             return None;

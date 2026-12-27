@@ -63,7 +63,9 @@ fn lines(
     inks: &Inks,
 ) -> Result<()> {
     let large = Type::new(size * 0.27, 600);
+    let large = fitted(pen, text, large, w);
     let small = Type::new((size * 0.215).max(9.6), 500);
+    let small = fitted(pen, says, small, w);
     if says.is_empty() {
         return pen.words(text, [x, y, w, h], large, inks.ink);
     }
@@ -229,8 +231,8 @@ pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> R
             label,
             glyph,
         } => {
-            let side = size * 0.56;
-            let place = [x + w - size * 0.2 - side, y + (h - side) / 2.0, side, side];
+            let [left, top, side, _] = super::cards::go_button(w, size);
+            let place = [x + left, y + top, side, side];
             button(pen, glyph, place, look)?;
             let room = [x + pad, y, place[0] - x - pad - size * 0.06, h];
             two(pen, [value, label], room, size, inks)
@@ -304,19 +306,17 @@ pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> R
             let side = size * 0.38;
             let place = [x + pad, y + (h - side) / 2.0, side, side];
             pen.glyph(glyph, place, inks.tint(*tint))?;
-            let how = Type::new(size * 0.28, 700).display();
-            let long = pen.wide("100", how).ceil() + 2.0;
-            let from = x + pad + side + size * 0.16;
-            let wide = (end - long - size * 0.12 - from).max(4.0);
-            let thick = size * 0.13;
-            let bar = [from, y + (h - thick) / 2.0, wide, thick];
+            // The figure over its bar, and the bar as long as there is room.
+            let how = Type::new(size * 0.31, 700).display();
+            let from = x + pad + side + size * 0.2;
+            let wide = (end - from).max(4.0);
+            let thick = size * 0.1;
+            let bar = [from, y + h * 0.66, wide, thick];
             let round = Corner::Round(thick / 2.0);
             pen.plate(bar, round, inks.track)?;
             let full = [bar[0], bar[1], (wide * part).max(thick), thick];
             pen.plate(full, round, inks.tint(*tint))?;
-            let mut how = how;
-            how.align = super::paint::Align::Right;
-            pen.words(text, [end - long, y, long, h], how, inks.ink)
+            pen.words(text, [from, y + h * 0.2, wide, h * 0.4], how, inks.ink)
         }
         Art::Graph {
             name,
@@ -374,6 +374,11 @@ pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> R
         }
         Art::Week(days) => {
             let part = (w - size * 0.2) / 7.0;
+            // With nothing marked, in the middle.
+            let y = match days.iter().any(|(.., marked)| *marked) {
+                true => y,
+                false => y + size * 0.08,
+            };
             let small = Type::new((size * 0.18).max(8.4), 500).centered();
             let number = Type::new((size * 0.24).max(10.0), 700).display().centered();
             for (nth, (letter, day, today, marked)) in days.iter().enumerate() {

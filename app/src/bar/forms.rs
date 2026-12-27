@@ -458,7 +458,7 @@ pub(crate) fn art(pin: &PinnedApp, card: &Card, on: &Sight) -> Option<Art> {
             let points = on.seen.past.clone();
             let load = on.seen.load.as_ref().map_or(0.0, |load| load.of("cpu"));
             Art::Graph {
-                name: on.words.get("form.cpu").into(),
+                name: "CPU".into(),
                 text: format!("{}%", load.round()),
                 points,
                 tint: cards::accent("cpu"),

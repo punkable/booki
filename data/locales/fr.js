@@ -613,7 +613,6 @@ export default {
   "form.bar": "Barre",
   "form.controls": "Avec boutons",
   "form.cover": "Pochette",
-  "form.cpu": "Processeur",
   "form.date": "Heure et date",
   "form.edge": "Bord qui se vide",
   "form.go": "Avec bouton",
