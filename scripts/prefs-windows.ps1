@@ -271,6 +271,26 @@ function Test-Pushes {
   $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 60; & $press; Save-Screen 'pushes-at-once'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: a click at once did not open it' }
   $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'
 }
+# The files of a folder that is open: copied, pasted, called something else, taken to the desktop and thrown away.
+function Test-Files {
+  $home2 = Join-Path $env:TEMP 'booki-files'; Remove-Item $home2 -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory "$home2/Facturas"; 'uno' | Set-Content "$home2/Lista.txt"; 'dos' | Set-Content "$home2/Horario.txt"; 'tres' | Set-Content "$home2/Viejo.txt"
+  $table = [Environment]::GetFolderPath('Desktop'); Remove-Item "$table/Horario.txt" -ErrorAction SilentlyContinue
+  $script:more = @(@{ id = 'mine'; kind = 'folder'; name = 'Mis cosas'; path = $home2.Replace('\', '/') }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; Start-Settings 'prefs-files' 'dark' '' $true; Start-Sleep 9
+  $right = { param($At, [string]$Label) if (-not $At) { Fail "files: nothing to press for $Label"; return }; $null = [Booki.Win]::SetCursorPos($At[0], $At[1]); Start-Sleep -Milliseconds 200; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700; Save-Screen "files-$Label" }
+  $picks = { param([string]$Row) if (-not (Push-At (Find-On 'BookiPanel' $Row))) { Fail "files: the menu has no '$Row'" }; Start-Sleep -Milliseconds 1100 }
+  $has = { param([string]$Path, [bool]$There, [string]$What) if ((Test-Path "$home2/$Path") -ne $There) { Fail "files: $What" } else { Say "files: $What, right" } }
+  if (-not (Push-At (Find-On 'BookiHands' 'Mis cosas*'))) { Fail 'files: the folder is not on the dock' }; Start-Sleep 1
+  & $right (Find-On 'BookiPanel' 'Lista*') 'menu'; & $picks 'Copiar'
+  $folder = Find-On 'BookiPanel' 'Facturas*'; & $right $folder 'menu-folder'; & $picks 'Pegar dentro'; & $has 'Facturas/Lista.txt' $true 'the copy is inside'; & $has 'Lista.txt' $true 'the first one stays'
+  # Nothing is under the pointer in the title: the menu is of the folder.
+  $title = Find-On 'BookiPanel' 'Mis cosas*'; & $right $title 'menu-place'; & $picks 'Pegar'; if (@(Get-ChildItem $home2 -Filter 'Lista*').Count -ne 2) { Fail 'files: pasted where it was, there are not two' }
+  & $right $title 'menu-place-2'; & $picks 'Carpeta nueva'; Save-Screen 'files-new'; Send-Keys 'Viajes{ENTER}'; Start-Sleep 1; Save-Screen 'files-called'; & $has 'Viajes' $true 'the new folder has the name that was written'
+  & $right (Find-On 'BookiPanel' 'Viejo*') 'menu-old'; & $picks 'Cambiar nombre'; Send-Keys 'Lista{ENTER}'; Start-Sleep 1; Save-Screen 'files-taken'; & $has 'Viejo.txt' $true 'nothing is written over'; if ((Get-Content "$home2/Lista.txt") -ne 'uno') { Fail 'files: one was lost' }
+  if (-not (Find-On 'BookiPanel' 'Viejo*')) { $null = Push-At (Find-On 'BookiHands' 'Mis cosas*'); Start-Sleep 1 }
+  & $right (Find-On 'BookiPanel' 'Horario*') 'menu-time'; & $picks 'Mover al escritorio'; Start-Sleep 1; & $has 'Horario.txt' $false 'it left the folder'; if (-not (Test-Path "$table/Horario.txt")) { Fail 'files: it is not on the desktop' }; Save-Screen 'files-moved'
+  & $right (Find-On 'BookiPanel' 'Viejo*') 'menu-gone'; & $picks 'A la papelera'; & $has 'Viejo.txt' $true 'it asks before'; Save-Screen 'files-asked'; if (-not (Push-At (Find-On 'BookiPanel' 'Eliminar*'))) { Fail 'files: there is no question to answer' }; Start-Sleep 2; & $has 'Viejo.txt' $false 'it is in the bin'; Save-Screen 'files-end'
+  Remove-Item "$table/Horario.txt", $home2 -Recurse -Force -ErrorAction SilentlyContinue; $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-files'
+}
 # The end of a widget is pulled, and it is another length.
 function Test-Sizes {
   $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; spacing = 8 }; Start-Settings 'prefs-sizes' 'dark' '' $true; Start-Sleep 9
@@ -358,7 +378,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Slide; Test-Pushes; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Slide; Test-Pushes; Test-Files; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

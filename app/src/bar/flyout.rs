@@ -63,6 +63,8 @@ pub(crate) enum Writing {
     Nothing,
     Search,
     Name,
+    /// The name of one of the files of the folder.
+    File,
 }
 
 #[derive(Default)]
@@ -73,6 +75,8 @@ pub(crate) struct Flyout {
     pub trail: Vec<(String, String)>,
     pub query: String,
     pub writing: Writing,
+    /// The file whose name is being written.
+    pub called: String,
     /// Its name and how it is seen are being chosen.
     pub looks: bool,
     /// All the colours, or all the drawings, were asked for.
@@ -409,6 +413,18 @@ impl Flyout {
             cells.push(Cell::new(at, Look::Field, words.get(looks_for)).stays());
             field = Some(Field::new(&self.query, 256));
             hint = words.get(looks_for).into();
+            y += 40.0;
+        } else if self.writing == Writing::File {
+            let name = self.called.rsplit(['\\', '/']).next().unwrap_or("");
+            let folder = self
+                .files
+                .iter()
+                .any(|one| one.is_dir && one.path == self.called);
+            let (name, kind) = crate::files::split_name(name, folder);
+            let at = [PAD, y, INNER, 32.0];
+            cells.push(Cell::new(at, Look::Field, words.get("m.callFile")).stays());
+            field = Some(Field::new(name, 240));
+            hint = format!("{}{kind}", words.get("m.callFile"));
             y += 40.0;
         }
 

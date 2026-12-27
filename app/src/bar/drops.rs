@@ -223,6 +223,7 @@ impl Stage {
                 }
                 _ => {}
             }
+            tell(Tell::Known(super::desk::Known::Moved(None, None)));
         });
     }
 }

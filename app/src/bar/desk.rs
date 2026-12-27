@@ -69,6 +69,9 @@ pub(crate) enum Known {
     /// What is in a folder from a place on, for the question of this number.
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
+    /// The files of a folder are not those that were: what to rename of it, if
+    /// it is new, or what went wrong.
+    Moved(Option<String>, Option<&'static str>),
     /// What the panel of a widget asked for.
     Heard(super::gauges::Heard),
     /// What Settings asked for.
@@ -515,6 +518,7 @@ impl Stage {
             open: &self.around.open,
             words,
             blip: self.desk.blip,
+            pastes: win::has_files(),
             hex: self.desk.hex.as_deref(),
             recents: match (which, &self.desk.recents) {
                 (Menu::Recents(id), Some((of, all))) if of == id => Some(all),
@@ -662,6 +666,12 @@ impl Stage {
                     flyout.summed(&path, inside);
                 }
                 self.renew_flyout();
+            }
+            Known::Moved(new, wrong) => {
+                if let Some(wrong) = wrong {
+                    fail(wrong);
+                }
+                self.files_moved(new);
             }
             Known::Sent(paths, sent) => {
                 // Only its own word is over, not one that came meanwhile.
@@ -1236,6 +1246,7 @@ impl Stage {
                     }
                 });
             }
+            Act::Files(what) => self.do_files(what),
             act @ (Act::Move(..) | Act::Trash(_)) => self.move_files(act),
             Act::Profile(name) => {
                 std::thread::spawn(move || {

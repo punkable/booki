@@ -5,7 +5,7 @@ use super::clips::Clip;
 use super::fresh::New;
 use super::pins::{find, group_of};
 use super::prefs::Pref;
-use super::sheet::{Act, Cell, Kind, Look, Menu, Sheet};
+use super::sheet::{Act, Cell, Files, Kind, Look, Menu, Sheet};
 use super::skin::{skin, World, STYLES};
 use super::tiles::{app_card, name_of, Open, Window};
 use super::words::Words;
@@ -39,6 +39,8 @@ pub(crate) struct Around<'a> {
     pub seen: Option<(&'a str, Option<&'a str>)>,
     /// The group that is open: its menu is asked for inside it.
     pub inside: Option<&'a str>,
+    /// Files were copied, here or anywhere, and can be pasted.
+    pub pastes: bool,
     pub guess: Option<(&'a str, &'a str, &'a str, String)>,
     /// How wide a text of this size and weight is.
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
@@ -200,6 +202,10 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     if kind == "folder" && parent.is_none() {
         let opens = Act::Launch(pin.path.clone(), Vec::new());
         all.push(row("external", text("stack.openExplorer"), opens));
+        if on.pastes {
+            let into = Act::Files(Files::Paste(pin.path.clone()));
+            all.push(row("clipboard", text("m.pasteIn"), into));
+        }
     }
     if kind == "folder" && on.blip {
         let sends = Act::Blip(vec![pin.path.clone()], None);
@@ -501,17 +507,53 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 Act::Launch(path.clone(), Vec::new())
             };
             all.push(row("external", text("m.open"), opens));
-            all.push(row("copy", text("stack.copyPath"), Act::Copy(path.clone())));
-            let place = Act::Location(path.clone());
-            all.push(row("folder", text("stack.showInExplorer"), place));
             if !folder {
                 let with = Act::OpenWith(path.clone());
                 all.push(row("app", text("stack.openWith"), with));
             }
+            all.push(Item::Line);
+            let does = |act: Files| Act::Files(act);
+            let one = || vec![path.clone()];
+            all.push(row("copy", text("m.copyFile"), does(Files::Copy(one()))));
+            if *folder && on.pastes {
+                let into = does(Files::Paste(path.clone()));
+                all.push(row("clipboard", text("m.pasteIn"), into));
+            }
+            let table = does(Files::ToTable(one()));
+            all.push(row("take-out", text("m.toTable"), table));
+            all.push(row(
+                "pin",
+                text("suggest.pin"),
+                does(Files::Pin(path.clone())),
+            ));
+            all.push(Item::Line);
+            all.push(row("list", text("stack.copyPath"), Act::Copy(path.clone())));
+            let place = Act::Location(path.clone());
+            all.push(row("folder", text("stack.showInExplorer"), place));
             if on.blip {
                 let sends = Act::Blip(vec![path.clone()], None);
                 all.push(row("send", text("blip.send"), sends));
             }
+            all.push(Item::Line);
+            all.push(row(
+                "pencil",
+                text("m.callFile"),
+                does(Files::Call(path.clone())),
+            ));
+            let gone = does(Files::Bin(path.clone(), name.clone()));
+            all.push(Item::Row("trash", text("m.binFile"), gone, Kind::Danger));
+        }
+        Menu::Place(path) => {
+            if on.pastes {
+                let paste = Act::Files(Files::Paste(path.clone()));
+                all.push(row("clipboard", text("m.paste"), paste));
+            }
+            let new = Act::Files(Files::NewFolder(path.clone()));
+            all.push(row("folder-plus", text("m.newFolder"), new));
+            all.push(Item::Line);
+            all.push(Item::Next("sliders", text("folder.look"), Menu::Views));
+            let opens = Act::Launch(path.clone(), Vec::new());
+            all.push(row("external", text("stack.openExplorer"), opens));
         }
         Menu::Views => {
             let (view, order) = on.seen?;
@@ -754,6 +796,7 @@ mod tests {
             away: &[],
             seen: None,
             inside: None,
+            pastes: true,
             newer: None,
             guess: None,
             measure: &measure,

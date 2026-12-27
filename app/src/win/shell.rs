@@ -333,8 +333,18 @@ fn current_wallpaper() -> Option<String> {
 /// Move files/folders into a destination folder via the shell (undoable, shows
 /// the native progress/collision dialogs when needed).
 pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
+    carry_paths(paths, dest, false)
+}
+
+/// Another of each, there. Where it is already, it has another name.
+pub(crate) fn copy_paths(paths: &[String], dest: &str) -> Result<(), String> {
+    carry_paths(paths, dest, true)
+}
+
+fn carry_paths(paths: &[String], dest: &str, copies: bool) -> Result<(), String> {
     use windows::Win32::UI::Shell::{
-        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMMKDIR, FO_MOVE, SHFILEOPSTRUCTW,
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMMKDIR, FOF_RENAMEONCOLLISION, FO_COPY,
+        FO_MOVE, SHFILEOPSTRUCTW,
     };
     if paths.is_empty() {
         return Ok(());
@@ -352,18 +362,24 @@ pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {
     let mut to: Vec<u16> = dest.replace('/', "\\").encode_utf16().collect();
     to.push(0);
     to.push(0);
+    let beside = paths.iter().any(|path| crate::files::is_in(path, dest));
+    let renames = if copies && beside {
+        FOF_RENAMEONCOLLISION.0
+    } else {
+        0
+    };
     let mut op = SHFILEOPSTRUCTW {
-        wFunc: FO_MOVE,
+        wFunc: if copies { FO_COPY } else { FO_MOVE },
         pFrom: PCWSTR(from.as_ptr()),
         pTo: PCWSTR(to.as_ptr()),
-        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMMKDIR.0) as u16,
+        fFlags: (FOF_ALLOWUNDO.0 | FOF_NOCONFIRMMKDIR.0 | renames) as u16,
         ..Default::default()
     };
     // Its dialogs need a single-threaded apartment, which a worker lacks.
     let _runtime = AudioRuntime::new();
     let code = unsafe { SHFileOperationW(&mut op) };
     if code != 0 && !said_no(code) {
-        return Err(format!("could not move (code {code})"));
+        return Err(format!("could not move or copy (code {code})"));
     }
     Ok(())
 }

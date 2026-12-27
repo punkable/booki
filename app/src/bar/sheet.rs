@@ -91,6 +91,8 @@ pub(crate) enum Act {
     /// Before the rest of its group.
     First(String),
     EmptyBin,
+    /// What is done with the files of a folder, from it.
+    Files(Files),
     /// Files: into a folder, or thrown away.
     Move(Vec<String>, String),
     Trash(Vec<String>),
@@ -155,6 +157,19 @@ impl Act {
 
 /// Which menu.
 #[derive(Clone, PartialEq, Debug)]
+pub(crate) enum Files {
+    Copy(Vec<String>),
+    /// What was copied, into this folder.
+    Paste(String),
+    ToTable(Vec<String>),
+    Pin(String),
+    NewFolder(String),
+    /// Its name is written again.
+    Call(String),
+    Bin(String, String),
+}
+
+#[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Menu {
     Pin(String),
     Windows(String),
@@ -167,6 +182,8 @@ pub(crate) enum Menu {
     Profiles,
     Guess,
     File(String, String, bool),
+    /// The folder that is open itself, where it has nothing.
+    Place(String),
     /// How what is open is seen, and in which order.
     Views,
     /// What to put in a group.

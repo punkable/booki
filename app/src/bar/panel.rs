@@ -1145,6 +1145,11 @@ impl Panel {
     }
 
     /// Put the caret in the field, all of it chosen or not.
+    /// The menu of what the keyboard is on.
+    pub(super) fn focus_menu(&self) -> Option<super::sheet::Menu> {
+        self.sheet.cells.get(self.focus?)?.menu.clone()
+    }
+
     pub(super) fn write_in(&mut self, all: bool) {
         let field = |cell: &super::sheet::Cell| cell.writes();
         self.focus = self.sheet.cells.iter().position(field);

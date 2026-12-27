@@ -5,10 +5,11 @@ use super::cards::{card, Sight};
 use super::desk::{Anchor, Known};
 use super::flyout::{before, mark, Flyout, On, State, Writing, PAGE};
 use super::hands::Held;
+use super::notes::{Button, Note};
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{Act, Menu, Sheet};
+use super::sheet::{Act, Files, Kind, Menu, Sheet};
 use super::tiles::{name_of, player};
 use super::words::words;
 use crate::config::PinnedApp;
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_F, VK_F5, VK_Z};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_C, VK_F, VK_F2, VK_F5, VK_V, VK_Z};
 
 type Edit = Box<dyn FnOnce(&mut Vec<PinnedApp>)>;
 
@@ -250,8 +251,11 @@ impl Stage {
             match used {
                 Used::Act(_, act, held) => self.use_in_flyout(act, held),
                 Used::Menu(None) => {
-                    if let Some(flyout) = self.desk.flyout.as_ref().filter(|one| !one.folder) {
-                        let menu = Menu::Pin(flyout.id.clone());
+                    let menu = self.desk.flyout.as_ref().map(|one| match one.folder {
+                        true => Menu::Place(one.path().to_string()),
+                        false => Menu::Pin(one.id.clone()),
+                    });
+                    if let Some(menu) = menu {
                         self.open_menu(menu, self.at_pointer(), false);
                     }
                 }
@@ -322,6 +326,14 @@ impl Stage {
         let Some(flyout) = &mut self.desk.flyout else {
             return false;
         };
+        if let Act::Files(what) = act {
+            if flyout.folder {
+                self.close_menu();
+                self.do_files(what.clone());
+                return true;
+            }
+            return false;
+        }
         let mut kept = None;
         match act {
             Act::Rename(id) if *id == flyout.id => {
@@ -408,7 +420,7 @@ impl Stage {
         let Some(flyout) = &mut self.desk.flyout else {
             return;
         };
-        if flyout.writing == Writing::Name {
+        if matches!(flyout.writing, Writing::Name | Writing::File) {
             return;
         }
         // A letter with nothing to write it in: something is looked for.
@@ -428,6 +440,9 @@ impl Stage {
         let writing = self.desk.flyout.as_ref().map(|flyout| flyout.writing);
         if writing == Some(Writing::Name) {
             return self.end_edition();
+        }
+        if writing == Some(Writing::File) {
+            return self.call_file();
         }
         // The first of what the search left.
         let first = self.desk.fly.as_ref().and_then(|fly| {
@@ -495,7 +510,9 @@ impl Stage {
         if flyout.looks {
             return self.end_edition();
         }
-        if flyout.writing == Writing::Search && !flyout.query.is_empty() {
+        if flyout.writing == Writing::File {
+            flyout.writing = Writing::Nothing;
+        } else if flyout.writing == Writing::Search && !flyout.query.is_empty() {
             flyout.query.clear();
             flyout.writing = Writing::Nothing;
             if flyout.folder {
@@ -518,8 +535,136 @@ impl Stage {
                 self.read_folder(0);
                 self.sum_folder();
             }
+        } else if key == VK_V.0 && held.ctrl {
+            let folder = self.desk.flyout.as_ref().filter(|one| one.folder);
+            if let Some(path) = folder.map(|one| one.path().to_string()) {
+                self.do_files(Files::Paste(path));
+            }
+        } else if (key == VK_C.0 && held.ctrl) || key == VK_F2.0 {
+            let Some(Menu::File(path, ..)) = self.desk.fly.as_ref().and_then(Panel::focus_menu)
+            else {
+                return;
+            };
+            self.do_files(match key == VK_F2.0 {
+                true => Files::Call(path),
+                false => Files::Copy(vec![path]),
+            });
         } else if key == VK_BACK.0 && inside > 1 {
             self.run_in_flyout(&Act::Up(inside - 2));
+        }
+    }
+
+    // ─────────────────────────── Its files ───────────────────────────
+
+    /// What the menu of a file, or of the folder it is in, does.
+    pub(super) fn do_files(&mut self, what: Files) {
+        use super::desk::fail;
+        let moved = |done: Result<(), String>| {
+            let wrong = done.err().map(|error| {
+                log::warn!("bar: files were not moved: {error}");
+                "files.failed"
+            });
+            tell(Tell::Known(Known::Moved(None, wrong)));
+        };
+        match what {
+            Files::Copy(paths) => {
+                if !crate::win::set_clipboard_files(&paths) {
+                    fail("files.failed");
+                }
+            }
+            Files::Paste(into) => {
+                crate::host::spawn(async move { moved(crate::files::paste_into(into).await) });
+            }
+            Files::ToTable(paths) => {
+                let Some(table) = dirs::desktop_dir() else {
+                    return fail("files.failed");
+                };
+                let table = table.to_string_lossy().into_owned();
+                crate::host::spawn(
+                    async move { moved(crate::files::move_paths(paths, table).await) },
+                );
+            }
+            Files::Pin(path) => {
+                std::thread::spawn(move || {
+                    super::drops::pin_paths(vec![path], super::drops::Goes::Before(None));
+                });
+            }
+            Files::NewFolder(inside) => {
+                let name = words(native_text::current()).get("m.newFolder").to_string();
+                std::thread::spawn(move || {
+                    let made = crate::files::new_folder(Path::new(&inside), &name);
+                    let wrong = made.as_ref().err().map(|error| {
+                        log::warn!("bar: a folder was not made: {error}");
+                        "files.failed"
+                    });
+                    let made = made.ok().map(|path| path.to_string_lossy().into_owned());
+                    tell(Tell::Known(Known::Moved(made, wrong)));
+                });
+            }
+            Files::Call(path) => self.name_file(path),
+            Files::Bin(path, name) => {
+                let words = words(native_text::current());
+                let asks = words.with("trash.askOne", "name", &name);
+                let gone = Act::Trash(vec![path]);
+                let gone = Button::new("trash", words.get("trash.delete"), gone);
+                let cancel = Button::new("", words.get("trash.cancel"), Act::Close);
+                self.say(
+                    Note::ask("trash", asks)
+                        .with(gone.kind(Kind::Danger))
+                        .with(cancel),
+                );
+            }
+        }
+    }
+
+    /// Its name is written where a search would be.
+    fn name_file(&mut self, path: String) {
+        let Some(flyout) = self.desk.flyout.as_mut().filter(|one| one.folder) else {
+            return;
+        };
+        if !std::mem::take(&mut flyout.query).is_empty() {
+            self.read_folder(0);
+        }
+        if let Some(flyout) = &mut self.desk.flyout {
+            (flyout.writing, flyout.called) = (Writing::File, path);
+        }
+        self.show_flyout(false);
+        if let Some(fly) = &mut self.desk.fly {
+            fly.write_in(true);
+        }
+    }
+
+    /// The name that was written is the one it has.
+    fn call_file(&mut self) {
+        use crate::files::{call, Unnamed};
+        let written = self.desk.fly.as_mut().and_then(Panel::field);
+        let written = written.map(|field| field.text().to_string());
+        let Some((flyout, written)) = self.desk.flyout.as_mut().zip(written) else {
+            return;
+        };
+        let path = flyout.called.clone();
+        std::thread::spawn(move || {
+            let wrong = match call(Path::new(&path), &written) {
+                Ok(()) => None,
+                Err(Unnamed::Wrong) => Some("files.name"),
+                Err(Unnamed::Taken) => Some("files.exists"),
+                Err(Unnamed::Failed) => Some("files.failed"),
+            };
+            tell(Tell::Known(Known::Moved(None, wrong)));
+        });
+        flyout.writing = Writing::Nothing;
+        self.show_flyout(false);
+    }
+
+    /// The folder that is open is read again; one that is new waits for a name.
+    pub(super) fn files_moved(&mut self, new: Option<String>) {
+        if self.desk.flyout.as_ref().is_none_or(|one| !one.folder) {
+            return;
+        }
+        self.read_folder(0);
+        self.sum_folder();
+        if let Some(path) = new {
+            self.name_file(path);
         }
     }
 
