@@ -10,8 +10,6 @@ pub(crate) enum Chore {
     /// The timer begins, or waits.
     Toggle,
     Reset,
-    /// Five minutes more of what is left.
-    More,
     Longer,
     Shorter,
     /// "dnd" or "tuckDuringFocus".
@@ -71,16 +69,24 @@ fn bell(at: &str, days: &[u8], now: &Now) -> Value {
     json!({ "at": at, "days": days, "date": format!("{year:04}-{month:02}-{day:02}") })
 }
 
-/// "Call Ana tomorrow at 5" → what to do, and when to be told.
+/// "Call Ana 17:30" → what to do, and when to be told.
 fn split(text: &str, now: &Now) -> (String, Option<Value>) {
-    match super::sense::moment(text, now) {
-        Some((when, what)) if !what.is_empty() => (what, Some(when.bell())),
-        _ => (text.trim().into(), None),
+    let text = text.trim();
+    let parted = text.rsplit_once(char::is_whitespace);
+    match parted.and_then(|(what, at)| Some((what.trim(), time_of(at)?, at))) {
+        // Two digits after the mark, or "version 2.0" would ring.
+        Some((what, at, said))
+            if !what.is_empty()
+                && said.chars().rev().take_while(char::is_ascii_digit).count() == 2 =>
+        {
+            (what.into(), Some(bell(&at, &[], now)))
+        }
+        _ => (text.into(), None),
     }
 }
 
 /// "Today 09:30", "Mon Wed · 09:30", "Every day · 09:30".
-pub(crate) fn when(bell: &Value, now: &Now, words: &Words) -> String {
+fn when(bell: &Value, now: &Now, words: &Words) -> String {
     let at = bell["at"].as_str().unwrap_or("");
     let days: Vec<u8> = bell["days"].as_array().map_or_else(Vec::new, |all| {
         all.iter()
@@ -116,54 +122,6 @@ pub(crate) fn begin(style: &mut Value, minutes: i64, now: &Now) {
     style["minutes"] = minutes.clamp(1, 180).into();
     style["remaining"] = Value::Null;
     style["endsAt"] = (now.ms + minutes.clamp(1, 180) * 60_000).into();
-}
-
-/// One more to do. False when it says nothing, or there are too many.
-pub(crate) fn put(style: &mut Value, text: &str, bell: Option<Value>, id: String) -> bool {
-    let many = style["tasks"].as_array().map_or(0, Vec::len);
-    if text.is_empty() || many >= 100 {
-        return false;
-    }
-    let mut one = json!({ "id": id, "done": false, "text": text });
-    if let Some(bell) = bell {
-        one["remind"] = bell;
-    }
-    match style["tasks"].as_array_mut() {
-        Some(all) => all.push(one),
-        None => style["tasks"] = json!([one]),
-    }
-    true
-}
-
-/// It was ticked by mistake: it is to be done, and rings when it did.
-pub(crate) fn undone(pins: &mut [crate::config::PinnedApp], widget: &str, task: &str) {
-    for pin in pins {
-        undone(&mut pin.children, widget, task);
-        if pin.id != widget {
-            continue;
-        }
-        let tasks = pin.style.as_mut().and_then(|style| style.get_mut("tasks"));
-        for one in tasks.and_then(Value::as_array_mut).into_iter().flatten() {
-            if one["id"] == task {
-                one["done"] = false.into();
-                one["doneOn"] = "".into();
-                if one["remind"]["snooze"].is_number() {
-                    one["remind"]["snooze"] = 0.into();
-                }
-            }
-        }
-    }
-}
-
-/// These are not wanted after all.
-pub(crate) fn forget(pins: &mut [crate::config::PinnedApp], ids: &[String]) {
-    for pin in pins {
-        forget(&mut pin.children, ids);
-        let tasks = pin.style.as_mut().and_then(|style| style.get_mut("tasks"));
-        if let Some(tasks) = tasks.and_then(Value::as_array_mut) {
-            tasks.retain(|one| !ids.iter().any(|id| one["id"] == id.as_str()));
-        }
-    }
 }
 
 /// Do it on what the widget keeps. False when there is nothing to change.
@@ -203,16 +161,6 @@ pub(crate) fn apply(
                 style["endsAt"] = (now.ms + seconds * 1000).into();
             }
         }
-        Chore::More => {
-            const FIVE: i64 = 5 * 60;
-            let runs = seen.number("endsAt").is_some_and(|end| end != 0.0);
-            let seconds = (left(&seen, now.ms) + FIVE).min(180 * 60);
-            if runs {
-                style["endsAt"] = (now.ms + seconds * 1000).into();
-            } else {
-                style["remaining"] = seconds.into();
-            }
-        }
         Chore::Reset => long(style, now_long),
         Chore::Longer if now_long < 5 => long(style, 5),
         Chore::Longer => long(style, now_long / 5 * 5 + 5),
@@ -236,7 +184,18 @@ pub(crate) fn apply(
         }
         Chore::Add => {
             let (text, bell) = split(written, now);
-            return put(style, &text, bell, id);
+            let many = style["tasks"].as_array().map_or(0, Vec::len);
+            if text.is_empty() || many >= 100 {
+                return false;
+            }
+            let mut one = json!({ "id": id, "done": false, "text": text });
+            if let Some(bell) = bell {
+                one["remind"] = bell;
+            }
+            match style["tasks"].as_array_mut() {
+                Some(all) => all.push(one),
+                None => style["tasks"] = json!([one]),
+            }
         }
         Chore::Keep => match writing {
             Writing::Name(id) => {
@@ -453,22 +412,6 @@ mod tests {
 
     fn doing(style: &mut Value, chore: Chore, written: &str, writing: &Writing) -> bool {
         apply(&chore, style, written, writing, (&NOW, "new".into()))
-    }
-
-    #[test]
-    fn five_minutes_more_are_of_what_is_left() {
-        let more = |style: &mut Value| {
-            apply(&Chore::More, style, "", &Writing::New, (&NOW, "x".into()));
-            left(&Style::from(&style.clone()), NOW.ms)
-        };
-        let mut runs = json!({ "minutes": 25, "endsAt": NOW.ms + 90_000 });
-        assert_eq!(more(&mut runs), 390);
-        assert!(runs["endsAt"].as_i64().unwrap() > NOW.ms, "it goes on");
-        let mut waits = json!({ "minutes": 25, "remaining": 60 });
-        assert_eq!(more(&mut waits), 360);
-        assert!(waits["endsAt"].is_null());
-        let mut most = json!({ "minutes": 180 });
-        assert_eq!(more(&mut most), 180 * 60);
     }
 
     #[test]

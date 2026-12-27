@@ -15,23 +15,11 @@ use super::prefs::Pref;
 use super::scribbles::Scribble;
 use super::skin::Tint;
 use super::sky::Air;
-use super::tiles::{Picture, Shows, Stand};
+use super::tiles::{Picture, Stand};
 use crate::colour::Rgb;
 use serde_json::Value;
 
 pub(crate) type Box4 = [f32; 4];
-
-/// The update of Booki: looked for, brought, stopped, put in place now or once
-/// nobody uses the PC, and not told again.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) enum Renew {
-    Look,
-    Get,
-    Stop,
-    Put,
-    Calm(bool),
-    Skip(bool),
-}
 
 /// What using a cell does.
 #[derive(Clone, PartialEq, Debug)]
@@ -51,8 +39,6 @@ pub(crate) enum Act {
     OpenWith(String),
     Blip(Vec<String>, Option<String>),
     Dictate,
-    /// Something to do with the update of Booki itself.
-    Renew(Renew),
     OpenPartner(&'static str),
     /// Settings, at one of its pages.
     Settings(Option<String>),
@@ -86,32 +72,7 @@ pub(crate) enum Act {
     /// What another app said.
     OpenNotice(String, u32),
     AskEmptyBin,
-    /// More colours, or more drawings, to choose from.
-    Unfold(&'static str),
-    /// Before the rest of its group.
-    First(String),
     EmptyBin,
-    /// What is done with the files of a folder, from it.
-    Files(Files),
-    /// What is written is one more thing of the day; or several, put apart by
-    /// OpenCode.
-    DayAdd(bool),
-    /// These tasks were not wanted.
-    NoTasks(Vec<String>),
-    /// The gallery of widgets, at one of the dock or at the first; one of its
-    /// subjects; whether what is pressed is one more; and a shape of a widget.
-    Gallery(Option<String>),
-    Shelf(&'static str),
-    Another(bool),
-    Shape(&'static str, &'static str),
-    /// How loud an app is by itself: its session, how much and if it is mute.
-    Loud(String, u32, bool),
-    /// A setting takes this value, right where it was found.
-    Tune(&'static str, Value),
-    /// What was asked for at an hour is not wanted any more.
-    NotLater(u64),
-    /// The next of the messages that wait.
-    NextNote,
     /// Files: into a folder, or thrown away.
     Move(Vec<String>, String),
     Trash(Vec<String>),
@@ -175,48 +136,9 @@ impl Act {
 }
 
 /// Which menu.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) enum Side {
-    Left,
-    Top,
-    Right,
-    Bottom,
-}
-/// What a sheet is one with.
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub(crate) enum Joint {
-    #[default]
-    Free,
-    /// It goes on under what is open, whose corners are this round.
-    Under(Side, f32),
-    /// It comes out of the edge of the screen.
-    Edge(Side),
-}
-
-#[derive(Clone, PartialEq, Debug)]
-pub(crate) enum Files {
-    Copy(Vec<String>),
-    /// What was copied, into this folder.
-    Paste(String),
-    ToTable(Vec<String>),
-    Pin(String),
-    NewFolder(String),
-    /// Its name is written again.
-    Call(String),
-    /// Called that, or as near as there is room for.
-    CallNear(String, String),
-    Bin(String, String),
-    /// Out of the bin, to where they were.
-    Unbin(Vec<String>),
-    /// Where each of them is, and where it was.
-    PutBack(Vec<[String; 2]>),
-}
-
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Menu {
     Pin(String),
-    /// What is done to an app on the dock, and not with it.
-    More(String),
     Windows(String),
     Recents(String),
     Customize(String),
@@ -227,8 +149,6 @@ pub(crate) enum Menu {
     Profiles,
     Guess,
     File(String, String, bool),
-    /// The folder that is open itself, where it has nothing.
-    Place(String),
     /// How what is open is seen, and in which order.
     Views,
     /// What to put in a group.
@@ -273,8 +193,6 @@ pub(crate) enum Look {
     Icon(&'static str),
     /// A glyph or a picture that does nothing.
     Mark(&'static str, Kind),
-    /// A glyph in the colour of what is said; on a little plate, or alone.
-    Inked(&'static str, Rgb, bool),
     Face(Picture, Stand),
     /// Words that do nothing.
     Words {
@@ -288,11 +206,7 @@ pub(crate) enum Look {
         glyph: Option<String>,
         colour: Option<Rgb>,
         minis: Vec<(Picture, Stand)>,
-        shows: Shows,
-        many: usize,
     },
-    /// A way to be seen, to choose it: what is over it shows it.
-    Way,
     /// One of the folders gone through; the last, where one is.
     Crumb(bool),
     Swatch(Rgb),
@@ -371,9 +285,6 @@ pub(crate) enum Look {
     Door(&'static str),
     /// A name over a line about it.
     Two,
-    /// One of the things that are done in their order: its number, and whether
-    /// it is the one at work. `on`: it is done.
-    Step(u8, bool),
     /// Of Settings: the glyph of its page on its colour, a page to go to, and
     /// what holds rows together.
     Emblem(&'static str, Rgb),
@@ -429,18 +340,7 @@ pub(crate) enum Look {
     /// A pin in a list, and an app that could be one; `true` while it is open.
     Line2,
     Offer(bool),
-    /// What the dock does with a window in front: none, one or all the screen.
-    Happens(u8, Stands),
-    /// A sky in colour, by its kind.
-    Sky(&'static str),
-    /// From how cold to how warm, in the range of all the days.
-    Range([f32; 2]),
-    /// The colour of a thing, before it.
-    Hued(Rgb),
-    /// The notch, as it says something; or as it is with nothing to say.
-    Says(Option<super::pill::Said>, Scene),
-    /// One that could be, with where it would go and the place of that. It is told from the corner
-    /// of the cell, as all that is inside one: the page moves under them.
+    /// One that could be, with where it would go and the place of that.
     Goes(Box4, String),
     /// A piece of desktop with the bar on it, there.
     Bench(Box4),
@@ -469,17 +369,8 @@ pub(crate) enum Look {
     Strip(f32, Vec<Rgb>, Rgb),
 }
 
-/// What is in front of the desktop, and what of Booki is seen then.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Stands {
-    Dock,
-    /// The way the notch is: a tab, a capsule or a dot.
-    Notch(Scene),
-    Nothing,
-}
-
 /// What a small picture of the desktop shows.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Scene {
     /// A window, and the dock under it.
     Dock,
@@ -650,9 +541,6 @@ pub(crate) struct Sheet {
     pub hint: String,
     /// A colour of its own, for a group.
     pub tint: Option<Rgb>,
-    /// All of it is of this colour, quietly: what is said, by what it is.
-    pub tone: Option<Rgb>,
-    pub joint: Joint,
     /// A letter goes to the next one that begins with it: a menu.
     pub letters: bool,
 }

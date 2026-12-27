@@ -1,7 +1,6 @@
 //! The window of Settings, and what its controls do: keep a value, ask
 //! Windows for something, or go to another page.
 use super::desk::{text, Anchor, Known};
-use super::notes::{Button, Note};
 use super::panel::{Panel, Used};
 use super::prefs::{
     self, apps, ask, build, home, look, profiles, themes, told, tools, widgets, Eyes, Pref, Prefs,
@@ -9,7 +8,7 @@ use super::prefs::{
 };
 use super::prefs_tools::{ask_profiles, ask_tools};
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{Act, Kind, Look, Renew};
+use super::sheet::{Act, Look};
 use super::skin::{skin, Skin};
 use super::tiles::Picture;
 use super::words::words;
@@ -100,8 +99,6 @@ pub(crate) enum Fact {
     Colour(String, bool),
     Shelf(prefs::Shelf),
     Ideas(Vec<home::Idea>),
-    /// What of the dock is used the most, and out of how many days.
-    Most(prefs::Most),
     Weight(crate::metrics::AppUsage),
     Profiles(Vec<profiles::Profile>),
     Copy(crate::keeper::How),
@@ -166,9 +163,6 @@ impl Stage {
         if tab == Some(NEWS) {
             self.do_pref("whats-new", String::new());
         }
-        if let Some(kind) = tab.and_then(|tab| tab.strip_prefix("menus:")) {
-            self.do_pref("menu-of", kind.into());
-        }
         if tab == Some("apps:add") {
             self.do_pref("add-apps", String::new());
         }
@@ -206,8 +200,6 @@ impl Stage {
             ..Default::default()
         };
         state.facts.version = env!("CARGO_PKG_VERSION").into();
-        state.facts.update = crate::updates::state();
-        state.facts.looked = crate::updates::looked();
         state.facts.rest = rest.map(|bytes| bytes / 1024 / 1024);
         state.facts.taken = crate::hotkeys::hotkeys_refused();
         (state.mine, state.setup_seen) = (kept.mine, kept.setup_seen);
@@ -411,7 +403,6 @@ impl Stage {
         open.state.page = page;
         open.state.trying = None;
         open.state.shows = false;
-        open.state.changed = None;
         super::shows::stop();
         open.state.making = false;
         open.state.before = None;
@@ -460,11 +451,8 @@ impl Stage {
                 std::thread::spawn(|| {
                     know(Fact::Autostart(crate::settings_file::get_autostart()));
                 });
-            }
-            "updates" => {
-                let first = crate::updates::state() == Update::Unknown;
-                if first && self.cfg.look_for_updates {
-                    spawn(crate::updates::look(true));
+                if open.state.facts.update == Update::Unknown {
+                    self.look_for_update();
                 }
             }
             "dock" => {
@@ -472,13 +460,6 @@ impl Stage {
                 std::thread::spawn(|| know(Fact::Programs(programs())));
             }
             "activity" => ask_deeds(),
-            "menus" => ask_shelf(false),
-            "start" => {
-                ask_shelf(false);
-                std::thread::spawn(|| {
-                    know(Fact::Autostart(crate::settings_file::get_autostart()));
-                });
-            }
             "notch" => self.ask_senders(false),
             "learning" => {
                 self.ask_ready();
@@ -496,7 +477,6 @@ impl Stage {
                     let found = crate::habits::dock_ideas().await;
                     let all = home::worth(&now, found);
                     know(Fact::Ideas(all));
-                    know(Fact::Most(most_used(&now)));
                 });
             }
             "profiles" => ask_profiles(),
@@ -561,10 +541,6 @@ impl Stage {
                 }
                 return tell(Tell::Settings);
             }
-            Fact::Update(state) => {
-                self.update_is(state);
-                return self.show_prefs(None);
-            }
             fact => fact,
         };
         let Some(open) = &mut self.desk.prefs else {
@@ -576,7 +552,7 @@ impl Stage {
             Fact::Screens(all) => facts.screens = all,
             Fact::Programs(all) => facts.programs = all,
             Fact::Taken(all) => facts.taken = all,
-            Fact::Update(_) => {}
+            Fact::Update(state) => facts.update = state,
             Fact::Told(tone, key) => {
                 open.state.told = Some((tone, text(key).into()));
                 // It is said at the top, and this was asked far down.
@@ -595,7 +571,6 @@ impl Stage {
             Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
             Fact::Shelf(shelf) => facts.shelf = Some(shelf),
             Fact::Ideas(all) => facts.ideas = all,
-            Fact::Most(most) => facts.most = Some(most),
             Fact::Weight(now) => {
                 facts.weight = Some(now);
                 if open.state.page == "home" {
@@ -834,16 +809,6 @@ impl Stage {
                                 self.do_pref("site-add", site);
                             }
                         }
-                        "menu.add" => {
-                            let text =
-                                open.map_or(String::new(), |open| open.state.written.clone());
-                            let kind = open.map_or("app", |open| open.state.kind);
-                            if let Some(site) = apps::site(&text) {
-                                let name = prefs::parts::named(&site);
-                                let about = format!("{kind}\tweb\t{name}\t{site}");
-                                self.do_pref("menu-add", about);
-                            }
-                        }
                         "profile.new" => self.do_pref("profile-new", String::new()),
                         "profile.name" | "profile.copy" => self.name_profile(),
                         "pin.name" => {
@@ -975,7 +940,6 @@ impl Stage {
 
     /// A colour of one's own: it is remembered, to find it again.
     fn wear_own(&mut self, colour: &str) {
-        self.tell_change("own", String::new());
         for (key, value) in themes::own(colour).as_object().into_iter().flatten() {
             self.set_pref(key, value.clone());
         }
@@ -1417,64 +1381,17 @@ impl Stage {
             return;
         }
         let all = std::mem::take(&mut open.waits);
-        let mut seen = false;
         match crate::settings_file::change_settings(Value::Object(all)) {
             Ok(()) => {
                 crate::bar::look_again();
                 tell(Tell::Settings);
-                seen = open.state.page != "dock";
             }
             Err(error) => {
                 log::warn!("Settings: a change was not saved: {error}");
                 open.state.told = Some((3, text("status.saveError").into()));
             }
         }
-        if seen {
-            self.was_changed();
-        }
         self.refresh();
-    }
-
-    /// What is about to be changed, to say what it does beside the viewer.
-    fn tell_change(&mut self, key: &str, name: String) {
-        let before = build::at(&self.prefs_now(), key).clone();
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        if open.state.page != "appearance" {
-            return;
-        }
-        open.state.changed = Some(super::prefs::look::Changed {
-            key: key.into(),
-            before,
-            name,
-        });
-        if open.state.shows {
-            // Something else is told now.
-            let same = super::prefs::look::show_of(key, &Value::Null, true)
-                == Some(super::shows::Show::Passes);
-            if !same {
-                open.state.shows = false;
-                super::shows::stop();
-            }
-        }
-    }
-
-    /// If it is something that moves, it is seen and not only read.
-    fn show_change(&mut self) {
-        let now = self.prefs_now();
-        let animates = self.world.animates;
-        let Some(open) = &mut self.desk.prefs else {
-            return;
-        };
-        let changed = open.state.changed.as_ref();
-        let show = changed.and_then(|one| super::prefs::look::show_of(&one.key, &now, animates));
-        if let Some(show) = show.filter(|_| open.state.page == "appearance") {
-            super::shows::begin(show);
-            open.state.shows = true;
-            // The frames begin with it.
-            open.panel.touch();
-        }
     }
 
     /// The viewer goes back to the dock once a way to move was seen.
@@ -1508,10 +1425,8 @@ impl Stage {
                 open.state.sought = Some(label);
                 return self.go_to(page);
             }
-            Pref::Wear(patch, name) => {
+            Pref::Wear(patch, _) => {
                 open.state.making = false;
-                let whole = patch.get("iconSize").is_some();
-                self.tell_change(if whole { "whole" } else { "colour" }, name);
                 self.wear(&patch);
             }
             // The one that was written by hand is already there.
@@ -1530,8 +1445,13 @@ impl Stage {
             }
             Pref::Set(path, value) => {
                 open.state.trying = None;
-                if path.starts_with("notchLive.") || path.starts_with("notices.") {
-                    open.state.heard = path.into();
+                if path == "animations" {
+                    // It is seen, and not only read.
+                    let shows = self.world.animates && value == json!(true);
+                    if shows {
+                        super::shows::begin();
+                    }
+                    open.state.shows = shows;
                 }
                 if path == "monitor" {
                     let screens = open.state.facts.screens.iter();
@@ -1540,9 +1460,7 @@ impl Stage {
                     let name = name.to_string();
                     self.set_pref("monitorName", name.into());
                 }
-                self.tell_change(path, String::new());
                 self.set_pref(path, value);
-                self.show_change();
                 self.keep_prefs();
                 self.close_menu();
                 match path {
@@ -1585,9 +1503,7 @@ impl Stage {
                 if build::at(&self.prefs_now(), path) == &value {
                     return;
                 }
-                self.tell_change(path, String::new());
                 self.set_pref(path, value);
-                self.show_change();
                 if let Some(open) = &mut self.desk.prefs {
                     open.keep_at.get_or_insert_with(|| Instant::now() + KEEPS);
                 }
@@ -1713,9 +1629,6 @@ impl Stage {
             }
             "reset" => {
                 if self.arm("reset", ARMED) {
-                    if let Some(open) = &mut self.desk.prefs {
-                        open.state.undoes = true;
-                    }
                     std::thread::spawn(move || {
                         let done = crate::settings_file::reset_config();
                         tell(Tell::Settings);
@@ -1725,19 +1638,6 @@ impl Stage {
                         });
                     });
                 }
-            }
-            "reset-undo" => {
-                if let Some(open) = &mut self.desk.prefs {
-                    open.state.undoes = false;
-                }
-                std::thread::spawn(move || {
-                    let done = crate::settings_file::undo_reset();
-                    tell(Tell::Settings);
-                    know(match done {
-                        Ok(()) => Fact::Look,
-                        Err(_) => Fact::Told(3, "status.saveError"),
-                    });
-                });
             }
             "copy-coin" => {
                 if let Some((name, address)) = prefs::coin(&about) {
@@ -1766,90 +1666,6 @@ impl Stage {
                 }
                 self.go_to("apps");
                 return self.use_pref(Pref::Write("apps"), None);
-            }
-            "start-step" => {
-                let step: usize = about.parse().unwrap_or(0);
-                if step > 2 {
-                    if let Some(open) = &mut self.desk.prefs {
-                        open.state.setup_seen = true;
-                        open.state.step = 0;
-                    }
-                    return self.go_to("home");
-                }
-                if let Some(open) = &mut self.desk.prefs {
-                    open.state.step = step;
-                }
-                return self.go_to("start");
-            }
-            "start-app" => {
-                let open = self.desk.prefs.as_ref();
-                let shelf = open.and_then(|open| open.state.facts.shelf.clone());
-                let shelf = shelf.unwrap_or_default();
-                let found = shelf.apps.iter().find(|one| one.path == about);
-                if let Some(name) = found.map(|one| one.name.clone()) {
-                    self.change(|pins| prefs::start::turn(pins, &name, &about, &shelf));
-                }
-            }
-            "menu-of" => {
-                let mut kinds = super::menus::KINDS.into_iter();
-                let kind = kinds.find(|(one, _)| *one == about);
-                if let (Some(open), Some((kind, _))) = (&mut self.desk.prefs, kind) {
-                    open.state.kind = kind;
-                }
-            }
-            "menu-put" | "menu-step" | "menu-start" | "menu-gone" => {
-                use super::menus::{begin, put, remove, step, Start, Where};
-                let mut menus = self.prefs_now()["menus"].take();
-                let mut parts = about.split(' ');
-                let mut part = || parts.next().unwrap_or("");
-                let (kind, key, how) = (part(), part(), part());
-                match (what, how) {
-                    ("menu-put", "front") => put(&mut menus, kind, key, Where::Front),
-                    ("menu-put", "more") => put(&mut menus, kind, key, Where::More),
-                    ("menu-put", _) => put(&mut menus, kind, key, Where::Off),
-                    ("menu-step", how) => step(&mut menus, kind, key, how == "up"),
-                    ("menu-gone", _) => remove(&mut menus, kind, key),
-                    _ => {
-                        let start = match key {
-                            "short" => Start::Short,
-                            "whole" => Start::Whole,
-                            _ => Start::Usual,
-                        };
-                        begin(&mut menus, kind, start);
-                    }
-                }
-                self.set_pref("menus", menus);
-                self.keep_prefs();
-            }
-            "menu-add" => {
-                let mut parts = about.splitn(4, '\t');
-                let mut part = || parts.next().unwrap_or("");
-                let (kind, what, name, path) = (part(), part(), part(), part());
-                let mut menus = self.prefs_now()["menus"].take();
-                let id = format!("{:x}", crate::clock::now_ms());
-                if super::menus::add(&mut menus, kind, (&id, what), [name, path]) {
-                    self.set_pref("menus", menus);
-                    self.keep_prefs();
-                }
-                self.do_pref("stop-writing", String::new());
-            }
-            "menu-folder" | "menu-file" => {
-                let folder = what == "menu-folder";
-                self.browse(folder, move |path| {
-                    let name = super::pins::name_of_file(&path);
-                    let what = if folder { "folder" } else { "file" };
-                    let mut menus = crate::config::snapshot().menus.clone();
-                    let id = format!("{:x}", crate::clock::now_ms());
-                    if super::menus::add(&mut menus, &about, (&id, what), [&name, &path]) {
-                        know(Fact::Chosen("menus", menus));
-                    }
-                });
-                self.do_pref("stop-writing", String::new());
-            }
-            "at-what" => {
-                if let Some(open) = &mut self.desk.prefs {
-                    open.state.at_what = about.parse().unwrap_or(0);
-                }
             }
             "setup-seen" => {
                 if let Some(open) = &mut self.desk.prefs {
@@ -2019,10 +1835,6 @@ impl Stage {
             "tell" => {
                 let mut parts = about.split(' ');
                 let on = parts.next() == Some("true");
-                if let Some(open) = &mut self.desk.prefs {
-                    let first = parts.clone().next().unwrap_or("");
-                    open.state.heard = first.into();
-                }
                 for path in parts {
                     self.set_pref(path, on.into());
                 }
@@ -2143,25 +1955,6 @@ impl Stage {
                     super::pins::add(pins, into.as_deref(), &one.0, &one.1, "app");
                 });
             }
-            "offer-never" => {
-                let mut all = self.prefs_now()["ignoredAppSuggestions"].take();
-                let all = all.as_array_mut().map(std::mem::take);
-                let mut all = all.unwrap_or_default();
-                all.push(about.into());
-                let old = all.len().saturating_sub(256);
-                all.drain(..old);
-                self.set_pref("ignoredAppSuggestions", all.into());
-                self.keep_prefs();
-            }
-            "folder-pin" => {
-                let (name, path): (String, String) =
-                    serde_json::from_str(&about).unwrap_or_default();
-                self.keep_prefs();
-                let into = self.open_group();
-                self.change(|pins| {
-                    super::pins::add(pins, into.as_deref(), &name, &path, "folder");
-                });
-            }
             "browse" | "browse-folder" => {
                 self.close_menu();
                 let folder = what == "browse-folder";
@@ -2186,7 +1979,6 @@ impl Stage {
                 });
             }
             "shelf-again" => ask_shelf(true),
-            "look-again" => self.show_change(),
             "icon" => {
                 let (id, icon) = about.split_once(' ').unwrap_or_default();
                 self.change(|pins| {
@@ -2225,24 +2017,6 @@ impl Stage {
                     let id = pin.id.clone();
                     self.add_pin(pin);
                     return self.see_pin(Some(id), None);
-                }
-            }
-            "widget-form" => {
-                let state = self.desk.prefs.as_ref().map(|open| &open.state);
-                let pin = state.and_then(|state| {
-                    let kept = state.pin.as_deref().and_then(|id| self.any_pin(id));
-                    state.draft.clone().or(kept)
-                });
-                let widget = pin.as_ref().map_or("", super::cards::widget_of);
-                let mut all = super::forms::forms(widget).iter();
-                if let Some(form) = all.find(|form| form.key == about) {
-                    let span = match form.span {
-                        0 => Value::Null,
-                        span => span.into(),
-                    };
-                    self.set_style("form", form.key.into());
-                    self.set_style("span", span);
-                    self.keep_prefs();
                 }
             }
             "widget-remove" => {
@@ -2324,17 +2098,6 @@ impl Stage {
                     let Some(one) = all.into_iter().find(|one| one.id == id) else {
                         return;
                     };
-                    if !one.before.is_null() {
-                        let back = move || crate::history::go_back(id);
-                        let done = crate::util::blocking(back).await;
-                        if let Ok(Err(error)) | Err(error) = done {
-                            log::warn!("Settings: it could not go back: {error}");
-                            return know(Fact::Told(3, "overhaul.failed"));
-                        }
-                        let _ = crate::activity::activity_undone(id).await;
-                        tell(Tell::Settings);
-                        return ask_deeds();
-                    }
                     super::desk::keep(|pins| super::pins::return_all(pins, &one.pins));
                     let _ = crate::activity::activity_undone(id).await;
                     ask_deeds();
@@ -2370,6 +2133,9 @@ impl Stage {
                     });
                 }
             }
+            "update-look" => self.look_for_update(),
+            "update-get" => self.get_update(),
+            "update-put" => self.put_update(),
             other => log::debug!("Settings: nothing is called {other}"),
         }
         self.show_prefs(None);
@@ -2418,72 +2184,57 @@ impl Stage {
         self.offer_back(glyph, said, before);
     }
 
-    /// What is asked of Booki's own update, from its page or from a note.
-    pub(super) fn update_booki(&mut self, what: Renew) {
-        use crate::updates;
-        match what {
-            Renew::Look => {
-                spawn(updates::look(true));
-            }
-            Renew::Get => {
-                let by_hand = matches!(updates::state(), Update::There(offer) if !offer.own);
-                if by_hand {
-                    let page = "https://github.com/punkable/booki/releases/latest";
-                    return self.run(Act::Launch(page.into(), Vec::new()), Default::default());
-                }
-                spawn(updates::get());
-            }
-            Renew::Stop => updates::stop(),
-            Renew::Put => {
-                // Nothing that is being changed is left behind.
-                self.keep_prefs();
-                spawn(updates::put());
-            }
-            Renew::Calm(waits) => updates::when_calm(waits),
-            Renew::Skip(skips) => {
-                self.keep_prefs();
-                updates::skip(skips);
-            }
-        }
-    }
-
-    /// It is another thing now. Who does not have its page in front is told
-    /// beside the dock, once, what they would have seen there.
-    fn update_is(&mut self, now: Update) {
-        let open = self.desk.prefs.as_mut();
-        let sees = open.is_some_and(|open| {
-            open.state.facts.looked = crate::updates::looked();
-            open.state.facts.update = now.clone();
-            open.state.page == "updates"
-        });
-        if sees {
+    fn look_for_update(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        if cfg!(debug_assertions) {
+            open.state.facts.update = Update::Dev;
             return;
         }
-        let words = words(native_text::current());
-        let see = || {
-            let page = Act::Settings(Some("updates".into()));
-            Button::new("", words.get("plugins.review"), page)
-        };
-        match now {
-            Update::Ready(offer, false) if offer.trouble.is_none() => {
-                let says = words.with("updates.ready", "v", &offer.version);
-                let put = Button::new(
-                    "refresh",
-                    words.get("updates.restart"),
-                    Act::Renew(Renew::Put),
-                );
-                let calm = Act::Renew(Renew::Calm(true));
-                let calm = Button::new("", words.get("updates.calm"), calm);
-                let note = Note::news("brand:front", says, vec![put.kind(Kind::Primary), calm]);
-                self.say(note.says(words.get("updates.quick")));
-            }
-            Update::There(offer) | Update::Ready(offer, _) => {
-                if let Some(why) = offer.trouble {
-                    self.say(Note::failed(words.get(why)).with(see()));
-                }
-            }
-            _ => {}
+        if matches!(
+            open.state.facts.update,
+            Update::Looking | Update::Coming(_) | Update::Ready(_)
+        ) {
+            return;
         }
+        open.state.facts.update = Update::Looking;
+        spawn(async { know(Fact::Update(crate::updates::look().await)) });
+    }
+
+    fn get_update(&mut self) {
+        let Some(open) = &mut self.desk.prefs else {
+            return;
+        };
+        let Update::There(_, own) = &open.state.facts.update else {
+            return;
+        };
+        if !own {
+            let page = "https://github.com/punkable/booki/releases/latest";
+            return self.run(Act::Launch(page.into(), Vec::new()), Default::default());
+        }
+        open.state.facts.update = Update::Coming(None);
+        spawn(async {
+            let tells = |part| know(Fact::Update(Update::Coming(part)));
+            know(match crate::updates::get(tells).await {
+                Ok(version) => Fact::Update(Update::Ready(version)),
+                Err(error) => {
+                    log::warn!("The update did not come: {error}");
+                    know(Fact::Update(Update::Unknown));
+                    Fact::Told(3, "premium.updateDownloadError")
+                }
+            });
+        });
+    }
+
+    fn put_update(&mut self) {
+        self.keep_prefs();
+        spawn(async {
+            if let Err(error) = crate::updates::put().await {
+                log::warn!("The update was not put: {error}");
+                know(Fact::Told(3, "premium.updateApplyError"));
+            }
+        });
     }
 }
 
@@ -2573,7 +2324,6 @@ fn ask_shelf(again: bool) {
             Ok(shelf) => know(Fact::Shelf(prefs::Shelf {
                 keys: shelf.keys.into_iter().collect(),
                 known: shelf.known,
-                folders: shelf.folders,
                 apps: shelf
                     .apps
                     .into_iter()
@@ -2584,8 +2334,6 @@ fn ask_shelf(again: bool) {
                         open: one.open,
                         used: one.used,
                         days: one.days,
-                        minutes: one.minutes,
-                        new: one.new,
                         tool: one.tool,
                     })
                     .collect(),
@@ -2620,38 +2368,11 @@ fn ask_weight(after: Duration) {
     });
 }
 
-/// The apps of the dock that were used on more days: their name, their path and
-/// on how many; and how many days are known.
-fn most_used(now: &Value) -> prefs::Most {
-    let pins = serde_json::from_value(now["pinned"].clone());
-    let pins: Vec<crate::config::PinnedApp> = pins.unwrap_or_default();
-    let used = crate::foresight::days_used();
-    let apps = pins
-        .iter()
-        .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
-        .filter(|pin| pin.kind == "app" && !pin.path.is_empty());
-    let mut all: Vec<_> = apps
-        .map(|pin| {
-            let days = used.of(&crate::programs::of(&pin.path).key);
-            (pin.name.clone(), pin.path.clone(), days)
-        })
-        .filter(|(.., days)| *days > 0)
-        .collect();
-    all.sort_by_key(|(.., days)| std::cmp::Reverse(*days));
-    all.truncate(5);
-    (all, if used.knows() { used.days } else { 0 })
-}
-
 fn ask_deeds() {
     spawn(async {
         let all = crate::activity::activity_list().await;
         let (words, now) = (words(native_text::current()), crate::clock::now_ms());
-        let told = all.iter().enumerate().map(|(nth, one)| {
-            let mut deed = told::deed(one, words, now);
-            deed.back &= one.kind != "set" || crate::history::reaches(&all[..nth]);
-            deed
-        });
-        let all = told.collect();
+        let all = all.iter().map(|one| told::deed(one, words, now)).collect();
         know(Fact::Deeds(all));
     });
 }

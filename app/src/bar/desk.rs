@@ -10,16 +10,14 @@ use super::hands::Held;
 use super::hunt::{FileHit, Hunt, Things};
 use super::menu::{self, Around};
 use super::motion;
-use super::notes::{self, Button, Devices, More, Note, Notes, Place as Where};
+use super::notes::{self, Button, Devices, Note, Notes};
 use super::panel::{Panel, Used};
 use super::peek::Card;
-use super::pill::Shape;
 use super::pins::{self, Place};
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{beside, Act, Files, Joint, Kind, Menu, Sheet, Side};
+use super::sheet::{beside, Act, Kind, Menu, Sheet};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::words::words;
-use crate::assistant::help::Part;
 use crate::clipboard::ClipEntry;
 use crate::config::{self, PinnedApp};
 use crate::directory::{DirItem, Summary};
@@ -34,8 +32,6 @@ use std::time::{Duration, Instant};
 const PARTNERS: Duration = Duration::from_secs(600);
 /// Between a panel and what it opens beside, in units.
 const GAP: f32 = 10.0;
-/// The menu of an app waits this long for what it opened lately.
-const MENU_READS: Duration = Duration::from_millis(110);
 
 /// Where a panel is.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -65,28 +61,18 @@ enum Undo {
 
 /// What took a moment to be known.
 pub(crate) enum Known {
-    /// What an app opened lately, and how it sounds by itself.
-    Recents(String, Vec<Recent>, Option<super::gauge::Sound>),
-    Profiles(Vec<crate::profiles::Small>),
+    Recents(String, Vec<Recent>),
+    Profiles(Vec<String>),
     /// Whether Blip is here, and where Hex is.
     Partners(bool, Option<String>),
     Sent(Vec<String>, Result<Sent, String>),
     /// What is in a folder from a place on, for the question of this number.
     Files(u32, usize, Result<Vec<DirItem>, String>),
     Inside(String, Summary),
-    /// The files of a folder are not those that were: what to rename of it, if
-    /// it is new, or what went wrong.
-    Moved(Option<String>, Option<&'static str>),
     /// What the panel of a widget asked for.
     Heard(super::gauges::Heard),
     /// What Settings asked for.
     Fact(super::prefs_stage::Fact),
-    /// What OpenCode understood of what was written in the launcher.
-    Minded(String, Result<serde_json::Value, String>),
-    /// And of something that was copied.
-    ClipMinded(u64, Result<serde_json::Value, String>),
-    /// And of all that there is to do.
-    DayMinded(Result<serde_json::Value, String>),
     /// What makes a sound now.
     Sounds(Vec<Sound>),
     /// What was copied.
@@ -113,20 +99,10 @@ pub(super) struct Desk {
     pub card: Option<Panel>,
     /// A folder that is being read opens then, and whether with the keyboard.
     pub fly_waits: Option<(Instant, bool)>,
-    /// What the note on the screen was put next to.
-    pub note_by: Option<([f32; 4], f32)>,
-    /// It is the notch that says it.
-    pub in_notch: bool,
-    /// How many there were to see when it was shown.
-    pub counted: usize,
-    /// Files are being moved: how many times, and since when.
-    pub moving: (u32, Option<Instant>),
     pub card_open: Option<Card>,
     /// The launcher.
     pub hunt: Option<Hunt>,
     pub hunt_panel: Option<Panel>,
-    pub gallery: Option<super::gallery::Gallery>,
-    pub gallery_panel: Option<Panel>,
     pub copied_at: Option<Instant>,
     /// The panel of a widget.
     pub gauge: Option<Gauge>,
@@ -162,17 +138,14 @@ pub(super) struct Desk {
     naming: Option<String>,
     pub devices: Devices,
     recents: Option<(String, Vec<Recent>)>,
-    app_sound: Option<(String, super::gauge::Sound)>,
-    /// The menu of an app, for a moment, while that is read.
-    pub(super) menu_waits: Option<(Instant, Menu, Anchor, bool)>,
-    pub profiles: Option<Vec<crate::profiles::Small>>,
+    pub profiles: Option<Vec<String>>,
     pub blip: bool,
     pub hex: Option<String>,
     partners_at: Option<Instant>,
 }
 
 /// The panel of all the widgets.
-pub(super) use super::pins::HUB;
+pub(super) const HUB: &str = "__widgets";
 
 impl Default for Desk {
     fn default() -> Self {
@@ -188,15 +161,9 @@ impl Default for Desk {
             fly_anchor: Anchor::Bar(0.0),
             card: None,
             fly_waits: None,
-            note_by: None,
-            in_notch: false,
-            counted: 0,
-            moving: (0, None),
             card_open: None,
             hunt: None,
             hunt_panel: None,
-            gallery: None,
-            gallery_panel: None,
             copied_at: None,
             gauge: None,
             gauge_panel: None,
@@ -221,8 +188,6 @@ impl Default for Desk {
             naming: None,
             devices: Devices::default(),
             recents: None,
-            app_sound: None,
-            menu_waits: None,
             profiles: None,
             blip: false,
             hex: None,
@@ -240,17 +205,11 @@ impl Desk {
             &self.ask,
             &self.card,
             &self.hunt_panel,
-            &self.gallery_panel,
             &self.gauge_panel,
             &self.ghost,
         ]
         .into_iter()
         .flatten()
-    }
-    /// What says something now.
-    pub(super) fn said(&self) -> impl Iterator<Item = &Panel> {
-        let both = [&self.note, &self.ask].into_iter().flatten();
-        both.filter(|panel| panel.shown)
     }
     fn all_mut(&mut self) -> impl Iterator<Item = &mut Panel> {
         [
@@ -260,7 +219,6 @@ impl Desk {
             &mut self.ask,
             &mut self.card,
             &mut self.hunt_panel,
-            &mut self.gallery_panel,
             &mut self.gauge_panel,
             &mut self.ghost,
         ]
@@ -274,7 +232,6 @@ impl Desk {
             || open(&self.ask)
             || open(&self.fly)
             || open(&self.hunt_panel)
-            || open(&self.gallery_panel)
             || open(&self.gauge_panel)
     }
     /// Something is where the names of the tiles would be.
@@ -391,8 +348,9 @@ impl Stage {
                 beside(bar, along, size, &self.cfg.edge, self.area, gap)
             }
             Anchor::Corner(at) => at,
-            Anchor::Open => match self.what_is_open() {
-                Some(([x, y, w, h], _)) => {
+            Anchor::Open => match self.desk.fly.as_ref().filter(|fly| fly.shown) {
+                Some(fly) => {
+                    let [x, y, w, h] = fly.frame();
                     let along = if self.vertical() {
                         y + h / 2.0
                     } else {
@@ -411,92 +369,6 @@ impl Stage {
                 }
                 None => self.spot(size.map(|side| side / scale), self.middle_of_bar()),
             },
-        }
-    }
-
-    /// Where what is open beside the bar is: what is said goes next to it, and
-    /// not over it.
-    fn what_is_open(&self) -> Option<([f32; 4], f32)> {
-        let desk = &self.desk;
-        let card = desk.card.as_ref().filter(|_| !self.out);
-        let panels = [
-            &desk.fly,
-            &desk.hunt_panel,
-            &desk.gallery_panel,
-            &desk.gauge_panel,
-        ];
-        let mut all = panels.into_iter().flatten().chain(card);
-        let open = all.find(|panel| panel.shown)?;
-        Some((open.frame(), open.radius()))
-    }
-
-    /// The dock is away: it is the notch that says things.
-    pub(super) fn notch_speaks(&self) -> bool {
-        self.desk.notes.now.is_some() && !self.out && self.what_is_open().is_none()
-    }
-
-    /// Where what is said goes: a part of what is open, the notch itself, or
-    /// beside the bar.
-    fn note_place(&self) -> Where {
-        if let Some(([_, _, w, _], radius)) = self.what_is_open() {
-            let side = match self.cfg.edge.as_str() {
-                "top" => Side::Top,
-                _ => Side::Bottom,
-            };
-            return Where::Tab(Some(w / self.panel_scale()), Joint::Under(side, radius));
-        }
-        if !self.notch_speaks() {
-            return Where::Tab(None, Joint::Free);
-        }
-        // A notch that is stuck to its edge still is.
-        let stuck = self.notch.place().is_some() && self.notch.sight.shape == Shape::Tab;
-        Where::Line(match self.cfg.edge.as_str() {
-            _ if !stuck => Joint::Free,
-            "top" => Joint::Edge(Side::Top),
-            "left" => Joint::Edge(Side::Left),
-            "right" => Joint::Edge(Side::Right),
-            _ => Joint::Edge(Side::Bottom),
-        })
-    }
-
-    /// Its corner on the screen. None: there is no room for it there.
-    fn note_corner(&self, sheet: &Sheet) -> Option<[f32; 2]> {
-        let scale = self.panel_scale();
-        let [w, h] = sheet.size.map(|side| (side * scale).round());
-        let [left, top, wide, tall] = self.area;
-        if let Joint::Under(side, lap) = sheet.joint {
-            let ([x, y, _, high], _) = self.what_is_open()?;
-            let lap = (lap * scale).round();
-            let at = match side {
-                Side::Top => y + high - lap,
-                _ => y - h + lap,
-            };
-            return (at >= top && at + h <= top + tall).then_some([x, at]);
-        }
-        let stands = self.notch.place().or_else(|| {
-            let (frame, _) = crate::notch_window::frame(&self.cfg.edge)?;
-            Some(frame.map(|side| side as f32))
-        });
-        let [x, y, fw, fh] = stands?;
-        let pad = match sheet.joint {
-            Joint::Edge(_) => 0.0,
-            _ => 6.0 * scale,
-        };
-        let (middle, end) = (x + (fw - w) / 2.0, y + (fh - h) / 2.0);
-        let [x, y] = match self.cfg.edge.as_str() {
-            "top" => [middle, y + pad],
-            "left" => [x + pad, end],
-            "right" => [x + fw - w - pad, end],
-            _ => [middle, y + fh - h - pad],
-        };
-        Some([x.min(left + wide - w).max(left), y])
-    }
-
-    /// What it was next to closed, or is another size: it does not stay up
-    /// there by itself.
-    pub(super) fn follow_open(&mut self) {
-        if self.desk.notes.now.is_some() && self.desk.note_by != self.what_is_open() {
-            self.show_note();
         }
     }
 
@@ -598,62 +470,17 @@ impl Stage {
             }
             Menu::Profiles if self.desk.profiles.is_none() => {
                 std::thread::spawn(|| {
-                    tell(Tell::Known(Known::Profiles(crate::profiles::seen_small())));
+                    tell(Tell::Known(Known::Profiles(crate::profiles::names())));
                 });
-            }
-            // What it opened lately is there when it opens, nearly always:
-            // nothing moves under the hand.
-            Menu::Pin(id)
-                if self.is_app(id)
-                    && self.desk.which.as_ref() != Some(&which)
-                    && self.desk.recents.as_ref().is_none_or(|(of, _)| of != id) =>
-            {
-                self.desk.recents = None;
-                self.desk.app_sound = None;
-                self.read_recents(id.clone());
-                let until = Instant::now() + MENU_READS;
-                self.desk.menu_waits = Some((until, which, anchor, keys));
-                return;
             }
             _ => {}
         }
-        self.desk.menu_waits = None;
         let Some(sheet) = self.menu_sheet(&which) else {
             return self.close_menu();
         };
         self.desk.which = Some(which);
         self.desk.anchor = anchor;
         self.present(|desk| &mut desk.menu, sheet, anchor, (false, keys));
-    }
-
-    fn is_app(&self, id: &str) -> bool {
-        pins::find(&self.cfg.pinned, id).is_some_and(|pin| pin.kind == "app")
-    }
-
-    /// It took too long: it opens with what there is.
-    pub(super) fn due_menu(&mut self, now: Instant) {
-        if let Some((.., which, anchor, keys)) =
-            self.desk.menu_waits.take_if(|(until, ..)| now >= *until)
-        {
-            self.menu_now(which, anchor, keys);
-        }
-    }
-
-    fn menu_now(&mut self, which: Menu, anchor: Anchor, keys: bool) {
-        if self.desk.recents.is_none() {
-            // It is on its way, and is not waited for again.
-            self.desk.which = Some(which.clone());
-        }
-        self.open_menu(which, anchor, keys);
-    }
-
-    /// How loud an app is, from its own menu, that stays.
-    fn loud(&mut self, session: String, percent: u32, muted: bool) {
-        if let Some((_, sound)) = &mut self.desk.app_sound {
-            (sound.percent, sound.muted) = (percent as f32, muted);
-        }
-        spawn(crate::media::app_volume_set(session, percent, muted));
-        self.renew_menu();
     }
 
     fn menu_sheet(&self, which: &Menu) -> Option<Sheet> {
@@ -688,39 +515,12 @@ impl Stage {
             open: &self.around.open,
             words,
             blip: self.desk.blip,
-            plays: match (which, &self.around.readings.media) {
-                (Menu::Pin(id), Some(media)) if !media.title.is_empty() => {
-                    let own = super::tiles::player(&self.cfg.pinned, &media.source);
-                    let is = own.is_some_and(|pin| pin.id == *id);
-                    is.then_some((media.title.as_str(), media.playing))
-                }
-                _ => None,
-            },
-            sound: match (which, &self.desk.app_sound) {
-                (Menu::Pin(id), Some((of, sound))) if of == id => {
-                    Some((sound.id.as_str(), sound.percent as u32, sound.muted))
-                }
-                _ => None,
-            },
-            pastes: win::has_files(),
-            minds: self
-                .desk
-                .chat
-                .talk
-                .ready
-                .filter(|_| crate::assistant::help::wanted(&self.cfg, Part::Clip)),
             hex: self.desk.hex.as_deref(),
             recents: match (which, &self.desk.recents) {
-                (Menu::Recents(id) | Menu::Pin(id), Some((of, all))) if of == id => Some(all),
+                (Menu::Recents(id), Some((of, all))) if of == id => Some(all),
                 _ => None,
             },
             profiles: self.desk.profiles.as_deref(),
-            inside: self
-                .desk
-                .flyout
-                .as_ref()
-                .filter(|flyout| !flyout.folder)
-                .map(|flyout| flyout.id.as_str()),
             seen: self
                 .desk
                 .flyout
@@ -755,8 +555,6 @@ impl Stage {
     pub(super) fn close_menu(&mut self) {
         let by_prefs = std::mem::take(&mut self.desk.by_prefs);
         self.desk.which = None;
-        self.desk.menu_waits = None;
-        self.desk.app_sound = None;
         self.desk.recents = None;
         self.desk.profiles = None;
         if let Some(menu) = self.desk.menu.as_mut().filter(|menu| menu.shown) {
@@ -777,12 +575,6 @@ impl Stage {
 
     /// Everything that was open and is not a notice.
     pub(super) fn close_panels(&mut self) {
-        self.close_gallery();
-        self.close_others();
-    }
-
-    /// All but the gallery, which goes on while the dock is changed.
-    pub(super) fn close_others(&mut self) {
         self.leave_question();
         self.close_menu();
         self.close_flyout();
@@ -813,21 +605,6 @@ impl Stage {
             return;
         };
         std::thread::spawn(move || {
-            let file = |path: &str| {
-                let name = path.rsplit(['\\', '/']).next().unwrap_or("");
-                let name = name.rsplit_once('.').map_or(name, |(name, _)| name);
-                name.to_lowercase()
-            };
-            let own = file(&path);
-            let sounds = block_on(crate::media::app_volumes()).unwrap_or_default();
-            let sound = sounds.into_iter().find(|app| file(&app.path) == own);
-            let sound = sound.map(|app| super::gauge::Sound {
-                id: app.id,
-                name: app.name,
-                path: app.path,
-                percent: app.percent as f32,
-                muted: app.muted,
-            });
             // What the app itself remembers says it best.
             let own = block_on(crate::recent_files::app_recent_items(path.clone()));
             let by_app = !own.is_empty();
@@ -840,24 +617,15 @@ impl Stage {
                 .into_iter()
                 .map(|file| (file.name, file.path, by_app))
                 .collect();
-            tell(Tell::Known(Known::Recents(id, all, sound)));
+            tell(Tell::Known(Known::Recents(id, all)));
         });
     }
 
     pub(super) fn known(&mut self, known: Known) {
         match known {
             // One that was asked for before may answer after.
-            Known::Recents(id, all, sound) => {
-                let of = |which: &Menu| matches!(which, Menu::Recents(own) | Menu::Pin(own) if *own == id);
-                let waits = self.desk.menu_waits.take_if(|(_, which, ..)| of(which));
-                if waits.is_some() || self.desk.which.as_ref().is_some_and(of) {
-                    self.desk.app_sound = sound.map(|sound| (id.clone(), sound));
-                    self.desk.recents = Some((id, all));
-                }
-                if let Some((_, which, anchor, keys)) = waits {
-                    self.open_menu(which, anchor, keys);
-                }
-            }
+            Known::Recents(id, _) if self.desk.which != Some(Menu::Recents(id.clone())) => {}
+            Known::Recents(id, all) => self.desk.recents = Some((id, all)),
             Known::Profiles(all) => {
                 self.desk.profiles = Some(all);
                 if self.hunt_open() {
@@ -865,9 +633,6 @@ impl Stage {
                 }
             }
             Known::Things(things) => self.known_things(things),
-            Known::Minded(text, answer) => self.minded(text, answer),
-            Known::ClipMinded(id, answer) => self.clip_minded(id, answer),
-            Known::DayMinded(answer) => self.day_minded(answer),
             Known::Sounds(sounds) => self.heard_sounds(sounds),
             Known::Clips(clips) => self.known_clips(clips),
             Known::Heard(what) => self.heard(what),
@@ -891,12 +656,6 @@ impl Stage {
                     flyout.summed(&path, inside);
                 }
                 self.renew_flyout();
-            }
-            Known::Moved(new, wrong) => {
-                if let Some(wrong) = wrong {
-                    fail(wrong);
-                }
-                self.files_moved(new);
             }
             Known::Sent(paths, sent) => {
                 // Only its own word is over, not one that came meanwhile.
@@ -933,7 +692,6 @@ impl Stage {
         if note.news && !note.wanted(&self.cfg.notices) {
             return;
         }
-        let note = self.with_the_last(note);
         let quiet = self.quiet();
         if !note.news {
             self.desk.undo = None;
@@ -943,43 +701,8 @@ impl Stage {
         if let Some(old) = dropped {
             crate::activity::note("held", vec![old.text], old.detail, Vec::new());
         }
-        // Another one that waits is counted too.
-        if another || self.desk.notes.count(quiet).1 != self.desk.counted {
+        if another {
             self.show_note();
-        }
-    }
-
-    /// Done again while it is still being told: it is one message of them all.
-    fn with_the_last(&self, note: Note) -> Note {
-        let last = self.desk.notes.now.as_ref();
-        let both = last.and_then(|last| Some((last.batch.as_ref()?, note.batch.as_ref()?)));
-        let Some(((was, names), (is, more))) = both.filter(|((was, _), (is, _))| was == is) else {
-            return note;
-        };
-        let undoes = |note: &Note| note.buttons.first().map(|one| one.act.clone());
-        let undo = match (last.and_then(undoes), undoes(&note)) {
-            (Some(Act::Files(Files::Unbin(a))), Some(Act::Files(Files::Unbin(b)))) => {
-                Files::Unbin([b, a].concat())
-            }
-            (Some(Act::Files(Files::PutBack(a))), Some(Act::Files(Files::PutBack(b)))) => {
-                Files::PutBack([b, a].concat())
-            }
-            _ => return note,
-        };
-        let names = [more.as_slice(), names.as_slice()].concat();
-        debug_assert_eq!(was, is);
-        is.note(names, Act::Files(undo), words(native_text::current()))
-    }
-
-    /// The notch says what it said before, or nothing.
-    fn notch_is_quiet(&mut self) {
-        if std::mem::take(&mut self.desk.in_notch) {
-            let after = match self.world.animations {
-                true => motion::GOES / 2,
-                false => Duration::ZERO,
-            };
-            self.uncover_at = Some(Instant::now() + after);
-            self.wake();
         }
     }
 
@@ -991,48 +714,17 @@ impl Stage {
             {
                 panel.hide();
             }
-            self.notch_is_quiet();
             self.see_busy();
             return;
         };
-        let place = self.note_place();
-        let line = matches!(place, Where::Line(_));
-        let room = self.area[2] / self.panel_scale();
-        let most = match line {
-            true => (room - 48.0).clamp(160.0, 860.0),
-            false => (room - 40.0).clamp(240.0, 520.0),
-        };
-        let words = words(native_text::current());
-        let (nth, all) = self.desk.notes.count(self.quiet());
-        self.desk.counted = all;
-        let more = (all > 1).then(|| More {
-            says: words
-                .with("notes.of", "n", &nth.to_string())
-                .replace("{of}", &all.to_string()),
-            next: words.get("notes.next").into(),
-        });
-        let lay = |place: Where| {
+        let most = (self.area[2] / self.panel_scale() - 40.0).clamp(240.0, 560.0);
+        let sheet = {
             let measure = |text: &str, size: f32, weight: i32| {
                 self.paint.wide(text, super::paint::Type::new(size, weight))
             };
-            notes::sheet(&note, place, most, more.as_ref(), &measure)
+            notes::sheet(&note, most, &measure)
         };
-        let mut sheet = lay(place);
-        let mut anchor = Anchor::Open;
-        if !matches!(place, Where::Tab(_, Joint::Free)) {
-            match self.note_corner(&sheet) {
-                Some(at) => anchor = Anchor::Corner(at),
-                // No room beyond what is open: over its far end, by itself.
-                None => sheet = lay(Where::Tab(None, Joint::Free)),
-            }
-        }
-        let radius = match (&sheet.joint, line) {
-            (Joint::Under(_, radius), _) => *radius,
-            (Joint::Edge(_), _) => 11.0,
-            (_, true) => notes::LINE / 2.0,
-            _ => super::panel::ROUND,
-        };
-        self.desk.note_by = self.what_is_open();
+        let anchor = Anchor::Open;
         let asks = note.asks();
         let (other, slot): (_, fn(&mut Desk) -> &mut Option<Panel>) = if asks {
             (&mut self.desk.note, |desk| &mut desk.ask)
@@ -1042,24 +734,7 @@ impl Stage {
         if let Some(other) = other {
             other.hide();
         }
-        let grows = |panel: &mut Option<Panel>| {
-            if let Some(panel) = panel {
-                panel.of_notch = line;
-                panel.round(radius);
-            }
-        };
-        grows(slot(&mut self.desk));
         self.present(slot, sheet, anchor, (!asks, asks && note.field.is_none()));
-        grows(slot(&mut self.desk));
-        if line {
-            self.desk.in_notch = true;
-            self.uncover_at = None;
-            // The notch is under it until it is there.
-            let soon = Instant::now() + Duration::from_millis(50);
-            self.notch_goes_at.get_or_insert(soon);
-        } else {
-            self.notch_is_quiet();
-        }
         // Return on a question that cannot be undone does nothing by itself.
         if note
             .buttons
@@ -1080,13 +755,6 @@ impl Stage {
     }
 
     fn end_note(&mut self) {
-        // Back to what it was asked from.
-        if self.asks_now() {
-            let panels = [&self.desk.fly, &self.desk.gauge_panel];
-            if let Some(from) = panels.into_iter().flatten().find(|panel| panel.shown) {
-                from.take_keyboard();
-            }
-        }
         self.desk.undo = None;
         self.desk.naming = None;
         self.desk.notes.end();
@@ -1095,25 +763,11 @@ impl Stage {
         self.wake();
     }
 
-    fn next_note(&mut self) {
-        let quiet = self.quiet();
-        if let Some(old) = self.desk.notes.skip(quiet, Instant::now()) {
-            crate::activity::note("held", vec![old.text], old.detail, Vec::new());
-        }
-        self.show_note();
-        self.wake();
-    }
-
-    /// A question is on the screen. What it was asked from waits for it.
-    pub(super) fn asks_now(&self) -> bool {
-        let shown = self.desk.ask.as_ref().is_some_and(|ask| ask.shown);
-        shown && self.desk.notes.now.as_ref().is_some_and(Note::asks)
-    }
-
     /// A question is left by choosing something else. A name that was being
     /// written is kept.
     fn leave_question(&mut self) {
-        if self.asks_now() {
+        let asks = self.desk.notes.now.as_ref().is_some_and(Note::asks);
+        if asks {
             self.keep_name();
             self.end_note();
         }
@@ -1152,7 +806,6 @@ impl Stage {
         let before = self.desk.prefs.is_some().then(|| self.cfg.pinned.clone());
         let saved = keep(edit);
         if saved {
-            self.was_changed();
             self.refresh();
             if let Some(before) = before.filter(|before| *before != self.cfg.pinned) {
                 self.step_kept(before);
@@ -1160,12 +813,6 @@ impl Stage {
             self.renew_flyout();
         }
         saved
-    }
-
-    /// Something of the dock is another way: it is there to be seen a moment.
-    pub(super) fn was_changed(&mut self) {
-        const SEEN: Duration = Duration::from_secs(3);
-        self.comings.linger(SEEN, Instant::now());
     }
 
     /// Off the dock, with a way to have it back.
@@ -1312,7 +959,6 @@ impl Stage {
         let asked = hear(&mut self.desk.ask, &self.paint);
         for used in said.into_iter().chain(asked) {
             match used {
-                Used::Act(_, Act::NextNote, _) => self.next_note(),
                 Used::Act(_, act, held) => {
                     if act == Act::Named {
                         self.keep_name();
@@ -1332,39 +978,13 @@ impl Stage {
                     self.desk.naming = None;
                     self.end_note();
                 }
-                // The notch, pressed where it has no button, is the dock.
-                Used::Blank if self.desk.in_notch => {
-                    let next = self.comings.summon(Instant::now());
-                    self.follow(next);
-                }
-                Used::Away if self.asks_now() => {
-                    let has = |panel: &Option<Panel>| {
-                        let panel = panel.as_ref().filter(|panel| panel.shown);
-                        panel.is_some_and(Panel::has_keyboard)
-                    };
-                    // Another program was chosen, or what it was asked from.
-                    let (fly, gauge) = (has(&self.desk.fly), has(&self.desk.gauge_panel));
-                    self.keep_name();
-                    self.desk.undo = None;
-                    self.desk.notes.end();
-                    self.show_note();
-                    if !fly {
-                        self.close_flyout();
-                    }
-                    // She is at it: her answer is waited for.
-                    let waits = self.talks_on_dock() && self.desk.chat.at_it();
-                    if !gauge && !waits {
-                        self.close_gauge();
-                    }
-                    self.wake();
-                }
+                Used::Away => self.leave_question(),
                 _ => {}
             }
         }
         self.flyout_hands();
         self.card_hands();
         self.hunt_hands();
-        self.gallery_hands();
         self.gauge_hands();
         self.over_named();
         self.read_on();
@@ -1515,7 +1135,6 @@ impl Stage {
             }
             Act::Dictate => self.dictate(),
             Act::Pref(pref) => self.use_pref(pref, None),
-            Act::Renew(what) => self.update_booki(what),
             Act::Settings(place) => super::open_prefs(place),
             Act::Panel(id) => {
                 self.close_flyout();
@@ -1527,7 +1146,6 @@ impl Stage {
                 let anchor = self.beside_tile(None);
                 self.open_flyout(HUB, anchor, false);
             }
-            Act::Gallery(id) => self.open_gallery(id),
             Act::Search => self.open_hunt(),
             Act::Remove(id) => self.remove(&id, None),
             Act::TakeOut(id) => {
@@ -1561,10 +1179,7 @@ impl Stage {
                 self.close_flyout();
                 self.ask_name(id);
             }
-            Act::First(id) => {
-                self.change(|pins| pins::first(pins, &id));
-            }
-            Act::Named | Act::Close | Act::NextNote | Act::Unfold(_) => {}
+            Act::Named | Act::Close => {}
             Act::ChangeIcon(id) => choose_icon(id),
             Act::ClearIcon(id) => {
                 self.change(|pins| {
@@ -1604,17 +1219,8 @@ impl Stage {
                     }
                 });
             }
-            Act::Files(what) => self.do_files(what),
-            Act::Tune(key, value) => self.tune(key, value),
-            Act::Loud(session, percent, muted) => self.loud(session, percent, muted),
-            Act::Song(what) => self.press_button("", what),
-            Act::NotLater(id) => self.not_later(id),
-            Act::NoTasks(ids) => {
-                self.change(|pins| super::chores::forget(pins, &ids));
-            }
             act @ (Act::Move(..) | Act::Trash(_)) => self.move_files(act),
             Act::Profile(name) => {
-                crate::auto_profile::by_hand();
                 std::thread::spawn(move || {
                     if let Err(error) = crate::profiles::switch_to(&name, None) {
                         log::warn!("profile: {error}");

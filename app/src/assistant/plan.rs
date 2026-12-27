@@ -162,11 +162,11 @@ enum Takes {
 /// The settings it may propose, and only with values Settings itself offers.
 /// What is about privacy, keys and other programs is not here: that is changed
 /// by hand.
-const SETTINGS: [(&str, Takes); 39] = [
+const SETTINGS: [(&str, Takes); 37] = [
     ("theme", Takes::One(&["system", "light", "dark", "auto"])),
     (
         "surfaceStyle",
-        Takes::One(&["ink", "dew", "glass", "solid", "none"]),
+        Takes::One(&["ink", "glass", "solid", "none"]),
     ),
     ("materialStrength", Takes::Number(0, 100)),
     ("animations", Takes::Flag),
@@ -184,8 +184,6 @@ const SETTINGS: [(&str, Takes); 39] = [
     ("cornerRadius", Takes::Number(0, 24)),
     ("magnification", Takes::Flag),
     ("appTiles", Takes::Flag),
-    ("groupLook", Takes::One(&["mosaic", "lead"])),
-    ("groupOpens", Takes::One(&["panel", "list"])),
     ("showLabels", Takes::Flag),
     ("showIndicators", Takes::Flag),
     ("edge", Takes::One(&["bottom", "top", "left", "right"])),
@@ -768,8 +766,6 @@ mod tests {
             open: false,
             used,
             days: 0,
-            minutes: 0,
-            new: None,
         };
         let shelf = Shelf {
             known: 0,
@@ -779,7 +775,6 @@ mod tests {
                 app("Spotify", "C:/spotify.exe", Some(0)),
             ],
             keys: HashMap::from([("C:/secret/chrome.exe".into(), "C:/secret/chrome.exe".into())]),
-            folders: Vec::new(),
         };
         let known = super::super::tidy::Known {
             missing: HashSet::from(["5".into()]),

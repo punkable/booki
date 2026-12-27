@@ -2,10 +2,7 @@
 //! the way. This is what is there while its card is closed.
 use super::card::{Agent, Kept};
 use super::cards::Media;
-use super::notes::Tone;
-use super::words::Words;
 use crate::capture_use::CaptureUse;
-use crate::colour::Rgb;
 use crate::config::{Config, PinnedApp};
 use crate::plugin_tools::{DownloadEvent, Goes};
 use crate::watch::screen::Screen;
@@ -25,98 +22,6 @@ const PAUSED: Duration = Duration::from_secs(60);
 const TURN_MS: i64 = 6000;
 const DONE_MS: i64 = 60_000;
 
-pub(crate) const CAMERA: Rgb = [63, 169, 95];
-pub(crate) const MICROPHONE: Rgb = [232, 163, 23];
-
-impl Said {
-    /// For who cannot see it.
-    #[cfg_attr(not(windows), allow(dead_code))]
-    pub(crate) fn told(&self) -> String {
-        [self.name.as_str(), &self.value].join(" ").trim().into()
-    }
-}
-
-/// What it says, all in one line.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub(crate) struct Said {
-    pub glyph: &'static str,
-    pub tone: Option<Rgb>,
-    pub name: String,
-    pub value: String,
-    /// How far it is: what is behind the words goes that far.
-    pub part: Option<f32>,
-}
-
-/// What it says of what it shows.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn said(glance: &Glance, words: &Words) -> Said {
-    let part = |level: f32| Some((level / 100.0).clamp(0.0, 1.0));
-    let percent = |level: f32| format!("{}%", level.round());
-    let new = |glyph, tone: Option<Tone>| Said {
-        glyph,
-        tone: tone.map(Tone::colour),
-        name: String::new(),
-        value: String::new(),
-        part: None,
-    };
-    match glance {
-        Glance::Volume { muted: true, .. } => Said {
-            name: words.get("notch.muted").into(),
-            ..new("volume-x", Some(Tone::News))
-        },
-        Glance::Volume { level, .. } => Said {
-            name: words.get("w.volume").into(),
-            value: percent(*level),
-            part: part(*level),
-            ..new("volume", Some(Tone::News))
-        },
-        Glance::Charging(level) => Said {
-            name: words.get("notch.charging").into(),
-            value: percent(*level),
-            part: part(*level),
-            ..new("battery", Some(Tone::Done))
-        },
-        Glance::Battery(level) => Said {
-            name: words.get("w.battery").into(),
-            value: percent(*level),
-            part: part(*level),
-            ..new("battery", Some(Tone::Danger))
-        },
-        // The colours Windows gives them.
-        Glance::Capture { names, camera } => Said {
-            name: names.clone(),
-            tone: Some(if *camera { CAMERA } else { MICROPHONE }),
-            ..new(if *camera { "camera" } else { "mic" }, None)
-        },
-        Glance::Song { title, .. } => Said {
-            name: title.clone(),
-            ..new("music", None)
-        },
-        Glance::Timer { left, part } => Said {
-            name: format!("{}:{:02}", left / 60, left % 60),
-            part: Some(*part),
-            ..new("timer", Some(Tone::Yours))
-        },
-        Glance::Download { failed: true, .. } => Said {
-            name: words.get("dl.failed").into(),
-            ..new("download", Some(Tone::Danger))
-        },
-        Glance::Download { percent: at, .. } => Said {
-            name: at.map_or("…".into(), percent),
-            part: at.and_then(part),
-            ..new("download", Some(Tone::News))
-        },
-        Glance::Done => Said {
-            name: words.get("notch.focusDone").into(),
-            ..new("check", Some(Tone::Done))
-        },
-        Glance::Tray(count) => Said {
-            name: count.to_string(),
-            ..new("tray", None)
-        },
-    }
-}
-
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Glance {
     Volume {
@@ -129,11 +34,7 @@ pub(crate) enum Glance {
         camera: bool,
     },
     Battery(f32),
-    /// Its cover, and its title while it introduces itself.
-    Song {
-        art: String,
-        title: String,
-    },
+    Song(String),
     Timer {
         left: i64,
         part: f32,
@@ -156,16 +57,10 @@ impl Glance {
             _ => false,
         }
     }
-    /// Something plays, and is seen to.
-    pub(super) fn dances(&self) -> bool {
-        matches!(self, Self::Song { .. })
-    }
     /// It moves by itself: how soon it looks different.
     pub(crate) fn ticks(&self) -> Option<Duration> {
         match self {
-            Self::Song { .. } | Self::Download { percent: None, .. } => {
-                Some(Duration::from_millis(50))
-            }
+            Self::Song(_) | Self::Download { percent: None, .. } => Some(Duration::from_millis(50)),
             Self::Timer { .. } => Some(Duration::from_secs(1)),
             _ => None,
         }
@@ -419,10 +314,6 @@ impl Sight {
 
     /// `clock` is the time in milliseconds.
     pub(crate) fn glance(&self, now: Instant, clock: i64) -> Option<Glance> {
-        #[cfg(debug_assertions)]
-        if let Some(glance) = super::pretend::glance() {
-            return Some(glance);
-        }
         if !self.wide || self.screen_is_taken() {
             return None;
         }
@@ -459,15 +350,7 @@ impl Sight {
         }
         if let Some(media) = self.media.as_ref().filter(|media| media.playing) {
             if self.shows("media") && (self.song_stays || after(self.song, now)) {
-                let new = after(self.song, now);
-                return Some(Glance::Song {
-                    art: media.art_id.clone(),
-                    title: if new {
-                        media.title.clone()
-                    } else {
-                        String::new()
-                    },
-                });
+                return Some(Glance::Song(media.art_id.clone()));
             }
         }
         let going = [self.timer(clock), self.downloading(now)];
@@ -629,7 +512,7 @@ mod tests {
     fn a_song_introduces_itself_and_then_waits_in_the_card() {
         let (mut notch, now) = sight();
         notch.media(song("One", true), now);
-        assert!(matches!(notch.glance(now, 0), Some(Glance::Song { .. })));
+        assert!(matches!(notch.glance(now, 0), Some(Glance::Song(_))));
         assert_eq!(notch.glance(now + SONG, 0), None);
         notch.media(song("One", true), now + SONG);
         assert_eq!(notch.glance(now + SONG, 0), None, "it is the same one");

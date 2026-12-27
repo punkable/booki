@@ -108,8 +108,8 @@ if ($Only -eq 'panels') {
     $image.Save((Join-Path $photos "Holiday $n.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg); $on.Dispose(); $image.Dispose()
   }
   Set-Content (Join-Path $photos 'Notes of the trip.txt') 'x'
-  $withPhotos = $pins + @{ id = 'photos'; kind = 'folder'; name = 'Photos'; path = $photos }
-  ($withPhotos | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
+  $more = $pins + @{ id = 'photos'; kind = 'folder'; name = 'Photos'; path = $photos }
+  ($more | Where-Object id -eq 'tools').children += @{ id = 'inclock'; kind = 'widget'; widget = 'clock' }, @{ id = 'insystem'; kind = 'widget'; widget = 'system' }
   # What the server of the weather says to this PC: a shared one may be told to wait.
   foreach ($n in 1..2) { Say "the weather, asked by Windows: $(curl.exe -s -o NUL -m 12 -w '%{http_code} in %{time_total} s' 'https://api.open-meteo.com/v1/forecast?latitude=40.4165&longitude=-3.70256&hourly=temperature_2m&forecast_hours=8')" }
   # The first start of all is slow on a new PC, and is not what is looked at.
@@ -138,7 +138,7 @@ if ($Only -eq 'panels') {
   Use-Booki 'aloud' @{} {
     try {
       Read-Aloud 'BookiHands' 'the bar says'; Press-Aloud 'Tools'; Start-Sleep -Milliseconds 1200; Read-Aloud 'BookiPanel' 'a group says'; Save-Picture 'aloud-group' 720
-      Send-Keys '{ESC}'; Open-Menu $paint; Read-Aloud 'BookiPanel' 'a menu says'; Press-Aloud 'Move, icon, remove…'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'what is done to it says'; Press-Aloud 'Remove from dock'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'a notice says'; Press-Aloud 'Undo'; Start-Sleep -Milliseconds 700
+      Send-Keys '{ESC}'; Open-Menu $paint; Read-Aloud 'BookiPanel' 'a menu says'; Press-Aloud 'Remove from dock'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'a notice says'; Press-Aloud 'Undo'; Start-Sleep -Milliseconds 700
       Say "after its undo by voice: $((Read-Pins | ForEach-Object id) -join ' ')"
     } catch { "aloud: $_" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   }
@@ -251,7 +251,7 @@ if ($Only -eq 'panels') {
   $env:BOOKI_BREAK = $null
   Say "a graphics card that breaks: $($ends -join ', ') (closed, closed, closed, stays is right)"
   # What each thing takes while it is open.
-  Use-Booki 'weighs' @{ pinned = $withPhotos } {
+  Use-Booki 'weighs' @{ pinned = $more } {
     Start-Sleep -Seconds 30
     Say "weight, nothing open: $(Read-Weight $running.Id)"
     Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Seconds 2; Say "weight, a group open: $(Read-Weight $running.Id)"; Send-Keys '{ESC}'
@@ -263,7 +263,7 @@ if ($Only -eq 'panels') {
   }
   foreach ($who in 'rust') {
     foreach ($tone in 'dark', 'light') {
-      Use-Booki "open-$tone-$who" @{ theme = $tone; pinned = $withPhotos } {
+      Use-Booki "open-$tone-$who" @{ theme = $tone; pinned = $more } {
         $bar = $first - 32; Open-Menu $paint "menu-app-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
         Open-Menu $bar "menu-dock-$tone-$who"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
         Move-Hand ($first3 - 27) $row; Push-Button 2 4; Start-Sleep -Milliseconds 1600; Move-Hand ($first3 - 60) ($row - 150); Start-Sleep -Milliseconds 300; Save-Picture "group-$tone-$who" 720
@@ -279,7 +279,7 @@ if ($Only -eq 'panels') {
     Open-Menu ($first + 162) 'menu-group'
     Move-Hand 300 60; Push-Button 2 4; Start-Sleep -Milliseconds 700; Save-Picture 'menu-left' 720
   }
-  Use-Booki 'inside' @{ pinned = $withPhotos } {
+  Use-Booki 'inside' @{ pinned = $more } {
     $tools = $first3 - 27; $folder = $first3 + 27
     Move-Hand $tools $row; Push-Button 2 4; Start-Sleep -Milliseconds 1200; Send-Keys 'char'; Start-Sleep -Milliseconds 500; Save-Picture 'group-search' 720
     Send-Keys '{ESC}', '{ESC}'; Start-Sleep -Milliseconds 400; Save-Picture 'group-closed' 720
@@ -309,11 +309,11 @@ if ($Only -eq 'panels') {
     Send-Keys '^a', 'paint', '{ENTER}'; Start-Sleep -Seconds 3; Say "paint open from the launcher: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue))"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
   }
   Use-Booki 'notes' @{} {
-    Open-Menu $paint 'menu-app'; Send-Keys '{UP}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-app-more' 720; Send-Keys '{END}', '{UP}', '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
+    Open-Menu $paint; Send-Keys '{UP}', '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
     Say "after removing paint: $((Read-Pins | ForEach-Object id) -join ' ')"
     $half = [int]($area.Width / 2); Move-Hand ($half + 90) ($area.Bottom - 12 - 66 - 32); Save-Picture 'note-over'; Push-Button 2 4; Start-Sleep -Milliseconds 900
     Say "after its undo: $((Read-Pins | ForEach-Object id) -join ' ')"; Save-Picture 'note-undone'
-    Open-Menu $paint; Send-Keys '{UP}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Send-Keys '{END}', '{UP}', '{UP}', '{UP}', '{UP}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-customize' 720
+    Open-Menu $paint; Send-Keys '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-customize' 720
     Send-Keys '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-name'
     Send-Keys 'My paint', '{ENTER}'; Start-Sleep -Milliseconds 700; Say "after writing its name: $((Read-Pins | ForEach-Object name) -join ', ')"
     Open-Menu ($first + 270); Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-question'

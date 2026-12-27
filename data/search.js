@@ -15,7 +15,7 @@ export const SEARCH_INDEX = [
   ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["assist.model", "assistant"], ["assist.global", "assistant"], ["assist.quota", "assistant"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.week", "learning"], ["look.tiles", "appearance"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["guide.title", "learning"], ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
   ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "profiles"], ["sc.positions", "system"], ["faq.link.data", "system"],
-  ["updates.title", "updates"], ["updates.auto", "updates"], ["updates.past", "updates"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
+  ["ab.updates", "system"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
   ["overhaul.diagnostics", "system"], ["faq.title", "about"], ["ab.title", "about"], ["act.reset", "system"],
 ];
 
@@ -37,9 +37,7 @@ export const SEARCH_PARENT = {
 
 export const SEARCH_ALIASES = {
   "motion.title": "animaciones animacion movimiento transiciones velocidad rapido apagar efectos animations motion speed fast instant transitions",
-  "updates.title": "actualizar booki buscar actualizaciones update updates nueva version reiniciar",
-  "updates.auto": "automatico automatic actualizaciones buscar",
-  "updates.past": "novedades cambios historial versiones changelog what is new",
+  "ab.updates": "actualizar booki buscar actualizaciones update updates",
   "plugins.title": "plugins complementos instalar quitar configurar headsetcontrol audio yt-dlp descargas winget actualizaciones openrgb iluminacion librehardwaremonitor sensores temperaturas",
   "ap.theme": "tema theme claro oscuro light dark modo mode",
   "ap.accent": "color colour acento accent fondo wallpaper pantone paleta palette",

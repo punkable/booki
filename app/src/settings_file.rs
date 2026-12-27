@@ -41,7 +41,6 @@ pub(crate) fn start_fresh_config() -> Result<Config, String> {
 
 /// Reset appearance/behavior to defaults, keeping the user's pinned items.
 pub(crate) fn reset_config() -> Result<Config, String> {
-    *BEFORE.lock().unwrap_or_else(|e| e.into_inner()) = Some(config::snapshot());
     let c = config::update(|current| {
         *current = Config {
             pinned: std::mem::take(&mut current.pinned),
@@ -59,28 +58,6 @@ pub(crate) fn reset_config() -> Result<Config, String> {
     assistant::forget();
     apply_capture_policy(c.capture_visible);
     Ok(c)
-}
-
-/// How it all was before the last reset, until Booki ends.
-static BEFORE: std::sync::Mutex<Option<std::sync::Arc<Config>>> = std::sync::Mutex::new(None);
-
-/// Put it back, with what is on the dock now. The assistant has to be
-/// connected again: its key is gone.
-pub(crate) fn undo_reset() -> Result<(), String> {
-    let before = BEFORE.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let Some(before) = before else {
-        return Ok(());
-    };
-    let now = config::update(|current| {
-        *current = Config {
-            pinned: std::mem::take(&mut current.pinned),
-            autostart: current.autostart,
-            ..Config::clone(&before)
-        };
-        Ok(())
-    })?;
-    apply_capture_policy(now.capture_visible);
-    Ok(())
 }
 
 /// The folders everybody has, wherever they are on each PC.
@@ -221,7 +198,6 @@ fn keep_consents(cfg: &mut Config, live: &Config) {
     cfg.assistant_weekly = live.assistant_weekly;
     cfg.assistant_model.clone_from(&live.assistant_model);
     cfg.plugin_terms = live.plugin_terms;
-    cfg.ai_help.clone_from(&live.ai_help);
 }
 
 pub(crate) fn apply_config_snapshot(cfg: Config) -> Result<Config, String> {

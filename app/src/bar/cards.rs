@@ -132,8 +132,6 @@ impl From<crate::connectivity::WifiStatus> for Wifi {
     }
 }
 
-pub(crate) type Hour = (String, Option<i32>, Option<f32>, Option<i32>);
-
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Weather {
@@ -141,9 +139,6 @@ pub(crate) struct Weather {
     pub temperature_max: Option<f32>,
     pub temperature_min: Option<f32>,
     pub weather_code: Option<i32>,
-    pub is_day: Option<i32>,
-    /// The next hours: when, their code, how warm and whether it is day.
-    pub hours: Vec<Hour>,
 }
 
 /// What a card says when it is not a reading.
@@ -206,8 +201,6 @@ pub(crate) struct Readings {
     pub volume: Option<(f32, bool)>,
     pub battery: Option<Option<(f32, bool)>>,
     pub load: Option<Load>,
-    /// How busy the processor was lately, from 0 to 1.
-    pub past: Vec<f32>,
     pub devices: Option<Vec<Device>>,
     pub coding: Coding,
     /// "working" or "error", and since when in milliseconds.
@@ -218,8 +211,6 @@ pub(crate) struct Readings {
     pub copied: Copied,
     pub wifi: Option<Wifi>,
     pub bluetooth: Option<Option<bool>>,
-    /// When what plays was last told, to know where it is now.
-    pub song_at: i64,
     /// By "latitude,longitude"; an error when it could not be asked.
     pub weather: HashMap<String, Result<Weather, ()>>,
     pub quiet: bool,
@@ -304,90 +295,6 @@ pub(crate) fn lay(value: &str, narrow: bool, [named, fits]: [bool; 2]) -> Lay {
     }
 }
 
-/// A button of a card: what it does, and what is on it.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) enum Push {
-    Begin,
-    Wait,
-    Five,
-    Softer,
-    Mute,
-    Louder,
-}
-impl Card {
-    /// What it says in the shortest way, next to its buttons.
-    pub(crate) fn short(&self) -> &str {
-        match &self.body {
-            Body::Lines { value, .. } => value,
-            Body::Rings { rings, .. } => rings.first().map_or("", |ring| &ring.text),
-            _ => "",
-        }
-    }
-}
-impl Push {
-    /// Its glyph, or its letters when no drawing says it.
-    pub(crate) fn sign(self) -> Result<&'static str, &'static str> {
-        match self {
-            Self::Begin => Ok("play"),
-            Self::Wait => Ok("pause"),
-            Self::Five => Err("+5"),
-            Self::Softer => Ok("minus"),
-            Self::Mute => Ok("volume-x"),
-            Self::Louder => Ok("plus"),
-        }
-    }
-}
-/// What a card says goes on being said at its start, where it is pressed to
-/// open it as always: this much of it, by the size of the bar.
-pub(crate) const SAYS: f32 = 1.04;
-/// Five minutes more, beside that button while the pointer is on the card, if
-/// there is room for it and for what the timer says.
-pub(crate) fn go_five(wide: f32, size: f32) -> Option<[f32; 4]> {
-    let [left, ..] = go_button(wide, size);
-    let (long, side) = (size * 0.72, size * 0.56);
-    let x = left - size * 0.12 - long;
-    (x >= size * 1.35).then_some([x, (size - side) / 2.0, long, side])
-}
-
-/// The button of a timer that has it always in sight.
-pub(crate) fn go_button(wide: f32, size: f32) -> [f32; 4] {
-    let side = size * 0.56;
-    [wide - size * 0.2 - side, (size - side) / 2.0, side, side]
-}
-
-/// Where they go in a card this wide and an icon high: at its end, as large as
-/// they can be hit without looking. With no room for them all, the one that
-/// matters most; with none for it, none.
-pub(crate) fn pushes(all: &[Push], wide: f32, size: f32) -> Vec<(Push, [f32; 4])> {
-    let side = size * 0.62;
-    let gap = size * 0.1;
-    let end = size * 0.14;
-    let long = |push: &Push| {
-        if push.sign().is_err() {
-            side * 1.35
-        } else {
-            side
-        }
-    };
-    let whole = |all: &[Push]| all.iter().map(|push| long(push) + gap).sum::<f32>() - gap;
-    let room = wide - size * SAYS - end;
-    let main = match all.first() {
-        Some(Push::Softer) => &[Push::Mute][..],
-        Some(_) => &all[..1],
-        None => return Vec::new(),
-    };
-    let Some(all) = [all, main].into_iter().find(|some| whole(some) <= room) else {
-        return Vec::new();
-    };
-    let mut x = wide - end - whole(all);
-    let place = |push: &Push| {
-        let at = [x, (size - side) / 2.0, long(push), side];
-        x += at[2] + gap;
-        (*push, at)
-    };
-    all.iter().map(place).collect()
-}
-
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct Card {
     pub body: Body,
@@ -402,19 +309,10 @@ pub(crate) struct Card {
     pub gone: bool,
     /// A small mark at the corner.
     pub mark: Option<&'static str>,
-    /// What can be done with it on the dock itself, while the pointer is there.
-    pub buttons: &'static [Push],
     /// "glass", "solid" or "minimal".
     pub variant: String,
     /// The icon of the app that plays, for a song without a cover.
     pub player: Option<super::tiles::Picture>,
-    /// The shape it has, and what is drawn in it.
-    pub form: &'static str,
-    pub art: Option<super::forms::Art>,
-    /// How far the song is, where it is told.
-    pub part: Option<f32>,
-    /// What is gone of a song and all of it, as they are read.
-    pub times: Option<[String; 2]>,
 }
 
 /// The glyph of a widget inside a group.
@@ -542,26 +440,16 @@ fn metrics(style: &Style) -> Vec<&'static str> {
 /// How many devices are seen at once unless something else is said.
 const SOME_DEVICES: u8 = 2;
 
-/// How many it is once its end was pulled this far, when each more is `step`
-/// long. Half of the way is enough: there its end is right under the hand.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn pulled(was: u8, by: f32, step: f32) -> u8 {
-    let more = (by / step.max(1.0)).round();
-    (f32::from(was) + more).clamp(1.0, 3.0) as u8
-}
-
 /// How many icons wide a widget is.
 pub(crate) fn cells(pin: &PinnedApp) -> u8 {
     let style = Style::of(pin);
     let widget = widget_of(pin);
-    let form = super::forms::chosen(pin);
-    if widget == "system" && form.is_none_or(|form| form.key != "graph") {
+    if widget == "system" {
         let wide = |metric: &&str| if *metric == "net" { 2 } else { 1 };
         return metrics(&style).iter().map(wide).sum();
     }
     match style.number("span") {
         Some(span) if span == 1.0 || span == 2.0 || span == 3.0 => span as u8,
-        _ if form.is_some_and(|form| form.span > 0) => form.map_or(1, |form| form.span),
         _ => match widget {
             "media" | "notes" | "clipboard" => 3,
             "clock" | "focus" | "calendar" | "weather" | "wifi" | "bluetooth" | "winsettings" => 2,
@@ -752,10 +640,6 @@ pub(crate) struct Sight<'a> {
     pub ignored: &'a [String],
     /// The app that is playing, when it is on the bar.
     pub player: Option<&'a PinnedApp>,
-    /// All that is pinned: a widget may tell what another one keeps.
-    pub pins: &'a [PinnedApp],
-    /// The day a week begins with.
-    pub week_start: u8,
 }
 
 pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
@@ -775,13 +659,8 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         alarm: false,
         gone: false,
         mark: None,
-        buttons: &[],
         variant: style.text("variant").to_string(),
         player: None,
-        form: super::forms::form_of(pin, cells(pin)),
-        art: None,
-        part: None,
-        times: None,
     };
     let mut here = true;
     let wide = matches!(style.number("span"), Some(span) if span >= 2.0);
@@ -849,7 +728,6 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             if let Some((level, muted)) = known {
                 card.hint = format!("{}: {}%", on.words.get("w.volume"), level.round());
                 card.dim = muted;
-                card.buttons = &[Push::Softer, Push::Mute, Push::Louder];
             }
             ring(&mut card, shown, name);
         }
@@ -1067,30 +945,6 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         _ => {}
     }
     card.gone = !here && style.on("hideWhenUnavailable");
-    if matches!(card.form, "song" | "buttons" | "track") {
-        let clock = |ms: f32| {
-            let all = (ms / 1000.0) as u64;
-            format!("{}:{:02}", all / 60, all % 60)
-        };
-        let tells = card.form == "track";
-        let times = &mut card.times;
-        card.part = on.seen.media.as_ref().and_then(|song| {
-            let whole = song.duration_ms.filter(|whole| *whole > 0)? as f32;
-            let since = if song.playing {
-                on.now.ms - on.seen.song_at
-            } else {
-                0
-            };
-            let at = song.position_ms? as f32 + since.max(0) as f32;
-            let at = at.min(whole);
-            if tells {
-                *times = Some([clock(at), clock(whole)]);
-            }
-            // By steps that are seen: it is not painted for each second.
-            Some(((at / whole).clamp(0.0, 1.0) * 60.0).round() / 60.0)
-        });
-    }
-    card.art = super::forms::art(pin, &card, on);
     card
 }
 
@@ -1105,15 +959,14 @@ fn clock(card: &mut Card, style: &Style, on: &Sight) {
     card.body = Body::Lines { value, label };
 }
 
-pub(crate) fn degrees(celsius: Option<f32>, units: &str) -> String {
+fn degrees(celsius: Option<f32>, units: &str) -> String {
     celsius.map_or("—".into(), |c| {
         let degrees = if units == "fahrenheit" {
             c * 9.0 / 5.0 + 32.0
         } else {
             c
         };
-        // Never "-0".
-        format!("{}°", degrees.round() + 0.0)
+        format!("{}°", degrees.round())
     })
 }
 
@@ -1194,12 +1047,10 @@ fn focus(card: &mut Card, style: &Style, on: &Sight) {
     });
     let time = format!("{:02}:{:02}", seconds / 60, seconds % 60);
     let name = on.words.get("w.focus");
-    // Stopped halfway: what is left is what matters.
-    let waits = style.number("remaining").is_some_and(|left| left > 0.0);
     let (label, value) = if runs && seconds == 0 {
         card.alarm = true;
         (on.words.get("focus.finished").into(), time)
-    } else if runs || waits {
+    } else if runs {
         (next.unwrap_or_else(|| name.into()), time)
     } else if !tasks.is_empty() {
         let ticked = tasks.iter().filter(|task| done(task, &today)).count();
@@ -1211,10 +1062,6 @@ fn focus(card: &mut Card, style: &Style, on: &Sight) {
         (name.into(), time)
     };
     card.mark = on.seen.quiet.then_some("moon");
-    card.buttons = match runs && seconds > 0 {
-        true => &[Push::Wait, Push::Five],
-        false => &[Push::Begin, Push::Five],
-    };
     card.body = Body::Lines { value, label };
 }
 
@@ -1475,13 +1322,6 @@ fn coding(card: &mut Card, style: &Style, own: Option<Rgb>, on: &Sight, ring: Fi
     true
 }
 
-/// What follows the first line of the note that is open.
-pub(crate) fn second(style: &Style) -> Option<String> {
-    let whole = super::scribbles::active(&style.whole()).text;
-    let mut lines = whole.lines().map(str::trim).filter(|line| !line.is_empty());
-    lines.nth(1).map(str::to_string)
-}
-
 /// The first line of the note that is open, and how many there are.
 fn note(style: &Style) -> (String, usize) {
     let notes = style.list("notes");
@@ -1528,8 +1368,6 @@ mod tests {
             turn: 0,
             ignored: &["b@2".into()],
             player: None,
-            pins: &[],
-            week_start: 1,
         };
         card(&pin(widget, style), &on)
     }
@@ -1555,55 +1393,6 @@ mod tests {
     }
     fn of<T: serde::de::DeserializeOwned>(value: Value) -> T {
         serde_json::from_value(value).unwrap()
-    }
-
-    #[test]
-    fn five_minutes_more_only_where_they_fit() {
-        let size = 56.0;
-        assert_eq!(go_five(size * 2.0 + 8.0, size), None);
-        let [x, _, w, _] = go_five(size * 3.0 + 16.0, size).unwrap();
-        let [go, ..] = go_button(size * 3.0 + 16.0, size);
-        assert!(x > size * 1.35 && x + w < go);
-    }
-
-    #[test]
-    fn what_can_be_pressed_is_large_and_leaves_room_to_open_it() {
-        let (volume, timer) = (
-            [Push::Softer, Push::Mute, Push::Louder],
-            [Push::Wait, Push::Five],
-        );
-        assert!(pushes(&volume, 48.0, 48.0).is_empty(), "an icon wide: none");
-        assert_eq!(pushes(&volume, 102.0, 48.0)[0].0, Push::Mute);
-        for (all, wide, many) in [
-            (&volume[..], 156.0, 3),
-            (&volume[..], 102.0, 1),
-            (&timer[..], 102.0, 1),
-            (&timer[..], 156.0, 2),
-        ] {
-            let places = pushes(all, wide, 48.0);
-            assert_eq!(places.len(), many, "{wide}");
-            assert!(places[0].1[0] >= 48.0, "what it says is seen, and opens it");
-            for (nth, (_, [x, y, w, h])) in places.iter().enumerate() {
-                assert!(x + w <= wide && *y >= 0.0 && y + h <= 48.0);
-                assert!(*w >= 28.0 && *h >= 28.0);
-                if let Some((_, next)) = places.get(nth + 1) {
-                    assert!(x + w < next[0]);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_widget_is_as_long_as_its_end_is_pulled() {
-        assert_eq!(
-            pulled(1, 20.0, 54.0),
-            1,
-            "a hand that shakes changes nothing"
-        );
-        assert_eq!(pulled(1, 28.0, 54.0), 2);
-        assert_eq!(pulled(1, 400.0, 54.0), 3);
-        assert_eq!(pulled(3, -60.0, 54.0), 2);
-        assert_eq!(pulled(2, -400.0, 54.0), 1);
     }
 
     #[test]

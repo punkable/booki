@@ -1,13 +1,11 @@
 //! The notch at rest. Resting on it opens its card (peek.rs), over it.
 use super::draw::centered;
 use super::hands::{self, Hand, Hands};
-use super::notes::LINE;
 use super::paint::{Corner, Paint, Pixels, Type};
-use super::pill::{said, Glance, Presence, Shape, Sight, CAMERA, MICROPHONE};
+use super::pill::{Glance, Presence, Shape, Sight};
 use super::screen::make_window;
 use super::skin::{Back, Skin, Tint};
 use super::words::words;
-use crate::colour::mix;
 use crate::{native_text, win};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -42,14 +40,6 @@ struct Press {
     moved: bool,
 }
 
-/// The longest it is by itself; its window has room for this.
-const MOST: f32 = 320.0;
-const AIR: f32 = 12.0;
-const MARK: f32 = 16.0;
-const APART: f32 = 7.0;
-/// Three bars that dance.
-const BARS: f32 = 10.0;
-
 pub(super) struct Notch {
     window: HWND,
     _target: DesktopWindowTarget,
@@ -63,8 +53,6 @@ pub(super) struct Notch {
     preview: Option<Instant>,
     /// Its card is on it.
     covered: bool,
-    /// What is said is in its place, and takes the hand.
-    speaks: bool,
     /// It takes the place of the dock at once: painted so many pictures more
     /// before it is seen, or what it said last would be there for one.
     unseen: u8,
@@ -98,7 +86,6 @@ impl Notch {
             duty: false,
             preview: None,
             covered: false,
-            speaks: false,
             unseen: 0,
             scale: 1.0,
             frame: [0.0; 4],
@@ -229,13 +216,6 @@ impl Notch {
         let _ = self.visual.SetOpacity(self.light());
     }
 
-    /// What is said is in its place, or not any more.
-    pub(super) fn speaks(&mut self, speaks: bool) {
-        self.speaks = speaks;
-        self.covered(speaks);
-        self.reach();
-    }
-
     pub(super) fn frame(&self) -> [f32; 4] {
         self.frame
     }
@@ -265,7 +245,7 @@ impl Notch {
     }
 
     fn reach(&self) {
-        if !self.shows() || self.speaks || self.now[2] < 0.05 {
+        if !self.shows() || self.now[2] < 0.05 {
             self.hands.hide();
             return;
         }
@@ -280,10 +260,10 @@ impl Notch {
         self.hands.place(place, true);
         use super::aloud::{tell, Item, Scene, Whole};
         let words = words(native_text::current());
-        let said = self.painted.as_ref().map(|(glance, _)| said(glance, words));
+        let said = self.painted.as_ref().map(|(glance, _)| Self::said(glance));
         let item = Item {
             name: words.get("notch.show").into(),
-            detail: said.map(|said| said.told()).unwrap_or_default(),
+            detail: said.unwrap_or_default(),
             role: super::sheet::Role::Button,
             at: place,
             acts: true,
@@ -466,10 +446,7 @@ impl Notch {
                 }
             }
             Presence::Slim => {
-                // What it says is still to be read.
-                if glance.is_none() {
-                    want = want.map(|side| side * 0.82);
-                }
+                want = want.map(|side| side * 0.82);
                 seen = 0.6;
             }
             Presence::Away => seen = 0.0,
@@ -511,8 +488,7 @@ impl Notch {
     /// The pill at rest, or as wide as what it says.
     fn size(&self, said: Option<f32>) -> [f32; 2] {
         if let Some(said) = said {
-            // Always this high: only its length is another.
-            return [said.clamp(64.0, MOST).ceil(), LINE];
+            return [(said + 24.0).clamp(56.0, 200.0).ceil(), 24.0];
         }
         let long = match self.sight.shape {
             Shape::Tab => [112.0, 12.0],
@@ -526,25 +502,46 @@ impl Notch {
         }
     }
 
-    const TYPE: Type = Type::new(12.0, 600).display();
-    const VALUE: Type = Type::new(12.0, 500).display();
+    /// The words of what it shows.
+    fn said(glance: &Glance) -> String {
+        let words = words(native_text::current());
+        match glance {
+            Glance::Volume { muted: true, .. } => words.get("notch.muted").into(),
+            Glance::Volume { level, .. } | Glance::Charging(level) | Glance::Battery(level) => {
+                format!("{}%", level.round())
+            }
+            Glance::Capture { names, .. } => names.clone(),
+            Glance::Song(_) => String::new(),
+            Glance::Timer { left, .. } => format!("{}:{:02}", left / 60, left % 60),
+            Glance::Download { failed: true, .. } => words.get("dl.failed").into(),
+            Glance::Download {
+                percent: Some(part),
+                ..
+            } => format!("{}%", part.round()),
+            Glance::Download { .. } => "…".into(),
+            Glance::Done => words.get("notch.focusDone").into(),
+            Glance::Tray(count) => count.to_string(),
+        }
+    }
+
+    const TYPE: Type = Type::new(11.5, 600).display();
+
+    /// The mark before the words is this wide.
+    fn mark_width(glance: &Glance) -> f32 {
+        match glance {
+            Glance::Song(_) => 14.0,
+            Glance::Done | Glance::Battery(_) | Glance::Charging(_) => 6.0,
+            _ => 13.0,
+        }
+    }
 
     fn said_width(&self, paint: &Paint, glance: &Glance) -> f32 {
-        let said = said(glance, words(native_text::current()));
-        // A clock does not change its length with every second.
-        let still = |text: &str| -> String {
-            let one = |c: char| if c.is_ascii_digit() { '0' } else { c };
-            text.chars().map(one).collect()
+        let rest = match glance {
+            // Three bars that dance.
+            Glance::Song(_) => 10.0,
+            _ => paint.measure(&Self::said(glance), Self::TYPE, 160.0)[0].min(160.0),
         };
-        let wide = |text: &str, how: Type| match text {
-            "" => 0.0,
-            text => paint.wide(&still(text), how).ceil() + 1.0,
-        };
-        let name = wide(&said.name, Self::TYPE);
-        let value = wide(&said.value, Self::VALUE);
-        let parts = [MARK, name, value, if glance.dances() { BARS } else { 0.0 }];
-        let there = parts.iter().filter(|part| **part > 0.0).count() as f32;
-        AIR * 2.0 + parts.iter().sum::<f32>() + APART * (there - 1.0)
+        Self::mark_width(glance) + 6.0 + rest
     }
 
     fn paint(
@@ -578,15 +575,16 @@ impl Notch {
         let whole = [x, y, w, h];
         let ink = |alpha: f32| (skin.ink, alpha);
         let fill = (skin.fill.0, skin.fill.1.max(0.94));
-        let said = glance.map(|glance| said(glance, words(native_text::current())));
-        let tone = said.as_ref().and_then(|said| said.tone);
-        let tone = tone.filter(|_| !skin.strong());
-        let part = if skin.dark { 0.27 } else { 0.2 };
-        let fill: Tint = match tone {
-            Some(tone) => (mix(skin.fill.0, tone, part), 1.0),
-            None => fill,
+        let tint: Tint = match glance {
+            Some(Glance::Battery(_) | Glance::Download { failed: true, .. }) => {
+                ([229, 72, 77], 1.0)
+            }
+            Some(Glance::Charging(_) | Glance::Capture { camera: true, .. }) => {
+                ([63, 169, 95], 1.0)
+            }
+            Some(Glance::Capture { .. }) => ([232, 163, 23], 1.0),
+            _ => (skin.mark, 1.0),
         };
-        let line: Tint = tone.map_or(skin.line, |tone| (tone, 0.42));
         let (shape, edge) = (self.sight.shape, self.edge.as_str());
         let capturing = self.sight.capturing();
         let (quiet, wide) = (self.sight.quiet, self.sight.wide);
@@ -608,25 +606,7 @@ impl Notch {
                 pen.shadow(plate, radius, [1.0, 1.5], ([0; 3], 0.2))?;
             }
             pen.plate(plate, Corner::Round(radius), fill)?;
-            // How far it is, along all of it.
-            if let Some(said) = &said {
-                let over = tone.map_or(ink(0.14), |tone| (tone, 0.3));
-                let far = match (said.part, glance) {
-                    (Some(part), _) => Some((part, over)),
-                    // It says nothing of how long it is: it breathes.
-                    (None, Some(Glance::Download { failed: false, .. })) => {
-                        let much = 0.5 + 0.5 * (beat * 3.0).sin();
-                        Some((1.0, (over.0, over.1 * much)))
-                    }
-                    _ => None,
-                };
-                if let Some((part, over)) = far {
-                    pen.clipped([x, y, w * part, h], |pen| {
-                        pen.plate(plate, Corner::Round(radius), over)
-                    })?;
-                }
-            }
-            pen.line(plate, Corner::Round(radius), 1.0, line)?;
+            pen.line(plate, Corner::Round(radius), 1.0, skin.line)?;
             if shape == Shape::Tab && edge == "bottom" && skin.back != Back::Nothing {
                 // Two small curves make it part of the taskbar.
                 pen.fillet([x + 1.0, y + h], 9.0, -1.0, fill)?;
@@ -648,7 +628,11 @@ impl Notch {
                     pen.plate(centered(whole, 6.0), Corner::Round(3.0), ink(0.7))?;
                 }
                 if let Some(camera) = capturing {
-                    let dot = if camera { CAMERA } else { MICROPHONE };
+                    let dot = if camera {
+                        [63, 169, 95]
+                    } else {
+                        [232, 163, 23]
+                    };
                     let [left, top] = match shape {
                         Shape::Dot => [x + w - 6.0, y + 3.0],
                         _ if wide => [x + 9.0, y + h / 2.0 - 2.5],
@@ -658,42 +642,55 @@ impl Notch {
                 }
                 return Ok(());
             };
-            let Some(said) = &said else {
-                return Ok(());
+            let mark = Self::mark_width(glance);
+            let said = Self::said(glance);
+            let words = match glance {
+                Glance::Song(_) => 10.0,
+                _ => (w - 24.0 - mark - 6.0).max(0.0),
             };
+            let from = x + (w - mark - 6.0 - words) / 2.0;
             let middle = y + h / 2.0;
-            let mut left = x + AIR;
-            let place = [left, middle - MARK / 2.0, MARK, MARK];
-            match (&cover, glance) {
-                (Some(cover), Glance::Song { .. }) => {
-                    pen.cover(cover, place, Corner::Round(4.5))?;
+            let place = [from, middle - mark / 2.0, mark, mark];
+            let ring = |part: f32| {
+                let center = [from + mark / 2.0, middle];
+                pen.ring(center, 5.2, 2.0, part, [tint, ink(0.18)])
+            };
+            match glance {
+                Glance::Volume { level, muted } => {
+                    ring(if *muted { 0.0 } else { level / 100.0 })?;
                 }
-                _ => {
-                    let far = if skin.dark { 0.42 } else { 0.3 };
-                    let tint = tone.map_or(ink(0.85), |tone| (mix(tone, skin.ink, far), 1.0));
-                    pen.glyph(said.glyph, place, tint)?;
+                Glance::Timer { part, .. } => ring(*part)?,
+                Glance::Download {
+                    percent, failed, ..
+                } => ring(match percent {
+                    Some(percent) => percent / 100.0,
+                    None if *failed => 1.0,
+                    // It says nothing of how long it is: it breathes.
+                    None => 0.5 + 0.35 * (beat * 3.0).sin(),
+                })?,
+                Glance::Capture { camera, .. } => {
+                    pen.glyph(if *camera { "camera" } else { "mic" }, place, tint)?;
+                }
+                Glance::Tray(_) => pen.glyph("tray", place, ink(1.0))?,
+                Glance::Song(_) => {
+                    match &cover {
+                        Some(cover) => pen.cover(cover, place, Corner::Round(4.0))?,
+                        None => pen.glyph("music", place, ink(0.8))?,
+                    }
+                    for bar in 0..3 {
+                        let pace = [7.0, 9.0, 5.7][bar];
+                        let tall = 11.0 * (0.3 + 0.7 * ((beat * pace + bar as f32).sin().abs()));
+                        let left = from + mark + 6.0 + bar as f32 * 4.0;
+                        let at = [left, middle - tall / 2.0, 2.0, tall];
+                        pen.plate(at, Corner::Round(1.0), (skin.mark, 1.0))?;
+                    }
+                }
+                Glance::Done | Glance::Battery(_) | Glance::Charging(_) => {
+                    pen.plate(place, Corner::Round(3.0), tint)?;
                 }
             }
-            left += MARK + APART;
-            let mut right = x + w - AIR;
-            if glance.dances() {
-                right -= BARS;
-                for bar in 0..3 {
-                    let pace = [7.0, 9.0, 5.7][bar];
-                    let tall = 12.0 * (0.3 + 0.7 * ((beat * pace + bar as f32).sin().abs()));
-                    let at = [right + bar as f32 * 4.0, middle - tall / 2.0, 2.0, tall];
-                    pen.plate(at, Corner::Round(1.0), (skin.mark, 1.0))?;
-                }
-                right -= APART;
-            }
-            if !said.value.is_empty() {
-                let wide = pen.wide(&said.value, Self::VALUE).ceil() + 1.0;
-                right -= wide;
-                pen.words(&said.value, [right, y, wide, h], Self::VALUE, ink(0.78))?;
-                right -= APART;
-            }
-            let room = [left, y, (right - left + 1.0).max(0.0), h];
-            pen.words(&said.name, room, Self::TYPE, ink(1.0))
+            let room = [from + mark + 6.0, y, words + 1.0, h];
+            pen.words(&said, room, Self::TYPE, ink(1.0))
         })
     }
 }

@@ -205,7 +205,6 @@ impl Stage {
 
     /// What a question about files was answered.
     pub(super) fn move_files(&mut self, act: Act) {
-        self.begins_moving();
         spawn(async move {
             match act {
                 Act::Move(paths, to) => {
@@ -214,12 +213,7 @@ impl Stage {
                     }
                 }
                 Act::Trash(paths) => {
-                    let gone = crate::files::trash_paths(paths.clone()).await;
-                    let away = !paths.iter().any(|path| std::path::Path::new(path).exists());
-                    if gone.is_ok() && away {
-                        let undo = super::sheet::Files::Unbin(paths.clone());
-                        super::folders::tell_done(super::notes::Batch::Binned, &paths, undo);
-                    } else if gone.is_err() {
+                    if crate::files::trash_paths(paths).await.is_err() {
                         // Usually Windows' own protection of its folders.
                         let opens = Act::Launch("ms-settings:windowsdefender".into(), Vec::new());
                         let note = Note::failed(text("trash.blocked"));
@@ -229,7 +223,6 @@ impl Stage {
                 }
                 _ => {}
             }
-            tell(Tell::Known(super::desk::Known::Moved(None, None)));
         });
     }
 }

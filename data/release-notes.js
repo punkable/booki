@@ -18,21 +18,9 @@ export function formatReleaseDate(text, lang = curLang()) {
 }
 
 /** From 1.0 on. Before that, docs/releases in the repository. */
-export function previousReleases() { return [release240(), release231(), release230(), release223(), release222(), release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
+export function previousReleases() { return [release231(), release230(), release223(), release222(), release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
-/** `gains`: what is won with it, in three things. It is told before the version
-    is downloaded, and in a line when it is there. */
 export function currentRelease() {
-  return { version: "2.5.0", date: "2026-12-27", headline: t("release250.headline"),
-    gains: ["g1", "g2", "g3"].map((one) => [t(`release250.${one}`), t(`release250.${one}t`)]), sections: [
-    { icon: "search", title: t("release250.words"), notes: [t("release250.does"), t("release250.day"), t("release250.clip"), t("release250.mind")] },
-    { icon: "folder", title: t("release250.hand"), notes: [t("release250.folders"), t("release250.menu"), t("release250.push"), t("release250.says")] },
-    { icon: "grid", title: t("group.all"), notes: [t("release250.groupsLook"), t("release250.groupsOpen"), t("release250.groupsEdit")] },
-    { icon: "clock", title: t("tab.widgets"), notes: [t("release250.widgets"), t("release250.gallery"), t("release250.player"), t("release250.pull")] },
-    { icon: "sliders", title: t("release250.settings"), notes: [t("release250.parts"), t("release250.menus"), t("release250.steps"), t("release250.tells"), t("release250.why"), t("release250.allup"), t("release250.offers"), t("release250.dew"), t("release250.viewer"), t("release250.system"), t("release250.stays")] },
-  ] };
-}
-function release240() {
   return { version: "2.4.0", date: "2026-12-26", headline: t("release240.headline"), sections: [
     { icon: "sparkles", title: t("motion.title"), notes: [t("release240.moves"), t("release240.switch"), t("release240.waits"), t("release240.disk")] },
     { icon: "check", title: t("nav.yours"), notes: [t("release240.apps"), t("release240.files"), t("release240.rings"), t("release240.words")] },

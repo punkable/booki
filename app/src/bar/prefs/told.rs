@@ -19,8 +19,6 @@ pub(crate) struct Deed {
     pub when: String,
     pub undone: bool,
     pub back: bool,
-    /// The person did it, and not Booki.
-    pub mine: bool,
 }
 
 /// What it has understood of how this PC is used.
@@ -45,19 +43,16 @@ fn face(name: &str, path: &str, place: [f32; 4]) -> Cell {
 /// Rows of what it did, each with its way back.
 pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
     for one in all {
-        let (says, was) = match one.mine {
-            true => (to.t("activity.back"), to.t("activity.wentBack")),
-            false => (to.t("activity.putBack"), to.t("activity.undone")),
-        };
+        let says = to.t("activity.putBack");
         let button = if one.back && !one.undone {
             (to.measure)(says, 13.0, 600) + 46.0
         } else if one.undone {
-            (to.measure)(was, 12.0, 400) + 26.0
+            (to.measure)(to.t("activity.undone"), 12.0, 400) + 26.0
         } else {
             0.0
         };
         let when = (to.measure)(&one.when, 12.0, 400) + 14.0;
-        let room = to.wide - 62.0 - when - button - 28.0;
+        let room = to.wide - 62.0 - when - button - 16.0;
         let title = to.tall(&one.title, 13.0, room);
         let under = to.tall(&one.detail, 12.0, room);
         let high = (title + under + 24.0).max(52.0);
@@ -77,7 +72,7 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
             let place = [x + 56.0, top + title, room, under + 1.0];
             to.push(Cell::new(place, words(12.0, false, true), &*one.detail));
         }
-        let place = [x + wide - 24.0 - button - when, y, when, high];
+        let place = [x + wide - 12.0 - button - when, y, when, high];
         to.push(Cell::new(place, Look::Side, &*one.when));
         let place = [
             x + wide - 12.0 - button,
@@ -87,7 +82,7 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
         ];
         if one.undone {
             let look = words(12.0, false, true);
-            to.push(Cell::new(place, look, was));
+            to.push(Cell::new(place, look, to.t("activity.undone")));
         } else if one.back {
             let look = Look::Button {
                 glyph: "undo",
@@ -306,43 +301,6 @@ fn known(to: &mut Build, found: &Learned) {
     }
 }
 
-/// What was changed, by the names those settings have.
-fn changed(keys: &[String], words: &Words) -> String {
-    let of = |key: &String| match key.as_str() {
-        "pinned" => "activity.pins",
-        key => {
-            let mut all = super::profiles::LABELS.iter();
-            all.find(|(own, _)| *own == key)
-                .map_or("activity.other", |(_, label)| label)
-        }
-    };
-    // A whole look is one thing, and not all that it is made of.
-    let look = |key: &&String| super::look::LOOK.contains(&key.as_str());
-    let whole = keys.iter().filter(look).count() > 2;
-    let mut names: Vec<&str> = Vec::new();
-    for key in keys {
-        let name = match whole && look(&key) {
-            true => words.get("tab.appearance"),
-            false => words.get(of(key)),
-        };
-        if !names.contains(&name) {
-            names.push(name);
-        }
-    }
-    // One that has no name of its own is only told when it is alone.
-    if names.len() > 1 {
-        names.retain(|name| *name != words.get("activity.other"));
-    }
-    let rest = names.len().saturating_sub(2);
-    names.truncate(2);
-    let mut all = names.join(", ");
-    if rest > 0 {
-        all += " ";
-        all += &words.with("activity.more", "n", &rest.to_string());
-    }
-    all
-}
-
 /// How something it did is said, and how long ago.
 pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Deed {
     let first = one.names.first().map_or("", String::as_str);
@@ -356,23 +314,6 @@ pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Dee
             let names = one.names.join(", ");
             let title = words.with("activity.gone", "names", &names);
             ("trash", title, words.get(why).to_string())
-        }
-        "set" => {
-            let title = changed(&one.names, words);
-            let detail = match one.detail.as_str() {
-                "on" => words.get("activity.on").into(),
-                "off" => words.get("activity.off").into(),
-                "" if one.names.iter().any(|key| key == "pinned") => {
-                    words.get("activity.order").into()
-                }
-                detail => detail.into(),
-            };
-            let pins = one.names.iter().any(|key| key == "pinned");
-            (if pins { "dock" } else { "sliders" }, title, detail)
-        }
-        "profile" => {
-            let title = words.with("activity.profile", "name", first);
-            ("copy", title, String::new())
         }
         "updates" => {
             let title = words.with("up.found", "n", &one.detail);
@@ -398,8 +339,7 @@ pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Dee
         detail,
         when: words.ago(now, one.at),
         undone: one.undone,
-        back: !one.pins.is_empty() || !one.before.is_null(),
-        mine: matches!(one.kind.as_str(), "set" | "profile"),
+        back: !one.pins.is_empty(),
     }
 }
 
@@ -427,15 +367,6 @@ mod tests {
         assert!(gone.when.contains('2'), "{}", gone.when);
         let found = deed(&entry(json!({ "kind": "updates", "detail": "4" })), en, 0);
         assert!(found.title.contains('4') && !found.back);
-        let set = |names: Value| entry(json!({ "kind": "set", "names": names, "before": {} }));
-        let one = deed(&set(json!(["iconSize"])), en, 0);
-        assert_eq!(
-            (one.title.as_str(), one.mine, one.back),
-            (en.get("ap.iconSize"), true, true)
-        );
-        let look = deed(&set(json!(["iconSize", "theme", "zoom", "edge"])), en, 0);
-        let both = [en.get("tab.appearance"), en.get("be.position")].join(", ");
-        assert_eq!(look.title, both);
         let held = deed(&entry(json!({ "kind": "held" })), en, 0);
         assert_eq!(held.title, en.get("activity.held"));
     }

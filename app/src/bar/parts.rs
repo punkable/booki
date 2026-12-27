@@ -3,12 +3,10 @@ use super::capy;
 use super::draw::{self, centered, Find};
 use super::field::Field;
 use super::paint::{Align, Corner, Pen, Pixels, Type};
-use super::pill::Said;
 use super::prefs::look::Sample;
-use super::sheet::{Box4, Cell, Kind, Look, Scene, Stands};
+use super::sheet::{Box4, Cell, Kind, Look, Scene};
 use super::skin::{Back, Skin, Tint};
 use super::tiles::{Picture, Stand};
-use super::wave::{Item, Manner, Pose};
 use std::cell::RefCell;
 use std::rc::Rc;
 use windows::core::Result;
@@ -40,9 +38,6 @@ pub(super) struct Mood<'a> {
     /// The caret is on, and the text goes back by this much.
     pub caret: bool,
     pub shift: f32,
-    /// In something as low as the notch, the corners of what is in it: its own
-    /// less the gap between them, so that both curves go together.
-    pub nested: Option<f32>,
 }
 
 impl Mood<'_> {
@@ -80,7 +75,6 @@ struct Small {
     frosted: Rc<Pixels>,
     /// As the ink leaves it, by day and by night.
     inked: [Rc<Pixels>; 2],
-    dewed: [Rc<Pixels>; 2],
 }
 thread_local! {
     static SMALL: RefCell<Option<Small>> = const { RefCell::new(None) };
@@ -98,7 +92,6 @@ enum Seen {
     Small,
     Frosted,
     Ink(bool),
-    Dew(bool),
 }
 /// The person's own desktop, if it has a picture and it was read.
 fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
@@ -111,12 +104,9 @@ fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
         let of = Rc::as_ptr(&whole);
         if kept.as_ref().is_none_or(|kept| kept.of != of) {
             let small = whole.smaller(4);
-            let frosted = small.smaller(2).blurred(4);
             *kept = Some(Small {
                 of,
-                dewed: [false, true]
-                    .map(|dark| Rc::new(frosted.clone().coloured(super::vivid::dewed(dark)))),
-                frosted: Rc::new(frosted),
+                frosted: Rc::new(small.smaller(2).blurred(4)),
                 inked: [false, true].map(|dark| {
                     let melted = small.smaller(4).blurred(7);
                     Rc::new(melted.coloured(super::vivid::inked(dark)))
@@ -128,7 +118,6 @@ fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
         Some(match how {
             Seen::Frosted => &kept.frosted,
             Seen::Ink(dark) => &kept.inked[usize::from(dark)],
-            Seen::Dew(dark) => &kept.dewed[usize::from(dark)],
             _ => &kept.small,
         })
         .cloned()
@@ -195,12 +184,7 @@ fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4)
     }
     if fill.1 > 0.0 {
         pen.plate(bar, corner, fill)?;
-        if style == "dew" {
-            // The page is seen through it, and the light along its top.
-            pen.line(bar, corner, 1.0, ([255; 3], 0.34))?;
-            let top = [bar[0] + 4.0, bar[1], bar[2] - 8.0, 1.0];
-            pen.plate(top, Corner::Round(0.5), ([255; 3], 0.7))?;
-        } else if style == "glass" {
+        if style == "glass" {
             for (step, light) in [0.95, 0.4, 0.18].into_iter().enumerate() {
                 let off = step as f32;
                 let ring = [
@@ -281,7 +265,7 @@ fn shown_moving(
     pen: &Pen,
     sample: &Sample,
     at: Box4,
-    seen: super::shows::Way,
+    seen: super::shows::Seen,
     mood: &Mood,
 ) -> Result<()> {
     desktop(pen, at, None, mood)?;
@@ -375,98 +359,8 @@ fn shown_moving(
     })
 }
 
-/// The dock in the viewer with a pointer that goes over its icons.
-fn shown_under(
-    pen: &Pen,
-    sample: &Sample,
-    at: Box4,
-    [along, seen]: [f32; 2],
-    mood: &Mood,
-) -> Result<()> {
-    desktop(pen, at, None, mood)?;
-    let (bar, part) = place_of(sample, at);
-    let under = sample.under;
-    let how = Manner {
-        size: sample.size,
-        zoom: under.zoom,
-        springy: under.springy,
-        calm: under.calm,
-    };
-    let items = sample.tiles.iter().zip(&sample.places);
-    let items: Vec<Item> = items
-        .map(|(tile, [begins, length])| Item {
-            center: begins + length / 2.0,
-            length: *length,
-            grows: tile.grows(),
-        })
-        .collect();
-    let edge = sample.pad[0] + sample.size * 0.3;
-    let along = edge + (sample.long - edge * 2.0).max(0.0) * along;
-    let over = items
-        .iter()
-        .position(|one| (one.center - along).abs() <= one.length / 2.0)
-        .filter(|_| seen > 0.5);
-    let hand = (seen > 0.5).then_some(along);
-    let poses = super::shows::poses(items.clone(), hand, how);
-    backs(pen, sample, at, [0.0; 2], false, mood)?;
-    pen.moved([bar[0], bar[1]], part, |pen| {
-        rank(pen, sample, &poses, mood)
-    })?;
-    // The name of the one it is on, as the dock says it.
-    let upright = sample.upright();
-    if let Some(on) = over.filter(|_| under.names) {
-        let (tile, pose) = (&sample.tiles[on], poses.get(on));
-        let name = tile.name.trim();
-        if !name.is_empty() {
-            let how = Type::new(12.0, 500).centered();
-            let long = (pen.wide(name, how) + 20.0).min(170.0);
-            let grown = pose.map_or(0.0, |pose| (pose.scale - 1.0) * sample.size + pose.lift);
-            let middle = items[on].center + pose.map_or(0.0, |pose| pose.push);
-            let off = grown * part + 7.0;
-            let place = match sample.edge.as_str() {
-                "top" => [bar[0] + middle * part - long / 2.0, bar[1] + bar[3] + off],
-                "left" => [bar[0] + bar[2] + off, bar[1] + middle * part - 12.0],
-                "right" => [bar[0] - off - long, bar[1] + middle * part - 12.0],
-                _ => [bar[0] + middle * part - long / 2.0, bar[1] - off - 24.0],
-            };
-            let left = place[0].clamp(at[0] + 4.0, (at[0] + at[2] - long - 4.0).max(at[0] + 4.0));
-            let chip = [left, place[1].max(at[1] + 3.0), long, 24.0];
-            let (fill, ink) = if sample.skin.dark {
-                ([0x22; 3], [255; 3])
-            } else {
-                ([0xf8; 3], [0x1c; 3])
-            };
-            pen.plate(chip, Corner::Round(8.0), (fill, 0.96))?;
-            pen.words(name, chip, how, (ink, 1.0))?;
-        }
-    }
-    let middle = sample.pad[1] + sample.size * 0.58;
-    let [px, py] = if upright {
-        [bar[0] + middle * part, bar[1] + along * part]
-    } else {
-        [bar[0] + along * part, bar[1] + middle * part]
-    };
-    pen.svg(HAND, [px, py, 15.0, 21.0], seen)
-}
-const HAND: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 21"><path d="M1 1v15.2l3.6-3.4 2.5 6 2.7-1.1-2.5-5.9H12z" fill="#fff" stroke="#16181c" stroke-width="1.2" stroke-linejoin="round"/></svg>"##;
-
 /// The bar and what is seen through it, this far from its place.
 fn stands(
-    pen: &Pen,
-    sample: &Sample,
-    at: Box4,
-    off: [f32; 2],
-    page: bool,
-    mood: &Mood,
-) -> Result<()> {
-    backs(pen, sample, at, off, page, mood)?;
-    let ([x, y, ..], part) = place_of(sample, at);
-    let from = [x + off[0], y + off[1]];
-    pen.moved(from, part, |pen| rank(pen, sample, &[], mood))
-}
-
-/// What is seen through the bar.
-fn backs(
     pen: &Pen,
     sample: &Sample,
     at: Box4,
@@ -481,7 +375,6 @@ fn backs(
     let behind = match sample.skin.back {
         Back::Nothing => None,
         Back::Ink(dark) => Some(Seen::Ink(dark)),
-        Back::Dew(dark) => Some(Seen::Dew(dark)),
         _ => Some(Seen::Frosted),
     };
     if let Some(how) = behind {
@@ -507,12 +400,11 @@ fn backs(
             }
         }
     }
-    Ok(())
+    pen.moved([bar[0], bar[1]], part, |pen| rank(pen, sample, mood))
 }
 
 /// The bar of a sample and its tiles, as big as they are, from the corner.
-/// `poses` is how each one is moved, if any is.
-fn rank(pen: &Pen, sample: &Sample, poses: &[Pose], mood: &Mood) -> Result<()> {
+fn rank(pen: &Pen, sample: &Sample, mood: &Mood) -> Result<()> {
     let upright = sample.upright();
     let look = draw::Look {
         skin: &sample.skin,
@@ -524,9 +416,6 @@ fn rank(pen: &Pen, sample: &Sample, poses: &[Pose], mood: &Mood) -> Result<()> {
         focus: false,
         dots: sample.dots,
         launching: false,
-        end: false,
-        goes: false,
-        still: true,
         find: mood.find,
     };
     let whole = if upright {
@@ -538,25 +427,15 @@ fn rank(pen: &Pen, sample: &Sample, poses: &[Pose], mood: &Mood) -> Result<()> {
     if sample.skin.fill.1 > 0.0 {
         pen.material(whole, radius, sample.skin.fill, &sample.skin)?;
     }
-    for (nth, (tile, [begins, length])) in sample.tiles.iter().zip(&sample.places).enumerate() {
+    for (tile, [begins, length]) in sample.tiles.iter().zip(&sample.places) {
         let off = sample.pad[1];
-        let pose = poses.get(nth);
-        let (scale, lift, push) =
-            pose.map_or((1.0, 0.0, 0.0), |pose| (pose.scale, pose.lift, pose.push));
-        // It grows from its side of the edge, and from its middle along it.
-        let along = begins + length * (1.0 - scale) / 2.0 + push;
-        let across = match sample.edge.as_str() {
-            "top" | "left" => off + lift,
-            _ => off + sample.size * (1.0 - scale) - lift,
-        };
         let (left, top, wide) = if upright {
-            (across, along, sample.size)
+            (off, *begins, sample.size)
         } else {
-            (along, across, *length)
+            (*begins, off, *length)
         };
-        let room = draw::ROOM * scale;
-        let corner = [left - room, top - room];
-        pen.moved(corner, scale, |pen| draw::tile(pen, tile, wide, &look))?;
+        let corner = [left - draw::ROOM, top - draw::ROOM];
+        pen.moved(corner, 1.0, |pen| draw::tile(pen, tile, wide, &look))?;
     }
     Ok(())
 }
@@ -760,103 +639,6 @@ fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()>
     pen.line(at, round, 1.0, mood.ink(0.12))
 }
 
-/// A window over the desktop, or all of the screen taken; and what is seen of
-/// Booki with it.
-fn happens(pen: &Pen, at: Box4, window: u8, stands: Stands, mood: &Mood) -> Result<()> {
-    let [x, y, w, h] = at;
-    let middle = x + w / 2.0;
-    match window {
-        1 => {
-            let place = [x, y, w, h];
-            pen.plate(place, Corner::Round(0.0), ([246; 3], 0.96))?;
-            pen.plate([x, y, w, 22.0], Corner::Round(0.0), ([226; 3], 1.0))?;
-            for (nth, part) in [0.42, 0.62, 0.55, 0.3].into_iter().enumerate() {
-                let line = [
-                    x + 28.0,
-                    y + 42.0 + nth as f32 * 18.0,
-                    (w - 56.0) * part,
-                    7.0,
-                ];
-                pen.plate(line, Corner::Round(3.5), ([0; 3], 0.1))?;
-            }
-        }
-        2 => {
-            pen.plate(at, Corner::Round(0.0), ([10, 12, 18], 1.0))?;
-            let round = [middle - 24.0, y + h / 2.0 - 24.0, 48.0, 48.0];
-            pen.plate(round, Corner::Round(24.0), ([255; 3], 0.14))?;
-            pen.glyph("play", centered(round, 20.0), ([255; 3], 0.9))?;
-        }
-        _ => {}
-    }
-    match stands {
-        Stands::Dock => {
-            let place = [middle - 74.0, y + h - 44.0, 148.0, 34.0];
-            // Over a white page its own veil would not be seen.
-            pen.plate(place, Corner::Round(10.0), ([17; 3], 0.92))?;
-            little_dock(pen, place, 1.0, mood)
-        }
-        Stands::Notch(Scene::Dot) => {
-            little_notch(pen, [middle, y + h], [18.0, 18.0], 8.0, 0.0, mood)
-        }
-        Stands::Notch(Scene::Floating) => {
-            little_notch(pen, [middle, y + h], [84.0, 14.0], 8.0, 0.0, mood)
-        }
-        Stands::Notch(_) => little_notch(pen, [middle, y + h], [84.0, 12.0], 0.0, 0.0, mood),
-        Stands::Nothing => Ok(()),
-    }
-}
-
-/// The notch as large as it is, on the edge of a desktop.
-fn says(pen: &Pen, at: Box4, said: Option<&Said>, scene: Scene, mood: &Mood) -> Result<()> {
-    let [x, y, w, h] = at;
-    let (middle, end) = (x + w / 2.0, y + h);
-    let skin = mood.skin;
-    let Some(said) = said else {
-        let (size, off) = match scene {
-            Scene::Dot => ([18.0, 18.0], 8.0),
-            Scene::Floating => ([128.0, 16.0], 8.0),
-            _ => ([112.0, 12.0], 0.0),
-        };
-        return little_notch(pen, [middle, end], size, off, 0.0, mood);
-    };
-    let name = Type::new(12.0, 600);
-    let value = Type::new(12.0, 500);
-    let long = |text: &str, how| match text {
-        "" => 0.0,
-        text => pen.wide(text, how).ceil() + 8.0,
-    };
-    let (first, last) = (long(&said.name, name), long(&said.value, value));
-    let wide = (24.0 + 16.0 + first + last).min(w - 24.0);
-    let off = if scene == Scene::Attached { 0.0 } else { 8.0 };
-    let place = [middle - wide / 2.0, end - off - 30.0, wide, 30.0];
-    let round = if off > 0.0 { 15.0 } else { 11.0 };
-    // Joined to the edge, its lower corners are out of sight.
-    let under = if off > 0.0 { 0.0 } else { round * 2.0 };
-    let plate = [place[0], place[1], wide, 30.0 + under];
-    let base = skin.fill.0;
-    let fill = said.tone.map_or(base, |tone| {
-        crate::colour::mix(base, tone, if skin.dark { 0.27 } else { 0.2 })
-    });
-    pen.plate(plate, Corner::Round(round), (fill, 1.0))?;
-    if let (Some(part), Some(tone)) = (said.part, said.tone) {
-        pen.clipped([place[0], place[1], wide * part, 30.0], |pen| {
-            pen.plate(plate, Corner::Round(round), (tone, 0.3))
-        })?;
-    }
-    let line = said.tone.map_or(mood.ink(0.12), |tone| (tone, 0.42));
-    pen.line(plate, Corner::Round(round), 1.0, line)?;
-    let ink = said.tone.map_or(mood.ink(0.85), |tone| {
-        let far = if skin.dark { 0.42 } else { 0.3 };
-        (crate::colour::mix(tone, skin.ink, far), 1.0)
-    });
-    let mark = [place[0] + 12.0, place[1] + 7.0, 16.0, 16.0];
-    pen.glyph(said.glyph, mark, ink)?;
-    let text = [mark[0] + 23.0, place[1], first, 30.0];
-    pen.words(&said.name, text, name, mood.ink(1.0))?;
-    let text = [place[0] + wide - 12.0 - last + 8.0, place[1], last, 30.0];
-    pen.words(&said.value, text, value, mood.ink(0.78))
-}
-
 fn light(pen: &Pen, at: Box4, radius: f32, mood: &Mood) -> Result<()> {
     if mood.over || mood.pressed {
         let part = if mood.pressed { 0.05 } else { 0.09 };
@@ -909,8 +691,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Label => pen.words(&cell.name, at, Type::new(12.0, 600), mood.ink(0.72))?,
         Look::Line => pen.plate(at, Corner::Round(0.0), mood.ink(0.1))?,
         Look::Button { glyph, kind } => {
-            let press = mood.nested.unwrap_or(PRESS);
-            let round = Corner::Round(press);
+            let round = Corner::Round(PRESS);
             let (fill, ink) = match kind {
                 Kind::Primary => ((mood.skin.accent, 1.0), (mood.skin.on_accent, 1.0)),
                 Kind::Danger => ((DANGER, 1.0), ([255; 3], 1.0)),
@@ -925,7 +706,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                     pen.plate(at, round, ([0; 3], part))?;
                 }
             } else {
-                light(pen, at, press, mood)?;
+                light(pen, at, PRESS, mood)?;
             }
             let mut words = at;
             if !glyph.is_empty() {
@@ -942,7 +723,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             if cell.on == Some(true) {
                 pen.plate(at, Corner::Round(RADIUS), mood.ink(0.1))?;
             }
-            light(pen, at, mood.nested.unwrap_or(RADIUS), mood)?;
+            light(pen, at, RADIUS, mood)?;
             let side = w.min(h) * 0.5;
             pen.glyph(glyph, centered(at, side), mood.ink(0.86))?;
         }
@@ -960,59 +741,30 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             glyph,
             colour,
             minis,
-            shows,
-            many,
         } => {
-            let round = Corner::Round(w * 0.24);
-            let fill = colour.map_or(mood.ink(0.09), |colour| (colour, 0.28));
+            let round = Corner::Round(9.0);
+            let fill = colour.map_or(mood.ink(0.09), |colour| (colour, 1.0));
             pen.plate(at, round, fill)?;
-            pen.line(
-                at,
-                round,
-                1.0,
-                colour.map_or(mood.ink(0.07), |colour| (colour, 0.5)),
-            )?;
             if let Some(glyph) = glyph {
                 let ink = match colour {
-                    Some(colour) => (draw::ink_on_veil(*colour, mood.skin.dark), 1.0),
+                    Some(colour) => (super::skin::text_on(*colour), 1.0),
                     None => mood.ink(0.95),
                 };
                 pen.glyph(glyph, centered(at, w * 0.56), ink)?;
             } else if minis.is_empty() {
                 pen.glyph("grid", centered(at, w * 0.5), mood.ink(0.8))?;
-            }
-            for (nth, [left, top, side]) in super::tiles::seats(*shows, *many)
-                .into_iter()
-                .enumerate()
-                .filter(|_| glyph.is_none())
-            {
-                let place = [x + left * w, y + top * w, side * w, side * w];
-                if *shows == super::tiles::Shows::Mosaic && nth == 3 && *many > 4 {
-                    pen.plate(place, Corner::Round(place[2] * 0.28), mood.ink(0.16))?;
-                    let how = Type::new(place[2] * 0.52, 700).centered();
-                    pen.words(&format!("+{}", many - 3), place, how, mood.ink(0.95))?;
-                } else if let Some((picture, stand)) = minis.get(nth) {
+            } else {
+                let side = (w - 13.0) / 2.0;
+                for (n, (picture, stand)) in minis.iter().enumerate() {
+                    let (column, row) = ((n % 2) as f32, (n / 2) as f32);
+                    let step = side + 3.0;
+                    let place = [x + 5.0 + column * step, y + 5.0 + row * step, side, side];
                     face(pen, picture, stand, place, mood)?;
                 }
             }
             if mood.over {
                 pen.line(at, round, 2.0, (mood.skin.mark, 0.9))?;
             }
-        }
-        Look::Way => {
-            let round = Corner::Round(CARD);
-            let on = cell.on == Some(true);
-            let much = if on || mood.over { 0.09 } else { 0.045 };
-            pen.plate(at, round, mood.ink(much))?;
-            let line = if on {
-                (mood.skin.mark, 1.0)
-            } else {
-                mood.ink(0.08)
-            };
-            pen.line(at, round, if on { 2.0 } else { 1.0 }, line)?;
-            let under = [x + 4.0, y + h - 26.0, w - 8.0, 18.0];
-            let how = Type::new(12.0, if on { 600 } else { 400 }).centered();
-            pen.words(&cell.name, under, how, mood.ink(0.95))?;
         }
         Look::Crumb(last) => {
             light(pen, at, RADIUS, mood)?;
@@ -1418,31 +1170,6 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.line(at, round, 1.0, mood.ink(0.5))?;
             }
         }
-        Look::Step(nth, now) => {
-            const ROUND: f32 = 24.0;
-            let mark = [x, y + (h - ROUND) / 2.0, ROUND, ROUND];
-            let round = Corner::Round(ROUND / 2.0);
-            let done = cell.on == Some(true);
-            let (fill, ink) = match (done, *now) {
-                (true, _) => ((mood.skin.accent, 1.0), (mood.skin.on_accent, 1.0)),
-                (_, true) => (mood.ink(0.95), (super::skin::text_on(mood.skin.ink), 1.0)),
-                _ => (mood.ink(0.09), mood.ink(0.6)),
-            };
-            pen.plate(mark, round, fill)?;
-            if done {
-                pen.glyph("check", centered(mark, 14.0), ink)?;
-            } else {
-                pen.words(&nth.to_string(), mark, Type::new(12.0, 600).centered(), ink)?;
-            }
-            let says = [x + ROUND + 9.0, y, w - ROUND - 9.0, h];
-            let how = Type::new(13.0, if *now { 600 } else { 400 });
-            pen.words(
-                &cell.name,
-                says,
-                how,
-                mood.ink(if done || *now { 0.95 } else { 0.6 }),
-            )?;
-        }
         Look::Dial(part, runs) => {
             let middle = [x + w / 2.0, y + h / 2.0];
             let full = (mood.skin.mark, if *runs { 1.0 } else { 0.6 });
@@ -1467,10 +1194,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Two => {
             light(pen, at, PRESS, mood)?;
             let room = w - 50.0;
-            let mut name = [x + 12.0, y + 5.0, room, 18.0];
-            if cell.detail.is_empty() {
-                name = [x + 12.0, y, room, h];
-            }
+            let name = [x + 12.0, y + 5.0, room, 18.0];
             pen.words(&cell.name, name, Type::new(13.0, 600), mood.ink(1.0))?;
             let sub = [x + 12.0, y + 23.0, room, 16.0];
             pen.words(&cell.detail, sub, Type::new(11.5, 400), mood.ink(0.7))?;
@@ -1480,18 +1204,13 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
         Look::Stage(sample) => match super::shows::now() {
-            Some(super::shows::Seen::Way(seen)) => pen.inside(at, Corner::Round(CARD), |pen| {
+            Some(seen) => pen.inside(at, Corner::Round(CARD), |pen| {
                 shown_moving(pen, sample, at, seen, mood)
             })?,
-            Some(super::shows::Seen::Pointer(hand)) => {
-                pen.inside(at, Corner::Round(CARD), |pen| {
-                    shown_under(pen, sample, at, hand, mood)
-                })?;
-            }
             None => stage(pen, sample, at, false, mood)?,
         },
         Look::Carried(sample, part) => {
-            pen.moved([x, y], *part, |pen| rank(pen, sample, &[], mood))?;
+            pen.moved([x, y], *part, |pen| rank(pen, sample, mood))?;
         }
         Look::Caption => {
             pen.plate(at, Corner::Round(h / 2.0), ([20; 3], 0.62))?;
@@ -1551,8 +1270,6 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             light(pen, at, 6.0, mood)?;
         }
         Look::Bench(bar) => {
-            // It goes with the desktop under it, that is moved with the page.
-            let bar = &[x + bar[0], y + bar[1], bar[2], bar[3]];
             desktop(pen, at, None, mood)?;
             let round = Corner::Round(15.0);
             match wall(mood, Seen::Frosted) {
@@ -1566,16 +1283,6 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             };
             pen.plate(*bar, round, (fill, part))?;
             pen.line(*bar, round, 1.0, mood.ink(0.13))?;
-        }
-        Look::Inked(glyph, colour, plate) => {
-            let far = if mood.skin.dark { 0.42 } else { 0.3 };
-            let tint = crate::colour::mix(*colour, mood.skin.ink, far);
-            if *plate {
-                // As the button at the other end.
-                pen.plate(at, Corner::Round(PRESS), (*colour, 0.26))?;
-            }
-            let side = if *plate { w * 0.52 } else { w };
-            pen.glyph(glyph, centered(at, side), (tint, 1.0))?;
         }
         Look::Tinted(glyph, colour) => {
             // As a widget stands on the dock: on a veil, not on a colour.
@@ -1619,8 +1326,6 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
         Look::Goes(chip, goes) => {
-            // It goes with the row, that is moved with the page.
-            let chip = &[x + chip[0], y + chip[1], chip[2], chip[3]];
             let round = Corner::Round(CARD);
             pen.plate(at, round, mood.ink(0.04))?;
             pen.line(at, round, 1.0, mood.ink(0.07))?;
@@ -1973,43 +1678,6 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.words(&cell.name, at, how, mood.ink(if on { 0.75 } else { 1.0 }))?;
         }
         Look::Screen => desktop(pen, at, None, mood)?,
-        Look::Happens(window, stands) => {
-            desktop(pen, at, None, mood)?;
-            pen.inside(at, Corner::Round(CARD), |pen| {
-                happens(pen, at, *window, *stands, mood)
-            })?;
-        }
-        Look::Sky(kind) => {
-            let svg = super::sky_art::sky(kind, mood.skin.dark);
-            pen.svg(&svg, centered(at, w.min(h)), 1.0)?;
-        }
-        Look::Range([from, to]) => {
-            let round = Corner::Round(h / 2.0);
-            pen.plate(at, round, mood.ink(0.1))?;
-            let long = ((to - from) * w).max(h);
-            let left = (x + from * w).min(x + w - long);
-            // As warm as each end is: from a cold blue to the yellow of the sun.
-            let tone = |part: f32| crate::colour::mix([75, 155, 236], [255, 198, 74], part);
-            let many = (long / 3.0).ceil().max(1.0) as usize;
-            pen.inside([left, y, long, h], round, |pen| {
-                for nth in 0..many {
-                    let part = from + (to - from) * nth as f32 / many as f32;
-                    let step = long / many as f32;
-                    let place = [left + nth as f32 * step, y, step + 0.6, h];
-                    pen.plate(place, Corner::Round(0.0), (tone(part), 1.0))?;
-                }
-                Ok(())
-            })?;
-        }
-        Look::Hued(colour) => {
-            pen.plate(at, Corner::Round(w.min(h) / 2.0), (*colour, 1.0))?;
-        }
-        Look::Says(said, scene) => {
-            desktop(pen, at, None, mood)?;
-            pen.inside(at, Corner::Round(CARD), |pen| {
-                says(pen, at, said.as_ref(), *scene, mood)
-            })?;
-        }
         Look::Spot(along) => {
             let on = cell.on == Some(true);
             if !on && !mood.over && !mood.focus {

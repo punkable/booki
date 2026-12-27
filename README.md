@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.5.0/Booki_2.5.0_x64-setup.exe"><b>Download for Windows v2.5.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.5.0/Booki_2.5.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.5.0.md">What's new v2.5.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.4.0/Booki_2.4.0_x64-setup.exe"><b>Download for Windows v2.4.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.4.0/Booki_2.4.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.4.0.md">What's new v2.4.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -64,11 +64,11 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 |---|---|
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
-| **Folders** | The whole folder inside Booki: look, search, sort, preview, copy, paste, rename, throw away and undo, and drag files out, without opening Explorer. |
-| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. Each in several shapes, chosen over the dock itself. |
+| **Folders** | Look inside, search, sort, preview photos and drag files out, without opening Explorer. |
+| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
-| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and what you write: *mute in 20 min*, *gym at 8*, *icon size*. |
-| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor, put your headphones on or open a game. Each says why it is on. The Assistant makes one from a sentence. |
+| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
+| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. The Assistant makes one from a sentence. |
 | **Look** | Ink, glass, solid or nothing at all; light, dark, or the colours of your wallpaper. |
 | **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
 
@@ -86,7 +86,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 **With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
 
-**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* *"A work mode from 9 to 18."* *"Update my programs."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. The same plan helps in the launcher, the clipboard (sum up, translate, correct or explain a text) and your day, only when you press it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
+**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* *"A work mode from 9 to 18."* *"Update my programs."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
 
 ## Light on purpose
 
@@ -132,7 +132,7 @@ Windows may show a SmartScreen warning, because the installers do not have a Win
 | `Ctrl` + `Shift` + click a pin | Open it as administrator |
 | `Ctrl` + middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
-| Right-click a widget | Change its shape, or open the settings of that copy |
+| Right-click a widget, or its gear | Open the settings of that copy |
 | Open all, in a group | Start everything in it; right-click → **Open all with one click** makes it the click (`Shift` looks inside) |
 | Right-click a group → Customize | Edit name, icon and color; expand a picker only when needed, then Apply or Cancel |
 | `Ctrl` + wheel over a widget | Change its look |
@@ -189,7 +189,6 @@ In **Appearance**, rest on a material to try it and click to keep it.
 |---|---|
 | Glass | Clear in the middle and bright at its edge; you choose how clear |
 | Ink | Steeped in the colours of what is behind: almost black by night, a mist by day |
-| Dew | Clear, with the colours of what is behind very much alive ([after Smooth](docs/THIRD-PARTY.md)) |
 | Solid | Opaque: one colour, or the tones of your wallpaper |
 | No background | The icons alone |
 
@@ -209,42 +208,24 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.5.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.4.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.5.0
+## What's new in 2.4.0
 
-It understands what you want to do
+Quick, and soft to the eye
 
-- The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.
-- Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.
-- The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.
-- With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes.
-- A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.
-- A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.
-- Widgets show their buttons when you come near: start the timer, silence, the next song.
-- What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is.
-- Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.
-- They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.
-- Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.
-- Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.
-- Right-click a widget to choose its shape over the dock: press one and it changes at once.
-- The player, made again: the cover fills its side, gives its colour to the card and is the button.
-- A widget is made longer or shorter by pulling its end, right on the dock.
-- Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.
-- Make the right-click menus yours: what they have, in what order, and things of your own.
-- The first start is three steps: your apps, your style, and ready.
-- Home says how your dock is today; Activity keeps what you change, to go back to before; Dock and Notch show what they will do.
-- Profiles say why they are on, and can be put on by a game or your headphones.
-- Updating Booki has its own page, and tells you what you gain and each step.
-- Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.
-- Dew, a new look if you want it: a clear glass with the colours of your wallpaper very much alive, and a small bounce.
-- Appearance plays each change in its viewer and tells in a line what it does, movement too.
-- System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.
-- The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.
+- One way to move, thought through again: what you open comes out of what you touched, it is there in a tenth of a second and its end is soft. Windows itself moves it, so it stays smooth when the PC is busy.
+- Animations are a switch now, on or off, in place of three names that were hard to tell apart. Off, things are there or they are not.
+- Less waiting everywhere: the dock comes and goes sooner, names appear sooner and glide from icon to icon, and the photos of a folder come several at a time.
+- Your changes are kept on another thread: a slow disk no longer holds the dock while you move an icon.
+- Apps opened from the dock at sign-in no longer run at low priority, closed Store apps show no dot, and dropping a file on an app keeps the options it is opened with.
+- Folders leave out what Windows hides, Open with is Windows' own list, and what a password manager copied can be pasted again.
+- A repeating reminder that was put off and never answered rings again on its next day, and an update that was downloaded is kept if you leave it for later.
+- Settings say things as they are: words that only a programmer would understand are gone, and each option says what it does.
 
-[Full release notes](docs/releases/v2.5.0.md)
+[Full release notes](docs/releases/v2.4.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -252,9 +233,9 @@ It understands what you want to do
 
 | Version | What changed |
 |---|---|
-| [2.4.0](docs/releases/v2.4.0.md) | Quick, and soft to the eye |
 | [2.3.1](docs/releases/v2.3.1.md) | Quick, calm and in its place |
 | [2.3.0](docs/releases/v2.3.0.md) | A new look, and a dock that thinks with you |
+| [2.2.3](docs/releases/v2.2.3.md) | Yours, locked and easy to carry |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

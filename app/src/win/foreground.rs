@@ -599,21 +599,6 @@ pub(crate) fn is_fullscreen_on(dock: isize) -> bool {
     }
 }
 
-/// How long nobody has touched the keyboard nor the pointer.
-pub(crate) fn idle_for() -> std::time::Duration {
-    use windows::Win32::System::SystemInformation::GetTickCount;
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
-    let mut last = LASTINPUTINFO {
-        cbSize: size_of::<LASTINPUTINFO>() as u32,
-        dwTime: 0,
-    };
-    if !unsafe { GetLastInputInfo(&mut last) }.as_bool() {
-        return std::time::Duration::ZERO;
-    }
-    let gone = unsafe { GetTickCount() }.wrapping_sub(last.dwTime);
-    std::time::Duration::from_millis(gone.into())
-}
-
 #[cfg(test)]
 mod video_tests {
     use super::{looks_like_creative, looks_like_game, looks_like_video};

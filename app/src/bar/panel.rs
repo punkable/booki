@@ -7,7 +7,7 @@ use super::hands::{self, Hand, Held};
 use super::motion;
 use super::paint::{Corner, Paint};
 use super::parts::{self, Mood, NOTED, PAPER, WRITTEN};
-use super::sheet::{Act, Joint, Look, Menu, Sheet, Side, Way};
+use super::sheet::{Act, Look, Menu, Sheet, Way};
 use super::skin::{Back, Finish, Skin};
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -38,19 +38,19 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetCaretBlinkTime, GetClassNameW,
     GetClientRect, GetCursorPos, GetForegroundWindow, GetMessageExtraInfo, GetWindowLongPtrW,
-    GetWindowRect, IsIconic, IsZoomed, KillTimer, LoadCursorW, LoadIconW, RegisterClassW,
-    SendMessageW, SetCursor, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos,
-    SetWindowTextW, ShowWindow, SystemParametersInfoW, CS_DBLCLKS, GWL_EXSTYLE, GWL_STYLE,
-    HTCLIENT, HTTRANSPARENT, HWND_NOTOPMOST, HWND_TOPMOST, ICON_BIG, ICON_SMALL, IDC_ARROW,
-    IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO, SET_WINDOW_POS_FLAGS, SPI_GETWHEELSCROLLLINES,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-    SW_HIDE, SW_RESTORE, SW_SHOWNORMAL, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE,
-    WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE,
-    WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_GETOBJECT, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCHITTEST,
-    WM_RBUTTONUP, WM_SETCURSOR, WM_SETICON, WM_SIZE, WM_SYSCHAR, WM_SYSKEYDOWN, WM_TIMER,
-    WM_XBUTTONUP, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_THICKFRAME,
+    IsIconic, IsZoomed, KillTimer, LoadCursorW, LoadIconW, RegisterClassW, SendMessageW, SetCursor,
+    SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, CS_DBLCLKS, GWL_EXSTYLE, GWL_STYLE, HTCLIENT, HWND_NOTOPMOST,
+    HWND_TOPMOST, ICON_BIG, ICON_SMALL, IDC_ARROW, IDC_IBEAM, MA_NOACTIVATE, MINMAXINFO,
+    SET_WINDOW_POS_FLAGS, SPI_GETWHEELSCROLLLINES, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR,
+    WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_GETOBJECT,
+    WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETCURSOR, WM_SETICON, WM_SIZE, WM_SYSCHAR,
+    WM_SYSKEYDOWN, WM_TIMER, WM_XBUTTONUP, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WS_THICKFRAME,
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
@@ -283,12 +283,6 @@ thread_local! {
     /// A shortcut is being listened for: Alt belongs to it too.
     static LISTENS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
-thread_local! {
-    /// The part of a window that is under another one, which is what is used
-    /// there: both are of this thread.
-    static HOLES: std::cell::RefCell<Vec<(isize, [i32; 4])>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
 /// The timer of a window that is being moved.
 const TURNS: usize = 7;
 
@@ -296,19 +290,6 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
     let quiet = GetWindowLongPtrW(window, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE.0 != 0;
     let framed = GetWindowLongPtrW(window, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0;
     match kind {
-        WM_NCHITTEST if !framed => {
-            let [px, py] = [l.0 as u16 as i16, (l.0 >> 16) as u16 as i16].map(i32::from);
-            let inside = HOLES.with_borrow(|all| {
-                all.iter().any(|(of, [x, y, w, h])| {
-                    let here = px >= *x && px < x + w && py >= *y && py < y + h;
-                    *of == window.0 as isize && here
-                })
-            });
-            if inside {
-                return LRESULT(HTTRANSPARENT as isize);
-            }
-            return DefWindowProcW(window, kind, w, l);
-        }
         WM_SIZE if framed => hands::put(window, Hand::Sized),
         WM_CLOSE if framed => hands::put(window, Hand::Shut),
         // The one with a frame stays when another window is chosen.
@@ -817,7 +798,7 @@ impl Panel {
     fn fold(&mut self, paint: &Paint, opens: bool, away: [f32; 2], from: [f32; 2]) -> Result<()> {
         const STEPS: usize = 16;
         let compositor = &paint.compositor;
-        let long = if opens { motion::comes() } else { motion::GOES };
+        let long = if opens { motion::COMES } else { motion::GOES };
         let even = compositor.CreateLinearEasingFunction()?;
         let ways = compositor.CreateVector3KeyFrameAnimation()?;
         let sizes = compositor.CreateVector3KeyFrameAnimation()?;
@@ -877,20 +858,6 @@ impl Panel {
         self.room = self.frame();
         let [x, y, w, h] = self.room.map(|side| side as i32);
         let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
-        // What it goes on under is what the hand finds there.
-        let lap = match self.sheet.joint {
-            Joint::Under(side, lap) => Some((side, (lap * self.scale) as i32)),
-            _ => None,
-        };
-        let hole = lap.map(|(side, lap)| match side {
-            Side::Top => [x, y, w, lap],
-            _ => [x, y + h - lap, w, lap],
-        });
-        HOLES.with_borrow_mut(|all| {
-            let own = self.window.0 as isize;
-            all.retain(|(window, _)| *window != own);
-            all.extend(hole.map(|hole| (own, hole)));
-        });
     }
 
     /// What was painted is seen, and the window goes with it.
@@ -1019,12 +986,7 @@ impl Panel {
     fn ground(&mut self, paint: &Paint, skin: &Skin) -> Result<()> {
         let compositor = &paint.compositor;
         let [_, _, w, h] = self.frame();
-        // What is said is of its own colour, and nothing is seen through it.
-        let back = match self.sheet.tone {
-            Some(_) => Back::Nothing,
-            None => skin.back,
-        };
-        self.behind(paint, back)?;
+        self.behind(paint, skin.back)?;
         if self.surface.as_ref().map(|(_, had)| *had) != Some([w, h]) {
             let surface = paint.surface([w, h])?;
             let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;
@@ -1118,14 +1080,6 @@ impl Panel {
         Some((cell.name.clone(), at.map(f32::round)))
     }
 
-    /// What the pointer is on, though the hand was put down somewhere else:
-    /// it is lit, and what it would do is told.
-    pub(super) fn under(&mut self) -> Option<Act> {
-        self.look_under();
-        let cell = self.sheet.cells.get(self.over?)?;
-        cell.act.clone().filter(|_| !cell.fixed)
-    }
-
     fn look_under(&mut self) {
         let over = self.pointer().and_then(|at| self.sheet.at(at, self.scroll));
         if over != self.over {
@@ -1183,11 +1137,6 @@ impl Panel {
     }
 
     /// Put the caret in the field, all of it chosen or not.
-    /// The menu of what the keyboard is on.
-    pub(super) fn focus_menu(&self) -> Option<super::sheet::Menu> {
-        self.sheet.cells.get(self.focus?)?.menu.clone()
-    }
-
     pub(super) fn write_in(&mut self, all: bool) {
         let field = |cell: &super::sheet::Cell| cell.writes();
         self.focus = self.sheet.cells.iter().position(field);
@@ -1889,14 +1838,9 @@ impl Panel {
             skin.fill.0,
             skin.fill.1.max(match skin.back != Back::Nothing {
                 // Glass is as thin as its words let it be.
-                true if matches!(skin.finish, Finish::Polished | Finish::Dew(_)) => {
-                    let least = if matches!(skin.finish, Finish::Dew(_)) {
-                        0.54
-                    } else {
-                        0.84
-                    };
+                true if skin.finish == Finish::Polished => {
                     let read = 1.0 - (1.0 - skin.fill.1) * (1.0 - skin.under);
-                    read.max(least).min(self.dense())
+                    read.max(0.84).min(self.dense())
                 }
                 // The ink has taken the light away already; by day there may be a
                 // dark window behind, and small grey words over it.
@@ -1936,11 +1880,6 @@ impl Panel {
                 slides,
                 caret,
                 shift: self.shift,
-                nested: self.of_notch.then(|| {
-                    let gap = cell.at[1].max(0.0);
-                    let most = cell.at[2].min(cell.at[3]) / 2.0;
-                    (self.radius - gap).max(5.0).min(most)
-                }),
             };
             parts::cell(pen, cell, seen, &mood)
         };
@@ -1952,31 +1891,13 @@ impl Panel {
                 self.radius.min(h / 2.0)
             };
             let round = Corner::Round(radius);
-            // What it is one with has no corners of its own there.
-            let far = radius * 2.0 + 2.0;
-            let plate = match sheet.joint {
-                Joint::Free => whole,
-                Joint::Under(side, _) | Joint::Edge(side) => match side {
-                    Side::Left => [-far, 0.0, w + far, h],
-                    Side::Top => [0.0, -far, w, h + far],
-                    Side::Right => [0.0, 0.0, w + far, h],
-                    Side::Bottom => [0.0, 0.0, w, h + far],
-                },
-            };
-            let fill = match sheet.tone.filter(|_| !skin.strong()) {
-                Some(tone) => {
-                    let part = if skin.dark { 0.27 } else { 0.2 };
-                    (crate::colour::mix(skin.fill.0, tone, part), 1.0)
-                }
-                None => fill,
-            };
             if self.framed {
                 // Windows' own Mica is behind, when there is.
                 if skin.fill.1 > 0.0 {
                     pen.plate(whole, round, skin.fill)?;
                 }
             } else {
-                pen.plate(plate, round, fill)?;
+                pen.plate(whole, round, fill)?;
             }
             if let Some(tint) = sheet.tint {
                 // Its colour comes down from the top and fades.
@@ -1991,19 +1912,13 @@ impl Panel {
                 }
             }
             let edge = if skin.strong() { 1.0 } else { 0.1 };
-            let glass = skin.finish == Finish::Polished && sheet.tone.is_none();
-            if let Some(tone) = sheet.tone.filter(|_| !skin.strong()) {
-                pen.line(plate, round, 1.0, (tone, 0.42))?;
-            } else if let (Finish::Dew(foot), false, None) = (skin.finish, self.framed, sheet.tone)
-            {
-                pen.dew(whole, radius, foot, skin)?;
-            } else if glass && !self.framed {
+            let glass = skin.finish == Finish::Polished;
+            if glass && !self.framed {
                 pen.polish(whole, radius, skin)?;
             } else if !self.framed {
-                pen.line(plate, round, 1.0, (skin.ink, edge))?;
+                pen.line(whole, round, 1.0, (skin.ink, edge))?;
             }
-            let plain = !skin.dark && !skin.strong() && sheet.tone.is_none();
-            if plain && !self.framed && !glass && !matches!(skin.finish, Finish::Dew(_)) {
+            if !skin.dark && !skin.strong() && !self.framed && !glass {
                 // The light falls on its edge.
                 let inside = [1.0, 1.0, w - 2.0, h - 2.0];
                 let round = Corner::Round((radius - 1.0).max(0.0));
@@ -2029,14 +1944,6 @@ impl Panel {
             }
             all.filter(|at| !scrolls(at))
                 .try_for_each(|at| one(pen, at))?;
-            if let Joint::Under(side, lap) = sheet.joint {
-                let tall = lap * 4.0;
-                let from = match side {
-                    Side::Top => lap - tall,
-                    _ => h - lap,
-                };
-                pen.bite([0.0, from, w, tall], lap)?;
-            }
             if let Some([x, y, w, h]) = self.mark {
                 let at = [x, y - self.scroll, w, h];
                 if w > 4.0 && h > 4.0 {
@@ -2109,9 +2016,6 @@ impl Panel {
         let how = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
         let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), 0, 0, 0, 0, how) };
     }
-    pub(super) fn is_front(&self) -> bool {
-        unsafe { GetForegroundWindow() == self.window }
-    }
     pub(super) fn take_keyboard(&self) {
         let _ = unsafe { SetForegroundWindow(self.window) };
     }
@@ -2136,21 +2040,7 @@ impl Panel {
         self.shown && unsafe { GetForegroundWindow() } == self.window
     }
 
-    /// Whether this place of the screen is over some of it.
-    pub(super) fn is_under(&self, [x, y, w, h]: [f32; 4]) -> bool {
-        let mut own = RECT::default();
-        if unsafe { GetWindowRect(self.window, &mut own) }.is_err() {
-            return false;
-        }
-        let [left, top] = [own.left as f32, own.top as f32];
-        let [right, bottom] = [own.right as f32, own.bottom as f32];
-        x < right && x + w > left && y < bottom && y + h > top
-    }
-
     /// How round it is. Windows only knows its own way, with its shadow.
-    pub(super) fn radius(&self) -> f32 {
-        self.radius
-    }
     pub(super) fn round(&mut self, radius: f32) {
         if self.radius != radius {
             self.radius = radius;

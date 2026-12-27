@@ -62,9 +62,6 @@ pub(crate) enum Back {
     /// Only the colours of it: all of it melts, its light goes and its colour
     /// stays. By night, or by day.
     Ink(bool),
-    /// Its colours very much alive, and by night some of its light gone. The
-    /// recipe is that of the glass of Smooth (docs/THIRD-PARTY.md).
-    Dew(bool),
 }
 
 /// What the surface itself is like.
@@ -75,8 +72,6 @@ pub(crate) enum Finish {
     Polished,
     /// A grain nobody sees, so that a dark shade has no steps in it.
     Grain,
-    /// Deeper towards its foot, with a thread of light along the top.
-    Dew(Rgb),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -107,9 +102,6 @@ pub(crate) struct Skin {
 /// How much light is left of what is behind the ink, by night and by day.
 pub(crate) const INK_LIGHT: [f32; 2] = [0.24, 1.04];
 
-/// And behind the dew.
-pub(crate) const DEW_LIGHT: [f32; 2] = [0.52, 1.0];
-
 impl Skin {
     /// Windows' high contrast.
     pub(crate) fn strong(&self) -> bool {
@@ -118,7 +110,7 @@ impl Skin {
 }
 
 /// The styles, as they are offered.
-pub(crate) const STYLES: [&str; 5] = ["ink", "dew", "glass", "solid", "none"];
+pub(crate) const STYLES: [&str; 4] = ["ink", "glass", "solid", "none"];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Style {
@@ -127,8 +119,6 @@ enum Style {
     /// Dense and matt, steeped in the colours of what is behind: almost black by
     /// night, a mist by day.
     Ink,
-    /// Clear and full of colour: the hue of the accent, and what is behind.
-    Dew,
     /// Opaque, plain or with the tones of the desktop picture.
     Solid,
     /// No bar: the icons alone.
@@ -138,7 +128,6 @@ enum Style {
 fn style(cfg: &Config) -> Style {
     match cfg.surface_style.to_lowercase().as_str() {
         "ink" | "acrylic" => Style::Ink,
-        "dew" => Style::Dew,
         "solid" | "windows" | "mica" => Style::Solid,
         "none" => Style::Bare,
         _ => Style::Glass,
@@ -162,19 +151,6 @@ fn tinted(colour: Rgb, dark: bool) -> Rgb {
             hue,
         }
     })
-}
-
-/// The dew over its head and at its foot, in the hue of a colour.
-fn dew(colour: Rgb, dark: bool) -> [Rgb; 2] {
-    let hue = crate::colour::hue_of(colour);
-    let of = |vivid: f32, light: f32| {
-        let vivid = if hue.is_some() { vivid } else { 0.0 };
-        crate::colour::of_hue(hue.unwrap_or(0.0), vivid, light)
-    };
-    match dark {
-        true => [of(0.16, 0.075), of(0.2, 0.05)],
-        false => [of(0.3, 0.97), of(0.32, 0.925)],
-    }
 }
 
 /// White wins a near tie: it is what people expect on a strong colour.
@@ -291,20 +267,11 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         Some(fill) => luminance(fill) <= 0.179,
         None => dark_now(&cfg.theme, !world.apps_light, hour),
     };
-    // On clear dark glass a deep colour would be lost: it is given light.
-    let accent = match style == Style::Dew && dark {
-        true => (0..20)
-            .map(|step| mix(accent, WHITE, step as f32 * 0.04))
-            .find(|shade| contrast(*shade, [0x14, 0x12, 0x1c]) >= 6.0)
-            .unwrap_or(accent),
-        false => accent,
-    };
     let fill = match (picked, choice.as_str(), wall) {
         (Some(fill), ..) => fill,
         (_, "accent", _) => tinted(accent, dark),
         (_, "wallpaper", Some(wall)) if dark => mix(wall, [0x20; 3], 0.72),
         (_, "wallpaper", Some(wall)) => mix(wall, WHITE, 0.72),
-        _ if style == Style::Dew => dew(accent, dark)[0],
         // The plain surfaces of the theme (tokens.css).
         _ if dark && style == Style::Ink => [0x10, 0x10, 0x0f],
         _ if dark => [0x2c; 3],
@@ -323,10 +290,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         // Most of its light is gone before the fill.
         there = there.map(|tone| (tone * INK_LIGHT[usize::from(!dark)]).min(255.0));
     }
-    let dewy = style == Style::Dew && cfg.native_material;
-    if dewy {
-        there = there.map(|tone| tone * DEW_LIGHT[usize::from(!dark)]);
-    }
     let read = legible(fill, ink, there);
     let alpha = match style {
         _ if reduced => 1.0,
@@ -335,17 +298,13 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         Style::Ink if !inked => (0.62 + strength * 0.32).max(read),
         Style::Ink if dark => (0.3 + strength * 0.42).max(read),
         Style::Ink => (0.5 + strength * 0.36).max(read),
-        // As clear as one likes: what has words has more of it under them.
-        Style::Dew if dewy && dark => 0.24 + strength * 0.44,
-        Style::Dew if dewy => 0.3 + strength * 0.46,
-        Style::Dew => 0.7 + strength * 0.26,
         Style::Bare => 0.0,
     };
     let under = match style {
         _ if reduced => 0.0,
         Style::Bare => read.max(0.62),
         // With the fill over it, as much as its words need.
-        Style::Glass | Style::Dew => (1.0 - (1.0 - read) / (1.0 - alpha)).max(0.0),
+        Style::Glass => (1.0 - (1.0 - read) / (1.0 - alpha)).max(0.0),
         _ => 0.0,
     };
     let line = match style {
@@ -372,7 +331,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             _ if alpha >= 1.0 => Back::Nothing,
             Style::Glass if cfg.native_material => Back::Vivid,
             Style::Ink if inked => Back::Ink(dark),
-            Style::Dew if dewy => Back::Dew(dark),
             _ => Back::Nothing,
         },
         under,
@@ -380,7 +338,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             _ if reduced => Finish::Plain,
             Style::Glass => Finish::Polished,
             Style::Ink => Finish::Grain,
-            Style::Dew => Finish::Dew(dew(fill, dark)[1]),
             _ => Finish::Plain,
         },
         radius: cfg.corner_radius as f32 + 8.0,
@@ -454,7 +411,6 @@ mod tests {
                     // Over the worst thing that can be behind.
                     // The ink takes most of its light first.
                     let left = match look.back {
-                        Back::Dew(dark) => DEW_LIGHT[usize::from(!dark)],
                         Back::Ink(dark) => INK_LIGHT[usize::from(!dark)].min(1.0),
                         _ => 1.0,
                     };
@@ -483,7 +439,6 @@ mod tests {
                     let (fill, alpha) = look.fill;
                     let alpha = 1.0 - (1.0 - alpha) * (1.0 - look.under);
                     let left = match look.back {
-                        Back::Dew(dark) => DEW_LIGHT[usize::from(!dark)],
                         Back::Ink(dark) => INK_LIGHT[usize::from(!dark)].min(1.0),
                         _ => 1.0,
                     };
@@ -549,7 +504,7 @@ mod tests {
     #[test]
     fn each_style_is_a_different_thing() {
         let of = |style: &str| look(|c| c.surface_style = style.into());
-        let [ink, _, glass, solid, none] = STYLES.map(of);
+        let [ink, glass, solid, none] = STYLES.map(of);
         assert_eq!((glass.back, glass.finish), (Back::Vivid, Finish::Polished));
         assert_eq!((ink.back, ink.finish), (Back::Ink(true), Finish::Grain));
         assert!(glass.fill.1 < ink.fill.1, "glass is thinner");

@@ -164,14 +164,6 @@ pub(crate) async fn media_seek(position_ms: u64) -> bool {
 
 /// Master volume as (percent, muted); None when unavailable.
 pub(crate) async fn volume_info() -> Option<(u32, bool)> {
-    // A PC of the tests has nothing that sounds.
-    #[cfg(debug_assertions)]
-    if let Some(level) = std::env::var("BOOKI_LOUD")
-        .ok()
-        .and_then(|at| at.parse().ok())
-    {
-        return Some((level, false));
-    }
     crate::host::spawn_blocking(|| win::volume_get().ok())
         .await
         .unwrap_or_default()

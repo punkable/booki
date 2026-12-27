@@ -69,11 +69,7 @@ pub(super) fn strip(to: &mut Build, all: &[PinnedApp]) {
     let tall = many * (side + GAP) - GAP + 2.0 * PAD;
     let stage = [to.x, to.y, to.wide, tall + 2.0 * AROUND];
     let bar = [to.x + (to.wide - wide) / 2.0, to.y + AROUND, wide, tall];
-    to.push(Cell::new(
-        stage,
-        Look::Bench([bar[0] - to.x, AROUND, wide, tall]),
-        "",
-    ));
+    to.push(Cell::new(stage, Look::Bench(bar), ""));
     if all.is_empty() {
         let says = to.t("overhaul.empty");
         let look = Look::Words {
@@ -125,7 +121,7 @@ fn icon(to: &mut Build, pin: &PinnedApp, at: [f32; 4]) {
                 let look = Look::Tinted(cards::glyph_of(widget), cards::accent(widget));
                 Cell::new(inside, look, "")
             }
-            _ => face(pin, inside, to.text("groupLook", "mosaic")),
+            _ => face(pin, inside),
         });
     }
     // Over its icon: what tells that it is picked is around it.

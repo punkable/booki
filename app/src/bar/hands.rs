@@ -13,12 +13,12 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TRACKMOUSEEVENT, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_MENU, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GetMessagePos, LoadCursorW, RegisterClassW, SetCursor,
+    CreateWindowExW, DefWindowProcW, GetMessagePos, LoadCursorW, RegisterClassW,
     SetForegroundWindow, SetLayeredWindowAttributes, SetWindowPos, ShowWindow, CS_DBLCLKS,
-    HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW, IDC_SIZEWE, LWA_ALPHA, MA_NOACTIVATE, SWP_NOACTIVATE,
+    HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, MA_NOACTIVATE, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SW_HIDE, WM_CAPTURECHANGED, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS,
     WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SYSKEYDOWN, WNDCLASSW,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETFOCUS, WM_SYSKEYDOWN, WNDCLASSW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
@@ -92,24 +92,6 @@ pub(super) fn clicked_at() -> Where {
     AT.get()
 }
 
-thread_local! {
-    static SIZES: Cell<bool> = const { Cell::new(false) };
-}
-/// The pointer is on something that can be pulled to its sides, or not.
-pub(super) fn sizes(on: bool) {
-    if SIZES.replace(on) != on {
-        point();
-    }
-}
-fn point() {
-    let which = if SIZES.get() { IDC_SIZEWE } else { IDC_ARROW };
-    unsafe {
-        if let Ok(shape) = LoadCursorW(None, which) {
-            SetCursor(Some(shape));
-        }
-    }
-}
-
 /// Files came over a window.
 pub(super) fn files_over(window: isize, over: bool) {
     DONE.with_borrow_mut(|done| done.push((window, Hand::Files(over), None)));
@@ -146,10 +128,6 @@ unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM)
         }
         // A click on the bar takes the keyboard from nobody.
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
-        WM_SETCURSOR if SIZES.get() => {
-            point();
-            return LRESULT(1);
-        }
         WM_MOUSEMOVE => {
             let mut leaving = TRACKMOUSEEVENT {
                 cbSize: size_of::<TRACKMOUSEEVENT>() as u32,

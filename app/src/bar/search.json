@@ -371,19 +371,9 @@
    ""
   ],
   [
-   "updates.title",
-   "updates",
-   "actualizar booki buscar actualizaciones update updates nueva version reiniciar"
-  ],
-  [
-   "updates.auto",
-   "updates",
-   "automatico automatic actualizaciones buscar"
-  ],
-  [
-   "updates.past",
-   "updates",
-   "novedades cambios historial versiones changelog what is new"
+   "ab.updates",
+   "system",
+   "actualizar booki buscar actualizaciones update updates"
   ],
   [
    "tab.profiles",

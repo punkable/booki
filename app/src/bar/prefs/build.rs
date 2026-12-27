@@ -96,23 +96,6 @@ pub(crate) const fn words(size: f32, bold: bool, quiet: bool) -> Look {
 pub(crate) const GAP: f32 = 28.0;
 
 impl<'a> Build<'a> {
-    /// How a few things are, one beside another: each leads to its place.
-    pub(crate) fn quicks(&mut self, all: Vec<(&'static str, &str, String, Act)>, many: usize) {
-        let count = all.len();
-        let wide = (self.wide - 10.0 * (many as f32 - 1.0)) / many as f32;
-        for (nth, (glyph, label, value, does)) in all.into_iter().enumerate() {
-            let place = [
-                self.x + (nth % many) as f32 * (wide + 10.0),
-                self.y + (nth / many) as f32 * 66.0,
-                wide,
-                56.0,
-            ];
-            let cell = Cell::new(place, Look::Quick(glyph), label).says(value);
-            self.push(cell.does(does));
-        }
-        self.y += count.div_ceil(many) as f32 * 66.0 + 14.0;
-    }
-
     pub(crate) fn new(
         [x, y, wide]: [f32; 3],
         (words, now, state): (&'a Words, &'a Value, &'a Prefs),

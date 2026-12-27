@@ -286,7 +286,6 @@ impl Stage {
                 self.press_button("", what);
                 self.show_card();
             }
-            Act::CancelDownload(id) if id == crate::updates::JOB => crate::updates::stop(),
             Act::CancelDownload(id) => {
                 crate::plugin_tools::plugin_cancel_download(id);
             }

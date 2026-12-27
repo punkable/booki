@@ -4,7 +4,7 @@
 use super::notes::{Button, Note};
 use super::prefs::home;
 use super::screen::{here, tell, Tell};
-use super::sheet::Act;
+use super::sheet::{Act, Kind};
 use super::words::{words, Words};
 use super::{pins, Update};
 use crate::config::{self, Config, PinnedApp};
@@ -49,6 +49,11 @@ pub(super) fn begin() {
 
 fn text(key: &str) -> &'static str {
     words(native_text::current()).get(key)
+}
+
+/// "2.1" of "2.1.3": the others only fix something.
+fn part(version: &str) -> String {
+    version.split('.').take(2).collect::<Vec<_>>().join(".")
 }
 
 /// Installers, updaters and Booki itself are used a lot and belong on no dock.
@@ -144,21 +149,31 @@ fn welcome() {
             cfg.onboarded = true;
             cfg.seen_version = version.into();
         });
-        // The dock is made already: this is to have it to one's liking.
-        super::open_prefs(Some("start".into()));
+        let add = Act::Settings(Some("widgets".into()));
+        let add = Button::new("plus", text("overhaul.addWidget"), add).kind(Kind::Primary);
+        let note = Note::ask("brand:front", text("guide.first"))
+            .says(text("guide.firstHow"))
+            .with(add)
+            .with(Button::new("", text("cl.ok"), Act::Close));
+        tell(Tell::Note(Box::new(note)));
         return;
     }
     if cfg.seen_version == version {
         return;
     }
+    let tells = part(&cfg.seen_version) != part(version);
     save(|cfg| cfg.seen_version = version.into());
-    // Said beside the dock: a window nobody asked for is in the way.
-    let news = Act::Settings(Some(super::NEWS.into()));
-    let button = Button::new("sparkles", text("ab.whatsNew"), news);
-    let lang = native_text::current();
-    let says = words(lang).with("updates.isHere", "v", version);
-    let note = Note::news("brand:front", says, vec![button]);
-    tell(Tell::Note(Box::new(note.says(home::gist(lang)))));
+    if tells {
+        // Said beside the dock: a window nobody asked for is in the way.
+        let news = Act::Settings(Some(super::NEWS.into()));
+        let button = Button::new("sparkles", text("ab.whatsNew"), news);
+        let says = format!("Booki {version}");
+        tell(Tell::Note(Box::new(Note::news(
+            "brand:front",
+            says,
+            vec![button],
+        ))));
+    }
 }
 
 /// Once a week, what is spare on the dock and what is missing, and why: only
@@ -189,7 +204,7 @@ fn review() {
     if now.saturating_sub(last) < WEEK {
         return;
     }
-    if cfg.assistant_weekly && cfg.uses("assistant") && crate::assistant::has_key() {
+    if cfg.assistant_weekly && crate::assistant::has_key() {
         // Not from a plan that is nearly used up: another day.
         let (does, done) = std::sync::mpsc::channel();
         if !crate::assistant::plan_is_low() {
@@ -231,31 +246,30 @@ fn review() {
 }
 
 fn look() {
-    if !config::snapshot().look_for_updates || !here() {
+    if cfg!(booki_dev) || !here() {
         return;
     }
-    block_on(crate::updates::look(false));
-    let Update::There(offer) = crate::updates::state() else {
+    let Update::There(version, _) = block_on(crate::updates::look()) else {
         return;
     };
     let mut told = TOLD.lock().unwrap_or_else(|e| e.into_inner());
-    if offer.skipped || *told == offer.version {
+    if *told == version {
         return;
     }
-    told.clone_from(&offer.version);
-    let page = Act::Settings(Some("updates".into()));
-    let button = Button::new("sparkles", text("updates.see"), page);
-    let lang = native_text::current();
-    let says = words(lang).with("updates.isThere", "v", &offer.version);
-    let note = Note::news("brand:front", says, vec![button]);
-    tell(Tell::Note(Box::new(note.says(offer.gist(lang)))));
+    told.clone_from(&version);
+    let page = Act::Settings(Some("system".into()));
+    let button = Button::new("refresh", text("plugins.review"), page);
+    let words = words(native_text::current());
+    let says = words.with("toast.updateBody", "version", &version);
+    tell(Tell::Note(Box::new(Note::news(
+        "refresh",
+        says,
+        vec![button],
+    ))));
 }
 
 /// A new Booki may know newer plugins. Nothing is brought by itself.
 fn plugins() {
-    if !config::snapshot().uses("plugins") {
-        return;
-    }
     let old = block_on(crate::plugins::plugins_outdated());
     let kept = config::config_dir().join("plugins-told.txt");
     let now = old.join("|");
@@ -321,5 +335,6 @@ mod tests {
         assert_eq!(kinds, ["app", "app", "separator", "widget", "trash"]);
         assert_eq!(all[3].widget.as_deref(), Some("clock"));
         assert!(first_dock(Vec::new(), words("en")).is_empty());
+        assert_eq!((part("2.1.3"), part("2")), ("2.1".into(), "2".into()));
     }
 }

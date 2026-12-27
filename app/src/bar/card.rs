@@ -152,7 +152,7 @@ impl Sight {
                 })
             }
             Some(Glance::Capture { names, .. }) => Some(using(names)),
-            Some(Glance::Song { .. }) => song(),
+            Some(Glance::Song(_)) => song(),
             Some(Glance::Tray(_)) | None => None,
         };
         if shown.is_some() {

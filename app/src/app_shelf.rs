@@ -20,10 +20,6 @@ pub(crate) struct ShelfApp {
     pub(crate) used: Option<usize>,
     /// On how many of the last days it was used, when that is known.
     pub(crate) days: usize,
-    /// How long it has been in front in all, in minutes, as Windows counts it.
-    pub(crate) minutes: u32,
-    /// How many days ago it came to this PC, if that was lately.
-    pub(crate) new: Option<u32>,
 }
 
 #[derive(Serialize, Default)]
@@ -33,33 +29,6 @@ pub(crate) struct Shelf {
     pub(crate) keys: HashMap<String, String>,
     /// The days Booki has seen; 0 when they are too few to say anything.
     pub(crate) known: usize,
-    /// The person's own folders: which one, and where it is.
-    pub(crate) folders: Vec<(String, String)>,
-}
-
-/// An app that came this many days ago is new.
-const NEW: u64 = 21;
-/// Until Booki knows what is used day by day: opened this lately, this many
-/// times, and in front for so long. One that was only opened once is nobody's
-/// favourite.
-const LATELY: u64 = 21;
-const TIMES: u32 = 4;
-const WHILE_MS: u32 = 20 * 60_000;
-
-fn is_used(app: &usage::UsedApp, now: u64) -> bool {
-    let lately = now.saturating_sub(app.last_used) <= LATELY * 86_400;
-    let much = app.focus_ms >= WHILE_MS * 3;
-    lately && (much || (app.runs >= TIMES && app.focus_ms >= WHILE_MS))
-}
-
-/// Many that came the same day are a PC that was set up, and none is news.
-fn really_new(mut came: HashMap<String, u32>) -> HashMap<String, u32> {
-    const TOGETHER: usize = 6;
-    let mut days: HashMap<u32, usize> = HashMap::new();
-    came.values()
-        .for_each(|day| *days.entry(*day).or_default() += 1);
-    came.retain(|_, day| days[day] < TOGETHER);
-    came
 }
 
 /// Reading a shortcut opens its file: once is enough while nothing changes.
@@ -179,67 +148,6 @@ pub(crate) fn is_tool(key: &str, path: &str) -> bool {
             .any(|folder| target.contains(folder) || kept.contains(folder))
 }
 
-/// What another program or Windows opens by itself, and nobody looks for: what
-/// watches over a game, what tells of a failure, what installs, and the parts
-/// of Windows that are packed as apps.
-pub(crate) fn is_helper(name: &str, path: &str) -> bool {
-    const WORDS: [&str; 18] = [
-        "anticheat",
-        "easyanticheat",
-        "battleye",
-        "beservice",
-        "crashpad",
-        "crashreporter",
-        "crashhandler",
-        "bugreport",
-        "installer",
-        "uninstaller",
-        "setup",
-        "updater",
-        "helper",
-        "redistributable",
-        "vcredist",
-        "unins000",
-        "bootstrapper",
-        "webhelper",
-    ];
-    const PACKED: [&str; 11] = [
-        "microsoftwindows.",
-        "microsoft.windows.",
-        "microsoft.windowsfeedbackhub",
-        "microsoft.gethelp",
-        "microsoft.getstarted",
-        "microsoft.sechealthui",
-        "microsoft.storepurchaseapp",
-        "microsoft.desktopappinstaller",
-        "microsoft.xboxgamingoverlay",
-        "microsoft.xboxidentityprovider",
-        "microsoft.xboxgamecallableui",
-    ];
-    const WANTED: [&str; 2] = ["microsoft.windows.photos", "microsoft.windows.devhome"];
-    let path = path.replace('\\', "/").to_lowercase();
-    if let Some(app) = path.strip_prefix("shell:appsfolder/") {
-        let is = |all: &[&str]| all.iter().any(|one| app.starts_with(one));
-        if is(&PACKED) && !is(&WANTED) {
-            return true;
-        }
-    }
-    // "EAAntiCheat.GameService.exe" and "Anti-Cheat" are the same word.
-    let joined = |text: &str| -> String {
-        let text = crate::util::plain(text);
-        text.replace("anti-cheat", "anticheat")
-            .replace("anti cheat", "anticheat")
-            .replace("crash reporter", "crashreporter")
-            .replace("crash handler", "crashhandler")
-    };
-    let has = |text: &str| {
-        let text = joined(text);
-        let mut words = text.split(|c: char| !c.is_alphanumeric());
-        words.any(|word| WORDS.contains(&word) || word.ends_with("anticheat"))
-    };
-    has(name) || has(path.rsplit('/').next().unwrap_or_default())
-}
-
 /// Parts of Windows, and Booki, that own windows without being apps.
 fn is_furniture(exe: &str) -> bool {
     const FURNITURE: [&str; 7] = [
@@ -260,7 +168,6 @@ struct Used {
     /// Used enough for a utility to be worth offering.
     often: bool,
     days: usize,
-    minutes: u32,
 }
 
 /// `installed` and `open` are (name, path); the first name for a key stays.
@@ -284,8 +191,6 @@ fn arrange(
                 open: false,
                 used: None,
                 days: 0,
-                minutes: 0,
-                new: None,
             });
             apps.len() - 1
         })
@@ -320,7 +225,6 @@ fn arrange(
         if apps[index].used.is_none() && !gone && (entry.often || !apps[index].tool) {
             apps[index].used = Some(place);
             apps[index].days = entry.days;
-            apps[index].minutes = entry.minutes;
             place += 1;
         }
     }
@@ -349,22 +253,9 @@ pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
     let installed = app_catalog::list_installed_apps(refresh).await;
     util::blocking(move || {
         let cfg = config::snapshot();
-        let installed: Vec<_> = installed
-            .into_iter()
-            .flat_map(|group| group.items)
-            .collect();
-        let now = (crate::clock::now_ms() / 1000).max(0) as u64;
-        let came: HashMap<String, u32> = installed
-            .iter()
-            .filter_map(|item| {
-                let days = now.saturating_sub(item.came?) / 86_400;
-                let new = days <= NEW && !is_helper(&item.name, &item.path);
-                new.then(|| (item.path.clone(), days as u32))
-            })
-            .collect();
-        let came = really_new(came);
         let installed = installed
             .into_iter()
+            .flat_map(|group| group.items)
             .map(|item| (item.name, item.path))
             .collect();
         let open = win::list_windows()
@@ -382,20 +273,14 @@ pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
         let there = programs::There::on(&cfg.pinned);
         let mut used: Vec<Used> = used
             .into_iter()
-            .filter(|app| !there.has(&app.path, &app.name) && !is_helper(&app.name, &app.path))
+            .filter(|app| !there.has(&app.path, &app.name))
             .filter_map(|app| {
                 let key = programs::of(&app.path).key;
-                let used = match days.knows() {
-                    true => days.often(&key),
-                    false => is_used(&app, now),
-                };
-                if !used {
+                if days.knows() && !days.often(&key) {
                     return None;
                 }
                 Some(Used {
-                    // A utility of Windows, only once it is known to be used.
-                    often: days.knows(),
-                    minutes: app.focus_ms / 60_000,
+                    often: days.knows() || app.runs >= 5 || app.focus_ms >= 600_000,
                     days: if days.knows() { days.of(&key) } else { 0 },
                     name: app.name,
                     path: app.path,
@@ -405,13 +290,8 @@ pub(crate) async fn app_shelf(refresh: Option<bool>) -> Result<Shelf, String> {
         used.sort_by_key(|app| std::cmp::Reverse(app.days));
         let mut on_dock = Vec::new();
         paths(&cfg.pinned, &mut on_dock);
-        let mut apps = arrange(installed, open, used, key_of);
-        for app in &mut apps {
-            app.new = came.get(&app.path).copied().filter(|_| !app.tool);
-        }
         Shelf {
-            apps,
-            folders: win::known_folders(),
+            apps: arrange(installed, open, used, key_of),
             keys: on_dock
                 .into_iter()
                 .map(|path| {
@@ -438,7 +318,6 @@ mod tests {
             path: path.into(),
             often,
             days: 0,
-            minutes: 0,
         }
     }
     /// Shortcuts named after their program, as Windows resolves them.
@@ -465,66 +344,6 @@ mod tests {
             .map(|a| (a.name.as_str(), a.open, a.used))
             .collect();
         assert_eq!(brief, [("Atom", false, None), ("Editor", true, Some(0))]);
-    }
-
-    #[test]
-    fn what_serves_another_program_is_not_offered() {
-        for (name, path) in [
-            ("EA Javelin Anticheat", "C:/EA/EAAntiCheat.GameService.exe"),
-            ("Easy Anti-Cheat", "C:/Game/launcher.exe"),
-            ("Something", "C:/App/crashpad_handler.exe"),
-            (
-                "Copias de seguridad de Windows",
-                r"shell:AppsFolder\MicrosoftWindows.Client.CBS_cw5n1h2txyewy!WindowsBackup",
-            ),
-            (
-                "Get Help",
-                r"shell:AppsFolder\Microsoft.GetHelp_8wekyb3d8bbwe!App",
-            ),
-            ("Visual Studio Installer", "C:/VS/setup.exe"),
-        ] {
-            assert!(is_helper(name, path), "{name}");
-        }
-        for (name, path) in [
-            ("EA SPORTS FC 27", "C:/EA/FC27.exe"),
-            (
-                "Fotos",
-                r"shell:AppsFolder\Microsoft.Windows.Photos_8wekyb3d8bbwe!App",
-            ),
-            (
-                "Calculadora",
-                r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
-            ),
-            ("Crash Bandicoot", "C:/Games/CrashBandicoot.exe"),
-            ("Discord", "C:/Discord/Update.exe"),
-        ] {
-            assert!(!is_helper(name, path), "{name}");
-        }
-    }
-
-    #[test]
-    fn a_pc_that_was_set_up_has_no_news() {
-        let setup = (0..20).map(|n| (format!("{n}.lnk"), 12));
-        let all: HashMap<String, u32> = setup.chain([("game.lnk".into(), 2)]).collect();
-        let new: Vec<_> = really_new(all).into_keys().collect();
-        assert_eq!(new, ["game.lnk"]);
-    }
-
-    #[test]
-    fn one_that_was_only_opened_is_not_one_that_is_used() {
-        const DAY: u64 = 86_400;
-        let app = |runs, minutes: u32, ago: u64| usage::UsedApp {
-            name: "A".into(),
-            path: "a.exe".into(),
-            runs,
-            focus_ms: minutes * 60_000,
-            last_used: 100 * DAY - ago * DAY,
-        };
-        let used = |app: usage::UsedApp| is_used(&app, 100 * DAY);
-        assert!(!used(app(1, 2, 0)), "once, today");
-        assert!(!used(app(40, 900, 60)), "a lot, long ago");
-        assert!(used(app(6, 45, 3)));
-        assert!(used(app(1, 90, 1)), "left open all day");
     }
 
     #[test]

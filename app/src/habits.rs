@@ -236,8 +236,7 @@ fn missed(
             let lately = today.saturating_sub(last) <= 7;
             let tool = crate::app_shelf::is_tool(&app.path, &app.path);
             let wanted = days.often(&key) || (days.knows() && sought(&key));
-            let helps = crate::app_shelf::is_helper(&app.name, &app.path);
-            let misses = wanted && lately && !tool && !helps && !there.has(&app.path, &app.name);
+            let misses = wanted && lately && !tool && !there.has(&app.path, &app.name);
             misses.then(|| (key, (app.name.clone(), app.path.clone(), times)))
         })
         .collect();

@@ -23,7 +23,7 @@ const MOST_WORK: (u32, u32) = (512 * 1024, 12);
 
 /// How it looks and behaves. By name, so nothing of this PC goes along that
 /// was not thought of: no path, no screen, no folder, no consent and no key.
-const LOOK: [&str; 48] = [
+const LOOK: [&str; 45] = [
     "accent",
     "animations",
     "appTiles",
@@ -36,8 +36,6 @@ const LOOK: [&str; 48] = [
     "edge",
     "edgeGap",
     "focusIfRunning",
-    "groupLook",
-    "groupOpens",
     "hideInFullscreen",
     "homeTips",
     "hotkey",
@@ -64,7 +62,6 @@ const LOOK: [&str; 48] = [
     "showIndicators",
     "showLabels",
     "spacing",
-    "springs",
     "suggestNext",
     "surfaceColor",
     "surfaceStyle",

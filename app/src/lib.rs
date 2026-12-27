@@ -41,7 +41,6 @@ mod files;
 mod focus;
 mod foresight;
 mod habits;
-mod history;
 mod host;
 mod hotkeys;
 mod icon_cache;
@@ -239,7 +238,6 @@ fn begin() {
     #[cfg(windows)]
     capture_use::start();
     auto_profile::start();
-    history::start();
     running::start();
     bar::begin();
     // The program busy for a while: what is drawn goes on all the same

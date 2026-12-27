@@ -14,48 +14,9 @@ const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUwQ0JCR
 /// No installer of Booki is near this.
 const MOST: u64 = 200 * 1024 * 1024;
 
-/// What a version brings, told in one language: a line, the few things that
-/// are gained, and all of it in parts.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-#[serde(default)]
-pub(crate) struct Brings {
-    pub headline: String,
-    pub gains: Vec<[String; 2]>,
-    pub sections: Vec<(String, Vec<String>)>,
-}
-impl Brings {
-    /// It comes from outside: no more of it than there is room for.
-    fn kept(mut self) -> Self {
-        let cut = |text: &mut String, most: usize| {
-            *text = text
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(most)
-                .collect();
-        };
-        cut(&mut self.headline, 160);
-        self.gains.truncate(3);
-        for [name, says] in &mut self.gains {
-            cut(name, 40);
-            cut(says, 180);
-        }
-        self.sections.truncate(8);
-        for (name, notes) in &mut self.sections {
-            cut(name, 60);
-            notes.truncate(12);
-            notes.iter_mut().for_each(|note| cut(note, 700));
-        }
-        self
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Newer {
     pub version: String,
-    /// Of its installer; 0 when the list does not say.
-    pub size: u64,
-    /// By language.
-    pub news: HashMap<String, Brings>,
     url: String,
     signature: String,
 }
@@ -64,16 +25,11 @@ pub(crate) struct Newer {
 struct List {
     version: String,
     platforms: HashMap<String, One>,
-    /// Since 2.5: a list of before has none.
-    #[serde(default)]
-    news: HashMap<String, Brings>,
 }
 #[derive(Deserialize)]
 struct One {
     signature: String,
     url: String,
-    #[serde(default)]
-    size: u64,
 }
 
 const fn platform() -> &'static str {
@@ -105,13 +61,6 @@ fn newer(list: &str, own: &str) -> Result<Option<Newer>, String> {
     }
     Ok(Some(Newer {
         version: list.version.trim().trim_start_matches('v').into(),
-        size: one.size.min(MOST),
-        news: list
-            .news
-            .into_iter()
-            .take(12)
-            .map(|(lang, news)| (lang, news.kept()))
-            .collect(),
         url: one.url,
         signature: one.signature,
     }))
@@ -128,14 +77,6 @@ fn agent(most: Duration) -> ureq::Agent {
 }
 
 pub(crate) fn look() -> Result<Option<Newer>, String> {
-    // For the pictures and the tests on Windows: another list, or as if this
-    // were an older one. Never in a published Booki.
-    #[cfg(debug_assertions)]
-    if let Some(list) = std::env::var_os("BOOKI_UPDATE_LIST") {
-        let list = std::fs::read_to_string(list).map_err(|e| e.to_string())?;
-        let own = std::env::var("BOOKI_UPDATE_FROM").unwrap_or_else(|_| "0.0.1".into());
-        return newer(list.trim_start_matches('\u{feff}'), &own);
-    }
     let answer = agent(Duration::from_secs(20)).get(LIST).call();
     let mut answer = answer.map_err(|e| e.to_string())?;
     let list = answer.body_mut().with_config().limit(1024 * 1024);
@@ -149,9 +90,6 @@ fn plain(text: &str) -> Result<String, String> {
 }
 
 /// Whether it is as it was signed. Nothing of it is used before.
-pub(crate) fn is_ours(one: &Newer, file: &[u8]) -> Result<(), String> {
-    check(file, &one.signature, KEY)
-}
 fn check(file: &[u8], signature: &str, key: &str) -> Result<(), String> {
     let key = PublicKey::decode(&plain(key)?).map_err(|e| e.to_string())?;
     let signature = Signature::decode(&plain(signature)?).map_err(|e| e.to_string())?;
@@ -159,15 +97,8 @@ fn check(file: &[u8], signature: &str, key: &str) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// It was told to stop.
-pub(crate) const STOPPED: &str = "stopped";
-
-/// Bring it, telling how much of it there is, and of how much; `tells` says
-/// whether to go on. It is not checked yet.
-pub(crate) fn bring(
-    one: &Newer,
-    tells: impl Fn(u64, Option<u64>) -> bool,
-) -> Result<Vec<u8>, String> {
+/// Bring it, telling how much of it there is.
+pub(crate) fn bring(one: &Newer, tells: impl Fn(Option<f32>)) -> Result<Vec<u8>, String> {
     let answer = agent(Duration::from_secs(20 * 60)).get(&one.url).call();
     let mut answer = answer.map_err(|e| e.to_string())?;
     let whole = answer.body().content_length().filter(|size| *size > 0);
@@ -177,32 +108,22 @@ pub(crate) fn bring(
     let mut from = answer.body_mut().as_reader().take(MOST);
     let mut file = Vec::with_capacity(whole.unwrap_or(0) as usize);
     let mut part = vec![0; 64 * 1024];
-    let mut told = -1_i64;
+    let mut told = -1;
     loop {
         let more = from.read(&mut part).map_err(|e| e.to_string())?;
         if more == 0 {
             break;
         }
         file.extend_from_slice(&part[..more]);
-        // Once for each hundredth, or for each part when it is not known.
-        let here = file.len() as u64;
-        let now = whole.map_or(here, |whole| here * 100 / whole) as i64;
+        let done = whole.map(|whole| file.len() as f32 / whole as f32);
+        // Once for each hundredth.
+        let now = done.map_or(0, |done| (done * 100.0) as i32);
         if now != told {
             told = now;
-            // For who looks at how it is told, in the edition of tests.
-            #[cfg(debug_assertions)]
-            if let Some(slow) = std::env::var_os("BOOKI_UPDATE_SLOW") {
-                let slow = slow.to_string_lossy().parse().unwrap_or(0);
-                std::thread::sleep(Duration::from_millis(slow));
-            }
-            if !tells(here, whole) {
-                return Err(STOPPED.into());
-            }
+            tells(done);
         }
     }
-    if whole.is_some_and(|whole| whole != file.len() as u64) {
-        return Err("it did not come whole".into());
-    }
+    check(&file, &one.signature, KEY)?;
     Ok(file)
 }
 
@@ -279,30 +200,6 @@ mod tests {
         assert!(newer("<html>", "2.1.0").is_err());
         let plain = list("3.0.0").replace("https:", "http:");
         assert!(newer(&plain, "2.1.0").is_err());
-    }
-
-    #[test]
-    fn what_it_brings_is_told_by_language_and_a_list_of_before_has_none() {
-        let list = |more: &str| {
-            format!(
-                r#"{{"version":"3.0.0","platforms":{{"{}":{{"signature":"s","url":"https://a.b/c.exe","size":3}}}}{more}}}"#,
-                platform()
-            )
-        };
-        let old = newer(&list(""), "2.1.0").unwrap().unwrap();
-        assert!(old.news.is_empty() && old.size == 3);
-        let long = "x".repeat(900);
-        let news = format!(
-            r#","news":{{"es":{{"headline":"A\nb","gains":[["1","a"],["2","b"],["3","c"],["4","d"]],"sections":[["P",["{long}"]]]}}}}"#
-        );
-        let new = newer(&list(&news), "2.1.0").unwrap().unwrap();
-        let es = &new.news["es"];
-        assert_eq!((es.headline.as_str(), es.gains.len()), ("Ab", 3));
-        assert_eq!(es.sections[0].1[0].len(), 700);
-        // One that is not as it should be is no reason to stay behind.
-        assert!(newer(&list(r#","news":{"es":{}}"#), "2.1.0")
-            .unwrap()
-            .is_some());
     }
 
     #[test]

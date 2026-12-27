@@ -91,13 +91,10 @@ pub fn current(latitude: f64, longitude: f64) -> Result<Value, String> {
         &[
             ("latitude", latitude.to_string()),
             ("longitude", longitude.to_string()),
-            ("current", "temperature_2m,weather_code,is_day".into()),
-            ("hourly", "temperature_2m,weather_code,is_day".into()),
-            ("forecast_hours", (FORECAST_HOURS + 2).to_string()),
+            ("current", "temperature_2m,weather_code".into()),
             ("daily", "temperature_2m_max,temperature_2m_min".into()),
             ("timezone", "auto".into()),
-            // The next hours may be of tomorrow.
-            ("forecast_days", "2".into()),
+            ("forecast_days", "1".into()),
         ],
     )?;
     with_today_range(&data)
@@ -114,19 +111,6 @@ fn with_today_range(data: &Value) -> Result<Value, String> {
                 fields.insert(key.into(), value.clone());
             }
         }
-        let now = fields.get("time").and_then(Value::as_str).unwrap_or("");
-        let times = column(data, "hourly", "time").iter().enumerate();
-        // The hour that is under way is not one of the next.
-        let next = times.filter(|(_, time)| time.as_str().is_some_and(|time| time > now));
-        let hours: Vec<Value> = next
-            .take(FORECAST_HOURS)
-            .map(|(i, time)| {
-                let of = |key: &str| column(data, "hourly", key).get(i).cloned();
-                let of = |key: &str| of(key).unwrap_or(Value::Null);
-                serde_json::json!([time, of("weather_code"), of("temperature_2m"), of("is_day")])
-            })
-            .collect();
-        fields.insert("hours".into(), hours.into());
     }
     Ok(current)
 }

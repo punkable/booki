@@ -19,35 +19,6 @@ pub(crate) async fn profile_list() -> Vec<String> {
     util::blocking(names).await.unwrap_or_default()
 }
 
-/// The first things of the dock of each, to know it by: their names, their
-/// paths and what they are.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn seen_small() -> Vec<Small> {
-    let live = config::snapshot();
-    let of = |name: String| {
-        let kept = (name != live.last_profile)
-            .then(|| profile_store::preview(&profiles_dir(), &name).ok())
-            .flatten();
-        let pins = kept.map_or_else(|| live.pinned.clone(), |kept| kept.config.pinned);
-        let some = pins
-            .into_iter()
-            .filter(|pin| matches!(pin.kind.as_str(), "app" | "folder"));
-        let faces = some.take(4).map(|pin| (pin.name, pin.path, pin.kind));
-        Small {
-            name,
-            faces: faces.collect(),
-        }
-    };
-    names().into_iter().map(of).collect()
-}
-
-/// A profile in a list.
-#[derive(Clone, PartialEq, Debug)]
-pub(crate) struct Small {
-    pub name: String,
-    pub faces: Vec<(String, String, String)>,
-}
-
 pub(crate) fn names() -> Vec<String> {
     let mut names = Vec::new();
     if let Ok(entries) = std::fs::read_dir(profiles_dir()) {
@@ -71,8 +42,6 @@ fn rename_in_rules(rules: &mut config::ProfileRules, old: &str, new: &str) -> bo
     for name in [
         &mut rules.monitor_profile,
         &mut rules.schedule_profile,
-        &mut rules.game_profile,
-        &mut rules.headphones_profile,
         &mut rules.other_profile,
     ] {
         if name == old {
@@ -191,8 +160,7 @@ pub(crate) async fn profile_apply(
 
 /// About this PC and this person, and not about a way of working: a profile
 /// saved before one of these was changed does not bring back what it was.
-pub(crate) const PERSONS: [&str; 24] = [
-    "aiHelp",
+pub(crate) const PERSONS: [&str; 19] = [
     "appNotices",
     "assistantGlobal",
     "assistantModel",
@@ -208,13 +176,9 @@ pub(crate) const PERSONS: [&str; 24] = [
     "ignoredAppSuggestions",
     "ignoredUpdates",
     "language",
-    "lookForUpdates",
-    "menus",
     "nativeMaterial",
-    "parts",
     "pluginTerms",
     "profileRules",
-    "skippedUpdate",
     "usageRecommendationsEnabled",
 ];
 

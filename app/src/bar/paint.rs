@@ -169,11 +169,7 @@ impl Paint {
         let picture = picture.as_ref()?;
         let [x, y, ..] = *STANDS.lock().ok()?;
         Some((|| {
-            use windows::Win32::UI::WindowsAndMessaging::{
-                GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN,
-            };
-            let side = |what| unsafe { GetSystemMetrics(what) }.max(1) as f32;
-            let screen = [0.0, 0.0, side(SM_CXSCREEN), side(SM_CYSCREEN)];
+            let screen = [0.0, 0.0, 1920.0, 1080.0];
             let surface = self.surface([screen[2], screen[3]])?;
             self.draw(&surface, 1.0, |pen| {
                 pen.through(picture, screen, screen, Corner::Round(0.0))
@@ -206,12 +202,6 @@ impl Paint {
                     self.compositor.CreateColorBrushWithColor(plain)?.cast()
                 }
             };
-        }
-        if let Back::Dew(dark) = back {
-            match super::vivid::dew(&self.compositor, &blur, dark) {
-                Ok(brush) => return brush.cast(),
-                Err(error) => log::warn!("bar: there is no dew here: {error}"),
-            }
         }
         if back == Back::Vivid {
             match super::vivid::vivid(&self.compositor, &blur) {
@@ -680,18 +670,6 @@ impl Pen<'_> {
         Ok(())
     }
 
-    /// Nothing is left there: something else has this shape and stands on it.
-    pub(super) fn bite(&self, at: Box4, radius: f32) -> Result<()> {
-        let shape = self.shape(at, Corner::Round(radius))?;
-        let none = self.brush(([0; 3], 0.0))?;
-        unsafe {
-            self.on.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
-            self.on.FillGeometry(&shape, &none, None);
-            self.on.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
-        }
-        Ok(())
-    }
-
     /// A surface of the dock: its fill, and what its material is like.
     pub(super) fn material(&self, at: Box4, radius: f32, fill: Tint, skin: &Skin) -> Result<()> {
         let round = Corner::Round(radius);
@@ -700,7 +678,6 @@ impl Pen<'_> {
             Finish::Plain => {}
             Finish::Grain => self.grain(at, round)?,
             Finish::Polished => self.polish(at, radius, skin)?,
-            Finish::Dew(foot) => return self.dew(at, radius, foot, skin),
         }
         if skin.finish != Finish::Polished {
             self.line(at, round, 1.0, skin.line)?;
@@ -720,24 +697,6 @@ impl Pen<'_> {
         let shade = if skin.dark { 0.3 } else { 0.1 };
         self.line(at, round, 1.0, ([0; 3], shade))?;
         let edge = [(0.0, light(0.5)), (0.5, light(0.24)), (1.0, light(0.16))];
-        self.poured(at, round, &edge, Some(1.0))
-    }
-
-    /// Deeper towards its foot, and the light that catches its upper edge.
-    pub(super) fn dew(
-        &self,
-        at: Box4,
-        radius: f32,
-        foot: crate::colour::Rgb,
-        skin: &Skin,
-    ) -> Result<()> {
-        let round = Corner::Round(radius);
-        self.poured(at, round, &[(0.0, (foot, 0.0)), (1.0, (foot, 0.34))], None)?;
-        // So that it has an edge on white too.
-        let shade = if skin.dark { 0.24 } else { 0.07 };
-        self.line(at, round, 1.0, ([0; 3], shade))?;
-        let [top, low] = if skin.dark { [0.34, 0.07] } else { [1.0, 0.34] };
-        let edge = [(0.0, ([255; 3], top)), (1.0, ([255; 3], low))];
         self.poured(at, round, &edge, Some(1.0))
     }
 
@@ -790,18 +749,6 @@ impl Pen<'_> {
             }
         }
         Ok(())
-    }
-
-    /// A colour that goes along a card and fades, from one place to another.
-    pub(super) fn washed(
-        &self,
-        at: Box4,
-        (colour, much): Tint,
-        [from, to]: [f32; 2],
-    ) -> Result<()> {
-        let all = [(0.0, (colour, much)), (1.0, (colour, 0.0))];
-        let ends = [[at[0] + from, at[1]], [at[0] + to, at[1]]];
-        self.poured_along(at, Corner::Round(0.0), &all, None, ends)
     }
 
     /// Colours from one end of a shape to the other.
@@ -1172,44 +1119,6 @@ impl Pen<'_> {
         Ok(())
     }
 
-    /// One line that fades where there is no more room, instead of giving up
-    /// its last letters for three dots.
-    pub(super) fn fading(&self, text: &str, at: Box4, how: Type, tint: Tint) -> Result<()> {
-        let [x, y, w, h] = at;
-        let long = self.wide(text, how).ceil() + 2.0;
-        if long <= w || w <= 0.0 {
-            return self.words(text, at, how, tint);
-        }
-        let stops = [(0.0, 1.0), (1.0, 0.0)].map(|(position, much)| D2D1_GRADIENT_STOP {
-            position,
-            color: colour(([0; 3], much)),
-        });
-        let ends = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-            startPoint: Vector2::new(x + (w - h * 1.2).max(w * 0.5), y),
-            endPoint: Vector2::new(x + w, y),
-        };
-        unsafe {
-            let on: &ID2D1RenderTarget = self.on;
-            let stops =
-                on.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)?;
-            let brush = self.on.CreateLinearGradientBrush(&ends, None, &stops)?;
-            let layer = D2D1_LAYER_PARAMETERS1 {
-                contentBounds: rect([x, y - 2.0, w, h + 4.0]),
-                geometricMask: ManuallyDrop::new(None),
-                maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                maskTransform: Matrix3x2::identity(),
-                opacity: 1.0,
-                opacityBrush: ManuallyDrop::new(Some(brush.cast()?)),
-                layerOptions: D2D1_LAYER_OPTIONS1_NONE,
-            };
-            self.on.PushLayer(&layer, None);
-            let done = self.words(text, [x, y, long, h], how, tint);
-            self.on.PopLayer();
-            drop(ManuallyDrop::into_inner(layer.opacityBrush));
-            done
-        }
-    }
-
     pub(super) fn words(&self, text: &str, at: Box4, how: Type, tint: Tint) -> Result<()> {
         if text.is_empty() {
             return Ok(());
@@ -1558,23 +1467,6 @@ impl Pixels {
     }
 
     /// Its colours as an effect leaves them: how much colour, and how much light.
-    /// The colour it is remembered by: the more of one it has, the more a point
-    /// counts.
-    pub(super) fn colour(&self) -> crate::colour::Rgb {
-        let step = (self.data.len() / 4 / 4096).max(1) * 4;
-        let (mut sum, mut all) = ([0.0_f32; 3], 0.0_f32);
-        for at in (0..self.data.len().saturating_sub(3)).step_by(step) {
-            // Blue goes first in here.
-            let [b, g, r] = [0, 1, 2].map(|part| f32::from(self.data[at + part]));
-            let far = r.max(g).max(b) - r.min(g).min(b);
-            let much = 0.02 + (far / 255.0).powi(2);
-            for (sum, part) in sum.iter_mut().zip([r, g, b]) {
-                *sum += part * much;
-            }
-            all += much;
-        }
-        sum.map(|part| (part / all.max(0.001)) as u8)
-    }
     pub(super) fn coloured(mut self, how: [f32; 2]) -> Self {
         let all = super::vivid::matrix(how);
         for one in self.data.as_chunks_mut::<4>().0 {

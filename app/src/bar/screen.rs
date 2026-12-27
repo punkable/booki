@@ -20,7 +20,7 @@ use super::words::{words, Now};
 use super::{cards, paint::Pixels, Call};
 use crate::config::{self, Config};
 use crate::{dock_window, native_text, win};
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -50,8 +50,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionDrawingSurface, CompositionEasingFunction,
-    CompositionRoundedRectangleGeometry, CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
+    CompositionDrawingSurface, CompositionEasingFunction, CompositionRoundedRectangleGeometry,
+    CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
 };
 use windows_numerics::{Vector2, Vector3};
 
@@ -261,8 +261,6 @@ pub(super) struct Shown {
     pub visual: SpriteVisual,
     /// How far it still is from its place, along the bar.
     pub shift: f32,
-    /// The bars that dance while it plays, moved by Windows.
-    bars: RefCell<Option<(ContainerVisual, [u32; 5])>>,
     faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
     face: usize,
 }
@@ -283,8 +281,7 @@ pub(super) struct Stage {
     pub(super) root: ContainerVisual,
     ground: Ground,
     pub(super) row: ContainerVisual,
-    /// Out, in, and out when what arrives gives a little.
-    pub(super) ease: [CompositionEasingFunction; 3],
+    pub(super) ease: [CompositionEasingFunction; 2],
     pub(super) cfg: Config,
     pub(super) world: World,
     pub(super) around: Around,
@@ -303,8 +300,6 @@ pub(super) struct Stage {
     /// change is taken for hers.
     pub(super) spell: Option<super::magic::Spell>,
     pub(super) casts: Option<Instant>,
-    /// When to look again whether the dock is still being changed.
-    pub(super) looks_at: Option<Instant>,
     /// Where the bar was before the last change.
     pub(super) bar_was: [f32; 4],
     /// How far from its place it is, in pixels, over who dictates.
@@ -356,12 +351,6 @@ pub(super) struct Stage {
     pub(super) liquid: super::liquid::Liquid,
     pub(super) flows_until: Option<Instant>,
     pub(super) press: Option<Press>,
-    /// What was asked for at an hour that has not come.
-    pub(super) laters: Vec<super::wishes::Later>,
-    /// Since when the pointer is on the tile it is on.
-    pub(super) over_since: Instant,
-    /// The widget whose end the pointer is on.
-    pub(super) end: Option<String>,
     /// What has the keyboard, and what had it.
     pub(super) focus: Option<usize>,
     pub(super) keyed: usize,
@@ -417,8 +406,6 @@ impl Stage {
         let ease = [
             curve([0.12, 0.8], [0.2, 1.0])?,
             curve([0.4, 0.0], [0.9, 0.6])?,
-            // It goes past its place by a twentieth, and is back.
-            curve([0.22, 1.2], [0.36, 1.1])?,
         ];
         let hands = Hands::new(false)?;
         let notch = Notch::new(&paint)?;
@@ -440,10 +427,7 @@ impl Stage {
             paint,
             cfg: Config::default(),
             world: World::default(),
-            around: Around {
-                week_start: super::gauges::week_start(),
-                ..Around::default()
-            },
+            around: Around::default(),
             drop_gap: None,
             skin: None,
             layout: layout(
@@ -464,7 +448,6 @@ impl Stage {
             goes: None,
             spell: None,
             casts: None,
-            looks_at: None,
             bar_was: [0.0; 4],
             lift: 0,
             glides: false,
@@ -499,9 +482,6 @@ impl Stage {
             liquid: Default::default(),
             flows_until: None,
             press: None,
-            over_since: Instant::now(),
-            laters: crate::brain::read(|all| all.laters.clone()),
-            end: None,
             focus: None,
             keyed: 0,
             target: None,
@@ -630,9 +610,6 @@ impl Stage {
             self.renew_flyout();
             self.renew_gauge();
             self.renew_menu();
-            if self.desk.hunt.is_some() {
-                self.look_for_hits();
-            }
             // Windows' theme and text size among the rest: only what is
             // different is painted.
             self.renew_prefs();
@@ -647,14 +624,12 @@ impl Stage {
         let sight = &mut self.notch.sight;
         match news {
             News::Scene(scene) => {
-                self.see_changes(at);
                 let next = self.comings.look(scene, at);
                 self.follow(next);
             }
             News::Still(still) => self.comings.still(still && self.cfg.capture_visible, at),
             News::Media(media) => {
                 seen.media = media.filter(|media| !media.title.is_empty());
-                seen.song_at = crate::clock::now_ms();
                 sight.media(seen.media.clone(), at);
             }
             News::Place(place) => sight.place = place,
@@ -663,10 +638,6 @@ impl Stage {
             News::Tray(files) => sight.tray = files,
             News::Download(goes) => {
                 sight.download(&goes, at);
-                // Booki's own is not something that was asked to be saved.
-                if goes.id == crate::updates::JOB {
-                    return;
-                }
                 self.desk.fetches.progress(&goes);
                 let told = Told::download(&goes, words(native_text::current()));
                 seen.told.insert("collector".into(), told);
@@ -690,9 +661,6 @@ impl Stage {
             News::Trash(many) => self.around.trash = many,
             News::Load(load) => {
                 self.desk.trace.add(&load);
-                seen.past.push((load.of("cpu") / 100.0).clamp(0.0, 1.0));
-                let old = seen.past.len().saturating_sub(40);
-                seen.past.drain(..old);
                 seen.load = Some(load);
             }
             News::Devices(all) => {
@@ -728,7 +696,6 @@ impl Stage {
                 self.world = *world;
                 self.world.animates = self.world.animations;
                 self.world.follow(self.cfg.animations);
-                super::motion::gives(self.cfg.springs);
                 self.hint.calm = !self.world.animations;
                 super::panel::read_at(self.world.text_scale);
             }
@@ -1024,7 +991,6 @@ impl Stage {
             faces,
             face: 0,
             shift: 0.0,
-            bars: RefCell::default(),
         })
     }
 
@@ -1059,12 +1025,6 @@ impl Stage {
         self.lost.set(false);
     }
 
-    pub(super) fn paint_all(&self) {
-        for at in 0..self.shown.len() {
-            self.paint_tile(at);
-        }
-    }
-
     pub(super) fn paint_tile(&self, at: usize) {
         let (Some(shown), Some(skin)) = (self.shown.get(at), &self.skin) else {
             return;
@@ -1081,9 +1041,6 @@ impl Stage {
             focus: self.focus == Some(at),
             dots: self.cfg.show_indicators,
             launching: acts::starting(self, shown),
-            end: self.end.as_ref() == Some(&shown.tile.id),
-            goes: self.gallery_open(),
-            still: !self.world.animations,
             find: &find,
         };
         let width = if self.vertical() {
@@ -1103,83 +1060,6 @@ impl Stage {
                 log::warn!("bar: {} was not drawn: {error}", shown.tile.name);
             }
         }
-        if let Err(error) = self.dance(shown, width, &look) {
-            log::debug!("bar: {error}");
-        }
-    }
-
-    /// The bars of what plays: made once, and from there on it is Windows that
-    /// moves them. Nothing is painted because they dance.
-    fn dance(&self, shown: &Shown, width: f32, look: &Look) -> Result<()> {
-        use super::songs;
-        let size = look.size;
-        let card = match &shown.tile.face {
-            Face::Card(card) if !look.over && !look.still && !self.vertical() => Some(card),
-            _ => None,
-        };
-        let card = card.filter(|card| songs::dances(card, width, size));
-        let mut kept = shown.bars.borrow_mut();
-        let Some(card) = card else {
-            if let Some((bars, _)) = kept.take() {
-                shown.visual.Children()?.Remove(&bars)?;
-            }
-            return Ok(());
-        };
-        let ink = songs::bars_ink(card, look);
-        let scale = self.scale;
-        let is = [width, size, scale].map(f32::to_bits);
-        let is = [
-            is[0],
-            is[1],
-            is[2],
-            u32::from(ink[0]) << 8 | u32::from(ink[1]),
-            ink[2].into(),
-        ];
-        if kept.as_ref().is_some_and(|(_, was)| *was == is) {
-            return Ok(());
-        }
-        if let Some((bars, _)) = kept.take() {
-            shown.visual.Children()?.Remove(&bars)?;
-        }
-        let compositor = &self.paint.compositor;
-        let all = compositor.CreateContainerVisual()?;
-        let [left, middle] = songs::dances_at([ROOM, ROOM, width, size], size);
-        let [wide, tall] = songs::BAR.map(|side| (side * size * scale).round().max(2.0));
-        let colour = windows::UI::Color {
-            A: 255,
-            R: ink[0],
-            G: ink[1],
-            B: ink[2],
-        };
-        let brush = compositor.CreateColorBrushWithColor(colour)?;
-        // None goes with another: they are different long.
-        let steps = [
-            (0.92, [0.35, 0.8, 0.45, 0.95]),
-            (1.14, [0.7, 0.3, 1.0, 0.5]),
-            (0.84, [1.0, 0.45, 0.75, 0.3]),
-            (1.26, [0.5, 0.95, 0.35, 0.8]),
-            (1.02, [0.8, 0.4, 0.9, 0.55]),
-        ];
-        for (nth, (long, ways)) in steps.into_iter().enumerate() {
-            let bar = compositor.CreateSpriteVisual()?;
-            bar.SetBrush(&brush)?;
-            bar.SetSize(Vector2::new(wide, tall))?;
-            let x = ((left + nth as f32 * songs::step(size)) * scale).round();
-            bar.SetOffset(Vector3::new(x, (middle * scale - tall / 2.0).round(), 0.0))?;
-            bar.SetCenterPoint(Vector3::new(0.0, tall / 2.0, 0.0))?;
-            let moves = compositor.CreateVector3KeyFrameAnimation()?;
-            for (at, way) in ways.iter().chain(&ways[..1]).enumerate() {
-                let part = at as f32 / ways.len() as f32;
-                moves.InsertKeyFrame(part, Vector3::new(1.0, *way, 1.0))?;
-            }
-            moves.SetDuration(Duration::from_secs_f32(long).into())?;
-            moves.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
-            bar.StartAnimation(windows::core::h!("Scale"), &moves)?;
-            all.Children()?.InsertAtTop(&bar)?;
-        }
-        shown.visual.Children()?.InsertAtTop(&all)?;
-        *kept = Some((all, is));
-        Ok(())
     }
 
     /// The fill and the outline of the bar, its shadow and the blur behind it.
@@ -1240,11 +1120,6 @@ impl Stage {
                     _ => ([pad / 3.0, pad * 2.0 / 3.0], 0.16),
                 };
                 pen.shadow(box4, radius / self.scale, falls, ([0; 3], much))?;
-                if matches!(skin.finish, Finish::Dew(_)) {
-                    // It almost touches what is under it.
-                    let near = [1.0, 2.5];
-                    pen.shadow(box4, radius / self.scale, near, ([0; 3], 0.2))?;
-                }
             }
             pen.material(box4, radius / self.scale, skin.fill, skin)
         })
@@ -1790,7 +1665,6 @@ impl Stage {
     pub(super) fn slide(&self, out: bool) -> Duration {
         let near = self.over_the_taskbar();
         let long = match out {
-            true if self.cfg.springs => Duration::from_millis(330),
             true => super::motion::DOCK_COMES,
             false => super::motion::DOCK_GOES,
         };
@@ -1816,11 +1690,7 @@ impl Stage {
             };
             let rise = self.base();
             let away = Vector3::new(hidden[0], hidden[1], 0.0) + rise;
-            let ease = &self.ease[match out {
-                true if self.cfg.springs => 2,
-                true => 0,
-                false => 1,
-            }];
+            let ease = &self.ease[usize::from(!out)];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
             let much = compositor.CreateScalarKeyFrameAnimation()?;
             // Turned round half way, it goes on from where it is: from the
@@ -1861,9 +1731,7 @@ impl Stage {
     /// How long until something changes by itself.
     fn until_next(&self) -> Duration {
         let ticks = |shown: &Shown| match &shown.tile.face {
-            Face::Card(card) => {
-                matches!(card.body, cards::Body::Lines { .. }) || card.part.is_some()
-            }
+            Face::Card(card) => matches!(card.body, cards::Body::Lines { .. }),
             _ => false,
         };
         let mut wait = Duration::from_secs(60);
@@ -1937,7 +1805,6 @@ impl Stage {
         self.desk_hands();
         self.prefs_hands();
         self.due();
-        self.follow_open();
         // After all that may give her something else to do.
         self.beat_talk();
         if self.lost.get() || self.paint.gone() {

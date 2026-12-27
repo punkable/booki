@@ -144,28 +144,6 @@ pub(super) fn inked(dark: bool) -> [f32; 2] {
     ]
 }
 
-/// The dew: as Windows blurs it, with its colours put back and more.
-pub(super) fn dew(
-    compositor: &Compositor,
-    behind: &CompositionBrush,
-    dark: bool,
-) -> Result<CompositionEffectBrush> {
-    let name = HSTRING::from("behind");
-    let source = CompositionEffectSourceParameter::Create(&name)?.cast()?;
-    let effect: IGraphicsEffect = coloured(source, dewed(dark)).into();
-    let brush = compositor.CreateEffectFactory(&effect)?.CreateBrush()?;
-    brush.SetSourceParameter(&name, behind)?;
-    Ok(brush)
-}
-pub(super) fn dewed(dark: bool) -> [f32; 2] {
-    [
-        // By night a white window behind has to lose its light, and a colour
-        // must not: the more it has, the more it keeps.
-        if dark { 2.7 } else { 1.5 },
-        super::skin::DEW_LIGHT[usize::from(!dark)],
-    ]
-}
-
 pub(super) fn vivid(
     compositor: &Compositor,
     behind: &CompositionBrush,

@@ -352,13 +352,8 @@ fn put(config: &Config) -> Result<(), String> {
 }
 
 /// Take a consistent snapshot under the same lock used by settings writes.
-/// `last`: one of the same update, made a while ago, that this one replaces.
-pub fn backup_for_update(last: Option<&std::path::Path>) -> Result<std::path::PathBuf, String> {
+pub fn backup_for_update() -> Result<(), String> {
     flush()?;
     let _disk = DISK.lock().map_err(|e| e.to_string())?;
-    let new = crate::update_backup::snapshot(&config_dir())?;
-    if let Some(last) = last.filter(|last| **last != new) {
-        let _ = fs::remove_dir_all(last);
-    }
-    Ok(new)
+    crate::update_backup::snapshot(&config_dir()).map(|_| ())
 }

@@ -1,7 +1,6 @@
 //! The bar and the notch come out and go, and what is due at each moment.
 use super::comings::{Habit, Move};
-use super::notes::{Note, Tone};
-use super::panel::Panel;
+use super::notes::Note;
 use super::screen::Stage;
 use super::words::words;
 use crate::config::PinnedApp;
@@ -203,29 +202,6 @@ impl Stage {
         }
     }
 
-    /// Whether the dock is being changed: by her, or in Settings. It is not to
-    /// leave in the middle of it, nor before how it is left was seen.
-    pub(super) fn see_changes(&mut self, now: Instant) {
-        const HERS: Duration = Duration::from_secs(5);
-        const MINE: Duration = Duration::from_millis(1200);
-        // Not "dock": there is chosen when it hides, and it is seen to.
-        const PAGES: [&str; 4] = ["apps", "widgets", "appearance", "assistant"];
-        let awaited = self.casts.is_some_and(|until| now < until);
-        let hers = awaited || self.spell.is_some() || self.desk.chat.works();
-        let mine = self.desk.prefs.as_ref().is_some_and(|open| {
-            PAGES.contains(&open.state.page)
-                && open.panel.has_keyboard()
-                // Over what is read it would only be in the way.
-                && !open.panel.is_under(self.bar)
-        });
-        let out = self.comings.out();
-        let more = [(hers, HERS), (mine, MINE)];
-        let more = more.into_iter().find(|(yes, _)| *yes && out);
-        self.comings.keep(more.map(|(_, more)| more), now);
-        // Nothing says that another window came to the front.
-        self.looks_at = more.map(|_| now + Duration::from_millis(600));
-    }
-
     /// What was due by now. False when nothing was.
     pub(super) fn due(&mut self) {
         let now = Instant::now();
@@ -240,19 +216,9 @@ impl Stage {
                 } else {
                     self.notch_goes_at = Some(now + Duration::from_millis(15));
                 }
-            } else if self.desk.in_notch {
-                if self.desk.said().any(Panel::covers) {
-                    self.notch.speaks(true);
-                } else {
-                    self.notch_goes_at = Some(now + Duration::from_millis(15));
-                }
             }
         }
-        if self.uncover_at.take_if(|at| now >= *at).is_some()
-            && self.desk.card_open.is_none()
-            && !self.desk.in_notch
-        {
-            self.notch.speaks(false);
+        if self.uncover_at.take_if(|at| now >= *at).is_some() && self.desk.card_open.is_none() {
             self.notch.covered(false);
             self.wake();
         }
@@ -283,21 +249,17 @@ impl Stage {
         if let Some((id, _)) = self.starting.take_if(|(_, at)| now >= *at) {
             self.repaint(&id);
         }
-        self.see_changes(now);
         let next = self.comings.due(now);
         self.follow(next);
         self.due_notes(now);
-        self.due_laters();
         self.due_gauge(now);
         self.due_flyout(now);
-        self.due_menu(now);
         self.hint.due(now);
         self.tell_name(now);
         self.see_hint(now);
     }
 
     pub(super) fn next_due(&self) -> Option<Instant> {
-        let now = Instant::now();
         [
             self.leaves_at,
             self.notch_goes_at,
@@ -310,11 +272,8 @@ impl Stage {
             self.desk.next(),
             self.gauge_due(),
             self.desk.fly_waits.map(|(at, _)| at),
-            self.desk.menu_waits.as_ref().map(|(at, ..)| *at),
             self.hint.gone_at,
             self.comings.next(),
-            self.looks_at,
-            self.next_later(now),
         ]
         .into_iter()
         .flatten()
@@ -371,6 +330,6 @@ impl Stage {
         let text = words(native_text::current()).get("notch.batteryLow");
         let mut note = Note::news("battery", text, Vec::new()).says(format!("{level:.0}%"));
         note.urgent = true;
-        self.say(note.toned(Tone::Danger));
+        self.say(note);
     }
 }

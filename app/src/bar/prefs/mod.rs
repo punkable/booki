@@ -9,14 +9,11 @@ pub(crate) mod home;
 mod keys;
 pub(crate) mod look;
 mod pages;
-pub(crate) mod parts;
 pub(crate) mod profiles;
-pub(crate) mod start;
 mod strip;
 pub(crate) mod themes;
 pub(crate) mod told;
 pub(crate) mod tools;
-pub(crate) mod update;
 pub(crate) mod widgets;
 
 use super::field::Field;
@@ -36,7 +33,6 @@ pub(crate) use pages::coin;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::OnceLock;
-pub(crate) use update::Update;
 
 /// What a control of Settings does.
 #[derive(Clone, PartialEq, Debug)]
@@ -87,8 +83,6 @@ pub(crate) struct Facts {
     pub taken: Vec<String>,
     pub version: String,
     pub update: Update,
-    /// When it was looked for last, in milliseconds; 0: not yet.
-    pub looked: i64,
     /// What Booki did by itself, and what it has learned.
     pub deeds: Option<Vec<told::Deed>>,
     pub learned: told::Learned,
@@ -101,9 +95,6 @@ pub(crate) struct Facts {
     pub shelf: Option<Shelf>,
     pub missing: HashSet<String>,
     pub ideas: Vec<home::Idea>,
-    /// What of the dock is used the most, on how many days, and how many are
-    /// known; 0: too few.
-    pub most: Option<Most>,
     pub weight: Option<crate::metrics::AppUsage>,
     /// What it took before this window was open, in megabytes.
     pub rest: Option<u64>,
@@ -122,10 +113,6 @@ pub(crate) struct Facts {
     pub clip_failed: bool,
 }
 
-/// Apps by their name and path, with the days they were used on; and how many
-/// days are known.
-pub(crate) type Most = (Vec<(String, String, usize)>, usize);
-
 /// The apps of this PC, and what each path opens.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub(crate) struct Shelf {
@@ -133,8 +120,21 @@ pub(crate) struct Shelf {
     pub keys: std::collections::HashMap<String, String>,
     /// How many days Booki has seen; 0: too few.
     pub known: usize,
-    /// The person's own folders: which one, and where it is.
-    pub folders: Vec<(String, String)>,
+}
+
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) enum Update {
+    #[default]
+    Unknown,
+    /// This copy is not updated by itself.
+    Dev,
+    Looking,
+    None,
+    Failed,
+    /// Its version; whether Booki can put it by itself.
+    There(String, bool),
+    Coming(Option<f32>),
+    Ready(String),
 }
 
 pub(crate) struct Prefs {
@@ -148,8 +148,6 @@ pub(crate) struct Prefs {
     pub written: String,
     /// The shortcut that is being listened for.
     pub listens: Option<&'static str>,
-    /// The settings were put back as they came, and it can be undone.
-    pub undoes: bool,
     /// What was pressed once and has to be pressed again.
     pub armed: Option<&'static str>,
     pub facts: Facts,
@@ -159,10 +157,8 @@ pub(crate) struct Prefs {
     pub sought: Option<String>,
     /// What is worn while the hand is on it, and its name.
     pub trying: Option<(Value, String)>,
-    /// Something that moves is seen in the viewer now.
+    /// The way to move that is seen in the viewer now.
     pub shows: bool,
-    /// What was changed last in Appearance.
-    pub changed: Option<look::Changed>,
     /// How it looked before another theme was put on.
     pub before: Option<Value>,
     /// A colour of one's own is being made; the last one, and its hue.
@@ -186,14 +182,6 @@ pub(crate) struct Prefs {
     pub news: bool,
     /// First steps were sent away; which tip is told.
     pub setup_seen: bool,
-    /// Which of the first steps.
-    pub step: usize,
-    /// The menu that is being changed.
-    pub kind: &'static str,
-    /// What the dock is seen with: nothing, a window or all the screen taken;
-    /// and which news the notch is seen with.
-    pub at_what: u8,
-    pub heard: String,
     pub tip: usize,
     /// The profile that is being named.
     pub about: String,
@@ -232,13 +220,11 @@ impl Default for Prefs {
             written: String::new(),
             listens: None,
             armed: None,
-            undoes: false,
             facts: Facts::default(),
             told: None,
             sought: None,
             trying: None,
             shows: false,
-            changed: None,
             before: None,
             making: false,
             mine: String::new(),
@@ -253,10 +239,6 @@ impl Default for Prefs {
             refused: None,
             news: false,
             setup_seen: false,
-            step: 0,
-            kind: "app",
-            at_what: 1,
-            heard: "notchLive.media".into(),
             tip: 0,
             about: String::new(),
             review: None,
@@ -291,17 +273,11 @@ const GROUPS: [(&str, &[Page]); 4] = [
     ),
     (
         "nav.booki",
-        &[
-            ("updates", "updates.title", "refresh", "#4a7f86"),
-            ("system", "overhaul.system", "settings", "#66707d"),
-        ],
+        &[("system", "overhaul.system", "settings", "#66707d")],
     ),
 ];
 /// Pages that hang from another one, and are not in the list at the side.
-const UNDER: [(&str, Page); 7] = [
-    ("home", ("parts", "parts.title", "grid", "#5b61c4")),
-    ("parts", ("menus", "menus.title", "list", "#0c8387")),
-    ("home", ("start", "start.title", "sparkles", "#c8763a")),
+const UNDER: [(&str, Page); 4] = [
     ("home", ("activity", "activity.title", "clock", "#cf6a1c")),
     ("apps", ("widgets", "tab.widgets", "widgets", "#7b5cc9")),
     (
@@ -332,7 +308,6 @@ pub(crate) fn page_of(name: &str) -> Option<&'static str> {
         "notices" => "notch",
         "clipboard" => "widgets",
         "apps:add" => "apps",
-        name if name.starts_with("menus:") => "menus",
         name if name.starts_with("widget:") || name == "widgets:add" => "widgets",
         name => name,
     };
@@ -528,7 +503,7 @@ impl Prefs {
         let mut cells = page.cells;
         let field = cells.iter().find(|cell| cell.writes());
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
-        self.side(&mut cells, h, (words, &parts::hidden(&now["parts"])));
+        self.side(&mut cells, h, words);
         let sheet = Sheet {
             title: words.get("m.settings").trim_end_matches('…').into(),
             size,
@@ -546,20 +521,15 @@ impl Prefs {
             },
             tint: None,
             letters: false,
-            tone: None,
-            joint: Default::default(),
         };
         (sheet, there)
     }
 
     /// The pages, and the place to look for a setting.
-    fn side(&self, cells: &mut Vec<Cell>, h: f32, (words, hidden): (&Words, &[&str])) {
+    fn side(&self, cells: &mut Vec<Cell>, h: f32, words: &Words) {
         let x = 14.0;
         let wide = SIDE - 24.0;
-        let mut here = self.page;
-        while let Some((id, ..)) = over(here) {
-            here = id;
-        }
+        let here = over(self.page).map_or(self.page, |(id, ..)| id);
         let mut all = Vec::new();
         // Its name leads to what it is.
         let about = Cell::new([x, 11.0, wide, 36.0], Look::Line2, words.get("ab.title"));
@@ -610,9 +580,6 @@ impl Prefs {
                     y += head + 6.0;
                 }
                 for (id, name, glyph, hue) in pages {
-                    if hidden.contains(id) {
-                        continue;
-                    }
                     let hue = parse(hue).unwrap_or_default();
                     let look = Look::Nav(glyph, hue);
                     let cell = Cell::new([x, y, wide, tall], look, words.get(name));
@@ -622,8 +589,7 @@ impl Prefs {
                 }
             }
         } else {
-            let mut found = find(query, words);
-            found.retain(|(_, page)| !hidden.contains(page));
+            let found = find(query, words);
             if found.is_empty() {
                 let place = [x + 8.0, y, wide - 16.0, 40.0];
                 all.push(Cell::new(

@@ -29,15 +29,12 @@ pub(crate) enum From {
     Copy,
 }
 
-pub(super) const LABELS: [(&str, &str); 41] = [
-    ("parts", "parts.title"),
-    ("menus", "menus.title"),
+const LABELS: [(&str, &str); 38] = [
     ("pinned", "workspace.pinned"),
     ("suggestNext", "learn.title"),
     ("weeklyReview", "learn.title"),
     ("assistantWeekly", "learn.title"),
     ("assistantModel", "assist.title"),
-    ("aiHelp", "assist.title"),
     ("assistantGlobal", "assist.title"),
     ("notices", "notices.title"),
     ("theme", "ap.theme"),
@@ -98,12 +95,6 @@ pub(super) fn page(to: &mut Build) {
     }
     if let Some(file) = to.state.carry.asks.clone() {
         return super::carry::asks(to, &file);
-    }
-    if !to.on("parts.profiles", true) {
-        // What is left of this page is of everybody.
-        to.title("cloud", to.t("system.copies"), to.t("system.copiesHint"));
-        super::carry::section(to);
-        return copies(to);
     }
     to.title("copy", to.t("tab.profiles"), to.t("prof.pageHint"));
     let all = to.state.facts.profiles.clone();
@@ -183,16 +174,8 @@ fn card(to: &mut Build, one: &Profile, [x, y, w, h]: [f32; 4], on: Option<bool>)
     }
     let name = [x + 14.0, y + 122.0, w - 64.0, 20.0];
     to.push(Cell::new(name, words(14.0, true, false), &*one.name));
-    let why = {
-        let rules = to.now["profileRules"].clone();
-        let rules = serde_json::from_value(rules).unwrap_or_default();
-        let why = super::super::menu::why_on(&rules, &one.name, on == Some(true), to.words);
-        // What is chosen by hand says better that it keeps itself.
-        (why != to.t("prof.byHand") && !why.is_empty()).then_some(why)
-    };
     let says = match on {
         _ if one.recovered => to.t("integral.profileRecovered").to_string(),
-        Some(_) if why.is_some() => why.unwrap_or_default(),
         None => to.t("prof.unsaved").into(),
         Some(true) => to.t("prof.autoSave").into(),
         Some(false) => one.now.as_ref().map_or(String::new(), |now| {
@@ -282,19 +265,9 @@ fn by_itself(to: &mut Build, all: Option<&[Profile]>) {
     }
     let rules = [
         (
-            "profileRules.gameProfile",
-            "autoProf.game",
-            "autoProf.gameHint",
-        ),
-        (
             "profileRules.monitorProfile",
             "autoProf.monitor",
             "autoProf.monitorHint",
-        ),
-        (
-            "profileRules.headphonesProfile",
-            "autoProf.headphones",
-            "autoProf.headphonesHint",
         ),
         (
             "profileRules.scheduleProfile",

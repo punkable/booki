@@ -121,12 +121,6 @@ pub(crate) fn write(style: &mut Value, id: &str, text: &str, now: i64) -> bool {
     true
 }
 
-/// One more, with this in it.
-pub(crate) fn add(style: &mut Value, text: &str, now: i64) -> bool {
-    apply(&Scribble::New, style, now, format!("n{now:x}"))
-        && write(style, &active(style).id, text.trim(), now)
-}
-
 /// Do it on what the widget keeps. Says whether something changed.
 pub(crate) fn apply(what: &Scribble, style: &mut Value, now: i64, id: String) -> bool {
     let mut all = notes(style);

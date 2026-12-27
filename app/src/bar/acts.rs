@@ -39,25 +39,11 @@ pub(super) struct Press {
     /// Not right on a tile: a click still goes to the nearest one, but it is
     /// the bar that is dragged.
     pub beside: bool,
-    /// The end of a widget is being pulled: how long it was, where on the
-    /// screen it was taken and whether it has been another length since.
-    pub sizes: Option<Sizes>,
-    /// Its list opened with it: letting go on one of them opens that one.
-    pub slides: bool,
-}
-#[derive(Clone, Copy)]
-pub(super) struct Sizes {
-    pub was: u8,
-    pub from: i32,
-    pub moved: bool,
 }
 
 impl Press {
     fn begins(&self) -> bool {
-        // With its list open the hand is told to be lost for many reasons, and
-        // right before it is let go: `hold` sees whether it was.
-        let soon = self.since.elapsed() < Duration::from_millis(400);
-        self.slides || (self.drag.is_none() && !self.edge && soon)
+        self.drag.is_none() && !self.edge && self.since.elapsed() < Duration::from_millis(400)
     }
 }
 
@@ -70,9 +56,6 @@ pub(super) fn pointer_at() -> Option<[i32; 2]> {
     unsafe { GetCursorPos(&mut at).ok()? };
     Some([at.x, at.y])
 }
-
-/// What came with the pointer is seen after this long.
-const SEEN: Duration = Duration::from_millis(220);
 
 impl Stage {
     fn pin(&self, id: &str) -> Option<PinnedApp> {
@@ -114,10 +97,6 @@ impl Stage {
                         self.near = true;
                         self.comings.pointer(true, now);
                         self.reach();
-                    }
-                    self.see_end();
-                    if self.press.as_ref().is_some_and(|press| press.slides) {
-                        self.hold();
                     }
                     self.wake();
                 }
@@ -188,94 +167,11 @@ impl Stage {
         }
     }
 
-    /// A group that opens as a list does it as soon as it is pressed, unless
-    /// this very press shut it.
-    fn slide_begins(&mut self) {
-        let Some(at) = self.touched().filter(|_| self.cfg.group_opens == "list") else {
-            return;
-        };
-        let id = self.shown[at].tile.id.clone();
-        let Some(pin) = self.pin(&id).filter(|pin| pin.kind == "group") else {
-            return;
-        };
-        let held = hands::held().shift;
-        if self.desk.closed.as_ref() == Some(&id) || (Style::of(&pin).on("openAll") && !held) {
-            return;
-        }
-        if let Some(press) = &mut self.press {
-            press.slides = true;
-        }
-        self.open_flyout(&id, self.beside_tile(Some(at)), false);
-        // What opens may take the hand.
-        self.hands.hold();
-    }
-
-    /// Let go: on one of the list it opens it; where it began the list stays;
-    /// anywhere else it was thought better of.
-    pub(super) fn end_slide(&mut self) {
-        let one = self.desk.fly.as_mut().and_then(super::panel::Panel::under);
-        if let Some(act) = one {
-            self.use_in_flyout(act, hands::held());
-        } else if self.over.is_none() || self.touched().is_none() {
-            let on = self
-                .desk
-                .fly
-                .as_ref()
-                .is_some_and(super::panel::Panel::over_it);
-            if !on {
-                self.close_flyout();
-            }
-        }
-        self.see_busy();
-        self.wake();
-    }
-
-    /// The widget whose end the pointer is on, to pull it, and how many icons
-    /// long it is. What it reads decides how long the one of the system is.
-    pub(super) fn at_end(&self) -> Option<(usize, u8)> {
-        const REACH: f32 = 7.0;
-        if self.vertical() {
-            return None;
-        }
-        let at = self.over?;
-        let shown = self.shown.get(at)?;
-        let pin = self.cfg.pinned.iter().find(|pin| pin.id == shown.tile.id)?;
-        let sized = pin.kind == "widget" && cards::widget_of(pin) != "system";
-        if !sized || !matches!(shown.tile.face, Face::Card(_)) {
-            return None;
-        }
-        let [along, across] = self.along(self.on_bar()?);
-        let end = shown.place.at + shown.place.length;
-        let inside = (self.layout.pad[1]..self.layout.pad[1] + self.layout.size).contains(&across);
-        ((end - REACH..=end + 1.0).contains(&along) && inside).then(|| (at, cards::cells(pin)))
-    }
-
-    /// Its end is told apart, and the pointer says that it can be pulled.
-    pub(super) fn see_end(&mut self) {
-        let pulls = self
-            .press
-            .as_ref()
-            .is_some_and(|press| press.sizes.is_some());
-        let now = match &self.press {
-            Some(press) if pulls => press.id.clone(),
-            Some(_) => None,
-            None => self.at_end().map(|(at, _)| self.shown[at].tile.id.clone()),
-        };
-        hands::sizes(now.is_some());
-        if now != self.end {
-            let was = std::mem::replace(&mut self.end, now);
-            for id in [was, self.end.clone()].into_iter().flatten() {
-                self.repaint(&id);
-            }
-        }
-    }
-
     pub(super) fn pointer_left(&mut self) {
         if std::mem::replace(&mut self.near, false) {
             self.comings.pointer(false, Instant::now());
             self.wake();
         }
-        self.see_end();
         self.reach();
     }
 
@@ -315,15 +211,9 @@ impl Stage {
         let gauge = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone());
         self.desk.closed = flyout.or(gauge);
         let open = self.desk.open();
-        // With the gallery open, a widget is pressed to change it.
-        let picks = self.gallery_open() && self.over_widget();
-        if picks {
-            self.close_others();
-        } else {
-            self.close_panels();
-            if open {
-                self.hands.hold();
-            }
+        self.close_panels();
+        if open {
+            self.hands.hold();
         }
         let Some(from) = self.on_bar() else { return };
         self.hint.hide();
@@ -332,12 +222,6 @@ impl Stage {
             .over
             .and_then(|at| self.shown.get(at))
             .map(|shown| shown.tile.id.clone());
-        let sizes = self.at_end().zip(pointer_at());
-        let sizes = sizes.map(|((_, was), [from, _])| Sizes {
-            was,
-            from,
-            moved: false,
-        });
         self.press = Some(Press {
             id,
             from,
@@ -345,20 +229,12 @@ impl Stage {
             drag: None,
             edge: false,
             beside: self.touched_by(NEAR).is_none(),
-            sizes,
-            slides: false,
         });
-        self.slide_begins();
         self.see_busy();
         self.wake();
         if let Some(at) = self.over {
             self.paint_tile(at);
         }
-    }
-
-    fn over_widget(&self) -> bool {
-        let shown = self.over.and_then(|at| self.shown.get(at));
-        shown.is_some_and(|shown| matches!(shown.tile.face, Face::Card(_)))
     }
 
     pub(super) fn pressed(&self, at: usize) -> bool {
@@ -388,15 +264,6 @@ impl Stage {
             self.put_bar(false);
             self.reach();
             return;
-        }
-        if press.sizes.is_some_and(|sizes| sizes.moved) {
-            // It was pulled, and not pressed.
-            self.see_busy();
-            self.see_end();
-            return self.wake();
-        }
-        if press.slides && press.drag.is_none() {
-            return self.end_slide();
         }
         match press.drag {
             Some(drag) => self.drop_tile(press.id.unwrap_or_default(), drag),
@@ -435,15 +302,8 @@ impl Stage {
         ];
         let buttons = match &shown.tile.face {
             Face::Card(card) => match &card.body {
-                cards::Body::Player { .. } => {
-                    // Only its cover: who comes and clicks at once opens it.
-                    let small = place[2] < self.layout.size * 1.5;
-                    if small && self.over_since.elapsed() < SEEN {
-                        return None;
-                    }
-                    super::songs::buttons(place, self.layout.size, true)
-                }
-                _ => return self.push(card, [along - place[0], across - place[1]]),
+                cards::Body::Player { .. } => draw::player_buttons(place, self.layout.size, true),
+                _ => return None,
             },
             Face::Wide { actions, .. } => draw::wide_buttons(place, self.layout.size, actions),
             _ => return None,
@@ -454,47 +314,11 @@ impl Stage {
         buttons.into_iter().find(hit).map(|(what, _)| what)
     }
 
-    /// The one of a card under the pointer. They came with it: one that comes
-    /// and clicks at once did not see them, and opens the card.
-    fn push(&self, card: &cards::Card, [x, y]: [f32; 2]) -> Option<&'static str> {
-        if card.form == "go" {
-            // It does not come: it is always there.
-            let wide = self.over.and_then(|at| self.shown.get(at))?.place.length;
-            let on = |[left, top, w, h]: [f32; 4]| {
-                (left..left + w).contains(&x) && (top..top + h).contains(&y)
-            };
-            if on(cards::go_button(wide, self.layout.size)) {
-                return Some("chore");
-            }
-            let five = cards::go_five(wide, self.layout.size);
-            return five.is_some_and(on).then_some("five");
-        }
-        if self.over_since.elapsed() < SEEN {
-            return None;
-        }
-        let wide = self.over.and_then(|at| self.shown.get(at))?.place.length;
-        let all = cards::pushes(card.buttons, wide, self.layout.size);
-        let hit = |(_, [left, top, w, h]): &(cards::Push, [f32; 4])| {
-            (*left..left + w).contains(&x) && (*top..top + h).contains(&y)
-        };
-        let (push, _) = all.into_iter().find(hit)?;
-        Some(match push {
-            cards::Push::Begin | cards::Push::Wait => "chore",
-            cards::Push::Five => "five",
-            cards::Push::Softer => "softer",
-            cards::Push::Mute => "mute",
-            cards::Push::Louder => "louder",
-        })
-    }
-
     fn act(&mut self, at: usize, held: Held) {
         let Some(tile) = self.shown.get(at).map(|shown| shown.tile.clone()) else {
             return;
         };
         self.hint.hide();
-        if self.picks_for_gallery(at, held) {
-            return;
-        }
         if let Face::Welcome = tile.face {
             return self.open_prefs(Some("apps:add"));
         }
@@ -639,33 +463,6 @@ impl Stage {
             }
             "prev" => {
                 spawn(crate::media::media_prev());
-            }
-            "chore" | "five" => {
-                use super::chores::{self, Chore, Writing};
-                let chore = match button {
-                    "five" => Chore::More,
-                    _ => Chore::Toggle,
-                };
-                let now = self.said_at;
-                self.change(|pins| {
-                    if let Some(pin) = super::pins::find_mut(pins, id) {
-                        let style = pin.style.get_or_insert_with(|| json!({}));
-                        chores::apply(&chore, style, "", &Writing::New, (&now, String::new()));
-                    }
-                });
-            }
-            "softer" | "mute" | "louder" => {
-                let Some((level, muted)) = self.around.readings.volume else {
-                    return;
-                };
-                let (level, muted) = match button {
-                    "mute" => (level, !muted),
-                    "softer" => ((level - 5.0).max(0.0).round(), false),
-                    _ => ((level + 5.0).min(100.0).round(), false),
-                };
-                self.around.readings.volume = Some((level, muted));
-                self.refresh();
-                spawn(crate::media::volume_set_state(level as u32, muted));
             }
             // What a browser or a calendar offers as a card.
             _ => {
@@ -921,7 +718,6 @@ impl Stage {
 
     /// The pointer went to another tile.
     pub(super) fn over_changed(&mut self) {
-        self.over_since = Instant::now();
         if self.press.is_some() || self.focus.is_some() {
             return;
         }

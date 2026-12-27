@@ -5,7 +5,6 @@
 //! the rest is a soft end that nobody waits for. All of it is given to Windows'
 //! compositor, that moves pictures already painted: nothing is painted again
 //! because it moves.
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub(crate) type Box4 = [f32; 4];
@@ -65,46 +64,15 @@ pub(crate) fn spring(time: f32) -> f32 {
     at(time.clamp(0.0, 1.0)) / at(1.0)
 }
 
-/// The person wants what arrives to give a little (`springs`).
-static GIVES: AtomicBool = AtomicBool::new(false);
-pub(crate) fn gives(on: bool) {
-    GIVES.store(on, Ordering::Relaxed);
-}
-/// How long a panel takes to come: one that gives rests a little later, but it
-/// is there as soon.
-pub(crate) fn comes() -> Duration {
-    match GIVES.load(Ordering::Relaxed) {
-        true => Duration::from_millis(400),
-        false => COMES,
-    }
-}
-/// How far from its place what was let go is, when it gives: it arrives and
-/// goes back a little, once, inside its own window. As the springs of Smooth
-/// (docs/THIRD-PARTY.md), damped by six tenths.
-fn gave(time: f32) -> f32 {
-    const DAMPED: f32 = 0.6;
-    const PULL: f32 = 10.0;
-    let turns = PULL * (1.0 - DAMPED * DAMPED).sqrt();
-    let (sin, cos) = (turns * time).sin_cos();
-    let left = (-DAMPED * PULL * time).exp() * (cos + DAMPED * PULL / turns * sin);
-    // So that at the end of its time nothing is left.
-    left.abs() * (1.0 - time.powi(4))
-}
-
 /// How far from its place it is (1: as far as it begins) and how much of it is
 /// seen, this part of its time after it was `from`. It is whole while there is
 /// still some way to go, or nobody would see it come, and only its end is slow; and what goes is out of the way from the first moment.
 pub(crate) fn fold(opens: bool, from: [f32; 2], time: f32) -> [f32; 2] {
     let time = time.clamp(0.0, 1.0);
-    // It is seen as soon, however long it takes to rest.
-    let long = comes().as_secs_f32() / COMES.as_secs_f32();
     match opens {
         true => [
-            match GIVES.load(Ordering::Relaxed) {
-                true => from[0] * gave(time),
-                false => mix(from[0], 0.0, spring(time)),
-            },
-            mix(from[1], 1.0, smooth(time * long / 0.28)),
+            mix(from[0], 0.0, spring(time)),
+            mix(from[1], 1.0, smooth(time / 0.28)),
         ],
         false => [
             mix(from[0], 0.55, time * time),
@@ -165,17 +133,6 @@ mod tests {
         assert_eq!(fold(false, half, 1.0)[1], 0.0);
         // Half seen a quarter of its time after it was told to go.
         assert!(fold(false, [0.0, 1.0], 0.3)[1] < 0.5);
-    }
-
-    #[test]
-    fn what_gives_arrives_as_soon_and_goes_back_a_little_once() {
-        let ms = |ms: f32| gave(ms / 400.0);
-        assert!((gave(0.0), gave(1.0)) == (1.0, 0.0));
-        assert!(ms(120.0) < 0.12, "{}", ms(120.0));
-        let back = (150..400).map(|at| ms(at as f32)).fold(0.0, f32::max);
-        assert!((0.05..0.12).contains(&back), "{back}");
-        // And after that it is still.
-        assert!(ms(330.0) < 0.02);
     }
 
     #[test]

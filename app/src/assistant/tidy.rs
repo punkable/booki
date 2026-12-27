@@ -182,17 +182,6 @@ fn spaced(text: &str) -> String {
     format!(" {} ", words.join(" "))
 }
 
-/// What most of a group is for, by the names of what it holds.
-pub(super) fn mostly(group: &PinnedApp) -> Option<&'static str> {
-    let kinds = group.children.iter().filter_map(told_by_name);
-    let mut many: HashMap<&'static str, usize> = HashMap::new();
-    kinds.for_each(|kind| *many.entry(kind).or_default() += 1);
-    let most = many
-        .into_iter()
-        .max_by_key(|(kind, count)| (*count, *kind))?;
-    Some(most.0)
-}
-
 /// One of the kinds there are, by its name.
 pub(super) fn kind_named(name: &str) -> Option<&'static str> {
     let kind = KINDS.iter().find(|(kind, _)| *kind == name)?;

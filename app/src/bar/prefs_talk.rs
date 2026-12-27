@@ -222,7 +222,7 @@ impl Stage {
     }
 
     /// What was accepted, on the disk; with Settings open or without.
-    pub(super) fn keep_all(&mut self, all: serde_json::Map<String, Value>) {
+    fn keep_all(&mut self, all: serde_json::Map<String, Value>) {
         // What is not of the dock itself changes with no show.
         if !all.is_empty() {
             self.enchant();

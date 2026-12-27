@@ -325,8 +325,7 @@ Use-Booki 'onward' @{} {
   foreach ($held in 15, 90, 300) {
     foreach ($name in $names) {
       $tile = Get-Tile $name; Point-At $tile.X $tile.Y; Do-Mouse 2; Start-Sleep -Milliseconds $held; Do-Mouse 4; Start-Sleep -Milliseconds 900
-      # A slow PC tells what is there a moment after it is seen.
-      $says = @(); for ($wait = 0; $wait -lt 7 -and $says.Count -eq 0; $wait++) { if ($wait) { Start-Sleep -Milliseconds 300 }; $says = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen } | ForEach-Object { $_.FindAll('Descendants', $everything) } | ForEach-Object { $_.Current.Name }) }
+      $says = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen } | ForEach-Object { $_.FindAll('Descendants', $everything) } | ForEach-Object { $_.Current.Name })
       if ($says.Count -eq 0) { $wrong++; Save-Picture "onward-$held-$name"; Trouble "onward: a click of $held ms on $name, with another thing open, opened nothing" }
     }
     Point-At 640 200; Click; Start-Sleep -Milliseconds 600
@@ -412,9 +411,9 @@ if ($Wild) {
     $dock = { Point-At ([int]$end.X + 4) ([int]($end.Y + $end.Height / 2)); Click-Right; Start-Sleep -Milliseconds 450 }
     $things = [ordered]@{
       'nothing' = { Start-Sleep -Milliseconds 500 }
-      'show in Explorer' = { Open-Menu 'Character'; Click-Named 'Move, icon, remove…'; Start-Sleep -Milliseconds 400; Click-Named 'Show in Explorer'; Start-Sleep -Milliseconds 1500; Close-Folders }
+      'show in Explorer' = { Open-Menu 'Character'; Click-Named 'Show in Explorer'; Start-Sleep -Milliseconds 1500; Close-Folders }
       'a folder in Explorer' = { Open-Tile 'Things'; Click-Named '*Explorer*'; Start-Sleep -Milliseconds 1500; Close-Folders }
-      'recent files' = { Open-Menu 'Character'; Start-Sleep -Milliseconds 900 }
+      'recent files' = { Open-Menu 'Character'; Click-Named 'Recent'; Start-Sleep -Milliseconds 900 }
       'the launcher' = { & $dock; Click-Named 'Search apps'; Start-Sleep -Milliseconds 900; Send-Keys 'ch'; Start-Sleep -Milliseconds 900 }
       'the bin' = { Start-Process explorer 'shell:RecycleBinFolder'; Start-Sleep -Milliseconds 900; Close-Folders }
       'a folder' = { Open-Tile 'Things' }

@@ -184,10 +184,6 @@ pub struct ProfileRules {
     pub schedule_to: String,
     /// Days the schedule applies, 0 = Sunday … 6 = Saturday.
     pub schedule_days: Vec<u8>,
-    /// Profile while a game is open.
-    pub game_profile: String,
-    /// Profile while the sound goes to headphones.
-    pub headphones_profile: String,
     /// Profile when no rule above matches.
     pub other_profile: String,
 }
@@ -234,8 +230,6 @@ impl Default for ProfileRules {
             schedule_from: "09:00".into(),
             schedule_to: "18:00".into(),
             schedule_days: vec![1, 2, 3, 4, 5],
-            game_profile: String::new(),
-            headphones_profile: String::new(),
             other_profile: String::new(),
         }
     }
@@ -256,12 +250,6 @@ pub struct Config {
     /// Once a week, what is spare on the dock and what is missing.
     #[serde(default = "default_true")]
     pub weekly_review: bool,
-    /// Booki looks by itself whether there is a newer one.
-    #[serde(default = "default_true")]
-    pub look_for_updates: bool,
-    /// A version that is not to be told again.
-    #[serde(default)]
-    pub skipped_update: String,
     /// And the Assistant thinks about it, with the person's plan: only for who
     /// said so on this PC.
     #[serde(default)]
@@ -275,17 +263,6 @@ pub struct Config {
     /// Allow it models processed outside Europe and the United States.
     #[serde(default)]
     pub assistant_global: bool,
-    /// Where else its plan may help when it is asked to there: {search, clip,
-    /// day}.
-    #[serde(default)]
-    pub ai_help: serde_json::Map<String, serde_json::Value>,
-    /// Parts of Booki that are not used, each with `false`: {profiles,
-    /// assistant, plugins, day, activity}.
-    #[serde(default)]
-    pub parts: serde_json::Map<String, serde_json::Value>,
-    /// What the menus of the right click have, where it is not as it comes.
-    #[serde(default)]
-    pub menus: serde_json::Value,
     #[serde(default = "default_true")]
     pub home_tips: bool,
     #[serde(default)]
@@ -370,9 +347,6 @@ pub struct Config {
     /// How the icons grow under the pointer: "smooth", or "spring" (they bounce).
     #[serde(default = "default_anim")]
     pub magnify_style: String,
-    /// What arrives gives a little.
-    #[serde(default)]
-    pub springs: bool,
     /// Global hotkey accelerator to toggle the dock (e.g. "Alt+Space"); empty = none.
     #[serde(default)]
     pub hotkey: String,
@@ -458,14 +432,6 @@ pub struct Config {
     /// Set in a profile's file once Booki keeps it up to date by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_saved: bool,
-    /// How a group with no icon of its own is seen: "mosaic", its first apps
-    /// alike, or "lead", the first one large and the rest beside it.
-    #[serde(default = "default_group_look")]
-    pub group_look: String,
-    /// How it opens: "panel", or "list", where pressing it, sliding to an app
-    /// and letting go opens that one.
-    #[serde(default = "default_group_opens")]
-    pub group_opens: String,
     /// How the tucked-away dock comes back: "click" (only clicking the notch —
     /// nothing auto-reveals) or "hover" (hovering the notch, or pushing the
     /// cursor against its screen edge, brings it out).
@@ -563,14 +529,6 @@ fn default_hotkey_modifier() -> String {
     "Alt".into()
 }
 
-fn default_group_look() -> String {
-    "mosaic".into()
-}
-
-fn default_group_opens() -> String {
-    "panel".into()
-}
-
 fn default_notch_trigger() -> String {
     "click".into()
 }
@@ -591,13 +549,6 @@ fn default_overflow() -> String {
     "scroll".into()
 }
 
-impl Config {
-    /// The person has not turned off that part of Booki.
-    pub(crate) fn uses(&self, part: &str) -> bool {
-        self.parts.get(part) != Some(&serde_json::Value::Bool(false))
-    }
-}
-
 impl Default for Config {
     fn default() -> Self {
         Config {
@@ -605,14 +556,9 @@ impl Default for Config {
             usage_recommendations_enabled: true,
             suggest_next: true,
             weekly_review: true,
-            look_for_updates: true,
-            skipped_update: String::new(),
             assistant_weekly: false,
             assistant_model: String::new(),
             assistant_global: false,
-            ai_help: serde_json::Map::new(),
-            parts: serde_json::Map::new(),
-            menus: serde_json::Value::Null,
             notices: serde_json::Map::new(),
             home_tips: true,
             ignored_app_suggestions: Vec::new(),
@@ -641,7 +587,6 @@ impl Default for Config {
             always_on_top: true,
             animations: true,
             magnify_style: default_anim(),
-            springs: false,
             hotkey: String::new(),
             launcher_hotkey: default_launcher_hotkey(),
             collector_directory: String::new(),
@@ -670,8 +615,6 @@ impl Default for Config {
             profile_rules: ProfileRules::default(),
             app_notices: AppNoticeRules::default(),
             auto_saved: false,
-            group_look: default_group_look(),
-            group_opens: default_group_opens(),
             notch_trigger: default_notch_trigger(),
             notch_visibility: default_notch_visibility(),
             notch_agents: true,

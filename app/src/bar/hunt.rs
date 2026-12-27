@@ -5,11 +5,9 @@ use super::field::Field;
 use super::sheet::{Act, Cell, Look, Sheet};
 use super::sums::{answer, Answer};
 use super::tiles::{name_of, picture, stand, Picture};
-use super::wishes::{self, Later, Tune, Wish};
-use super::words::{Now, Words};
+use super::words::Words;
 use crate::config::PinnedApp;
 pub(crate) use crate::util::plain;
-use serde_json::Value;
 use std::collections::HashMap;
 
 const WIDE: f32 = 432.0;
@@ -154,12 +152,6 @@ pub(crate) enum Hit {
     },
     Deed(Deed),
     File(FileHit),
-    /// What these words ask for.
-    Wish(Wish),
-    /// A setting, and how it is: it is changed there.
-    Tune(&'static Tune, Value),
-    /// What was asked for and waits for its hour.
-    Planned(Later),
     /// What is written, asked to the Assistant.
     Ask(String),
 }
@@ -173,7 +165,7 @@ impl Hit {
             Self::App { path, .. } => path_key(path),
             Self::Deed(deed) => format!("a:{}", deed.id),
             Self::File(file) => path_key(&file.path),
-            Self::Ask(_) | Self::Wish(_) | Self::Tune(..) | Self::Planned(_) => String::new(),
+            Self::Ask(_) => String::new(),
         }
     }
     fn name(&self) -> &str {
@@ -183,7 +175,6 @@ impl Hit {
             Self::Deed(deed) => &deed.name,
             Self::File(file) => &file.name,
             Self::Ask(text) => text,
-            Self::Wish(_) | Self::Tune(..) | Self::Planned(_) => "",
         }
     }
 }
@@ -246,14 +237,6 @@ pub(crate) struct Hunt {
     pub copied: bool,
     /// The Assistant can be asked.
     pub asks: bool,
-    /// The clock, and the settings as they are.
-    pub now: Option<Now>,
-    pub settings: Value,
-    pub laters: Vec<Later>,
-    /// What OpenCode understood of these words, or that they are for a talk.
-    pub minded: Option<(String, Option<Wish>)>,
-    /// It is being asked now.
-    pub thinks: bool,
 }
 
 impl Hunt {
@@ -266,7 +249,7 @@ impl Hunt {
     pub(crate) fn learn(&mut self, hit: &Hit) {
         let query = plain(self.query.trim());
         if let Some(picks) = &mut self.picks {
-            if !hit.key().is_empty() && !matches!(hit, Hit::File(_)) {
+            if !matches!(hit, Hit::Answer(_) | Hit::File(_) | Hit::Ask(_)) {
                 picks.remember(&query, &hit.key());
             }
         }
@@ -276,63 +259,25 @@ impl Hunt {
         let query = self.query.trim();
         let mut hits: Vec<Hit> = answer(query, words).map(Hit::Answer).into_iter().collect();
         let known = self.known(pins, words);
-        if query.is_empty() {
-            hits.extend(self.laters.iter().cloned().map(Hit::Planned));
-        }
-        let minded = self.minded.as_ref().filter(|(asked, _)| asked == query);
-        let minded = minded.and_then(|(_, wish)| wish.clone());
-        let wish = minded.or_else(|| wishes::read(query, &self.now?, &self.openable(pins)));
-        // Of a name with an hour in it the app is what is wanted more often.
-        let after = matches!(wish, Some(Wish::Task(..))) && !known.is_empty();
-        let mut later = Vec::new();
-        if let Some(wish) = wish.map(Hit::Wish).filter(|_| hits.is_empty()) {
-            if after {
-                later.push(wish);
-            } else {
-                hits.push(wish);
-            }
-        }
-        let tunes = wishes::tunes(query, words).into_iter();
-        let tunes = tunes.map(|tune| Hit::Tune(tune, self.settings[tune.key].clone()));
-        later.extend(tunes);
         if self.files.0 == query && !query.is_empty() {
             let paths: Vec<String> = known.iter().map(Hit::key).collect();
             let files = self.files.1.iter().cloned().map(Hit::File);
             let files: Vec<Hit> = files.filter(|file| !paths.contains(&file.key())).collect();
             hits.extend(known);
-            hits.append(&mut later);
             // They arrive later and go last: nothing moves under the hand.
             hits.extend(files);
         } else {
             hits.extend(known);
-            hits.append(&mut later);
         }
         // Several words are a request; one that finds nothing may be another.
         let many = query.split_whitespace().count();
         let letters = query.chars().count();
-        let sum = matches!(hits.first(), Some(Hit::Answer(_) | Hit::Wish(_)));
+        let sum = matches!(hits.first(), Some(Hit::Answer(_)));
         let asks = many > 2 || (letters > 3 && hits.is_empty() && self.things.loaded);
         if self.asks && asks && !sum {
             hits.push(Hit::Ask(query.into()));
         }
         self.hits = hits;
-    }
-
-    /// The apps that can be opened by their name, those of the dock first.
-    pub(crate) fn openable(&self, pins: &[PinnedApp]) -> Vec<(String, String)> {
-        fn walk(pins: &[PinnedApp], into: &mut Vec<(String, String)>) {
-            for pin in pins {
-                walk(&pin.children, into);
-                if pin.kind == "app" && !pin.path.is_empty() {
-                    into.push((pin.name.clone(), pin.path.clone()));
-                }
-            }
-        }
-        let mut all = Vec::new();
-        walk(pins, &mut all);
-        all.extend(self.things.frequent.iter().cloned());
-        all.extend(self.things.installed.iter().cloned());
-        all
     }
 
     /// Apps, windows and deeds. With nothing typed, what is most likely
@@ -476,55 +421,6 @@ impl Hunt {
         hits
     }
 
-    /// A setting: its name, how it is, and what changes it at its side.
-    fn tune(
-        cells: &mut Vec<Cell>,
-        place: [f32; 4],
-        (at, tune, value): (usize, &'static Tune, &Value),
-        words: &Words,
-    ) {
-        let [x, y, w, h] = place;
-        let look = Look::Hit {
-            face: None,
-            glyph: Some("sliders"),
-            kind: String::new(),
-        };
-        let row = Cell::new(place, look, words.get(tune.label));
-        cells.push(row.does(Act::Result(at)).chosen(at == 0));
-        let end = x + w - 10.0;
-        let act = |by: i64| Act::Tune(tune.key, tune.step(value, by));
-        match tune.kind {
-            wishes::Kind::Flag => {
-                let at = [end - 40.0, y + (h - 22.0) / 2.0, 40.0, 22.0];
-                let mut switch = Cell::new(at, Look::Switch, words.get(tune.label));
-                switch.on = Some(tune.on(value));
-                cells.push(switch.does(act(1)));
-            }
-            wishes::Kind::Number(..) => {
-                let side = 28.0;
-                let top = y + (h - side) / 2.0;
-                let says = Look::Words {
-                    size: 13.0,
-                    bold: true,
-                    quiet: false,
-                    middle: true,
-                };
-                let more = Cell::new([end - side, top, side, side], Look::Icon("plus"), "+");
-                let told = [end - side - 66.0, top, 66.0, side];
-                let less = [end - side * 2.0 - 66.0, top, side, side];
-                cells.push(Cell::new(told, says, tune.told(value)));
-                let named = |sign: &str| format!("{} {sign}", words.get(tune.label));
-                let less = Cell::new(less, Look::Icon("minus"), named("−"));
-                cells.push(less.does(act(-1)));
-                let more = Cell {
-                    name: named("+"),
-                    ..more
-                };
-                cells.push(more.does(act(1)));
-            }
-        }
-    }
-
     pub(crate) fn sheet(&self, words: &Words, switches: bool, tallest: f32) -> Sheet {
         let mut cells = Vec::new();
         let title = words.get("launcher.title");
@@ -563,18 +459,9 @@ impl Hunt {
                 Hit::App { pinned: true, .. } => "launcher.sectionPinned",
                 Hit::App { .. } => "launcher.sectionFrequent",
                 Hit::File(_) => "launcher.sectionFiles",
-                Hit::Planned(_) => "wish.planned",
-                Hit::Wish(_)
-                    if self
-                        .minded
-                        .as_ref()
-                        .is_some_and(|(asked, _)| asked == query) =>
-                {
-                    "wish.understood"
-                }
                 _ => "",
             };
-            let heads = query.is_empty() || matches!(hit, Hit::File(_) | Hit::Wish(_));
+            let heads = query.is_empty() || matches!(hit, Hit::File(_));
             if heads && !under.is_empty() && under != section {
                 section = under;
                 let place = [PAD + 8.0, y, INNER - 16.0, 26.0];
@@ -587,33 +474,7 @@ impl Hunt {
                 40.0
             };
             let place = [PAD - 4.0, y, INNER + 8.0, tall];
-            if let Hit::Tune(tune, value) = hit {
-                Self::tune(&mut cells, place, (at, tune, value), words);
-                y += tall;
-                continue;
-            }
-            let row = |glyph, name: String, kind: &str| {
-                let look = Look::Hit {
-                    face: None,
-                    glyph: Some(glyph),
-                    kind: words.get(kind).into(),
-                };
-                Cell::new(place, look, name)
-            };
-            let clock = self.now.unwrap_or_default();
             let cell = match hit {
-                Hit::Wish(wish) => {
-                    let (glyph, name, detail) = wish.told(words, &clock);
-                    row(glyph, name, wish.verb()).says(detail)
-                }
-                Hit::Planned(later) => {
-                    let (glyph, name) = later.does.told(words);
-                    let when = wishes::when(later.at, &clock, words);
-                    row(glyph, name, "wish.cancel").says(when)
-                }
-                Hit::Ask(_) if self.thinks => {
-                    row("sparkles", words.get("wish.thinks").into(), "launcher.ask")
-                }
                 Hit::Answer(answer) => {
                     let key = if self.copied {
                         "launcher.copied"
@@ -706,8 +567,6 @@ impl Hunt {
             hint: words.get("launcher.placeholder").into(),
             tint: None,
             letters: false,
-            tone: None,
-            joint: Default::default(),
         }
     }
 }
@@ -853,85 +712,6 @@ mod tests {
             many.remember(&format!("{at:03}"), "x");
         }
         assert!(many.0.len() <= QUERIES);
-    }
-
-    #[test]
-    fn what_is_asked_for_goes_first_and_a_setting_is_changed_there() {
-        let now = Now {
-            year: 2026,
-            month: 12,
-            day: 27,
-            hour: 16,
-            minute: 20,
-            ms: 1_798_388_400_000,
-            ..Default::default()
-        };
-        let looked = |query: &str| {
-            let mut one = hunt(query);
-            (one.now, one.asks, one.things.loaded) = (Some(now), true, true);
-            one.settings = json!({ "iconSize": 56 });
-            one.look(&pins(), words("en"));
-            one
-        };
-        let mute = looked("mute in 20 min");
-        assert!(
-            matches!(&mute.hits[..], [Hit::Wish(Wish::At(..))]),
-            "{:?}",
-            mute.hits
-        );
-        let open = looked("open slack at 9pm");
-        assert!(
-            matches!(&open.hits[0], Hit::Wish(Wish::At(wishes::Does::Open(name, _), _)) if name == "Slack")
-        );
-        // An app that is called that is what is wanted: the task is after it.
-        let both = looked("firefox at 8");
-        assert!(
-            matches!(both.hits.last(), Some(Hit::Wish(Wish::Task(..)))) || both.hits.len() == 1
-        );
-        let size = looked("icon size");
-        let Some(Hit::Tune(tune, value)) =
-            size.hits.iter().find(|hit| matches!(hit, Hit::Tune(..)))
-        else {
-            panic!("{:?}", size.hits);
-        };
-        assert_eq!((tune.key, value), ("iconSize", &json!(56)));
-        let sheet = size.sheet(words("en"), true, 600.0);
-        let acts: Vec<&Act> = sheet
-            .cells
-            .iter()
-            .filter_map(|cell| cell.act.as_ref())
-            .collect();
-        assert!(
-            acts.contains(&&Act::Tune("iconSize", json!(60)))
-                && acts.contains(&&Act::Tune("iconSize", json!(52)))
-        );
-        for cell in &sheet.cells {
-            assert!(
-                cell.at[0] >= 0.0 && cell.at[0] + cell.at[2] <= WIDE,
-                "{cell:?}"
-            );
-        }
-        // What waits for its hour is there with nothing typed.
-        let mut empty = looked("");
-        empty.laters = vec![Later {
-            id: 7,
-            at: now.ms + 60_000,
-            does: wishes::Does::Lock,
-            warned: false,
-        }];
-        empty.look(&pins(), words("en"));
-        assert!(matches!(empty.hits[0], Hit::Planned(_)));
-        assert!(empty
-            .sheet(words("en"), true, 600.0)
-            .cells
-            .iter()
-            .any(|cell| cell.name == "Planned"));
-        // What OpenCode understood is one of the same, and only of those words.
-        let mut asked = looked("make it quiet when I finish work");
-        assert!(matches!(asked.hits.last(), Some(Hit::Ask(_))));
-        asked.minded = Some((asked.query.clone(), Some(Wish::Volume(10))));
-        asked.look(&pins(), words("en"));
-        assert!(matches!(&asked.hits[..], [Hit::Wish(Wish::Volume(10)), ..]));
     }
 
     #[test]

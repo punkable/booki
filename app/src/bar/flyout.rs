@@ -5,7 +5,7 @@ use super::field::Field;
 use super::hunt::plain;
 use super::menu::hub_size;
 use super::sheet::{Act, Cell, Kind, Look, Menu, Sheet};
-use super::tiles::{colour_of, name_of, picture, shows, stand, Open, Picture, Shows};
+use super::tiles::{colour_of, glyph_of, name_of, picture, stand, Open, Picture};
 use super::words::{library, Now, Words};
 use crate::colour;
 use crate::config::PinnedApp;
@@ -15,15 +15,6 @@ use serde_json::{json, Value};
 pub(crate) const WIDE: f32 = 432.0;
 const PAD: f32 = 12.0;
 const INNER: f32 = WIDE - PAD * 2.0;
-/// A list to slide on is no wider than its names need.
-const SLIM: f32 = 236.0;
-/// How many colours are seen before asking for all of them; of drawings, one
-/// more fits.
-const FEW: usize = 7;
-/// Drawings that are of use to most, after the one that suits what it holds.
-const USUAL: [&str; 8] = [
-    "star", "heart", "folder", "music", "gamepad", "chat", "code", "home",
-];
 const GAP: f32 = 2.0;
 /// From here on, looking for something takes longer than typing it.
 const SEARCH_FROM: usize = 17;
@@ -63,8 +54,6 @@ pub(crate) enum Writing {
     Nothing,
     Search,
     Name,
-    /// The name of one of the files of the folder.
-    File,
 }
 
 #[derive(Default)]
@@ -75,14 +64,8 @@ pub(crate) struct Flyout {
     pub trail: Vec<(String, String)>,
     pub query: String,
     pub writing: Writing,
-    /// The file whose name is being written.
-    pub called: String,
-    /// Its name and how it is seen are being chosen.
+    /// Its colour and its glyph are being chosen.
     pub looks: bool,
-    /// All the colours, or all the drawings, were asked for.
-    pub unfolded: Vec<&'static str>,
-    /// It is a list, to press the group and let go on an app.
-    pub slim: bool,
     pub files: Vec<DirItem>,
     pub more: bool,
     pub state: State,
@@ -108,8 +91,6 @@ pub(crate) struct On<'a> {
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
     pub card: &'a dyn Fn(&PinnedApp) -> Card,
     pub tallest: f32,
-    /// How groups are seen, unless one says otherwise.
-    pub usual: &'a str,
 }
 
 fn known(all: &[&'static str], one: &str) -> Option<&'static str> {
@@ -124,7 +105,6 @@ fn shows_itself(name: &str) -> bool {
 
 /// Puts one thing after another, from left to right and down.
 struct Flow {
-    inner: f32,
     top: f32,
     x: f32,
     y: f32,
@@ -132,9 +112,8 @@ struct Flow {
 }
 
 impl Flow {
-    fn new(top: f32, inner: f32) -> Self {
+    fn new(top: f32) -> Self {
         Self {
-            inner,
             top,
             x: 0.0,
             y: top,
@@ -142,7 +121,7 @@ impl Flow {
         }
     }
     fn put(&mut self, w: f32, h: f32) -> [f32; 4] {
-        if self.x > 0.0 && self.x + w > self.inner + 0.5 {
+        if self.x > 0.0 && self.x + w > INNER + 0.5 {
             self.down();
         }
         let at = [PAD + self.x, self.y, w, h];
@@ -162,8 +141,8 @@ impl Flow {
     }
 }
 
-fn column(inner: f32, count: usize) -> f32 {
-    (inner - GAP * (count as f32 - 1.0)) / count as f32
+fn column(count: usize) -> f32 {
+    (INNER - GAP * (count as f32 - 1.0)) / count as f32
 }
 
 const fn said(size: f32, bold: bool, quiet: bool, middle: bool) -> Look {
@@ -176,7 +155,7 @@ const fn said(size: f32, bold: bool, quiet: bool, middle: bool) -> Look {
 }
 
 impl Flyout {
-    pub(crate) fn new(pin: &PinnedApp, words: &Words, slim: bool) -> Self {
+    pub(crate) fn new(pin: &PinnedApp, words: &Words) -> Self {
         let folder = pin.kind == "folder";
         let style = Style::of(pin);
         let downloads = pin
@@ -201,7 +180,6 @@ impl Flyout {
             new.view = view.unwrap_or(new.fitting());
         } else {
             new.state = State::Here;
-            new.slim = slim;
             if pin.children.len() >= SEARCH_FROM {
                 new.writing = Writing::Search;
             }
@@ -336,9 +314,6 @@ impl Flyout {
         let mut hint = String::new();
         let inside = self.trail.len() > 1;
 
-        if !self.folder {
-            return self.group_sheet(pin, on);
-        }
         // Its face, its name and how much it holds.
         let mut x = PAD;
         if inside {
@@ -348,21 +323,59 @@ impl Flyout {
             x += 28.0;
         }
         let face = [x + 2.0, 13.0, 38.0, 38.0];
-        let path = self.path();
-        let look = Look::Face(Picture::Of(path.into()), stand("", path, "folder"));
-        cells.push(Cell::new(face, look, "").stays());
+        let look = if self.folder {
+            let path = self.path();
+            Look::Face(Picture::Of(path.into()), stand("", path, "folder"))
+        } else {
+            let minis = pin.children.iter().filter(|child| child.kind != "widget");
+            let mini = |child: &PinnedApp| {
+                let stand = stand(&child.name, &child.path, &child.kind);
+                (picture(child), stand)
+            };
+            Look::Badge {
+                glyph: glyph_of(pin),
+                colour: colour_of(pin),
+                minis: minis.take(4).map(mini).collect(),
+            }
+        };
+        let mut badge = Cell::new(face, look, words.get("refine.customizeGroup")).stays();
+        if !self.folder {
+            badge = badge.does(Act::Look);
+        }
+        cells.push(badge);
         x += 52.0;
 
-        let name = self.trail.last().map(|(_, name)| name.clone());
-        let name = name.unwrap_or_default();
-        let looks_for = "integral.searchFolder";
-        let explorer = Act::Launch(self.path().into(), Vec::new());
-        let tools = [
-            ("search", looks_for, Act::Search),
-            ("sliders", "folder.look", Act::Menu(Menu::Views)),
-            ("external", "stack.openExplorer", explorer),
-            ("x", "stack.close", Act::Close),
-        ];
+        let mut tools: Vec<(&'static str, &str, Act)> = Vec::new();
+        let name = if self.folder {
+            self.trail.last().map(|(_, name)| name.clone())
+        } else {
+            Some(name_of(pin, words))
+        }
+        .unwrap_or_default();
+        let looks_for = if self.folder {
+            "integral.searchFolder"
+        } else {
+            "refine.searchGroup"
+        };
+        tools.push(("search", looks_for, Act::Search));
+        let views = Act::Menu(Menu::Views);
+        if self.folder {
+            tools.push(("sliders", "folder.look", views));
+            let explorer = Act::Launch(self.path().into(), Vec::new());
+            tools.push(("external", "stack.openExplorer", explorer));
+        } else {
+            tools.push(("grid", "refine.groupView", views));
+            let several = |pin: &&PinnedApp| matches!(pin.kind.as_str(), "app" | "folder");
+            if pin.children.iter().filter(several).count() > 1 {
+                tools.push(("play", "group.openAll", Act::OpenAll(self.id.clone())));
+            }
+            tools.push((
+                "plus",
+                "apps.addToFolder",
+                Act::Menu(Menu::Add(self.id.clone())),
+            ));
+        }
+        tools.push(("x", "stack.close", Act::Close));
         let mut end = WIDE - 8.0;
         for (glyph, says, act) in tools.into_iter().rev() {
             end -= 34.0;
@@ -373,17 +386,36 @@ impl Flyout {
             cells.push(tool.does(act).stays());
         }
         let room = end - x - 6.0;
-        let count = self.inside.as_ref();
-        let count = count.map(|inside| inside.files + inside.folders);
-        let count = count.map(|count| match count {
-            1 => words.get("library.groupItem").to_string(),
-            _ => words.with("library.groupItems", "n", &count.to_string()),
-        });
-        let title = [x, 11.0, room, 24.0];
-        cells.push(Cell::new(title, said(16.0, true, false, false), &*name).stays());
-        let below = [x, 34.0, room, 17.0];
-        let look = said(12.0, false, true, false);
-        cells.push(Cell::new(below, look, count.unwrap_or_default()).stays());
+        let count = if self.folder {
+            self.inside
+                .as_ref()
+                .map(|inside| inside.files + inside.folders)
+        } else {
+            Some(pin.children.len())
+        };
+        let count = count.map(|count| words.with("library.groupItems", "n", &count.to_string()));
+        if self.writing == Writing::Name {
+            let at = [x - 6.0, 16.0, room + 2.0, 32.0];
+            cells.push(Cell::new(at, Look::Field, words.get("refine.name")).stays());
+            field = Some(Field::new(&name, 80));
+        } else {
+            let mut title = Cell::new(
+                [x, 11.0, room, 24.0],
+                said(16.0, true, false, false),
+                &*name,
+            );
+            if !self.folder {
+                title = title.does(Act::Rename(self.id.clone()));
+            }
+            cells.push(title.stays());
+            let below = [x, 34.0, room, 17.0];
+            let count = Cell::new(
+                below,
+                said(12.0, false, true, false),
+                count.unwrap_or_default(),
+            );
+            cells.push(count.stays());
+        }
         let mut y = 64.0;
 
         // Where one is, to go back anywhere of it.
@@ -417,25 +449,20 @@ impl Flyout {
             field = Some(Field::new(&self.query, 256));
             hint = words.get(looks_for).into();
             y += 40.0;
-        } else if self.writing == Writing::File {
-            let name = self.called.rsplit(['\\', '/']).next().unwrap_or("");
-            let folder = self
-                .files
-                .iter()
-                .any(|one| one.is_dir && one.path == self.called);
-            let (name, kind) = crate::files::split_name(name, folder);
-            let at = [PAD, y, INNER, 32.0];
-            cells.push(Cell::new(at, Look::Field, words.get("m.callFile")).stays());
-            field = Some(Field::new(name, 240));
-            hint = format!("{}{kind}", words.get("m.callFile"));
-            y += 40.0;
         }
 
         let top = y;
-        let mut flow = Flow::new(top, INNER);
-        self.file_cells(on, &mut flow, &mut cells);
+        let mut flow = Flow::new(top);
+        if self.looks {
+            self.look_cells(pin, words, &mut flow, &mut cells);
+        } else if self.folder {
+            self.file_cells(on, &mut flow, &mut cells);
+        } else {
+            self.member_cells(pin, on, &mut flow, &mut cells);
+        }
         let long = flow.long().max(44.0);
         let tall = (top + long + PAD).min(on.tallest.min(460.0));
+        let colour = (!self.folder).then(|| colour_of(pin)).flatten();
         Sheet {
             title: name,
             size: [WIDE, tall.ceil()],
@@ -444,132 +471,20 @@ impl Flyout {
             long: long + 4.0,
             field,
             hint,
-            tint: None,
+            tint: colour,
             letters: false,
-            tone: None,
-            joint: Default::default(),
-        }
-    }
-
-    /// A group: what it is called and what can be done with it, in words, and
-    /// then its apps. While it is edited, that and nothing else.
-    fn group_sheet(&self, pin: &PinnedApp, on: &On) -> Sheet {
-        let words = on.words;
-        let slim = self.slim && !self.looks;
-        let wide = if slim { SLIM } else { WIDE };
-        let inner = wide - PAD * 2.0;
-        let mut cells = Vec::new();
-        let mut field = None;
-        let mut hint = String::new();
-        let name = name_of(pin, words);
-        // All the widgets together are not a group of the person's.
-        let own = pin.id != super::pins::HUB;
-
-        let mut end = wide - 8.0;
-        let mut corner = |cells: &mut Vec<Cell>, glyph: &'static str, key: &str, act: Act| {
-            end -= 34.0;
-            let at = [end, 10.0, 32.0, 32.0];
-            cells.push(
-                Cell::new(at, Look::Icon(glyph), words.get(key))
-                    .does(act)
-                    .stays(),
-            );
-            end
-        };
-        let mut free = wide - 8.0;
-        if self.looks {
-            // Out of the edition, and not out of the group.
-            free = corner(&mut cells, "x", "w.done", Act::Look);
-        } else {
-            if !slim {
-                free = corner(&mut cells, "x", "stack.close", Act::Close);
-            }
-            if own {
-                let menu = Act::Menu(Menu::Pin(self.id.clone()));
-                free = corner(&mut cells, "more", "library.more", menu);
-            }
-        }
-        if own && !slim && !self.looks {
-            let several = |pin: &&PinnedApp| matches!(pin.kind.as_str(), "app" | "folder");
-            let several = pin.children.iter().filter(several).count() > 1;
-            let add = ("plus", "group.add", Act::Menu(Menu::Add(self.id.clone())));
-            let all = ("play", "group.openAll", Act::OpenAll(self.id.clone()));
-            // What does not fit is in the menu: the name goes first.
-            for (glyph, key, act) in [Some(add), several.then_some(all)].into_iter().flatten() {
-                let says = words.get(key);
-                let long = (on.measure)(says, 13.0, 600) + 42.0;
-                let title = (on.measure)(&name, 16.0, 600).min(150.0) + PAD + 14.0;
-                if free - long < title {
-                    break;
-                }
-                free -= long + 2.0;
-                let kind = Kind::Quiet;
-                let look = Look::Button { glyph, kind };
-                let at = [free, 10.0, long, 32.0];
-                cells.push(Cell::new(at, look, says).does(act).stays());
-            }
-        }
-        let title = match self.looks {
-            true => words.get("group.edit"),
-            false => &name,
-        };
-        let at = [PAD + 4.0, 13.0, free - PAD - 10.0, 26.0];
-        let mut title = Cell::new(at, said(16.0, true, false, false), title);
-        if own && !self.looks {
-            title = title.does(Act::Rename(self.id.clone()));
-        }
-        cells.push(title.stays());
-        let mut y = 50.0;
-        if self.writing == Writing::Search && !self.looks {
-            let at = [PAD, y, inner, 32.0];
-            let says = words.get("refine.searchGroup");
-            cells.push(Cell::new(at, Look::Field, says).stays());
-            field = Some(Field::new(&self.query, 256));
-            hint = says.into();
-            y += 40.0;
-        }
-        if self.looks {
-            let face = [PAD + 4.0, y + 2.0, 56.0, 56.0];
-            let look = super::tiles::badge(pin, on.usual);
-            cells.push(Cell::new(face, look, "").stays());
-            let at = [PAD + 76.0, y + 12.0, inner - 76.0, 36.0];
-            cells.push(Cell::new(at, Look::Field, words.get("refine.name")).stays());
-            field = Some(Field::new(&name, 80));
-            y += 68.0;
-        }
-        let top = y;
-        let mut flow = Flow::new(top, inner);
-        if self.looks {
-            self.look_cells(pin, on, &mut flow, &mut cells);
-        } else {
-            self.member_cells(pin, on, &mut flow, &mut cells);
-        }
-        let long = flow.long().max(44.0);
-        let tall = (top + long + PAD).min(on.tallest.min(460.0));
-        Sheet {
-            title: name,
-            size: [wide, tall.ceil()],
-            cells,
-            view: [top, tall.ceil() - top - PAD + 4.0],
-            long: long + 4.0,
-            field,
-            hint,
-            tint: colour_of(pin),
-            letters: false,
-            tone: None,
-            joint: Default::default(),
         }
     }
 
     /// Nothing in it at all: she sleeps over the words.
     fn asleep(cells: &mut Vec<Cell>, flow: &mut Flow) {
-        let [x, y, wide, _] = flow.put(flow.inner, 54.0);
+        let [x, y, wide, _] = flow.put(INNER, 54.0);
         let bed = [x + (wide - 64.0) / 2.0, y, 64.0, 64.0];
         cells.push(Cell::new(bed, Look::Logo("brand:asleep"), ""));
     }
 
     fn says(cells: &mut Vec<Cell>, flow: &mut Flow, text: &str) {
-        let at = flow.put(flow.inner, 44.0);
+        let at = flow.put(INNER, 44.0);
         cells.push(Cell::new(at, said(12.5, false, true, true), text));
     }
 
@@ -589,7 +504,6 @@ impl Flyout {
             return Self::says(cells, flow, words.get(says));
         }
         let (columns, icon, tall) = match self.view {
-            _ if self.slim => (1, 28.0, 42.0),
             "small" => (5, 32.0, 90.0),
             "large" => (3, 64.0, 122.0),
             "list" => (1, 26.0, 40.0),
@@ -600,10 +514,9 @@ impl Flyout {
             let menu = Menu::Pin(child.id.clone());
             let cell = if child.kind == "widget" {
                 let wide = match hub_size(child) {
-                    _ if self.slim => flow.inner,
                     "wide" => INNER,
-                    "small" => column(INNER, 4),
-                    _ => column(INNER, 2),
+                    "small" => column(4),
+                    _ => column(2),
                 };
                 let mut at = flow.put(wide, 92.0);
                 at[3] -= 4.0;
@@ -619,11 +532,11 @@ impl Flyout {
                     picture: picture(child),
                     stand: stand(&name, &child.path, &child.kind),
                     icon,
-                    beside: self.slim || self.view == "list",
+                    beside: self.view == "list",
                     dots: on.dots && !on.open.of(child).is_empty(),
                     count: super::tiles::count_of(child, on.unread),
                 };
-                Cell::new(flow.put(column(flow.inner, columns), tall), look, name)
+                Cell::new(flow.put(column(columns), tall), look, name)
             };
             cells.push(
                 cell.does(Act::Open(child.id.clone()))
@@ -721,7 +634,7 @@ impl Flyout {
                     detail = parts.join(" · ");
                     (flow.put(INNER, 40.0), tile(26.0, true))
                 }
-                _ => (flow.put(column(INNER, 4), 106.0), tile(48.0, false)),
+                _ => (flow.put(column(4), 106.0), tile(48.0, false)),
             };
             let act = if file.is_dir {
                 Act::Enter(file.path.clone(), file.name.clone())
@@ -734,10 +647,8 @@ impl Flyout {
         }
     }
 
-    /// How a group is seen, chosen where it is seen: a few of each, and the
-    /// rest for who asks for them.
-    fn look_cells(&self, pin: &PinnedApp, on: &On, flow: &mut Flow, cells: &mut Vec<Cell>) {
-        let words = on.words;
+    /// The colour and the glyph of a group, chosen where they are seen.
+    fn look_cells(&self, pin: &PinnedApp, words: &Words, flow: &mut Flow, cells: &mut Vec<Cell>) {
         let style = Style::of(pin);
         let set = |key: &'static str, value: Value| Act::Style(self.id.clone(), key, value);
         let label = |flow: &mut Flow, cells: &mut Vec<Cell>, key: &str| {
@@ -746,96 +657,50 @@ impl Flyout {
             cells.push(Cell::new(at, Look::Label, words.get(key)));
             flow.down();
         };
-        let all = |flow: &mut Flow, cells: &mut Vec<Cell>, which: &'static str, high: f32| {
-            let says = words.get("group.more");
-            let long = (on.measure)(says, 13.0, 600) + 24.0;
-            let kind = Kind::Quiet;
-            let look = Look::Button { glyph: "", kind };
-            let [x, y, w, h] = flow.put(long, high);
-            let at = [x, y + (h - 32.0) / 2.0, w, 32.0];
-            cells.push(Cell::new(at, look, says).does(Act::Unfold(which)));
-        };
-        let now = shows(pin, on.usual);
-        label(flow, cells, "group.look");
-        let side = (INNER - 16.0) / 3.0;
-        for (nth, (one, key, value)) in [
-            (Shows::Mosaic, "group.mosaic", "mosaic"),
-            (Shows::Lead, "group.lead", "lead"),
-            (Shows::Own, "group.own", "icon"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let [_, y, ..] = flow.put(side, 88.0);
-            let x = PAD + nth as f32 * (side + 8.0);
-            let way = Cell::new([x, y, side, 84.0], Look::Way, words.get(key));
-            cells.push(way.does(set("groupLook", json!(value))).chosen(now == one));
-            let place = [x + (side - 44.0) / 2.0, y + 10.0, 44.0, 44.0];
-            cells.push(Cell::new(place, super::tiles::badge_as(pin, one), ""));
-        }
-
         label(flow, cells, "group.color");
-        let chosen = style.text("color").to_lowercase();
+        let now = style.text("color").to_lowercase();
         let auto = Cell::new(
-            flow.put(34.0, 34.0),
+            flow.put(30.0, 30.0),
             Look::Icon("x"),
             words.get("group.auto"),
         );
         let auto = auto.does(set("color", Value::Null));
-        cells.push(auto.chosen(chosen.is_empty()));
-        let unfolded = self.unfolded.contains(&"color");
-        for (nth, (name, hex)) in COLOURS.into_iter().enumerate() {
-            // The one it has is always there, to be seen.
-            if !unfolded && nth >= FEW && chosen != hex {
-                continue;
-            }
+        cells.push(auto.chosen(now.is_empty()));
+        for (name, hex) in COLOURS {
             let colour = colour::parse(hex).unwrap_or_default();
-            let at = flow.put(34.0, 34.0);
+            // Thirteen in a row: they fit with less air than the rest.
+            let at = flow.put(27.0, 30.0);
             let one = Cell::new(at, Look::Swatch(colour), name).does(set("color", json!(hex)));
-            cells.push(one.chosen(chosen == hex));
-        }
-        if !unfolded {
-            all(flow, cells, "color", 34.0);
-        }
-        if now != Shows::Own {
-            return;
+            cells.push(one.chosen(now == hex));
         }
         label(flow, cells, "group.icon");
-        let has = super::tiles::drawing_of(pin);
-        let has = has.trim_start_matches("lib:");
-        let apt = crate::assistant::drawing_of(pin);
-        let few = std::iter::once(apt).chain(USUAL);
-        let mut few: Vec<&str> = few.collect();
-        few.dedup();
-        let mut seen = std::collections::HashSet::new();
-        few.retain(|one| seen.insert(*one));
-        few.truncate(FEW);
-        if !few.contains(&has) {
-            few.push(has);
-        }
-        let unfolded = self.unfolded.contains(&"icon");
-        let rest = library()
-            .iter()
-            .map(|glyph| glyph.trim_start_matches("lib:"));
-        let rest: Vec<&str> = match unfolded {
-            true => rest.collect(),
-            false => few,
-        };
-        let side = column(INNER, 9);
-        for name in rest {
-            let Some(glyph) = library()
-                .iter()
-                .find(|one| one.strip_prefix("lib:") == Some(name))
-            else {
-                continue;
-            };
+        let now = style.text("glyph");
+        let side = column(9);
+        let auto = Cell::new(
+            flow.put(side, 40.0),
+            Look::Icon("grid"),
+            words.get("group.auto"),
+        );
+        let auto = auto.does(set("glyph", Value::Null));
+        cells.push(auto.chosen(now.is_empty()));
+        for glyph in library() {
+            let name = glyph.trim_start_matches("lib:");
             let one = Cell::new(flow.put(side, 40.0), Look::Icon(glyph), name);
             let one = one.does(set("glyph", json!(name)));
-            cells.push(one.chosen(has == name));
+            cells.push(one.chosen(now == name));
         }
-        if !unfolded {
-            all(flow, cells, "icon", 40.0);
-        }
+        flow.down();
+        let done = Look::Button {
+            glyph: "check",
+            kind: Kind::Primary,
+        };
+        let at = flow.put(INNER, 34.0);
+        let done = Cell::new(
+            [at[0] + INNER - 110.0, at[1], 110.0, 32.0],
+            done,
+            words.get("w.done"),
+        );
+        cells.push(done.does(Act::Look));
     }
 }
 
@@ -871,8 +736,7 @@ pub(crate) fn before(sheet: &Sheet, [px, py]: [f32; 2], scroll: f32) -> Option<&
 /// The line that shows where it would go.
 pub(crate) fn mark(sheet: &Sheet, before: Option<&str>) -> Option<[f32; 4]> {
     let all = || sheet.cells.iter().filter(|cell| !cell.id.is_empty());
-    // In a list each one takes the whole line.
-    let list = |w: f32| w > sheet.size[0] - PAD * 2.0 - 1.0;
+    let list = |w: f32| w > INNER - 1.0;
     Some(match before {
         Some(id) => {
             let [x, y, w, h] = all().find(|cell| cell.id == id)?.at;
@@ -912,8 +776,6 @@ mod tests {
             turn: 0,
             ignored: &[],
             player: None,
-            pins: &[],
-            week_start: 1,
         };
         let on = On {
             words: words("en"),
@@ -925,7 +787,6 @@ mod tests {
             measure: &measure,
             card: &|pin| super::super::cards::card(pin, &sight),
             tallest: 600.0,
-            usual: "mosaic",
         };
         flyout.sheet(pin, &on)
     }
@@ -944,7 +805,7 @@ mod tests {
     #[test]
     fn a_group_is_laid_out_and_looked_through() {
         let group = group();
-        let mut flyout = Flyout::new(&group, words("en"), false);
+        let mut flyout = Flyout::new(&group, words("en"));
         let all = sheet(&flyout, &group);
         assert_eq!(ids(&all), ["a", "b", "w", "c"]);
         let waits = |id: &str| {
@@ -971,7 +832,7 @@ mod tests {
     #[test]
     fn a_member_is_let_go_before_another() {
         let group = group();
-        let mut flyout = Flyout::new(&group, words("en"), false);
+        let mut flyout = Flyout::new(&group, words("en"));
         flyout.view = "list";
         let list = sheet(&flyout, &group);
         let place = |id: &str| list.cells.iter().find(|cell| cell.id == id).unwrap().at;
@@ -986,7 +847,7 @@ mod tests {
     fn a_folder_is_gone_through_and_shown_as_it_suits() {
         let folder =
             pin(json!({ "id": "f", "kind": "folder", "name": "Docs", "path": "C:\\Docs" }));
-        let mut flyout = Flyout::new(&folder, words("en"), false);
+        let mut flyout = Flyout::new(&folder, words("en"));
         assert_eq!((flyout.view, flyout.order), ("icons", "name"));
         let file = |name: &str, dir: bool, modified: u64| DirItem {
             name: name.into(),
@@ -994,7 +855,6 @@ mod tests {
             is_dir: dir,
             modified: Some(modified),
             size: Some(2_400_000),
-            came: None,
         };
         let now = NOW.ms as u64 / 1000;
         let files = vec![
@@ -1040,7 +900,7 @@ mod tests {
     #[test]
     fn photos_are_a_gallery_unless_something_else_was_chosen() {
         let folder = pin(json!({ "id": "f", "kind": "folder", "path": "C:\\Pics" }));
-        let mut flyout = Flyout::new(&folder, words("en"), false);
+        let mut flyout = Flyout::new(&folder, words("en"));
         let photos = || Summary {
             folders: 1,
             files: 10,
@@ -1057,75 +917,28 @@ mod tests {
     }
 
     #[test]
-    fn a_group_says_what_can_be_done_in_words() {
+    fn its_colour_and_its_glyph_are_chosen_in_it() {
         let group = group();
-        let mut flyout = Flyout::new(&group, words("en"), false);
-        let all = sheet(&flyout, &group);
-        let named = |sheet: &Sheet, name: &str| sheet.cells.iter().any(|cell| cell.name == name);
-        assert!(named(&all, "Tools") && named(&all, "Add") && named(&all, "Open all"));
-        let glyphs = all
-            .cells
-            .iter()
-            .filter(|cell| matches!(cell.look, Look::Icon(_)));
-        assert_eq!(glyphs.count(), 2, "what else there is, and out of it");
-        flyout.slim = true;
-        let list = sheet(&flyout, &group);
-        assert!(list.size[0] < all.size[0] && !named(&list, "Add"));
-        let members: Vec<_> = list
-            .cells
-            .iter()
-            .filter(|cell| !cell.id.is_empty())
-            .collect();
-        assert!(
-            members.windows(2).all(|two| two[1].at[1] > two[0].at[1]),
-            "one under another"
-        );
-        // None goes out of it.
-        for cell in &list.cells {
-            assert!(
-                cell.at[0] >= 0.0 && cell.at[0] + cell.at[2] <= list.size[0],
-                "{cell:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_group_is_edited_with_a_few_of_each_and_all_if_asked() {
-        let mut group = group();
-        let mut flyout = Flyout::new(&group, words("en"), false);
+        let mut flyout = Flyout::new(&group, words("en"));
         flyout.looks = true;
         let look = sheet(&flyout, &group);
-        let ways = |sheet: &Sheet| -> Vec<Option<bool>> {
-            let ways = sheet.cells.iter().filter(|cell| cell.look == Look::Way);
-            ways.map(|cell| cell.on).collect()
-        };
-        assert_eq!(ways(&look), [Some(true), Some(false), Some(false)]);
-        let colours = |sheet: &Sheet| {
-            let all = sheet.cells.iter();
-            all.filter(|cell| matches!(cell.look, Look::Swatch(_)))
-                .count()
-        };
-        let glyphs = |sheet: &Sheet| {
-            let all = sheet.cells.iter();
-            let is =
-                |cell: &&Cell| matches!(cell.look, Look::Icon(name) if name.starts_with("lib:"));
-            all.filter(is).count()
-        };
-        assert_eq!(
-            (colours(&look), glyphs(&look)),
-            (FEW, 0),
-            "no drawing is seen"
-        );
-        // Its cross leaves this, and not the group.
-        assert!(look.cells.iter().all(|cell| cell.act != Some(Act::Close)));
-        assert!(look.cells.iter().any(|cell| cell.act == Some(Act::Look)));
-        group.style = Some(json!({ "groupLook": "icon", "color": "#f5df4d" }));
-        let look = sheet(&flyout, &group);
-        assert_eq!(ways(&look)[2], Some(true));
-        assert_eq!(colours(&look), FEW + 1, "the one it has is there too");
-        assert_eq!(glyphs(&look), FEW);
-        flyout.unfolded = vec!["color", "icon"];
-        let look = sheet(&flyout, &group);
-        assert_eq!((colours(&look), glyphs(&look)), (COLOURS.len(), 36));
+        let on = look
+            .cells
+            .iter()
+            .filter(|cell| cell.on == Some(true))
+            .count();
+        assert_eq!(on, 2, "both by themselves");
+        let glyphs = look
+            .cells
+            .iter()
+            .filter(|cell| matches!(cell.look, Look::Icon(name) if name.starts_with("lib:")));
+        assert_eq!(glyphs.count(), 36);
+        let rows: Vec<_> = look
+            .cells
+            .iter()
+            .filter(|cell| matches!(cell.look, Look::Swatch(_)))
+            .map(|cell| cell.at[1])
+            .collect();
+        assert!(rows.iter().all(|y| *y == rows[0]), "one row of colours");
     }
 }

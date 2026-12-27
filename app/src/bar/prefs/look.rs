@@ -1,11 +1,9 @@
 //! The page of how the dock looks: itself over a piece of desktop, and under
 //! it its colour, what it is made of, its shape and how it moves.
-use super::super::layout::{layout, Layout, Measures};
+use super::super::layout::{layout, Measures};
 use super::super::sheet::{Act, Box4, Cell, Kind, Look};
-use super::super::shows::Show;
 use super::super::skin::{skin, Skin, STYLES};
-use super::super::tiles::{pictures_of, tiles, Face, Picture, Tile};
-use super::super::words::Words;
+use super::super::tiles::{pictures_of, tiles, Picture, Tile};
 use super::build::{put, words, Build};
 use super::{themes, Eyes, Pref};
 use crate::colour::{hex, parse, seen};
@@ -30,22 +28,7 @@ pub(crate) struct Sample {
     pub skin: Skin,
     pub edge: String,
     pub dots: bool,
-    /// What the pointer does to its icons.
-    pub under: Under,
-    /// It keeps how big it is whatever the size of its icons, to see it.
-    pub steady: bool,
 }
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct Under {
-    pub zoom: f32,
-    pub springy: bool,
-    pub calm: bool,
-    pub names: bool,
-}
-
-/// The depth of the bar with its biggest icons, for one that keeps its size.
-const DEEPEST: f32 = 100.0;
 
 impl Sample {
     pub(crate) fn upright(&self) -> bool {
@@ -54,14 +37,14 @@ impl Sample {
     /// How big it is seen in this room.
     pub(crate) fn fits(&self, [w, h]: [f32; 2]) -> f32 {
         let (long, deep) = if self.upright() { (h, w) } else { (w, h) };
-        let depth = if self.steady { DEEPEST } else { self.depth };
         ((long - 24.0) / self.long.max(1.0))
-            .min(deep / depth / 1.25)
+            .min(deep / self.depth / 1.25)
             .min(1.0)
     }
 }
 
-fn laid(cfg: &Config, all: &[Tile]) -> Layout {
+/// The bar these settings make, with these tiles.
+pub(crate) fn sample_of(cfg: &Config, all: Vec<Tile>, eyes: &Eyes) -> Box<Sample> {
     let lengths: Vec<_> = all.iter().map(|tile| tile.length).collect();
     let how = Measures {
         size: cfg.icon_size as f32,
@@ -70,81 +53,7 @@ fn laid(cfg: &Config, all: &[Tile]) -> Layout {
         vertical: matches!(cfg.edge.as_str(), "left" | "right"),
         scrolls: true,
     };
-    layout(&lengths, how, 1.0e6, "center")
-}
-
-/// As many tiles as there is room for, whole: those of the middle are left out,
-/// and never two lines together. Smaller ones would hide what a size does.
-fn shortened(cfg: &Config, mut all: Vec<Tile>, room: f32) -> Vec<Tile> {
-    while all.len() > 3 && laid(cfg, &all).length > room {
-        all.remove(all.len() / 2);
-        let line = |tile: &Tile| matches!(tile.face, Face::Line);
-        all.dedup_by(|one, last| line(one) && line(last));
-    }
-    all
-}
-
-/// What was changed last in Appearance, and what it was before.
-#[derive(Clone, PartialEq, Debug)]
-pub(crate) struct Changed {
-    pub key: String,
-    pub before: Value,
-    /// The name of what was put on, when it is a colour or a whole look.
-    pub name: String,
-}
-
-/// What a change is seen by in the viewer, when it is something that moves.
-pub(crate) fn show_of(key: &str, now: &Value, animates: bool) -> Option<Show> {
-    match key {
-        "animations" if animates && now[key] != false => Some(Show::Flows),
-        "animations" => Some(Show::Cuts),
-        "springs" if animates && now["animations"] != false => Some(Show::Flows),
-        "magnification" | "zoom" | "magnifyStyle" | "showLabels" => Some(Show::Passes),
-        _ => None,
-    }
-}
-
-/// What it does, told in a line with what it is now.
-fn told(changed: &Changed, now: &Value, words: &Words) -> String {
-    let key = changed.key.as_str();
-    let value = &now[key];
-    let says = |one: &str| words.get(&format!("says.{one}")).to_string();
-    match key {
-        "colour" | "whole" => words.with(&format!("says.{key}"), "name", &changed.name),
-        "surfaceStyle" => {
-            let style = value.as_str().unwrap_or("ink");
-            let name = words.of("finish", style, "ink");
-            format!("{name}. {}.", words.get(&format!("finish.{style}Hint")))
-        }
-        "theme" | "surfaceColor" | "magnifyStyle" => {
-            says(&format!("{key}.{}", value.as_str().unwrap_or("auto")))
-        }
-        "iconSize" | "spacing" | "cornerRadius" | "materialStrength" | "zoom" => {
-            let now = value.as_f64().unwrap_or(0.0);
-            let more = now >= changed.before.as_f64().unwrap_or(0.0);
-            let many = match key {
-                "zoom" => format!("{:.0}%", now * 100.0),
-                "materialStrength" => format!("{now:.0}%"),
-                _ => format!("{now:.0} px"),
-            };
-            let way = if more { "more" } else { "less" };
-            words.with(&format!("says.{key}.{way}"), "n", &many)
-        }
-        "animations" | "springs" | "appTiles" | "magnification" | "showLabels"
-        | "showIndicators" => {
-            let on = value
-                .as_bool()
-                .unwrap_or(!changed.before.as_bool().unwrap_or(false));
-            says(&format!("{key}.{}", if on { "on" } else { "off" }))
-        }
-        "own" => says("own"),
-        _ => says("other"),
-    }
-}
-
-/// The bar these settings make, with these tiles.
-pub(crate) fn sample_of(cfg: &Config, all: Vec<Tile>, eyes: &Eyes) -> Box<Sample> {
-    let made = laid(cfg, &all);
+    let made = layout(&lengths, how, 1.0e6, "center");
     Box::new(Sample {
         places: made.places.iter().map(|one| [one.at, one.length]).collect(),
         size: made.size,
@@ -154,13 +63,6 @@ pub(crate) fn sample_of(cfg: &Config, all: Vec<Tile>, eyes: &Eyes) -> Box<Sample
         skin: skin(cfg, eyes.world, eyes.now.hour.into()),
         edge: cfg.edge.clone(),
         dots: cfg.show_indicators,
-        under: Under {
-            zoom: if cfg.magnification { cfg.zoom } else { 1.0 },
-            springy: cfg.magnify_style == "spring",
-            calm: !(eyes.world.animates && cfg.animations),
-            names: cfg.show_labels,
-        },
-        steady: false,
         pictures: all.iter().flat_map(pictures_of).collect(),
         tiles: all,
     })
@@ -221,7 +123,7 @@ impl Build<'_> {
 }
 
 /// What a whole look is made of.
-pub(crate) const LOOK: [&str; 15] = [
+pub(crate) const LOOK: [&str; 14] = [
     "surfaceStyle",
     "materialStrength",
     "surfaceColor",
@@ -235,7 +137,6 @@ pub(crate) const LOOK: [&str; 15] = [
     "magnification",
     "zoom",
     "magnifyStyle",
-    "springs",
     "appTiles",
 ];
 /// How it looks now, to come back to it or to keep it.
@@ -262,7 +163,7 @@ pub(crate) fn wears(now: &Value, patch: &Value) -> bool {
 }
 
 /// Looks that are whole: a colour, a material, a shape and a way to move.
-fn styles() -> [(&'static str, Value); 7] {
+fn styles() -> [(&'static str, Value); 6] {
     let of = |[style, fill, source, accent, theme]: [&str; 5],
               [icon, gap, round]: [u32; 3],
               zoom: f64| {
@@ -271,15 +172,9 @@ fn styles() -> [(&'static str, Value); 7] {
             "colorSource": source, "accent": accent, "theme": theme, "iconSize": icon,
             "spacing": gap, "cornerRadius": round, "magnification": zoom > 1.0,
             "zoom": if zoom > 1.0 { zoom } else { 1.25 }, "magnifyStyle": "smooth",
-            "appTiles": false, "springs": false,
+            "appTiles": false,
         })
     };
-    let mut dew = of(
-        ["dew", "auto", "wallpaper", "#dfaa75", "system"],
-        [48, 9, 18],
-        1.0,
-    );
-    dew["springs"] = true.into();
     [
         (
             "booki",
@@ -289,7 +184,6 @@ fn styles() -> [(&'static str, Value); 7] {
                 1.0,
             ),
         ),
-        ("dew", dew),
         (
             "windows",
             of(
@@ -333,32 +227,6 @@ fn styles() -> [(&'static str, Value); 7] {
     ]
 }
 
-/// The whole looks by themselves, for who has only begun.
-pub(super) fn whole_looks(to: &mut Build) {
-    let base = few(to.now);
-    let faces = tiles(&base, to.eyes.around, to.eyes.now, to.words);
-    let base = (base, faces);
-    // Two whole rows of them.
-    let presets = || styles().into_iter().take(6);
-    let many = if to.wide < 600.0 { 2 } else { 3 };
-    let side = (to.wide - 12.0 * (many as f32 - 1.0)) / many as f32;
-    let count = presets().count();
-    for (nth, (id, patch)) in presets().enumerate() {
-        let name = to.words.get(&format!("styles.{id}"));
-        let place = [
-            to.x + (nth % many) as f32 * (side + 12.0),
-            to.y + (nth / many) as f32 * 128.0,
-            side,
-            118.0,
-        ];
-        let look = Look::Theme(to.worn(&base, &patch), false);
-        let on = wears(to.now, &patch);
-        let act = Act::Pref(Pref::Wear(patch, name.into()));
-        to.push(Cell::new(place, look, name).does(act).chosen(on));
-    }
-    to.y += count.div_ceil(many) as f32 * 128.0 + 12.0;
-}
-
 /// As many cards in a row as there is room for: their side and how many.
 fn cards(to: &Build) -> (f32, usize) {
     let wide = to.part();
@@ -384,13 +252,11 @@ pub(super) fn page(to: &mut Build) {
     let mut end = x + wide;
     let changed = to.state.before.as_ref();
     let changed = changed.is_some_and(|before| !wears(to.now, before));
-    // The way back has its room from the beginning: when it comes, nothing of
-    // the page moves.
-    let buttons = [
-        ("sparkles", "themes.surprise", "surprise", true),
-        ("undo", "themes.back", "look-back", changed),
-    ];
-    for (glyph, key, act, there) in buttons {
+    let mut buttons = vec![("sparkles", "themes.surprise", "surprise")];
+    if changed {
+        buttons.push(("undo", "themes.back", "look-back"));
+    }
+    for (glyph, key, act) in buttons {
         let says = to.t(key);
         let long = (to.measure)(says, 13.0, 600) + 46.0;
         end -= long;
@@ -399,9 +265,7 @@ pub(super) fn page(to: &mut Build) {
             kind: Kind::Plain,
         };
         let act = Act::Pref(Pref::Do(act, String::new()));
-        if there {
-            to.push(Cell::new([end, y + 6.0, long, 32.0], look, says).does(act));
-        }
+        to.push(Cell::new([end, y + 6.0, long, 32.0], look, says).does(act));
         end -= 8.0;
     }
     to.wide = (end - x).max(200.0);
@@ -413,33 +277,11 @@ pub(super) fn page(to: &mut Build) {
     let tried = to.state.trying.as_ref();
     let shown = tried.map_or_else(|| to.now.clone(), |(patch, _)| to.with(patch));
     let tall = (to.high * 0.27).clamp(104.0, 210.0);
-    let at = [to.x, to.y, to.wide, tall];
-    let [x, y, ..] = at;
-    if let Ok(cfg) = serde_json::from_value::<Config>(shown.clone()) {
-        let mut all = tiles(&cfg, to.eyes.around, to.eyes.now, to.words);
-        let empty = sample_of(&cfg, Vec::new(), &to.eyes);
-        let room = if empty.upright() { tall } else { to.wide };
-        let part = (if empty.upright() { to.wide } else { tall } / DEEPEST / 1.25).min(1.0);
-        all = shortened(&cfg, all, (room - 24.0) / part);
-        // The dots are under what is open: there has to be something.
-        let dots = to
-            .state
-            .changed
-            .as_ref()
-            .is_some_and(|one| one.key == "showIndicators");
-        if dots && all.iter().all(|tile| tile.running == 0) {
-            let some = all.iter_mut().filter(|tile| tile.grows()).take(3);
-            some.enumerate()
-                .for_each(|(nth, tile)| tile.running = 1 + nth as u8 % 2);
-        }
-        let mut sample = sample_of(&cfg, all, &to.eyes);
-        sample.steady = true;
-        to.push(Cell::new(at, Look::Stage(sample), ""));
-    }
-    to.y += tall;
-    let name = match tried {
-        Some((_, name)) => to.words.with("themes.trying", "name", name),
-        None => {
+    let [x, y, ..] = to.stage(&shown, tall);
+    let name = match (tried, to.state.shows) {
+        (_, true) => to.t("motion.title").to_string(),
+        (Some((_, name)), _) => to.words.with("themes.trying", "name", name),
+        _ => {
             let theme = worn.filter(|_| !making).map(|at| &all[at]);
             let stuff = to.words.of("finish", &style, "glass");
             format!("{} · {stuff}", themes::name(theme, to.words))
@@ -451,35 +293,7 @@ pub(super) fn page(to: &mut Build) {
         Look::Caption,
         name,
     ));
-    // What it is that was just changed, in words, and to see it again.
-    let changed = to.state.changed.as_ref();
-    let says = match (tried, changed) {
-        (Some(_), _) => to.t("says.trying").to_string(),
-        (_, Some(changed)) => told(changed, to.now, to.words),
-        _ => to.t("says.nothing").to_string(),
-    };
-    let animates = to.eyes.world.animates;
-    let again = changed.is_some_and(|one| show_of(&one.key, to.now, animates).is_some());
-    let mut end = x + wide;
-    if again && tried.is_none() {
-        let says = to.t("says.again");
-        let long = (to.measure)(says, 13.0, 600) + 44.0;
-        end -= long;
-        let look = Look::Button {
-            glyph: "play",
-            kind: Kind::Plain,
-        };
-        let does = Act::Pref(Pref::Do("look-again", String::new()));
-        to.push(Cell::new([end, to.y + 8.0, long, 32.0], look, says).does(does));
-        end -= 8.0;
-    }
-    let mark = [x + 4.0, to.y + 16.0, 16.0, 16.0];
-    to.push(Cell::new(mark, Look::Mark("sparkles", Kind::Primary), ""));
-    let room = end - x - 28.0;
-    let high = to.tall(&says, 13.0, room).min(34.0);
-    let place = [x + 28.0, to.y + 7.0 + (34.0 - high) / 2.0, room, high + 1.0];
-    to.push(Cell::new(place, words(13.0, false, false), says));
-    to.y += 48.0;
+    to.y += 12.0;
     to.pin();
     to.y += 10.0;
 
@@ -560,7 +374,7 @@ pub(super) fn page(to: &mut Build) {
     if reduced && style != "solid" {
         to.notice(0, to.t("finish.reduced"), None);
     }
-    if ["ink", "dew", "glass"].contains(&style.as_str()) {
+    if ["ink", "glass"].contains(&style.as_str()) {
         let now = to.number("materialStrength", 60.0);
         let says = format!("{now:.0}%");
         let texts = (to.t("dock.intensity"), to.t("finish.densityHint"), says);
@@ -586,10 +400,6 @@ pub(super) fn page(to: &mut Build) {
     });
     if animates {
         to.toggle("animations", true, to.t("motion.title"), hint);
-        if to.on("animations", true) {
-            let texts = (to.t("motion.springs"), to.t("motion.springsHint"));
-            to.toggle("springs", false, texts.0, texts.1);
-        }
     } else {
         to.line(to.t("motion.title"), hint, [0.0; 2]);
     }
@@ -624,7 +434,7 @@ pub(super) fn page(to: &mut Build) {
         );
         to.toggle("reduceTransparency", false, texts.0, texts.1);
     }
-    if ["ink", "dew", "glass"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
+    if ["ink", "glass"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
         let texts = (to.t("ap.nativeMaterial"), to.t("ap.nativeMaterialHint"));
         to.toggle("nativeMaterial", true, texts.0, texts.1);
     }
@@ -767,11 +577,7 @@ pub(super) fn colour(to: &mut Build, hand: &Hand, now: crate::colour::Rgb) {
 }
 
 fn materials(to: &mut Build, now: &str, base: &(Config, Vec<Tile>)) {
-    let many = match to.wide {
-        wide if wide < 640.0 => 2,
-        wide if wide < 800.0 => 3,
-        _ => 5,
-    };
+    let many = if to.wide < 640.0 { 2 } else { 4 };
     let side = (to.wide - 32.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
     let hints = STYLES.map(|style| {
         let hint = to.words.get(&format!("finish.{style}Hint"));
@@ -849,88 +655,5 @@ mod tests {
         ]);
         let ids = few(&now).pinned.into_iter().map(|pin| pin.id);
         assert_eq!(ids.collect::<Vec<_>>(), ["a", "b", "d", "e"]);
-    }
-
-    #[test]
-    fn each_change_says_what_it_does() {
-        let changes = [
-            ("theme", json!("light")),
-            ("theme", json!("system")),
-            ("theme", json!("dark")),
-            ("theme", json!("auto")),
-            ("surfaceColor", json!("auto")),
-            ("surfaceColor", json!("accent")),
-            ("surfaceColor", json!("wallpaper")),
-            ("magnifyStyle", json!("spring")),
-            ("magnifyStyle", json!("smooth")),
-            ("surfaceStyle", json!("glass")),
-            ("iconSize", json!(64)),
-            ("iconSize", json!(28)),
-            ("spacing", json!(20)),
-            ("spacing", json!(0)),
-            ("cornerRadius", json!(24)),
-            ("cornerRadius", json!(0)),
-            ("materialStrength", json!(100)),
-            ("materialStrength", json!(0)),
-            ("zoom", json!(1.5)),
-            ("zoom", json!(1.1)),
-            ("animations", json!(false)),
-            ("animations", json!(true)),
-            ("appTiles", json!(true)),
-            ("appTiles", json!(false)),
-            ("magnification", json!(true)),
-            ("magnification", json!(false)),
-            ("showLabels", json!(true)),
-            ("showLabels", json!(false)),
-            ("showIndicators", json!(true)),
-            ("showIndicators", json!(false)),
-            ("compact", json!(true)),
-        ];
-        for lang in ["en", "es", "pt", "fr", "de"] {
-            let words = crate::bar::words::words(lang);
-            let mut said = std::collections::HashSet::new();
-            for (key, value) in &changes {
-                let changed = Changed {
-                    key: (*key).into(),
-                    before: usual()[*key].clone(),
-                    name: String::new(),
-                };
-                let mut now = usual();
-                put(&mut now, key, value.clone());
-                let says = told(&changed, &now, words);
-                assert!(
-                    !says.contains("says.") && !says.contains('{'),
-                    "{lang}: {says}"
-                );
-                assert!(said.insert(says.clone()), "{lang}: twice {says}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_long_dock_shows_its_size_and_not_that_it_is_smaller() {
-        let mut now = usual();
-        let some =
-            |n: usize| json!({ "id": n.to_string(), "kind": "app", "name": "A", "path": "a.exe" });
-        now["pinned"] = (0..40).map(some).collect();
-        let of = |size: u32| {
-            let mut now = now.clone();
-            now["iconSize"] = json!(size);
-            let cfg: Config = serde_json::from_value(now).unwrap();
-            let one = Tile {
-                id: String::new(),
-                length: super::super::super::layout::Length::Icon,
-                face: Face::Welcome,
-                name: String::new(),
-                detail: String::new(),
-                running: 0,
-                waiting: false,
-                count: 0,
-            };
-            let all = shortened(&cfg, vec![one; 40], 700.0);
-            assert!(laid(&cfg, &all).length <= 700.0);
-            all.len()
-        };
-        assert!(of(28) > of(48) && of(48) > of(80) && of(80) >= 3);
     }
 }

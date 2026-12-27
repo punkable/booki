@@ -16,8 +16,6 @@ mod alone;
 #[cfg(windows)]
 mod aloud;
 #[cfg(windows)]
-mod arts;
-#[cfg(windows)]
 mod begin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod body;
@@ -29,7 +27,6 @@ pub(crate) mod chores;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod clips;
 mod comings;
-mod day;
 #[cfg(windows)]
 mod desk;
 #[cfg(windows)]
@@ -47,10 +44,8 @@ mod finds;
 mod flyout;
 #[cfg(windows)]
 mod folders;
-mod forms;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod fresh;
-mod gallery;
 mod gauge;
 #[cfg(windows)]
 mod gauges;
@@ -72,7 +67,6 @@ mod liquid;
 #[cfg(windows)]
 mod magic;
 mod menu;
-mod menus;
 mod minds;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod motion;
@@ -95,8 +89,6 @@ mod pill;
 mod pins;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod prefs;
-#[cfg(debug_assertions)]
-mod pretend;
 #[cfg(windows)]
 pub(crate) use prefs_stage::NEWS;
 #[cfg(windows)]
@@ -110,18 +102,12 @@ mod reorder;
 mod screen;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) mod scribbles;
-#[cfg_attr(not(windows), allow(dead_code))]
-mod sense;
-#[cfg(windows)]
-mod shapes;
 mod sheet;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod shows;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sky;
-mod sky_art;
-#[cfg(windows)]
-mod songs;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod spell;
 mod sums;
@@ -132,7 +118,6 @@ mod turns;
 mod vivid;
 mod warmth;
 mod wave;
-pub(crate) mod wishes;
 pub(crate) mod words;
 pub(crate) use words::civil;
 
@@ -140,11 +125,10 @@ use crate::config::PinnedApp;
 pub(crate) use card::Agent;
 pub(crate) use hears::News;
 pub(crate) use hunt::Picks;
-pub(crate) use notes::{Button, Note, Tone};
+pub(crate) use notes::{Button, Note};
 pub(crate) use sheet::{Act, Kind};
 pub(crate) use skin::World;
 use std::sync::atomic::{AtomicBool, Ordering};
-pub(crate) use wishes::Later;
 
 /// What the rest of Booki asks of the bar.
 #[derive(Debug)]
@@ -225,19 +209,10 @@ pub(crate) fn call(call: Call) {
 pub(crate) fn begin() {
     #[cfg(windows)]
     screen::start();
-    #[cfg(debug_assertions)]
-    pretend::listen();
 }
 
 #[cfg(windows)]
-pub(crate) use prefs::update::{Offer, Step, Update};
-/// The update of Booki is another thing now.
-#[cfg(windows)]
-pub(crate) fn update_is(state: Update) {
-    tell(Tell::Known(desk::Known::Fact(prefs_stage::Fact::Update(
-        state,
-    ))));
-}
+pub(crate) use prefs::Update;
 
 /// Settings, at one of their places.
 pub(crate) fn open_prefs(page: Option<String>) {

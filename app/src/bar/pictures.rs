@@ -131,12 +131,6 @@ fn read(picture: &Picture) -> Option<Pixels> {
             .filter(|bytes| image::guess_format(bytes).is_ok())
             .or_else(|| icon_cache::icon(path)),
         Picture::Data(address) => match address.split_once(':') {
-            // A cover for the pictures: never in a published Booki.
-            #[cfg(debug_assertions)]
-            Some(("art", "sample")) => {
-                let file = std::env::var("BOOKI_COVER").ok()?;
-                std::fs::read(file).ok()
-            }
             Some(("art", id)) => media::media_art(id.into()).and_then(|art| decode(&art)),
             // "file|when": another one if the same file is another picture.
             Some(("desk", file)) => file

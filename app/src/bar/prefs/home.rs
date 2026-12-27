@@ -28,21 +28,7 @@ struct Release {
     version: String,
     date: String,
     headline: String,
-    /// The few things that are gained, for who does not read the rest.
-    #[serde(default)]
-    gains: Vec<[String; 2]>,
     sections: Vec<(String, String, Vec<String>)>,
-}
-/// What this version brings, in a line.
-pub(crate) fn gist(lang: &str) -> String {
-    let Some(now) = releases(lang).first() else {
-        return String::new();
-    };
-    let names: Vec<&str> = now.gains.iter().map(|[name, _]| name.as_str()).collect();
-    match names.is_empty() {
-        true => now.headline.clone(),
-        false => names.join(" · "),
-    }
 }
 fn releases(lang: &str) -> &'static [Release] {
     static ALL: OnceLock<HashMap<String, Vec<Release>>> = OnceLock::new();
@@ -74,12 +60,15 @@ pub(super) fn page(to: &mut Build) {
     let [apps, widgets, groups] = counts(to.now);
     let now = to.now.clone();
     let upright = matches!(to.text("edge", "bottom"), "left" | "right");
+    if !to.state.setup_seen && to.state.facts.autostart == Some(false) {
+        let (title, says) = (to.t("hello.title"), to.t("hello.says"));
+        to.pond(title, says, 150.0);
+    }
     let top = to.y;
     if apps + widgets + groups > 0 {
         to.stage(&now, if upright { 280.0 } else { 170.0 });
     }
     to.y = to.y.max(top) + 10.0;
-    newer(to);
     // How many there are of each, which lead to them.
     let mut x = to.x;
     for (label, many, page) in [
@@ -106,17 +95,27 @@ pub(super) fn page(to: &mut Build) {
     let place = [to.x + to.wide - wide, to.y, wide, 32.0];
     to.push(Cell::new(place, look, says).does(act("add-apps", "")));
     to.y += 52.0;
-    begin(to);
-    today(to);
+    if apps < 3 {
+        begin(to, apps);
+    }
     glance(to);
+    if apps >= 3 {
+        begin(to, apps);
+    }
     ideas(to);
+    let recent = to.state.facts.deeds.clone().unwrap_or_default();
+    let recent: Vec<_> = recent.into_iter().take(2).collect();
+    if !recent.is_empty() {
+        to.section("clock", to.t("activity.title"));
+        super::told::deeds(to, &recent);
+        to.end("");
+    }
     if to.on("homeTips", true) && apps >= 3 {
         tip(to, [apps, widgets, groups]);
     }
     weight(to);
     if let Some(news) = releases(crate::native_text::current()).first() {
         to.open();
-        to.leads(to.t("parts.row"), to.t("parts.rowHint"), "parts");
         let title = format!("{} · v{}", to.t("cl.title"), news.version);
         to.button(
             (&title, &news.headline),
@@ -124,78 +123,44 @@ pub(super) fn page(to: &mut Build) {
             Kind::Plain,
             act("whats-new", ""),
         );
+        to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
         to.end("");
     }
 }
 
-/// A newer Booki that is there, or that waits to be put in place.
-fn newer(to: &mut Build) {
-    use super::update::Update;
-    let (says, does) = match &to.state.facts.update {
-        Update::There(offer) if !offer.skipped => (
-            to.words.with("updates.isThere", "v", &offer.version),
-            "updates.see",
-        ),
-        Update::Ready(offer, _) => (
-            to.words.with("updates.ready", "v", &offer.version),
-            "plugins.review",
-        ),
-        _ => return,
+/// First steps: they go away once they are done, or when they are sent away.
+fn begin(to: &mut Build, apps: usize) {
+    let Some(starts) = to.state.facts.autostart else {
+        return;
     };
-    let act = Act::Pref(Pref::Go("updates"));
-    to.notice(0, &says, Some((to.t(does), act)));
-}
-
-/// The first steps, until they are done or sent away.
-fn begin(to: &mut Build) {
-    if to.state.setup_seen {
+    if to.state.setup_seen || (apps >= 3 && starts) {
         return;
     }
-    to.open();
-    let label = (to.t("start.again"), to.t("start.againHint"));
-    let goes = act("start-step", "0");
-    to.button(label, to.t("start.begin"), Kind::Primary, goes);
+    to.section("sparkles", to.t("setup.title"));
+    if apps >= 3 {
+        done(to, to.t("setup.appsTitle"), to.t("setup.appsDone"));
+    } else {
+        let label = (to.t("setup.appsTitle"), to.t("setup.appsHint"));
+        to.button(
+            label,
+            to.t("setup.pickApps"),
+            Kind::Primary,
+            act("add-apps", ""),
+        );
+    }
+    if starts {
+        done(to, to.t("be.autostart"), to.t("setup.startDone"));
+    } else {
+        let label = (to.t("be.autostart"), to.t("setup.startHint"));
+        to.button(
+            label,
+            to.t("setup.startOn"),
+            Kind::Primary,
+            act("autostart", ""),
+        );
+    }
     let place = to.row(42.0);
     to.push(Cell::new(place, Look::Leads, to.t("setup.dismiss")).does(act("setup-seen", "")));
-    to.end("");
-}
-
-/// How the dock is today: what is used, what is spare and what was changed.
-fn today(to: &mut Build) {
-    let Some((most, days)) = to.state.facts.most.clone() else {
-        return;
-    };
-    to.section("dock", to.t("home.today"));
-    if days == 0 {
-        let label = (to.t("home.soon"), to.t("home.soonHint"));
-        to.line(label.0, label.1, [0.0, 0.0]);
-    } else if let Some((name, _, times)) = most.first() {
-        let hint = to.words.with("home.mostHint", "name", name);
-        let hint = hint.replace("{n}", &times.to_string());
-        let hint = hint.replace("{all}", &days.to_string());
-        let wide = most.len() as f32 * 34.0;
-        let [x, y, _, h] = to.line(to.t("home.most"), &hint, [wide, 28.0]);
-        for (nth, (name, path, _)) in most.iter().enumerate() {
-            let place = [
-                x + 6.0 + nth as f32 * 34.0,
-                y + (h - 28.0) / 2.0,
-                28.0,
-                28.0,
-            ];
-            let look = Look::Face(Picture::Of(path.clone()), stand(name, path, "app"));
-            to.push(Cell::new(place, look, ""));
-        }
-        let ideas = &to.state.facts.ideas;
-        if !ideas.iter().any(|idea| idea.kind == "unused") {
-            done(to, to.t("home.spare"), to.t("home.spareHint"));
-        }
-    }
-    let recent = to.state.facts.deeds.clone().unwrap_or_default();
-    let recent: Vec<_> = recent.into_iter().take(2).collect();
-    if to.on("parts.activity", true) {
-        super::told::deeds(to, &recent);
-        to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
-    }
     to.end("");
 }
 fn done(to: &mut Build, label: &str, hint: &str) {
@@ -231,14 +196,22 @@ fn glance(to: &mut Build) {
         ("notch", "beh.hidden", to.t(notch).into(), "notch"),
         ("grid", "ap.iconSize", size, "appearance"),
     ];
-    let many = if to.wide < 520.0 { 2 } else { 3 };
-    let all = all.into_iter().map(|(glyph, label, value, page)| {
+    let many = if to.wide < 520.0 { 2.0 } else { 3.0 };
+    let wide = (to.wide - 10.0 * (many - 1.0)) / many;
+    for (nth, (glyph, label, value, page)) in all.into_iter().enumerate() {
+        let nth = nth as f32;
+        let place = [
+            to.x + (nth % many) * (wide + 10.0),
+            to.y + (nth / many).floor() * 66.0,
+            wide,
+            56.0,
+        ];
         let label = to.t(label);
-        let does = Act::Pref(Pref::Found(label.into(), page));
-        (glyph, label, value, does)
-    });
-    let all = all.collect();
-    to.quicks(all, many);
+        let act = Act::Pref(Pref::Found(label.into(), page));
+        let cell = Cell::new(place, Look::Quick(glyph), label).says(value);
+        to.push(cell.does(act));
+    }
+    to.y += (6.0 / many).ceil() * 66.0 + 14.0;
 }
 
 /// An idea with its reason, and what does it.
@@ -263,7 +236,7 @@ pub(crate) fn told(idea: &Idea, words: &Words) -> (String, &'static str) {
 
 fn ideas(to: &mut Build) {
     let all = to.state.facts.ideas.clone();
-    let thinks = to.state.talk.ready == Some(true) && to.on("parts.assistant", true);
+    let thinks = to.state.talk.ready == Some(true);
     if (all.is_empty() && !thinks) || !to.on("usageRecommendationsEnabled", true) {
         return;
     }
@@ -410,28 +383,6 @@ fn weight(to: &mut Build) {
     to.end("");
 }
 
-/// What a version brought: each part with its glyph, its name and its notes.
-pub(super) fn told_in_parts(to: &mut Build, sections: &[(&'static str, &str, &[String])]) {
-    to.open();
-    for (glyph, title, notes) in sections {
-        let room = to.wide - 62.0;
-        let talls: Vec<f32> = notes.iter().map(|note| to.tall(note, 12.5, room)).collect();
-        let high = 38.0 + talls.iter().map(|tall| tall + 7.0).sum::<f32>() + 8.0;
-        let [x, y, ..] = to.row(high);
-        let mark = [x + 16.0, y + 14.0, 16.0, 16.0];
-        to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
-        let place = [x + 44.0, y + 12.0, room, 20.0];
-        to.push(Cell::new(place, words(13.5, true, false), *title));
-        let mut down = y + 36.0;
-        for (note, tall) in notes.iter().zip(talls) {
-            let place = [x + 44.0, down, room, tall + 2.0];
-            to.push(Cell::new(place, words(12.5, false, true), &**note));
-            down += tall + 7.0;
-        }
-    }
-    to.end("");
-}
-
 /// What each version brought.
 pub(super) fn news(to: &mut Build) {
     super::widgets::crumbs(to, to.t("ab.title"), to.t("cl.title"));
@@ -449,12 +400,28 @@ pub(super) fn news(to: &mut Build) {
         let place = [to.x + 2.0, to.y, to.wide - 4.0, tall + 2.0];
         to.push(Cell::new(place, words(13.0, false, true), &*one.headline));
         to.y += tall + 12.0;
-        let sections: Vec<_> = one
-            .sections
-            .iter()
-            .map(|(glyph, title, notes)| (glyph.as_str(), title.as_str(), notes.as_slice()))
-            .collect();
-        told_in_parts(to, &sections);
+        to.open();
+        for (glyph, title, notes) in &one.sections {
+            let room = to.wide - 62.0;
+            let talls: Vec<f32> = notes.iter().map(|note| to.tall(note, 12.5, room)).collect();
+            let high = 38.0 + talls.iter().map(|tall| tall + 7.0).sum::<f32>() + 8.0;
+            let [x, y, ..] = to.row(high);
+            let mark = [x + 16.0, y + 14.0, 16.0, 16.0];
+            to.push(Cell::new(
+                mark,
+                Look::Mark(glyph.as_str(), Kind::Primary),
+                "",
+            ));
+            let place = [x + 44.0, y + 12.0, room, 20.0];
+            to.push(Cell::new(place, words(13.5, true, false), &**title));
+            let mut down = y + 36.0;
+            for (note, tall) in notes.iter().zip(talls) {
+                let place = [x + 44.0, down, room, tall + 2.0];
+                to.push(Cell::new(place, words(12.5, false, true), &**note));
+                down += tall + 7.0;
+            }
+        }
+        to.end("");
     }
     let page = "https://github.com/punkable/booki/tree/main/docs/releases";
     to.open();
