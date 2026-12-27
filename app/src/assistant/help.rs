@@ -22,15 +22,18 @@ pub(crate) enum Part {
     Write,
     /// How they use the PC, in a summary: to think of what is for them.
     Ideas,
+    /// A mail that is open, or who fills the mail.
+    Mail,
 }
 impl Part {
-    pub(crate) const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Search,
         Self::Write,
         Self::Clip,
         Self::Day,
         Self::Files,
         Self::Ideas,
+        Self::Mail,
     ];
     /// Its name in the settings (`aiHelp.search`).
     pub(crate) fn key(self) -> &'static str {
@@ -41,6 +44,7 @@ impl Part {
             Self::Files => "files",
             Self::Write => "write",
             Self::Ideas => "ideas",
+            Self::Mail => "mail",
         }
     }
 }

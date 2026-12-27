@@ -10,6 +10,7 @@ use super::gauge::{self, Gauge, On, Sound, Trace, ASSISTANT, ASSISTANT_ALONE, AU
 use super::hands::Held;
 use super::hears::News;
 use super::links::Link;
+use super::mail::Post;
 use super::minds::Mind;
 use super::notes::Button;
 use super::paint::Type;
@@ -90,6 +91,14 @@ pub(crate) enum Heard {
     Networks(Vec<crate::connectivity::WifiNetwork>),
     Audio(Vec<crate::connectivity::AudioDevice>),
     Fine(Vec<crate::kin::logi::Fine>),
+    /// Who fills the mail, and which of them OpenCode chose.
+    Senders(Result<Vec<crate::kin::post::Sender>, crate::kin::post::Why>),
+    Chosen(Result<Value, String>),
+    /// What a mail says in short.
+    Short(u64, Result<String, String>),
+    /// Something of the mail was done, well or not.
+    Posted(Result<(), String>),
+    Cleaned(Result<crate::kin::post::Gone, crate::kin::post::Why>),
     /// Whether it did what it was asked.
     Tried(String, bool),
     Radio(Option<bool>),
@@ -135,6 +144,21 @@ fn look_finely(first: impl FnOnce() -> Result<(), crate::kin::logi::Why> + Send 
         }
         hears(Heard::Fine(crate::kin::logi::fine()));
     });
+}
+
+/// OpenCode is told what a mail says, and gives back a text.
+async fn mind_mail(id: u64, rules: &'static str) -> Result<(u64, String), String> {
+    use crate::assistant::help::text_of;
+    let read = crate::util::blocking(move || crate::kin::post::read(id)).await?;
+    let (message, body) = read.map_err(|_| "mail".to_string())?;
+    let body: String = body.chars().take(5_000).collect();
+    if body.trim().is_empty() {
+        return Err("mail".into());
+    }
+    let about = json!({ "text": body, "language": native_text::current() });
+    let answer = help(Part::Mail, rules, about).await?;
+    let text = text_of(&answer, "text", 4_000).ok_or("answer")?;
+    Ok((message, text))
 }
 
 /// What a program of others said, as Booki says it.
@@ -443,6 +467,8 @@ impl Stage {
             tallest: self.tallest(),
             fresh: &self.desk.fresh,
             ignored: &self.cfg.ignored_updates,
+            reads: self.desk.chat.talk.ready == Some(true)
+                && crate::assistant::help::wanted(&self.cfg, Part::Mail),
             on_dock: self
                 .cfg
                 .pinned
@@ -800,6 +826,136 @@ impl Stage {
         self.wake();
     }
 
+    pub(super) fn use_post(&mut self, post: Post) {
+        use crate::kin::post as godwit;
+        use crate::util::blocking;
+        if let Post::Undo(batches) = post {
+            std::thread::spawn(move || {
+                let says = super::desk::text(match godwit::undo(&batches) {
+                    Ok(()) => "mail.back2",
+                    Err(_) => "mail.noUndo",
+                });
+                crate::bar::say(super::notes::Note::done("undo", says));
+                crate::on_screen::mail_soon();
+            });
+            return;
+        }
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let mail = &mut gauge.mail;
+        match post.clone() {
+            Post::Undo(_) => {}
+            Post::Unfold(id) => mail.open = (mail.open != Some(id)).then_some(id),
+            Post::Look => {
+                (mail.senders, mail.cleans) = (None, false);
+                self.around.readings.mail = None;
+                crate::on_screen::mail_soon();
+            }
+            Post::Godwit => {
+                self.close_gauge();
+                if let Some(program) = godwit::window() {
+                    let program = program.to_string_lossy().into_owned();
+                    self.run(Act::Launch(program, Vec::new()), Held::default());
+                }
+                return;
+            }
+            Post::Open(id) => {
+                self.close_gauge();
+                std::thread::spawn(move || {
+                    if godwit::open(id).is_err() {
+                        let says = super::desk::text("mail.noOpen");
+                        crate::bar::say(super::notes::Note::failed(says));
+                    }
+                });
+                return;
+            }
+            Post::Short(id) if mail.works.is_none() => {
+                mail.works = Some(post);
+                spawn(async move {
+                    let answer = mind_mail(id, super::mail::SHORT).await;
+                    hears(Heard::Short(id, answer.map(|(_, text)| text)));
+                });
+            }
+            Post::Answer(id) if mail.works.is_none() => {
+                mail.works = Some(post);
+                spawn(async move {
+                    let done = match mind_mail(id, super::mail::ANSWER).await {
+                        Ok((message, text)) => {
+                            let left = blocking(move || godwit::draft(message, &text)).await;
+                            left.and_then(|left| left.map_err(|_| "mail".to_string()))
+                        }
+                        Err(error) => Err(error),
+                    };
+                    hears(Heard::Posted(done));
+                });
+            }
+            Post::Clean(on) => {
+                mail.cleans = on;
+                if on && !matches!(mail.senders, Some(Ok(_))) {
+                    mail.senders = None;
+                    std::thread::spawn(|| hears(Heard::Senders(godwit::senders())));
+                }
+                if let Some(panel) = &mut self.desk.gauge_panel {
+                    panel.scroll_to(0.0);
+                }
+            }
+            Post::Tick(address) => {
+                if !mail.chosen.remove(&address) {
+                    mail.chosen.insert(address);
+                }
+            }
+            Post::Choose if mail.works.is_none() => {
+                let Some(Ok(all)) = &mail.senders else { return };
+                let about = super::mail::told(all);
+                mail.works = Some(post);
+                spawn(async move {
+                    let answer = help(Part::Mail, super::mail::CHOOSE, about).await;
+                    hears(Heard::Chosen(answer));
+                });
+            }
+            Post::Delete if mail.works.is_none() => {
+                let from: Vec<String> = mail.chosen.iter().cloned().collect();
+                mail.works = Some(post);
+                let why = super::desk::text("mail.reason").to_string();
+                std::thread::spawn(move || hears(Heard::Cleaned(godwit::delete(&from, &why))));
+            }
+            Post::Short(_) | Post::Answer(_) | Post::Choose | Post::Delete => return,
+        }
+        self.show_gauge(false);
+        self.wake();
+    }
+
+    /// What became of the cleaning, with a way back.
+    fn cleaned(&mut self, done: Result<crate::kin::post::Gone, crate::kin::post::Why>) {
+        use super::notes::{Button, Note};
+        if let Some(gauge) = &mut self.desk.gauge {
+            (gauge.mail.works, gauge.mail.senders) = (None, None);
+            gauge.mail.cleans = false;
+        }
+        self.renew_gauge();
+        crate::on_screen::mail_soon();
+        let words = words(native_text::current());
+        let note = match done {
+            Err(_) => Note::failed(words.get("mail.noClean")),
+            Ok(gone) if gone.asks => {
+                Note::done("mail", words.get("mail.asks")).says(words.get("mail.asksHint"))
+            }
+            Ok(gone) if gone.many == 0 => {
+                Note::done("mail", words.get("mail.nothing")).says(words.get("mail.nothingHint"))
+            }
+            Ok(gone) => {
+                let says = words.with("mail.gone", "n", &gone.many.to_string());
+                let kept = words.with("mail.kept", "n", &gone.kept.to_string());
+                let back = Act::Post(Post::Undo(gone.batches));
+                Note::done("trash", says)
+                    .says(if gone.kept > 0 { &kept } else { "" })
+                    .with(Button::new("undo", words.get("act.undo"), back))
+            }
+        };
+        self.say(note);
+    }
+
     /// What OpenCode made of it is read, and changed, before it is copied.
     pub(super) fn clip_minded(&mut self, id: u64, answer: Result<Value, String>) {
         let Some(gauge) = self.desk.gauge.as_mut() else {
@@ -1138,6 +1294,7 @@ impl Stage {
             Act::Clip(Clip::Copy(id)) if held.ctrl => return self.use_clip(Clip::Pick(id)),
             Act::Clip(clip) => return self.use_clip(clip),
             Act::Link(link) => return self.use_link(link),
+            Act::Post(post) => return self.use_post(post),
             Act::Sky(air) => return self.use_sky(air),
             Act::New(new) => return self.use_fresh(new),
             Act::Chore(chore) => return self.use_chore(chore),
@@ -1233,6 +1390,10 @@ impl Stage {
                     read_updates(None);
                 }
             }
+            "mail" => {
+                self.ask_ready();
+                crate::on_screen::mail_soon();
+            }
             "weather" => self.ask_forecast(),
             "system" => read_warmth(),
             "ai" => drop(std::thread::spawn(look_at_minds)),
@@ -1285,6 +1446,18 @@ impl Stage {
             return self.fetched(id, done);
         }
         match what {
+            // Told whether its panel is still open or not.
+            Heard::Cleaned(done) => return self.cleaned(done),
+            Heard::Posted(done) => {
+                if let Some(gauge) = &mut self.desk.gauge {
+                    gauge.mail.works = None;
+                }
+                self.renew_gauge();
+                if let Err(error) = done {
+                    self.help_failed(&error);
+                }
+                return;
+            }
             Heard::Updated(id, result) => return self.updated(id, result),
             Heard::Updating(id, part) => {
                 let fresh = &mut self.desk.fresh;
@@ -1318,6 +1491,35 @@ impl Stage {
             Heard::Networks(all) => gauge.links.networks = Some(all),
             Heard::Audio(all) => gauge.links.audio = Some(all),
             Heard::Fine(all) => gauge.links.fine = Some(all),
+            Heard::Senders(all) => {
+                if let Ok(all) = &all {
+                    gauge.mail.chosen = super::mail::likely(all);
+                }
+                gauge.mail.senders = Some(all);
+            }
+            Heard::Chosen(answer) => {
+                gauge.mail.works = None;
+                match (answer, &gauge.mail.senders) {
+                    (Ok(answer), Some(Ok(all))) => {
+                        gauge.mail.chosen = super::mail::picked(all, &answer);
+                    }
+                    (Err(error), _) => {
+                        self.renew_gauge();
+                        return self.help_failed(&error);
+                    }
+                    _ => {}
+                }
+            }
+            Heard::Short(id, answer) => {
+                gauge.mail.works = None;
+                match answer {
+                    Ok(text) => gauge.mail.short = Some((id, text)),
+                    Err(error) => {
+                        self.renew_gauge();
+                        return self.help_failed(&error);
+                    }
+                }
+            }
             Heard::Tried(which, well) => {
                 gauge.links.busy = None;
                 gauge.links.failed = (!well).then_some(which);

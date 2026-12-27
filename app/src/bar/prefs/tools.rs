@@ -10,7 +10,8 @@ use crate::config::PinnedApp;
 
 type One = (&'static str, &'static str, &'static str, &'static str);
 /// What is seen and changed from Booki, with none of their windows open.
-const HANDLED: [One; 2] = [
+const HANDLED: [One; 3] = [
+    ("godwit", "Godwit", "mail", "mail"),
     ("openlogi", "OpenLogi", "mouse", "devices"),
     ("openrgb", "OpenRGB", "lightbulb", "lighting"),
 ];
@@ -25,7 +26,10 @@ const FEEDS: [One; 3] = [
     ),
     ("headsetcontrol", "HeadsetControl", "headphones", "devices"),
 ];
-const SITES: [(&str, &str); 1] = [("openlogi", "https://openlogi.org")];
+const SITES: [(&str, &str); 2] = [
+    ("godwit", "https://godwit.email"),
+    ("openlogi", "https://openlogi.org"),
+];
 
 fn all() -> impl Iterator<Item = &'static One> {
     HANDLED.iter().chain(&FEEDS)

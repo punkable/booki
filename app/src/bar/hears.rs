@@ -32,6 +32,8 @@ pub(crate) enum News {
     Wifi(Wifi),
     /// Whether it is on; none without Bluetooth.
     Bluetooth(Option<bool>),
+    /// The last mail, or why there is none to see.
+    Mail(Result<Vec<crate::kin::post::Thread>, crate::kin::post::Why>),
     Open(Open),
     Attention(Vec<isize>),
     Unread(BTreeMap<String, usize>),

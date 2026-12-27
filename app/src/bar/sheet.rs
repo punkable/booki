@@ -150,6 +150,8 @@ pub(crate) enum Act {
     Untray(Option<String>),
     /// What was copied.
     Clip(Clip),
+    /// The mail.
+    Post(super::mail::Post),
     /// Of the panels: what this PC is connected to, the weather, updates and
     /// the time to focus.
     Link(Link),

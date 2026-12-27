@@ -112,7 +112,7 @@ pub(crate) fn forms(widget: &str) -> &'static [Form] {
         "notes" => &NOTES,
         "clipboard" => &COPIED,
         "wifi" | "bluetooth" | "winsettings" | "lighting" => &STATE,
-        "ai" | "updates" | "collector" => &COUNT,
+        "ai" | "updates" | "collector" | "mail" => &COUNT,
         "assistant" => &STATE,
         _ => &[],
     }
@@ -632,7 +632,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const ALL: [&str; 18] = [
+    const ALL: [&str; 19] = [
         "clock",
         "calendar",
         "focus",
@@ -650,6 +650,7 @@ mod tests {
         "lighting",
         "ai",
         "updates",
+        "mail",
         "assistant",
     ];
     fn pin(widget: &str, style: Value) -> PinnedApp {

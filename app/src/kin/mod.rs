@@ -2,8 +2,6 @@
 //! none of their windows open. Each has a door of its own for that, and only
 //! that one is used: nothing is read from their files.
 pub(crate) mod logi;
-// Its panel is on its way.
-#[allow(dead_code)]
 pub(crate) mod post;
 
 use std::path::PathBuf;

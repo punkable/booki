@@ -66,6 +66,7 @@ pub(crate) struct Gauge {
     pub chores: Chores,
     pub scribbles: Scribbles,
     pub minds: Minds,
+    pub mail: super::mail::Mail,
     pub form: Form,
     pub warmth: super::warmth::Warmth,
     /// What is written in its field.
@@ -117,6 +118,7 @@ pub(crate) fn has(widget: &str) -> bool {
             | "notes"
             | "ai"
             | "collector"
+            | "mail"
             | ASSISTANT
     )
 }
@@ -146,6 +148,8 @@ pub(crate) struct On<'a> {
     /// Updates that were sent away, and the programs on the dock.
     pub ignored: &'a [String],
     pub on_dock: std::collections::HashSet<&'a str>,
+    /// OpenCode may be asked about a mail.
+    pub reads: bool,
 }
 
 pub(crate) const fn said(size: f32, bold: bool, quiet: bool, middle: bool) -> Look {
@@ -301,6 +305,11 @@ impl Gauge {
             "updates" if on.fresh.queue.is_empty() => {
                 tools.push(("refresh", words.get("apps.refresh"), Act::New(New::Look)));
             }
+            "mail" => tools.push((
+                "refresh",
+                words.get("mail.again"),
+                Act::Post(super::mail::Post::Look),
+            )),
             "devices" => {
                 let page = Act::Launch("ms-settings:bluetooth".into(), Vec::new());
                 tools.push(("bluetooth", words.get("dev.bluetoothSettings"), page));
@@ -366,6 +375,10 @@ impl Gauge {
                 .fresh
                 .cells(&mut cells, top, on.ignored, &on.on_dock, words),
             "collector" => self.form.cells(&mut cells, top, on.jobs, on.measure, words),
+            "mail" => {
+                let (mail, told) = (on.seen.mail.as_ref(), (words, &on.now));
+                self.mail.cells(&mut cells, top, mail, on.reads, told)
+            }
             "ai" => {
                 let seen = (on.seen, &on.now);
                 self.minds.cells(&mut cells, top, seen, on.measure, words)
@@ -936,6 +949,7 @@ mod tests {
             fresh: &Fresh::default(),
             ignored: &[],
             on_dock: Default::default(),
+            reads: true,
         };
         gauge.sheet(pin, &on)
     }

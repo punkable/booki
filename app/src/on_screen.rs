@@ -14,10 +14,17 @@ pub(crate) enum Shown {
     Wifi,
     Bluetooth,
     Devices,
+    Mail,
 }
 
 impl Shown {
-    const ALL: [Self; 4] = [Self::Stats, Self::Wifi, Self::Bluetooth, Self::Devices];
+    const ALL: [Self; 5] = [
+        Self::Stats,
+        Self::Wifi,
+        Self::Bluetooth,
+        Self::Devices,
+        Self::Mail,
+    ];
 
     /// Windows announces Wi-Fi changes; the rest of its looks follow the signal.
     fn every(self) -> Duration {
@@ -27,6 +34,7 @@ impl Shown {
             Self::Bluetooth => Duration::from_secs(15),
             // Batteries move slowly, and asking wakes a wireless mouse up.
             Self::Devices => Duration::from_secs(30),
+            Self::Mail => Duration::from_secs(60),
         }
     }
 }
@@ -67,7 +75,7 @@ pub(crate) fn devices_moved() {
 #[derive(Default)]
 struct Plan {
     shown: Vec<Shown>,
-    due: [Option<Instant>; 4],
+    due: [Option<Instant>; 5],
     /// When the batteries may be asked again, on the screen or not.
     devices_rest: Option<Instant>,
 }
@@ -162,6 +170,7 @@ fn run(wake: &Receiver<Wake>) {
                     }
                     // Seconds long when a device sleeps: on a thread of its own.
                     Shown::Devices => device_battery::look_soon(),
+                    Shown::Mail => mail_soon(),
                     Shown::Bluetooth => {
                         offer(&mut bluetooth, win::bluetooth_radio(None), News::Bluetooth)
                     }
@@ -181,6 +190,20 @@ fn run(wake: &Receiver<Wake>) {
             Err(RecvTimeoutError::Disconnected) => return,
         }
     }
+}
+
+/// Ask Godwit for the last mail, on a thread of its own: it may be starting.
+pub(crate) fn mail_soon() {
+    static ASKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
+    if ASKS.swap(true, Ordering::AcqRel) {
+        return; // one at a time
+    }
+    std::thread::spawn(|| {
+        let mail = crate::kin::post::threads();
+        ASKS.store(false, Ordering::Release);
+        bar::hear(News::Mail(mail));
+    });
 }
 
 fn offer<T: Clone + PartialEq>(last: &mut Option<T>, now: T, news: impl Fn(T) -> News) {

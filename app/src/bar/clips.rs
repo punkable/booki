@@ -480,7 +480,11 @@ impl Clips {
         let nth = self.picks.iter().position(|id| *id == one.id);
         let key = if done { "clip.copied" } else { "clip.save" };
         let mut face = Face {
-            info: self.info(one, &is, on),
+            info: match &one.image {
+                // Beside another one there is no room for its size.
+                Some(_) if w < 200.0 && self.minding.is_none() => words.ago(on.1.ms, one.ts as i64),
+                _ => self.info(one, &is, on),
+            },
             key: words.get(key).into(),
             done,
             nth: nth.map(|nth| nth + 1),
@@ -626,7 +630,7 @@ impl Clips {
             middle: false,
         };
         let end = x + wide - 32.0;
-        let place = [x + 40.0, y, end - x - 74.0, TALL];
+        let place = [x + 40.0, y + 5.0, end - x - 74.0, TALL - 10.0];
         cells.push(Cell::new(place, look, says.as_str()));
         let (glyph, says) = match done {
             true => ("check", "clip.copied"),

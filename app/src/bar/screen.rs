@@ -787,6 +787,7 @@ impl Stage {
             }
             News::Wifi(wifi) => seen.wifi = Some(wifi),
             News::Bluetooth(on) => seen.bluetooth = Some(on),
+            News::Mail(mail) => seen.mail = Some(mail),
             News::Open(open) => self.around.open = open,
             News::Attention(windows) => self.around.attention = windows,
             News::Unread(counts) => self.around.unread = counts,
@@ -937,6 +938,7 @@ impl Stage {
             ("wifi", Reading::Wifi),
             ("bluetooth", Reading::Bluetooth),
             ("devices", Reading::Devices),
+            ("mail", Reading::Mail),
         ];
         let kinds = kinds.into_iter().filter(|(widget, _)| on(widget));
         crate::on_screen::follow(kinds.map(|(_, reading)| reading).collect());

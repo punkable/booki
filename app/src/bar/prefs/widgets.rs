@@ -32,6 +32,7 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
         &[
             "assistant",
             "ai",
+            "mail",
             "notes",
             "clipboard",
             "focus",
@@ -42,7 +43,8 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     ),
 ];
 /// Words people look for that are not in a widget's name.
-const ALSO: [(&str, &str); 3] = [
+const ALSO: [(&str, &str); 4] = [
+    ("mail", "godwit email correo gmail outlook inbox"),
     ("ai", "ai opencode tokens quota cost"),
     ("assistant", "booki chat ai opencode capybara"),
     ("devices", "usb bluetooth"),
@@ -684,7 +686,10 @@ fn content(to: &mut Build, widget: &str) {
         "calendar" => windows(to, "ms-settings:dateandtime"),
         _ => {}
     }
-    if matches!(widget, "devices" | "system" | "updates" | "lighting") {
+    if matches!(
+        widget,
+        "devices" | "system" | "updates" | "lighting" | "mail"
+    ) {
         to.leads(
             to.t("plugins.title"),
             to.t("widgetFlow.connectionsHint"),
@@ -892,7 +897,7 @@ mod tests {
                 .map(|cell| cell.name.clone())
                 .collect()
         };
-        assert_eq!(names(&prefs).len(), 19);
+        assert_eq!(names(&prefs).len(), 20);
         prefs.written = "tokens".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();

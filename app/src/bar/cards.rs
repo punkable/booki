@@ -228,6 +228,7 @@ pub(crate) struct Readings {
     pub copied: Copied,
     pub wifi: Option<Wifi>,
     pub bluetooth: Option<Option<bool>>,
+    pub mail: Option<Result<Vec<crate::kin::post::Thread>, crate::kin::post::Why>>,
     /// When what plays was last told, to know where it is now.
     pub song_at: i64,
     /// By "latitude,longitude"; an error when it could not be asked.
@@ -450,6 +451,7 @@ pub(crate) fn glyph_of(widget: &str) -> &'static str {
         "wifi" => "wifi",
         "bluetooth" => "bluetooth",
         "winsettings" => "settings",
+        "mail" => "mail",
         _ => "activity",
     }
 }
@@ -461,7 +463,7 @@ pub(crate) fn accent(widget: &str) -> Rgb {
         "disk" | "clock" | "focus" => "#f7630c",
         "net" | "volume" | "weather" => "#00b7c3",
         "battery" => "#13a10e",
-        "collector" | "bluetooth" => "#0f6cbd",
+        "collector" | "bluetooth" | "mail" => "#0f6cbd",
         "updates" => "#30a46c",
         "calendar" | "media" | "lighting" => "#e3008c",
         "notes" => "#ffb900",
@@ -942,6 +944,39 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 }
             }
         },
+        "mail" => {
+            let name = on.words.get("w.mail");
+            here = on.seen.mail.is_none();
+            let none = Vec::new();
+            let all = match &on.seen.mail {
+                Some(Ok(all)) => all,
+                _ => &none,
+            };
+            here |= matches!(on.seen.mail, Some(Ok(_)));
+            let new: Vec<_> = all.iter().filter(|one| one.unread > 0).collect();
+            let count = new.len().to_string();
+            let says = match new.len() {
+                0 => on.words.get("mail.calm").to_string(),
+                _ => on.words.with("mail.new", "n", &count),
+            };
+            let known = matches!(on.seen.mail, Some(Ok(_)));
+            let (count, says) = if known {
+                (&*count, &*says)
+            } else {
+                ("—", name)
+            };
+            ring(&mut card, word_ring(count, "mail", tint), says);
+            if !here {
+                card.hint = on.words.get("mail.shut").into();
+            }
+            // Who, and not what: it is seen by who passes by.
+            let mut who: Vec<&str> = new.iter().map(|one| one.who.as_str()).collect();
+            who.dedup();
+            who.truncate(5);
+            if !who.is_empty() {
+                card.hint = format!("{says}\n{}", who.join("\n"));
+            }
+        }
         "clipboard" => {
             let copied = &on.seen.copied;
             let (line, empty) = match (&copied.image, copied.preview.as_deref()) {

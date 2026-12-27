@@ -49,6 +49,7 @@ const THEMES: [Theme; 9] = [
         "grid",
         "#66707d",
         &[
+            "mail",
             "ai",
             "updates",
             "collector",
