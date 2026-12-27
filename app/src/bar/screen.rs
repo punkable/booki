@@ -262,9 +262,16 @@ pub(super) struct Shown {
     /// How far it still is from its place, along the bar.
     pub shift: f32,
     /// The bars that dance while it plays, moved by Windows.
-    bars: RefCell<Option<(ContainerVisual, [u32; 5])>>,
+    bars: RefCell<Option<Bars>>,
     faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
     face: usize,
+}
+
+struct Bars {
+    all: ContainerVisual,
+    each: Vec<SpriteVisual>,
+    /// What they were made for.
+    is: [u32; 5],
 }
 
 struct Ground {
@@ -533,8 +540,9 @@ impl Stage {
                     settings = true;
                 }
                 Tell::Said(news) => {
+                    // The bars move by themselves: nothing is laid again.
+                    again |= !matches!(news, News::Beat);
                     self.take(news);
-                    again = true;
                 }
                 Tell::Found(picture, pixels) => {
                     let mut used: HashSet<Picture> = self
@@ -673,6 +681,12 @@ impl Stage {
             }
             News::Lights(name) => {
                 seen.told.insert("lighting".into(), Told::says(&name));
+            }
+            News::Beat => {
+                // With the dock away nobody sees them, and it is not heard.
+                if self.out && !self.dark && self.beats() {
+                    win::hear_beat(|| super::hear(News::Beat));
+                }
             }
             News::Volume(level, muted) => {
                 seen.volume = Some((level, muted));
@@ -1120,8 +1134,8 @@ impl Stage {
         let card = card.filter(|card| songs::dances(card, width, size));
         let mut kept = shown.bars.borrow_mut();
         let Some(card) = card else {
-            if let Some((bars, _)) = kept.take() {
-                shown.visual.Children()?.Remove(&bars)?;
+            if let Some(bars) = kept.take() {
+                shown.visual.Children()?.Remove(&bars.all)?;
             }
             return Ok(());
         };
@@ -1135,12 +1149,14 @@ impl Stage {
             u32::from(ink[0]) << 8 | u32::from(ink[1]),
             ink[2].into(),
         ];
-        if kept.as_ref().is_some_and(|(_, was)| *was == is) {
+        if kept.as_ref().is_some_and(|bars| bars.is == is) {
+            win::hear_beat(|| super::hear(News::Beat));
             return Ok(());
         }
-        if let Some((bars, _)) = kept.take() {
-            shown.visual.Children()?.Remove(&bars)?;
+        if let Some(bars) = kept.take() {
+            shown.visual.Children()?.Remove(&bars.all)?;
         }
+        let mut each = Vec::new();
         let compositor = &self.paint.compositor;
         let all = compositor.CreateContainerVisual()?;
         let [left, middle] = songs::dances_at([ROOM, ROOM, width, size], size);
@@ -1176,10 +1192,43 @@ impl Stage {
             moves.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
             bar.StartAnimation(windows::core::h!("Scale"), &moves)?;
             all.Children()?.InsertAtTop(&bar)?;
+            each.push(bar);
         }
         shown.visual.Children()?.InsertAtTop(&all)?;
-        *kept = Some((all, is));
+        *kept = Some(Bars { all, each, is });
+        drop(kept);
+        // Until it is heard they dance by themselves.
+        win::hear_beat(|| super::hear(News::Beat));
         Ok(())
+    }
+
+    /// The bars as high as it sounds. True while there are some to be seen.
+    fn beats(&self) -> bool {
+        let Some(level) = win::beat() else {
+            return false;
+        };
+        let compositor = &self.paint.compositor;
+        let seconds = (crate::clock::now_ms() % 100_000) as f32 / 1000.0;
+        let ways = crate::beats::bars::<{ super::songs::BARS }>(level, seconds);
+        let mut some = false;
+        for shown in &self.shown {
+            let kept = shown.bars.borrow();
+            let Some(bars) = kept.as_ref() else { continue };
+            some = true;
+            for (bar, way) in bars.each.iter().zip(ways) {
+                let goes = || -> Result<()> {
+                    let moves = compositor.CreateVector3KeyFrameAnimation()?;
+                    moves.InsertKeyFrame(1.0, Vector3::new(1.0, way, 1.0))?;
+                    // A little longer than there is to the next: it never stops.
+                    moves.SetDuration(Duration::from_millis(110).into())?;
+                    bar.StartAnimation(windows::core::h!("Scale"), &moves)
+                };
+                if let Err(error) = goes() {
+                    log::debug!("bar: {error}");
+                }
+            }
+        }
+        some
     }
 
     /// The fill and the outline of the bar, its shadow and the blur behind it.

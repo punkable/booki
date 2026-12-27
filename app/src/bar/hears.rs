@@ -15,6 +15,8 @@ pub(crate) enum News {
     /// What is playing; none when nothing is.
     Media(Option<Media>),
     Volume(f32, bool),
+    /// What sounds is louder, or quieter.
+    Beat,
     /// The battery of the PC, and whether it charges; none without one.
     Battery(Option<(f32, bool)>),
     Quiet(bool),

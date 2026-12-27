@@ -39,6 +39,8 @@ pub(crate) fn shortcut_target(path: &str) -> Option<String> {
 #[cfg(windows)]
 mod airpods;
 #[cfg(windows)]
+mod beat;
+#[cfg(windows)]
 mod bt_audio;
 #[cfg(windows)]
 pub mod capture;
@@ -100,7 +102,7 @@ mod taskbar;
 mod wifi;
 #[cfg(windows)]
 pub(crate) use {
-    app_windows::*, apps::*, audio::*, bt_audio::*, clipboard::*, foreground::*, icons::*,
+    app_windows::*, apps::*, audio::*, beat::*, bt_audio::*, clipboard::*, foreground::*, icons::*,
     index::*, media::*, notices::*, paste::*, shell::*, shell_menu::*, startup::*, taskbar::*,
     wifi::*,
 };
