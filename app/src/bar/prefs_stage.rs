@@ -2557,7 +2557,12 @@ fn ask_deeds() {
     spawn(async {
         let all = crate::activity::activity_list().await;
         let (words, now) = (words(native_text::current()), crate::clock::now_ms());
-        let all = all.iter().map(|one| told::deed(one, words, now)).collect();
+        let told = all.iter().enumerate().map(|(nth, one)| {
+            let mut deed = told::deed(one, words, now);
+            deed.back &= one.kind != "set" || crate::history::reaches(&all[..nth]);
+            deed
+        });
+        let all = told.collect();
         know(Fact::Deeds(all));
     });
 }

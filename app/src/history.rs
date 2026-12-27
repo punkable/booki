@@ -190,9 +190,18 @@ fn note(before: &Config, now: &Config) {
     });
 }
 
+/// Whether what was before these can be gone back to: a change of another
+/// profile is of another dock.
+pub(crate) fn reaches(since: &[Entry]) -> bool {
+    since.iter().all(|one| one.kind != "profile")
+}
+
 /// How it all was before that change: every one after it is taken back too.
 fn before(all: &[Entry], id: i64, live: &Value) -> Option<Value> {
     let end = all.iter().position(|one| one.id == id)?;
+    if !reaches(&all[..end]) {
+        return None;
+    }
     let mut next = live.clone();
     // The newest first.
     for one in all[..=end].iter().filter(|one| one.kind == "set") {
@@ -299,6 +308,13 @@ mod tests {
             (&json!(56), &json!("a"))
         );
         assert!(before(&all, 9, &third).is_none());
+        let mut other = entry(3, json!("Work"));
+        other.kind = "profile".into();
+        let crossed = [other, all[0].clone(), all[1].clone()];
+        assert!(
+            before(&crossed, 1, &third).is_none(),
+            "it is of another dock"
+        );
     }
 
     #[test]
