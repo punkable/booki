@@ -291,7 +291,7 @@ impl Sorting {
         }
         if let Asked::Failed(error) = &self.asked {
             let key = match error.as_str() {
-                "key" | "off" => format!("help.{error}"),
+                "key" | "off" | "secret" | "long" => format!("help.{error}"),
                 "answer" => "sort.unsure".into(),
                 _ => "help.failed".into(),
             };

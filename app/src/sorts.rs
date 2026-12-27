@@ -80,7 +80,7 @@ pub(crate) struct Done {
 /// The longest list that is shown and asked about at once.
 pub(crate) const MANY: usize = 400;
 /// How many of the last ones can be undone.
-const KEPT: usize = 5;
+const KEPT: usize = 8;
 
 /// Files that are still arriving, by how they are called meanwhile.
 const ARRIVING: [&str; 8] = [
@@ -559,10 +559,10 @@ fn write(all: &[Done]) {
     }
 }
 
-/// Of each folder the last one, and of all of them a few.
+/// A few of the last ones: a folder that is put in order again can be undone
+/// step by step.
 pub(crate) fn keep(done: &Done) {
     with(|all| {
-        all.retain(|one| plain(&one.folder) != plain(&done.folder));
         all.push(done.clone());
         let over = all.len().saturating_sub(KEPT);
         all.drain(..over);
@@ -573,9 +573,15 @@ pub(crate) fn keep(done: &Done) {
 /// What was last done there, while it can be undone.
 pub(crate) fn last(folder: &str) -> Option<Done> {
     with(|all| {
-        let own = all.iter().find(|one| plain(&one.folder) == plain(folder));
-        own.cloned()
+        let mut all = all.iter().rev();
+        all.find(|one| plain(&one.folder) == plain(folder)).cloned()
     })
+}
+
+/// The names of what was moved, with the rest of what is known of the person.
+pub(crate) fn forget() {
+    with(Vec::clear);
+    let _ = std::fs::remove_file(file());
 }
 
 /// Undo what was last done there, and forget it.

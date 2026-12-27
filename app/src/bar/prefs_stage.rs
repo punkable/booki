@@ -2436,6 +2436,7 @@ impl Stage {
                     std::thread::spawn(|| {
                         crate::brain::forget();
                         crate::habits::forget();
+                        crate::sorts::forget();
                         crate::foresight::front(None);
                         crate::assistant::memory::forget_places();
                         know(Fact::Told(1, "premium.historyCleared"));
