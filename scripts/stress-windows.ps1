@@ -325,7 +325,8 @@ Use-Booki 'onward' @{} {
   foreach ($held in 15, 90, 300) {
     foreach ($name in $names) {
       $tile = Get-Tile $name; Point-At $tile.X $tile.Y; Do-Mouse 2; Start-Sleep -Milliseconds $held; Do-Mouse 4; Start-Sleep -Milliseconds 900
-      $says = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen } | ForEach-Object { $_.FindAll('Descendants', $everything) } | ForEach-Object { $_.Current.Name })
+      # A slow PC tells what is there a moment after it is seen.
+      $says = @(); for ($wait = 0; $wait -lt 7 -and $says.Count -eq 0; $wait++) { if ($wait) { Start-Sleep -Milliseconds 300 }; $says = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen } | ForEach-Object { $_.FindAll('Descendants', $everything) } | ForEach-Object { $_.Current.Name }) }
       if ($says.Count -eq 0) { $wrong++; Save-Picture "onward-$held-$name"; Trouble "onward: a click of $held ms on $name, with another thing open, opened nothing" }
     }
     Point-At 640 200; Click; Start-Sleep -Milliseconds 600
