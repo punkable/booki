@@ -29,7 +29,7 @@ export function currentRelease() {
     { icon: "folder", title: t("release250.hand"), notes: [t("release250.folders"), t("release250.menu"), t("release250.push"), t("release250.says"), t("release250.codes")] },
     { icon: "grid", title: t("group.all"), notes: [t("release250.groupsLook"), t("release250.groupsOpen"), t("release250.groupsEdit")] },
     { icon: "clock", title: t("tab.widgets"), notes: [t("release250.widgets"), t("release250.gallery"), t("release250.player"), t("release250.pull")] },
-    { icon: "sliders", title: t("release250.settings"), notes: [t("release250.parts"), t("release250.menus"), t("release250.steps"), t("release250.tells"), t("release250.why"), t("release250.allup"), t("release250.offers"), t("release250.dew"), t("release250.viewer"), t("release250.system"), t("release250.stays")] },
+    { icon: "sliders", title: t("release250.settings"), notes: [t("release250.parts"), t("release250.menus"), t("release250.choice"), t("release250.moods"), t("release250.steps"), t("release250.tells"), t("release250.lines"), t("release250.why"), t("release250.allup"), t("release250.offers"), t("release250.dew"), t("release250.viewer"), t("release250.system"), t("release250.stays")] },
   ] };
 }
 function release240() {

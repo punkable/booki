@@ -2297,8 +2297,12 @@ impl Stage {
                 });
             }
             "agenda-gone" => {
-                let events = super::agenda::remove(about.parse().unwrap_or(usize::MAX));
-                tell(Tell::Agenda(events, true));
+                let nth = about.parse().unwrap_or(usize::MAX);
+                // It writes a file: not on the thread that draws.
+                std::thread::spawn(move || {
+                    tell(Tell::Agenda(super::agenda::remove(nth), true));
+                    know(Fact::Look);
+                });
             }
             "city" => {
                 let open = self.desk.prefs.as_mut();

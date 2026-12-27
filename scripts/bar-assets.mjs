@@ -97,7 +97,7 @@ const glyphs = {};
 for (const name of GLYPHS) glyphs[name] = glyph(icon(name));
 for (const name of ICON_LIBRARY) glyphs[`lib:${name}`] = glyph(libGlyphSVG(name));
 // The capybara, and her pond by day and by night.
-for (const name of ["front", "dock", "asleep"]) glyphs[`brand:${name}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">${marks[name]}</svg>`;
+for (const name of ["front", "asleep"]) glyphs[`brand:${name}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">${marks[name]}</svg>`;
 // And whole, in a square, as data/rig.js has her.
 for (const [name, pose] of [["points", poses.smug], ["thumb", poses.thumb]]) glyphs[`brand:${name}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80 -20 560 560">${drawn(pose, name)}</svg>`;
 for (const [name, dark] of [["pond", false], ["pond-dark", true]]) glyphs[`brand:${name}`] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${POND_WIDE} 200">${pond(dark)}</svg>`;
