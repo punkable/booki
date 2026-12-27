@@ -817,7 +817,7 @@ impl Panel {
     fn fold(&mut self, paint: &Paint, opens: bool, away: [f32; 2], from: [f32; 2]) -> Result<()> {
         const STEPS: usize = 16;
         let compositor = &paint.compositor;
-        let long = if opens { motion::COMES } else { motion::GOES };
+        let long = if opens { motion::comes() } else { motion::GOES };
         let even = compositor.CreateLinearEasingFunction()?;
         let ways = compositor.CreateVector3KeyFrameAnimation()?;
         let sizes = compositor.CreateVector3KeyFrameAnimation()?;
@@ -1889,9 +1889,14 @@ impl Panel {
             skin.fill.0,
             skin.fill.1.max(match skin.back != Back::Nothing {
                 // Glass is as thin as its words let it be.
-                true if skin.finish == Finish::Polished => {
+                true if matches!(skin.finish, Finish::Polished | Finish::Dew(_)) => {
+                    let least = if matches!(skin.finish, Finish::Dew(_)) {
+                        0.62
+                    } else {
+                        0.84
+                    };
                     let read = 1.0 - (1.0 - skin.fill.1) * (1.0 - skin.under);
-                    read.max(0.84).min(self.dense())
+                    read.max(least).min(self.dense())
                 }
                 // The ink has taken the light away already; by day there may be a
                 // dark window behind, and small grey words over it.
@@ -1989,13 +1994,16 @@ impl Panel {
             let glass = skin.finish == Finish::Polished && sheet.tone.is_none();
             if let Some(tone) = sheet.tone.filter(|_| !skin.strong()) {
                 pen.line(plate, round, 1.0, (tone, 0.42))?;
+            } else if let (Finish::Dew(foot), false, None) = (skin.finish, self.framed, sheet.tone)
+            {
+                pen.dew(whole, radius, foot, skin)?;
             } else if glass && !self.framed {
                 pen.polish(whole, radius, skin)?;
             } else if !self.framed {
                 pen.line(plate, round, 1.0, (skin.ink, edge))?;
             }
             let plain = !skin.dark && !skin.strong() && sheet.tone.is_none();
-            if plain && !self.framed && !glass {
+            if plain && !self.framed && !glass && !matches!(skin.finish, Finish::Dew(_)) {
                 // The light falls on its edge.
                 let inside = [1.0, 1.0, w - 2.0, h - 2.0];
                 let round = Corner::Round((radius - 1.0).max(0.0));

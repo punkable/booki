@@ -358,6 +358,11 @@ function Test-Shapes {
     'rest' = @((& $one 'a' 'notes' 'text' 3 @{ note = "Compra`nPan, leche y cafe" }), (& $one 'b' 'notes' 'sheet' 1 @{ note = 'x' }), (& $one 'c' 'wifi' 'name' 2), (& $one 'd' 'bluetooth' 'icon' 1), (& $one 'e' 'clipboard' 'text' 3), (& $one 'f' 'winsettings' 'icon' 1)) }
   foreach ($row in $rows.Keys) { foreach ($tone in $(if ($row -in 'clock', 'song') { 'dark', 'light' } else { 'dark' })) {
     $script:keeps = @{ pinned = $rows[$row]; autoHideMode = 'off'; iconSize = 56; language = 'es'; theme = $tone }; Start-Settings "prefs-shapes-$row-$tone" $tone '' $true; Start-Sleep 7; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 500; Save-Screen "shapes-$row-$tone"; if ($row -in 'sky', 'day') { $null = Push-At (Find-On 'BookiHands' $(if ($row -eq 'sky') { "$($t['w.weather'])*" } else { "$($t['w.clock'])*" })); Start-Sleep 3; Save-Screen "shapes-$row-panel" }; Stop-Settings "prefs-shapes-$row-$tone" } }
+  # The dew: the bar, what opens and its page, by night and by day.
+  foreach ($tone in 'dark', 'light') {
+    $script:keeps = @{ pinned = $rows['clock']; autoHideMode = 'off'; iconSize = 56; language = 'es'; theme = $tone; surfaceStyle = 'dew'; colorSource = 'wallpaper'; springs = $true; materialStrength = 60 }; Start-Settings "prefs-dew-$tone" $tone '' $true; Start-Sleep 7; $null = Push-At (Find-On 'BookiHands' "$($t['w.clock'])*"); Start-Sleep 2; Save-Screen "dew-$tone"; Send-Keys '{ESC}'; Stop-Settings "prefs-dew-$tone"
+    Start-Settings "prefs-dew-page-$tone" $tone 'appearance' $true; Start-Sleep 6; Save-Screen "dew-page-$tone"; Stop-Settings "prefs-dew-page-$tone"
+  }
   $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; $script:more = @((& $one 'song' 'media' 'song' 3), (& $one 'loud' 'volume' 'level' 1)); Start-Settings 'prefs-gallery' 'dark' '' $true; Start-Sleep 8
   $style = { param($id) ((Read-Config).pinned | Where-Object id -eq $id).style }
   $clock = Find-On 'BookiHands' "$($t['w.clock'])*"; $null = [Booki.Win]::SetCursorPos($clock[0], $clock[1]); Start-Sleep -Milliseconds 300; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Screen 'gallery-menu'

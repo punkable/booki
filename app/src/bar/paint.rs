@@ -203,6 +203,12 @@ impl Paint {
                 }
             };
         }
+        if let Back::Dew(dark) = back {
+            match super::vivid::dew(&self.compositor, &blur, dark) {
+                Ok(brush) => return brush.cast(),
+                Err(error) => log::warn!("bar: there is no dew here: {error}"),
+            }
+        }
         if back == Back::Vivid {
             match super::vivid::vivid(&self.compositor, &blur) {
                 Ok(brush) => return brush.cast(),
@@ -690,6 +696,7 @@ impl Pen<'_> {
             Finish::Plain => {}
             Finish::Grain => self.grain(at, round)?,
             Finish::Polished => self.polish(at, radius, skin)?,
+            Finish::Dew(foot) => return self.dew(at, radius, foot, skin),
         }
         if skin.finish != Finish::Polished {
             self.line(at, round, 1.0, skin.line)?;
@@ -709,6 +716,24 @@ impl Pen<'_> {
         let shade = if skin.dark { 0.3 } else { 0.1 };
         self.line(at, round, 1.0, ([0; 3], shade))?;
         let edge = [(0.0, light(0.5)), (0.5, light(0.24)), (1.0, light(0.16))];
+        self.poured(at, round, &edge, Some(1.0))
+    }
+
+    /// Deeper towards its foot, and the light that catches its upper edge.
+    pub(super) fn dew(
+        &self,
+        at: Box4,
+        radius: f32,
+        foot: crate::colour::Rgb,
+        skin: &Skin,
+    ) -> Result<()> {
+        let round = Corner::Round(radius);
+        self.poured(at, round, &[(0.0, (foot, 0.0)), (1.0, (foot, 0.34))], None)?;
+        // So that it has an edge on white too.
+        let shade = if skin.dark { 0.24 } else { 0.07 };
+        self.line(at, round, 1.0, ([0; 3], shade))?;
+        let [top, low] = if skin.dark { [0.34, 0.07] } else { [1.0, 0.34] };
+        let edge = [(0.0, ([255; 3], top)), (1.0, ([255; 3], low))];
         self.poured(at, round, &edge, Some(1.0))
     }
 

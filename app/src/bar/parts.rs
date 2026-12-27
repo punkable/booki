@@ -80,6 +80,7 @@ struct Small {
     frosted: Rc<Pixels>,
     /// As the ink leaves it, by day and by night.
     inked: [Rc<Pixels>; 2],
+    dewed: [Rc<Pixels>; 2],
 }
 thread_local! {
     static SMALL: RefCell<Option<Small>> = const { RefCell::new(None) };
@@ -97,6 +98,7 @@ enum Seen {
     Small,
     Frosted,
     Ink(bool),
+    Dew(bool),
 }
 /// The person's own desktop, if it has a picture and it was read.
 fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
@@ -109,9 +111,12 @@ fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
         let of = Rc::as_ptr(&whole);
         if kept.as_ref().is_none_or(|kept| kept.of != of) {
             let small = whole.smaller(4);
+            let frosted = small.smaller(2).blurred(4);
             *kept = Some(Small {
                 of,
-                frosted: Rc::new(small.smaller(2).blurred(4)),
+                dewed: [false, true]
+                    .map(|dark| Rc::new(frosted.clone().coloured(super::vivid::dewed(dark)))),
+                frosted: Rc::new(frosted),
                 inked: [false, true].map(|dark| {
                     let melted = small.smaller(4).blurred(7);
                     Rc::new(melted.coloured(super::vivid::inked(dark)))
@@ -123,6 +128,7 @@ fn wall(mood: &Mood, how: Seen) -> Option<Rc<Pixels>> {
         Some(match how {
             Seen::Frosted => &kept.frosted,
             Seen::Ink(dark) => &kept.inked[usize::from(dark)],
+            Seen::Dew(dark) => &kept.dewed[usize::from(dark)],
             _ => &kept.small,
         })
         .cloned()
@@ -189,7 +195,12 @@ fn stuff(pen: &Pen, style: &str, (fill, line): (Tint, Tint), [x, y, w, h]: Box4)
     }
     if fill.1 > 0.0 {
         pen.plate(bar, corner, fill)?;
-        if style == "glass" {
+        if style == "dew" {
+            // The page is seen through it, and the light along its top.
+            pen.line(bar, corner, 1.0, ([255; 3], 0.34))?;
+            let top = [bar[0] + 4.0, bar[1], bar[2] - 8.0, 1.0];
+            pen.plate(top, Corner::Round(0.5), ([255; 3], 0.7))?;
+        } else if style == "glass" {
             for (step, light) in [0.95, 0.4, 0.18].into_iter().enumerate() {
                 let off = step as f32;
                 let ring = [
@@ -470,6 +481,7 @@ fn backs(
     let behind = match sample.skin.back {
         Back::Nothing => None,
         Back::Ink(dark) => Some(Seen::Ink(dark)),
+        Back::Dew(dark) => Some(Seen::Dew(dark)),
         _ => Some(Seen::Frosted),
     };
     if let Some(how) = behind {

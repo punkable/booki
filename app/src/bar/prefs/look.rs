@@ -98,6 +98,7 @@ pub(crate) fn show_of(key: &str, now: &Value, animates: bool) -> Option<Show> {
     match key {
         "animations" if animates && now[key] != false => Some(Show::Flows),
         "animations" => Some(Show::Cuts),
+        "springs" if animates && now["animations"] != false => Some(Show::Flows),
         "magnification" | "zoom" | "magnifyStyle" | "showLabels" => Some(Show::Passes),
         _ => None,
     }
@@ -129,7 +130,8 @@ fn told(changed: &Changed, now: &Value, words: &Words) -> String {
             let way = if more { "more" } else { "less" };
             words.with(&format!("says.{key}.{way}"), "n", &many)
         }
-        "animations" | "appTiles" | "magnification" | "showLabels" | "showIndicators" => {
+        "animations" | "springs" | "appTiles" | "magnification" | "showLabels"
+        | "showIndicators" => {
             let on = value
                 .as_bool()
                 .unwrap_or(!changed.before.as_bool().unwrap_or(false));
@@ -219,7 +221,7 @@ impl Build<'_> {
 }
 
 /// What a whole look is made of.
-pub(crate) const LOOK: [&str; 14] = [
+pub(crate) const LOOK: [&str; 15] = [
     "surfaceStyle",
     "materialStrength",
     "surfaceColor",
@@ -233,6 +235,7 @@ pub(crate) const LOOK: [&str; 14] = [
     "magnification",
     "zoom",
     "magnifyStyle",
+    "springs",
     "appTiles",
 ];
 /// How it looks now, to come back to it or to keep it.
@@ -259,7 +262,7 @@ pub(crate) fn wears(now: &Value, patch: &Value) -> bool {
 }
 
 /// Looks that are whole: a colour, a material, a shape and a way to move.
-fn styles() -> [(&'static str, Value); 6] {
+fn styles() -> [(&'static str, Value); 7] {
     let of = |[style, fill, source, accent, theme]: [&str; 5],
               [icon, gap, round]: [u32; 3],
               zoom: f64| {
@@ -268,9 +271,15 @@ fn styles() -> [(&'static str, Value); 6] {
             "colorSource": source, "accent": accent, "theme": theme, "iconSize": icon,
             "spacing": gap, "cornerRadius": round, "magnification": zoom > 1.0,
             "zoom": if zoom > 1.0 { zoom } else { 1.25 }, "magnifyStyle": "smooth",
-            "appTiles": false,
+            "appTiles": false, "springs": false,
         })
     };
+    let mut dew = of(
+        ["dew", "auto", "wallpaper", "#dfaa75", "system"],
+        [48, 9, 18],
+        1.0,
+    );
+    dew["springs"] = true.into();
     [
         (
             "booki",
@@ -280,6 +289,7 @@ fn styles() -> [(&'static str, Value); 6] {
                 1.0,
             ),
         ),
+        ("dew", dew),
         (
             "windows",
             of(
@@ -328,11 +338,12 @@ pub(super) fn whole_looks(to: &mut Build) {
     let base = few(to.now);
     let faces = tiles(&base, to.eyes.around, to.eyes.now, to.words);
     let base = (base, faces);
-    let presets = styles();
+    // Two whole rows of them.
+    let presets = || styles().into_iter().take(6);
     let many = if to.wide < 600.0 { 2 } else { 3 };
     let side = (to.wide - 12.0 * (many as f32 - 1.0)) / many as f32;
-    let count = presets.len();
-    for (nth, (id, patch)) in presets.into_iter().enumerate() {
+    let count = presets().count();
+    for (nth, (id, patch)) in presets().enumerate() {
         let name = to.words.get(&format!("styles.{id}"));
         let place = [
             to.x + (nth % many) as f32 * (side + 12.0),
@@ -549,7 +560,7 @@ pub(super) fn page(to: &mut Build) {
     if reduced && style != "solid" {
         to.notice(0, to.t("finish.reduced"), None);
     }
-    if ["ink", "glass"].contains(&style.as_str()) {
+    if ["ink", "dew", "glass"].contains(&style.as_str()) {
         let now = to.number("materialStrength", 60.0);
         let says = format!("{now:.0}%");
         let texts = (to.t("dock.intensity"), to.t("finish.densityHint"), says);
@@ -575,6 +586,10 @@ pub(super) fn page(to: &mut Build) {
     });
     if animates {
         to.toggle("animations", true, to.t("motion.title"), hint);
+        if to.on("animations", true) {
+            let texts = (to.t("motion.springs"), to.t("motion.springsHint"));
+            to.toggle("springs", false, texts.0, texts.1);
+        }
     } else {
         to.line(to.t("motion.title"), hint, [0.0; 2]);
     }
@@ -609,7 +624,7 @@ pub(super) fn page(to: &mut Build) {
         );
         to.toggle("reduceTransparency", false, texts.0, texts.1);
     }
-    if ["ink", "glass"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
+    if ["ink", "dew", "glass"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
         let texts = (to.t("ap.nativeMaterial"), to.t("ap.nativeMaterialHint"));
         to.toggle("nativeMaterial", true, texts.0, texts.1);
     }
@@ -752,7 +767,11 @@ pub(super) fn colour(to: &mut Build, hand: &Hand, now: crate::colour::Rgb) {
 }
 
 fn materials(to: &mut Build, now: &str, base: &(Config, Vec<Tile>)) {
-    let many = if to.wide < 640.0 { 2 } else { 4 };
+    let many = match to.wide {
+        wide if wide < 640.0 => 2,
+        wide if wide < 800.0 => 3,
+        _ => 5,
+    };
     let side = (to.wide - 32.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
     let hints = STYLES.map(|style| {
         let hint = to.words.get(&format!("finish.{style}Hint"));

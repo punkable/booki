@@ -187,7 +187,7 @@ pub fn canonical_look(cfg: &mut Config) {
             cfg.surface_style = "ink".into();
             cfg.material_strength = 100;
         }
-        ("ink" | "glass" | "solid" | "none", _) => cfg.surface_style = style,
+        ("ink" | "dew" | "glass" | "solid" | "none", _) => cfg.surface_style = style,
         _ => migrate_surface_v9(cfg),
     }
     cfg.glass_effect.clear();

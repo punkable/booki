@@ -189,6 +189,7 @@ In **Appearance**, rest on a material to try it and click to keep it.
 |---|---|
 | Glass | Clear in the middle and bright at its edge; you choose how clear |
 | Ink | Steeped in the colours of what is behind: almost black by night, a mist by day |
+| Dew | Clear, with the colours of what is behind very much alive ([after Smooth](docs/THIRD-PARTY.md)) |
 | Solid | Opaque: one colour, or the tones of your wallpaper |
 | No background | The icons alone |
 

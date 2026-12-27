@@ -189,6 +189,7 @@ export default {
   "release250.allup": "La mise à jour de Booki a sa page, et dit ce que vous gagnez et chaque étape.",
   "release250.widgets": "Widgets refaits : chacun a plusieurs formes, comme aiguilles, anneaux, un graphique ou la semaine, dans des cases sobres où la couleur est dans la donnée.",
   "release250.gallery": "Clic droit sur un widget pour choisir sa forme au-dessus du dock : touchez-en une et il change aussitôt.",
+  "release250.dew": "Rosée, un nouveau style si vous le voulez : un verre clair où les couleurs de votre fond sont bien vives, et un petit rebond.",
   "release250.parts": "Désactivez ce que vous n'utilisez pas dans Booki, comme les profils : il quitte les réglages, les menus et la recherche.",
   "release250.menus": "Faites vôtres les menus du clic droit : ce qu'ils ont, dans quel ordre, et avec vos propres entrées.",
   "release250.groupsLook": "Les groupes sont plus clairs : en mosaïque, une app en grand et les autres à côté, ou leur propre icône. La couleur les teinte sans les couvrir.",

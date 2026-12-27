@@ -166,7 +166,7 @@ const SETTINGS: [(&str, Takes); 39] = [
     ("theme", Takes::One(&["system", "light", "dark", "auto"])),
     (
         "surfaceStyle",
-        Takes::One(&["ink", "glass", "solid", "none"]),
+        Takes::One(&["ink", "dew", "glass", "solid", "none"]),
     ),
     ("materialStrength", Takes::Number(0, 100)),
     ("animations", Takes::Flag),

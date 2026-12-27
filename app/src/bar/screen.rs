@@ -281,7 +281,8 @@ pub(super) struct Stage {
     pub(super) root: ContainerVisual,
     ground: Ground,
     pub(super) row: ContainerVisual,
-    pub(super) ease: [CompositionEasingFunction; 2],
+    /// Out, in, and out when what arrives gives a little.
+    pub(super) ease: [CompositionEasingFunction; 3],
     pub(super) cfg: Config,
     pub(super) world: World,
     pub(super) around: Around,
@@ -414,6 +415,8 @@ impl Stage {
         let ease = [
             curve([0.12, 0.8], [0.2, 1.0])?,
             curve([0.4, 0.0], [0.9, 0.6])?,
+            // It goes past its place by a twentieth, and is back.
+            curve([0.22, 1.2], [0.36, 1.1])?,
         ];
         let hands = Hands::new(false)?;
         let notch = Notch::new(&paint)?;
@@ -723,6 +726,7 @@ impl Stage {
                 self.world = *world;
                 self.world.animates = self.world.animations;
                 self.world.follow(self.cfg.animations);
+                super::motion::gives(self.cfg.springs);
                 self.hint.calm = !self.world.animations;
                 super::panel::read_at(self.world.text_scale);
             }
@@ -1155,6 +1159,11 @@ impl Stage {
                     _ => ([pad / 3.0, pad * 2.0 / 3.0], 0.16),
                 };
                 pen.shadow(box4, radius / self.scale, falls, ([0; 3], much))?;
+                if matches!(skin.finish, Finish::Dew(_)) {
+                    // It almost touches what is under it.
+                    let near = [1.0, 2.5];
+                    pen.shadow(box4, radius / self.scale, near, ([0; 3], 0.2))?;
+                }
             }
             pen.material(box4, radius / self.scale, skin.fill, skin)
         })
@@ -1700,6 +1709,7 @@ impl Stage {
     pub(super) fn slide(&self, out: bool) -> Duration {
         let near = self.over_the_taskbar();
         let long = match out {
+            true if self.cfg.springs => Duration::from_millis(330),
             true => super::motion::DOCK_COMES,
             false => super::motion::DOCK_GOES,
         };
@@ -1725,7 +1735,11 @@ impl Stage {
             };
             let rise = self.base();
             let away = Vector3::new(hidden[0], hidden[1], 0.0) + rise;
-            let ease = &self.ease[usize::from(!out)];
+            let ease = &self.ease[match out {
+                true if self.cfg.springs => 2,
+                true => 0,
+                false => 1,
+            }];
             let way = compositor.CreateVector3KeyFrameAnimation()?;
             let much = compositor.CreateScalarKeyFrameAnimation()?;
             // Turned round half way, it goes on from where it is: from the

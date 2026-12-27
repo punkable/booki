@@ -370,6 +370,9 @@ pub struct Config {
     /// How the icons grow under the pointer: "smooth", or "spring" (they bounce).
     #[serde(default = "default_anim")]
     pub magnify_style: String,
+    /// What arrives gives a little.
+    #[serde(default)]
+    pub springs: bool,
     /// Global hotkey accelerator to toggle the dock (e.g. "Alt+Space"); empty = none.
     #[serde(default)]
     pub hotkey: String,
@@ -638,6 +641,7 @@ impl Default for Config {
             always_on_top: true,
             animations: true,
             magnify_style: default_anim(),
+            springs: false,
             hotkey: String::new(),
             launcher_hotkey: default_launcher_hotkey(),
             collector_directory: String::new(),

@@ -77,6 +77,33 @@ pub(crate) fn parse(text: &str) -> Option<Rgb> {
 }
 
 /// `a` moved towards `b` by `amount` (0–1).
+/// A colour by its hue (0–1), how vivid and how light it is.
+pub(crate) fn of_hue(hue: f32, vivid: f32, light: f32) -> Rgb {
+    let reach = vivid * light.min(1.0 - light);
+    [0.0, 8.0, 4.0].map(|step| {
+        let k = (step + hue * 12.0).rem_euclid(12.0);
+        let part = light - reach * (k - 3.0).min(9.0 - k).clamp(-1.0, 1.0);
+        (part.clamp(0.0, 1.0) * 255.0).round() as u8
+    })
+}
+/// Its hue (0–1), and whether it has any.
+pub(crate) fn hue_of(colour: Rgb) -> Option<f32> {
+    let [r, g, b] = colour.map(|part| f32::from(part) / 255.0);
+    let (most, least) = (r.max(g).max(b), r.min(g).min(b));
+    let far = most - least;
+    if far < 0.04 {
+        return None;
+    }
+    let hue = if most == r {
+        (g - b) / far
+    } else if most == g {
+        (b - r) / far + 2.0
+    } else {
+        (r - g) / far + 4.0
+    };
+    Some((hue / 6.0).rem_euclid(1.0))
+}
+
 pub(crate) fn mix(a: Rgb, b: Rgb, amount: f32) -> Rgb {
     std::array::from_fn(|i| {
         let (from, to) = (f32::from(a[i]), f32::from(b[i]));

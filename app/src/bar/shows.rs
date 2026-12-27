@@ -53,7 +53,7 @@ const WHOLE: Way = Way {
 
 /// Of the last thing that was told at `since`: coming, or going.
 fn fold(opens: bool, since: f32) -> [f32; 2] {
-    let long = if opens { motion::COMES } else { motion::GOES };
+    let long = if opens { motion::comes() } else { motion::GOES };
     let from = if opens { [1.0, 0.0] } else { [0.0, 1.0] };
     let [far, seen] = motion::fold(opens, from, since / long.as_secs_f32());
     [far * motion::RISES, seen]
