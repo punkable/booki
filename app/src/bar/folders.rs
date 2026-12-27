@@ -13,7 +13,7 @@ use super::sheet::{Act, Files, Kind, Menu, Sheet};
 use super::tiles::{name_of, player, stand, Picture};
 use super::words::words;
 use crate::config::PinnedApp;
-use crate::directory::{self, DirItem};
+use crate::directory::{self, DirItem, Summary};
 use crate::{icon_cache, native_text};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -87,7 +87,8 @@ struct Ahead {
     path: String,
     order: &'static str,
     at: Instant,
-    found: Option<Vec<DirItem>>,
+    /// And how many of each: a folder of photos is seen as one from the first.
+    found: Option<(Vec<DirItem>, Summary)>,
 }
 static AHEAD: Mutex<Option<Ahead>> = Mutex::new(None);
 /// For how long it is still what there is.
@@ -107,10 +108,9 @@ impl Stage {
         let folder = flyout.folder;
         self.desk.flyout = Some(flyout);
         self.desk.fly_anchor = anchor;
-        if folder {
-            if !self.read_before() {
-                self.read_folder(0);
-            }
+        let known = folder && self.read_before();
+        if folder && !known {
+            self.read_folder(0);
             self.sum_folder();
         }
         self.follow_readings();
@@ -119,6 +119,9 @@ impl Stage {
             // and not empty first. So does its own icon.
             self.pictures
                 .want(&super::tiles::Picture::Of(pin.path.clone()));
+            if known {
+                return self.show_flyout(keys);
+            }
             self.desk.fly_waits = Some((Instant::now() + READS, keys));
             return;
         }
@@ -241,7 +244,9 @@ impl Stage {
         });
         drop(ahead);
         std::thread::spawn(move || {
-            let found = directory::read(Path::new(&path), 0, PAGE + 1, "", order).ok();
+            let path = Path::new(&path);
+            let found = directory::read(path, 0, PAGE + 1, "", order).ok();
+            let found = found.and_then(|all| Some((all, directory::summary(path).ok()?)));
             let mut ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(one) = ahead.as_mut().filter(|one| one.at == at) {
                 one.found = found;
@@ -258,11 +263,14 @@ impl Stage {
         let ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner()).take();
         let ahead = ahead.filter(|one| one.path == flyout.path() && one.order == flyout.order);
         let ahead = ahead.filter(|one| one.at.elapsed() < FRESH);
-        let Some(found) = ahead.and_then(|one| one.found) else {
+        let Some((path, (found, inside))) = ahead.and_then(|one| Some((one.path, one.found?)))
+        else {
             return false;
         };
-        flyout.asked = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
-        tell(Tell::Known(Known::Files(flyout.asked, 0, Ok(found))));
+        let asked = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
+        flyout.asked = asked;
+        flyout.found(asked, 0, Ok(found));
+        flyout.summed(&path, inside);
         true
     }
 

@@ -211,6 +211,9 @@ pub(super) struct Panel {
     /// Windows says itself when it has, where it can, and for how many pictures
     /// more it is waited for: a busy PC takes longer.
     taken: Option<(Box<dyn Fn() -> bool>, u8)>,
+    /// It was called, and nothing of it has been painted yet: another word of
+    /// what it has changes nothing that is seen, and nothing is waited for.
+    unseen: bool,
     /// Windows has shown its window before.
     known: bool,
     /// The card of the notch has more to say: how large it was, next to how
@@ -481,6 +484,7 @@ impl Panel {
                 laid: 0,
                 waits: 0,
                 taken: None,
+                unseen: false,
                 swells: None,
                 opens: false,
                 folds: None,
@@ -653,6 +657,7 @@ impl Panel {
         scale: f32,
         keys: bool,
     ) -> Result<()> {
+        let unseen = std::mem::take(&mut self.unseen) && self.shown;
         let again = self.shown;
         let same = again && self.sheet.title == sheet.title;
         let left = std::mem::take(&mut self.leaving);
@@ -690,7 +695,7 @@ impl Panel {
             self.focus = near.or_else(|| sheet.cells.iter().position(is));
         }
         // What is turned is seen to turn; a page that is another one is not.
-        let turned = match again && !self.calm {
+        let turned = match again && !unseen && !self.calm {
             true => super::turns::turns(&self.sheet.cells, &sheet.cells),
             false => Vec::new(),
         };
@@ -749,7 +754,7 @@ impl Panel {
         }
         let waited = self.waits;
         self.ground(paint, skin)?;
-        if self.opens && (again || left) {
+        if self.opens && !unseen && (again || left) {
             // What there was is put out, and Windows has to have seen to that
             // before its window goes to the other place: it would be seen there.
             self.waits = if waited > 0 { waited } else { PICTURES };
@@ -769,6 +774,9 @@ impl Panel {
             if !again {
                 let _ = unsafe { ShowWindow(self.window, SW_SHOWNORMAL) };
             }
+        } else if unseen {
+            self.unseen = true;
+            self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
         } else if again || left {
             // Moved now, it would be seen empty, or out of its place, until
             // what is new in it is painted.
@@ -777,6 +785,7 @@ impl Panel {
             self.unfolded();
             // Until it is painted, however it comes (`arrive`).
             let _ = self.root.SetOpacity(0.0);
+            self.unseen = true;
             self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         self.shown = true;
@@ -911,6 +920,7 @@ impl Panel {
 
     /// What was painted is seen, and the window goes with it.
     fn arrive(&mut self, paint: &Paint) -> Result<()> {
+        self.unseen = false;
         let [w, h] = self.surface.as_ref().map_or([0.0; 2], |(_, size)| *size);
         if let Some(brush) = self.fresh.take() {
             self.page.SetBrush(&brush)?;
@@ -1083,6 +1093,7 @@ impl Panel {
         (self.opens, self.seen) = (false, None);
         self.laid = 0;
         (self.waits, self.taken) = (0, None);
+        self.unseen = false;
         self.unfolded();
         // It rests unseen. Windows shows a window at once, and what is said of
         // what is in it a moment later: the next thing to open would be seen
