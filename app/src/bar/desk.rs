@@ -364,7 +364,15 @@ impl Stage {
 
     /// The tallest a panel can be, in its units.
     pub(super) fn tallest(&self) -> f32 {
-        ((self.area[3] / self.panel_scale()) - 24.0).clamp(160.0, 640.0)
+        let [_, top, _, high] = self.area;
+        // What it goes beside has its own place, over it or under it.
+        let notch = self.notch.place().filter(|_| !self.out);
+        let bar = notch.unwrap_or(self.bar);
+        let room = match self.vertical() {
+            true => high,
+            false => (bar[1] - top).max(top + high - bar[1] - bar[3]).min(high),
+        };
+        (room / self.panel_scale() - GAP - 8.0).clamp(160.0, 640.0)
     }
 
     fn spot(&self, size: [f32; 2], anchor: Anchor) -> [f32; 2] {

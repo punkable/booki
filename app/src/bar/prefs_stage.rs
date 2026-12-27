@@ -173,9 +173,18 @@ impl Stage {
             self.do_pref("add-apps", String::new());
         }
         let pin = tab.and_then(|tab| tab.strip_prefix("widget:"));
+        // Straight to where a calendar is given, ready to be written.
+        let agenda = pin.and_then(|pin| pin.strip_suffix("#agenda"));
+        let pin = agenda.or(pin);
         let pin = pin.map(crate::util::percent_decoded);
         if let Some(id) = pin.filter(|id| self.any_pin(id).is_some()) {
             self.see_pin(Some(id), None);
+            if let Some(open) = self.desk.prefs.as_mut().filter(|_| agenda.is_some()) {
+                let title = words(native_text::current()).get("agenda.title");
+                open.state.sought = Some(title.into());
+                open.state.writing = "agenda";
+                self.show_prefs(Some(true));
+            }
         }
     }
 

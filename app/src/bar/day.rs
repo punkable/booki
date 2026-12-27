@@ -227,7 +227,7 @@ impl Day {
         if let Some(clock) = &self.offers {
             let row = Cell::new([x - 4.0, y, wide + 8.0, 30.0], Look::Plate, "");
             let row = row.says(words.get("agenda.offer"));
-            cells.push(row.does(Act::Settings(Some(format!("widget:{clock}")))));
+            cells.push(row.does(Act::Settings(Some(format!("widget:{clock}#agenda")))));
             let mark = [x + 8.0, y + 7.0, 16.0, 16.0];
             cells.push(Cell::new(mark, Look::Mark("calendar", Kind::Quiet), ""));
             let at = [x + 34.0, y, wide - 42.0, 30.0];
@@ -434,7 +434,7 @@ mod tests {
         };
         let mut cells = Vec::new();
         day.cells(&mut cells, [12.0, 0.0, 300.0], "", (&NOW, words("en")));
-        let to = Act::Settings(Some("widget:k".into()));
+        let to = Act::Settings(Some("widget:k#agenda".into()));
         assert!(cells.iter().any(|cell| cell.act == Some(to.clone())));
     }
 
