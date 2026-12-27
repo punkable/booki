@@ -19,6 +19,7 @@ Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
   [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string name; public short spec, driver, size, extra; public int fields, x, y, turn, fixedOut;
   public short color, duplex, yres, tt, collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string form;
   public short log; public int bits, width, height, flags, hertz, a, b, c, d, e, f, g, h; }
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool EnumDisplaySettingsW(string device, int which, ref Mode mode);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
 '@
@@ -407,7 +408,9 @@ if ($Wild) {
   Use-Booki 'leaves' @{ pinned = $pins + $widgets } {
     function Open-Menu([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 450 }
     function Open-Tile([string]$Of) { $tile = Get-Tile $Of; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1200 }
-    function Close-Folders { foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { try { $window.Quit() } catch { } }; foreach ($n in 1..15) { if (-not @(Get-Windows 'CabinetWClass').Count) { break }; Start-Sleep -Milliseconds 200 } }
+    function Close-Folders { foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) { try { $window.Quit() } catch { } }; foreach ($n in 1..15) { if (-not @(Get-Windows 'CabinetWClass').Count) { break }; Start-Sleep -Milliseconds 200 }
+      # Windows chooses another window when one is shut, and what is open of the dock goes with that, as it should: until it has.
+      $was = [IntPtr]::Zero; $still = 0; foreach ($n in 1..25) { $now = [Booki.Hand]::GetForegroundWindow(); if ($now -eq $was) { $still++ } else { $still = 0 }; if ($still -ge 5) { break }; $was = $now; Start-Sleep -Milliseconds 100 } }
     $bar = Get-Windows 'BookiHands' | Select-Object -First 1; $end = $bar.Current.BoundingRectangle
     $dock = { Point-At ([int]$end.X + 4) ([int]($end.Y + $end.Height / 2)); Click-Right; Start-Sleep -Milliseconds 450 }
     $things = [ordered]@{
@@ -453,7 +456,11 @@ foreach ($round in $edges) {
     }
     Do-Mouse 4; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Seconds 3; Save-Picture "wild-$round"; $end = Read-Health
     if ($end) { Say "wild, ${round}: $did things done, $(Show $start) -> $(Show $end)" }
-    if ($end.MB -gt 90) { Start-Sleep -Seconds 60; $later = Read-Health; Say "wild, ${round}: a minute later, $(Show $later)"; if ($later.MB -gt 110) { Trouble "wild, ${round}: it keeps $($later.MB) MB" } }
+    if ($end.MB -gt 90) { Start-Sleep -Seconds 60; $later = Read-Health; Say "wild, ${round}: a minute later, $(Show $later)"; 
+      # The hand may have left Settings open, with all it shows: what counts is what stays once it is shut.
+      $open = @(Get-Windows 'BookiPanel' | Where-Object { $_.Current.BoundingRectangle.Width -gt 600 }) | Select-Object -First 1; $most = 110
+      if ($open) { $shut = $null; if ($open.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern, [ref]$shut)) { $shut.Close() } else { $open.SetFocus(); Start-Sleep -Milliseconds 400; Send-Keys '%{F4}' }; Start-Sleep -Seconds 20; $later = Read-Health; $most = 80; $left = @(Get-Windows 'BookiPanel' | Where-Object { $_.Current.BoundingRectangle.Width -gt 600 }).Count; Say "wild, ${round}: Settings was open ($left still is); without it, $(Show $later)" }
+      if ($later.MB -gt $most) { Trouble "wild, ${round}: it keeps $($later.MB) MB" } }
   }
 }
 Get-ChildItem $Out -Filter *.log | ForEach-Object { Select-String -Path $_ -Pattern 'panicked|ERROR' | Select-Object -First 5 | ForEach-Object { Trouble $_.Line } }

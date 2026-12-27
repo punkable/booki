@@ -155,6 +155,8 @@ const SPROUTS: f32 = 3.0;
 /// How many pictures of the screen it takes Windows to show what it was told
 /// of what is in a window; the window itself it moves at once.
 const PICTURES: u8 = 3;
+/// And how many more it is waited for when it has not said that it has.
+const PATIENCE: u8 = 9;
 
 /// The card is there enough for the notch under it to go.
 const COVERS: Duration = Duration::from_millis(45);
@@ -206,6 +208,9 @@ pub(super) struct Panel {
     /// Windows has to know how what there is hangs from the window before that
     /// one moves: so many pictures of the screen go by first.
     waits: u8,
+    /// Windows says itself when it has, where it can, and for how many pictures
+    /// more it is waited for: a busy PC takes longer.
+    taken: Option<(Box<dyn Fn() -> bool>, u8)>,
     /// Windows has shown its window before.
     known: bool,
     /// The card of the notch has more to say: how large it was, next to how
@@ -475,6 +480,7 @@ impl Panel {
                 known: false,
                 laid: 0,
                 waits: 0,
+                taken: None,
                 swells: None,
                 opens: false,
                 folds: None,
@@ -747,6 +753,16 @@ impl Panel {
             // What there was is put out, and Windows has to have seen to that
             // before its window goes to the other place: it would be seen there.
             self.waits = if waited > 0 { waited } else { PICTURES };
+        }
+        if self.waits > 0 {
+            // It changes again and again: it is not put off for ever.
+            let left = self.taken.take().filter(|_| waited > 0);
+            let left = left.map_or(PATIENCE, |(_, left)| left);
+            self.taken = paint.compositor.RequestCommitAsync().ok().map(|goes| {
+                // 0: it has begun and has not ended.
+                let done = move || goes.Status().map_or(true, |now| now.0 != 0);
+                (Box::new(done) as Box<dyn Fn() -> bool>, left)
+            });
         }
         self.dirty = true;
         if self.framed {
@@ -1066,7 +1082,7 @@ impl Panel {
         (self.surface, self.fresh, self.goes) = (None, None, false);
         (self.opens, self.seen) = (false, None);
         self.laid = 0;
-        self.waits = 0;
+        (self.waits, self.taken) = (0, None);
         self.unfolded();
         // It rests unseen. Windows shows a window at once, and what is said of
         // what is in it a moment later: the next thing to open would be seen
@@ -1698,6 +1714,18 @@ impl Panel {
         self.shown && (self.dirty || self.scroll != self.wanted)
     }
 
+    /// Windows has taken in what it was told, or has had time enough.
+    fn was_taken(&mut self) -> bool {
+        if let Some((taken, left)) = &mut self.taken {
+            if *left > 0 && !taken() {
+                *left -= 1;
+                return false;
+            }
+        }
+        self.taken = None;
+        true
+    }
+
     /// One frame. True when nothing moves any more.
     pub(super) fn step(&mut self, paint: &Paint, skin: &Skin, find: Find, dt: f32) -> bool {
         if self.leaving {
@@ -1719,6 +1747,9 @@ impl Panel {
         }
         if self.waits > 0 {
             self.waits -= 1;
+            if self.waits == 0 && !self.was_taken() {
+                self.waits = 1;
+            }
             return false;
         }
         self.go_line(paint);
