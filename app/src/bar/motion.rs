@@ -138,6 +138,18 @@ pub(crate) fn clocked(what: &str) {
 #[cfg(not(debug_assertions))]
 pub(crate) fn clocked(_: &str) {}
 
+/// What happened, for the tests that look for a click that is lost.
+#[cfg(debug_assertions)]
+pub(crate) fn told(what: impl FnOnce() -> String) {
+    static WANTED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *WANTED.get_or_init(|| std::env::var_os("BOOKI_TELLS").is_some()) {
+        let ms = crate::clock::now_ms() % 100_000;
+        log::info!("tells {ms}: {}", what());
+    }
+}
+#[cfg(not(debug_assertions))]
+pub(crate) fn told(_: impl FnOnce() -> String) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

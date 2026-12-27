@@ -1320,6 +1320,7 @@ impl Panel {
         if !self.shown {
             return;
         }
+        motion::told(|| format!("{:?} goes", self.sheet.title));
         let dense = self.dense();
         let plain = self.framed || self.calm || self.seen.is_none() || self.opens;
         let plain = plain || self.holds.is_some() || self.follows.is_some();
@@ -1615,7 +1616,10 @@ impl Panel {
                     used.push(Used::Close);
                 }
                 Hand::Away if self.quiet || self.keeps_front() => {}
-                Hand::Away => used.push(Used::Away),
+                Hand::Away => {
+                    motion::told(|| format!("{:?} is not in front", self.sheet.title));
+                    used.push(Used::Away);
+                }
                 _ => {}
             }
         }
@@ -2123,6 +2127,8 @@ impl Panel {
         if let Err(error) = self.unfold(paint) {
             log::debug!("panel: {error}");
         }
+        // What was just painted may have set something going: it is gone on with.
+        rests &= self.widens.is_none() && self.follows.is_none();
         #[cfg(debug_assertions)]
         if rests && !self.dirty {
             self.fits();

@@ -114,6 +114,12 @@ impl Stage {
             ) {
                 self.see_hand();
             }
+            if !matches!(hand, Hand::Moved) {
+                super::motion::told(|| {
+                    let press = self.press.as_ref().map(|press| press.id.clone());
+                    format!("{hand:?}, over {:?}, press {press:?}", self.over)
+                });
+            }
             match hand {
                 Hand::Moved => {
                     if !self.near && self.out && self.leaves_at.is_none() {

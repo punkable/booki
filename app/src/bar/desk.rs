@@ -557,6 +557,7 @@ impl Stage {
     ) {
         let (quiet, keys) = how;
         motion::clocked("asked");
+        motion::told(|| format!("{:?} is to open", sheet.title));
         self.trims_at.get_or_insert_with(super::goes::trims);
         let card = matches!(anchor, Anchor::Corner(_));
         let at = self.spot(sheet.size, anchor);

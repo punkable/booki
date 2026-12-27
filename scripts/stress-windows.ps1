@@ -321,6 +321,7 @@ class Hex { static int Main(string[] a) {
 Use-Booki 'empty' @{ pinned = @() } { Save-Picture 'empty'; $tile = @(Get-Tiles)[0]; if ($tile) { Point-At $tile.X $tile.Y; Click-Right; Start-Sleep -Milliseconds 700; Save-Picture 'empty-menu' } }
 
 # From what is open to the next thing, with one click and not two.
+$env:BOOKI_TELLS = '1'
 Use-Booki 'onward' @{} {
   $names = 'Tools', 'Things', 'Clock', 'Tools', 'System', 'Things'; $wrong = 0
   foreach ($held in 15, 90, 300) {
@@ -339,7 +340,7 @@ Use-Booki 'onward' @{} {
     foreach ($name in $names) {
       $tile = Get-Tile $name; [Booki.Hand]::mouse_event(0x8001, [int](($tile.X + 0.5) * 65536 / $all.Width), [int](($tile.Y + 0.5) * 65536 / $all.Height), 0, $none); Do-Mouse 2; Do-Mouse 4; Start-Sleep -Milliseconds (Get-Random 300, 450, 700)
       $there = @(); for ($wait = 0; $wait -lt 7 -and $there.Count -eq 0; $wait++) { if ($wait) { Start-Sleep -Milliseconds 300 }; $there = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name }) }
-      if ($there.Count -eq 0) { $late++; Save-Picture "onward-once-$name"; Trouble "onward: a click on $name that came with its way there opened nothing" }
+      if ($there.Count -eq 0) { $late++; Save-Picture "onward-once-$name"; Trouble "onward: a click on $name that came with its way there opened nothing, at $([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() % 100000)" }
     }
   }
   Say "onward: $($names.Count * 12) clicks that came with their way there, $late lost"; Point-At 640 200; Click; Start-Sleep -Milliseconds 600
@@ -352,6 +353,7 @@ Use-Booki 'onward' @{} {
   }
   Say "onward: $($names.Count) clicks at the edge of the screen, $missed lost"
 }
+Remove-Item Env:BOOKI_TELLS
 # The same, over and over: nothing may pile up.
 Use-Booki 'again' @{} {
   $tiles = @(Get-Tiles); $tools = Get-Tile 'Tools'; $folder = Get-Tile 'Things'; $clock = Get-Tile 'Clock'; $system = Get-Tile 'System'
