@@ -395,14 +395,8 @@ impl Stage {
                 });
             }
             "tool-pin" => {
-                let pin = match (about.as_str(), tools::widget(&about)) {
-                    (_, Some(widget)) => super::prefs_stage::new_widget(widget),
-                    ("hex", _) => PinnedApp {
-                        id: super::pins::new_id(),
-                        kind: "action".into(),
-                        action: Some("dictate".into()),
-                        ..Default::default()
-                    },
+                let pin = match tools::widget(&about) {
+                    Some(widget) => super::prefs_stage::new_widget(widget),
                     _ => {
                         let Some(path) = tool.and_then(|tool| tool.path) else {
                             return;

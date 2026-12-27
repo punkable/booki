@@ -15,7 +15,6 @@ use super::tiles::{stand, Picture};
 use super::words::{civil, days_of, Now, Words};
 use crate::colour::Rgb;
 use crate::config::PinnedApp;
-use crate::connectivity::AudioDevice;
 use crate::reminders::Coming;
 
 const WIDE: f32 = 320.0;
@@ -326,8 +325,7 @@ impl Gauge {
             }
             "battery" => battery(&mut cells, top, on),
             "devices" => {
-                let heard = self.links.audio.as_deref().unwrap_or(&[]);
-                let end = devices(&mut cells, top, pin, on, (&self.id, heard));
+                let end = devices(&mut cells, top, pin, on, (&self.id, &self.links));
                 if Style::of(pin).text("device").is_empty() {
                     self.links.headphones(&mut cells, end, words)
                 } else {
@@ -715,9 +713,10 @@ fn devices(
     mut y: f32,
     pin: &PinnedApp,
     on: &On,
-    (id, heard): (&str, &[AudioDevice]),
+    (id, links): (&str, &Links),
 ) -> f32 {
     let words = on.words;
+    let heard = links.audio.as_deref().unwrap_or(&[]);
     let style = Style::of(pin);
     let own = style.text("device");
     let all: &[Device] = on.seen.devices.as_deref().unwrap_or(&[]);
@@ -765,10 +764,18 @@ fn devices(
                 "bluetooth" | "airpods" => "Bluetooth",
                 "headsetcontrol" => "HeadsetControl",
                 "logitech" | "hidpp" => "Logitech HID++",
+                "openlogi" => "OpenLogi",
                 "xinput" => "Xbox",
                 other => other,
             }
             .into()
+        };
+        let fine = super::fines::of(links.fine.as_deref(), &device.name).filter(|_| !device.away);
+        let facts = fine.map(|fine| super::fines::facts(fine, words));
+        let sub = match facts.filter(|facts| !facts.is_empty()) {
+            Some(facts) if device.charging => format!("{sub} · {facts}"),
+            Some(facts) => facts,
+            None => sub,
         };
         let adds = Act::OwnCard(id.into(), device.name.clone(), device.kind.clone());
         let row = Row {
@@ -785,7 +792,20 @@ fn devices(
                 .is_empty()
                 .then(|| ("plus", words.get("dev.ownCard"), adds)),
         };
+        let top = y;
         y = card(cells, y, row);
+        let Some(fine) = fine.filter(|fine| super::fines::opens(fine)) else {
+            continue;
+        };
+        // All of the card opens it, but for the button at its end.
+        let open = links.more.as_deref() == Some(&*device.name);
+        let place = [PAD, top, INNER - 44.0, y - top - 8.0];
+        let act = Act::Link(super::links::Link::More(device.name.clone()));
+        let more = Cell::new(place, Look::Line2, &*device.name);
+        cells.push(more.says(words.get("fine.more")).chosen(open).does(act));
+        if open {
+            y = super::fines::cells(cells, y - 4.0, fine, words);
+        }
     }
     // One with a USB receiver is read by a complement, which has its page.
     if own.is_empty() && !all.iter().any(|device| device.kind == "headset") {

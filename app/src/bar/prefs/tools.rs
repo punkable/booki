@@ -8,13 +8,15 @@ use super::Pref;
 use crate::colour::{parse, Rgb};
 use crate::config::PinnedApp;
 
-/// In the order most people would want them: the ones people already have,
-/// and those Booki brings.
-const ALL: [(&str, &str, &str, &str); 7] = [
-    ("blip", "Blip", "send", "#2f7df6"),
-    ("hex", "Hex", "mic", "#8b5cf6"),
+type One = (&'static str, &'static str, &'static str, &'static str);
+/// What is seen and changed from Booki, with none of their windows open.
+const HANDLED: [One; 2] = [
+    ("openlogi", "OpenLogi", "mouse", "devices"),
+    ("openrgb", "OpenRGB", "lightbulb", "lighting"),
+];
+/// What gives Booki something it has not by itself.
+const FEEDS: [One; 3] = [
     ("yt-dlp", "yt-dlp", "download", "collector"),
-    ("winget", "winget", "refresh", "updates"),
     (
         "librehardwaremonitor",
         "LibreHardwareMonitor",
@@ -22,12 +24,12 @@ const ALL: [(&str, &str, &str, &str); 7] = [
         "system",
     ),
     ("headsetcontrol", "HeadsetControl", "headphones", "devices"),
-    ("openrgb", "OpenRGB", "lightbulb", "lighting"),
 ];
-const SITES: [(&str, &str); 2] = [
-    ("blip", "https://blip.net"),
-    ("hex", "https://anoma.ly/hex/windows"),
-];
+const SITES: [(&str, &str); 1] = [("openlogi", "https://openlogi.org")];
+
+fn all() -> impl Iterator<Item = &'static One> {
+    HANDLED.iter().chain(&FEEDS)
+}
 pub(crate) const TERMS: &str = "https://github.com/punkable/booki/blob/main/TERMS.md";
 
 /// How one of them is on this PC.
@@ -52,7 +54,7 @@ pub(crate) struct Tool {
 }
 
 pub(crate) fn ids() -> impl Iterator<Item = &'static str> {
-    ALL.iter().map(|(id, ..)| *id)
+    all().map(|(id, ..)| *id)
 }
 
 fn act(what: &'static str, about: &str) -> Act {
@@ -63,17 +65,13 @@ fn own(id: &str) -> bool {
     SITES.iter().any(|(site, _)| *site == id)
 }
 
-/// Its widget, or its pin, is on the dock: which one.
-fn there(to: &Build, tool: &Tool, widget: &str) -> Option<String> {
+/// Its widget is on the dock: which one.
+fn there(to: &Build, widget: &str) -> Option<String> {
     let pins: Vec<PinnedApp> = serde_json::from_value(to.now["pinned"].clone()).ok()?;
     let mut all = pins
         .iter()
         .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
-    let found = all.find(|pin| match tool.id.as_str() {
-        "hex" => pin.action.as_deref() == Some("dictate"),
-        "blip" => tool.path.as_ref().is_some_and(|path| pin.path == *path),
-        _ => pin.kind == "widget" && cards::widget_of(pin) == widget,
-    });
+    let found = all.find(|pin| pin.kind == "widget" && cards::widget_of(pin) == widget);
     found.map(|pin| pin.id.clone())
 }
 
@@ -89,19 +87,13 @@ pub(super) fn page(to: &mut Build) {
         return to.end("");
     };
     let of = |id: &str| known.iter().find(|tool| tool.id == id).cloned();
-    let (on, rest): (Vec<_>, Vec<_>) = ALL
-        .into_iter()
-        .partition(|(id, ..)| of(id).is_some_and(|tool| tool.installed));
     for (glyph, title, some) in [
-        ("check", "plugins.yours", on),
-        ("plugins", "plugins.more", rest),
+        ("sliders", "plugins.handled", &HANDLED[..]),
+        ("plugins", "plugins.feeds", &FEEDS[..]),
     ] {
-        if some.is_empty() {
-            continue;
-        }
         to.level();
         head(to, (glyph, to.t(title)), 0, None);
-        for (id, name, glyph, hue) in some {
+        for &(id, name, glyph, hue) in some {
             let tool = of(id).unwrap_or_else(|| Tool {
                 id: id.into(),
                 ..Default::default()
@@ -119,18 +111,13 @@ fn row(
 ) {
     let tint: Rgb = parse(hue).unwrap_or_else(|| cards::accent(hue));
     let busy = to.state.facts.busy.iter().any(|one| one == id);
-    let pinned = there(to, tool, hue);
+    let pinned = there(to, hue);
     // The one thing to do next.
     let next = match () {
         () if busy => None,
         () if !tool.installed && own(id) => {
             Some((to.t("plugins.get").to_string(), Kind::Plain, "tool-site"))
         }
-        () if !tool.installed && id == "winget" => Some((
-            to.t("plugins.appInstaller").into(),
-            Kind::Plain,
-            "tool-site",
-        )),
         () if !tool.installed => Some((to.t("plugins.turnOn").into(), Kind::Primary, "tool-get")),
         () if tool.outdated => {
             let says = to.words.with("plugins.update", "v", &tool.latest);
@@ -224,7 +211,6 @@ fn more(to: &mut Build, tool: &Tool, id: &'static str, name: &str) {
         note(to, &says);
     }
     let about = match tool.source.as_deref() {
-        _ if tool.external => "plugins.winget.managed",
         Some("system") => "plugins.onPcHint",
         Some("shared") => "plugins.sharedHint",
         _ => "",
@@ -239,6 +225,9 @@ fn more(to: &mut Build, tool: &Tool, id: &'static str, name: &str) {
         collector(to);
     }
     let mut leads = Vec::new();
+    if let Some(path) = tool.path.clone().filter(|_| id == "openlogi") {
+        leads.push((to.t("system.open"), Act::Launch(path, Vec::new())));
+    }
     if id == "openrgb" && tool.installed {
         leads.push((to.t("system.open"), act("lamps", "")));
         leads.push((to.t("plugins.profile"), act("lamps-profile", "")));
@@ -259,8 +248,7 @@ fn more(to: &mut Build, tool: &Tool, id: &'static str, name: &str) {
 
 /// What every one of them shares, said when it matters: before the first.
 fn terms(to: &mut Build, id: &str) {
-    let name = ALL
-        .iter()
+    let name = all()
         .find(|(own, ..)| *own == id)
         .map_or(id, |(_, name, ..)| name);
     let title = to.words.with("plugins.beforeInstall", "name", name);
@@ -311,7 +299,7 @@ pub(crate) fn site(id: &str) -> Option<&'static str> {
 /// The widget that shows what it brings.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn widget(id: &str) -> Option<&'static str> {
-    let found = ALL.iter().find(|(own, ..)| *own == id)?;
+    let found = all().find(|(own, ..)| *own == id)?;
     (!found.3.starts_with('#')).then_some(found.3)
 }
 
@@ -353,7 +341,6 @@ mod tests {
             tool("openrgb", true, false),
             tool("yt-dlp", true, true),
             tool("headsetcontrol", true, false),
-            tool("winget", false, false),
             tool("librehardwaremonitor", false, false),
         ]);
         let all = next(&prefs, "en");
@@ -361,9 +348,8 @@ mod tests {
             ("tool-see", "w"),
             ("tool-get", "yt-dlp"),
             ("tool-pin", "headsetcontrol"),
-            ("tool-site", "winget"),
             ("tool-get", "librehardwaremonitor"),
-            ("tool-site", "blip"),
+            ("tool-site", "openlogi"),
         ] {
             assert!(all.contains(&(one.0, one.1.to_string())), "{one:?}");
         }

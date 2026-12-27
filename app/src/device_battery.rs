@@ -236,7 +236,7 @@ impl Known {
     /// Away until something says that it is here.
     fn kept(kept: Kept, now: Instant) -> Self {
         const KINDS: [&str; 4] = ["headset", "mouse", "keyboard", "gamepad"];
-        const SOURCES: [&str; 3] = ["logitech", "airpods", "headsetcontrol"];
+        const SOURCES: [&str; 4] = ["logitech", "openlogi", "airpods", "headsetcontrol"];
         Known {
             device: DeviceBattery {
                 name: kept.name,
@@ -324,7 +324,7 @@ fn model(name: &str) -> String {
 
 /// Sources that ask the device itself, over what Windows was once told.
 fn precise(source: &str) -> bool {
-    matches!(source, "logitech" | "airpods")
+    matches!(source, "logitech" | "openlogi" | "airpods")
 }
 
 fn same(a: &DeviceBattery, b: &DeviceBattery) -> bool {

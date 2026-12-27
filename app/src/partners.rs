@@ -118,6 +118,10 @@ pub(crate) async fn partner_status(id: String) -> Partner {
     util::blocking(move || match id.as_str() {
         "blip" => find_blip(),
         "hex" => find_hex(),
+        "openlogi" => Partner {
+            installed: crate::kin::logi::there(),
+            path: crate::kin::logi::window().map(|path| path.to_string_lossy().into_owned()),
+        },
         _ => Partner::default(),
     })
     .await
@@ -125,7 +129,7 @@ pub(crate) async fn partner_status(id: String) -> Partner {
 }
 
 /// Run a small program without a window; its exit code and what it printed.
-fn run(
+pub(crate) fn run(
     program: &Path,
     args: &[&str],
     input: Option<&str>,

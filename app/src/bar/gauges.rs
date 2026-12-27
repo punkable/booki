@@ -89,6 +89,7 @@ pub(super) fn sample() {
 pub(crate) enum Heard {
     Networks(Vec<crate::connectivity::WifiNetwork>),
     Audio(Vec<crate::connectivity::AudioDevice>),
+    Fine(Vec<crate::kin::logi::Fine>),
     /// Whether it did what it was asked.
     Tried(String, bool),
     Radio(Option<bool>),
@@ -119,6 +120,21 @@ pub(crate) enum Heard {
 
 fn hears(what: Heard) {
     tell(Tell::Known(Known::Heard(what)));
+}
+
+/// Tell a device something, and read again all that OpenLogi knows of them.
+fn look_finely(first: impl FnOnce() -> Result<(), crate::kin::logi::Why> + Send + 'static) {
+    if !crate::kin::logi::there() {
+        return;
+    }
+    std::thread::spawn(move || {
+        if let Err(why) = first() {
+            log::warn!("OpenLogi: {why:?}");
+            let says = super::desk::text("fine.failed");
+            crate::bar::say(super::notes::Note::failed(says));
+        }
+        hears(Heard::Fine(crate::kin::logi::fine()));
+    });
 }
 
 /// What a program of others said, as Booki says it.
@@ -1144,6 +1160,9 @@ impl Stage {
             }
             "bluetooth" | "devices" => {
                 spawn(async { hears(Heard::Audio(crate::connectivity::audio_devices().await)) });
+                if kind == "devices" {
+                    look_finely(|| Ok(()));
+                }
             }
             "lighting" => {
                 spawn(async { hears(Heard::Lights(crate::plugin_tools::rgb_profiles().await)) });
@@ -1242,6 +1261,7 @@ impl Stage {
         match what {
             Heard::Networks(all) => gauge.links.networks = Some(all),
             Heard::Audio(all) => gauge.links.audio = Some(all),
+            Heard::Fine(all) => gauge.links.fine = Some(all),
             Heard::Tried(which, well) => {
                 gauge.links.busy = None;
                 gauge.links.failed = (!well).then_some(which);
@@ -1318,6 +1338,27 @@ impl Stage {
                     }
                     hears(Heard::Tried(name.unwrap_or_default(), done.is_ok()));
                 });
+            }
+            Link::More(name) => {
+                let open = gauge.links.more.as_ref() == Some(&name);
+                gauge.links.more = (!open).then_some(name);
+            }
+            Link::Speed(id, speed) => {
+                // It is seen at once, and corrected by what the device says.
+                let fine = gauge.links.fine.iter_mut().flatten();
+                for one in fine.filter(|one| one.id == id) {
+                    if let Some((now, _)) = &mut one.speed {
+                        *now = speed;
+                    }
+                }
+                look_finely(move || crate::kin::logi::set_speed(&id, speed));
+            }
+            Link::Wheel(id, free) => {
+                let fine = gauge.links.fine.iter_mut().flatten();
+                for one in fine.filter(|one| one.id == id) {
+                    one.free = Some(free);
+                }
+                look_finely(move || crate::kin::logi::set_free(&id, free));
             }
             Link::Lamps => {
                 self.close_gauge();

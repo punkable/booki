@@ -185,7 +185,10 @@ pub fn device_batteries() -> Look {
         Some(found) => look.found.extend(found),
         None => look.silent.push("headsetcontrol"),
     }
-    super::logitech::batteries(&mut look);
+    // Two programs at once on a receiver of Logitech steal each other's answers.
+    if !crate::kin::logi::batteries(&mut look) {
+        super::logitech::batteries(&mut look);
+    }
     match pods.join().ok().flatten() {
         Some(found) => look.found.extend(found),
         None => look.silent.push("airpods"),

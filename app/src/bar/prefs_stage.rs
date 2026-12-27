@@ -2159,6 +2159,10 @@ impl Stage {
                         pin.name = "Booki".into();
                         pin.action = Some("settings".into());
                     }
+                    "dictate" => {
+                        pin.kind = "action".into();
+                        pin.action = Some("dictate".into());
+                    }
                     _ => {}
                 }
                 let id = pin.id.clone();

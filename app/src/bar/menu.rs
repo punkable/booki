@@ -655,7 +655,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 let has = |kind: &str| {
                     let pins = on.cfg.pinned.iter();
                     let mut all = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
-                    all.any(|pin| pin.kind == kind)
+                    all.any(|pin| pin.action.as_deref().unwrap_or(&pin.kind) == kind)
                 };
                 all.push(row("app", text("add.browse"), act("browse", "")));
                 all.push(row(
@@ -670,7 +670,10 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                     act("also", "group"),
                 ));
                 all.push(row("minus", text("m.separator"), act("also", "separator")));
-                if !has("action") {
+                if on.hex.is_some() && !has("dictate") {
+                    all.push(row("mic", text("hex.pin"), act("also", "dictate")));
+                }
+                if !has("settings") {
                     all.push(row(
                         "settings",
                         text("next.addSettings"),

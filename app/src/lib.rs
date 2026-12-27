@@ -49,6 +49,7 @@ mod host;
 mod hotkeys;
 mod icon_cache;
 mod keeper;
+mod kin;
 mod launch;
 mod leftovers;
 mod look;

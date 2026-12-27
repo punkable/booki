@@ -46,6 +46,7 @@ mod fetches;
 mod field;
 #[cfg(windows)]
 mod finds;
+mod fines;
 mod flyout;
 #[cfg(windows)]
 mod folders;

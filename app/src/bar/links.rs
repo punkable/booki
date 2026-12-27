@@ -16,6 +16,11 @@ pub(crate) enum Link {
     Light(Option<String>),
     /// The program of the lights.
     Lamps,
+    /// What can be seen and changed of a device, by its name: open or shut.
+    More(String),
+    /// Another speed of its pointer, and whether its wheel turns freely.
+    Speed(String, u32),
+    Wheel(String, bool),
 }
 
 /// What was asked of Windows for them. None until it answers.
@@ -27,6 +32,9 @@ pub(crate) struct Links {
     /// What is being done, and what did not answer.
     pub busy: Option<String>,
     pub failed: Option<String>,
+    /// What OpenLogi knows of each device, and the one that is open.
+    pub fine: Option<Vec<crate::kin::logi::Fine>>,
+    pub more: Option<String>,
 }
 
 const PAGES: [(&str, &str, &str); 9] = [
