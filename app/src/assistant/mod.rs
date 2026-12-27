@@ -7,6 +7,7 @@
 mod acts;
 pub(crate) mod care;
 mod go;
+pub(crate) mod help;
 pub(crate) mod memory;
 mod plan;
 mod tidy;

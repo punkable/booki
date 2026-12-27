@@ -27,6 +27,7 @@ pub(crate) mod chores;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod clips;
 mod comings;
+mod day;
 #[cfg(windows)]
 mod desk;
 #[cfg(windows)]
@@ -104,8 +105,9 @@ mod reorder;
 mod screen;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) mod scribbles;
-mod sheet;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod sense;
+mod sheet;
 mod shows;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -120,6 +122,7 @@ mod turns;
 mod vivid;
 mod warmth;
 mod wave;
+pub(crate) mod wishes;
 pub(crate) mod words;
 pub(crate) use words::civil;
 
@@ -131,6 +134,7 @@ pub(crate) use notes::{Button, Note, Tone};
 pub(crate) use sheet::{Act, Kind};
 pub(crate) use skin::World;
 use std::sync::atomic::{AtomicBool, Ordering};
+pub(crate) use wishes::Later;
 
 /// What the rest of Booki asks of the bar.
 #[derive(Debug)]

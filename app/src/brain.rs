@@ -5,7 +5,7 @@
 //! the person's Windows user, and it is forgotten at once and whole.
 //!
 //! Names of programs, days and hours: never a title, a file or an address.
-use crate::bar::Picks;
+use crate::bar::{Later, Picks};
 use crate::usage::UsedApp;
 use crate::{config, foresight, habits, notch_manners, sealed};
 use serde::de::DeserializeOwned;
@@ -26,6 +26,8 @@ pub(crate) struct Brain {
     pub(crate) picks: Picks,
     /// What was opened from Booki itself.
     pub(crate) launched: Vec<UsedApp>,
+    /// What was asked for at an hour that has not come.
+    pub(crate) laters: Vec<Later>,
 }
 
 /// Where each part was kept until 2.3.
@@ -61,6 +63,7 @@ fn joined(read: impl Fn(&str) -> Option<Vec<u8>>) -> Brain {
         notch: part(read(BEFORE[2])),
         picks: part(read(BEFORE[3])),
         launched: part(read(BEFORE[4])),
+        laters: Vec::new(),
     }
 }
 

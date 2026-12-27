@@ -300,6 +300,8 @@ pub(crate) struct Form {
     /// The program that saves is not here yet.
     pub lacks: bool,
     pub tall: f32,
+    /// OpenCode is at what was written.
+    pub thinks: bool,
 }
 
 impl Form {

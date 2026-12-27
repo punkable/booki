@@ -22,12 +22,13 @@ use super::sheet::{Act, Kind, Look, Sheet};
 use super::sky::{Air, City, Forecast};
 use super::tiles::{name_of, player};
 use super::words::{days_of, words};
+use crate::assistant::help::{help, Part};
 use crate::clipboard::ClipEntry;
 use crate::config::PinnedApp;
 use crate::host::{block_on, spawn};
 use crate::plugin_tools::AppUpdate;
 use crate::{native_text, win};
-use serde_json::json;
+use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use windows::core::PCWSTR;
 use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK};
@@ -402,6 +403,10 @@ impl Stage {
         let coming = crate::reminders::coming(&self.cfg.pinned, today, minute, days_of);
         let paint = &self.paint;
         let measure = |text: &str| paint.wide(text, Type::new(13.0, 400)).ceil();
+        let day = match widget_of(&pin) {
+            "clock" => self.day(),
+            _ => Default::default(),
+        };
         let on = On {
             words,
             measure: &measure,
@@ -414,6 +419,7 @@ impl Stage {
                 .or_else(|| source.contains('!').then(String::new)),
             trace: &self.desk.trace,
             coming: &coming,
+            day: &day,
             jobs: &self.desk.fetches.jobs,
             week_start: week_start(),
             accent: self.skin.as_ref()?.mark,
@@ -430,6 +436,122 @@ impl Stage {
                 .collect(),
         };
         Some(open.sheet(&pin, &on))
+    }
+
+    /// What there is today, of all that the dock knows.
+    fn day(&self) -> super::day::Day {
+        fn find<'a>(pins: &'a [PinnedApp], widget: &str) -> Option<&'a PinnedApp> {
+            pins.iter().find_map(|pin| {
+                let own = pin.kind == "widget" && widget_of(pin) == widget;
+                own.then_some(pin).or_else(|| find(&pin.children, widget))
+            })
+        }
+        let words = words(native_text::current());
+        let sight = super::cards::Sight {
+            now: self.said_at,
+            words,
+            seen: &self.around.readings,
+            turn: self.around.turn,
+            ignored: &self.cfg.ignored_updates,
+            player: None,
+        };
+        let mut asides = Vec::new();
+        let sky =
+            find(&self.cfg.pinned, "weather").map(|pin| (pin, super::cards::card(pin, &sight)));
+        if let Some((pin, card)) = sky {
+            if let super::cards::Body::Lines { value, label } = &card.body {
+                if value.starts_with(|c: char| c.is_ascii_digit() || c == '-') {
+                    asides.push((card.glyph, format!("{value} · {label}"), pin.id.clone()));
+                }
+            }
+        }
+        if let Some(pin) = find(&self.cfg.pinned, "notes") {
+            let style = pin.style.clone().unwrap_or_default();
+            let text = scribbles::active(&style).text;
+            let line = text.lines().map(str::trim).find(|line| !line.is_empty());
+            if let Some(line) = line {
+                asides.push(("note", line.chars().take(80).collect(), pin.id.clone()));
+            }
+        }
+        let helps = crate::assistant::help::wanted(&self.cfg, Part::Day);
+        super::day::Day {
+            things: super::day::things(&self.cfg.pinned, &self.said_at),
+            asides,
+            asks: helps && self.desk.chat.talk.ready == Some(true),
+            thinks: self
+                .desk
+                .gauge
+                .as_ref()
+                .is_some_and(|gauge| gauge.form.thinks),
+        }
+    }
+
+    /// What is written in the line of the day.
+    fn day_add(&mut self, apart: bool) {
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let text = gauge.written.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        if !apart {
+            gauge.written.clear();
+            let now = self.said_at;
+            let wish = super::wishes::read(&text, &now, &[]);
+            let task = wish.filter(|wish| matches!(wish, super::wishes::Wish::Task(..)));
+            self.grant(task.unwrap_or(super::wishes::Wish::Task(text, None)));
+            return self.write_in_gauge();
+        }
+        gauge.form.thinks = true;
+        self.show_gauge(false);
+        let now = self.said_at;
+        spawn(async move {
+            let clock = format!("{} {:02}:{:02}", now.date(), now.hour, now.minute);
+            let about = json!({ "text": text, "now": clock, "language": native_text::current() });
+            let answer = help(Part::Day, super::day::RULES, about).await;
+            tell(Tell::Known(Known::DayMinded(answer)));
+        });
+    }
+
+    pub(super) fn day_minded(&mut self, answer: Result<Value, String>) {
+        let words = words(native_text::current());
+        let now = self.said_at;
+        let all = answer.and_then(|answer| {
+            let all = super::day::apart(&answer, &now);
+            (!all.is_empty())
+                .then_some(all)
+                .ok_or_else(|| "answer".into())
+        });
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.form.thinks = false;
+            if all.is_ok() {
+                gauge.written.clear();
+            }
+        }
+        match all {
+            Ok(all) => {
+                let from = crate::clock::now_ms();
+                let mut ids = Vec::new();
+                self.with_focus(|style| {
+                    for (nth, (text, bell)) in all.iter().enumerate() {
+                        let id = format!("t{:x}", from + nth as i64);
+                        if chores::put(style, text, bell.clone(), id.clone()) {
+                            ids.push(id);
+                        }
+                    }
+                    !ids.is_empty()
+                });
+                let says = match all.as_slice() {
+                    [(text, _)] => text.clone(),
+                    _ => words.with("day.added", "n", &ids.len().to_string()),
+                };
+                let undo = Button::new("undo", words.get("act.undo"), Act::NoTasks(ids));
+                self.say(super::notes::Note::done("check", says).with(undo));
+            }
+            Err(error) => self.help_failed(&error),
+        }
+        self.renew_gauge();
     }
 
     pub(super) fn show_gauge(&mut self, keys: bool) {
@@ -545,6 +667,63 @@ impl Stage {
                     spawn(clips::clipboard_copy(text));
                 }
             }
+            Clip::Open(at) => {
+                self.close_gauge();
+                return self.run(Act::Launch(at, Vec::new()), Held::default());
+            }
+            Clip::Fetch(at) => {
+                self.close_gauge();
+                return self.take_link(&at, None);
+            }
+            Clip::As(text) => drop(spawn(clips::clipboard_copy(text))),
+            Clip::Wear([r, g, b]) => {
+                let code = format!("#{r:02x}{g:02x}{b:02x}");
+                let all = [
+                    ("colorSource", "custom".to_string()),
+                    ("accent", code.clone()),
+                ];
+                let all = all.map(|(key, value)| (key.to_string(), value.into()));
+                self.keep_all(all.into_iter().collect());
+                let words = words(native_text::current());
+                let note = super::notes::Note::done("palette", words.get("ap.accent"));
+                return self.say(note.says(code));
+            }
+            Clip::Note(id) => {
+                let Some(text) = gauge.clips.get(id).map(|one| one.text.clone()) else {
+                    return;
+                };
+                self.close_gauge();
+                return self.keep_in_note(&text);
+            }
+            Clip::Remind(id) => {
+                let text = gauge.clips.get(id).map(|one| one.text.trim().to_string());
+                let now = self.said_at;
+                let wish = text.map(|text| match super::sense::what(&text, &now) {
+                    super::sense::What::When(when, what) => {
+                        super::wishes::Wish::Task(what, Some(when))
+                    }
+                    _ => super::wishes::Wish::Task(text, None),
+                });
+                self.close_gauge();
+                if let Some(wish) = wish {
+                    self.grant(wish);
+                }
+                return;
+            }
+            Clip::Mind(id, mind) => {
+                let Some(text) = gauge.clips.get(id).map(|one| one.text.clone()) else {
+                    return;
+                };
+                gauge.clips.minding = Some(id);
+                self.close_menu();
+                let about = json!({
+                    "do": mind.name(), "text": text, "language": native_text::current(),
+                });
+                spawn(async move {
+                    let answer = help(Part::Clip, super::clips::RULES, about).await;
+                    tell(Tell::Known(Known::ClipMinded(id, answer)));
+                });
+            }
             Clip::Clear if clearing => drop(spawn(clips::clipboard_clear())),
             Clip::Clear => {
                 gauge.clips.clearing = true;
@@ -553,6 +732,76 @@ impl Stage {
         }
         self.show_gauge(false);
         self.wake();
+    }
+
+    /// What OpenCode made of it is read, and changed, before it is copied.
+    pub(super) fn clip_minded(&mut self, id: u64, answer: Result<Value, String>) {
+        let Some(gauge) = self.desk.gauge.as_mut() else {
+            return;
+        };
+        if gauge.clips.minding != Some(id) {
+            return;
+        }
+        gauge.clips.minding = None;
+        let text = answer.and_then(|answer| {
+            let text = |key| crate::assistant::help::text_of(&answer, key, 8_000);
+            text("text").ok_or_else(|| "answer".to_string())
+        });
+        match text {
+            Ok(text) => {
+                gauge.written = text;
+                gauge.clips.editing = Some(id);
+                self.write_in_gauge();
+            }
+            Err(error) => {
+                self.renew_gauge();
+                self.help_failed(&error);
+            }
+        }
+    }
+
+    /// Why OpenCode was of no help, and what can be done about it.
+    pub(super) fn help_failed(&mut self, error: &str) {
+        let words = words(native_text::current());
+        let key = match error {
+            "secret" | "long" | "key" | "off" => format!("help.{error}"),
+            _ => "help.failed".into(),
+        };
+        let note = super::notes::Note::failed(words.get(&key));
+        self.say(match error {
+            "secret" | "long" => note,
+            _ => {
+                let page = Act::Settings(Some("assistant".into()));
+                note.with(super::notes::Button::new("", words.get("m.settings"), page))
+            }
+        });
+    }
+
+    /// One more note, in the widget of the notes or in a new one.
+    pub(super) fn keep_in_note(&mut self, text: &str) {
+        fn notes_of(pins: &[PinnedApp]) -> Option<String> {
+            pins.iter().find_map(|pin| {
+                let own = pin.widget.as_deref() == Some("notes");
+                own.then(|| pin.id.clone())
+                    .or_else(|| notes_of(&pin.children))
+            })
+        }
+        let id = notes_of(&self.cfg.pinned);
+        let now = crate::clock::now_ms();
+        self.change(|all| {
+            let id = id.unwrap_or_else(|| {
+                let id = pins::add(all, None, "", "", "widget");
+                if let Some(pin) = pins::find_mut(all, &id) {
+                    pin.widget = Some("notes".into());
+                }
+                id
+            });
+            if let Some(pin) = pins::find_mut(all, &id) {
+                super::scribbles::add(pin.style.get_or_insert_with(|| json!({})), text, now);
+            }
+        });
+        let words = words(native_text::current());
+        self.say(super::notes::Note::done("note", words.get("clip.note")).says(text));
     }
 
     fn listen_to_apps(&mut self) {
@@ -699,6 +948,7 @@ impl Stage {
                     self.show_gauge(false);
                 }
                 Used::Entered(_) if self.talks_on_dock() => self.do_talk("ask", ""),
+                Used::Entered(_) if self.gauge_kind() == "clock" => self.day_add(false),
                 Used::Entered(_) if self.gauge_kind() == "collector" => self.use_fetch(Fetch::Add),
                 Used::Entered(_) if self.gauge_kind() == "weather" => self.use_sky(Air::Find),
                 Used::Entered(_) if self.gauge_kind() == "focus" => {
@@ -810,6 +1060,16 @@ impl Stage {
             Act::Sky(air) => return self.use_sky(air),
             Act::New(new) => return self.use_fresh(new),
             Act::Chore(chore) => return self.use_chore(chore),
+            Act::DayAdd(apart) => return self.day_add(apart),
+            Act::Task(widget, task, done) => {
+                self.change(|pins| {
+                    crate::reminders::answer(pins, &widget, &task, done);
+                    if !done {
+                        chores::undone(pins, &widget, &task);
+                    }
+                });
+                return self.show_gauge(false);
+            }
             Act::Scribble(what) => return self.use_note(what),
             Act::Mind(what) => return self.use_mind(what),
             Act::Warm => {

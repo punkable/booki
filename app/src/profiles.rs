@@ -160,7 +160,8 @@ pub(crate) async fn profile_apply(
 
 /// About this PC and this person, and not about a way of working: a profile
 /// saved before one of these was changed does not bring back what it was.
-pub(crate) const PERSONS: [&str; 21] = [
+pub(crate) const PERSONS: [&str; 22] = [
+    "aiHelp",
     "appNotices",
     "assistantGlobal",
     "assistantModel",

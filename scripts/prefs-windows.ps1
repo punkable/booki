@@ -275,6 +275,29 @@ function Test-Pushes {
   $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos([int]($long.X + $size * 0.4), $row); Start-Sleep -Milliseconds 900; & $press; Save-Screen 'pushes-opens'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: what it says does not open it' }; $runs = [long](& $style).endsAt; if ($runs -ne $more) { Fail 'pushes: opening it changed the timer' }
   $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'; $env:BOOKI_LOUD = $null
 }
+# What is asked for in the launcher, what was copied and the day: worked out here, and with OpenCode's answers rehearsed.
+function Test-Smart {
+  $answers = Join-Path $env:TEMP 'smart.txt'; $env:BOOKI_ANSWERS = $answers; $env:BOOKI_DND = 'off'; $env:BOOKI_LOUD = '40'
+  @('{"act": "timer", "minutes": 45}', '{"text": "Reunión el martes; llevar el informe y dos copias."}', '{"tasks": [{"title": "Dentista", "at": "10:00", "date": "2099-01-01"}, {"title": "Comprar pan"}, {"title": "Llamar a Ana"}]}') | Set-Content $answers -Encoding utf8NoBOM
+  $script:more = @(@{ id = 'copied'; kind = 'widget'; widget = 'clipboard' }, @{ id = 'jot'; kind = 'widget'; widget = 'notes'; style = @{ note = 'Pan, leche y café'; notes = @(@{ id = 'main'; text = 'Pan, leche y café'; at = 2 }); activeNote = 'main' } })
+  $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; language = 'es' }; Start-Settings 'prefs-smart' 'dark' '' $true; Start-Sleep 9
+  $asks = { param([string]$What, [string]$Label, [string]$Sees) Send-Keys '^% '; Start-Sleep -Milliseconds 1300; Send-Keys $What; Start-Sleep -Milliseconds 900; Save-Screen "smart-$Label"; if ($Sees -and -not (Find-On 'BookiPanel' $Sees)) { Fail "smart: '$What' does not show '$Sees'" } }
+  $focus = { ((Read-Config).pinned | Where-Object id -eq 'focus').style }
+  & $asks 'silenciar en 20 min' 'later' 'Silenciar*'; Send-Keys '{ENTER}'; Start-Sleep 1; Save-Screen 'smart-later-said'; if (-not (Find-On 'BookiPanel' 'Silenciar*')) { Fail 'smart: it was not said that it will be done' }
+  & $asks '' 'planned' 'Silenciar*'; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 800; Save-Screen 'smart-planned-gone'; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500
+  & $asks 'gimnasio a las 8' 'task' 'Gimnasio*'; Send-Keys '{ENTER}'; Start-Sleep 1; Save-Screen 'smart-task-said'; $task = @((& $focus).tasks)[0]; Say "smart: the task is '$($task.text)' at $($task.remind.at)"; if ($task.text -ne 'Gimnasio' -or $task.remind.at -notin '08:00', '20:00') { Fail 'smart: the task was not kept' }
+  & $asks 'tamaño iconos' 'tune' 'Tamaño de iconos'; foreach ($n in 1..2) { $null = Push-At (Find-On 'BookiPanel' 'Tamaño de iconos +'); Start-Sleep -Milliseconds 900 }; Save-Screen 'smart-tuned'; $size = (Read-Config).iconSize; Say "smart: icons of $size (56 is right)"; if ($size -ne 56) { Fail 'smart: the size was not changed there' }; if (-not (Find-On 'BookiPanel' 'Tamaño de iconos +')) { Fail 'smart: the launcher went away while it was changed' }; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 600
+  & $asks 'ponme tres cuartos de hora para estudiar' 'mind' 'ponme tres*'; $null = Push-At (Find-On 'BookiPanel' 'ponme tres*'); Start-Sleep -Milliseconds 700; Save-Screen 'smart-minding'; Start-Sleep 3; Save-Screen 'smart-minded'; if (-not (Find-On 'BookiPanel' 'Temporizador de 45*')) { Fail 'smart: what OpenCode understood is not shown' }; Send-Keys '{ENTER}'; Start-Sleep 1; Save-Screen 'smart-minded-done'; if (-not [long](& $focus).endsAt) { Fail 'smart: it was not done' }
+  # What was copied.
+  foreach ($text in 'La reunión será el martes por la mañana en la sala grande. Hay que llevar el informe impreso y dos copias para el equipo, y llegar diez minutos antes para preparar el proyector.', 'Reunión martes 10:00', '#3A86FF', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ') { Set-Clipboard $text; Start-Sleep -Milliseconds 900 }
+  $null = Push-At (Find-On 'BookiHands' 'Portapapeles*'); Start-Sleep 1; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 400; Save-Screen 'smart-clips'; foreach ($name in 'Abrir', 'Descargar', 'Usar en el dock', 'Recordármelo') { if (-not (Find-On 'BookiPanel' $name)) { Fail "smart: the clipboard does not offer '$name'" } }
+  $null = Push-At (Find-On 'BookiPanel' 'Recordármelo'); Start-Sleep 1; Save-Screen 'smart-remind'; $task = @((& $focus).tasks)[-1]; if ($task.text -ne 'Reunión' -or $task.remind.at -ne '10:00') { Fail "smart: what was copied is not a task: '$($task.text)' $($task.remind.at)" }
+  $null = Push-At (Find-On 'BookiHands' 'Portapapeles*'); Start-Sleep 1; $long = Find-On 'BookiPanel' 'La reunión será*'; if ($long) { $null = [Booki.Win]::SetCursorPos($long[0], $long[1]); Start-Sleep -Milliseconds 200; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700; Save-Screen 'smart-clip-menu'; $null = Push-At (Find-On 'BookiPanel' 'Resumir'); Start-Sleep -Milliseconds 600; Save-Screen 'smart-clip-thinks'; Start-Sleep 3; Save-Screen 'smart-clip-short' } else { Fail 'smart: the long text is not there' }; Send-Keys '{ESC}'; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 600
+  # The day.
+  $null = Push-At (Find-On 'BookiHands' '*dic*'); Start-Sleep 1; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 400; Save-Screen 'smart-day'; if (-not (Find-On 'BookiPanel' 'Gimnasio*')) { Fail 'smart: the day has not the task' }
+  $field = Find-On 'BookiPanel' 'Añade algo*'; $null = Push-At $field; Send-Keys 'dentista mañana a las 10, comprar pan y llamar a Ana'; Start-Sleep -Milliseconds 600; Save-Screen 'smart-day-written'; $many = @((& $focus).tasks).Count; $null = Push-At (Find-On 'BookiPanel' 'Varias a la vez*'); Start-Sleep 4; Save-Screen 'smart-day-apart'; $now = @((& $focus).tasks).Count; Say "smart: $many tasks, and $now after three were said at once"; if ($now -ne $many + 3) { Fail 'smart: they were not put apart' }
+  Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_DND, Env:BOOKI_LOUD; $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-smart'
+}
 # What the notch and what is open say: each thing the notch shows, one message, one with a button and several that wait.
 function Test-Says {
   $file = Join-Path $env:TEMP 'booki-says.txt'; '' | Set-Content $file; $env:BOOKI_SAYS = $file; $env:BOOKI_DND = 'off'
@@ -414,6 +437,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
+if ($Only -eq 'smart') { Test-Smart; return }
 if ($Only -eq 'says') { Test-Says; Test-Pushes; Test-Files; return }
 if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
@@ -555,7 +579,7 @@ function Save-Burst([string]$Label, [int]$Many) {
   foreach ($n in 0..($Many - 1)) { $all[$n].Save((Join-Path $Out ('{0}-{1:d2}.png' -f $Label, $n))); $all[$n].Dispose() }
 }
 $env:BOOKI_ANSWERS = $answers; $chats = '{"say": "Your chats go together, and the biggest things first.", "do": ["tidy"], "next": ["Now make it dark"]}'
-@($chats, '{"say": "I am here, and I waited for you.", "onlySays": true}', '{"say": "From the launcher too.", "onlySays": true}') | Set-Content $answers -Encoding utf8NoBOM
+@($chats, '{"say": "I am here, and I waited for you.", "onlySays": true}', '{"act": "talk"}', '{"say": "From the launcher too.", "onlySays": true}') | Set-Content $answers -Encoding utf8NoBOM
 $script:more = @(@{ id = 'her'; kind = 'widget'; widget = 'assistant' }) + (& $mess); $script:keeps = @{ autoHideMode = 'off' }; Start-Settings 'prefs-helper' 'light' '' $true; Start-Sleep 10
 Save-Screen 'helper-dock'; $was = Read-Board
 if (Get-Settings) { Fail 'helper: Settings is open, and this is to be seen without it' }; if (-not (Push-At (Find-On 'BookiHands' 'Assistant*'))) { Fail 'helper: she is not on the dock' }

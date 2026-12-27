@@ -269,6 +269,10 @@ pub struct Config {
     /// Allow it models processed outside Europe and the United States.
     #[serde(default)]
     pub assistant_global: bool,
+    /// Where else its plan may help when it is asked to there: {search, clip,
+    /// day}.
+    #[serde(default)]
+    pub ai_help: serde_json::Map<String, serde_json::Value>,
     #[serde(default = "default_true")]
     pub home_tips: bool,
     #[serde(default)]
@@ -583,6 +587,7 @@ impl Default for Config {
             assistant_weekly: false,
             assistant_model: String::new(),
             assistant_global: false,
+            ai_help: serde_json::Map::new(),
             notices: serde_json::Map::new(),
             home_tips: true,
             ignored_app_suggestions: Vec::new(),

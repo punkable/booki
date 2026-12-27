@@ -1,8 +1,9 @@
 //! What was copied, as a list: found by its words, copied again with a press,
 //! kept or forgotten from its own menu.
+use super::sense::{self, What};
 use super::sheet::{Act, Cell, Kind, Look, Menu};
 use super::tiles::{stand, Picture};
-use super::words::Words;
+use super::words::{Now, Words};
 use crate::clipboard::ClipEntry;
 
 /// What is done with one of them, or with all.
@@ -18,7 +19,46 @@ pub(crate) enum Clip {
     Forget(u64),
     /// All of them: asked for twice.
     Clear,
+    /// What is useful of what it is.
+    Open(String),
+    Fetch(String),
+    /// Copied as this other text.
+    As(String),
+    Wear(crate::colour::Rgb),
+    Note(u64),
+    Remind(u64),
+    /// Given to OpenCode, and what comes back is shown to be read first.
+    Mind(u64, Mind),
 }
+
+/// What OpenCode can do with a text.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Mind {
+    Short,
+    Translate,
+    Fix,
+    Explain,
+}
+impl Mind {
+    pub(crate) const ALL: [(Self, &str, &str); 4] = [
+        (Self::Short, "clip.short", "short"),
+        (Self::Translate, "clip.translate", "translate"),
+        (Self::Fix, "clip.fix", "fix"),
+        (Self::Explain, "clip.explain", "explain"),
+    ];
+    pub(crate) fn name(self) -> &'static str {
+        Self::ALL
+            .iter()
+            .find(|(own, ..)| *own == self)
+            .map_or("", |(_, _, name)| name)
+    }
+}
+
+pub(crate) const RULES: &str = "\"do\" says what to do with \"text\", which the person copied: \
+    \"short\" sums it up in a few lines with what matters; \"translate\" puts it in the language of \
+    \"language\", or in English if it is in that one already, keeping its shape; \"fix\" gives it back \
+    with its spelling and grammar right, in its own language, changing nothing else; \"explain\" says in \
+    plain words what it is or means. Answer {\"text\": \"the result and nothing else\"}.";
 
 /// One of them, as its menu needs it.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -28,6 +68,8 @@ pub(crate) struct Which {
     pub private: bool,
     /// It can be written in: it is a text, and not a whole book.
     pub writes: bool,
+    /// OpenCode may be given it: it is not private, nor written like a secret.
+    pub minds: bool,
 }
 
 #[derive(Default)]
@@ -43,6 +85,8 @@ pub(crate) struct Clips {
     pub compact: bool,
     /// The one that is written in.
     pub editing: Option<u64>,
+    /// The one OpenCode is at.
+    pub minding: Option<u64>,
 }
 
 const IN: f32 = 12.0;
@@ -68,6 +112,43 @@ fn shown(text: &str) -> String {
 }
 fn lines_of(text: &str) -> usize {
     text.chars().count().div_ceil(LINE).clamp(1, 3)
+}
+
+fn kind_of(is: &What) -> Option<&'static str> {
+    Some(match is {
+        What::Link(..) => "clip.kindLink",
+        What::Mail(_) => "clip.kindMail",
+        What::Colour(_) => "clip.kindColour",
+        What::When(..) => "clip.kindWhen",
+        What::Path(_) => "clip.kindPath",
+        What::Text => return None,
+    })
+}
+
+/// What can be done with it because of what it is, the first the likeliest.
+fn useful(id: u64, is: &What) -> Vec<(&'static str, Clip)> {
+    match is {
+        What::Link(at, film) => {
+            let mut all = vec![("clip.open", Clip::Open(at.clone()))];
+            if *film {
+                all.push(("clip.fetch", Clip::Fetch(at.clone())));
+            }
+            all.push(("clip.note", Clip::Note(id)));
+            all
+        }
+        What::Mail(at) => vec![("clip.write", Clip::Open(format!("mailto:{at}")))],
+        What::Colour(colour) => {
+            let [r, g, b] = colour;
+            let other = Clip::As(format!("rgb({r}, {g}, {b})"));
+            vec![("clip.wear", Clip::Wear(*colour)), ("clip.rgb", other)]
+        }
+        What::When(..) => vec![
+            ("clip.remind", Clip::Remind(id)),
+            ("clip.note", Clip::Note(id)),
+        ],
+        What::Path(at) => vec![("clip.open", Clip::Open(at.clone()))],
+        What::Text => Vec::new(),
+    }
 }
 
 impl Clips {
@@ -130,7 +211,7 @@ impl Clips {
         &self,
         cells: &mut Vec<Cell>,
         [x, mut y, wide]: [f32; 3],
-        (words, now): (&Words, i64),
+        (words, now): (&Words, &Now),
     ) -> f32 {
         let quiet = |size: f32, middle: bool| Look::Words {
             size,
@@ -181,10 +262,10 @@ impl Clips {
         [x, y, wide]: [f32; 3],
         one: &ClipEntry,
         compact: bool,
-        (words, now): (&Words, i64),
+        (words, now): (&Words, &Now),
     ) -> f32 {
         let room = wide - IN * 2.0;
-        let mut info = words.ago(now, one.ts as i64);
+        let mut info = words.ago(now.ms, one.ts as i64);
         let (name, look, place, text) = match &one.image {
             Some(image) => {
                 let (w, h) = (image.width.max(1) as f32, image.height.max(1) as f32);
@@ -212,13 +293,34 @@ impl Clips {
                 (text.clone(), look, place, text)
             }
         };
-        let foot = place[1] + place[3] + 2.0;
+        let is = match one.image {
+            Some(_) => What::Text,
+            None => sense::what(&one.text, now),
+        };
+        let mut chips = useful(one.id, &is);
+        if compact {
+            chips.clear();
+        }
+        let mut foot = place[1] + place[3] + 2.0;
+        let beside = foot + 4.0;
+        if !chips.is_empty() {
+            foot += 34.0;
+        }
+        if self.minding == Some(one.id) {
+            info = words.get("clip.thinks").into();
+        } else if let Some(kind) = kind_of(&is) {
+            info = format!("{} · {info}", words.get(kind));
+        }
         let tall = foot + 28.0 - y;
         let which = Which {
             id: one.id,
             kept: one.favorite,
             private: one.private,
             writes: one.image.is_none() && one.text.len() <= crate::clipboard::CLIP_EDIT_MAX,
+            minds: !one.private
+                && one.image.is_none()
+                && one.text.trim().chars().count() > 2
+                && !crate::assistant::tells_a_secret(&one.text),
         };
         let row = Cell::new([x, y, wide, tall], Look::Plate, name)
             .says(&*info)
@@ -226,6 +328,24 @@ impl Clips {
             .menu(Menu::Clip(which));
         cells.push(row.chosen(self.copied == Some(one.id)));
         cells.push(Cell::new(place, look, text));
+        let mut left = x + IN;
+        if let What::Colour(colour) = is {
+            // It is seen, and not only read.
+            let at = [x + wide - IN - 22.0, y + 7.0, 22.0, 22.0];
+            cells.push(Cell::new(at, Look::Swatch(colour), ""));
+        }
+        for (nth, (says, act)) in chips.into_iter().enumerate() {
+            let says = words.get(says);
+            let long = (says.chars().count() as f32 * 7.6 + 22.0).min(room);
+            if left + long > x + wide - IN {
+                break;
+            }
+            let kind = if nth == 0 { Kind::Primary } else { Kind::Plain };
+            let look = Look::Button { glyph: "", kind };
+            let at = [left, beside, long, 26.0];
+            cells.push(Cell::new(at, look, says).does(Act::Clip(act)));
+            left += long + 6.0;
+        }
         let mut from = x + IN;
         if one.private {
             let at = [from, foot + 6.0, 13.0, 13.0];
@@ -279,7 +399,14 @@ mod tests {
     fn copies(clips: &Clips) -> Vec<(u64, [f32; 4])> {
         let mut cells = Vec::new();
         let place = [14.0, 0.0, 292.0];
-        let end = clips.cells(&mut cells, place, (words("en"), 61_000));
+        let now = Now {
+            year: 2026,
+            month: 12,
+            day: 27,
+            ms: 61_000,
+            ..Default::default()
+        };
+        let end = clips.cells(&mut cells, place, (words("en"), &now));
         for cell in &cells {
             let [x, y, w, h] = cell.at;
             assert!(x >= 14.0 && x + w <= 306.1 && y + h <= end, "{cell:?}");
@@ -310,6 +437,35 @@ mod tests {
         assert_eq!(ids("1920"), [3]);
         assert_eq!(ids("nothing"), [0; 0]);
         assert_eq!(clips("").first(words("en")), Some(2));
+    }
+
+    #[test]
+    fn each_thing_offers_what_is_useful_of_it() {
+        let named = |text: &str| -> Vec<&str> {
+            let now = Now {
+                year: 2026,
+                month: 12,
+                day: 27,
+                ..Default::default()
+            };
+            useful(1, &sense::what(text, &now))
+                .into_iter()
+                .map(|(says, _)| says)
+                .collect()
+        };
+        assert_eq!(
+            named("https://youtu.be/x"),
+            ["clip.open", "clip.fetch", "clip.note"]
+        );
+        assert_eq!(named("https://example.com"), ["clip.open", "clip.note"]);
+        assert_eq!(named("#3A86FF"), ["clip.wear", "clip.rgb"]);
+        assert_eq!(named("Dentist tomorrow 10:00")[0], "clip.remind");
+        assert!(named("only words").is_empty());
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            for (_, says, name) in Mind::ALL {
+                assert!(!words(lang).get(says).is_empty() && RULES.contains(name));
+            }
+        }
     }
 
     #[test]

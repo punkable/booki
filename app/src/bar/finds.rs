@@ -3,12 +3,15 @@
 use super::desk::{Anchor, Known};
 use super::hands::Held;
 use super::hunt::{Deed, FileHit, Hit, Hunt, Things};
+use super::notes::{Button, Note, Tone};
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{tell, Stage, Tell};
 use super::sheet::Act;
 use super::tiles::name_of;
+use super::wishes::{self, Does, Later, Wish};
 use super::words::words;
+use crate::assistant::help::{help, Part};
 use crate::config::PinnedApp;
 use crate::host::{block_on, spawn};
 use crate::{brain, native_text, win};
@@ -19,6 +22,10 @@ use std::time::{Duration, Instant};
 /// The last thing that was typed to look for files.
 static SOUGHT: AtomicU32 = AtomicU32::new(0);
 const COPIED: Duration = Duration::from_millis(700);
+/// This long before, in milliseconds, it is said that the PC will be locked.
+const WARNS: i64 = 30_000;
+/// Later than this it is not done any more.
+const LATE: i64 = 150_000;
 
 /// The timer of a focus block, started or stopped.
 fn toggle_timer(style: &mut Value, now: i64) {
@@ -185,10 +192,15 @@ impl Stage {
         let deeds = self.deeds();
         let words = words(native_text::current());
         let tallest = self.tallest();
+        let (now, laters) = (self.said_at, self.laters.clone());
+        let settings = serde_json::to_value(&self.cfg).unwrap_or_default();
         let Some(hunt) = &mut self.desk.hunt else {
             return;
         };
         hunt.things.deeds = deeds;
+        hunt.now = Some(now);
+        hunt.settings = settings;
+        hunt.laters = laters;
         hunt.asks = self.desk.chat.talk.ready == Some(true);
         hunt.look(&self.cfg.pinned, words);
         let sheet = hunt.sheet(words, self.cfg.focus_if_running, tallest);
@@ -220,6 +232,8 @@ impl Stage {
                 Used::Wrote(text) => self.typed(text),
                 Used::Entered(held) => self.take_hit(0, held),
                 Used::Act(_, Act::Result(at), held) => self.take_hit(at, held),
+                // It stays: the size of the icons is not chosen at once.
+                Used::Act(_, Act::Tune(key, value), _) => self.tune(key, value),
                 Used::Act(..) | Used::Close | Used::Away => self.close_hunt(),
                 _ => {}
             }
@@ -280,9 +294,26 @@ impl Stage {
             self.desk.copied_at = Some(Instant::now());
             return self.look_for_hits();
         }
-        if let Hit::Ask(text) = hit {
-            self.close_hunt();
-            return self.talk_here(text);
+        match hit {
+            Hit::Ask(_) if hunt.thinks => return,
+            Hit::Ask(text) => return self.ask_for(text),
+            Hit::Wish(wish) => {
+                self.close_hunt();
+                self.comings.done(Instant::now());
+                return self.grant(wish);
+            }
+            Hit::Planned(later) => {
+                self.not_later(later.id);
+                return self.look_for_hits();
+            }
+            Hit::Tune(tune, value) if tune.kind == wishes::Kind::Flag => {
+                return self.tune(tune.key, tune.step(&value, 1));
+            }
+            Hit::Tune(tune, _) => {
+                self.close_hunt();
+                return super::open_prefs(Some(tune.page.into()));
+            }
+            _ => {}
         }
         hunt.learn(&hit);
         if let Some(picks) = hunt.picks.clone() {
@@ -305,7 +336,7 @@ impl Stage {
         self.close_hunt();
         self.comings.done(Instant::now());
         match hit {
-            Hit::Answer(_) | Hit::Ask(_) => {}
+            Hit::Answer(_) | Hit::Ask(_) | Hit::Wish(_) | Hit::Tune(..) | Hit::Planned(_) => {}
             Hit::Deed(deed) => self.do_deed(&deed.id),
             Hit::Window { path, .. } | Hit::App { path, .. } | Hit::File(FileHit { path, .. })
                 if held.ctrl =>
@@ -323,6 +354,217 @@ impl Stage {
             Hit::App { path, args, .. } => self.run(Act::Launch(path, args), held),
             Hit::File(file) => self.run(Act::Launch(file.path, Vec::new()), held),
         }
+    }
+
+    // ─────────────────────────── What is asked for ───────────────────────────
+
+    /// First whether it is something Booki can do; the rest is for the talk.
+    fn ask_for(&mut self, text: String) {
+        let (now, settings) = (self.said_at, serde_json::to_value(&self.cfg));
+        let helps = crate::assistant::help::wanted(&self.cfg, Part::Search);
+        let Some(hunt) = &mut self.desk.hunt else {
+            return;
+        };
+        let asked = hunt
+            .minded
+            .as_ref()
+            .is_some_and(|(asked, _)| *asked == text);
+        if asked || !helps {
+            self.close_hunt();
+            return self.talk_here(text);
+        }
+        hunt.thinks = true;
+        self.look_for_hits();
+        spawn(async move {
+            let about = wishes::asks(&text, &now, &settings.unwrap_or_default());
+            let answer = help(Part::Search, wishes::RULES, about).await;
+            tell(Tell::Known(Known::Minded(text, answer)));
+        });
+    }
+
+    /// It was understood: it is shown, and Return does it. Or it is something
+    /// to talk about, and she has it already.
+    pub(super) fn minded(&mut self, text: String, answer: Result<Value, String>) {
+        let now = self.said_at;
+        let Some(hunt) = &mut self.desk.hunt else {
+            return;
+        };
+        hunt.thinks = false;
+        if hunt.query.trim() != text {
+            return self.look_for_hits();
+        }
+        let apps = hunt.openable(&self.cfg.pinned);
+        let wish = answer
+            .ok()
+            .and_then(|answer| wishes::answered(&answer, &now, &apps));
+        if wish.is_none() {
+            self.close_hunt();
+            return self.talk_here(text);
+        }
+        hunt.minded = Some((text, wish));
+        self.look_for_hits();
+    }
+
+    pub(super) fn tune(&mut self, key: &'static str, value: Value) {
+        self.keep_all([(key.to_string(), value)].into_iter().collect());
+    }
+
+    pub(super) fn grant(&mut self, wish: Wish) {
+        let words = words(native_text::current());
+        let now = self.said_at;
+        let (glyph, name, detail) = wish.told(words, &now);
+        match wish {
+            Wish::At(does, at) => {
+                let id = crate::clock::now_ms() as u64;
+                self.laters.push(Later {
+                    id,
+                    at,
+                    does,
+                    warned: false,
+                });
+                self.laters.sort_by_key(|later| later.at);
+                self.keep_laters();
+                let cancel = Button::new("", words.get("trash.cancel"), Act::NotLater(id));
+                let note = Note::done(glyph, name).says(detail).toned(Tone::Yours);
+                self.say(note.with(cancel));
+            }
+            Wish::Volume(level) => {
+                self.around.readings.volume = Some((level as f32, level == 0));
+                self.refresh();
+                spawn(crate::media::volume_set_state(level, level == 0));
+            }
+            Wish::Timer(minutes) => {
+                self.with_focus(|style| {
+                    super::chores::begin(style, minutes, &now);
+                    true
+                });
+                self.say(Note::done(glyph, name));
+            }
+            Wish::Task(text, when) => {
+                let id = format!("t{:x}", crate::clock::now_ms());
+                let bell = when.map(|when| when.bell());
+                let added = self.with_focus(|style| super::chores::put(style, &text, bell, id));
+                if added {
+                    self.say(Note::done(glyph, name).says(detail));
+                }
+            }
+            Wish::Set(key, value) => self.tune(key, value),
+        }
+        self.wake();
+    }
+
+    /// What the widget of the tasks keeps, and the widget too if there is none.
+    pub(super) fn with_focus(&mut self, edit: impl FnOnce(&mut Value) -> bool) -> bool {
+        let id = focus_of(&self.cfg.pinned).map(|pin| pin.id.clone());
+        let mut done = false;
+        self.change(|all| {
+            let id = id.unwrap_or_else(|| {
+                let id = pins::add(all, None, "", "", "widget");
+                if let Some(pin) = pins::find_mut(all, &id) {
+                    pin.widget = Some("focus".into());
+                }
+                id
+            });
+            if let Some(pin) = pins::find_mut(all, &id) {
+                done = edit(pin.style.get_or_insert_with(|| json!({})));
+            }
+        });
+        done
+    }
+
+    // ─────────────────────────── At its hour ───────────────────────────
+
+    fn keep_laters(&self) {
+        let laters = self.laters.clone();
+        brain::change(|all| {
+            all.laters = laters;
+            true
+        });
+    }
+
+    pub(super) fn not_later(&mut self, id: u64) {
+        self.laters.retain(|later| later.id != id);
+        self.keep_laters();
+    }
+
+    pub(super) fn next_later(&self, now: Instant) -> Option<Instant> {
+        let clock = crate::clock::now_ms();
+        let next = |later: &Later| {
+            let warns = later.does.warns() && !later.warned;
+            later.at - if warns { WARNS } else { 0 }
+        };
+        let next = self.laters.iter().map(next).min()?;
+        // The clock of the PC may be changed, and it sleeps: it is looked at
+        // again from time to time.
+        let wait = (next - clock).clamp(0, 30_000) as u64;
+        Some(now + Duration::from_millis(wait))
+    }
+
+    pub(super) fn due_laters(&mut self) {
+        let clock = crate::clock::now_ms();
+        if self.laters.iter().all(|later| later.at - WARNS > clock) {
+            return;
+        }
+        let words = words(native_text::current());
+        let mut warned = Vec::new();
+        for later in &mut self.laters {
+            if later.does.warns() && !later.warned && later.at > clock && later.at - WARNS <= clock
+            {
+                later.warned = true;
+                warned.push(later.clone());
+            }
+        }
+        for later in &warned {
+            let (glyph, name) = later.does.told(words);
+            let cancel = Button::new("", words.get("trash.cancel"), Act::NotLater(later.id));
+            let note = Note::news(glyph, name, vec![cancel]).says(words.get("wish.soon"));
+            self.say(Note {
+                urgent: true,
+                stays: Some(Duration::from_millis(WARNS as u64)),
+                ..note.toned(Tone::Yours)
+            });
+        }
+        let (due, rest): (Vec<Later>, Vec<Later>) =
+            self.laters.drain(..).partition(|later| later.at <= clock);
+        self.laters = rest;
+        if warned.is_empty() && due.is_empty() {
+            return;
+        }
+        self.keep_laters();
+        for later in due {
+            // Booki was closed then, or the PC slept: nobody wants it now.
+            if clock - later.at > LATE {
+                let (glyph, name) = later.does.told(words);
+                self.say(Note::news(glyph, name, Vec::new()).says(words.get("wish.ago")));
+                continue;
+            }
+            self.do_later(later.does);
+        }
+    }
+
+    fn do_later(&mut self, does: Does) {
+        let seen = &self.around.readings;
+        let id = match does {
+            Does::Lock => "lock",
+            Does::Sleep => "sleep",
+            Does::Quiet if !seen.quiet => "dnd",
+            Does::Loud if seen.quiet => "dnd",
+            Does::Mute if seen.volume.is_some_and(|(_, muted)| !muted) => "mute",
+            Does::Unmute if seen.volume.is_some_and(|(_, muted)| muted) => "mute",
+            Does::Music => "media",
+            Does::Open(name, path) => {
+                let pin = PinnedApp {
+                    name,
+                    path,
+                    kind: "app".into(),
+                    ..Default::default()
+                };
+                return self.launch(pin, None);
+            }
+            // It is so already.
+            _ => return,
+        };
+        self.do_deed(id);
     }
 
     fn do_deed(&mut self, id: &str) {

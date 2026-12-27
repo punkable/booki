@@ -93,6 +93,15 @@ pub(crate) enum Act {
     EmptyBin,
     /// What is done with the files of a folder, from it.
     Files(Files),
+    /// What is written is one more thing of the day; or several, put apart by
+    /// OpenCode.
+    DayAdd(bool),
+    /// These tasks were not wanted.
+    NoTasks(Vec<String>),
+    /// A setting takes this value, right where it was found.
+    Tune(&'static str, Value),
+    /// What was asked for at an hour is not wanted any more.
+    NotLater(u64),
     /// The next of the messages that wait.
     NextNote,
     /// Files: into a folder, or thrown away.

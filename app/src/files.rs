@@ -233,8 +233,17 @@ fn binned(about: &[u8]) -> Option<(u64, String)> {
 
 /// Out of this bin, the last one that was thrown away from that place.
 fn unbin_from(bin: &Path, path: &str) -> Result<(), String> {
-    let plain = |path: &str| path.replace('/', "\\").to_lowercase();
-    let wanted = plain(path);
+    // Windows writes some folders in two ways ("RUNNER~1"): the one that is
+    // there says which it is.
+    let plain = |path: &str| {
+        let path = Path::new(path);
+        let folder = path.parent().and_then(|folder| folder.canonicalize().ok());
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().to_lowercase());
+        folder.zip(name)
+    };
+    let wanted = plain(path).ok_or("its folder is not there")?;
     let mut last: Option<(u64, PathBuf)> = None;
     // One for each person of the PC; those of the others are not read.
     for own in std::fs::read_dir(bin).map_err(|e| e.to_string())?.flatten() {
@@ -249,7 +258,9 @@ fn unbin_from(bin: &Path, path: &str) -> Result<(), String> {
             let Some((when, was)) = about.and_then(|about| binned(&about)) else {
                 continue;
             };
-            if plain(&was) == wanted && last.as_ref().is_none_or(|(last, _)| when > *last) {
+            if plain(&was).as_ref() == Some(&wanted)
+                && last.as_ref().is_none_or(|(last, _)| when > *last)
+            {
                 last = Some((when, one.path()));
             }
         }

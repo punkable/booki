@@ -133,6 +133,7 @@ pub(crate) struct On<'a> {
     pub player: Option<String>,
     pub trace: &'a Trace,
     pub coming: &'a [Coming],
+    pub day: &'a super::day::Day,
     /// What the Collector saves.
     pub jobs: &'a [Job],
     /// 0 is Sunday.
@@ -245,7 +246,10 @@ impl Gauge {
     pub(crate) fn sheet(&self, pin: &PinnedApp, on: &On) -> Sheet {
         let words = on.words;
         let widget = widget_of(pin);
-        let title = words.widget(widget);
+        let title = match widget {
+            "clock" => words.get("day.title"),
+            widget => words.widget(widget),
+        };
         let mut cells = Vec::new();
         let chip = [PAD, 12.0, 28.0, 28.0];
         let glyph = super::cards::glyph_of(widget);
@@ -317,7 +321,7 @@ impl Gauge {
             }
             "clipboard" => {
                 let place = [PAD, top, INNER];
-                self.clips.cells(&mut cells, place, (words, on.now.ms))
+                self.clips.cells(&mut cells, place, (words, &on.now))
             }
             "battery" => battery(&mut cells, top, on),
             "devices" => {
@@ -471,8 +475,17 @@ impl Gauge {
             cells.push(Cell::new([PAD, y, INNER, 1.0], Look::Line, ""));
             y += 10.0;
         }
+        if time {
+            let place = [PAD, y, INNER];
+            y = on.day.cells(cells, place, &self.written, (now, words));
+            y += 6.0;
+            cells.push(Cell::new([PAD, y, INNER, 1.0], Look::Line, ""));
+            y += 10.0;
+        }
         let today = days_of(now.year.into(), now.month.into(), now.day.into());
-        for coming in on.coming.iter().take(3) {
+        // What the calendar by itself says of the days that come.
+        let coming = if time { &[] } else { on.coming };
+        for coming in coming.iter().take(3) {
             let day = match coming.day - today {
                 0 => words.get("focus.today").to_string(),
                 _ => {
@@ -497,7 +510,7 @@ impl Gauge {
             ));
             y += 26.0;
         }
-        if !on.coming.is_empty() {
+        if !coming.is_empty() {
             y += 6.0;
         }
 
@@ -866,6 +879,7 @@ mod tests {
             player: None,
             trace: &trace,
             coming: &coming,
+            day: &super::super::day::Day::default(),
             week_start: 1,
             accent: [0, 120, 212],
             tallest: 640.0,

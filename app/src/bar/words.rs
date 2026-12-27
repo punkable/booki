@@ -35,7 +35,7 @@ pub(crate) struct Words {
 }
 
 /// A moment of the person's day, as the PC's clock has it.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(crate) struct Now {
     pub year: u16,
     /// 1 to 12.

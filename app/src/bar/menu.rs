@@ -1,7 +1,7 @@
 //! What each menu offers. An app's windows come first, then what can be done
 //! with it, then how it sits on the dock, and leaving it last.
 use super::cards::Style;
-use super::clips::Clip;
+use super::clips::{Clip, Mind};
 use super::fresh::New;
 use super::pins::{find, group_of};
 use super::prefs::Pref;
@@ -41,6 +41,9 @@ pub(crate) struct Around<'a> {
     pub inside: Option<&'a str>,
     /// Files were copied, here or anywhere, and can be pasted.
     pub pastes: bool,
+    /// OpenCode can be asked about what was copied, or could be with a key.
+    /// None: it is not known yet, or not wanted there.
+    pub minds: Option<bool>,
     pub guess: Option<(&'a str, &'a str, &'a str, String)>,
     /// How wide a text of this size and weight is.
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
@@ -615,6 +618,16 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             if one.writes {
                 all.push(row("pencil", text("clip.edit"), does(Clip::Edit(one.id))));
             }
+            if one.minds && on.minds == Some(true) {
+                all.push(Item::Line);
+                for (mind, says, _) in Mind::ALL {
+                    all.push(row("sparkles", text(says), does(Clip::Mind(one.id, mind))));
+                }
+            } else if one.minds && on.minds == Some(false) {
+                all.push(Item::Line);
+                let page = Act::Settings(Some("assistant".into()));
+                all.push(row("sparkles", text("clip.connect"), page));
+            }
             all.push(Item::Line);
             let forget = does(Clip::Forget(one.id));
             all.push(Item::Row(
@@ -797,6 +810,7 @@ mod tests {
             seen: None,
             inside: None,
             pastes: true,
+            minds: Some(true),
             newer: None,
             guess: None,
             measure: &measure,

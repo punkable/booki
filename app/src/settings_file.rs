@@ -221,6 +221,7 @@ fn keep_consents(cfg: &mut Config, live: &Config) {
     cfg.assistant_weekly = live.assistant_weekly;
     cfg.assistant_model.clone_from(&live.assistant_model);
     cfg.plugin_terms = live.plugin_terms;
+    cfg.ai_help.clone_from(&live.ai_help);
 }
 
 pub(crate) fn apply_config_snapshot(cfg: Config) -> Result<Config, String> {

@@ -353,6 +353,8 @@ pub(super) struct Stage {
     pub(super) liquid: super::liquid::Liquid,
     pub(super) flows_until: Option<Instant>,
     pub(super) press: Option<Press>,
+    /// What was asked for at an hour that has not come.
+    pub(super) laters: Vec<super::wishes::Later>,
     /// Since when the pointer is on the tile it is on.
     pub(super) over_since: Instant,
     /// The widget whose end the pointer is on.
@@ -490,6 +492,7 @@ impl Stage {
             flows_until: None,
             press: None,
             over_since: Instant::now(),
+            laters: crate::brain::read(|all| all.laters.clone()),
             end: None,
             focus: None,
             keyed: 0,
@@ -619,6 +622,9 @@ impl Stage {
             self.renew_flyout();
             self.renew_gauge();
             self.renew_menu();
+            if self.desk.hunt.is_some() {
+                self.look_for_hits();
+            }
             // Windows' theme and text size among the rest: only what is
             // different is painted.
             self.renew_prefs();

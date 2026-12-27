@@ -177,6 +177,7 @@ pub(super) fn page(to: &mut Build) {
         let place = [to.x + to.wide, to.y - 62.0];
         side_button(to, place, "lib:chat", "assist.toTalk");
         deeds(to);
+        helps(to);
         plan(to);
         memory(to);
         pasts(to);
@@ -225,6 +226,21 @@ fn beside(to: &mut Build, [right, y]: [f32; 2], glyph: &'static str, key: &str, 
 /// Whether the proposal is part of what is being talked about.
 fn talking(talk: &Talk) -> bool {
     talk.ready == Some(true) && !talk.said.is_empty()
+}
+
+/// The parts of Booki its plan may help in, each with what goes from there.
+fn helps(to: &mut Build) {
+    use crate::assistant::help::Part;
+    to.section_that("sparkles", to.t("help.title"), to.t("help.calm"));
+    for part in Part::ALL {
+        let (path, label, hint) = match part {
+            Part::Search => ("aiHelp.search", "help.search", "help.searchHint"),
+            Part::Clip => ("aiHelp.clip", "help.clip", "help.clipHint"),
+            Part::Day => ("aiHelp.day", "help.day", "help.dayHint"),
+        };
+        to.toggle(path, true, to.t(label), to.t(hint));
+    }
+    to.end("");
 }
 
 /// What it does at once, and under it what came of it.

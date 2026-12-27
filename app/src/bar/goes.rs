@@ -287,6 +287,7 @@ impl Stage {
         let next = self.comings.due(now);
         self.follow(next);
         self.due_notes(now);
+        self.due_laters();
         self.due_gauge(now);
         self.due_flyout(now);
         self.hint.due(now);
@@ -295,6 +296,7 @@ impl Stage {
     }
 
     pub(super) fn next_due(&self) -> Option<Instant> {
+        let now = Instant::now();
         [
             self.leaves_at,
             self.notch_goes_at,
@@ -310,6 +312,7 @@ impl Stage {
             self.hint.gone_at,
             self.comings.next(),
             self.looks_at,
+            self.next_later(now),
         ]
         .into_iter()
         .flatten()

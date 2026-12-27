@@ -19,6 +19,7 @@ use super::screen::{tell, Stage, Tell};
 use super::sheet::{beside, Act, Files, Joint, Kind, Menu, Sheet, Side};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::words::words;
+use crate::assistant::help::Part;
 use crate::clipboard::ClipEntry;
 use crate::config::{self, PinnedApp};
 use crate::directory::{DirItem, Summary};
@@ -77,6 +78,12 @@ pub(crate) enum Known {
     Heard(super::gauges::Heard),
     /// What Settings asked for.
     Fact(super::prefs_stage::Fact),
+    /// What OpenCode understood of what was written in the launcher.
+    Minded(String, Result<serde_json::Value, String>),
+    /// And of something that was copied.
+    ClipMinded(u64, Result<serde_json::Value, String>),
+    /// And of all that there is to do.
+    DayMinded(Result<serde_json::Value, String>),
     /// What makes a sound now.
     Sounds(Vec<Sound>),
     /// What was copied.
@@ -617,6 +624,12 @@ impl Stage {
             words,
             blip: self.desk.blip,
             pastes: win::has_files(),
+            minds: self
+                .desk
+                .chat
+                .talk
+                .ready
+                .filter(|_| crate::assistant::help::wanted(&self.cfg, Part::Clip)),
             hex: self.desk.hex.as_deref(),
             recents: match (which, &self.desk.recents) {
                 (Menu::Recents(id), Some((of, all))) if of == id => Some(all),
@@ -741,6 +754,9 @@ impl Stage {
                 }
             }
             Known::Things(things) => self.known_things(things),
+            Known::Minded(text, answer) => self.minded(text, answer),
+            Known::ClipMinded(id, answer) => self.clip_minded(id, answer),
+            Known::DayMinded(answer) => self.day_minded(answer),
             Known::Sounds(sounds) => self.heard_sounds(sounds),
             Known::Clips(clips) => self.known_clips(clips),
             Known::Heard(what) => self.heard(what),
@@ -1476,6 +1492,11 @@ impl Stage {
                 });
             }
             Act::Files(what) => self.do_files(what),
+            Act::Tune(key, value) => self.tune(key, value),
+            Act::NotLater(id) => self.not_later(id),
+            Act::NoTasks(ids) => {
+                self.change(|pins| super::chores::forget(pins, &ids));
+            }
             act @ (Act::Move(..) | Act::Trash(_)) => self.move_files(act),
             Act::Profile(name) => {
                 std::thread::spawn(move || {
