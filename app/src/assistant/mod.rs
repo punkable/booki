@@ -9,6 +9,7 @@ pub(crate) mod care;
 mod go;
 pub(crate) mod help;
 pub(crate) mod memory;
+pub(crate) mod moods;
 mod plan;
 mod tidy;
 
@@ -28,7 +29,7 @@ pub(crate) struct Status {
 }
 pub(crate) async fn assistant_status() -> Status {
     util::blocking(|| Status {
-        has_key: go::key().is_some(),
+        has_key: key().is_some(),
     })
     .await
     .unwrap_or_default()
@@ -36,7 +37,17 @@ pub(crate) async fn assistant_status() -> Status {
 
 /// Whether somebody gave it a key. It asks Windows: not for who draws.
 pub(crate) fn has_key() -> bool {
-    go::key().is_some()
+    key().is_some()
+}
+
+/// The key, if it is to be used. With the AI off it is as if there was none,
+/// for everything that asks: it stays kept, encrypted, for the day it is on.
+fn key() -> Option<util::Secret> {
+    let off = config::snapshot().assistant_ai == Some(false);
+    if off {
+        return None;
+    }
+    go::key()
 }
 
 /// So little is left of it that it is for what the person asks.
@@ -74,7 +85,7 @@ pub(crate) async fn assistant_key(key: util::Secret) -> Result<Vec<UsageWindow>,
     .await?
 }
 pub(crate) async fn assistant_quota() -> Result<Vec<UsageWindow>, String> {
-    util::blocking(|| go::quota(&go::key().ok_or("key")?)).await?
+    util::blocking(|| go::quota(&key().ok_or("key")?)).await?
 }
 pub(crate) async fn assistant_models() -> Result<Vec<go::Model>, String> {
     util::blocking(go::models).await?
@@ -556,7 +567,7 @@ pub(crate) async fn assistant_ask(
     }
     let scene = scene(question.draft.take()).await?;
     util::blocking(move || {
-        let key = go::key().ok_or("key")?;
+        let key = key().ok_or("key")?;
         let cfg = config::snapshot();
         let asked: Vec<&str> = question
             .before

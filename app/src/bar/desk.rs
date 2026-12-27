@@ -61,6 +61,8 @@ enum Undo {
         before: Vec<PinnedApp>,
         after: Vec<PinnedApp>,
     },
+    /// Settings, by their path, as they were.
+    Settings(serde_json::Map<String, serde_json::Value>),
 }
 
 /// What took a moment to be known.
@@ -1221,17 +1223,49 @@ impl Stage {
         });
     }
 
+    /// One of the ways of having the dock that are ready to be put on.
+    pub(super) fn wear_mood(&mut self, name: &str) {
+        let words = words(native_text::current());
+        let now = serde_json::to_value(&self.cfg).unwrap_or_default();
+        let changes = crate::assistant::moods::changes(name, &now);
+        let all = crate::assistant::moods::MOODS;
+        let Some((_, key, glyph)) = all.into_iter().find(|(one, ..)| *one == name) else {
+            return;
+        };
+        let title = words.get(key);
+        if changes.is_empty() {
+            return self.say(Note::done(
+                glyph,
+                words.with("moods.already", "name", title),
+            ));
+        }
+        let was = |path: &str| path.split('.').fold(&now, |value, key| &value[key]).clone();
+        let before = changes
+            .keys()
+            .map(|path| (path.clone(), was(path)))
+            .collect();
+        self.keep_all(changes);
+        let undo = Button::new("undo", words.get("act.undo"), Act::Undo);
+        self.say(Note::done(glyph, words.with("moods.done", "name", title)).with(undo));
+        self.desk.undo = Some(Undo::Settings(before));
+    }
+
     pub(super) fn undo(&mut self) -> bool {
         let Some(undo) = self.desk.undo.take() else {
             return false;
         };
         self.end_note();
+        if let Undo::Settings(before) = undo {
+            self.keep_all(before);
+            return true;
+        }
         self.change(|pins| match undo {
             Undo::Pin(pin, place) => pins::put_back(pins, *pin, &place),
             Undo::Pins { before, after } => {
                 // What came later is not hers to take back.
                 *pins = crate::assistant::care::rebase(&after, before, pins);
             }
+            Undo::Settings(_) => {}
         })
     }
 

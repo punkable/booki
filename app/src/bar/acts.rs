@@ -925,6 +925,9 @@ impl Stage {
         if self.press.is_some() || self.focus.is_some() {
             return;
         }
+        if let Some(at) = self.over {
+            self.read_ahead(&self.shown[at].tile.id);
+        }
         let now = Instant::now();
         let quiet = !self.cfg.show_labels || self.desk.busy();
         let speaks = self

@@ -189,6 +189,7 @@ fn ready(to: &mut Build) -> String {
     ];
     to.scenes("autoHideMode", hides, to.t("beh.hide"), &ways);
     to.end("");
+    super::ask::mind(to);
     head(to, to.t("start.parts"), to.t("start.partsHint"));
     to.open();
     super::parts::flags(to);

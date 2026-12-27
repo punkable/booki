@@ -222,6 +222,9 @@ static QUOTA: Mutex<Option<(Instant, Vec<UsageWindow>)>> = Mutex::new(None);
 
 /// What is left of the plan, for the AI widget: empty without a key.
 pub(crate) fn windows() -> Vec<UsageWindow> {
+    if crate::config::snapshot().assistant_ai == Some(false) {
+        return Vec::new();
+    }
     let known = QUOTA.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some((at, windows)) = &known {
         if at.elapsed() < Duration::from_secs(240) {

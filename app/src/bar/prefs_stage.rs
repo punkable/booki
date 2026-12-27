@@ -1786,7 +1786,11 @@ impl Stage {
                         open.state.setup_seen = true;
                         open.state.step = 0;
                     }
-                    return self.go_to("home");
+                    // Who chose the AI has only its key left to give.
+                    let ai = self.cfg.assistant_ai == Some(true);
+                    let has = self.desk.chat.talk.ready == Some(true);
+                    let page = if ai && !has { "assistant" } else { "home" };
+                    return self.go_to(page);
                 }
                 if let Some(open) = &mut self.desk.prefs {
                     open.state.step = step;

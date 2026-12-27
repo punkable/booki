@@ -265,6 +265,10 @@ pub struct Config {
     /// A version that is not to be told again.
     #[serde(default)]
     pub skipped_update: String,
+    /// Whether the person wants the AI at all, everywhere in Booki. Nobody has
+    /// said yet: it is so for who gave a key.
+    #[serde(default)]
+    pub assistant_ai: Option<bool>,
     /// And the Assistant thinks about it, with the person's plan: only for who
     /// said so on this PC.
     #[serde(default)]
@@ -610,6 +614,7 @@ impl Default for Config {
             weekly_review: true,
             look_for_updates: true,
             skipped_update: String::new(),
+            assistant_ai: None,
             assistant_weekly: false,
             assistant_model: String::new(),
             assistant_global: false,

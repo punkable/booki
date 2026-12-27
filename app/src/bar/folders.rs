@@ -13,10 +13,11 @@ use super::sheet::{Act, Files, Kind, Menu, Sheet};
 use super::tiles::{name_of, player, stand, Picture};
 use super::words::words;
 use crate::config::PinnedApp;
-use crate::{directory, icon_cache, native_text};
+use crate::directory::{self, DirItem};
+use crate::{icon_cache, native_text};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_C, VK_F, VK_F2, VK_F5, VK_V, VK_Z};
 
@@ -81,6 +82,17 @@ pub(super) fn tell_done(batch: Batch, paths: &[String], undo: Files) {
 /// A folder is waited for no longer than this before it opens.
 const READS: Duration = Duration::from_millis(140);
 
+/// What a folder has, read while the hand is over its icon.
+struct Ahead {
+    path: String,
+    order: &'static str,
+    at: Instant,
+    found: Option<Vec<DirItem>>,
+}
+static AHEAD: Mutex<Option<Ahead>> = Mutex::new(None);
+/// For how long it is still what there is.
+const FRESH: Duration = Duration::from_secs(3);
+
 impl Stage {
     pub(super) fn at_pointer(&self) -> Anchor {
         let at = pointer_at().map(|at| at.map(|side| side as f32));
@@ -96,7 +108,9 @@ impl Stage {
         self.desk.flyout = Some(flyout);
         self.desk.fly_anchor = anchor;
         if folder {
-            self.read_folder(0);
+            if !self.read_before() {
+                self.read_folder(0);
+            }
             self.sum_folder();
         }
         self.follow_readings();
@@ -198,6 +212,59 @@ impl Stage {
     }
 
     // ───────────────────────────── The files ─────────────────────────────
+
+    /// The hand is over a folder: it will be read by when it is pressed.
+    pub(super) fn read_ahead(&self, id: &str) {
+        let Some(pin) = self.any_pin(id).filter(|pin| pin.kind == "folder") else {
+            return;
+        };
+        let flyout = Flyout::new(&pin, words(native_text::current()), false);
+        let (path, order) = (flyout.path().to_string(), flyout.order);
+        // One of the network may have to be woken, and nobody asked for it yet.
+        if path.is_empty() || path.starts_with(r"\\") {
+            return;
+        }
+        let mut ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
+        let known = |one: &Ahead| one.path == path && one.order == order;
+        if ahead
+            .as_ref()
+            .is_some_and(|one| known(one) && one.at.elapsed() < FRESH)
+        {
+            return;
+        }
+        let at = Instant::now();
+        *ahead = Some(Ahead {
+            path: path.clone(),
+            order,
+            at,
+            found: None,
+        });
+        drop(ahead);
+        std::thread::spawn(move || {
+            let found = directory::read(Path::new(&path), 0, PAGE + 1, "", order).ok();
+            let mut ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(one) = ahead.as_mut().filter(|one| one.at == at) {
+                one.found = found;
+            }
+        });
+    }
+
+    /// It opens with what was read a moment ago, while the hand came. False
+    /// when that is not known, or is of another moment.
+    fn read_before(&mut self) -> bool {
+        let Some(flyout) = &mut self.desk.flyout else {
+            return false;
+        };
+        let ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let ahead = ahead.filter(|one| one.path == flyout.path() && one.order == flyout.order);
+        let ahead = ahead.filter(|one| one.at.elapsed() < FRESH);
+        let Some(found) = ahead.and_then(|one| one.found) else {
+            return false;
+        };
+        flyout.asked = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
+        tell(Tell::Known(Known::Files(flyout.asked, 0, Ok(found))));
+        true
+    }
 
     fn read_folder(&mut self, from: usize) {
         let Some(flyout) = &mut self.desk.flyout else {

@@ -295,6 +295,8 @@ pub(crate) enum Look {
     },
     /// A way to be seen, to choose it: what is over it shows it.
     Way,
+    /// The same, with its name among what is written on it.
+    Pane,
     /// One of the folders gone through; the last, where one is.
     Crumb(bool),
     Swatch(Rgb),

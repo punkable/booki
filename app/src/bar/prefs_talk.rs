@@ -249,6 +249,22 @@ impl Stage {
         super::screen::tell(super::screen::Tell::Settings);
     }
 
+    /// With the AI or without it, everywhere in Booki. The key stays kept.
+    fn choose_mind(&mut self, ai: bool) {
+        self.set_pref("assistantAi", ai.into());
+        self.keep_prefs();
+        let talk = &mut self.desk.chat.talk;
+        if !ai {
+            // Nobody waits for what was being asked.
+            TURN.fetch_add(1, Ordering::Relaxed);
+            (talk.busy, talk.wider) = (false, None);
+        }
+        // Known again in a moment, with what was chosen.
+        talk.ready = None;
+        self.ask_ready();
+        self.show_prefs(None);
+    }
+
     /// Have the dock put right, on this PC and at once.
     pub(super) fn put_right(&mut self, what: &'static str) {
         self.close_menu();
@@ -370,6 +386,9 @@ impl Stage {
                 talk.quota = all;
                 talk.trouble = None;
                 ask_plan();
+                // Who gives a key wants it used.
+                self.set_pref("assistantAi", true.into());
+                self.keep_prefs();
             }
             Said::Key(Err(why)) => {
                 talk.busy = false;
@@ -793,6 +812,8 @@ impl Stage {
                     return self.put_right(deed);
                 }
             }
+            "mood" => self.wear_mood(about),
+            "mind" => self.choose_mind(about == "ai"),
             "ask-ideas" => {
                 let text = words(native_text::current()).get("ideas.thinkAsk").into();
                 self.go_to("assistant");
@@ -968,6 +989,7 @@ impl Stage {
                 };
                 self.desk.chat.session = super::pins::new_id();
                 // Another plan, another yes.
+                self.set_pref("assistantAi", false.into());
                 self.set_pref("assistantWeekly", false.into());
                 self.keep_prefs();
                 spawn(assistant::assistant_key(Secret::new(String::new())));

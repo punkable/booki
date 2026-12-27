@@ -135,7 +135,9 @@ impl Talk {
     }
 }
 /// All that this page does. One that is not here would do nothing.
-pub(crate) const DOES: [&str; 20] = [
+pub(crate) const DOES: [&str; 22] = [
+    "mind",
+    "mood",
     "past-back",
     "helper-add",
     "ask-ideas",
@@ -176,17 +178,28 @@ pub(super) fn page(to: &mut Build) {
     if ready == Some(true) {
         let place = [to.x + to.wide, to.y - 62.0];
         side_button(to, place, "lib:chat", "assist.toTalk");
+        mind(to);
         deeds(to);
+        moods(to);
         helps(to);
         plan(to);
         memory(to);
         pasts(to);
         sends(to);
     } else if ready.is_some() {
-        deeds(to);
-        connect(to);
-        pasts(to);
-        sends(to);
+        mind(to);
+        if wants_ai(to) {
+            // What was just chosen is what is to be done now.
+            connect(to);
+            deeds(to);
+            moods(to);
+            pasts(to);
+            sends(to);
+        } else {
+            deeds(to);
+            moods(to);
+            pasts(to);
+        }
     }
     to.end("");
     let hers = |pin: &Value| pin["widget"] == "assistant";
@@ -200,6 +213,101 @@ pub(super) fn page(to: &mut Build) {
     }
     to.open();
     to.leads(to.t("learn.title"), to.t("learn.hint"), "learning");
+}
+
+/// The AI was chosen, also before there is a key; until somebody says, it is
+/// for who gave one.
+pub(super) fn wants_ai(to: &Build) -> bool {
+    let said = to.now["assistantAi"].as_bool();
+    said.unwrap_or(to.state.talk.ready == Some(true))
+}
+
+/// The one choice of how clever Booki is, for all of it: what each one does,
+/// side by side.
+pub(super) fn mind(to: &mut Build) {
+    to.section_that("sparkles", to.t("mind.title"), to.t("mind.hint"));
+    let ai = wants_ai(to);
+    let many = if to.wide < 480.0 { 1.0 } else { 2.0 };
+    let part = (to.wide - IN * 2.0 - 10.0 * (many - 1.0)) / many;
+    let all = [
+        (
+            "basic",
+            "zap",
+            !ai,
+            "mind.basic",
+            "mind.basicSub",
+            ["mind.basic1", "mind.basic2", "mind.basic3"],
+        ),
+        (
+            "ai",
+            "sparkles",
+            ai,
+            "mind.ai",
+            "mind.aiSub",
+            ["mind.ai1", "mind.ai2", "mind.ai3"],
+        ),
+    ];
+    let room = part - 28.0 - 24.0;
+    let height = |to: &Build, lines: [&str; 3]| -> f32 {
+        let lines = lines.map(|key| to.tall(to.t(key), 12.5, room) + 6.0);
+        66.0 + lines.iter().sum::<f32>() + 10.0
+    };
+    let high = all.iter().map(|one| height(to, one.5)).fold(0.0, f32::max);
+    let rows = if many > 1.0 { 1.0 } else { 2.0 };
+    let [x, y, ..] = to.row(rows * (high + 10.0) + 18.0);
+    for (nth, (id, glyph, on, name, sub, lines)) in all.into_iter().enumerate() {
+        let nth = nth as f32;
+        let (left, top) = match many > 1.0 {
+            true => (x + IN + nth * (part + 10.0), y + 14.0),
+            false => (x + IN, y + 14.0 + nth * (high + 10.0)),
+        };
+        let title = to.t(name);
+        let place = Cell::new([left, top, part, high], Look::Pane, title);
+        to.push(place.says(to.t(sub)).chosen(on).does(act("mind", id)));
+        let mark = [left + 14.0, top + 16.0, 20.0, 20.0];
+        to.push(Cell::new(mark, Look::Mark(glyph, Kind::Primary), ""));
+        let place = [left + 46.0, top + 10.0, part - 84.0, 19.0];
+        to.push(Cell::new(place, words(14.5, true, false), title));
+        let place = [left + 46.0, top + 29.0, part - 56.0, 17.0];
+        to.push(Cell::new(place, words(12.0, false, true), to.t(sub)));
+        if on {
+            let mark = [left + part - 30.0, top + 14.0, 16.0, 16.0];
+            to.push(Cell::new(mark, Look::Mark("check", Kind::Primary), ""));
+        }
+        let mut down = top + 58.0;
+        for key in lines {
+            let says = to.t(key);
+            let tall = to.tall(says, 12.5, room);
+            let mark = [left + 16.0, down + 2.0, 13.0, 13.0];
+            to.push(Cell::new(mark, Look::Mark("check", Kind::Quiet), ""));
+            let place = [left + 40.0, down, room, tall + 2.0];
+            to.push(Cell::new(place, words(12.5, false, false), says));
+            down += tall + 6.0;
+        }
+    }
+    to.end("");
+}
+
+/// Ways of having the dock that are ready: each is put on whole.
+fn moods(to: &mut Build) {
+    use crate::assistant::moods::{changes, MOODS};
+    to.section_that("sliders", to.t("moods.title"), to.t("moods.hint"));
+    let many = if to.wide < 480.0 { 2 } else { 3 };
+    let part = (to.wide - IN * 2.0 - 10.0 * (many as f32 - 1.0)) / many as f32;
+    let [x, y, ..] = to.row(MOODS.len().div_ceil(many) as f32 * 50.0 + 18.0);
+    for (nth, (id, key, glyph)) in MOODS.into_iter().enumerate() {
+        let place = [
+            x + IN + (nth % many) as f32 * (part + 10.0),
+            y + 14.0 + (nth / many) as f32 * 50.0,
+            part,
+            42.0,
+        ];
+        let on = changes(id, to.now).is_empty();
+        let kind = Kind::Plain;
+        let cell = Cell::new(place, Look::Button { glyph, kind }, to.t(key));
+        to.push(cell.chosen(on).does(act("mood", id)));
+    }
+    to.end("");
 }
 
 /// From the conversation to the rest of it, or back. It ends at `right`.
@@ -587,7 +695,7 @@ fn ideas(to: &Build) -> Vec<(&'static str, String, Act)> {
         let deeds = DEEDS.into_iter().take(4);
         let deeds = deeds.map(|(deed, key, glyph)| (glyph, to.t(key).into(), act("deed", deed)));
         let mut all: Vec<_> = deeds.collect();
-        if to.state.talk.ready == Some(false) {
+        if to.state.talk.ready == Some(false) && wants_ai(to) {
             let goes = Act::Pref(Pref::Go("assistant"));
             all.push(("lock", to.t("assist.connectFirst").into(), goes));
         }

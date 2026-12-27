@@ -218,6 +218,7 @@ pub(crate) fn read_reviewed_import(
 /// a backup, maybe from another person, neither gives nor takes it back.
 fn keep_consents(cfg: &mut Config, live: &Config) {
     cfg.assistant_global = live.assistant_global;
+    cfg.assistant_ai = live.assistant_ai;
     cfg.assistant_weekly = live.assistant_weekly;
     cfg.assistant_model.clone_from(&live.assistant_model);
     cfg.plugin_terms = live.plugin_terms;

@@ -31,7 +31,9 @@ impl Part {
 
 /// The person has not turned it off there.
 pub(crate) fn wanted(cfg: &config::Config, part: Part) -> bool {
-    cfg.uses("assistant") && cfg.ai_help.get(part.key()) != Some(&Value::Bool(false))
+    cfg.assistant_ai != Some(false)
+        && cfg.uses("assistant")
+        && cfg.ai_help.get(part.key()) != Some(&Value::Bool(false))
 }
 
 /// The longest thing it is asked about.
@@ -58,7 +60,7 @@ pub(crate) async fn help(part: Part, rules: &'static str, about: Value) -> Resul
         if !wanted(&cfg, part) {
             return Err("off".to_string());
         }
-        let key = go::key().ok_or("key")?;
+        let key = super::key().ok_or("key")?;
         let model = (cfg.assistant_model.as_str(), cfg.assistant_global);
         let mut messages = vec![
             json!({ "role": "system", "content": format!("{SHORT}{rules}") }),

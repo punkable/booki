@@ -1002,7 +1002,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.line(at, round, 2.0, (mood.skin.mark, 0.9))?;
             }
         }
-        Look::Way => {
+        Look::Way | Look::Pane => {
             let round = Corner::Round(CARD);
             let on = cell.on == Some(true);
             let much = if on || mood.over { 0.09 } else { 0.045 };
@@ -1013,6 +1013,9 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 mood.ink(0.08)
             };
             pen.line(at, round, if on { 2.0 } else { 1.0 }, line)?;
+            if cell.look == Look::Pane {
+                return Ok(());
+            }
             let under = [x + 4.0, y + h - 26.0, w - 8.0, 18.0];
             let how = Type::new(12.0, if on { 600 } else { 400 }).centered();
             pen.words(&cell.name, under, how, mood.ink(0.95))?;
