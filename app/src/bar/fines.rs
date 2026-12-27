@@ -99,9 +99,10 @@ pub(crate) fn cells(cells: &mut Vec<Cell>, mut y: f32, fine: &Fine, words: &Word
                 "" => home,
                 own => format!("{home} · {own}"),
             };
-            let glyph = [PAD + 12.0, y + 7.0, 14.0, 14.0];
-            let mark = if *here { "check" } else { "dock" };
-            cells.push(Cell::new(glyph, Look::Mark(mark, Kind::Quiet), ""));
+            if *here {
+                let glyph = [PAD + 12.0, y + 7.0, 14.0, 14.0];
+                cells.push(Cell::new(glyph, Look::Mark("check", Kind::Plain), ""));
+            }
             let look = said(12.0, *here, !*here, false);
             cells.push(Cell::new([PAD + 34.0, y, INNER - 46.0, 28.0], look, says));
             y += 28.0;

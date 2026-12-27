@@ -9,7 +9,7 @@ use super::tiles::{colour_of, name_of, picture, shows, stand, Open, Picture, Sho
 use super::words::{library, Now, Words};
 use crate::colour;
 use crate::config::PinnedApp;
-use crate::directory::{DirItem, Summary};
+use crate::directory::{age, DirItem, Summary};
 use serde_json::{json, Value};
 
 pub(crate) const WIDE: f32 = 432.0;
@@ -91,6 +91,15 @@ pub(crate) struct Flyout {
     /// The person chose the view, and not what is inside.
     chosen: bool,
     pub order: &'static str,
+    /// The order of the folder it hangs from, and whether the person chose it.
+    usual: &'static str,
+    ordered: bool,
+    /// Whose icon each sort of file wears: a hundred of the same sort have the
+    /// same one, which is asked for once.
+    faces: std::collections::HashMap<String, String>,
+    /// When and where it was gone into: the second press of a double click is
+    /// not for what came under it.
+    pub entered: Option<(std::time::Instant, [i32; 2])>,
     /// Which question the answer that comes belongs to.
     pub asked: u32,
     /// The group it was opened from, by its pin and its name: the way back.
@@ -206,6 +215,8 @@ impl Flyout {
             folder,
             trail: vec![(pin.path.clone(), name_of(pin, words))],
             order,
+            usual: order,
+            ordered: known(&ORDERS, style.text("folderOrder")).is_some(),
             chosen: view.is_some(),
             view: "medium",
             ..Default::default()
@@ -223,9 +234,10 @@ impl Flyout {
         new
     }
 
-    /// The view that suits what is on show, until one is chosen.
+    /// The view that suits what is on show, until one is chosen. Those inside
+    /// are seen as the one they are in.
     fn fitting(&self) -> &'static str {
-        if self.order == "modified" {
+        if self.usual == "modified" {
             "list"
         } else {
             "icons"
@@ -264,6 +276,11 @@ impl Flyout {
         self.inside = None;
         self.sorts = None;
         self.state = State::Loading;
+        if !self.ordered {
+            // What just arrived is in the downloads, and not in what is in them.
+            let first = self.trail.len() == 1;
+            self.order = if first { self.usual } else { "name" };
+        }
     }
     /// `down`: how far down this one is, to be found so on the way back.
     pub(crate) fn enter(&mut self, path: String, name: String, down: f32) {
@@ -291,6 +308,20 @@ impl Flyout {
         }
         match found {
             Ok(mut files) => {
+                if from == 0 && self.query.trim().is_empty() {
+                    // Whose icon was worn may have gone.
+                    let here = self.trail.last().map_or("", |(path, _)| path);
+                    self.faces.retain(|_, face| {
+                        face.rsplit_once(['\\', '/']).map(|(on, _)| on) != Some(here)
+                            || files.iter().any(|one| one.path == *face)
+                    });
+                }
+                for file in &files {
+                    if let Some(sort) = sort_of(file) {
+                        let face = self.faces.entry(sort);
+                        face.or_insert_with(|| file.path.clone());
+                    }
+                }
                 self.more = files.len() > PAGE;
                 files.truncate(PAGE);
                 self.files.truncate(from);
@@ -342,6 +373,8 @@ impl Flyout {
     }
     pub(crate) fn sort(&mut self, order: &'static str) -> (&'static str, Value) {
         self.order = order;
+        self.ordered = true;
+        self.usual = order;
         if !self.chosen && self.view != "gallery" {
             self.view = self.fitting();
         }
@@ -736,12 +769,25 @@ impl Flyout {
         let now = on.now.ms / 1000 + on.offset;
         let mut section = "";
         for file in &self.files {
+            let when = age(file.modified.map_or(0, |at| at as i64 + on.offset), now);
+            // The newest first are parted by days, however they are seen: one
+            // knows why each is where it is.
+            if self.order == "modified" && when != section {
+                flow.down();
+                let at = flow.put(INNER, 26.0);
+                let name = words.get(&format!("folder.when.{when}"));
+                cells.push(Cell::new(at, Look::Label, name));
+                flow.down();
+                section = when;
+            }
             let itself = !file.is_dir && shows_itself(&file.name);
             let modified = file.modified.map_or(0, |at| at as i64 + on.offset);
             let picture = if itself {
                 Picture::Thumb(file.path.clone(), self.view == "gallery")
             } else {
-                Picture::Of(file.path.clone())
+                let sort = sort_of(file);
+                let face = sort.and_then(|sort| self.faces.get(&sort));
+                Picture::Of(face.unwrap_or(&file.path).clone())
             };
             let kind = if file.is_dir { "folder" } else { "file" };
             let stand = stand(&file.name, &file.path, kind);
@@ -770,15 +816,6 @@ impl Flyout {
                     (at, tile(48.0, false))
                 }
                 "list" => {
-                    let when = when(modified, now);
-                    if self.order == "modified" && modified > 0 && when != section {
-                        flow.down();
-                        let at = flow.put(INNER, 26.0);
-                        let name = words.get(&format!("folder.when.{when}"));
-                        cells.push(Cell::new(at, Look::Label, name));
-                        flow.down();
-                        section = when;
-                    }
                     let size = file.size.filter(|_| !file.is_dir);
                     let size = size.map(|size| words.size(size)).unwrap_or_default();
                     let date = words.moment(modified, now);
@@ -905,18 +942,44 @@ impl Flyout {
     }
 }
 
-/// The heading a file goes under when the newest come first. Both are in the
-/// PC's own time.
-fn when(modified: i64, now: i64) -> &'static str {
-    const DAY: i64 = 86_400;
-    let today = now - now.rem_euclid(DAY);
-    match modified {
-        at if at >= today => "today",
-        at if at >= today - DAY => "yesterday",
-        at if at >= today - 6 * DAY => "week",
-        at if at >= today - 30 * DAY => "month",
-        _ => "older",
+/// The sort of a file, by which Windows gives it its icon. None: it may have
+/// one of its own.
+fn sort_of(file: &DirItem) -> Option<String> {
+    const OWN: [&str; 13] = [
+        "exe",
+        "lnk",
+        "url",
+        "appref-ms",
+        "ico",
+        "cur",
+        "ani",
+        "scr",
+        "cpl",
+        "msc",
+        "website",
+        "library-ms",
+        "search-ms",
+    ];
+    if file.is_dir {
+        return (!file.own).then(|| "/".into());
     }
+    let end = match file.name.rsplit_once('.') {
+        Some((_, end)) => end.to_lowercase(),
+        None => String::new(),
+    };
+    (!OWN.contains(&end.as_str())).then_some(end)
+}
+
+/// The icons of the first that are seen of a folder, to have them read before
+/// it opens.
+pub(crate) fn icons(files: &[DirItem]) -> Vec<Picture> {
+    const SEEN: usize = 24;
+    let mut sorts = std::collections::HashSet::new();
+    let first = files.iter().take(SEEN).filter(|file| {
+        let sort = sort_of(file);
+        sort.is_none_or(|sort| sorts.insert(sort))
+    });
+    first.map(|file| Picture::Of(file.path.clone())).collect()
 }
 
 /// Where a member is let go inside its group: the one it goes before, or None
@@ -1064,7 +1127,7 @@ pub(crate) mod tests {
             is_dir: dir,
             modified: Some(modified),
             size: Some(2_400_000),
-            came: None,
+            ..Default::default()
         };
         let now = NOW.ms as u64 / 1000;
         let files = vec![
@@ -1106,6 +1169,52 @@ pub(crate) mod tests {
         assert!(flyout.up(0) && !flyout.up(0));
         assert_eq!(flyout.left, Some(120.0), "where one was");
         assert_eq!(flyout.path(), "C:\\Docs");
+    }
+
+    #[test]
+    fn what_is_in_the_downloads_is_by_name_and_each_sort_has_one_icon() {
+        let folder = pin(json!({ "id": "f", "kind": "folder", "path": "C:\\Users\\a\\Downloads" }));
+        let mut flyout = Flyout::new(&folder, words("en"), false);
+        assert_eq!((flyout.view, flyout.order), ("list", "modified"));
+        flyout.enter("C:\\Users\\a\\Downloads\\Set".into(), "Set".into(), 0.0);
+        assert_eq!((flyout.view, flyout.order), ("list", "name"));
+        let file = |name: &str| DirItem {
+            name: name.into(),
+            path: format!("C:\\Users\\a\\Downloads\\Set\\{name}"),
+            is_dir: !name.contains('.'),
+            ..Default::default()
+        };
+        let mut marked = file("Marked");
+        marked.own = true;
+        let files = vec![
+            file("One"),
+            file("Two"),
+            marked,
+            file("a.pdf"),
+            file("b.PDF"),
+            file("a.exe"),
+            file("b.exe"),
+        ];
+        flyout.found(0, 0, Ok(files.clone()));
+        let faces = |flyout: &Flyout| -> Vec<String> {
+            let sheet = sheet(flyout, &folder);
+            let tiles = sheet.cells.iter().filter_map(|cell| match &cell.look {
+                Look::Tile {
+                    picture: Picture::Of(path),
+                    ..
+                } => path.rsplit('\\').next().map(String::from),
+                _ => None,
+            });
+            tiles.collect()
+        };
+        let each = ["One", "One", "Marked", "a.pdf", "a.pdf", "a.exe", "b.exe"];
+        assert_eq!(faces(&flyout), each);
+        assert_eq!(icons(&files).len(), 5);
+        // The one whose icon was worn is gone: another lends it.
+        flyout.found(0, 0, Ok(files[4..].to_vec()));
+        assert_eq!(faces(&flyout), ["b.PDF", "a.exe", "b.exe"]);
+        assert!(flyout.up(0));
+        assert_eq!(flyout.order, "modified");
     }
 
     #[test]

@@ -77,6 +77,10 @@ pub(crate) enum Known {
     Sent(Vec<String>, Result<Sent, String>),
     /// What is in a folder from a place on, for the question of this number.
     Files(u32, usize, Result<Vec<DirItem>, String>),
+    /// All of a folder at once, and what it holds.
+    Whole(u32, String, Result<(Vec<DirItem>, Summary), String>),
+    /// The icons of a folder that is about to be opened.
+    Ahead(Vec<Picture>),
     Inside(String, Summary),
     /// What is loose in a folder, or why it is left alone; and what was last
     /// put in order there.
@@ -919,6 +923,24 @@ impl Stage {
                 }
                 self.renew_flyout();
             }
+            Known::Ahead(icons) => {
+                for icon in &icons {
+                    self.pictures.want(icon);
+                }
+            }
+            Known::Whole(asked, path, found) => {
+                if let Some(flyout) = self.desk.flyout.as_mut().filter(|one| one.asked == asked) {
+                    let (files, inside) = found.map_or_else(
+                        |error| (Err(error), None),
+                        |(all, inside)| (Ok(all), Some(inside)),
+                    );
+                    if let Some(inside) = inside {
+                        flyout.summed(&path, inside);
+                    }
+                    flyout.found(asked, 0, files);
+                }
+                self.renew_flyout();
+            }
             Known::Inside(path, inside) => {
                 if let Some(flyout) = &mut self.desk.flyout {
                     flyout.summed(&path, inside);
@@ -1476,14 +1498,12 @@ impl Stage {
             return true;
         };
         let prefs = desk.prefs.iter().map(|prefs| &prefs.panel);
-        for picture in desk
-            .all()
-            .chain(prefs)
-            .filter(|panel| panel.shown)
-            .flat_map(Panel::pictures)
-        {
-            pictures.want(&picture);
+        let shown = desk.all().chain(prefs).filter(|panel| panel.shown);
+        let seen: Vec<Picture> = shown.flat_map(Panel::pictures).collect();
+        for picture in &seen {
+            pictures.want(picture);
         }
+        pictures.first(&seen);
         let find = |picture: &Picture| pictures.get(picture);
         let mut rests = true;
         for panel in desk.all_mut() {

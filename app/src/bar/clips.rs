@@ -83,6 +83,9 @@ pub(crate) struct Clips {
     pub clearing: bool,
     /// One line each.
     pub compact: bool,
+    /// How many it remembers, and whether also after Booki is closed.
+    pub most: usize,
+    pub stays: bool,
     /// The one that is written in.
     pub editing: Option<u64>,
     /// The one OpenCode is at.
@@ -253,7 +256,15 @@ impl Clips {
                 y = self.row(cells, [x, y, wide], one, compact, (words, now));
             }
         }
-        y
+        // What it remembers and for how long is not to be guessed.
+        let key = if self.stays {
+            "clip.keepsOn"
+        } else {
+            "clip.keeps"
+        };
+        let says = words.with(key, "n", &self.most.to_string());
+        cells.push(Cell::new([x, y, wide, 34.0], quiet(11.0, true), says));
+        y + 36.0
     }
 
     fn row(
@@ -306,6 +317,7 @@ impl Clips {
         if !chips.is_empty() {
             foot += 34.0;
         }
+        let copied = self.copied == Some(one.id);
         if self.minding == Some(one.id) {
             info = words.get("clip.thinks").into();
         } else if let Some(kind) = kind_of(&is) {
@@ -326,7 +338,7 @@ impl Clips {
             .says(&*info)
             .does(Act::Clip(Clip::Copy(one.id)))
             .menu(Menu::Clip(which));
-        cells.push(row.chosen(self.copied == Some(one.id)));
+        cells.push(row.chosen(copied));
         cells.push(Cell::new(place, look, text));
         let mut left = x + IN;
         if let What::Colour(colour) = is {
@@ -334,13 +346,13 @@ impl Clips {
             let at = [x + wide - IN - 22.0, y + 7.0, 22.0, 22.0];
             cells.push(Cell::new(at, Look::Swatch(colour), ""));
         }
-        for (nth, (says, act)) in chips.into_iter().enumerate() {
+        for (says, act) in chips {
             let says = words.get(says);
             let long = (says.chars().count() as f32 * 7.6 + 22.0).min(room);
             if left + long > x + wide - IN {
                 break;
             }
-            let kind = if nth == 0 { Kind::Primary } else { Kind::Plain };
+            let kind = Kind::Plain;
             let look = Look::Button { glyph: "", kind };
             let at = [left, beside, long, 26.0];
             cells.push(Cell::new(at, look, says).does(Act::Clip(act)));
@@ -358,7 +370,18 @@ impl Clips {
             quiet: true,
             middle: false,
         };
-        let place = [from, foot, x + wide - 72.0 - from, 24.0];
+        // To copy it is what one comes for: it is said in words, and that it
+        // was done too. The rest of the card does the same.
+        let (glyph, says) = match copied {
+            true => ("check", words.get("clip.copied")),
+            false => ("copy", words.get("clip.save")),
+        };
+        let long = says.chars().count() as f32 * 7.2 + 38.0;
+        let copy = [x + wide - 70.0 - long, foot - 2.0, long, 26.0];
+        let kind = if copied { Kind::Primary } else { Kind::Plain };
+        let does = Act::Clip(Clip::Copy(one.id));
+        cells.push(Cell::new(copy, Look::Button { glyph, kind }, says).does(does));
+        let place = [from, foot, copy[0] - 6.0 - from, 24.0];
         cells.push(Cell::new(place, look, info));
         let (glyph, says) = if one.favorite {
             ("pin-off", "clip.unfavorite")
@@ -415,7 +438,17 @@ mod tests {
             Some(Act::Clip(Clip::Copy(id))) => Some((id, cell.at)),
             _ => None,
         };
-        cells.iter().filter_map(copy).collect()
+        // Each card copies, wherever it is pressed, and has a button that says so.
+        let (cards, keys): (Vec<_>, Vec<_>) = cells
+            .iter()
+            .filter(|cell| copy(cell).is_some())
+            .partition(|cell| cell.look == Look::Plate);
+        assert_eq!(cards.len(), keys.len());
+        for key in &keys {
+            let done = copy(key).map(|one| one.0) == clips.copied;
+            assert_eq!(key.name, if done { "Copied" } else { "Copy" });
+        }
+        cards.into_iter().filter_map(copy).collect()
     }
 
     #[test]
@@ -430,6 +463,11 @@ mod tests {
 
     #[test]
     fn a_search_finds_words_and_pictures() {
+        let done = Clips {
+            copied: Some(1),
+            ..clips("")
+        };
+        assert_eq!(copies(&done).len(), 3);
         let ids =
             |query: &str| -> Vec<u64> { copies(&clips(query)).iter().map(|one| one.0).collect() };
         assert_eq!(ids("WORLD"), [1]);

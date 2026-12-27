@@ -83,6 +83,10 @@ pub(super) fn tell_done(batch: Batch, paths: &[String], undo: Files) {
 
 /// A folder is waited for no longer than this before it opens.
 pub(super) const READS: Duration = Duration::from_millis(140);
+/// And one that is known, for its icons: it comes whole, and not in bits.
+const DRAWS: Duration = Duration::from_millis(60);
+/// The second press of a double click comes no later.
+const TWICE: Duration = Duration::from_millis(500);
 
 /// What a folder has, read while the hand is over its icon.
 struct Ahead {
@@ -120,10 +124,13 @@ impl Stage {
             // and not empty first. So does its own icon.
             self.pictures
                 .want(&super::tiles::Picture::Of(pin.path.clone()));
+            // The icons of what is known were asked for as the hand came.
+            let waits = if known { DRAWS } else { READS };
+            self.desk.fly_waits = Some((Instant::now() + waits, keys));
             if known {
-                return self.show_flyout(keys);
+                self.renew_flyout();
             }
-            self.desk.fly_waits = Some((Instant::now() + READS, keys));
+            self.wake();
             return;
         }
         self.show_flyout(keys);
@@ -197,6 +204,9 @@ impl Stage {
     pub(super) fn renew_flyout(&mut self) {
         let read = self.desk.flyout.as_ref();
         if read.is_some_and(|flyout| !flyout.waits()) {
+            if self.desk.fly_waits.is_some() && !self.drawn() {
+                return; // its icons are on their way
+            }
             if let Some((_, keys)) = self.desk.fly_waits.take() {
                 return self.show_flyout(keys);
             }
@@ -216,6 +226,21 @@ impl Stage {
         if !same {
             self.show_flyout(false);
         }
+    }
+
+    /// The icons that will be seen first are here. What a photo shows takes
+    /// longer, and has its place kept.
+    fn drawn(&mut self) -> bool {
+        let Some(sheet) = self.flyout_sheet() else {
+            return true;
+        };
+        let mut icons = sheet.pictures(0.0);
+        icons.retain(|one| matches!(one, Picture::Of(_)));
+        for icon in &icons {
+            self.pictures.want(icon);
+        }
+        self.pictures.first(&icons);
+        icons.iter().all(|icon| self.pictures.has(icon))
     }
 
     pub(super) fn close_flyout(&mut self) {
@@ -265,8 +290,10 @@ impl Stage {
         drop(ahead);
         std::thread::spawn(move || {
             let path = Path::new(&path);
-            let found = directory::read(path, 0, PAGE + 1, "", order).ok();
-            let found = found.and_then(|all| Some((all, directory::summary(path).ok()?)));
+            let found = directory::whole(path, PAGE + 1, order).ok();
+            if let Some((files, _)) = &found {
+                tell(Tell::Known(Known::Ahead(super::flyout::icons(files))));
+            }
             let mut ahead = AHEAD.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(one) = ahead.as_mut().filter(|one| one.at == at) {
                 one.found = found;
@@ -356,7 +383,11 @@ impl Stage {
         };
         for used in fly.hear(&self.paint) {
             match used {
-                Used::Act(_, act, held) => self.use_in_flyout(act, held),
+                Used::Act(_, act, held) => {
+                    if !self.pressed_twice() {
+                        self.use_in_flyout(act, held);
+                    }
+                }
                 Used::Menu(None) => {
                     let menu = self.desk.flyout.as_ref().map(|one| match one.folder {
                         true => Menu::Place(one.path().to_string()),
@@ -396,6 +427,17 @@ impl Stage {
                 }
             }
         }
+    }
+
+    /// The same place again right after going into a folder: a double click, as
+    /// in Explorer. What came under it was not meant.
+    fn pressed_twice(&self) -> bool {
+        let entered = self.desk.flyout.as_ref().and_then(|one| one.entered);
+        let keys = self.desk.fly.as_ref().is_some_and(Panel::by_keyboard);
+        entered.filter(|_| !keys).is_some_and(|(at, from)| {
+            let near = |to: [i32; 2]| (0..2).all(|side| (to[side] - from[side]).abs() < 8);
+            at.elapsed() < TWICE && pointer_at().is_some_and(near)
+        })
     }
 
     pub(super) fn use_in_flyout(&mut self, act: Act, held: Held) {
@@ -485,6 +527,8 @@ impl Stage {
                 return true;
             }
             Act::Enter(path, name) => {
+                flyout.entered = pointer_at().map(|at| (Instant::now(), at));
+                self.pictures.leave_thumbs();
                 let down = self.desk.fly.as_ref().map_or(0.0, |fly| fly.scroll);
                 flyout.enter(path.clone(), name.clone(), down);
                 self.go_in_folder();
@@ -541,6 +585,7 @@ impl Stage {
         let mut next = Flyout::new(pin, words(native_text::current()), slim);
         next.tall = self.desk.fly.as_ref().map_or(0.0, |fly| fly.sheet.size[1]);
         next.home = home;
+        next.entered = pointer_at().map(|at| (Instant::now(), at));
         self.desk.flyout = Some(next);
         self.follow_readings();
     }
@@ -577,14 +622,10 @@ impl Stage {
         flyout.more = false;
         let (path, order) = (flyout.path().to_string(), flyout.order);
         std::thread::spawn(move || {
-            let found = directory::read(Path::new(&path), 0, PAGE + 1, "", order);
-            if ASKED.load(Ordering::Acquire) != asked {
-                return;
+            let found = directory::whole(Path::new(&path), PAGE + 1, order);
+            if ASKED.load(Ordering::Acquire) == asked {
+                tell(Tell::Known(Known::Whole(asked, path, found)));
             }
-            if let Ok(inside) = directory::summary(Path::new(&path)) {
-                tell(Tell::Known(Known::Inside(path, inside)));
-            }
-            tell(Tell::Known(Known::Files(asked, 0, found)));
         });
     }
 

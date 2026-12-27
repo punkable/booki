@@ -202,16 +202,30 @@ struct Row<'a> {
     trace: Option<(Vec<f32>, Rgb)>,
     /// Something to do with it.
     act: Option<(&'static str, &'a str, Act)>,
+    /// All of it opens more of it, under it: what that is, and whether it is
+    /// open.
+    more: Option<(&'a str, Act, bool)>,
 }
 
 fn card(cells: &mut Vec<Cell>, y: f32, row: Row) -> f32 {
     let tall = 44.0
         + if row.meter.is_some() { 12.0 } else { 0.0 }
         + if row.trace.is_some() { 42.0 } else { 0.0 };
-    cells.push(Cell::new([PAD, y, INNER, tall], Look::Plate, ""));
+    let mut end = WIDE - PAD - 12.0;
+    let mut plate = Cell::new([PAD, y, INNER, tall], Look::Plate, "");
+    if let Some((says, act, open)) = row.more {
+        plate.name = row.name.into();
+        cells.push(plate.says(says).does(act));
+        end -= 14.0;
+        let glyph = if open { "chevron-up" } else { "chevron-down" };
+        let at = [end, y + 15.0, 14.0, 14.0];
+        cells.push(Cell::new(at, Look::Mark(glyph, Kind::Quiet), ""));
+        end -= 6.0;
+    } else {
+        cells.push(plate);
+    }
     let glyph = [PAD + 12.0, y + 14.0, 16.0, 16.0];
     cells.push(Cell::new(glyph, Look::Mark(row.glyph, Kind::Plain), ""));
-    let mut end = WIDE - PAD - 12.0;
     if let Some((glyph, says, act)) = row.act {
         end -= 26.0;
         let at = [end, y + 9.0, 26.0, 26.0];
@@ -703,6 +717,7 @@ fn battery(cells: &mut Vec<Cell>, y: f32, on: &On) -> f32 {
         meter: Some((level, battery_tone(level, charging))),
         trace: None,
         act: None,
+        more: None,
     };
     card(cells, y, row)
 }
@@ -777,6 +792,8 @@ fn devices(
             Some(facts) => facts,
             None => sub,
         };
+        let opens = fine.filter(|fine| super::fines::opens(fine));
+        let open = links.more.as_deref() == Some(&*device.name);
         let adds = Act::OwnCard(id.into(), device.name.clone(), device.kind.clone());
         let row = Row {
             glyph: device.glyph(),
@@ -791,18 +808,13 @@ fn devices(
             act: own
                 .is_empty()
                 .then(|| ("plus", words.get("dev.ownCard"), adds)),
+            more: opens.map(|_| {
+                let act = Act::Link(super::links::Link::More(device.name.clone()));
+                (words.get("fine.more"), act, open)
+            }),
         };
-        let top = y;
         y = card(cells, y, row);
-        let Some(fine) = fine.filter(|fine| super::fines::opens(fine)) else {
-            continue;
-        };
-        // All of the card opens it, but for the button at its end.
-        let open = links.more.as_deref() == Some(&*device.name);
-        let place = [PAD, top, INNER - 44.0, y - top - 8.0];
-        let act = Act::Link(super::links::Link::More(device.name.clone()));
-        let more = Cell::new(place, Look::Line2, &*device.name);
-        cells.push(more.says(words.get("fine.more")).chosen(open).does(act));
+        let Some(fine) = opens else { continue };
         if open {
             y = super::fines::cells(cells, y - 4.0, fine, words);
         }
@@ -867,6 +879,7 @@ fn system(cells: &mut Vec<Cell>, mut y: f32, pin: &PinnedApp, on: &On) -> f32 {
             meter: trace.is_none().then_some((percent, tone)),
             trace: trace.map(|which| (on.trace.of(which), tone)),
             act: None,
+            more: None,
         };
         y = card(cells, y, row);
     }

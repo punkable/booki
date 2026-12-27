@@ -603,6 +603,9 @@ impl Stage {
                     }
                     self.wake();
                     self.pictures.keep(picture.clone(), pixels, &used);
+                    if self.desk.fly_waits.is_some() {
+                        self.renew_flyout();
+                    }
                     if found && used.contains(&picture) {
                         let touched: Vec<usize> = (0..self.shown.len())
                             .filter(|&at| pictures_of(&self.shown[at].tile).contains(&picture))

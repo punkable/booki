@@ -2661,14 +2661,7 @@ impl Panel {
 
     /// The pictures in sight.
     pub(super) fn pictures(&self) -> Vec<super::tiles::Picture> {
-        let [top, tall] = self.sheet.view;
-        let seen = |cell: &&super::sheet::Cell| {
-            let [_, y, _, h] = self.sheet.seen(cell, self.scroll);
-            cell.fixed || tall <= 0.0 || (y + h > top - 200.0 && y < top + tall + 200.0)
-        };
-        let seen = self.sheet.cells.iter().filter(seen);
-        seen.flat_map(|cell| cell.pictures().into_iter().cloned())
-            .collect()
+        self.sheet.pictures(self.scroll)
     }
 
     /// Whether the end of what there is is near.

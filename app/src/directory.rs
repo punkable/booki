@@ -16,6 +16,9 @@ pub struct DirItem {
     /// When it came to this PC, in seconds since 1970. Only for apps.
     #[serde(skip)]
     pub came: Option<u64>,
+    /// A folder that may have an icon of its own.
+    #[serde(skip)]
+    pub own: bool,
 }
 
 /// What a folder holds, for its title and to choose how to show it.
@@ -47,6 +50,42 @@ pub(crate) fn is_hidden(name: &str, entry: &fs::DirEntry) -> bool {
     #[cfg(not(windows))]
     let _ = entry;
     name.starts_with('.') || name.eq_ignore_ascii_case("desktop.ini")
+}
+
+/// Windows looks for the icon of a folder only in those that are marked so.
+fn has_own(seen: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const MARKED: u32 = 0x1 | 0x4;
+        seen.is_dir() && seen.file_attributes() & MARKED != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = seen;
+        false
+    }
+}
+
+/// How long ago something is from, as the newest first are parted. Both are in
+/// the PC's own time, in seconds.
+pub(crate) fn age(modified: i64, now: i64) -> &'static str {
+    AGES[ages(modified, now)]
+}
+const AGES: [&str; 5] = ["today", "yesterday", "week", "month", "older"];
+fn ages(modified: i64, now: i64) -> usize {
+    const DAY: i64 = 86_400;
+    let today = now - now.rem_euclid(DAY);
+    let from = [0, DAY, 6 * DAY, 30 * DAY];
+    let nth = from.iter().position(|back| modified >= today - back);
+    nth.unwrap_or(from.len())
+}
+/// Seconds from the time of the world to the PC's own.
+fn offset() -> i64 {
+    let here = crate::clock::local_now();
+    let here = i64::from(here.day_number()) * 1440 + i64::from(here.minute);
+    let away = (here - crate::clock::now_ms() / 60_000) as f64;
+    (away / 15.0).round() as i64 * 900
 }
 
 pub fn summary(path: &Path) -> Result<Summary, String> {
@@ -99,6 +138,9 @@ fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
+/// One of them, its name as it is looked for, and when it was changed.
+type Entry = (DirItem, String, SystemTime);
+
 pub fn read(
     path: &Path,
     offset: usize,
@@ -106,6 +148,33 @@ pub fn read(
     query: &str,
     order: &str,
 ) -> Result<Vec<DirItem>, String> {
+    Ok(some(sorted(entries(path, query)?, order), offset, limit))
+}
+
+/// The first of a folder and what it holds, going through it only once.
+pub fn whole(path: &Path, limit: usize, order: &str) -> Result<(Vec<DirItem>, Summary), String> {
+    let all = entries(path, "")?;
+    let folders = all.iter().filter(|one| one.0.is_dir).count();
+    let shows = |one: &&Entry| {
+        let end = one.0.name.rsplit('.').next().unwrap_or("").to_lowercase();
+        !one.0.is_dir && PICTURES.contains(&end.as_str())
+    };
+    let inside = Summary {
+        folders,
+        files: all.len() - folders,
+        pictures: all.iter().filter(shows).count(),
+    };
+    Ok((some(sorted(all, order), 0, limit), inside))
+}
+
+fn some(all: Vec<Entry>, offset: usize, limit: usize) -> Vec<DirItem> {
+    let some = all.into_iter().skip(offset);
+    some.take(limit.clamp(1, 1_000))
+        .map(|entry| entry.0)
+        .collect()
+}
+
+fn entries(path: &Path, query: &str) -> Result<Vec<Entry>, String> {
     let query: String = query.chars().take(256).collect();
     let terms: Vec<String> = plain(&query).split_whitespace().map(String::from).collect();
     let mut entries = Vec::new();
@@ -140,6 +209,7 @@ pub fn read(
                     .ok()
                     .map(|age| age.as_secs())
                     .filter(|&seconds| seconds > 0),
+                own: metadata.as_ref().is_some_and(has_own),
                 size: metadata.filter(|_| !is_dir).map(|metadata| metadata.len()),
                 came: None,
             },
@@ -147,21 +217,27 @@ pub fn read(
             time,
         ));
     }
+    Ok(entries)
+}
+
+fn sorted(mut entries: Vec<Entry>, order: &str) -> Vec<Entry> {
+    let offset = offset();
+    let now = crate::clock::now_ms() / 1000 + offset;
+    let part = |one: &Entry| ages(one.0.modified.map_or(0, |at| at as i64 + offset), now);
     entries.sort_by(|a, b| {
         let folders_first = b.0.is_dir.cmp(&a.0.is_dir);
         match order {
-            // By date, a folder is one more thing that arrived.
-            "modified" => b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)),
+            // What is of the same days is together, and in it the folders first.
+            "modified" => {
+                let together = part(a).cmp(&part(b)).then(folders_first);
+                let newest = together.then_with(|| b.2.cmp(&a.2));
+                newest.then_with(|| natural(&a.1, &b.1))
+            }
             "name-desc" => folders_first.then_with(|| natural(&b.1, &a.1)),
             _ => folders_first.then_with(|| natural(&a.1, &b.1)),
         }
     });
-    Ok(entries
-        .into_iter()
-        .skip(offset)
-        .take(limit.clamp(1, 1_000))
-        .map(|entry| entry.0)
-        .collect())
+    entries
 }
 
 #[cfg(test)]
@@ -219,6 +295,9 @@ mod tests {
         }
         let found = summary(&root).unwrap();
         assert_eq!((found.folders, found.files, found.pictures), (1, 3, 2));
+        let (all, same) = whole(&root, 2, "name").unwrap();
+        assert_eq!((all.len(), all[0].name.as_str()), (2, "sub"));
+        assert_eq!(same, found, "both count the same");
         let rows = read(&root, 0, 9, "txt", "name").unwrap();
         assert_eq!(rows[0].size, Some(4));
         assert!(rows[0].modified.is_some());
@@ -240,6 +319,13 @@ mod tests {
         let rows = read(&root, 0, 25, "recent", "modified").unwrap();
         assert_eq!(rows[0].name, "Recent B.txt");
         assert_eq!(rows[1].name, "Recent A.txt");
+        // What came today goes before, and among it the folders.
+        fs::create_dir_all(root.join("Unpacked")).unwrap();
+        fs::write(root.join("Just now.txt"), b"").unwrap();
+        let names = read(&root, 0, 25, "", "modified").unwrap();
+        let names: Vec<_> = names.iter().map(|one| one.name.as_str()).collect();
+        let order = ["Unpacked", "Just now.txt", "Recent B.txt", "Recent A.txt"];
+        assert_eq!(names, order);
         fs::remove_dir_all(root).unwrap();
     }
 }

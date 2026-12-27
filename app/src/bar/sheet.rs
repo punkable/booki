@@ -697,6 +697,18 @@ impl Sheet {
         (self.long - self.view[1]).max(0.0)
     }
 
+    /// The pictures in sight, and those that are about to be.
+    pub(crate) fn pictures(&self, scroll: f32) -> Vec<Picture> {
+        let [top, tall] = self.view;
+        let seen = |cell: &&Cell| {
+            let [_, y, _, h] = self.seen(cell, scroll);
+            cell.fixed || tall <= 0.0 || (y + h > top - 200.0 && y < top + tall + 200.0)
+        };
+        let seen = self.cells.iter().filter(seen);
+        seen.flat_map(|cell| cell.pictures().into_iter().cloned())
+            .collect()
+    }
+
     /// Where a cell is seen.
     pub(crate) fn seen(&self, cell: &Cell, scroll: f32) -> Box4 {
         let [x, y, w, h] = cell.at;

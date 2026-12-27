@@ -648,8 +648,13 @@ impl Stage {
 
     pub(super) fn known_clips(&mut self, clips: Vec<ClipEntry>) {
         let compact = self.cfg.clipboard_compact;
+        let remembers = (
+            crate::clipboard::clip_limit(&self.cfg),
+            self.cfg.clipboard_persist,
+        );
         if let Some(gauge) = &mut self.desk.gauge {
             gauge.clips.compact = compact;
+            (gauge.clips.most, gauge.clips.stays) = remembers;
             gauge.clips.all = Some(clips);
             self.show_gauge(false);
         }
