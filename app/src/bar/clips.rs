@@ -157,9 +157,7 @@ pub(crate) struct Clips {
     pub minding: Option<u64>,
 }
 
-const IN: f32 = 12.0;
-/// Letters that fit in a line, more or less, and the most that are shown.
-const LINE: usize = 40;
+/// The most letters of one that are shown.
 const MOST: usize = 240;
 
 /// The words of one as they are shown: one after another, whatever the lines
@@ -177,9 +175,6 @@ fn shown(text: &str) -> String {
         }
     }
     all.chars().take(MOST).collect()
-}
-fn lines_of(text: &str) -> usize {
-    text.chars().count().div_ceil(LINE).clamp(1, 3)
 }
 
 fn kind_of(is: &What) -> Option<&'static str> {
@@ -810,8 +805,6 @@ mod tests {
     #[test]
     fn long_texts_are_cut_short() {
         assert_eq!(shown("a\n\n  b "), "a b");
-        assert_eq!(lines_of("short"), 1);
-        assert_eq!(lines_of(&"x".repeat(900)), 3);
         assert_eq!(shown(&"x".repeat(900)).len(), MOST);
         assert_eq!(words("en").ago(61_000, 1_000), "1 min. ago");
         assert_eq!(words("en").ago(1_000, 1_000), "now");
