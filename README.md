@@ -236,10 +236,10 @@ It understands what you want to do
 - A widget is made longer or shorter by pulling its end, right on the dock.
 - Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.
 - Make the right-click menus yours: what they have, in what order, and things of your own.
-- You choose how clever Booki is: Basic, all on your PC, or With AI, with your own OpenCode Go plan. It is one choice for all of Booki, in the first start and in the Assistant's page.
+- You choose how clever Booki is: Basic, all on your PC, or With AI, with your own OpenCode Go plan. It is one choice for all of Booki, on Home and with a page of its own in Settings.
 - Six modes that are ready, with no AI: work, games, in peace, night, larger and smaller. Each can be undone.
 - The first start is three steps: your apps, your style, and ready.
-- Home says how your dock is today; Activity keeps what you change, to go back to before; Dock and Notch show what they will do.
+- Home has everything at hand: your dock, what Booki can do with it, how it hides, its theme, size and place, and the way back of what you changed. Activity keeps the rest; Dock and Notch show what they will do.
 - Buttons, switches and icons of Settings end at the same line on every page, and on a dock at a side each widget fits in its place.
 - Profiles say why they are on, and can be put on by a game or your headphones.
 - Updating Booki has its own page, and tells you what you gain and each step.
