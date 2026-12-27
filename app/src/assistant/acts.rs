@@ -20,6 +20,8 @@ pub(crate) enum Also {
     Born(String, Option<Hours>),
     /// The hours of one there is.
     Timed(String, Hours),
+    /// Who fills the mail, to be ticked and cleaned.
+    Mail,
     /// Programs that may have a newer version; none said, all of them.
     Update(Vec<String>),
     /// Its name, its path and what it is told.
@@ -161,6 +163,10 @@ pub(super) fn apply(
                 home(pins, "focus");
                 Some(Also::Timer((minutes.round() as i64).clamp(1, 180)))
             }
+            "cleanMail" => {
+                home(pins, "mail");
+                Some(Also::Mail)
+            }
             "open" => {
                 let pin = board.opens(act["id"].as_str()?)?;
                 Some(Also::Open(pin.name, pin.path, pin.args))
@@ -250,6 +256,7 @@ mod tests {
             json!({ "act": "task", "text": "Late", "at": "20:00", "date": "2020-01-01" }),
             json!({ "act": "note", "text": "Shopping\nbread" }),
             json!({ "act": "timer", "minutes": 900 }),
+            json!({ "act": "cleanMail" }),
             json!({ "act": "profile", "name": "work" }),
             json!({ "act": "profile", "name": "nowhere" }),
             json!({ "act": "format", "text": "C:" }),
@@ -263,6 +270,7 @@ mod tests {
                 Also::Task("Late 20:00".into()),
                 Also::Note("Shopping".into()),
                 Also::Timer(180),
+                Also::Mail,
                 Also::Profile("Work".into()),
             ]
         );

@@ -952,6 +952,7 @@ fn brings(to: &Build, one: &Also) -> (&'static str, String) {
         Also::Task(text) => ("bell", "assist.do.task", text.clone()),
         Also::Note(text) => ("note", "assist.do.note", text.clone()),
         Also::Timer(minutes) => ("timer", "assist.do.timer", minutes.to_string()),
+        Also::Mail => ("mail", "assist.do.mail", String::new()),
         Also::Profile(name) => ("copy", "assist.do.profile", name.clone()),
         Also::Born(name, None) => ("copy", "assist.do.born", name.clone()),
         Also::Born(name, Some(at)) => {

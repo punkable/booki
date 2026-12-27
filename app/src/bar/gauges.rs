@@ -828,6 +828,20 @@ impl Stage {
         self.wake();
     }
 
+    /// The panel of the mail, where who fills it is ticked.
+    pub(super) fn clean_mail(&mut self) {
+        let pins = self.cfg.pinned.iter();
+        let mut all = pins.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+        let id = all.find(|pin| pin.widget.as_deref() == Some("mail"));
+        let Some(id) = id.map(|pin| pin.id.clone()) else {
+            return;
+        };
+        let at = self.shown.iter().position(|shown| shown.tile.id == id);
+        if self.open_gauge(&id, self.beside_tile(at), false) {
+            self.use_post(Post::Clean(true));
+        }
+    }
+
     pub(super) fn use_post(&mut self, post: Post) {
         use crate::kin::post as godwit;
         use crate::util::blocking;
@@ -928,7 +942,7 @@ impl Stage {
         self.wake();
     }
 
-    fn use_talk(&mut self, talk: super::chats::Talk) {
+    pub(super) fn use_talk(&mut self, talk: super::chats::Talk) {
         use super::chats::{self, Talk};
         let chats = match &self.around.readings.chats {
             Some(Ok(all)) => all.clone(),

@@ -1351,6 +1351,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.plate(at, Corner::Round(9.0), mood.ink(0.12))?;
             pen.glyph(glyph, centered(at, w * 0.52), mood.ink(1.0))?;
         }
+        Look::Dot => pen.plate(at, Corner::Round(w / 2.0), (mood.skin.mark, 1.0))?,
         Look::Veiled(glyph) => {
             let part = if mood.over { 0.82 } else { 0.55 };
             pen.plate(at, Corner::Round(8.0), ([0; 3], part))?;

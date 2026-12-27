@@ -160,7 +160,7 @@ impl Mail {
         cells.push(row.does(Act::Post(Post::Unfold(one.id))));
         if new {
             let dot = [PAD + 8.0, y + 11.0, 7.0, 7.0];
-            cells.push(Cell::new(dot, Look::Bar(1.0, None), ""));
+            cells.push(Cell::new(dot, Look::Dot, ""));
         }
         let ago = words.moment(one.at + now.offset(), now.ms / 1000 + now.offset());
         let long = ago.chars().count() as f32 * 6.4 + 6.0;
@@ -205,7 +205,7 @@ impl Mail {
         let mut x = PAD;
         for (nth, (glyph, says, act)) in all.into_iter().enumerate() {
             let says = words.get(says);
-            let long = (says.chars().count() as f32 * 7.2 + 36.0).min(INNER);
+            let long = (says.chars().count() as f32 * 7.4 + 44.0).min(INNER);
             if x > PAD && x + long > PAD + INNER {
                 (x, y) = (PAD, y + 36.0);
             }

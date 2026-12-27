@@ -232,7 +232,7 @@ impl Talks {
         cells.push(row.does(Act::Talks(Talk::Unfold(last.id))));
         if new {
             let dot = [PAD + 8.0, y + 11.0, 7.0, 7.0];
-            cells.push(Cell::new(dot, Look::Bar(1.0, None), ""));
+            cells.push(Cell::new(dot, Look::Dot, ""));
         }
         let when = words.moment(last.at + now.offset(), now.ms / 1000 + now.offset());
         let side = format!("{} · {when}", last.app);

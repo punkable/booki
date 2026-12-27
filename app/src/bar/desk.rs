@@ -1566,6 +1566,8 @@ impl Stage {
         let now = Instant::now();
         match act {
             Act::Clip(clip) => self.use_clip(clip),
+            Act::Post(post) => self.use_post(post),
+            Act::Talks(talk) => self.use_talk(talk),
             Act::New(new) => self.use_fresh(new),
             Act::Focus(window) => {
                 self.comings.done(now);

@@ -206,7 +206,8 @@ hides: notchMode attached, floating, smart (a dot); notchTrigger click, hover; n
 notchMusic brief, playing; notchLive.song (music) and notchLive.film (videos and films) are what it lets of each: off, see, keys (its buttons), all (its bar too); notchLive.rest is what it says when nothing happens: none, next (the next task or event), weather, text; the other notchLive.* are what it shows. gestures.* is what the mouse does on the dock: wheelVolume (the wheel over the volume), wheelLook (Ctrl and the wheel change the look of a widget), middle (another window), doubleEmpty (opens Settings), dragOut (takes an icon off), dragBar (to another edge). The others are true or false.\n\
 - \"acts\": {\"act\": \"task\", \"text\": string, \"at\": \"HH:MM\", \"date\": \"YYYY-MM-DD\", \"days\": [0-6, 0 is \
 Sunday]} adds something to do, with a reminder if it has \"at\"; {\"act\": \"note\", \"text\": string} writes a new \
-note; {\"act\": \"timer\", \"minutes\": number} starts a while to focus; {\"act\": \"open\", \"id\": id} opens an \
+note; {\"act\": \"timer\", \"minutes\": number} starts a while to focus; {\"act\": \"cleanMail\"} shows who fills their mail, for them to tick what is deleted (you never see their \
+mail nor delete any): for \"clean my email\"; {\"act\": \"open\", \"id\": id} opens an \
 app; {\"act\": \"profile\", \"name\": one of \"profiles\"} changes to that profile; {\"act\": \"newProfile\", \"name\": string, \
 \"from\": \"HH:MM\", \"to\": \"HH:MM\", \"days\": [0-6]} makes another dock with that name: the \"dock\", \"remove\", \"do\" and \
 \"settings\" of the same answer are how it is, and the dock of now is kept as it is in its own profile; with hours it \

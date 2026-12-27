@@ -127,7 +127,7 @@ Use-Booki 'mail' @{} {
   if (-not (@(Read-Names) -like '360 mails cleaned')) { Trouble 'mail: it does not say how many were cleaned' }
   Click-Named 'Undo'; Start-Sleep -Milliseconds 1200; Save-Picture 'mail-back'
   if (@($heard.ToArray() | Where-Object { $_ -like 'undo_cleanup*' }).Count -ne 2) { Trouble 'mail: they were not taken back' }
-  $tile = Get-Tile 'Mail'; Point-At $tile.X $tile.Y; if (-not (Find-Cell 'Ana Ruiz')) { Click; Start-Sleep -Milliseconds 1200 }; Click-Named 'Ana Ruiz'; Start-Sleep -Milliseconds 500; Click-Named 'Open'; Start-Sleep -Milliseconds 900
+  $tile = Get-Tile 'Mail'; Point-At $tile.X $tile.Y; if (-not (Find-Cell 'Ana Ruiz')) { Click; Start-Sleep -Milliseconds 1200 }; if (-not (Find-Cell 'Open')) { Click-Named 'Ana Ruiz'; Start-Sleep -Milliseconds 500 }; Click-Named 'Open'; Start-Sleep -Milliseconds 900
   if (-not ($heard.ToArray() -like 'open_message*77*')) { Trouble 'mail: Godwit was not told to open it' }
 }
 $door.Stop()

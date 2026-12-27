@@ -344,6 +344,8 @@ pub(crate) enum Look {
     Chip(&'static str),
     /// A glyph in its colour, on a veil: a widget where the dock is arranged.
     Tinted(&'static str, Rgb),
+    /// Something here was not seen yet.
+    Dot,
     /// A small button over a picture or a colour.
     Veiled(&'static str),
     /// A round button; a quiet one has no plate.

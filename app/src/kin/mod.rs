@@ -1,6 +1,7 @@
 //! Programs a person already uses that Booki asks and tells things to, with
 //! none of their windows open. Each has a door of its own for that, and only
 //! that one is used: nothing is read from their files.
+pub(crate) mod lamps;
 pub(crate) mod logi;
 pub(crate) mod post;
 

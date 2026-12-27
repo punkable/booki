@@ -128,6 +128,7 @@ export default {
   "assist.do.add": "Ajouter : {names}",
   "assist.do.born": "Nouveau profil : {names}",
   "assist.do.group": "Vers « {to} » : {names}",
+  "assist.do.mail": "Voir qui remplit les mails, pour nettoyer",
   "assist.do.note": "Nouvelle note : {names}",
   "assist.do.open": "Ouvrir {names}",
   "assist.do.order": "Changer l'ordre",

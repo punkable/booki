@@ -46,8 +46,6 @@ pub async fn plugin_open(id: String, profile: Option<String>) -> Result<(), Stri
     .await?
 }
 
-// ───────────────────── Updates (winget) ─────────────────────
-
 // ───────────────────── Lighting (OpenRGB) ─────────────────────
 
 /// The profiles saved in OpenRGB (its .orp files), by name.
@@ -93,6 +91,8 @@ pub async fn rgb_apply(profile: Option<String>) -> Result<(), String> {
     util::blocking(move || {
         let name = profile.clone().unwrap_or_default();
         let openrgb = executable("openrgb")?;
+        // Open, it is told; shut, it is started for it.
+        let told = |name: Option<&str>| crate::kin::lamps::put(name).is_ok();
         match profile {
             Some(name) => {
                 let known = rgb_dirs()
@@ -101,8 +101,13 @@ pub async fn rgb_apply(profile: Option<String>) -> Result<(), String> {
                 if name.contains(['/', '\\', ':']) || !known {
                     return Err("choose an OpenRGB .orp profile".into());
                 }
-                capture(&openrgb, &["--noautoconnect", "--profile", &name], 60).map(|_| ())
+                if told(Some(&name)) {
+                    Ok(())
+                } else {
+                    capture(&openrgb, &["--noautoconnect", "--profile", &name], 60).map(|_| ())
+                }
             }
+            None if told(None) => Ok(()),
             None => capture(
                 &openrgb,
                 &["--noautoconnect", "--mode", "static", "--color", "000000"],
