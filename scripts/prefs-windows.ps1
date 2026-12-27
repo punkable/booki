@@ -305,7 +305,7 @@ function Test-Steps {
   if (-not (Get-Settings)) { Fail 'steps: Settings did not open the first time' } else {
     $apps = { @((Read-Config).pinned | Where-Object { $_.kind -eq 'app' }) }; Say "steps: the first dock has $((& $apps).Count) apps"
     $offers = @((Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.BoundingRectangle.Height -gt 88 -and $_.Current.BoundingRectangle.Height -lt 97 -and $_.Current.Name }); Say "steps: it offers $($offers.Count): $(($offers | Select-Object -First 6 | ForEach-Object { $_.Current.Name }) -join ', ')"
-    if ($offers.Count) { $many = (& $apps).Count; Use-Named $offers[-1].Current.Name; Start-Sleep 1; $now = (& $apps).Count; Say "steps: $many apps, and $now after pressing one"; if ([Math]::Abs($now - $many) -ne 1) { Fail 'steps: pressing an app changed nothing' }; Save-Screen 'steps-apps-one' }
+    if (-not $offers.Count) { Fail 'steps: no app is offered' } else { $many = (& $apps).Count; Use-Named $offers[-1].Current.Name; Start-Sleep 1; $now = (& $apps).Count; Say "steps: $many apps, and $now after pressing one"; if ([Math]::Abs($now - $many) -ne 1) { Fail 'steps: pressing an app changed nothing' }; Save-Screen 'steps-apps-one' }
     Use-Named $t['start.go'].Replace('{n}', "$((& $apps).Count)"); Start-Sleep 1; Save-Screen 'steps-look'; Use-Named $t['styles.air']; Start-Sleep 1; Save-Screen 'steps-look-air'; if ((Read-Config).iconSize -ne 56) { Fail 'steps: the look was not put on' }
     Use-Named $t['start.next']; Start-Sleep 1; Save-Screen 'steps-ready'; Use-Named $t['start.end']; Start-Sleep 2; Save-Screen 'steps-home'
   }

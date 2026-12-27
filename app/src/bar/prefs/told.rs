@@ -57,7 +57,7 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
             0.0
         };
         let when = (to.measure)(&one.when, 12.0, 400) + 14.0;
-        let room = to.wide - 62.0 - when - button - 16.0;
+        let room = to.wide - 62.0 - when - button - 28.0;
         let title = to.tall(&one.title, 13.0, room);
         let under = to.tall(&one.detail, 12.0, room);
         let high = (title + under + 24.0).max(52.0);
@@ -77,7 +77,7 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
             let place = [x + 56.0, top + title, room, under + 1.0];
             to.push(Cell::new(place, words(12.0, false, true), &*one.detail));
         }
-        let place = [x + wide - 12.0 - button - when, y, when, high];
+        let place = [x + wide - 24.0 - button - when, y, when, high];
         to.push(Cell::new(place, Look::Side, &*one.when));
         let place = [
             x + wide - 12.0 - button,
@@ -316,9 +316,15 @@ fn changed(keys: &[String], words: &Words) -> String {
                 .map_or("activity.other", |(_, label)| label)
         }
     };
+    // A whole look is one thing, and not all that it is made of.
+    let look = |key: &&String| super::look::LOOK.contains(&key.as_str());
+    let whole = keys.iter().filter(look).count() > 2;
     let mut names: Vec<&str> = Vec::new();
     for key in keys {
-        let name = words.get(of(key));
+        let name = match whole && look(&key) {
+            true => words.get("tab.appearance"),
+            false => words.get(of(key)),
+        };
         if !names.contains(&name) {
             names.push(name);
         }
@@ -421,6 +427,15 @@ mod tests {
         assert!(gone.when.contains('2'), "{}", gone.when);
         let found = deed(&entry(json!({ "kind": "updates", "detail": "4" })), en, 0);
         assert!(found.title.contains('4') && !found.back);
+        let set = |names: Value| entry(json!({ "kind": "set", "names": names, "before": {} }));
+        let one = deed(&set(json!(["iconSize"])), en, 0);
+        assert_eq!(
+            (one.title.as_str(), one.mine, one.back),
+            (en.get("ap.iconSize"), true, true)
+        );
+        let look = deed(&set(json!(["iconSize", "theme", "zoom", "edge"])), en, 0);
+        let both = [en.get("tab.appearance"), en.get("be.position")].join(", ");
+        assert_eq!(look.title, both);
         let held = deed(&entry(json!({ "kind": "held" })), en, 0);
         assert_eq!(held.title, en.get("activity.held"));
     }

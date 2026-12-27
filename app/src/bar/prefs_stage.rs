@@ -472,7 +472,9 @@ impl Stage {
                 std::thread::spawn(|| know(Fact::Programs(programs())));
             }
             "activity" => ask_deeds(),
+            "menus" => ask_shelf(false),
             "start" => {
+                ask_shelf(false);
                 std::thread::spawn(|| {
                     know(Fact::Autostart(crate::settings_file::get_autostart()));
                 });
@@ -830,6 +832,16 @@ impl Stage {
                             let written = open.map(|open| open.state.written.clone());
                             if let Some(site) = written.and_then(|text| apps::site(&text)) {
                                 self.do_pref("site-add", site);
+                            }
+                        }
+                        "menu.add" => {
+                            let text =
+                                open.map_or(String::new(), |open| open.state.written.clone());
+                            let kind = open.map_or("app", |open| open.state.kind);
+                            if let Some(site) = apps::site(&text) {
+                                let name = prefs::parts::named(&site);
+                                let about = format!("{kind}\tweb\t{name}\t{site}");
+                                self.do_pref("menu-add", about);
                             }
                         }
                         "profile.new" => self.do_pref("profile-new", String::new()),
@@ -1785,8 +1797,8 @@ impl Stage {
                     open.state.kind = kind;
                 }
             }
-            "menu-put" | "menu-step" | "menu-usual" => {
-                use super::menus::{put, step, Where};
+            "menu-put" | "menu-step" | "menu-start" | "menu-gone" => {
+                use super::menus::{begin, put, remove, step, Start, Where};
                 let mut menus = self.prefs_now()["menus"].take();
                 let mut parts = about.split(' ');
                 let mut part = || parts.next().unwrap_or("");
@@ -1796,14 +1808,43 @@ impl Stage {
                     ("menu-put", "more") => put(&mut menus, kind, key, Where::More),
                     ("menu-put", _) => put(&mut menus, kind, key, Where::Off),
                     ("menu-step", how) => step(&mut menus, kind, key, how == "up"),
+                    ("menu-gone", _) => remove(&mut menus, kind, key),
                     _ => {
-                        if let Some(menus) = menus.as_object_mut() {
-                            menus.remove(kind);
-                        }
+                        let start = match key {
+                            "short" => Start::Short,
+                            "whole" => Start::Whole,
+                            _ => Start::Usual,
+                        };
+                        begin(&mut menus, kind, start);
                     }
                 }
                 self.set_pref("menus", menus);
                 self.keep_prefs();
+            }
+            "menu-add" => {
+                let mut parts = about.splitn(4, '\t');
+                let mut part = || parts.next().unwrap_or("");
+                let (kind, what, name, path) = (part(), part(), part(), part());
+                let mut menus = self.prefs_now()["menus"].take();
+                let id = format!("{:x}", crate::clock::now_ms());
+                if super::menus::add(&mut menus, kind, (&id, what), [name, path]) {
+                    self.set_pref("menus", menus);
+                    self.keep_prefs();
+                }
+                self.do_pref("stop-writing", String::new());
+            }
+            "menu-folder" | "menu-file" => {
+                let folder = what == "menu-folder";
+                self.browse(folder, move |path| {
+                    let name = super::pins::name_of_file(&path);
+                    let what = if folder { "folder" } else { "file" };
+                    let mut menus = crate::config::snapshot().menus.clone();
+                    let id = format!("{:x}", crate::clock::now_ms());
+                    if super::menus::add(&mut menus, &about, (&id, what), [&name, &path]) {
+                        know(Fact::Chosen("menus", menus));
+                    }
+                });
+                self.do_pref("stop-writing", String::new());
             }
             "at-what" => {
                 if let Some(open) = &mut self.desk.prefs {

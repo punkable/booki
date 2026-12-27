@@ -1449,7 +1449,10 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Two => {
             light(pen, at, PRESS, mood)?;
             let room = w - 50.0;
-            let name = [x + 12.0, y + 5.0, room, 18.0];
+            let mut name = [x + 12.0, y + 5.0, room, 18.0];
+            if cell.detail.is_empty() {
+                name = [x + 12.0, y, room, h];
+            }
             pen.words(&cell.name, name, Type::new(13.0, 600), mood.ink(1.0))?;
             let sub = [x + 12.0, y + 23.0, room, 16.0];
             pen.words(&cell.detail, sub, Type::new(11.5, 400), mood.ink(0.7))?;

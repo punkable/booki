@@ -412,7 +412,11 @@ fn laid(pin: Option<&PinnedApp>, on: &Around, place: Where) -> Vec<Item> {
         }
         return all;
     }
-    let (own, waits) = menus::arrange(on.cfg, kind, own, place);
+    let opens = |one: &menus::Entry| {
+        let (name, path) = one.own.clone()?;
+        Some(row(one.glyph, name, Act::Launch(path, Vec::new())))
+    };
+    let (own, waits) = menus::arrange(on.cfg, kind, own, place, opens);
     let mut all = match (place, pin) {
         (Where::Front, Some(pin)) => vec![head(pin, on)],
         (Where::Front, None) => vec![Item::Head("Booki".into(), text("m.dockMenu"))],
@@ -519,7 +523,7 @@ fn lower(text: &str) -> String {
 /// sight, or a step away.
 fn before(pin: &PinnedApp, on: &Around, key: &str) -> Menu {
     let all = menus::shape(&on.cfg.menus, &pin.kind);
-    let far = |(one, place): &(&menus::Entry, Where)| one.key == key && *place == Where::More;
+    let far = |(one, place): &(menus::Entry, Where)| one.key == key && *place == Where::More;
     if all.iter().any(far) {
         Menu::More(pin.id.clone())
     } else {

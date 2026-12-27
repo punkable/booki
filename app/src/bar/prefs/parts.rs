@@ -1,9 +1,10 @@
 //! What of Booki is used, and what each menu has: what is not wanted is not
 //! there.
 use super::super::menu::{self, Around};
-use super::super::menus::{self, Where};
+use super::super::menus::{self, Start, Where};
 use super::super::pins;
 use super::super::sheet::{Act, Cell, Kind, Look, Menu};
+use super::super::tiles::{stand, Picture};
 use super::build::{words, Build};
 use super::Pref;
 use crate::config::{Config, PinnedApp};
@@ -104,36 +105,147 @@ pub(super) fn menus(to: &mut Build) {
 
 /// Each thing it may have: where it is, and its place among the others.
 fn list(to: &mut Build, kind: &'static str) {
+    starts(to, kind);
     let all = menus::shape(&to.now["menus"], kind);
+    let front = all.iter().filter(|(_, now)| *now == Where::Front).count();
+    if front > menus::LONG {
+        to.notice(0, to.t("menus.long"), None);
+    }
     for (place, title) in [
         (Where::Front, "menus.front"),
         (Where::More, "menus.more"),
         (Where::Off, "menus.off"),
     ] {
         let some: Vec<_> = all.iter().filter(|(_, now)| *now == place).collect();
-        if some.is_empty() {
-            continue;
+        if !some.is_empty() {
+            let head = [to.x + 4.0, to.y, to.wide - 8.0, 20.0];
+            to.push(Cell::new(head, words(12.0, true, true), to.t(title)));
+            to.y += 24.0;
+            let last = some.len() - 1;
+            for (nth, (one, _)) in some.iter().enumerate() {
+                entry(to, kind, one, place, [nth == 0, nth == last]);
+            }
+            to.y += 12.0;
         }
-        let head = [to.x + 4.0, to.y, to.wide - 8.0, 20.0];
-        to.push(Cell::new(head, words(12.0, true, true), to.t(title)));
-        to.y += 24.0;
-        let last = some.len() - 1;
-        for (nth, (one, _)) in some.iter().enumerate() {
-            entry(to, kind, one, place, [nth == 0, nth == last]);
+        if place == Where::Front {
+            adds(
+                to,
+                kind,
+                all.iter().filter(|(one, _)| one.own.is_some()).count(),
+            );
         }
-        to.y += 12.0;
     }
-    if menus::changed(&to.now["menus"], kind) {
-        let says = to.t("menus.usual");
-        let wide = (to.measure)(says, 13.0, 600) + 48.0;
-        let look = Look::Button {
-            glyph: "undo",
-            kind: Kind::Plain,
-        };
-        let place = [to.x, to.y, wide, 32.0];
-        to.push(Cell::new(place, look, says).does(act("menu-usual", kind.into())));
-        to.y += 44.0;
+}
+
+/// Three ways to begin from, and which of them it is.
+fn starts(to: &mut Build, kind: &str) {
+    let now = menus::start_of(&to.now["menus"], kind);
+    let label = to.t("menus.start");
+    let head = [to.x + 4.0, to.y, to.wide - 8.0, 20.0];
+    to.push(Cell::new(head, words(12.0, true, true), label));
+    to.y += 24.0;
+    let part = (to.wide - 6.0) / 3.0;
+    to.push(Cell::new([to.x, to.y, to.wide, 36.0], Look::Tray, ""));
+    for (nth, (start, key, how)) in [
+        (Start::Short, "menus.short", "short"),
+        (Start::Usual, "menus.usual", "usual"),
+        (Start::Whole, "menus.whole", "whole"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let place = [to.x + 3.0 + nth as f32 * part, to.y + 3.0, part, 30.0];
+        let cell = Cell::new(place, Look::Segment, to.t(key)).says(label);
+        let does = act("menu-start", format!("{kind} {how}"));
+        to.push(cell.chosen(now == Some(start)).does(does));
     }
+    to.y += 50.0;
+}
+
+/// Something of the person: an app by its name, a website as it is written, a
+/// folder or a file.
+fn adds(to: &mut Build, kind: &str, own: usize) {
+    let (x, wide) = (to.x, to.wide);
+    if own >= menus::OWN {
+        let place = [x + 4.0, to.y, wide - 8.0, 20.0];
+        to.push(Cell::new(
+            place,
+            words(12.0, false, true),
+            to.t("menus.full"),
+        ));
+        to.y += 32.0;
+        return;
+    }
+    let look = |glyph: &'static str| Look::Button {
+        glyph,
+        kind: Kind::Plain,
+    };
+    if to.state.writing != "menu.add" {
+        let says = to.t("menus.add");
+        let long = (to.measure)(says, 13.0, 600) + 50.0;
+        let cell = Cell::new([x, to.y, long, 34.0], look("plus"), says);
+        to.push(cell.does(Act::Pref(Pref::Write("menu.add"))));
+        to.y += 50.0;
+        return;
+    }
+    let field = [x, to.y, wide - 40.0, 34.0];
+    to.push(Cell::new(field, Look::Field, to.t("menus.addHint")));
+    let shut = [x + wide - 34.0, to.y, 34.0, 34.0];
+    let shut = Cell::new(shut, Look::Icon("x"), to.t("sc.clear"));
+    to.push(shut.does(act("stop-writing", String::new())));
+    to.y += 40.0;
+    let query = super::plain(to.state.written.trim());
+    let site = super::apps::site(&to.state.written);
+    if let Some(site) = &site {
+        let name = named(site);
+        let says = to.words.with("menus.addSite", "name", &name);
+        let place = [x, to.y, wide, 36.0];
+        let cell = Cell::new(place, look("globe"), says);
+        to.push(cell.does(act("menu-add", format!("{kind}\tweb\t{name}\t{site}"))));
+        to.y += 42.0;
+    }
+    let shelf = to.state.facts.shelf.clone().unwrap_or_default();
+    let mut found: Vec<_> = shelf.apps.iter().filter(|one| !one.tool).collect();
+    found.retain(|one| super::plain(&one.name).contains(&query));
+    found.sort_by_key(|one| {
+        let begins = super::plain(&one.name).starts_with(&query);
+        (
+            !begins,
+            one.used.unwrap_or(usize::MAX),
+            one.name.to_lowercase(),
+        )
+    });
+    for one in found.into_iter().take(if site.is_some() { 0 } else { 5 }) {
+        let place = [x, to.y, wide, 36.0];
+        let about = format!("{kind}\tapp\t{}\t{}", one.name, one.path);
+        to.push(Cell::new(place, Look::Pick, &*one.name).does(act("menu-add", about)));
+        let picture = Look::Face(
+            Picture::Of(one.path.clone()),
+            stand(&one.name, &one.path, "app"),
+        );
+        to.push(Cell::new([x + 10.0, to.y + 9.0, 18.0, 18.0], picture, ""));
+        to.y += 38.0;
+    }
+    to.y += 4.0;
+    let mut left = x;
+    for (glyph, key, does) in [
+        ("folder", "menus.addFolder", "menu-folder"),
+        ("file", "menus.addFile", "menu-file"),
+    ] {
+        let says = to.t(key);
+        let long = (to.measure)(says, 13.0, 600) + 48.0;
+        let cell = Cell::new([left, to.y, long, 32.0], look(glyph), says);
+        to.push(cell.does(act(does, kind.into())));
+        left += long + 8.0;
+    }
+    to.y += 48.0;
+}
+
+/// What a website is called: where it is, with no more.
+pub(crate) fn named(site: &str) -> String {
+    let host = site.split("://").nth(1).unwrap_or(site);
+    let host = host.split(['/', '?', '#']).next().unwrap_or(host);
+    host.trim_start_matches("www.").to_string()
 }
 
 fn entry(to: &mut Build, kind: &str, one: &menus::Entry, now: Where, [first, last]: [bool; 2]) {
@@ -141,7 +253,10 @@ fn entry(to: &mut Build, kind: &str, one: &menus::Entry, now: Where, [first, las
     to.push(Cell::new([x, y, wide, 38.0], Look::Tray, ""));
     let mark = [x + 12.0, y + 11.0, 16.0, 16.0];
     to.push(Cell::new(mark, Look::Mark(one.glyph, Kind::Plain), ""));
-    let name = to.t(one.label).trim_end_matches('…');
+    let name = match &one.own {
+        Some((name, _)) => name.as_str(),
+        None => to.t(one.label).trim_end_matches('…'),
+    };
     let long = wide - 38.0 - 5.0 * 32.0 - 14.0;
     let place = [x + 38.0, y, long, 38.0];
     to.push(Cell::new(place, words(13.0, false, false), name));
@@ -164,10 +279,16 @@ fn entry(to: &mut Build, kind: &str, one: &menus::Entry, now: Where, [first, las
         (Where::Off, "eye-off", "menus.off", "off"),
     ] {
         let at = [left, y + 5.0, 28.0, 28.0];
+        left += 32.0;
         let about = format!("{kind} {} {key}", one.key);
+        // What the person put there is not hidden: it goes.
+        if one.own.is_some() && place == Where::Off {
+            let gone = Cell::new(at, Look::Icon("trash"), to.t("menus.gone")).says(name);
+            to.push(gone.does(act("menu-gone", about)));
+            continue;
+        }
         let cell = Cell::new(at, Look::Icon(glyph), to.t(says)).says(name);
         to.push(cell.chosen(place == now).does(act("menu-put", about)));
-        left += 32.0;
     }
     to.y += 42.0;
 }
@@ -313,9 +434,30 @@ mod tests {
             sheet.cells.iter().any(|cell| row(&cell))
         };
         assert!(!shown(&now, "Remove from dock"));
+        let adding = Prefs {
+            page: "menus",
+            writing: "menu.add",
+            written: "www.example.com/hello".into(),
+            ..Default::default()
+        };
+        let sheet = drawn(&adding, &now, 960.0, "en");
+        let add = act(
+            "menu-add",
+            "app\tweb\texample.com\thttps://www.example.com/hello".into(),
+        );
+        assert!(sheet
+            .cells
+            .iter()
+            .any(|cell| cell.act.as_ref() == Some(&add)));
         let mut own = json!({});
+        menus::add(
+            &mut own,
+            "app",
+            ("1", "web"),
+            ["example.com", "https://example.com"],
+        );
         menus::put(&mut own, "app", "remove", Where::Front);
         now["menus"] = own;
-        assert!(shown(&now, "Remove from dock"));
+        assert!(shown(&now, "Remove from dock") && shown(&now, "example.com"));
     }
 }
