@@ -319,6 +319,8 @@ pub(crate) enum Look {
         count: u32,
     },
     Photo(Picture, Stand),
+    /// Something that was copied, seen as what it is.
+    Copied(Box<super::clips::Face>),
     /// A folder that is to be, with what goes in it; `on`: it is open.
     Sorted,
     /// A file that goes there, dim when it does not.
@@ -339,6 +341,8 @@ pub(crate) enum Look {
     Chip(&'static str),
     /// A glyph in its colour, on a veil: a widget where the dock is arranged.
     Tinted(&'static str, Rgb),
+    /// A small button over a picture or a colour.
+    Veiled(&'static str),
     /// A round button; a quiet one has no plate.
     Round(&'static str, bool),
     /// An agent and how it is: at work, waiting or in trouble.
@@ -590,6 +594,7 @@ impl Cell {
             }
             Look::Badge { minis, .. } => minis.iter().map(|(picture, _)| picture).collect(),
             Look::Cover(picture) => picture.iter().collect(),
+            Look::Copied(face) => face.photo.iter().map(|(picture, _)| picture).collect(),
             Look::Hit { face, .. } => face.iter().map(|(picture, _)| picture).collect(),
             _ => Vec::new(),
         }
@@ -604,6 +609,7 @@ impl Cell {
         let drawn = matches!(
             self.look,
             Look::Icon(_)
+                | Look::Veiled(_)
                 | Look::Tick
                 | Look::Round(..)
                 | Look::Play(_)
@@ -624,7 +630,11 @@ impl Cell {
             Look::Slide(..) | Look::Strip(..) => Role::Slider,
             Look::Bar(..) if self.act.is_some() => Role::Slider,
             Look::Row { .. } => Role::MenuItem,
-            Look::Tile { .. } | Look::Photo(..) | Look::Hit { .. } | Look::Widget(_) => Role::Item,
+            Look::Tile { .. }
+            | Look::Photo(..)
+            | Look::Copied(_)
+            | Look::Hit { .. }
+            | Look::Widget(_) => Role::Item,
             _ if self.act.is_some() => Role::Button,
             Look::Head
             | Look::Label

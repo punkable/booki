@@ -59,12 +59,27 @@ Use-Booki 'folder' @{} {
   Say "folder: inside it is $($order -join ', ')"
   if (Get-Process notepad -ErrorAction SilentlyContinue) { Trouble 'folder: a double click opened a file' }
 }
-Use-Booki 'clips' @{} {
-  Set-Clipboard 'The first thing'; Start-Sleep -Seconds 1; Set-Clipboard 'https://example.com/a'; Start-Sleep -Seconds 1; Set-Clipboard 'The last thing'; Start-Sleep -Seconds 2
-  $tile = Get-Tile 'Clipboard'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1200; Save-Picture 'clips'
-  $keys = foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Descendants', $everything)) { if ($one.Current.Name -eq 'Copy') { $one } } }
-  if (@($keys).Count -ne 3) { Trouble "clips: $(@($keys).Count) buttons to copy" }
-  $at = @($keys)[-1].Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Click; Start-Sleep -Milliseconds 350; Save-Picture 'clips-copied'
+Use-Booki 'clips' @{ captureVisible = $true } {
+  $photo = [System.Drawing.Bitmap]::new(640, 360); $on = [System.Drawing.Graphics]::FromImage($photo); $on.Clear([System.Drawing.Color]::FromArgb(230, 168, 122)); $on.FillEllipse([System.Drawing.Brushes]::White, 420, 60, 110, 110); $on.FillRectangle([System.Drawing.Brushes]::DarkSlateBlue, 0, 240, 640, 120); $on.Dispose()
+  foreach ($text in '14 Elm Street, third floor, the bell does not ring', 'https://example.com/pumpkin/bread', '#3A86FF', 'The first thing', 'Dentist tomorrow 10:00') { Set-Clipboard $text; Start-Sleep -Milliseconds 900 }
+  [System.Windows.Forms.Clipboard]::SetImage($photo); Start-Sleep -Milliseconds 1500; Set-Clipboard 'SUM(B2:B14)*1.21'; Start-Sleep -Seconds 2
+  $tile = Get-Tile 'Clipboard'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1400; Point-At 200 100; Save-Picture 'clips'
+  function Press([string]$Name) { $at = (Find-Cell $Name).Current.BoundingRectangle; Point-At ([int]($at.X + 40)) ([int]($at.Y + 24)); Start-Sleep -Milliseconds 120 }
+  Press 'The first thing'; Save-Picture 'clips-near'; $before = (Find-Cell 'The first thing').Current.BoundingRectangle
+  Click; Start-Sleep -Milliseconds 350; Save-Picture 'clips-copied'
   if ((Get-Clipboard) -ne 'The first thing') { Trouble "clips: it copied $(Get-Clipboard)" } else { Say 'clips: the first thing is copied again' }
-  if (-not (@(Read-Names) -contains 'Copied')) { Trouble 'clips: it does not say that it was copied' }
+  $after = Find-Cell 'The first thing'
+  if ($after.Current.HelpText -notlike '*Copied*') { Trouble "clips: it does not say that it was copied, but $($after.Current.HelpText)" }
+  if ([math]::Abs($after.Current.BoundingRectangle.Y - $before.Y) -gt 2) { Trouble 'clips: it went away from under the hand' }
+  # Two as one, with Ctrl.
+  Start-Sleep -Seconds 1; [Booki.Hand]::keybd_event(0x11, 0, 0, $none)
+  Press 'The first thing'; Click; Start-Sleep -Milliseconds 300; Press '14 Elm*'; Click; Start-Sleep -Milliseconds 300
+  [Booki.Hand]::keybd_event(0x11, 0, 2, $none); Save-Picture 'clips-several'
+  Click-Named 'Copy as one'; Start-Sleep -Milliseconds 700
+  $both = (Get-Clipboard) -join '|'; if ($both -ne 'The first thing|14 Elm Street, third floor, the bell does not ring') { Trouble "clips: together they are $both" } else { Say 'clips: two are copied as one' }
+  Click-Named 'Links'; Start-Sleep -Milliseconds 500; Save-Picture 'clips-links'
+}
+Use-Booki 'clips-list' @{ clipboardCompact = $true; theme = 'light' } {
+  foreach ($text in 'One line of a list', 'https://example.com/pumpkin/bread', '#3A86FF') { Set-Clipboard $text; Start-Sleep -Milliseconds 900 }; Start-Sleep -Seconds 1
+  $tile = Get-Tile 'Clipboard'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1200; Save-Picture 'clips-list'
 }

@@ -655,7 +655,7 @@ impl Stage {
         if let Some(gauge) = &mut self.desk.gauge {
             gauge.clips.compact = compact;
             (gauge.clips.most, gauge.clips.stays) = remembers;
-            gauge.clips.all = Some(clips);
+            gauge.clips.renew(clips);
             self.show_gauge(false);
         }
     }
@@ -681,6 +681,42 @@ impl Stage {
             Clip::Keep(id, on) => drop(spawn(clips::clipboard_favorite(id, on))),
             Clip::Private(id, on) => drop(spawn(clips::clipboard_private(id, on))),
             Clip::Forget(id) => drop(spawn(clips::clipboard_delete(id))),
+            Clip::Only(sort) => {
+                gauge.clips.only = sort;
+                if let Some(panel) = &mut self.desk.gauge_panel {
+                    panel.scroll_to(0.0);
+                }
+            }
+            Clip::Pick(id) => {
+                let picks = &mut gauge.clips.picks;
+                match picks.iter().position(|one| *one == id) {
+                    Some(at) => drop(picks.remove(at)),
+                    None => picks.push(id),
+                }
+                self.close_menu();
+            }
+            Clip::Together(copies) => {
+                let text = gauge.clips.together();
+                gauge.clips.picks.clear();
+                if copies && !text.is_empty() {
+                    spawn(clips::clipboard_copy(text));
+                    let says = super::desk::text("clip.joined");
+                    crate::bar::say(super::notes::Note::done("copy", says));
+                }
+            }
+            Clip::Name(id) => {
+                let name = gauge.clips.get(id).map(|one| one.name.clone());
+                gauge.written = name.unwrap_or_default();
+                gauge.clips.naming = Some(id);
+                self.close_menu();
+                return self.write_in_gauge();
+            }
+            Clip::Named(keeps) => {
+                let name = std::mem::take(&mut gauge.written);
+                if let Some(id) = gauge.clips.naming.take().filter(|_| keeps) {
+                    spawn(clips::clipboard_name(id, name));
+                }
+            }
             Clip::Edit(id) => {
                 let Some(entry) = gauge.clips.get(id) else {
                     return;
@@ -960,7 +996,9 @@ impl Stage {
                     self.use_gauge(part, act, Held::default());
                 }
                 Used::Wrote(text) => {
-                    let clips = self.gauge_kind() == "clipboard" && !self.edits_clip();
+                    let clips = self.gauge_kind() == "clipboard"
+                        && !self.edits_clip()
+                        && !self.names_clip();
                     if let Some(gauge) = &mut self.desk.gauge {
                         if clips {
                             gauge.clips.query = text;
@@ -987,6 +1025,7 @@ impl Stage {
                     self.use_chore(if new { Chore::Add } else { Chore::Keep });
                 }
                 Used::Entered(_) if self.edits_clip() => self.use_clip(Clip::Written(true)),
+                Used::Entered(_) if self.names_clip() => self.use_clip(Clip::Named(true)),
                 Used::Entered(_) => {
                     let words = words(native_text::current());
                     let gauge = self.desk.gauge.as_ref();
@@ -1004,6 +1043,8 @@ impl Stage {
                     self.open_menu(menu, anchor, keys);
                 }
                 Used::Close if self.edits_clip() => self.use_clip(Clip::Written(false)),
+                Used::Close if self.names_clip() => self.use_clip(Clip::Named(false)),
+                Used::Close if self.picks_clips() => self.use_clip(Clip::Together(false)),
                 Used::Close => self.close_gauge(),
                 // She is at it: her answer is waited for, and then read.
                 Used::Away if self.talks_on_dock() && self.desk.chat.at_it() => {
@@ -1021,6 +1062,14 @@ impl Stage {
         }
     }
 
+    fn names_clip(&self) -> bool {
+        let gauge = self.desk.gauge.as_ref();
+        gauge.is_some_and(|gauge| gauge.clips.naming.is_some())
+    }
+    fn picks_clips(&self) -> bool {
+        let gauge = self.desk.gauge.as_ref();
+        gauge.is_some_and(|gauge| !gauge.clips.picks.is_empty())
+    }
     fn edits_clip(&self) -> bool {
         let gauge = self.desk.gauge.as_ref();
         gauge.is_some_and(|gauge| gauge.clips.editing.is_some())
@@ -1085,6 +1134,8 @@ impl Stage {
                 }
             }
             Act::Song(what) => self.press_button("", what),
+            // With Ctrl, one more of those that go together, as anywhere.
+            Act::Clip(Clip::Copy(id)) if held.ctrl => return self.use_clip(Clip::Pick(id)),
             Act::Clip(clip) => return self.use_clip(clip),
             Act::Link(link) => return self.use_link(link),
             Act::Sky(air) => return self.use_sky(air),

@@ -8,6 +8,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient,
 Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint what, IntPtr more);
 [DllImport("user32.dll")] public static extern int GetGuiResources(IntPtr process, int kind);
 [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Mode {

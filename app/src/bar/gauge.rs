@@ -321,11 +321,18 @@ impl Gauge {
         let mut top = 62.0;
         let (mut field, mut hint) = (None, String::new());
         if widget == "clipboard" && self.clips.editing.is_none() {
-            hint = words.get("clip.search").into();
+            let (key, says, most) = match self.clips.naming {
+                Some(_) => ("clip.nameIt", &self.written, 60),
+                None => ("clip.search", &self.clips.query, 200),
+            };
+            hint = words.get(key).into();
             let at = [PAD, top, INNER, 32.0];
             cells.push(Cell::new(at, Look::Field, &*hint).stays());
-            field = Some(Field::new(&self.clips.query, 200));
+            field = Some(Field::new(says, most));
             top += 42.0;
+            if self.clips.naming.is_none() {
+                top = self.clips.over(&mut cells, [PAD, top, INNER], words);
+            }
         }
         let end = match widget {
             "media" => song(&mut cells, top, on),

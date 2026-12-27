@@ -18,6 +18,9 @@ pub(crate) struct ClipEntry {
     /// A picture instead of a text (clipboard_images.rs has it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) image: Option<ClipImage>,
+    /// What the person calls it, of what is kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) name: String,
 }
 
 pub(crate) const CLIP_HISTORY_MAX: usize = 60;
@@ -374,11 +377,10 @@ fn clip_push(cfg: &Config, text: String, image: Option<ClipImage>) {
             // Already the most recent entry — nothing changed.
             pruned || !cfg.clipboard_persist
         } else {
-            let (favorite, private) = hist
-                .iter()
-                .find(|entry| same(entry))
-                .map(|entry| (entry.favorite, entry.private))
-                .unwrap_or((false, false));
+            let had = hist.iter().find(|entry| same(entry));
+            let (favorite, private, name) = had
+                .map(|entry| (entry.favorite, entry.private, entry.name.clone()))
+                .unwrap_or_default();
             hist.retain(|e| !same(e)); // de-dupe: re-copying an older entry moves it up
             hist.insert(
                 0,
@@ -389,6 +391,7 @@ fn clip_push(cfg: &Config, text: String, image: Option<ClipImage>) {
                     favorite,
                     private,
                     image,
+                    name,
                 },
             );
             clip_prune_locked(&mut hist, cfg);
@@ -531,6 +534,17 @@ pub(crate) async fn clipboard_favorite(id: u64, favorite: bool) {
     })
     .await;
 }
+/// What is called something is kept.
+pub(crate) async fn clipboard_name(id: u64, name: String) {
+    clip_edit(move |hist, cfg| {
+        if let Some(entry) = hist.iter_mut().find(|entry| entry.id == id) {
+            entry.name = name.trim().chars().take(60).collect();
+            entry.favorite |= !entry.name.is_empty();
+        }
+        clip_prune_locked(hist, cfg);
+    })
+    .await;
+}
 pub(crate) async fn clipboard_private(id: u64, private: bool) {
     clip_edit(move |hist, _| {
         if let Some(entry) = hist.iter_mut().find(|entry| entry.id == id) {
@@ -555,6 +569,7 @@ mod prune_tests {
             favorite,
             private: false,
             image: None,
+            name: String::new(),
         }
     }
 
@@ -589,6 +604,7 @@ mod prune_tests {
                 height: 1,
                 bytes: clipboard_images::MAX_TOTAL / 2,
             }),
+            name: String::new(),
             ..entry(id, favorite)
         };
         let mut hist = vec![

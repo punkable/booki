@@ -879,6 +879,99 @@ fn says(pen: &Pen, at: Box4, said: Option<&Said>, scene: Scene, mood: &Mood) -> 
     pen.words(&said.value, text, value, mood.ink(0.78))
 }
 
+/// Something that was copied. What pressing it does is said under the hand,
+/// and that it was done, where it was done.
+fn copied(pen: &Pen, one: &super::clips::Face, at: Box4, mood: &Mood) -> Result<()> {
+    let [x, y, w, h] = at;
+    let round = Corner::Round(CARD);
+    let mut ink = mood.ink(1.0);
+    let mut photo = false;
+    if let Some(colour) = one.colour {
+        pen.plate(at, round, (colour, 1.0))?;
+        let dark = crate::colour::luminance(colour) > 0.36;
+        ink = (if dark { [18; 3] } else { [255; 3] }, 1.0);
+        if mood.over || mood.pressed {
+            pen.plate(at, round, (ink.0, 0.07))?;
+        }
+    } else if let Some((picture, stand)) = &one.photo {
+        match (mood.find)(picture) {
+            Some(pixels) => {
+                pen.cover(&pixels, at, round)?;
+                photo = true;
+                ink = ([255; 3], 1.0);
+            }
+            None => {
+                pen.plate(at, round, mood.ink(0.06))?;
+                face(pen, picture, stand, centered(at, 32.0), mood)?;
+            }
+        }
+    } else {
+        let light = match (mood.pressed, mood.over) {
+            (true, _) => 0.06,
+            (_, true) => 0.1,
+            _ => 0.05,
+        };
+        pen.plate(at, round, mood.ink(light))?;
+    }
+    if one.done || one.nth.is_some() || (mood.over && photo) {
+        pen.line(at, round, 1.5, (mood.skin.mark, 1.0))?;
+    } else {
+        pen.line(at, round, 1.0, mood.ink(0.08))?;
+    }
+    const IN: f32 = 12.0;
+    let room = w - IN * 2.0;
+    let mut top = y + 11.0;
+    if !one.title.is_empty() {
+        let mut from = x + IN;
+        if !one.glyph.is_empty() {
+            let mark = [from, top + 1.0, 14.0, 14.0];
+            pen.glyph(one.glyph, mark, (ink.0, ink.1 * 0.8))?;
+            from += 20.0;
+        }
+        let place = [from, top - 1.0, x + w - IN - from, 18.0];
+        pen.words(&one.title, place, Type::new(12.5, 600), ink)?;
+        top += 21.0;
+    }
+    let tall = y + h - 32.0 - top;
+    if !one.text.is_empty() && tall > 14.0 {
+        let mut how = Type::new(12.0, 400);
+        (how.lines, how.top) = ((tall / 16.2).max(1.0) as u32, true);
+        let part = if one.title.is_empty() { 1.0 } else { 0.72 };
+        pen.words(&one.text, [x + IN, top, room, tall], how, (ink.0, part))?;
+    }
+    let foot = [x + 8.0, y + h - 31.0, 0.0, 23.0];
+    let says = one.done || (mood.over && !mood.pressed) || one.nth.is_some();
+    if says {
+        let key = match one.nth {
+            Some(nth) if !one.done => format!("{nth}"),
+            _ => one.key.clone(),
+        };
+        let how = Type::new(11.5, 600);
+        let glyph = if one.done { "check" } else { "copy" };
+        let long = pen.wide(&key, how).ceil();
+        let own = [foot[0], foot[1], long + 33.0, foot[3]];
+        pen.plate(own, Corner::Round(8.0), (mood.skin.accent, 1.0))?;
+        let on = (mood.skin.on_accent, 1.0);
+        pen.glyph(glyph, [own[0] + 8.0, own[1] + 5.5, 12.0, 12.0], on)?;
+        let words = [own[0] + 25.0, own[1], long + 2.0, own[3]];
+        return pen.words(&key, words, how, on);
+    }
+    let how = Type::new(11.0, 400);
+    if photo {
+        let long = pen.wide(&one.info, how).ceil().min(room - 60.0);
+        let own = [foot[0], foot[1], long + 16.0, foot[3]];
+        pen.plate(own, Corner::Round(8.0), ([0; 3], 0.62))?;
+        return pen.words(
+            &one.info,
+            [own[0] + 8.0, own[1], long + 2.0, own[3]],
+            how,
+            ink,
+        );
+    }
+    let place = [x + IN, foot[1], room - 52.0, foot[3]];
+    pen.words(&one.info, place, how, (ink.0, 0.72))
+}
+
 fn light(pen: &Pen, at: Box4, radius: f32, mood: &Mood) -> Result<()> {
     if mood.over || mood.pressed {
         let part = if mood.pressed { 0.05 } else { 0.09 };
@@ -1163,6 +1256,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 pen.words(&cell.name, words, Type::new(11.5, 400), ([255; 3], 1.0))?;
             }
         }
+        Look::Copied(one) => copied(pen, one, at, mood)?,
         Look::Widget(card) => {
             if card.variant == "solid" || cell.detail.is_empty() {
                 draw::card_alone(pen, card, at, mood.skin, mood.find, mood.over)?;
@@ -1256,6 +1350,11 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Chip(glyph) => {
             pen.plate(at, Corner::Round(9.0), mood.ink(0.12))?;
             pen.glyph(glyph, centered(at, w * 0.52), mood.ink(1.0))?;
+        }
+        Look::Veiled(glyph) => {
+            let part = if mood.over { 0.82 } else { 0.55 };
+            pen.plate(at, Corner::Round(8.0), ([0; 3], part))?;
+            pen.glyph(glyph, centered(at, 13.0), ([255; 3], 1.0))?;
         }
         Look::Round(glyph, quiet) => {
             let side = if mood.pressed { w * 0.92 } else { w };

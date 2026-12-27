@@ -844,6 +844,23 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
         Menu::Clip(one) => {
             let does = |act: Clip| Act::Clip(act);
             all.push(row("copy", text("clip.save"), does(Clip::Copy(one.id))));
+            for (says, act) in &one.useful {
+                let glyph = match act {
+                    Clip::Fetch(_) => "download",
+                    Clip::As(_) => "copy",
+                    Clip::Wear(_) => "palette",
+                    Clip::Note(_) => "note",
+                    Clip::Remind(_) => "bell",
+                    _ => "external",
+                };
+                all.push(row(glyph, text(says), does(act.clone())));
+            }
+            if one.writes {
+                let picks = does(Clip::Pick(one.id));
+                all.push(row("plus", text("clip.pick"), picks));
+            }
+            all.push(Item::Line);
+            all.push(row("pencil", text("clip.name"), does(Clip::Name(one.id))));
             let (glyph, says) = if one.kept {
                 ("pin-off", "clip.unfavorite")
             } else {

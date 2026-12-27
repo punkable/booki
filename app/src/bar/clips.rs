@@ -27,8 +27,66 @@ pub(crate) enum Clip {
     Wear(crate::colour::Rgb),
     Note(u64),
     Remind(u64),
+    /// Only those of a sort.
+    Only(Sort),
+    /// One more to be put together with others, or not; and all of them copied
+    /// as one, or left.
+    Pick(u64),
+    Together(bool),
+    /// Give it a name; what is written is it, or it is left as it was.
+    Name(u64),
+    Named(bool),
     /// Given to OpenCode, and what comes back is shown to be read first.
     Mind(u64, Mind),
+}
+
+/// What is seen of all of it.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) enum Sort {
+    #[default]
+    All,
+    Texts,
+    Links,
+    Photos,
+}
+impl Sort {
+    const ALL: [(Self, &str); 4] = [
+        (Self::All, "clip.all"),
+        (Self::Texts, "clip.texts"),
+        (Self::Links, "clip.links"),
+        (Self::Photos, "clip.photos"),
+    ];
+    fn has(self, one: &ClipEntry) -> bool {
+        match self {
+            Self::All => true,
+            Self::Photos => one.image.is_some(),
+            Self::Links => one.image.is_none() && leads(&one.text),
+            Self::Texts => one.image.is_none() && !leads(&one.text),
+        }
+    }
+}
+/// It is a link and nothing else.
+fn leads(text: &str) -> bool {
+    let text = text.trim();
+    let web = text.starts_with("https://") || text.starts_with("http://");
+    web && !text.contains(char::is_whitespace)
+}
+
+/// How one of them is seen: as what it is.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub(crate) struct Face {
+    pub photo: Option<(Picture, super::tiles::Stand)>,
+    pub colour: Option<crate::colour::Rgb>,
+    pub glyph: &'static str,
+    pub title: String,
+    pub text: String,
+    /// When it was copied, and what else is good to know.
+    pub info: String,
+    /// What pressing it does, or that it was done.
+    pub key: String,
+    pub done: bool,
+    /// Which one it is of those that go together.
+    pub nth: Option<usize>,
 }
 
 /// What OpenCode can do with a text.
@@ -61,10 +119,12 @@ pub(crate) const RULES: &str = "\"do\" says what to do with \"text\", which the 
     plain words what it is or means. Answer {\"text\": \"the result and nothing else\"}.";
 
 /// One of them, as its menu needs it.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(crate) struct Which {
     pub id: u64,
     pub kept: bool,
+    /// What is useful of what it is, by its word.
+    pub useful: Vec<(&'static str, Clip)>,
     pub private: bool,
     /// It can be written in: it is a text, and not a whole book.
     pub writes: bool,
@@ -88,6 +148,11 @@ pub(crate) struct Clips {
     pub stays: bool,
     /// The one that is written in.
     pub editing: Option<u64>,
+    pub only: Sort,
+    /// Those that will be copied as one, in the order they were chosen.
+    pub picks: Vec<u64>,
+    /// The one that is given a name.
+    pub naming: Option<u64>,
     /// The one OpenCode is at.
     pub minding: Option<u64>,
 }
@@ -166,8 +231,11 @@ impl Clips {
             }
             None => entry.text.clone(),
         };
-        let all = self.all.iter().flatten();
-        let found = all.filter(|one| query.is_empty() || says(one).to_lowercase().contains(&query));
+        let all = self.all.iter().flatten().filter(|one| self.only.has(one));
+        let found = all.filter(|one| {
+            let called = one.name.to_lowercase().contains(&query);
+            query.is_empty() || called || says(one).to_lowercase().contains(&query)
+        });
         let (kept, rest) = found.partition(|one| one.favorite);
         [kept, rest]
     }
@@ -175,6 +243,81 @@ impl Clips {
     /// What Return copies.
     pub(crate) fn first(&self, words: &Words) -> Option<u64> {
         self.found(words).iter().flatten().next().map(|one| one.id)
+    }
+
+    /// What there is now, each where it was while it is being looked at: what is
+    /// copied again does not jump away from under the hand.
+    pub(crate) fn renew(&mut self, mut now: Vec<ClipEntry>) {
+        let old = self.all.take().unwrap_or_default();
+        let place = |one: &ClipEntry| {
+            let same = |had: &ClipEntry| had.text == one.text && had.image == one.image;
+            old.iter().position(same)
+        };
+        // Copied again, it is another one for the history.
+        let again = |id: &mut u64| {
+            let Some(had) = old.iter().find(|had| had.id == *id) else {
+                return;
+            };
+            let same = |one: &&ClipEntry| one.text == had.text && one.image == had.image;
+            if let Some(one) = now.iter().find(same) {
+                *id = one.id;
+            }
+        };
+        let own = self.copied.iter_mut().chain(&mut self.picks);
+        own.chain(&mut self.naming).for_each(again);
+        now.sort_by_key(|one| place(one).map_or(0, |at| at + 1));
+        self.picks.retain(|id| now.iter().any(|one| one.id == *id));
+        self.all = Some(now);
+    }
+
+    /// Those that were chosen, as one text.
+    pub(crate) fn together(&self) -> String {
+        let all = self.picks.iter().filter_map(|id| self.get(*id));
+        let all: Vec<&str> = all.map(|one| one.text.as_str()).collect();
+        all.join("\n")
+    }
+
+    /// Over the list: which sorts are seen, or what is done with those chosen.
+    pub(crate) fn over(&self, cells: &mut Vec<Cell>, [x, y, wide]: [f32; 3], words: &Words) -> f32 {
+        if !self.picks.is_empty() {
+            let many = words.with("clip.chosen", "n", &self.picks.len().to_string());
+            let look = Look::Words {
+                size: 12.5,
+                bold: true,
+                quiet: false,
+                middle: false,
+            };
+            cells.push(Cell::new([x + 4.0, y, 100.0, 32.0], look, many).stays());
+            let says = words.get("clip.together");
+            let long = says.chars().count() as f32 * 7.2 + 30.0;
+            let place = [x + wide - 36.0 - long, y, long, 32.0];
+            let look = Look::Button {
+                glyph: "",
+                kind: Kind::Primary,
+            };
+            let does = Act::Clip(Clip::Together(true));
+            cells.push(Cell::new(place, look, says).does(does).stays());
+            let place = [x + wide - 32.0, y, 32.0, 32.0];
+            let leaves = Cell::new(place, Look::Icon("x"), words.get("clip.cancel"));
+            let leaves = leaves.does(Act::Clip(Clip::Together(false)));
+            cells.push(leaves.stays());
+            return y + 40.0;
+        }
+        let all = || self.all.iter().flatten();
+        let some = |sort: &&(Sort, &str)| sort.0 == self.only || all().any(|one| sort.0.has(one));
+        let sorts: Vec<_> = Sort::ALL.iter().filter(some).collect();
+        if sorts.len() < 3 {
+            return y; // all of it is of one sort
+        }
+        cells.push(Cell::new([x, y, wide, 34.0], Look::Tray, "").stays());
+        let each = (wide - 6.0) / sorts.len() as f32;
+        for (nth, (sort, says)) in sorts.into_iter().enumerate() {
+            let place = [x + 3.0 + nth as f32 * each, y + 3.0, each, 28.0];
+            let one = Cell::new(place, Look::Segment, words.get(says));
+            let one = one.chosen(*sort == self.only);
+            cells.push(one.does(Act::Clip(Clip::Only(*sort))).stays());
+        }
+        y + 42.0
     }
 
     pub(crate) fn get(&self, id: u64) -> Option<&ClipEntry> {
@@ -238,8 +381,6 @@ impl Clips {
             cells.push(Cell::new([x, y, wide, 52.0], look, words.get(says)));
             return y + 56.0;
         }
-        let many = self.all.as_ref().map_or(0, Vec::len);
-        let compact = self.compact || many > 18;
         let parted = !found[0].is_empty();
         for (part, title) in found
             .iter()
@@ -252,9 +393,13 @@ impl Clips {
                 cells.push(Cell::new([x, y, wide, 24.0], Look::Label, words.get(title)));
                 y += 28.0;
             }
-            for one in part {
-                y = self.row(cells, [x, y, wide], one, compact, (words, now));
+            if self.compact {
+                for one in part {
+                    y = self.row(cells, [x, y, wide], one, (words, now));
+                }
+                continue;
             }
+            y = self.grid(cells, [x, y, wide], part, (words, now));
         }
         // What it remembers and for how long is not to be guessed.
         let key = if self.stays {
@@ -267,137 +412,238 @@ impl Clips {
         y + 36.0
     }
 
-    fn row(
+    /// Cards, two by two; a photo that is wide has all the room.
+    fn grid(
         &self,
         cells: &mut Vec<Cell>,
-        [x, y, wide]: [f32; 3],
-        one: &ClipEntry,
-        compact: bool,
-        (words, now): (&Words, &Now),
+        [x, mut y, wide]: [f32; 3],
+        part: &[&ClipEntry],
+        on: (&Words, &Now),
     ) -> f32 {
-        let room = wide - IN * 2.0;
-        let mut info = words.ago(now.ms, one.ts as i64);
-        let (name, look, place, text) = match &one.image {
-            Some(image) => {
-                let (w, h) = (image.width.max(1) as f32, image.height.max(1) as f32);
-                let most: f32 = if compact { 64.0 } else { 132.0 };
-                // Never bigger than it is, and never too thin to be seen.
-                let fits = (room / w).min(most / h).min(1.0);
-                let size = [(w * fits).max(28.0), (h * fits).max(28.0)];
-                let name = words.get("clip.image");
-                let picture = Picture::Data(format!("copied:{}", image.id));
-                let look = Look::Photo(picture, stand(name, "", "file"));
-                info = format!("{info} · {} × {}", image.width, image.height);
-                let place = [x + IN, y + 10.0, size[0], size[1]];
-                (name.to_string(), look, place, String::new())
+        const GAP: f32 = 8.0;
+        const TALL: f32 = 104.0;
+        let half = (wide - GAP) / 2.0;
+        let mut left = true;
+        for (nth, one) in part.iter().enumerate() {
+            let wide_photo = one
+                .image
+                .as_ref()
+                .is_some_and(|image| image.width as f32 >= image.height as f32 * 1.2);
+            let alone = left && nth + 1 == part.len();
+            if left && (wide_photo || alone) {
+                let tall = if one.image.is_some() { 128.0 } else { 84.0 };
+                self.card(cells, [x, y, wide, tall], one, on);
+                y += tall + GAP;
+                continue;
             }
-            None => {
-                let text = shown(&one.text);
-                let lines = if compact { 1 } else { lines_of(&text) };
-                let look = Look::Words {
-                    size: 12.5,
-                    bold: false,
-                    quiet: false,
-                    middle: false,
-                };
-                let place = [x + IN, y + 8.0, room, 18.0 * lines as f32];
-                (text.clone(), look, place, text)
+            let from = if left { x } else { x + half + GAP };
+            self.card(cells, [from, y, half, TALL], one, on);
+            if !left {
+                y += TALL + GAP;
             }
-        };
-        let is = match one.image {
-            Some(_) => What::Text,
-            None => sense::what(&one.text, now),
-        };
-        let mut chips = useful(one.id, &is);
-        if compact {
-            chips.clear();
+            left = !left;
         }
-        let mut foot = place[1] + place[3] + 2.0;
-        let beside = foot + 4.0;
-        if !chips.is_empty() {
-            foot += 34.0;
-        }
-        let copied = self.copied == Some(one.id);
-        if self.minding == Some(one.id) {
-            info = words.get("clip.thinks").into();
-        } else if let Some(kind) = kind_of(&is) {
-            info = format!("{} · {info}", words.get(kind));
-        }
-        let tall = foot + 28.0 - y;
-        let which = Which {
+        y
+    }
+
+    fn which(&self, one: &ClipEntry, is: &What) -> Which {
+        Which {
             id: one.id,
             kept: one.favorite,
+            useful: useful(one.id, is),
             private: one.private,
             writes: one.image.is_none() && one.text.len() <= crate::clipboard::CLIP_EDIT_MAX,
             minds: !one.private
                 && one.image.is_none()
                 && one.text.trim().chars().count() > 2
                 && !crate::assistant::tells_a_secret(&one.text),
+        }
+    }
+
+    /// When it was copied, and what else is good to know of it.
+    fn info(&self, one: &ClipEntry, is: &What, (words, now): (&Words, &Now)) -> String {
+        let ago = words.ago(now.ms, one.ts as i64);
+        if self.minding == Some(one.id) {
+            return words.get("clip.thinks").into();
+        }
+        match (&one.image, kind_of(is)) {
+            (Some(image), _) => format!("{ago} · {} × {}", image.width, image.height),
+            (None, Some(kind)) => format!("{} · {ago}", words.get(kind)),
+            _ => ago,
+        }
+    }
+
+    fn card(&self, cells: &mut Vec<Cell>, at: [f32; 4], one: &ClipEntry, on: (&Words, &Now)) {
+        let [x, y, w, h] = at;
+        let words = on.0;
+        let is = match one.image {
+            Some(_) => What::Text,
+            None => sense::what(&one.text, on.1),
         };
-        let row = Cell::new([x, y, wide, tall], Look::Plate, name)
-            .says(&*info)
-            .does(Act::Clip(Clip::Copy(one.id)))
-            .menu(Menu::Clip(which));
-        cells.push(row.chosen(copied));
-        cells.push(Cell::new(place, look, text));
-        let mut left = x + IN;
-        if let What::Colour(colour) = is {
-            // It is seen, and not only read.
-            let at = [x + wide - IN - 22.0, y + 7.0, 22.0, 22.0];
-            cells.push(Cell::new(at, Look::Swatch(colour), ""));
-        }
-        for (says, act) in chips {
-            let says = words.get(says);
-            let long = (says.chars().count() as f32 * 7.6 + 22.0).min(room);
-            if left + long > x + wide - IN {
-                break;
+        let text = shown(&one.text);
+        let done = self.copied == Some(one.id);
+        let nth = self.picks.iter().position(|id| *id == one.id);
+        let key = if done { "clip.copied" } else { "clip.save" };
+        let mut face = Face {
+            info: self.info(one, &is, on),
+            key: words.get(key).into(),
+            done,
+            nth: nth.map(|nth| nth + 1),
+            ..Default::default()
+        };
+        let name = match &one.image {
+            Some(image) => {
+                let picture = Picture::Data(format!("copied:{}", image.id));
+                let name = words.get("clip.image");
+                face.photo = Some((picture, stand(name, "", "file")));
+                name.to_string()
             }
-            let kind = Kind::Plain;
-            let look = Look::Button { glyph: "", kind };
-            let at = [left, beside, long, 26.0];
-            cells.push(Cell::new(at, look, says).does(Act::Clip(act)));
-            left += long + 6.0;
+            None => text.clone(),
+        };
+        match &is {
+            What::Link(..) => {
+                let bare = text.split_once("://").map_or(&*text, |(_, rest)| rest);
+                let bare = bare.trim_start_matches("www.");
+                let (host, rest) = bare.split_once('/').unwrap_or((bare, ""));
+                face.glyph = "globe";
+                face.title = host.into();
+                face.text = rest.trim_end_matches('/').replace('/', " › ");
+            }
+            What::Colour(colour) => {
+                face.colour = Some(*colour);
+                face.title = text;
+            }
+            What::Path(_) => {
+                let path = text.trim_matches('"');
+                let (on, name) = path.rsplit_once(['\\', '/']).unwrap_or(("", path));
+                face.glyph = "folder";
+                (face.title, face.text) = (name.into(), on.into());
+            }
+            _ => face.text = text,
         }
-        let mut from = x + IN;
-        if one.private {
-            let at = [from, foot + 6.0, 13.0, 13.0];
-            cells.push(Cell::new(at, Look::Mark("lock", Kind::Quiet), ""));
-            from += 19.0;
+        if !one.name.is_empty() {
+            // What it was called goes before what it is.
+            if face.text.is_empty() {
+                face.text = std::mem::take(&mut face.title);
+            }
+            face.title = one.name.clone();
+            face.glyph = "";
         }
+        let which = self.which(one, &is);
+        let first = which.useful.first().cloned();
+        let does = match self.picks.is_empty() || one.image.is_some() {
+            true => Clip::Copy(one.id),
+            false => Clip::Pick(one.id),
+        };
+        let says = format!("{} · {}", face.info, face.key);
+        let card = Cell::new(at, Look::Copied(Box::new(face)), name).says(says);
+        cells.push(card.does(Act::Clip(does)).menu(Menu::Clip(which.clone())));
+        // What it is good for, and all the rest, at its foot.
+        let more = ("more", "library.more", Act::Menu(Menu::Clip(which)));
+        let first = first.and_then(|(says, act)| {
+            let glyph = match says {
+                "clip.open" if matches!(is, What::Path(_)) => "folder",
+                "clip.open" => "external",
+                "clip.write" => "send",
+                "clip.wear" => "palette",
+                "clip.remind" => "bell",
+                _ => return None,
+            };
+            Some((glyph, says, Act::Clip(act)))
+        });
+        let veil = one.image.is_some() || matches!(is, What::Colour(_));
+        for (nth, (glyph, says, act)) in std::iter::once(more).chain(first).enumerate() {
+            let place = [x + w - 32.0 - nth as f32 * 25.0, y + h - 31.0, 24.0, 24.0];
+            let look = if veil {
+                Look::Veiled(glyph)
+            } else {
+                Look::Icon(glyph)
+            };
+            cells.push(Cell::new(place, look, words.get(says)).does(act));
+        }
+        if one.favorite || one.private {
+            let glyph = if one.private { "lock" } else { "pin" };
+            let place = [x + w - 24.0, y + 11.0, 12.0, 12.0];
+            cells.push(Cell::new(place, Look::Mark(glyph, Kind::Quiet), ""));
+        }
+    }
+
+    /// One line, for who copies a lot.
+    fn row(
+        &self,
+        cells: &mut Vec<Cell>,
+        [x, y, wide]: [f32; 3],
+        one: &ClipEntry,
+        on: (&Words, &Now),
+    ) -> f32 {
+        const TALL: f32 = 38.0;
+        let words = on.0;
+        let is = match one.image {
+            Some(_) => What::Text,
+            None => sense::what(&one.text, on.1),
+        };
+        let mark = [x + 9.0, y + 8.0, 22.0, 22.0];
+        let (name, look) = match &one.image {
+            Some(image) => {
+                let name = words.get("clip.image");
+                let picture = Picture::Data(format!("copied:{}", image.id));
+                let look = Look::Small(picture, stand(name, "", "file"));
+                (format!("{name} · {} × {}", image.width, image.height), look)
+            }
+            None => {
+                let look = match &is {
+                    What::Colour(colour) => Look::Swatch(*colour),
+                    What::Link(..) => Look::Mark("globe", Kind::Quiet),
+                    What::Mail(_) => Look::Mark("send", Kind::Quiet),
+                    What::When(..) => Look::Mark("calendar", Kind::Quiet),
+                    What::Path(_) => Look::Mark("folder", Kind::Quiet),
+                    What::Text => Look::Mark("note", Kind::Quiet),
+                };
+                (shown(&one.text), look)
+            }
+        };
+        let mark = match look {
+            Look::Mark(..) => [mark[0] + 4.0, mark[1] + 4.0, 14.0, 14.0],
+            _ => mark,
+        };
+        let done = self.copied == Some(one.id);
+        let chosen = self.picks.contains(&one.id);
+        let which = self.which(one, &is);
+        let does = match self.picks.is_empty() || one.image.is_some() {
+            true => Clip::Copy(one.id),
+            false => Clip::Pick(one.id),
+        };
+        let row = Cell::new([x, y, wide, TALL], Look::Plate, &*name)
+            .says(self.info(one, &is, on))
+            .does(Act::Clip(does))
+            .menu(Menu::Clip(which.clone()));
+        cells.push(row.chosen(done || chosen));
+        cells.push(Cell::new(mark, look, ""));
+        let says = if one.name.is_empty() {
+            &name
+        } else {
+            &one.name
+        };
         let look = Look::Words {
-            size: 11.0,
-            bold: false,
-            quiet: true,
+            size: 12.5,
+            bold: !one.name.is_empty(),
+            quiet: false,
             middle: false,
         };
-        // To copy it is what one comes for: it is said in words, and that it
-        // was done too. The rest of the card does the same.
-        let (glyph, says) = match copied {
-            true => ("check", words.get("clip.copied")),
-            false => ("copy", words.get("clip.save")),
+        let end = x + wide - 32.0;
+        let place = [x + 40.0, y, end - x - 74.0, TALL];
+        cells.push(Cell::new(place, look, says.as_str()));
+        let (glyph, says) = match done {
+            true => ("check", "clip.copied"),
+            false => ("copy", "clip.save"),
         };
-        let long = says.chars().count() as f32 * 7.2 + 38.0;
-        let copy = [x + wide - 70.0 - long, foot - 2.0, long, 26.0];
-        let kind = if copied { Kind::Primary } else { Kind::Plain };
+        let copy = [end - 28.0, y + 6.0, 26.0, 26.0];
         let does = Act::Clip(Clip::Copy(one.id));
-        cells.push(Cell::new(copy, Look::Button { glyph, kind }, says).does(does));
-        let place = [from, foot, copy[0] - 6.0 - from, 24.0];
-        cells.push(Cell::new(place, look, info));
-        let (glyph, says) = if one.favorite {
-            ("pin-off", "clip.unfavorite")
-        } else {
-            ("pin", "clip.favorite")
-        };
-        let keeps = Act::Clip(Clip::Keep(one.id, !one.favorite));
-        let more = Act::Menu(Menu::Clip(which));
-        for (nth, (glyph, says, act)) in [(glyph, says, keeps), ("more", "library.more", more)]
-            .into_iter()
-            .enumerate()
-        {
-            let at = [x + wide - 66.0 + nth as f32 * 30.0, foot - 2.0, 28.0, 26.0];
-            cells.push(Cell::new(at, Look::Icon(glyph), words.get(says)).does(act));
-        }
-        y + tall + 6.0
+        cells.push(Cell::new(copy, Look::Icon(glyph), words.get(says)).does(does));
+        let more = [end, y + 6.0, 26.0, 26.0];
+        let does = Act::Menu(Menu::Clip(which));
+        cells.push(Cell::new(more, Look::Icon("more"), words.get("library.more")).does(does));
+        y + TALL + 5.0
     }
 }
 
@@ -438,15 +684,17 @@ mod tests {
             Some(Act::Clip(Clip::Copy(id))) => Some((id, cell.at)),
             _ => None,
         };
-        // Each card copies, wherever it is pressed, and has a button that says so.
-        let (cards, keys): (Vec<_>, Vec<_>) = cells
-            .iter()
-            .filter(|cell| copy(cell).is_some())
-            .partition(|cell| cell.look == Look::Plate);
-        assert_eq!(cards.len(), keys.len());
-        for key in &keys {
-            let done = copy(key).map(|one| one.0) == clips.copied;
-            assert_eq!(key.name, if done { "Copied" } else { "Copy" });
+        let cards: Vec<_> = cells.iter().filter(|cell| copy(cell).is_some()).collect();
+        // Each says what pressing it does, and the one that was, that it was.
+        for card in &cards {
+            let Look::Copied(face) = &card.look else {
+                panic!("{card:?}");
+            };
+            let done = copy(card).map(|one| one.0) == clips.copied;
+            assert_eq!(
+                (face.done, &*face.key),
+                (done, if done { "Copied" } else { "Copy" })
+            );
         }
         cards.into_iter().filter_map(copy).collect()
     }
@@ -456,9 +704,62 @@ mod tests {
         let all = copies(&clips(""));
         let ids: Vec<_> = all.iter().map(|one| one.0).collect();
         assert_eq!(ids, [2, 1, 3]);
-        for pair in all.windows(2) {
-            assert!(pair[0].1[1] + pair[0].1[3] <= pair[1].1[1]);
+        for (nth, (_, a)) in all.iter().enumerate() {
+            for (_, b) in &all[nth + 1..] {
+                let beside = a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0];
+                assert!(beside || a[1] + a[3] <= b[1], "{a:?} {b:?}");
+            }
         }
+    }
+
+    #[test]
+    fn what_is_copied_again_stays_where_it_is_and_says_so() {
+        let mut clips = clips("");
+        clips.copied = Some(3);
+        clips.picks = vec![1, 2];
+        // The history puts it the first, as another one.
+        let all = json!([
+            { "id": 9, "text": "", "ts": 5_000, "private": true, "image": { "id": "p", "width": 1920, "height": 1080, "bytes": 9 } },
+            { "id": 1, "text": "Hello  \n\n  world", "ts": 1_000 },
+            { "id": 2, "text": "https://example.com", "ts": 1_000, "favorite": true }
+        ]);
+        clips.renew(serde_json::from_value(all).unwrap());
+        let ids =
+            |clips: &Clips| -> Vec<u64> { clips.all.iter().flatten().map(|one| one.id).collect() };
+        assert_eq!((ids(&clips), clips.copied), (vec![1, 2, 9], Some(9)));
+        assert_eq!(clips.together(), "Hello  \n\n  world\nhttps://example.com");
+        // Something new goes before them all.
+        let mut more = clips.all.clone().unwrap();
+        more.insert(
+            0,
+            ClipEntry {
+                id: 10,
+                text: "new".into(),
+                ..more[0].clone()
+            },
+        );
+        clips.renew(more);
+        assert_eq!(ids(&clips), [10, 1, 2, 9]);
+    }
+
+    #[test]
+    fn each_sort_is_apart_and_only_when_there_are_some() {
+        let mut clips = clips("");
+        let over = |clips: &Clips| -> Vec<String> {
+            let mut cells = Vec::new();
+            clips.over(&mut cells, [14.0, 0.0, 292.0], words("en"));
+            let acts = cells.into_iter().filter(|cell| cell.act.is_some());
+            acts.map(|cell| cell.name).collect()
+        };
+        assert_eq!(over(&clips), ["All", "Text", "Links", "Photos"]);
+        clips.only = Sort::Links;
+        assert_eq!(copies(&clips).len(), 1);
+        clips.only = Sort::All;
+        clips.picks = vec![1];
+        assert_eq!(over(&clips), ["Copy as one", "Cancel"]);
+        clips.picks.clear();
+        clips.all.as_mut().unwrap().truncate(1);
+        assert!(over(&clips).is_empty());
     }
 
     #[test]
