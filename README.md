@@ -230,6 +230,7 @@ It understands what you want to do
 - Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.
 - Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.
 - Right-click a widget to choose its shape over the dock: press one and it changes at once.
+- The player, made again: the cover fills its side, gives its colour to the card and is the button.
 - A widget is made longer or shorter by pulling its end, right on the dock.
 - Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.
 - Make the right-click menus yours: what they have, in what order, and things of your own.
@@ -238,6 +239,7 @@ It understands what you want to do
 - Profiles say why they are on, and can be put on by a game or your headphones.
 - Updating Booki has its own page, and tells you what you gain and each step.
 - Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.
+- Dew, a new look if you want it: a clear glass with the colours of your wallpaper very much alive, and a small bounce.
 - Appearance plays each change in its viewer and tells in a line what it does, movement too.
 - System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.
 - The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.
