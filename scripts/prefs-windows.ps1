@@ -222,11 +222,14 @@ function Find-On([string]$Class, [string]$Like) {
   }
 }
 function Push-At($At) { if (-not $At) { return $false }; foreach ($n in 6..0) { $null = [Booki.Win]::SetCursorPos($At[0] - 4 * $n, $At[1]); Start-Sleep -Milliseconds 20 }; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 50; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); $true }
-# A group: how it is seen, its panel, its edition, a menu for each place, and one move to open an app.
-function Test-Groups {
+function Set-Groups {
   $app = { param($id, $name, $path) @{ id = $id; kind = 'app'; name = $name; path = "C:/Windows/$path" } }
   $many = @((& $app 'g1' 'Paint' 'System32/mspaint.exe'), (& $app 'g2' 'Notepad' 'System32/notepad.exe'), (& $app 'g3' 'Explorer' 'explorer.exe'), (& $app 'g4' 'Task Manager' 'System32/Taskmgr.exe'), (& $app 'g5' 'Registry' 'regedit.exe'), (& $app 'g6' 'Character Map' 'System32/charmap.exe'))
   $script:more = @(@{ id = 'six'; kind = 'group'; name = 'Seis cosas'; children = $many }, @{ id = 'three'; kind = 'group'; name = 'Tres'; children = @($many[0..2] | ForEach-Object { $one = $_.Clone(); $one.id += 'b'; $one }) }, @{ id = 'drawn'; kind = 'group'; name = 'Dibujo'; style = @{ glyph = 'heart'; color = '#bb2649' }; children = @($many[3..4] | ForEach-Object { $one = $_.Clone(); $one.id += 'c'; $one }) })
+}
+# A group: how it is seen, its panel, its edition, a menu for each place, and one move to open an app.
+function Test-Groups {
+  Set-Groups
   foreach ($look in 'mosaic', 'lead') {
     $tone = $(if ($look -eq 'mosaic') { 'dark' } else { 'light' }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es'; groupLook = $look }
     Start-Settings "prefs-groups-$look" $tone '' $true; Start-Sleep 9; Save-Screen "groups-$look"
@@ -242,7 +245,11 @@ function Test-Groups {
     }
     Stop-Settings "prefs-groups-$look"
   }
-  # Pressed, taken to an app and let go.
+  Test-Slide
+}
+# Pressed, taken to an app and let go.
+function Test-Slide {
+  Set-Groups
   Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
   $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; groupLook = 'lead'; groupOpens = 'list' }; Start-Settings 'prefs-groups-list' 'dark' '' $true; Start-Sleep 9
   $at = Find-On 'BookiHands' 'Seis cosas*'; $null = [Booki.Win]::SetCursorPos($at[0], $at[1]); Start-Sleep -Milliseconds 150; [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 600; Save-Screen 'groups-list-pressed'
@@ -340,7 +347,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Slide; return; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

@@ -119,6 +119,8 @@ impl Stage {
                     self.wake();
                 }
                 Hand::Left => {
+                    #[cfg(debug_assertions)]
+                    log::info!("TRACE left pressed={}", hands::pressed());
                     // A click that lost its hand ends where nobody hears of it.
                     let ended = |press: &Press| press.drag.is_none() && !press.edge;
                     if self.press.as_ref().is_some_and(ended) && !hands::pressed() {
@@ -156,6 +158,12 @@ impl Stage {
                     self.hands.hold();
                 }
                 Hand::Lost => {
+                    #[cfg(debug_assertions)]
+                    log::info!(
+                        "TRACE lost pressed={} slides={:?}",
+                        hands::pressed(),
+                        self.press.as_ref().map(|p| p.slides)
+                    );
                     if self.press.as_ref().is_some_and(|press| press.edge) {
                         self.press = None;
                         self.put_bar(true);
@@ -204,13 +212,27 @@ impl Stage {
         }
         self.open_flyout(&id, self.beside_tile(Some(at)), false);
         // What opens may take the hand.
-        self.hands.hold();
+        let _held = self.hands.hold();
+        #[cfg(debug_assertions)]
+        log::info!(
+            "TRACE slide_begins held={_held} press={}",
+            self.press.is_some()
+        );
     }
 
     /// Let go: on one of the list it opens it; where it began the list stays;
     /// anywhere else it was thought better of.
     fn end_slide(&mut self) {
         let one = self.desk.fly.as_mut().and_then(super::panel::Panel::under);
+        #[cfg(debug_assertions)]
+        log::info!(
+            "TRACE end_slide one={one:?} fly={} at={:?}",
+            self.desk.fly.is_some(),
+            self.desk
+                .fly
+                .as_ref()
+                .and_then(super::panel::Panel::pointer)
+        );
         if let Some(act) = one {
             self.use_in_flyout(act, hands::held());
         } else if self.over.is_none() || self.touched().is_none() {
@@ -361,6 +383,13 @@ impl Stage {
             (x - press.from[0]).hypot(y - press.from[1]) >= 6.0 && !press.edge && !press.beside
         };
         let at = self.on_bar();
+        #[cfg(debug_assertions)]
+        log::info!(
+            "TRACE up press={} slides={:?} drag={:?}",
+            self.press.is_some(),
+            self.press.as_ref().map(|p| p.slides),
+            self.press.as_ref().map(|p| p.drag.is_some())
+        );
         if at
             .zip(self.press.as_ref())
             .is_some_and(|(at, press)| far(at, press))
