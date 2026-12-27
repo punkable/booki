@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.5.0/Booki_2.5.0_x64-setup.exe"><b>Download for Windows v2.5.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.5.0/Booki_2.5.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.5.0.md">What's new v2.5.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.6.0/Booki_2.6.0_x64-setup.exe"><b>Download for Windows v2.6.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.6.0/Booki_2.6.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.6.0.md">What's new v2.6.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -209,47 +209,25 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.5.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.6.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.5.0
+## What's new in 2.6.0
 
-It understands what you want to do
+More yours, and each thing in its own way
 
-- The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.
-- Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.
-- Your calendar in Your day: paste its private link once and today's classes and meetings are there, with what is on now. Booki only reads it, and keeps the link encrypted.
-- The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.
-- With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes.
-- A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.
-- A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.
-- Widgets show their buttons when you come near: start the timer, silence, the next song.
-- What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is.
-- If you turn it on, a code to sign in that arrives in a notification is shown to copy with one press. It is read on your PC, and neither saved nor sent.
-- Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.
-- They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.
-- Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.
-- Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.
-- Right-click a widget to choose its shape over the dock: press one and it changes at once.
-- The player, made again: the cover fills its side, gives its colour to the card and is the button. Its bars follow how loud the PC sounds.
-- A widget is made longer or shorter by pulling its end, right on the dock.
-- Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.
-- Make the right-click menus yours: what they have, in what order, and things of your own.
-- You choose how clever Booki is: Basic, all on your PC, or With AI, with your own OpenCode Go plan. It is one choice for all of Booki, on Home and with a page of its own in Settings.
-- Six modes that are ready, with no AI: work, games, in peace, night, larger and smaller. Each can be undone.
-- The first start is three steps: your apps, your style, and ready.
-- Home has everything at hand: your dock, what Booki can do with it, how it hides, its theme, size and place, and the way back of what you changed. Activity keeps the rest; Dock and Notch show what they will do.
-- Buttons, switches and icons of Settings end at the same line on every page, and on a dock at a side each widget fits in its place.
-- Profiles say why they are on, and can be put on by a game or your headphones.
-- Updating Booki has its own page, and tells you what you gain and each step.
-- Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.
-- Dew, a new look if you want it: a clear glass with the colours of your wallpaper very much alive, and a small bounce.
-- Appearance plays each change in its viewer and tells in a line what it does, movement too.
-- System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.
-- The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.
+- Home gives you ideas from how you use your PC, with their numbers: a dock with only the apps of your mornings at those hours, one you open every day and is inside a group, or two that you open one after the other and are far apart. Say no to one and it does not come back.
+- With your OpenCode Go plan it can think of more for you. Before asking you read the whole list of what goes: your apps, on how many days and at what hours.
+- Write it for me: type “reply yes, but better on Thursday” in the launcher and the text is there to copy. Then shorter, more formal or in another language. Only what you type goes to OpenCode.
+- Put a messy folder in order, by type or by month, all on your PC. You see what would go where, leave out what you want, and only then it is done. It deletes nothing, writes over nothing, and can be undone, also another day.
+- With your OpenCode plan it also goes by what the names say: bills, a course, a trip, with clearer names if you want them. Only the names go, and you read them before.
+- Folders of Windows, of programs and of projects are left alone, and so are downloads on their way.
+- A folder shows all it has: from 81 things on, the rest was not seen.
+- What you open says where it comes from: a folder or a group unfolds from its icon, a menu from where you point, and the launcher settles where it is.
+- Going into a folder, back, or to another month moves only what is inside: forward one way, back the other. A folder of a group opens in the same panel, with the way back, and one is where one was.
 
-[Full release notes](docs/releases/v2.5.0.md)
+[Full release notes](docs/releases/v2.6.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -257,9 +235,9 @@ It understands what you want to do
 
 | Version | What changed |
 |---|---|
+| [2.5.0](docs/releases/v2.5.0.md) | It understands what you want to do |
 | [2.4.0](docs/releases/v2.4.0.md) | Quick, and soft to the eye |
 | [2.3.1](docs/releases/v2.3.1.md) | Quick, calm and in its place |
-| [2.3.0](docs/releases/v2.3.0.md) | A new look, and a dock that thinks with you |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
