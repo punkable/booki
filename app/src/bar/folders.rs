@@ -5,12 +5,12 @@ use super::cards::{card, Sight};
 use super::desk::{Anchor, Known};
 use super::flyout::{before, mark, Flyout, On, State, Writing, PAGE};
 use super::hands::Held;
-use super::notes::{Button, Note};
+use super::notes::{Batch, Button, Note};
 use super::panel::{Panel, Used};
 use super::pins;
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Files, Kind, Menu, Sheet};
-use super::tiles::{name_of, player};
+use super::tiles::{name_of, player, stand, Picture};
 use super::words::words;
 use crate::config::PinnedApp;
 use crate::{directory, icon_cache, native_text};
@@ -66,6 +66,16 @@ fn drag_away(window: isize, paths: Vec<String>) -> bool {
         log::warn!("bar: files were not dragged: {error}");
     }
     taken.load(Ordering::Acquire)
+}
+
+/// What was done to some files, and how to undo it.
+pub(super) fn tell_done(batch: Batch, paths: &[String], undo: Files) {
+    let name = |path: &String| {
+        let name = path.rsplit(['\\', '/']).next();
+        name.unwrap_or(path).to_string()
+    };
+    let names = paths.iter().map(name).collect();
+    crate::bar::say(batch.note(names, Act::Files(undo), words(native_text::current())));
 }
 
 /// A folder is waited for no longer than this before it opens.
@@ -582,9 +592,37 @@ impl Stage {
                 };
                 let table = table.to_string_lossy().into_owned();
                 self.begins_moving();
-                crate::host::spawn(
-                    async move { moved(crate::files::move_paths(paths, table).await) },
-                );
+                crate::host::spawn(async move {
+                    let (all, to) = (paths.clone(), table.clone());
+                    let will = crate::util::blocking(move || crate::files::will_be(&all, &to));
+                    let will = will.await.ok().flatten();
+                    let done = crate::files::move_paths(paths.clone(), table).await;
+                    let there = |all: &Vec<[String; 2]>| {
+                        let is = |[is, was]: &[String; 2]| {
+                            Path::new(is).exists() && !Path::new(was).exists()
+                        };
+                        all.iter().all(is)
+                    };
+                    if let Some(all) = will.filter(|all| done.is_ok() && there(all)) {
+                        tell_done(Batch::Tabled, &paths, Files::PutBack(all));
+                    }
+                    moved(done);
+                });
+            }
+            Files::Unbin(paths) => {
+                self.begins_moving();
+                std::thread::spawn(move || moved(crate::files::unbin(&paths)));
+            }
+            Files::PutBack(all) => {
+                self.begins_moving();
+                std::thread::spawn(move || moved(crate::files::put_back(&all)));
+            }
+            Files::CallNear(path, written) => {
+                self.begins_moving();
+                std::thread::spawn(move || {
+                    let done = crate::files::call_near(Path::new(&path), &written);
+                    moved(done.map_err(|why| format!("{why:?}")));
+                });
             }
             Files::Pin(path) => {
                 std::thread::spawn(move || {
@@ -607,15 +645,17 @@ impl Stage {
             Files::Call(path) => self.name_file(path),
             Files::Bin(path, name) => {
                 let words = words(native_text::current());
-                let asks = words.with("trash.askOne", "name", &name);
+                let file = pins::name_of_file(&path);
+                let looks = (Picture::Of(path.clone()), stand(&file, &path, "file"));
                 let gone = Act::Trash(vec![path]);
-                let gone = Button::new("trash", words.get("trash.delete"), gone);
+                let gone = Button::new("", words.get("trash.delete"), gone);
                 let cancel = Button::new("", words.get("trash.cancel"), Act::Close);
-                self.say(
-                    Note::ask("trash", asks)
-                        .with(gone.kind(Kind::Danger))
-                        .with(cancel),
-                );
+                let note = Note::ask("trash", words.get("files.toBin")).says(name);
+                let note = note.with(gone.kind(Kind::Danger)).with(cancel);
+                self.say(Note {
+                    picture: Some(looks),
+                    ..note
+                });
             }
         }
     }
@@ -650,7 +690,17 @@ impl Stage {
             let wrong = match call(Path::new(&path), &written) {
                 Ok(()) => None,
                 Err(Unnamed::Wrong) => Some("files.name"),
-                Err(Unnamed::Taken) => Some("files.exists"),
+                Err(Unnamed::Taken) => {
+                    // What can be done about it goes with it.
+                    let words = words(native_text::current());
+                    let again = Act::Files(Files::Call(path.clone()));
+                    let both = Act::Files(Files::CallNear(path, written));
+                    let again = Button::new("", words.get("m.callFile"), again);
+                    let both = Button::new("", words.get("files.both"), both);
+                    let note = Note::failed(words.get("files.exists"));
+                    crate::bar::say(note.with(both).with(again));
+                    None
+                }
                 Err(Unnamed::Failed) => Some("files.failed"),
             };
             tell(Tell::Known(Known::Moved(None, wrong)));

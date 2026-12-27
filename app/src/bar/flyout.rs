@@ -446,6 +446,8 @@ impl Flyout {
             hint,
             tint: None,
             letters: false,
+            tone: None,
+            joint: Default::default(),
         }
     }
 
@@ -554,6 +556,8 @@ impl Flyout {
             hint,
             tint: colour_of(pin),
             letters: false,
+            tone: None,
+            joint: Default::default(),
         }
     }
 

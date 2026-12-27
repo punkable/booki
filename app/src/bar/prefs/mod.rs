@@ -521,6 +521,8 @@ impl Prefs {
             },
             tint: None,
             letters: false,
+            tone: None,
+            joint: Default::default(),
         };
         (sheet, there)
     }

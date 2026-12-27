@@ -17,7 +17,7 @@ const BAR: Duration = Duration::from_secs(30);
 
 /// The bar is there to say it. Before that nobody would show the reminder, and
 /// it would count as said: one that passed while the PC was off was lost.
-fn wait_for_bar() -> bool {
+pub(crate) fn wait_for_bar() -> bool {
     let since = std::time::Instant::now();
     while !crate::bar::here() && since.elapsed() < BAR {
         std::thread::sleep(Duration::from_millis(250));
@@ -228,7 +228,9 @@ fn told(reminder: &Reminder) -> bar::Note {
         Button::new("check", word("remind.done"), answer(true)).kind(Kind::Primary),
         Button::new("", later, answer(false)),
     ];
-    bar::Note::news("clock", reminder.text.as_str(), buttons).says(reminder.at.as_str())
+    bar::Note::news("clock", reminder.text.as_str(), buttons)
+        .says(reminder.at.as_str())
+        .toned(bar::Tone::Yours)
 }
 
 /// It was answered: it is done, or rings again in a while.

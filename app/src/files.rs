@@ -164,6 +164,117 @@ pub(crate) fn new_folder(inside: &Path, name: &str) -> std::io::Result<PathBuf> 
     }
 }
 
+/// A name that is free in that folder, as near to this one as can be.
+fn free_name(folder: &Path, name: &str, is_folder: bool) -> String {
+    let (stem, kind) = split_name(name, is_folder);
+    let taken = |name: &String| folder.join(name).symlink_metadata().is_ok();
+    let near = (2..500).map(|nth| format!("{stem} ({nth}){kind}"));
+    std::iter::once(name.to_string())
+        .chain(near)
+        .find(|name| !taken(name))
+        .unwrap_or_else(|| name.to_string())
+}
+
+/// What was written, or that with a number when there is one already.
+pub(crate) fn call_near(path: &Path, written: &str) -> Result<(), Unnamed> {
+    let was = path.file_name().and_then(|name| name.to_str());
+    let folder = path.parent().ok_or(Unnamed::Failed)?;
+    let is_folder = path.is_dir();
+    let (_, kind) = split_name(was.ok_or(Unnamed::Failed)?, is_folder);
+    let name = free_name(folder, &format!("{}{kind}", written.trim()), is_folder);
+    let stem = name.strip_suffix(kind).unwrap_or(&name);
+    call(path, stem)
+}
+
+/// Where each of them will be in that folder. None: there is one with its name
+/// there already, and what becomes of it is not known.
+pub(crate) fn will_be(paths: &[String], folder: &str) -> Option<Vec<[String; 2]>> {
+    let one = |path: &String| {
+        let name = path
+            .rsplit(['\\', '/'])
+            .next()
+            .filter(|name| !name.is_empty())?;
+        let to = Path::new(folder).join(name);
+        let free = to.symlink_metadata().is_err() && !is_in(path, folder);
+        free.then(|| [to.to_string_lossy().into_owned(), path.clone()])
+    };
+    paths.iter().map(one).collect()
+}
+
+/// They go back to where they were; nothing that is there now is written over.
+pub(crate) fn put_back(all: &[[String; 2]]) -> Result<(), String> {
+    for [is, was] in all {
+        let was = Path::new(was);
+        if was.symlink_metadata().is_ok() {
+            return Err("there is one there already".into());
+        }
+        let folder = was.parent().ok_or("it has no folder")?;
+        win::move_paths(std::slice::from_ref(is), &folder.to_string_lossy())?;
+    }
+    Ok(())
+}
+
+/// What the bin says of one of its files: when it was thrown away, and where
+/// it was.
+fn binned(about: &[u8]) -> Option<(u64, String)> {
+    let number = |at: usize| Some(u64::from_le_bytes(about.get(at..at + 8)?.try_into().ok()?));
+    let when = number(16)?;
+    // The first kind has a room of 260 letters; the second says how many.
+    let from = match number(0)? {
+        1 => 24,
+        2 => 28,
+        _ => return None,
+    };
+    let (letters, _) = about.get(from..)?.as_chunks::<2>();
+    let letters = letters.iter().map(|two| u16::from_le_bytes(*two));
+    let path: Vec<u16> = letters.take_while(|letter| *letter != 0).collect();
+    Some((when, String::from_utf16_lossy(&path)))
+}
+
+/// Out of this bin, the last one that was thrown away from that place.
+fn unbin_from(bin: &Path, path: &str) -> Result<(), String> {
+    let plain = |path: &str| path.replace('/', "\\").to_lowercase();
+    let wanted = plain(path);
+    let mut last: Option<(u64, PathBuf)> = None;
+    // One for each person of the PC; those of the others are not read.
+    for own in std::fs::read_dir(bin).map_err(|e| e.to_string())?.flatten() {
+        let Ok(all) = std::fs::read_dir(own.path()) else {
+            continue;
+        };
+        for one in all.flatten() {
+            if !one.file_name().to_string_lossy().starts_with("$I") {
+                continue;
+            }
+            let about = std::fs::read(one.path()).ok();
+            let Some((when, was)) = about.and_then(|about| binned(&about)) else {
+                continue;
+            };
+            if plain(&was) == wanted && last.as_ref().is_none_or(|(last, _)| when > *last) {
+                last = Some((when, one.path()));
+            }
+        }
+    }
+    let (_, about) = last.ok_or("it is not in the bin")?;
+    let name = about.file_name().unwrap_or_default().to_string_lossy();
+    let kept = about.with_file_name(name.replacen("$I", "$R", 1));
+    if Path::new(path).symlink_metadata().is_ok() {
+        return Err("there is one there already".into());
+    }
+    std::fs::rename(&kept, path).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&about);
+    Ok(())
+}
+
+/// Back from the bin to where they were.
+pub(crate) fn unbin(paths: &[String]) -> Result<(), String> {
+    for path in paths {
+        let drive = path.get(..2).filter(|drive| drive.ends_with(':'));
+        let drive = drive.ok_or("it is not on a disk of this PC")?;
+        unbin_from(Path::new(&format!("{drive}\\$Recycle.Bin")), path)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +303,54 @@ mod tests {
         let second = new_folder(&home, "New").unwrap();
         assert_eq!((first, second), (file("New"), file("New (2)")));
         assert!(new_folder(&file("nowhere"), "New").is_err());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn what_was_thrown_away_comes_back() {
+        let home = std::env::temp_dir().join(format!("booki-unbin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let own = home.join("bin/S-1-5");
+        std::fs::create_dir_all(&own).unwrap();
+        let was = home.join("list.txt").to_string_lossy().into_owned();
+        let about = |kind: u64, when: u64| {
+            let mut all = Vec::new();
+            for number in [kind, 3, when] {
+                all.extend(number.to_le_bytes());
+            }
+            let letters: Vec<u16> = was.encode_utf16().chain([0]).collect();
+            if kind == 2 {
+                all.extend((letters.len() as u32).to_le_bytes());
+            }
+            all.extend(letters.iter().flat_map(|letter| letter.to_le_bytes()));
+            all
+        };
+        for (name, kind, when) in [("AAA", 1, 5), ("BBB", 2, 9)] {
+            std::fs::write(own.join(format!("$I{name}.txt")), about(kind, when)).unwrap();
+            std::fs::write(own.join(format!("$R{name}.txt")), name).unwrap();
+        }
+        let bin = home.join("bin");
+        assert_eq!(unbin_from(&bin, &was), Ok(()));
+        assert_eq!(
+            std::fs::read_to_string(&was).unwrap(),
+            "BBB",
+            "the last one"
+        );
+        assert!(unbin_from(&bin, &was).is_err(), "nothing is written over");
+        assert!(own.join("$RAAA.txt").exists());
+        std::fs::remove_file(&was).unwrap();
+        assert_eq!(unbin_from(&bin, &was), Ok(()));
+        assert_eq!(std::fs::read_to_string(&was).unwrap(), "AAA");
+        assert!(unbin_from(&bin, "C:/other.txt").is_err());
+        assert!(binned(&[1, 2, 3]).is_none());
+        // One that is taken gets the next name, and what is told is true.
+        std::fs::write(home.join("one.txt"), "1").unwrap();
+        assert_eq!(call_near(&home.join("one.txt"), "list"), Ok(()));
+        assert!(home.join("list (2).txt").exists());
+        let folder = home.to_string_lossy().into_owned();
+        assert!(will_be(&["Z:/list.txt".into()], &folder).is_none());
+        let free = will_be(&["Z:/new.txt".into()], &folder).unwrap();
+        assert_eq!(free[0][1], "Z:/new.txt");
         std::fs::remove_dir_all(&home).unwrap();
     }
 

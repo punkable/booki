@@ -89,6 +89,8 @@ mod pill;
 mod pins;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod prefs;
+#[cfg(debug_assertions)]
+mod pretend;
 #[cfg(windows)]
 pub(crate) use prefs_stage::NEWS;
 #[cfg(windows)]
@@ -125,7 +127,7 @@ use crate::config::PinnedApp;
 pub(crate) use card::Agent;
 pub(crate) use hears::News;
 pub(crate) use hunt::Picks;
-pub(crate) use notes::{Button, Note};
+pub(crate) use notes::{Button, Note, Tone};
 pub(crate) use sheet::{Act, Kind};
 pub(crate) use skin::World;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -209,6 +211,8 @@ pub(crate) fn call(call: Call) {
 pub(crate) fn begin() {
     #[cfg(windows)]
     screen::start();
+    #[cfg(debug_assertions)]
+    pretend::listen();
 }
 
 #[cfg(windows)]

@@ -12,12 +12,8 @@ pub(crate) const APP_USER_MODEL_ID: &str = env!("BOOKI_ID");
 const MAX_TITLE_CHARS: usize = 200;
 const MAX_BODY_CHARS: usize = 1000;
 
-/// Blocks while Windows takes the toast; not for the UI thread.
-pub(crate) fn show(title: &str, body: &str) -> Result<(), String> {
-    win::show_toast(APP_USER_MODEL_ID, &toast_xml(title, body)?, true)
-}
-
 /// Leave it in the notification centre; `popup` also shows it on the screen.
+/// Blocks while Windows takes it; not for the UI thread.
 pub(crate) fn keep(title: &str, body: &str, popup: bool) -> Result<(), String> {
     win::show_toast(APP_USER_MODEL_ID, &toast_xml(title, body)?, popup)
 }

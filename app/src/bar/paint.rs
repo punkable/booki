@@ -670,6 +670,18 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// Nothing is left there: something else has this shape and stands on it.
+    pub(super) fn bite(&self, at: Box4, radius: f32) -> Result<()> {
+        let shape = self.shape(at, Corner::Round(radius))?;
+        let none = self.brush(([0; 3], 0.0))?;
+        unsafe {
+            self.on.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+            self.on.FillGeometry(&shape, &none, None);
+            self.on.SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+        }
+        Ok(())
+    }
+
     /// A surface of the dock: its fill, and what its material is like.
     pub(super) fn material(&self, at: Box4, radius: f32, fill: Tint, skin: &Skin) -> Result<()> {
         let round = Corner::Round(radius);

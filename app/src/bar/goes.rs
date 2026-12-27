@@ -1,6 +1,7 @@
 //! The bar and the notch come out and go, and what is due at each moment.
 use super::comings::{Habit, Move};
-use super::notes::Note;
+use super::notes::{Note, Tone};
+use super::panel::Panel;
 use super::screen::Stage;
 use super::words::words;
 use crate::config::PinnedApp;
@@ -239,9 +240,19 @@ impl Stage {
                 } else {
                     self.notch_goes_at = Some(now + Duration::from_millis(15));
                 }
+            } else if self.desk.in_notch {
+                if self.desk.said().any(Panel::covers) {
+                    self.notch.speaks(true);
+                } else {
+                    self.notch_goes_at = Some(now + Duration::from_millis(15));
+                }
             }
         }
-        if self.uncover_at.take_if(|at| now >= *at).is_some() && self.desk.card_open.is_none() {
+        if self.uncover_at.take_if(|at| now >= *at).is_some()
+            && self.desk.card_open.is_none()
+            && !self.desk.in_notch
+        {
+            self.notch.speaks(false);
             self.notch.covered(false);
             self.wake();
         }
@@ -355,6 +366,6 @@ impl Stage {
         let text = words(native_text::current()).get("notch.batteryLow");
         let mut note = Note::news("battery", text, Vec::new()).says(format!("{level:.0}%"));
         note.urgent = true;
-        self.say(note);
+        self.say(note.toned(Tone::Danger));
     }
 }

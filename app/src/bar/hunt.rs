@@ -567,6 +567,8 @@ impl Hunt {
             hint: words.get("launcher.placeholder").into(),
             tint: None,
             letters: false,
+            tone: None,
+            joint: Default::default(),
         }
     }
 }

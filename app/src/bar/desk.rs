@@ -10,12 +10,13 @@ use super::hands::Held;
 use super::hunt::{FileHit, Hunt, Things};
 use super::menu::{self, Around};
 use super::motion;
-use super::notes::{self, Button, Devices, Note, Notes};
+use super::notes::{self, Button, Devices, More, Note, Notes, Place as Where};
 use super::panel::{Panel, Used};
 use super::peek::Card;
+use super::pill::Shape;
 use super::pins::{self, Place};
 use super::screen::{tell, Stage, Tell};
-use super::sheet::{beside, Act, Kind, Menu, Sheet};
+use super::sheet::{beside, Act, Files, Joint, Kind, Menu, Sheet, Side};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::words::words;
 use crate::clipboard::ClipEntry;
@@ -103,7 +104,11 @@ pub(super) struct Desk {
     /// A folder that is being read opens then, and whether with the keyboard.
     pub fly_waits: Option<(Instant, bool)>,
     /// What the note on the screen was put next to.
-    pub note_by: Option<[f32; 4]>,
+    pub note_by: Option<([f32; 4], f32)>,
+    /// It is the notch that says it.
+    pub in_notch: bool,
+    /// How many there were to see when it was shown.
+    pub counted: usize,
     /// Files are being moved: how many times, and since when.
     pub moving: (u32, Option<Instant>),
     pub card_open: Option<Card>,
@@ -169,6 +174,8 @@ impl Default for Desk {
             card: None,
             fly_waits: None,
             note_by: None,
+            in_notch: false,
+            counted: 0,
             moving: (0, None),
             card_open: None,
             hunt: None,
@@ -219,6 +226,11 @@ impl Desk {
         ]
         .into_iter()
         .flatten()
+    }
+    /// What says something now.
+    pub(super) fn said(&self) -> impl Iterator<Item = &Panel> {
+        let both = [&self.note, &self.ask].into_iter().flatten();
+        both.filter(|panel| panel.shown)
     }
     fn all_mut(&mut self) -> impl Iterator<Item = &mut Panel> {
         [
@@ -358,7 +370,7 @@ impl Stage {
             }
             Anchor::Corner(at) => at,
             Anchor::Open => match self.what_is_open() {
-                Some([x, y, w, h]) => {
+                Some(([x, y, w, h], _)) => {
                     let along = if self.vertical() {
                         y + h / 2.0
                     } else {
@@ -382,12 +394,75 @@ impl Stage {
 
     /// Where what is open beside the bar is: what is said goes next to it, and
     /// not over it.
-    fn what_is_open(&self) -> Option<[f32; 4]> {
+    fn what_is_open(&self) -> Option<([f32; 4], f32)> {
         let desk = &self.desk;
         let card = desk.card.as_ref().filter(|_| !self.out);
         let panels = [&desk.fly, &desk.hunt_panel, &desk.gauge_panel];
         let mut all = panels.into_iter().flatten().chain(card);
-        all.find(|panel| panel.shown).map(Panel::frame)
+        let open = all.find(|panel| panel.shown)?;
+        Some((open.frame(), open.radius()))
+    }
+
+    /// The dock is away: it is the notch that says things.
+    pub(super) fn notch_speaks(&self) -> bool {
+        self.desk.notes.now.is_some() && !self.out && self.what_is_open().is_none()
+    }
+
+    /// Where what is said goes: a part of what is open, the notch itself, or
+    /// beside the bar.
+    fn note_place(&self) -> Where {
+        if let Some(([_, _, w, _], radius)) = self.what_is_open() {
+            let side = match self.cfg.edge.as_str() {
+                "top" => Side::Top,
+                _ => Side::Bottom,
+            };
+            return Where::Tab(Some(w / self.panel_scale()), Joint::Under(side, radius));
+        }
+        if !self.notch_speaks() {
+            return Where::Tab(None, Joint::Free);
+        }
+        // A notch that is stuck to its edge still is.
+        let stuck = self.notch.place().is_some() && self.notch.sight.shape == Shape::Tab;
+        Where::Line(match self.cfg.edge.as_str() {
+            _ if !stuck => Joint::Free,
+            "top" => Joint::Edge(Side::Top),
+            "left" => Joint::Edge(Side::Left),
+            "right" => Joint::Edge(Side::Right),
+            _ => Joint::Edge(Side::Bottom),
+        })
+    }
+
+    /// Its corner on the screen. None: there is no room for it there.
+    fn note_corner(&self, sheet: &Sheet) -> Option<[f32; 2]> {
+        let scale = self.panel_scale();
+        let [w, h] = sheet.size.map(|side| (side * scale).round());
+        let [left, top, wide, tall] = self.area;
+        if let Joint::Under(side, lap) = sheet.joint {
+            let ([x, y, _, high], _) = self.what_is_open()?;
+            let lap = (lap * scale).round();
+            let at = match side {
+                Side::Top => y + high - lap,
+                _ => y - h + lap,
+            };
+            return (at >= top && at + h <= top + tall).then_some([x, at]);
+        }
+        let stands = self.notch.place().or_else(|| {
+            let (frame, _) = crate::notch_window::frame(&self.cfg.edge)?;
+            Some(frame.map(|side| side as f32))
+        });
+        let [x, y, fw, fh] = stands?;
+        let pad = match sheet.joint {
+            Joint::Edge(_) => 0.0,
+            _ => 6.0 * scale,
+        };
+        let (middle, end) = (x + (fw - w) / 2.0, y + (fh - h) / 2.0);
+        let [x, y] = match self.cfg.edge.as_str() {
+            "top" => [middle, y + pad],
+            "left" => [x + pad, end],
+            "right" => [x + fw - w - pad, end],
+            _ => [middle, y + fh - h - pad],
+        };
+        Some([x.min(left + wide - w).max(left), y])
     }
 
     /// What it was next to closed, or is another size: it does not stay up
@@ -731,6 +806,7 @@ impl Stage {
         if note.news && !note.wanted(&self.cfg.notices) {
             return;
         }
+        let note = self.with_the_last(note);
         let quiet = self.quiet();
         if !note.news {
             self.desk.undo = None;
@@ -740,8 +816,43 @@ impl Stage {
         if let Some(old) = dropped {
             crate::activity::note("held", vec![old.text], old.detail, Vec::new());
         }
-        if another {
+        // Another one that waits is counted too.
+        if another || self.desk.notes.count(quiet).1 != self.desk.counted {
             self.show_note();
+        }
+    }
+
+    /// Done again while it is still being told: it is one message of them all.
+    fn with_the_last(&self, note: Note) -> Note {
+        let last = self.desk.notes.now.as_ref();
+        let both = last.and_then(|last| Some((last.batch.as_ref()?, note.batch.as_ref()?)));
+        let Some(((was, names), (is, more))) = both.filter(|((was, _), (is, _))| was == is) else {
+            return note;
+        };
+        let undoes = |note: &Note| note.buttons.first().map(|one| one.act.clone());
+        let undo = match (last.and_then(undoes), undoes(&note)) {
+            (Some(Act::Files(Files::Unbin(a))), Some(Act::Files(Files::Unbin(b)))) => {
+                Files::Unbin([b, a].concat())
+            }
+            (Some(Act::Files(Files::PutBack(a))), Some(Act::Files(Files::PutBack(b)))) => {
+                Files::PutBack([b, a].concat())
+            }
+            _ => return note,
+        };
+        let names = [more.as_slice(), names.as_slice()].concat();
+        debug_assert_eq!(was, is);
+        is.note(names, Act::Files(undo), words(native_text::current()))
+    }
+
+    /// The notch says what it said before, or nothing.
+    fn notch_is_quiet(&mut self) {
+        if std::mem::take(&mut self.desk.in_notch) {
+            let after = match self.world.animations {
+                true => motion::GOES / 2,
+                false => Duration::ZERO,
+            };
+            self.uncover_at = Some(Instant::now() + after);
+            self.wake();
         }
     }
 
@@ -753,17 +864,47 @@ impl Stage {
             {
                 panel.hide();
             }
+            self.notch_is_quiet();
             self.see_busy();
             return;
         };
-        let most = (self.area[2] / self.panel_scale() - 40.0).clamp(240.0, 560.0);
-        let sheet = {
+        let place = self.note_place();
+        let line = matches!(place, Where::Line(_));
+        let room = self.area[2] / self.panel_scale();
+        let most = match line {
+            true => (room - 48.0).clamp(160.0, 860.0),
+            false => (room - 40.0).clamp(240.0, 520.0),
+        };
+        let words = words(native_text::current());
+        let (nth, all) = self.desk.notes.count(self.quiet());
+        self.desk.counted = all;
+        let more = (all > 1).then(|| More {
+            says: words
+                .with("notes.of", "n", &nth.to_string())
+                .replace("{of}", &all.to_string()),
+            next: words.get("notes.next").into(),
+        });
+        let lay = |place: Where| {
             let measure = |text: &str, size: f32, weight: i32| {
                 self.paint.wide(text, super::paint::Type::new(size, weight))
             };
-            notes::sheet(&note, most, &measure)
+            notes::sheet(&note, place, most, more.as_ref(), &measure)
         };
-        let anchor = Anchor::Open;
+        let mut sheet = lay(place);
+        let mut anchor = Anchor::Open;
+        if !matches!(place, Where::Tab(_, Joint::Free)) {
+            match self.note_corner(&sheet) {
+                Some(at) => anchor = Anchor::Corner(at),
+                // No room beyond what is open: over its far end, by itself.
+                None => sheet = lay(Where::Tab(None, Joint::Free)),
+            }
+        }
+        let radius = match (&sheet.joint, line) {
+            (Joint::Under(_, radius), _) => *radius,
+            (Joint::Edge(_), _) => 11.0,
+            (_, true) => notes::LINE / 2.0,
+            _ => super::panel::ROUND,
+        };
         self.desk.note_by = self.what_is_open();
         let asks = note.asks();
         let (other, slot): (_, fn(&mut Desk) -> &mut Option<Panel>) = if asks {
@@ -774,7 +915,24 @@ impl Stage {
         if let Some(other) = other {
             other.hide();
         }
+        let grows = |panel: &mut Option<Panel>| {
+            if let Some(panel) = panel {
+                panel.of_notch = line;
+                panel.round(radius);
+            }
+        };
+        grows(slot(&mut self.desk));
         self.present(slot, sheet, anchor, (!asks, asks && note.field.is_none()));
+        grows(slot(&mut self.desk));
+        if line {
+            self.desk.in_notch = true;
+            self.uncover_at = None;
+            // The notch is under it until it is there.
+            let soon = Instant::now() + Duration::from_millis(50);
+            self.notch_goes_at.get_or_insert(soon);
+        } else {
+            self.notch_is_quiet();
+        }
         // Return on a question that cannot be undone does nothing by itself.
         if note
             .buttons
@@ -807,6 +965,15 @@ impl Stage {
         self.desk.notes.end();
         self.show_note();
         // The next one, if some waits.
+        self.wake();
+    }
+
+    fn next_note(&mut self) {
+        let quiet = self.quiet();
+        if let Some(old) = self.desk.notes.skip(quiet, Instant::now()) {
+            crate::activity::note("held", vec![old.text], old.detail, Vec::new());
+        }
+        self.show_note();
         self.wake();
     }
 
@@ -1018,6 +1185,7 @@ impl Stage {
         let asked = hear(&mut self.desk.ask, &self.paint);
         for used in said.into_iter().chain(asked) {
             match used {
+                Used::Act(_, Act::NextNote, _) => self.next_note(),
                 Used::Act(_, act, held) => {
                     if act == Act::Named {
                         self.keep_name();
@@ -1036,6 +1204,11 @@ impl Stage {
                 Used::Close => {
                     self.desk.naming = None;
                     self.end_note();
+                }
+                // The notch, pressed where it has no button, is the dock.
+                Used::Blank if self.desk.in_notch => {
+                    let next = self.comings.summon(Instant::now());
+                    self.follow(next);
                 }
                 Used::Away if self.asks_now() => {
                     let has = |panel: &Option<Panel>| {
@@ -1262,7 +1435,7 @@ impl Stage {
             Act::First(id) => {
                 self.change(|pins| pins::first(pins, &id));
             }
-            Act::Named | Act::Close | Act::Unfold(_) => {}
+            Act::Named | Act::Close | Act::NextNote | Act::Unfold(_) => {}
             Act::ChangeIcon(id) => choose_icon(id),
             Act::ClearIcon(id) => {
                 self.change(|pins| {

@@ -93,6 +93,8 @@ pub(crate) enum Act {
     EmptyBin,
     /// What is done with the files of a folder, from it.
     Files(Files),
+    /// The next of the messages that wait.
+    NextNote,
     /// Files: into a folder, or thrown away.
     Move(Vec<String>, String),
     Trash(Vec<String>),
@@ -156,6 +158,24 @@ impl Act {
 }
 
 /// Which menu.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Side {
+    Left,
+    Top,
+    Right,
+    Bottom,
+}
+/// What a sheet is one with.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) enum Joint {
+    #[default]
+    Free,
+    /// It goes on under what is open, whose corners are this round.
+    Under(Side, f32),
+    /// It comes out of the edge of the screen.
+    Edge(Side),
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Files {
     Copy(Vec<String>),
@@ -166,7 +186,13 @@ pub(crate) enum Files {
     NewFolder(String),
     /// Its name is written again.
     Call(String),
+    /// Called that, or as near as there is room for.
+    CallNear(String, String),
     Bin(String, String),
+    /// Out of the bin, to where they were.
+    Unbin(Vec<String>),
+    /// Where each of them is, and where it was.
+    PutBack(Vec<[String; 2]>),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -228,6 +254,8 @@ pub(crate) enum Look {
     Icon(&'static str),
     /// A glyph or a picture that does nothing.
     Mark(&'static str, Kind),
+    /// A glyph in the colour of what is said; on a little plate, or alone.
+    Inked(&'static str, Rgb, bool),
     Face(Picture, Stand),
     /// Words that do nothing.
     Words {
@@ -584,6 +612,9 @@ pub(crate) struct Sheet {
     pub hint: String,
     /// A colour of its own, for a group.
     pub tint: Option<Rgb>,
+    /// All of it is of this colour, quietly: what is said, by what it is.
+    pub tone: Option<Rgb>,
+    pub joint: Joint,
     /// A letter goes to the next one that begins with it: a menu.
     pub letters: bool,
 }

@@ -272,6 +272,33 @@ function Test-Pushes {
   $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 60; & $press; Save-Screen 'pushes-at-once'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: a click at once did not open it' }
   $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'; $env:BOOKI_LOUD = $null
 }
+# What the notch and what is open say: each thing the notch shows, one message, one with a button and several that wait.
+function Test-Says {
+  $file = Join-Path $env:TEMP 'booki-says.txt'; '' | Set-Content $file; $env:BOOKI_SAYS = $file; $env:BOOKI_DND = 'off'
+  $said = { param([string]$What) $What | Set-Content $file -Encoding utf8NoBOM }
+  # Dock hidden: it is the notch. What is painted there is as high whatever it says.
+  foreach ($shape in 'floating', 'attached', 'smart') {
+    $tone = $(if ($shape -eq 'attached') { 'light' } else { 'dark' })
+    $script:keeps = @{ autoHideMode = 'edge'; notchMode = $shape; language = 'es'; theme = $tone }; Start-Settings "prefs-says-$shape" $tone '' $true; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep 9; Save-Screen "says-$shape-0"
+    $all = if ($shape -eq 'floating') { 'volume|62', 'muted|0', 'charging|80', 'battery|9', 'mic|Discord', 'camera|Zoom', 'timer|1125', 'download|46', 'failed|0', 'song|Clair de lune', 'done|0', 'tray|3' } else { 'volume|62', 'timer|1125', 'song|Clair de lune' }
+    foreach ($one in $all) { & $said $one; Start-Sleep -Milliseconds 900; Save-Screen "says-$shape-$(($one -split '\|')[0])" }
+    & $said 'note|headphones|Auriculares|15%'; Start-Sleep -Milliseconds 1100; Save-Screen "says-$shape-short"
+    & $said "note|download|Trabajo final.docx|Descarga lista|Abrir`nnote|timer|Enfoque terminado|Es un buen momento para un descanso|Descansar|yours`nnote|bell|Llamar a Ana|17:30|Hecho|yours"; Start-Sleep -Milliseconds 5200; Save-Screen "says-$shape-several"
+    $boxes = { foreach ($name in 'Trabajo final*', 'Enfoque terminado*', 'Llamar a Ana*') { $at = Find-On 'BookiPanel' $name; if ($at) { return @($name, $at[0], $at[1]) } } }
+    $first = & $boxes; $next = Find-On 'BookiPanel' 'Siguiente mensaje*'; if (-not $first -or -not $next) { Fail "says ${shape}: the notch does not say it, or has no next one ($first, $next)" } else {
+      $null = Push-At $next; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 900; Save-Screen "says-$shape-next"; $second = & $boxes
+      Say "says ${shape}: first '$($first[0])', and then '$($second[0])', $([Math]::Abs($second[2] - $first[2])) px higher or lower (0 is right)"; if ($second[0] -eq $first[0] -or [Math]::Abs($second[2] - $first[2]) -gt 1) { Fail "says ${shape}: the next one is not the next one, or not as high" } }
+    # Answered one by one, the notch is itself again.
+    foreach ($n in 1..4) { foreach ($does in 'Abrir', 'Descansar', 'Hecho') { if (Push-At (Find-On 'BookiPanel' $does)) { Start-Sleep -Milliseconds 700 } } }; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 1500; Save-Screen "says-$shape-end"; if (& $boxes) { Fail "says ${shape}: it is still said after its answer" }
+    Stop-Settings "prefs-says-$shape"
+  }
+  # The dock out: beside it, and a part of the panel of a widget or of the launcher.
+  $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; & $said ''; Start-Settings 'prefs-says-dock' 'dark' '' $true; Start-Sleep 9
+  & $said 'note|bell|Llamar a Ana|17:30|Hecho|yours'; Start-Sleep -Milliseconds 1200; Save-Screen 'says-dock'
+  $null = Push-At (Find-On 'BookiHands' 'Enfoque*'); $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 1200; Save-Screen 'says-widget'; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 900; Save-Screen 'says-widget-shut'
+  $note = Find-On 'BookiPanel' 'Llamar a Ana*'; $dock = Find-On 'BookiHands' 'Enfoque*'; if (-not $note -or $dock[1] - $note[1] -gt 150) { Fail 'says: it did not come down to the dock' }
+  $env:BOOKI_SAYS = $null; $script:keeps = $null; Stop-Settings 'prefs-says-dock'
+}
 # The files of a folder that is open: copied, pasted, called something else, taken to the desktop and thrown away.
 function Test-Files {
   $home2 = Join-Path $env:TEMP 'booki-files'; Remove-Item $home2 -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory "$home2/Facturas"; 'uno' | Set-Content "$home2/Lista.txt"; 'dos' | Set-Content "$home2/Horario.txt"; 'tres' | Set-Content "$home2/Viejo.txt"
@@ -291,7 +318,7 @@ function Test-Files {
   & $right (Find-On 'BookiPanel' 'Horario*') 'menu-time'; & $picks 'Mover al escritorio'; Start-Sleep 1; & $has 'Horario.txt' $false 'it left the folder'; if (-not (Test-Path "$table/Horario.txt")) { Fail 'files: it is not on the desktop' }; Save-Screen 'files-moved'
   & $right (Find-On 'BookiPanel' 'Viejo*') 'menu-gone'; & $picks 'A la papelera'; & $has 'Viejo.txt' $true 'it asks before'; Save-Screen 'files-asked'; $from = Find-On 'BookiPanel' 'Facturas*'; $asks = Find-On 'BookiPanel' 'Cancelar*'; if (-not $from) { Fail 'files: the question shut the folder it is of' } elseif ($asks) { Say "files: the question is $([int]($from[1] - $asks[1])) over the first row" }
   $null = Push-At $asks; Start-Sleep -Milliseconds 700; Save-Screen 'files-kept'; if (-not (Find-On 'BookiPanel' 'Viejo*')) { Fail 'files: the folder is not there after saying no' }; & $has 'Viejo.txt' $true 'saying no leaves it'; & $right (Find-On 'BookiPanel' 'Viejo*') 'menu-gone-2'; & $picks 'A la papelera'
-  if (-not (Push-At (Find-On 'BookiPanel' 'Eliminar*'))) { Fail 'files: there is no question to answer' }; Start-Sleep 2; & $has 'Viejo.txt' $false 'it is in the bin'; Save-Screen 'files-end'; if (-not (Find-On 'BookiPanel' 'Facturas*')) { Fail 'files: the folder is not there after the bin' }
+  if (-not (Push-At (Find-On 'BookiPanel' 'Eliminar*'))) { Fail 'files: there is no question to answer' }; Start-Sleep 2; & $has 'Viejo.txt' $false 'it is in the bin'; Save-Screen 'files-end'; if (-not (Push-At (Find-On 'BookiPanel' 'Deshacer'))) { Fail 'files: what went to the bin cannot be undone' }; Start-Sleep -Milliseconds 1500; & $has 'Viejo.txt' $true 'it came back from the bin'; Save-Screen 'files-back'; if (-not (Find-On 'BookiPanel' 'Facturas*')) { Fail 'files: the folder is not there after the bin' }
   # Something is said with the folder open, and then it is shut: what is said comes down to the dock.
   & $right (Find-On 'BookiPanel' 'Facturas*') 'menu-last'; & $picks 'Cambiar nombre'; Send-Keys 'Viajes{ENTER}'; Start-Sleep -Milliseconds 700; $high = Find-On 'BookiPanel' 'Aquí ya hay uno*'; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 900; Save-Screen 'files-down'; $low = Find-On 'BookiPanel' 'Aquí ya hay uno*'; $dock = Find-On 'BookiHands' 'Mis cosas*'
   if (-not $high -or -not $low) { Say "files: the message was not read (open: $([bool]$high), shut: $([bool]$low))" } else { Say "files: the message was $($dock[1] - $high[1]) over the dock with the folder open, and $($dock[1] - $low[1]) after"; if ($dock[1] - $low[1] -gt 140) { Fail 'files: a message stays up there by itself' } }
@@ -384,7 +411,8 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Slide; Test-Pushes; Test-Files; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'says') { Test-Says; Test-Pushes; Test-Files; return }
+if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

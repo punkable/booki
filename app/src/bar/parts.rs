@@ -1448,6 +1448,15 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.plate(*bar, round, (fill, part))?;
             pen.line(*bar, round, 1.0, mood.ink(0.13))?;
         }
+        Look::Inked(glyph, colour, plate) => {
+            let far = if mood.skin.dark { 0.42 } else { 0.3 };
+            let tint = crate::colour::mix(*colour, mood.skin.ink, far);
+            if *plate {
+                pen.plate(at, Corner::Soft(w * 0.3), (*colour, 0.26))?;
+            }
+            let side = if *plate { w * 0.52 } else { w };
+            pen.glyph(glyph, centered(at, side), (tint, 1.0))?;
+        }
         Look::Tinted(glyph, colour) => {
             // As a widget stands on the dock: on a veil, not on a colour.
             let round = Corner::Soft(w * 0.28);

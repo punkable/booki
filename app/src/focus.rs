@@ -138,7 +138,17 @@ fn announce(block: &Block) {
         Some(task) => text.next_task.replace("{task}", task),
         None => text.take_break.to_string(),
     };
-    if let Err(error) = notifications::show(text.finished, &body) {
+    // Beside the dock or in the notch, as a reminder; Windows says it when
+    // there is nothing of Booki to see.
+    let seen = crate::reminders::wait_for_bar();
+    let note = crate::bar::Note::news("timer", text.finished, Vec::new()).says(&*body);
+    crate::bar::say(crate::bar::Note {
+        urgent: true,
+        stays: Some(Duration::from_secs(10)),
+        ..note.toned(crate::bar::Tone::Yours)
+    });
+    let covered = !seen || crate::FULLSCREEN_BLACKOUT.load(std::sync::atomic::Ordering::Relaxed);
+    if let Err(error) = notifications::keep(text.finished, &body, covered) {
         log::warn!("Focus notification not shown: {error}");
     }
 }

@@ -34,7 +34,11 @@ pub(crate) enum Glance {
         camera: bool,
     },
     Battery(f32),
-    Song(String),
+    /// Its cover, and its title while it introduces itself.
+    Song {
+        art: String,
+        title: String,
+    },
     Timer {
         left: i64,
         part: f32,
@@ -57,10 +61,16 @@ impl Glance {
             _ => false,
         }
     }
+    /// Something plays, and is seen to.
+    pub(super) fn dances(&self) -> bool {
+        matches!(self, Self::Song { .. })
+    }
     /// It moves by itself: how soon it looks different.
     pub(crate) fn ticks(&self) -> Option<Duration> {
         match self {
-            Self::Song(_) | Self::Download { percent: None, .. } => Some(Duration::from_millis(50)),
+            Self::Song { .. } | Self::Download { percent: None, .. } => {
+                Some(Duration::from_millis(50))
+            }
             Self::Timer { .. } => Some(Duration::from_secs(1)),
             _ => None,
         }
@@ -314,6 +324,10 @@ impl Sight {
 
     /// `clock` is the time in milliseconds.
     pub(crate) fn glance(&self, now: Instant, clock: i64) -> Option<Glance> {
+        #[cfg(debug_assertions)]
+        if let Some(glance) = super::pretend::glance() {
+            return Some(glance);
+        }
         if !self.wide || self.screen_is_taken() {
             return None;
         }
@@ -350,7 +364,15 @@ impl Sight {
         }
         if let Some(media) = self.media.as_ref().filter(|media| media.playing) {
             if self.shows("media") && (self.song_stays || after(self.song, now)) {
-                return Some(Glance::Song(media.art_id.clone()));
+                let new = after(self.song, now);
+                return Some(Glance::Song {
+                    art: media.art_id.clone(),
+                    title: if new {
+                        media.title.clone()
+                    } else {
+                        String::new()
+                    },
+                });
             }
         }
         let going = [self.timer(clock), self.downloading(now)];
@@ -512,7 +534,7 @@ mod tests {
     fn a_song_introduces_itself_and_then_waits_in_the_card() {
         let (mut notch, now) = sight();
         notch.media(song("One", true), now);
-        assert!(matches!(notch.glance(now, 0), Some(Glance::Song(_))));
+        assert!(matches!(notch.glance(now, 0), Some(Glance::Song { .. })));
         assert_eq!(notch.glance(now + SONG, 0), None);
         notch.media(song("One", true), now + SONG);
         assert_eq!(notch.glance(now + SONG, 0), None, "it is the same one");

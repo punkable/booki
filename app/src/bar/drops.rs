@@ -214,7 +214,12 @@ impl Stage {
                     }
                 }
                 Act::Trash(paths) => {
-                    if crate::files::trash_paths(paths).await.is_err() {
+                    let gone = crate::files::trash_paths(paths.clone()).await;
+                    let away = !paths.iter().any(|path| std::path::Path::new(path).exists());
+                    if gone.is_ok() && away {
+                        let undo = super::sheet::Files::Unbin(paths.clone());
+                        super::folders::tell_done(super::notes::Batch::Binned, &paths, undo);
+                    } else if gone.is_err() {
                         // Usually Windows' own protection of its folders.
                         let opens = Act::Launch("ms-settings:windowsdefender".into(), Vec::new());
                         let note = Note::failed(text("trash.blocked"));
