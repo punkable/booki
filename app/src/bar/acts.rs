@@ -241,7 +241,8 @@ impl Stage {
         let shown = self.shown.get(at)?;
         let pin = self.cfg.pinned.iter().find(|pin| pin.id == shown.tile.id)?;
         let sized = pin.kind == "widget" && cards::widget_of(pin) != "system";
-        if !sized || !matches!(shown.tile.face, Face::Card(_)) {
+        // Of one that is not whole its end is not seen.
+        if !sized || shown.part < 1.0 || !matches!(shown.tile.face, Face::Card(_)) {
             return None;
         }
         let [along, across] = self.along(self.on_bar()?);
@@ -428,7 +429,7 @@ impl Stage {
             return None;
         }
         let place = [
-            shown.place.at,
+            shown.place.at + shown.slides,
             self.layout.pad[1],
             shown.place.length,
             self.layout.size,

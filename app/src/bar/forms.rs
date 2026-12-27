@@ -526,6 +526,21 @@ pub(crate) fn art(pin: &PinnedApp, card: &Card, on: &Sight) -> Option<Art> {
             }
         }
         ("notes", _) => Art::Sheet(matches!(&card.body, Body::Note { empty: true, .. })),
+        ("clipboard", "sheet") => {
+            let Body::Note {
+                empty,
+                picture: None,
+                ..
+            } = &card.body
+            else {
+                return None;
+            };
+            Art::Icon {
+                glyph: "clipboard",
+                tint: card.tint,
+                on: !empty,
+            }
+        }
         ("clipboard", "text") => {
             let Body::Note {
                 line,

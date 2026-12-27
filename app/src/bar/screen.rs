@@ -268,6 +268,8 @@ pub(super) struct Shown {
     pub shift: f32,
     /// How much of it was seen, at an end of a bar that does not fit.
     pub part: f32,
+    /// How far its beginning is from its place, when that one is out of sight.
+    pub slides: f32,
     /// What is seen of a long one there.
     window: Option<CompositionRoundedRectangleGeometry>,
     /// The bars that dance while it plays, moved by Windows.
@@ -277,15 +279,15 @@ pub(super) struct Shown {
 }
 
 impl Shown {
-    /// Only this much of it is seen, from there on; None: all of it.
+    /// Only this much of it is seen, from its beginning; None: all of it.
     fn cut(
         &mut self,
         paint: &Paint,
-        cut: Option<[f32; 2]>,
+        cut: Option<f32>,
         [size, round]: [f32; 2],
         scale: f32,
     ) -> Result<()> {
-        let Some([from, long]) = cut else {
+        let Some(long) = cut else {
             return match self.window.take() {
                 Some(_) => self.visual.SetClip(None),
                 None => Ok(()),
@@ -300,7 +302,7 @@ impl Shown {
         let Some(shape) = &self.window else {
             return Ok(());
         };
-        shape.SetOffset(Vector2::new((ROOM + from) * scale, ROOM * scale))?;
+        shape.SetOffset(Vector2::new(ROOM * scale, ROOM * scale))?;
         shape.SetSize(Vector2::new(long * scale, size * scale))?;
         shape.SetCornerRadius(Vector2::new(round * scale, round * scale))
     }
@@ -1105,6 +1107,7 @@ impl Stage {
             face: 0,
             shift: 0.0,
             part: 1.0,
+            slides: 0.0,
             window: None,
             bars: RefCell::default(),
         })
@@ -1731,8 +1734,9 @@ impl Stage {
                 true => (1.0, false),
                 false => self.layout.at_end(begins, shown.place.length, self.scroll),
             };
-            // A long one keeps its nearest part, with round corners, down to
-            // the place of an icon; from there on it shrinks as an icon does.
+            // A long one keeps its beginning, which says what it is, with round
+            // corners, down to the place of an icon; from there on it shrinks
+            // as an icon does.
             let long = shown.place.length;
             let stays = (part * long).max(size.min(long));
             let shrinks = (part * long / size.min(long).max(1.0)).min(1.0);
@@ -1742,13 +1746,14 @@ impl Stage {
                 let seen = ((shrinks - 0.3) / 0.5).clamp(0.0, 1.0);
                 let _ = shown.visual.SetOpacity(seen);
                 shown.part = part;
-                let from = if first { long - stays } else { 0.0 };
-                let cut = (stays < long - 0.5).then_some([from, stays]);
+                let cut = (stays < long - 0.5).then_some(stays);
                 if let Err(error) = shown.cut(&self.paint, cut, [size, round], scale) {
                     log::debug!("bar: {error}");
                 }
             }
-            let mut along = shown.place.at - ROOM + push + shown.shift;
+            let slides = if first { long - stays } else { 0.0 };
+            shown.slides = slides;
+            let mut along = shown.place.at - ROOM + push + shown.shift + slides;
             let mut across = pad[1] - ROOM + away * lift;
             if let Some((_, from)) = held.filter(|(held, _)| *held == at) {
                 [along, across] = from;
@@ -1779,8 +1784,8 @@ impl Stage {
             let from = match (part < 1.0, vertical) {
                 (false, _) => from,
                 // Against the end of the bar, and in the middle across it.
-                (true, true) => [ROOM + size / 2.0, ROOM + if first { length } else { 0.0 }],
-                (true, false) => [ROOM + if first { length } else { 0.0 }, ROOM + size / 2.0],
+                (true, true) => [ROOM + size / 2.0, ROOM + if first { stays } else { 0.0 }],
+                (true, false) => [ROOM + if first { stays } else { 0.0 }, ROOM + size / 2.0],
             };
             let from = from.map(|units| units * scale);
             let _ = shown
