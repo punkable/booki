@@ -95,6 +95,8 @@ pub(crate) enum Known {
     Fact(super::prefs_stage::Fact),
     /// What OpenCode understood of what was written in the launcher.
     Minded(String, Result<serde_json::Value, String>),
+    /// What it wrote for them, for the question of this number.
+    Wrote(u32, Result<serde_json::Value, String>),
     /// And of something that was copied.
     ClipMinded(u64, Result<serde_json::Value, String>),
     /// And of all that there is to do.
@@ -893,6 +895,7 @@ impl Stage {
             }
             Known::Things(things) => self.known_things(things),
             Known::Minded(text, answer) => self.minded(text, answer),
+            Known::Wrote(number, answer) => self.wrote_for(number, answer),
             Known::ClipMinded(id, answer) => self.clip_minded(id, answer),
             Known::DayMinded(answer) => self.day_minded(answer),
             Known::Sounds(sounds) => self.heard_sounds(sounds),

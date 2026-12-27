@@ -7,6 +7,7 @@ use super::sums::{answer, Answer};
 use super::tiles::{name_of, picture, stand, Picture};
 use super::wishes::{self, Later, Tune, Wish};
 use super::words::{Now, Words};
+use super::writes::{self, Wrote};
 use crate::config::PinnedApp;
 pub(crate) use crate::util::plain;
 use serde_json::Value;
@@ -162,6 +163,8 @@ pub(crate) enum Hit {
     Planned(Later),
     /// What is written, asked to the Assistant.
     Ask(String),
+    /// It is written for them.
+    Write(String),
 }
 
 impl Hit {
@@ -173,7 +176,9 @@ impl Hit {
             Self::App { path, .. } => path_key(path),
             Self::Deed(deed) => format!("a:{}", deed.id),
             Self::File(file) => path_key(&file.path),
-            Self::Ask(_) | Self::Wish(_) | Self::Tune(..) | Self::Planned(_) => String::new(),
+            Self::Ask(_) | Self::Write(_) | Self::Wish(_) | Self::Tune(..) | Self::Planned(_) => {
+                String::new()
+            }
         }
     }
     fn name(&self) -> &str {
@@ -182,7 +187,7 @@ impl Hit {
             Self::Window { name, .. } | Self::App { name, .. } => name,
             Self::Deed(deed) => &deed.name,
             Self::File(file) => &file.name,
-            Self::Ask(text) => text,
+            Self::Ask(text) | Self::Write(text) => text,
             Self::Wish(_) | Self::Tune(..) | Self::Planned(_) => "",
         }
     }
@@ -254,6 +259,9 @@ pub(crate) struct Hunt {
     pub minded: Option<(String, Option<Wish>)>,
     /// It is being asked now.
     pub thinks: bool,
+    /// OpenCode may write here, and what it wrote.
+    pub writes: bool,
+    pub wrote: Option<Wrote>,
 }
 
 impl Hunt {
@@ -314,6 +322,15 @@ impl Hunt {
         let asks = many > 2 || (letters > 3 && hits.is_empty() && self.things.loaded);
         if self.asks && asks && !sum {
             hits.push(Hit::Ask(query.into()));
+        }
+        if self.writes && many > 2 {
+            let write = Hit::Write(query.into());
+            match writes::begins(query) {
+                // "Write to Ana at 8" may be a task too, and that goes first.
+                true => hits.insert(usize::from(sum), write),
+                false if many > 3 && !sum => hits.push(write),
+                false => {}
+            }
         }
         self.hits = hits;
     }
@@ -525,7 +542,13 @@ impl Hunt {
         }
     }
 
-    pub(crate) fn sheet(&self, words: &Words, switches: bool, tallest: f32) -> Sheet {
+    pub(crate) fn sheet(
+        &self,
+        words: &Words,
+        switches: bool,
+        tallest: f32,
+        measure: &dyn Fn(&str, f32, i32) -> f32,
+    ) -> Sheet {
         let mut cells = Vec::new();
         let title = words.get("launcher.title");
         let field = [PAD, PAD, INNER - 38.0, 34.0];
@@ -536,7 +559,8 @@ impl Hunt {
         let top = 56.0;
         let mut y = top;
         let query = self.query.trim();
-        if self.hits.is_empty() {
+        let wrote = self.wrote.as_ref();
+        if self.hits.is_empty() && wrote.is_none() {
             let key = match (query.is_empty(), self.things.loaded) {
                 (true, _) => "launcher.empty",
                 (false, true) => "add.none",
@@ -557,7 +581,11 @@ impl Hunt {
             y += 52.0;
         }
         let mut section = "";
-        for (at, hit) in self.hits.iter().enumerate() {
+        if let Some(wrote) = wrote {
+            y = wrote.cells(&mut cells, y, (self.copied, words), measure);
+        }
+        let hits = self.hits.iter().enumerate();
+        for (at, hit) in hits.filter(|_| wrote.is_none()) {
             let under = match hit {
                 Hit::Window { .. } => "launcher.sectionOpen",
                 Hit::App { pinned: true, .. } => "launcher.sectionPinned",
@@ -660,11 +688,13 @@ impl Hunt {
                             (Some((picture, stand)), says)
                         }
                         Hit::Ask(_) => (None, "launcher.ask"),
+                        Hit::Write(_) => (None, "write.does"),
                         _ => (None, "refine.actions"),
                     };
                     let glyph = match hit {
                         Hit::Deed(deed) => Some(deed.glyph),
                         Hit::Ask(_) => Some("sparkles"),
+                        Hit::Write(_) => Some("pencil"),
                         _ => None,
                     };
                     let look = Look::Hit {
@@ -674,6 +704,7 @@ impl Hunt {
                     };
                     let place_of = match hit {
                         Hit::File(file) => file.place.as_str(),
+                        Hit::Write(_) => words.get("write.hint"),
                         _ => "",
                     };
                     Cell::new(place, look, hit.name()).says(place_of)
@@ -695,7 +726,11 @@ impl Hunt {
             middle: false,
         };
         let place = [PAD + 6.0, tall - foot + 1.0, INNER - 12.0, foot - 2.0];
-        cells.push(Cell::new(place, hint, words.get("launcher.hint")).stays());
+        let says = match wrote {
+            Some(_) => "write.sends",
+            None => "launcher.hint",
+        };
+        cells.push(Cell::new(place, hint, words.get(says)).stays());
         Sheet {
             title: title.into(),
             size: [WIDE, tall],
@@ -709,7 +744,7 @@ impl Hunt {
             tone: None,
             joint: Default::default(),
             comes: super::sheet::Comes::Settles,
-            place: Default::default(),
+            place: super::walks::Place::new("hunt", i32::from(wrote.is_some())),
         }
     }
 }
@@ -897,7 +932,9 @@ mod tests {
             panic!("{:?}", size.hits);
         };
         assert_eq!((tune.key, value), ("iconSize", &json!(56)));
-        let sheet = size.sheet(words("en"), true, 600.0);
+        let sheet = size.sheet(words("en"), true, 600.0, &|text, size, _| {
+            text.len() as f32 * size * 0.5
+        });
         let acts: Vec<&Act> = sheet
             .cells
             .iter()
@@ -924,7 +961,9 @@ mod tests {
         empty.look(&pins(), words("en"));
         assert!(matches!(empty.hits[0], Hit::Planned(_)));
         assert!(empty
-            .sheet(words("en"), true, 600.0)
+            .sheet(words("en"), true, 600.0, &|text, size, _| text.len() as f32
+                * size
+                * 0.5)
             .cells
             .iter()
             .any(|cell| cell.name == "Planned"));
@@ -947,7 +986,9 @@ mod tests {
         };
         hunt.files = ("fig".into(), vec![file("figures.xlsx")]);
         assert_eq!(names(&mut hunt, &pins()), ["Figma", "figures.xlsx"]);
-        let sheet = hunt.sheet(words("en"), true, 600.0);
+        let sheet = hunt.sheet(words("en"), true, 600.0, &|text, size, _| {
+            text.len() as f32 * size * 0.5
+        });
         assert!(sheet.cells.iter().any(|cell| cell.name == "Files"));
         hunt.query = "figm".into();
         assert_eq!(names(&mut hunt, &pins()), ["Figma"]);

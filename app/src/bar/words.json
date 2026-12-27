@@ -736,6 +736,8 @@
    "help.searchHint": "Understands phrases Booki does not know by itself. What you wrote goes, with the names of the settings.",
    "help.secret": "It looks like a key or a password: Booki sends it nowhere.",
    "help.title": "Where else it helps",
+   "help.write": "Writing for you",
+   "help.writeHint": "In the launcher: “reply yes, but better on Thursday”. Only what you type goes, and nothing is sent to anyone.",
    "hex.dictate": "Dictate",
    "hex.failed": "Hex did not answer. It may need to be opened or updated",
    "hex.listening": "Listening. Click to finish",
@@ -1796,7 +1798,14 @@
    "wish.understood": "As Booki understands it",
    "wish.volume": "Volume to {n}%",
    "workspace.library": "App library",
-   "workspace.pinned": "In your dock"
+   "workspace.pinned": "In your dock",
+   "write.does": "Write it",
+   "write.formal": "More formal",
+   "write.hint": "Booki writes it for you, ready to copy",
+   "write.other": "In Spanish",
+   "write.sends": "Only what you type goes to OpenCode · Enter copies · Esc goes back",
+   "write.shorter": "Shorter",
+   "write.thinks": "Writing it…"
   },
   "dates": {
    "weekdays": [
@@ -2630,6 +2639,8 @@
    "help.searchHint": "Entiende frases que Booki no conoce por sí solo. Va lo que escribiste, con los nombres de los ajustes.",
    "help.secret": "Parece una clave o contraseña: Booki no la envía a ningún sitio.",
    "help.title": "Dónde más ayuda",
+   "help.write": "Escribir por ti",
+   "help.writeHint": "En el buscador: «responde que sí, pero mejor el jueves». Va solo lo que escribes, y no se manda a nadie.",
    "hex.dictate": "Dictar",
    "hex.failed": "Hex no respondió. Puede que haya que abrirlo o actualizarlo",
    "hex.listening": "Escuchando. Pulsa para terminar",
@@ -3690,7 +3701,14 @@
    "wish.understood": "Lo que Booki entiende",
    "wish.volume": "Volumen al {n}%",
    "workspace.library": "Biblioteca de apps",
-   "workspace.pinned": "En tu dock"
+   "workspace.pinned": "En tu dock",
+   "write.does": "Escribirlo",
+   "write.formal": "Más formal",
+   "write.hint": "Booki te lo escribe, listo para copiar",
+   "write.other": "En inglés",
+   "write.sends": "Solo va a OpenCode lo que escribes · Intro copia · Esc vuelve",
+   "write.shorter": "Más corto",
+   "write.thinks": "Escribiéndolo…"
   },
   "dates": {
    "weekdays": [
@@ -4521,6 +4539,8 @@
    "help.searchHint": "Entende frases que o Booki não conhece sozinho. Vai o que você escreveu, com os nomes das configurações.",
    "help.secret": "Parece uma chave ou senha: o Booki não envia para lugar nenhum.",
    "help.title": "Onde mais ajuda",
+   "help.write": "Escrever por você",
+   "help.writeHint": "Na pesquisa: «responde que sim, mas melhor na quinta». Vai só o que você escreve, e nada é enviado a ninguém.",
    "hex.dictate": "Ditar",
    "hex.failed": "O Hex não respondeu. Talvez seja preciso abri-lo ou atualizá-lo",
    "hex.listening": "Ouvindo. Clique para terminar",
@@ -5581,7 +5601,14 @@
    "wish.understood": "Como o Booki entende",
    "wish.volume": "Volume em {n}%",
    "workspace.library": "Biblioteca de apps",
-   "workspace.pinned": "No seu dock"
+   "workspace.pinned": "No seu dock",
+   "write.does": "Escrever",
+   "write.formal": "Mais formal",
+   "write.hint": "O Booki escreve para você, pronto para copiar",
+   "write.other": "Em inglês",
+   "write.sends": "Só vai ao OpenCode o que você escreve · Enter copia · Esc volta",
+   "write.shorter": "Mais curto",
+   "write.thinks": "Escrevendo…"
   },
   "dates": {
    "weekdays": [
@@ -6412,6 +6439,8 @@
    "help.searchHint": "Comprend les phrases que Booki ne connaît pas. Ce que vous avez écrit part, avec les noms des réglages.",
    "help.secret": "On dirait une clé ou un mot de passe : Booki ne l'envoie nulle part.",
    "help.title": "Où il aide aussi",
+   "help.write": "Écrire pour vous",
+   "help.writeHint": "Dans la recherche : « réponds oui, mais plutôt jeudi ». Seul ce que vous tapez part, et rien n’est envoyé à personne.",
    "hex.dictate": "Dicter",
    "hex.failed": "Hex n'a pas répondu. Il faut peut-être l'ouvrir ou le mettre à jour",
    "hex.listening": "À l'écoute. Cliquez pour terminer",
@@ -7472,7 +7501,14 @@
    "wish.understood": "Ce que Booki comprend",
    "wish.volume": "Volume à {n} %",
    "workspace.library": "Bibliothèque d’apps",
-   "workspace.pinned": "Dans votre dock"
+   "workspace.pinned": "Dans votre dock",
+   "write.does": "L’écrire",
+   "write.formal": "Plus formel",
+   "write.hint": "Booki l’écrit pour vous, prêt à copier",
+   "write.other": "En anglais",
+   "write.sends": "Seul ce que vous tapez va à OpenCode · Entrée copie · Échap revient",
+   "write.shorter": "Plus court",
+   "write.thinks": "Rédaction…"
   },
   "dates": {
    "weekdays": [
@@ -8303,6 +8339,8 @@
    "help.searchHint": "Versteht Sätze, die Booki allein nicht kennt. Mit geht, was du geschrieben hast, und die Namen der Einstellungen.",
    "help.secret": "Das sieht nach einem Schlüssel oder Passwort aus: Booki sendet es nirgendwohin.",
    "help.title": "Wo es noch hilft",
+   "help.write": "Für Sie schreiben",
+   "help.writeHint": "In der Suche: „antworte ja, aber lieber Donnerstag“. Nur was Sie tippen, geht, und niemandem wird etwas geschickt.",
    "hex.dictate": "Diktieren",
    "hex.failed": "Hex hat nicht geantwortet. Vielleicht muss es geöffnet oder aktualisiert werden",
    "hex.listening": "Hört zu. Klicken zum Beenden",
@@ -9363,7 +9401,14 @@
    "wish.understood": "So versteht es Booki",
    "wish.volume": "Lautstärke auf {n} %",
    "workspace.library": "App-Bibliothek",
-   "workspace.pinned": "In deinem Dock"
+   "workspace.pinned": "In deinem Dock",
+   "write.does": "Schreiben",
+   "write.formal": "Förmlicher",
+   "write.hint": "Booki schreibt es für Sie, fertig zum Kopieren",
+   "write.other": "Auf Englisch",
+   "write.sends": "Nur was Sie tippen, geht an OpenCode · Eingabe kopiert · Esc zurück",
+   "write.shorter": "Kürzer",
+   "write.thinks": "Schreibt…"
   },
   "dates": {
    "weekdays": [

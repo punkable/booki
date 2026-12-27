@@ -613,8 +613,9 @@ pub(crate) const RULES: &str = "The person wrote \"text\" in the search box of t
     {\"act\":\"task\",\"title\":\"short, in their language\",\"date\":\"YYYY-MM-DD\",\"at\":\"HH:MM\"} to remember \
     something (leave date and at out when no time is said); \
     {\"act\":\"set\",\"key\":\"one of settings\",\"value\":the new value within its limits}. \"now\" is their \
-    clock. If it is a question, talk, or anything about arranging the apps of the dock, answer \
-    {\"act\":\"talk\"}.";
+    clock. If they want a text written for them (a reply, a message, an email), answer \
+    {\"act\":\"write\"}. If it is a question, talk, or anything about arranging the apps of the dock, \
+    answer {\"act\":\"talk\"}.";
 
 /// What goes with the question: what was written, the hour and what can be set.
 pub(crate) fn asks(text: &str, now: &Now, settings: &Value) -> Value {

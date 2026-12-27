@@ -11,7 +11,8 @@ use super::sheet::Act;
 use super::tiles::name_of;
 use super::wishes::{self, Does, Later, Wish};
 use super::words::words;
-use crate::assistant::help::{help, Part};
+use super::writes::{self, Write, Wrote};
+use crate::assistant::help::{help, wanted, Part};
 use crate::config::PinnedApp;
 use crate::host::{block_on, spawn};
 use crate::{brain, native_text, win};
@@ -206,8 +207,13 @@ impl Stage {
         let helps =
             self.cfg.uses("assistant") || crate::assistant::help::wanted(&self.cfg, Part::Search);
         hunt.asks = helps && self.desk.chat.talk.ready == Some(true);
+        let ready = self.desk.chat.talk.ready == Some(true);
+        hunt.writes = ready && wanted(&self.cfg, Part::Write);
         hunt.look(&self.cfg.pinned, words);
-        let sheet = hunt.sheet(words, self.cfg.focus_if_running, tallest);
+        let measure = |text: &str, size: f32, weight: i32| {
+            self.paint.wide(text, super::paint::Type::new(size, weight))
+        };
+        let sheet = hunt.sheet(words, self.cfg.focus_if_running, tallest, &measure);
         let anchor = self.middle_of_bar();
         self.present(|desk| &mut desk.hunt_panel, sheet, anchor, (false, false));
     }
@@ -234,7 +240,16 @@ impl Stage {
         for used in panel.hear(&self.paint) {
             match used {
                 Used::Wrote(text) => self.typed(text),
+                Used::Entered(_) if self.wrote_hunt() => self.write(Write::Copy),
                 Used::Entered(held) => self.take_hit(0, held),
+                Used::Act(_, Act::Write(what), _) => self.write(what),
+                // Out of what was written first, and then of it all.
+                Used::Close if self.wrote_hunt() => {
+                    if let Some(hunt) = &mut self.desk.hunt {
+                        (hunt.wrote, hunt.copied) = (None, false);
+                    }
+                    self.look_for_hits();
+                }
                 Used::Act(_, Act::Result(at), held) => self.take_hit(at, held),
                 // It stays: the size of the icons is not chosen at once.
                 Used::Act(_, Act::Tune(key, value), _) => self.tune(key, value),
@@ -257,6 +272,7 @@ impl Stage {
         };
         hunt.query = text;
         hunt.copied = false;
+        hunt.wrote = None;
         let query = hunt.query.trim().to_string();
         let files = hunt.wants_files(words);
         if let Some(panel) = &mut self.desk.hunt_panel {
@@ -301,6 +317,7 @@ impl Stage {
         match hit {
             Hit::Ask(_) if hunt.thinks => return,
             Hit::Ask(text) => return self.ask_for(text),
+            Hit::Write(text) => return self.write_for(text),
             Hit::Wish(wish) => {
                 self.close_hunt();
                 self.comings.done(Instant::now());
@@ -340,7 +357,12 @@ impl Stage {
         self.close_hunt();
         self.comings.done(Instant::now());
         match hit {
-            Hit::Answer(_) | Hit::Ask(_) | Hit::Wish(_) | Hit::Tune(..) | Hit::Planned(_) => {}
+            Hit::Answer(_)
+            | Hit::Ask(_)
+            | Hit::Write(_)
+            | Hit::Wish(_)
+            | Hit::Tune(..)
+            | Hit::Planned(_) => {}
             Hit::Deed(deed) => self.do_deed(&deed.id),
             Hit::Window { path, .. } | Hit::App { path, .. } | Hit::File(FileHit { path, .. })
                 if held.ctrl =>
@@ -357,6 +379,67 @@ impl Stage {
             }
             Hit::App { path, args, .. } => self.run(Act::Launch(path, args), held),
             Hit::File(file) => self.run(Act::Launch(file.path, Vec::new()), held),
+        }
+    }
+
+    // ─────────────────────────── Written for them ───────────────────────────
+
+    fn wrote_hunt(&self) -> bool {
+        let hunt = self.desk.hunt.as_ref();
+        hunt.is_some_and(|hunt| hunt.wrote.is_some())
+    }
+
+    /// Something is to be written, and nothing was yet.
+    fn write_for(&mut self, asked: String) {
+        if let Some(hunt) = &mut self.desk.hunt {
+            hunt.wrote = Some(Wrote {
+                asked,
+                ..Default::default()
+            });
+            self.ask_to_write(None);
+        }
+    }
+
+    fn write(&mut self, what: Write) {
+        let Some(hunt) = &mut self.desk.hunt else {
+            return;
+        };
+        let Some(wrote) = hunt.wrote.as_ref().filter(|one| !one.thinks) else {
+            return;
+        };
+        match what {
+            // Nothing yet, for it failed: once more.
+            Write::Copy if wrote.text.is_empty() => self.ask_to_write(None),
+            Write::Copy => {
+                hunt.copied = win::set_clipboard_text(&wrote.text);
+                self.desk.copied_at = Some(Instant::now());
+                self.look_for_hits();
+            }
+            what => self.ask_to_write(Some(what)),
+        }
+    }
+
+    fn ask_to_write(&mut self, change: Option<Write>) {
+        let wrote = self.desk.hunt.as_mut().and_then(|hunt| hunt.wrote.as_mut());
+        let Some(wrote) = wrote else {
+            return;
+        };
+        let about = writes::asks(wrote, change, native_text::current());
+        wrote.thinks = true;
+        wrote.number = SOUGHT.fetch_add(1, Ordering::AcqRel) + 1;
+        let number = wrote.number;
+        self.look_for_hits();
+        spawn(async move {
+            let answer = help(Part::Write, writes::RULES, about).await;
+            tell(Tell::Known(Known::Wrote(number, answer)));
+        });
+    }
+
+    pub(super) fn wrote_for(&mut self, number: u32, answer: Result<Value, String>) {
+        let wrote = self.desk.hunt.as_mut().and_then(|hunt| hunt.wrote.as_mut());
+        if let Some(wrote) = wrote.filter(|one| one.number == number) {
+            wrote.answered(answer);
+            self.look_for_hits();
         }
     }
 
@@ -406,6 +489,9 @@ impl Stage {
         hunt.thinks = false;
         if hunt.query.trim() != text {
             return self.look_for_hits();
+        }
+        if answer.as_ref().is_ok_and(|answer| answer["act"] == "write") && hunt.writes {
+            return self.write_for(text);
         }
         let apps = hunt.openable(&self.cfg.pinned);
         let wish = answer

@@ -141,6 +141,8 @@ mod warmth;
 mod wave;
 pub(crate) mod wishes;
 pub(crate) mod words;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod writes;
 pub(crate) use words::civil;
 
 use crate::config::PinnedApp;

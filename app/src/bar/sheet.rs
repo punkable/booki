@@ -17,6 +17,7 @@ use super::skin::Tint;
 use super::sky::Air;
 use super::sorting::Sort;
 use super::tiles::{Picture, Shows, Stand};
+use super::writes::Write;
 use crate::colour::Rgb;
 use serde_json::Value;
 
@@ -166,6 +167,8 @@ pub(crate) enum Act {
     Pref(Pref),
     /// A result of the launcher.
     Result(usize),
+    /// What was written for them there: another way, or copied.
+    Write(Write),
     Close,
 }
 
