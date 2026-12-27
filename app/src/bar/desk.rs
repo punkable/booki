@@ -102,6 +102,8 @@ pub(super) struct Desk {
     pub card: Option<Panel>,
     /// A folder that is being read opens then, and whether with the keyboard.
     pub fly_waits: Option<(Instant, bool)>,
+    /// What the note on the screen was put next to.
+    pub note_by: Option<[f32; 4]>,
     /// Files are being moved: how many times, and since when.
     pub moving: (u32, Option<Instant>),
     pub card_open: Option<Card>,
@@ -166,6 +168,7 @@ impl Default for Desk {
             fly_anchor: Anchor::Bar(0.0),
             card: None,
             fly_waits: None,
+            note_by: None,
             moving: (0, None),
             card_open: None,
             hunt: None,
@@ -354,9 +357,8 @@ impl Stage {
                 beside(bar, along, size, &self.cfg.edge, self.area, gap)
             }
             Anchor::Corner(at) => at,
-            Anchor::Open => match self.desk.fly.as_ref().filter(|fly| fly.shown) {
-                Some(fly) => {
-                    let [x, y, w, h] = fly.frame();
+            Anchor::Open => match self.what_is_open() {
+                Some([x, y, w, h]) => {
                     let along = if self.vertical() {
                         y + h / 2.0
                     } else {
@@ -375,6 +377,24 @@ impl Stage {
                 }
                 None => self.spot(size.map(|side| side / scale), self.middle_of_bar()),
             },
+        }
+    }
+
+    /// Where what is open beside the bar is: what is said goes next to it, and
+    /// not over it.
+    fn what_is_open(&self) -> Option<[f32; 4]> {
+        let desk = &self.desk;
+        let card = desk.card.as_ref().filter(|_| !self.out);
+        let panels = [&desk.fly, &desk.hunt_panel, &desk.gauge_panel];
+        let mut all = panels.into_iter().flatten().chain(card);
+        all.find(|panel| panel.shown).map(Panel::frame)
+    }
+
+    /// What it was next to closed, or is another size: it does not stay up
+    /// there by itself.
+    pub(super) fn follow_open(&mut self) {
+        if self.desk.notes.now.is_some() && self.desk.note_by != self.what_is_open() {
+            self.show_note();
         }
     }
 
@@ -744,6 +764,7 @@ impl Stage {
             notes::sheet(&note, most, &measure)
         };
         let anchor = Anchor::Open;
+        self.desk.note_by = self.what_is_open();
         let asks = note.asks();
         let (other, slot): (_, fn(&mut Desk) -> &mut Option<Panel>) = if asks {
             (&mut self.desk.note, |desk| &mut desk.ask)
@@ -774,6 +795,13 @@ impl Stage {
     }
 
     fn end_note(&mut self) {
+        // Back to what it was asked from.
+        if self.asks_now() {
+            let panels = [&self.desk.fly, &self.desk.gauge_panel];
+            if let Some(from) = panels.into_iter().flatten().find(|panel| panel.shown) {
+                from.take_keyboard();
+            }
+        }
         self.desk.undo = None;
         self.desk.naming = None;
         self.desk.notes.end();
@@ -782,11 +810,16 @@ impl Stage {
         self.wake();
     }
 
+    /// A question is on the screen. What it was asked from waits for it.
+    pub(super) fn asks_now(&self) -> bool {
+        let shown = self.desk.ask.as_ref().is_some_and(|ask| ask.shown);
+        shown && self.desk.notes.now.as_ref().is_some_and(Note::asks)
+    }
+
     /// A question is left by choosing something else. A name that was being
     /// written is kept.
     fn leave_question(&mut self) {
-        let asks = self.desk.notes.now.as_ref().is_some_and(Note::asks);
-        if asks {
+        if self.asks_now() {
             self.keep_name();
             self.end_note();
         }
@@ -1004,7 +1037,27 @@ impl Stage {
                     self.desk.naming = None;
                     self.end_note();
                 }
-                Used::Away => self.leave_question(),
+                Used::Away if self.asks_now() => {
+                    let has = |panel: &Option<Panel>| {
+                        let panel = panel.as_ref().filter(|panel| panel.shown);
+                        panel.is_some_and(Panel::has_keyboard)
+                    };
+                    // Another program was chosen, or what it was asked from.
+                    let (fly, gauge) = (has(&self.desk.fly), has(&self.desk.gauge_panel));
+                    self.keep_name();
+                    self.desk.undo = None;
+                    self.desk.notes.end();
+                    self.show_note();
+                    if !fly {
+                        self.close_flyout();
+                    }
+                    // She is at it: her answer is waited for.
+                    let waits = self.talks_on_dock() && self.desk.chat.at_it();
+                    if !gauge && !waits {
+                        self.close_gauge();
+                    }
+                    self.wake();
+                }
                 _ => {}
             }
         }

@@ -730,7 +730,10 @@ impl Stage {
                     self.desk.chat.left = true;
                 }
                 // Its own menu is not somewhere else.
-                Used::Away if !self.desk.menu.as_ref().is_some_and(|menu| menu.shown) => {
+                Used::Away
+                    if !self.desk.menu.as_ref().is_some_and(|menu| menu.shown)
+                        && !self.asks_now() =>
+                {
                     self.close_gauge();
                 }
                 _ => {}

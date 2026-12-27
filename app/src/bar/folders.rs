@@ -283,7 +283,7 @@ impl Stage {
                 Used::Close => self.back_in_flyout(),
                 Used::Away => {
                     let menu = self.desk.menu.as_ref().is_some_and(|menu| menu.shown);
-                    if !menu && !self.is_moving() {
+                    if !menu && !self.is_moving() && !self.asks_now() {
                         self.close_flyout();
                     }
                 }
