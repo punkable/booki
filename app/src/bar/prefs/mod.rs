@@ -118,7 +118,8 @@ pub(crate) struct Facts {
     /// Profiles that were deleted: what brings them back, and their name.
     pub deleted: Vec<(String, String)>,
     /// Programs of others, those at work, and what went wrong with one.
-    pub tools: Vec<tools::Tool>,
+    /// None: it is not known yet what there is.
+    pub tools: Option<Vec<tools::Tool>>,
     pub busy: Vec<String>,
     pub trouble: Vec<(String, String)>,
     /// The settings could not be read: what happened, and whether nothing is
@@ -875,11 +876,11 @@ pub(crate) mod tests {
                 },
             ]),
             deleted: vec![("x".into(), "Viejo".into())],
-            tools: vec![
+            tools: Some(vec![
                 tool("yt-dlp", true, true),
                 tool("winget", true, false),
                 tool("openrgb", false, false),
-            ],
+            ]),
             trouble: vec![("openrgb".into(), "tools.failed".into())],
             recovery: Some(("BOOKI_CONFIG".into(), true)),
             clip_failed: true,

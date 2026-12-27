@@ -56,7 +56,20 @@ fn ended(done: Result<(), String>) {
     ask_profiles();
 }
 
+/// What there was the last time: a page that is opened again says it at once.
+static TOOLS: std::sync::Mutex<Option<Vec<tools::Tool>>> = std::sync::Mutex::new(None);
+
+/// It is asked as Settings open, and not when its page does: looking takes a
+/// moment, and all that was not known yet was told as if it was not there.
 pub(super) fn ask_tools() {
+    let known = TOOLS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(known) = known {
+        know(Fact::Tools(known));
+    }
+    look_at_tools();
+}
+
+pub(super) fn look_at_tools() {
     std::thread::spawn(|| {
         let of = |id: &str| {
             let Some(plugin) = plugins::find(id) else {
@@ -87,7 +100,9 @@ pub(super) fn ask_tools() {
                     .collect(),
             }
         };
-        know(Fact::Tools(tools::ids().map(of).collect()));
+        let all: Vec<_> = tools::ids().map(of).collect();
+        *TOOLS.lock().unwrap_or_else(|e| e.into_inner()) = Some(all.clone());
+        know(Fact::Tools(all));
     });
 }
 
@@ -345,6 +360,7 @@ impl Stage {
             .facts
             .tools
             .iter()
+            .flatten()
             .find(|tool| tool.id == about)
             .cloned();
         match what {

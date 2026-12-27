@@ -7,7 +7,7 @@ use super::prefs::{
     self, apps, ask, build, home, look, profiles, themes, told, tools, widgets, Eyes, Pref, Prefs,
     Program, Screen, Update,
 };
-use super::prefs_tools::{ask_profiles, ask_tools};
+use super::prefs_tools::{ask_profiles, ask_tools, look_at_tools};
 use super::screen::{tell, Stage, Tell};
 use super::sheet::{Act, Kind, Look, Renew};
 use super::skin::{skin, Skin};
@@ -242,6 +242,7 @@ impl Stage {
             edited: None,
             back: Vec::new(),
         }));
+        ask_tools();
         self.show_prefs(None);
         self.ask_facts();
         ask_recovery();
@@ -648,14 +649,14 @@ impl Stage {
             Fact::Profiles(all) => facts.profiles = Some(all),
             Fact::Copy(how) => facts.copy = how,
             Fact::Deleted(all) => facts.deleted = all,
-            Fact::Tools(all) => facts.tools = all,
+            Fact::Tools(all) => facts.tools = Some(all),
             Fact::ToolDone(id, why) => {
                 facts.busy.retain(|one| *one != id);
                 facts.trouble.retain(|(one, _)| *one != id);
                 if let Some(why) = why {
                     facts.trouble.push((id, super::gauges::plainly(&why)));
                 }
-                ask_tools();
+                look_at_tools();
             }
             Fact::Recovery(what) => facts.recovery = what,
             Fact::Review(review) => {

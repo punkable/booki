@@ -82,7 +82,12 @@ pub(super) fn page(to: &mut Build) {
     if let Some(id) = to.state.asks.clone() {
         terms(to, &id);
     }
-    let known = to.state.facts.tools.clone();
+    // Nothing is said of any of them that would have to be taken back.
+    let Some(known) = to.state.facts.tools.clone() else {
+        to.open();
+        super::told::empty(to, to.t("plugins.looking"));
+        return to.end("");
+    };
     let of = |id: &str| known.iter().find(|tool| tool.id == id).cloned();
     let (on, rest): (Vec<_>, Vec<_>) = ALL
         .into_iter()
@@ -332,13 +337,6 @@ mod tests {
             page: "plugins",
             ..Default::default()
         };
-        prefs.facts.tools = vec![
-            tool("openrgb", true, false),
-            tool("yt-dlp", true, true),
-            tool("headsetcontrol", true, false),
-            tool("winget", false, false),
-            tool("librehardwaremonitor", false, false),
-        ];
         let next = |prefs: &Prefs, lang: &str| -> Vec<(&'static str, String)> {
             let sheet = drawn(prefs, &now, 900.0, lang);
             let some = sheet.cells.into_iter().filter_map(|cell| match cell.act {
@@ -349,6 +347,15 @@ mod tests {
             });
             some.collect()
         };
+        // Before it is known what there is, nothing is offered nor denied.
+        assert!(next(&prefs, "en").is_empty());
+        prefs.facts.tools = Some(vec![
+            tool("openrgb", true, false),
+            tool("yt-dlp", true, true),
+            tool("headsetcontrol", true, false),
+            tool("winget", false, false),
+            tool("librehardwaremonitor", false, false),
+        ]);
         let all = next(&prefs, "en");
         for one in [
             ("tool-see", "w"),

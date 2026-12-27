@@ -1243,6 +1243,7 @@ export default {
   "plugins.installing": "Installation…",
   "plugins.librehardwaremonitor.desc": "Processeur, carte graphique et disques, dans le widget Système.",
   "plugins.librehardwaremonitor.gain": "Températures et ventilateurs",
+  "plugins.looking": "Recherche de ce que vous avez…",
   "plugins.more": "Vous pouvez ajouter",
   "plugins.noData": "Aucune mesure disponible",
   "plugins.noSessions": "Lancez un son dans une application pour afficher son volume ici.",

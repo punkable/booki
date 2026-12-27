@@ -1243,6 +1243,7 @@ export default {
   "plugins.installing": "Wird installiert…",
   "plugins.librehardwaremonitor.desc": "CPU, Grafik und Laufwerke, im Widget System.",
   "plugins.librehardwaremonitor.gain": "Temperaturen und Lüfter",
+  "plugins.looking": "Ich sehe nach, was du hast…",
   "plugins.more": "Das kannst du hinzufügen",
   "plugins.noData": "Keine Messwerte verfügbar",
   "plugins.noSessions": "Spiele Audio in einer App ab, um ihre Lautstärke hier anzuzeigen.",
