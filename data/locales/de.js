@@ -743,6 +743,7 @@ export default {
   "library.done": "Fertig",
   "library.group": "Gruppieren",
   "library.groupEmpty": "Diese Gruppe ist leer. Füge Apps hinzu, oder zieh etwas aus der Liste hinein.",
+  "library.groupItem": "1 Element",
   "library.groupItems": "{n} Elemente",
   "library.icon": "Symbol",
   "library.kind.app": "App",

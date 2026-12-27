@@ -375,7 +375,10 @@ impl Flyout {
         let room = end - x - 6.0;
         let count = self.inside.as_ref();
         let count = count.map(|inside| inside.files + inside.folders);
-        let count = count.map(|count| words.with("library.groupItems", "n", &count.to_string()));
+        let count = count.map(|count| match count {
+            1 => words.get("library.groupItem").to_string(),
+            _ => words.with("library.groupItems", "n", &count.to_string()),
+        });
         let title = [x, 11.0, room, 24.0];
         cells.push(Cell::new(title, said(16.0, true, false, false), &*name).stays());
         let below = [x, 34.0, room, 17.0];
