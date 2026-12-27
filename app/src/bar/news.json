@@ -25,7 +25,9 @@
      [
       "The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.",
       "Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.",
+      "Your calendar in Your day: paste its private link once and today's classes and meetings are there, with what is on now. Booki only reads it, and keeps the link encrypted.",
       "The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.",
+      "Enter in the clipboard pastes where you were writing, and what you copied is seen large beside the list. Ctrl+Enter only copies it.",
       "With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes."
      ]
     ],
@@ -36,7 +38,8 @@
       "A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.",
       "A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.",
       "Widgets show their buttons when you come near: start the timer, silence, the next song.",
-      "What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is."
+      "What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is.",
+      "If you turn it on, a code to sign in that arrives in a notification is shown to copy with one press. It is read on your PC, and neither saved nor sent."
      ]
     ],
     [
@@ -54,7 +57,7 @@
      [
       "Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.",
       "Right-click a widget to choose its shape over the dock: press one and it changes at once.",
-      "The player, made again: the cover fills its side, gives its colour to the card and is the button.",
+      "The player, made again: the cover fills its side, gives its colour to the card and is the button. Its bars follow how loud the PC sounds.",
       "A widget is made longer or shorter by pulling its end, right on the dock."
      ]
     ],
@@ -209,7 +212,9 @@
      [
       "El buscador hace lo que escribes: silenciar, bloquear, abrir una app o añadir una tarea, ahora o a una hora. Y cambia ajustes ahí mismo.",
       "Tu día, en el reloj: las tareas de hoy con su hora, tu nota, el clima y el calendario. Añade algo tal como lo dirías.",
+      "Tu calendario en Tu día: pega una vez su enlace privado y ahí están las clases y reuniones de hoy, con lo que toca ahora. Booki solo lo lee, y guarda el enlace cifrado.",
       "El portapapeles sabe qué es cada cosa: abre o descarga un enlace, pon un color en el dock, recuerda una fecha.",
+      "Enter en el portapapeles pega donde estabas escribiendo, y lo que copiaste se ve en grande junto a la lista. Ctrl+Enter solo lo copia.",
       "Con tu plan OpenCode Go, ayuda también ahí: frases de todo tipo, resumir o traducir un texto, separar varias tareas. Solo cuando lo pulsas, y te dice qué se envía."
      ]
     ],
@@ -220,7 +225,8 @@
       "Una carpeta está entera dentro de Booki: copiar, pegar, cambiar nombre, crear otra, tirar y deshacer. Los archivos entran soltándolos en su icono y salen arrastrándolos.",
       "El clic derecho en una app empieza por lo que haces con ella: sus ventanas, su canción, su propio volumen y lo último que abriste. El resto, a un paso.",
       "Los widgets enseñan sus botones al acercarte: empezar el temporizador, silenciar, la siguiente canción.",
-      "Lo que Booki te dice sale unido a lo que está abierto, o lo dice el propio notch en una línea, con un color según lo que es."
+      "Lo que Booki te dice sale unido a lo que está abierto, o lo dice el propio notch en una línea, con un color según lo que es.",
+      "Si lo activas, un código para iniciar sesión que llega en una notificación sale para copiarlo con un clic. Se lee en tu PC, y ni se guarda ni se envía."
      ]
     ],
     [
@@ -238,7 +244,7 @@
      [
       "Widgets rehechos: cada uno tiene varias formas, como agujas, aros, una gráfica o la semana, en cajas tranquilas con el color en el dato.",
       "Clic derecho en un widget para elegir su forma encima del dock: pulsa una y cambia al momento.",
-      "El reproductor, rehecho: la portada llena su lado, tiñe la caja y es el botón.",
+      "El reproductor, rehecho: la portada llena su lado, tiñe la caja y es el botón. Las barritas siguen lo fuerte que suena el PC.",
       "Un widget se alarga o se acorta tirando de su borde, en el propio dock."
      ]
     ],
@@ -393,7 +399,9 @@
      [
       "A busca faz o que você escreve: silenciar, bloquear, abrir um app ou adicionar uma tarefa, agora ou em uma hora. E muda configurações ali mesmo.",
       "Seu dia, no relógio: as tarefas de hoje com hora, sua nota, o clima e o calendário. Adicione algo como você diria.",
+      "Sua agenda em Seu dia: cole uma vez o link privado e ali estão as aulas e reuniões de hoje, com o que acontece agora. O Booki só lê, e guarda o link criptografado.",
       "A área de transferência sabe o que é cada coisa: abra ou baixe um link, use uma cor, lembre uma data.",
+      "Enter na área de transferência cola onde você estava escrevendo, e o que você copiou aparece grande ao lado da lista. Ctrl+Enter só copia.",
       "Com seu plano OpenCode Go, ajuda ali também: frases de todo tipo, resumir ou traduzir um texto, separar várias tarefas. Só quando você toca, e diz o que é enviado."
      ]
     ],
@@ -404,7 +412,8 @@
       "Uma pasta está inteira no Booki: copiar, colar, renomear, criar outra, excluir e desfazer. Os arquivos entram soltando no ícone e saem arrastando.",
       "O clique direito em um app começa pelo que você faz com ele: janelas, música, volume próprio e o que abriu por último. O resto, a um passo.",
       "Os widgets mostram seus botões quando você chega perto: iniciar o timer, silenciar, a próxima música.",
-      "O que o Booki diz aparece junto ao que está aberto, ou o próprio notch diz em uma linha, com uma cor conforme o que é."
+      "O que o Booki diz aparece junto ao que está aberto, ou o próprio notch diz em uma linha, com uma cor conforme o que é.",
+      "Se você ativar, um código de acesso que chega em uma notificação aparece para copiar com um clique. É lido no seu PC, e não é salvo nem enviado."
      ]
     ],
     [
@@ -422,7 +431,7 @@
      [
       "Widgets refeitos: cada um tem várias formas, como ponteiros, anéis, um gráfico ou a semana, em caixas calmas com a cor no dado.",
       "Clique com o botão direito em um widget para escolher a forma acima do dock: toque em uma e ela muda na hora.",
-      "O tocador, refeito: a capa preenche seu lado, dá cor à caixa e é o botão.",
+      "O tocador, refeito: a capa preenche seu lado, dá cor à caixa e é o botão. As barrinhas seguem o volume do que toca no PC.",
       "Um widget fica maior ou menor puxando a borda, no próprio dock."
      ]
     ],
@@ -577,7 +586,9 @@
      [
       "La recherche fait ce que vous écrivez : couper le son, verrouiller, ouvrir une app ou ajouter une tâche, maintenant ou à une heure. Et elle change des réglages sur place.",
       "Votre journée, dans l'horloge : les tâches du jour avec leur heure, votre note, la météo et le calendrier. Ajoutez comme vous le diriez.",
+      "Votre agenda dans Votre journée : collez une fois son lien privé et les cours et réunions du jour sont là, avec ce qui est en cours. Booki ne fait que le lire, et garde le lien chiffré.",
       "Le presse-papiers sait ce qu'est chaque chose : ouvrir ou télécharger un lien, porter une couleur, retenir une date.",
+      "Entrée dans le presse-papiers colle là où vous écriviez, et ce que vous avez copié s'affiche en grand à côté. Ctrl+Entrée ne fait que copier.",
       "Avec votre offre OpenCode Go, il aide là aussi : toutes sortes de phrases, résumer ou traduire un texte, séparer plusieurs tâches. Seulement si vous appuyez, en disant ce qui part."
      ]
     ],
@@ -588,7 +599,8 @@
       "Un dossier est entier dans Booki : copier, coller, renommer, en créer un, jeter et annuler. Les fichiers entrent en les lâchant sur son icône et sortent en les glissant.",
       "Le clic droit sur une app commence par ce que vous en faites : ses fenêtres, son titre, son volume et vos derniers fichiers. Le reste est à un pas.",
       "Les widgets montrent leurs boutons à votre approche : lancer le minuteur, couper le son, titre suivant.",
-      "Ce que Booki vous dit est joint à ce qui est ouvert, ou dit par l'encoche en une ligne, d'une couleur selon ce que c'est."
+      "Ce que Booki vous dit est joint à ce qui est ouvert, ou dit par l'encoche en une ligne, d'une couleur selon ce que c'est.",
+      "Si vous l'activez, un code de connexion reçu en notification s'affiche pour être copié d'un clic. Il est lu sur votre PC, ni gardé ni envoyé."
      ]
     ],
     [
@@ -606,7 +618,7 @@
      [
       "Widgets refaits : chacun a plusieurs formes, comme aiguilles, anneaux, un graphique ou la semaine, dans des cases sobres où la couleur est dans la donnée.",
       "Clic droit sur un widget pour choisir sa forme au-dessus du dock : touchez-en une et il change aussitôt.",
-      "Le lecteur, refait : la pochette remplit son côté, donne sa couleur à la case et sert de bouton.",
+      "Le lecteur, refait : la pochette remplit son côté, donne sa couleur à la case et sert de bouton. Ses barres suivent l'intensité du son du PC.",
       "Un widget s'allonge ou se raccourcit en tirant son bord, sur le dock même."
      ]
     ],
@@ -761,7 +773,9 @@
      [
       "Die Suche tut, was du schreibst: stumm, sperren, App öffnen oder Aufgabe anlegen, jetzt oder zu einer Uhrzeit. Und sie ändert Einstellungen gleich dort.",
       "Dein Tag, in der Uhr: heutige Aufgaben mit Uhrzeit, deine Notiz, das Wetter und der Kalender. Füge hinzu, wie du es sagen würdest.",
+      "Dein Kalender in Dein Tag: Füge einmal den privaten Link ein, und Kurse und Termine von heute sind da, samt dem, was gerade läuft. Booki liest nur und verschlüsselt den Link.",
       "Die Zwischenablage weiß, was etwas ist: Link öffnen oder laden, Farbe übernehmen, an ein Datum erinnern.",
+      "Enter in der Zwischenablage fügt dort ein, wo du geschrieben hast, und das Kopierte steht groß neben der Liste. Strg+Enter kopiert nur.",
       "Mit deinem OpenCode-Go-Plan hilft es auch dort: freie Sätze, Texte zusammenfassen oder übersetzen, mehrere Aufgaben trennen. Nur wenn du drückst, und es sagt, was mitgeht."
      ]
     ],
@@ -772,7 +786,8 @@
       "Ein Ordner ist ganz in Booki: kopieren, einfügen, umbenennen, neu anlegen, löschen und rückgängig machen. Dateien kommen über sein Symbol hinein und per Ziehen heraus.",
       "Der Rechtsklick auf eine App beginnt mit dem, was du damit tust: Fenster, Titel, eigene Lautstärke und zuletzt Geöffnetes. Der Rest ist einen Schritt entfernt.",
       "Widgets zeigen ihre Knöpfe, wenn du dich näherst: Timer starten, stumm, nächster Titel.",
-      "Was Booki sagt, steht bei dem, was offen ist, oder die Notch sagt es in einer Zeile, in einer Farbe je nach Art."
+      "Was Booki sagt, steht bei dem, was offen ist, oder die Notch sagt es in einer Zeile, in einer Farbe je nach Art.",
+      "Wenn du es einschaltest, erscheint ein Anmeldecode aus einer Benachrichtigung zum Kopieren mit einem Klick. Er wird auf deinem PC gelesen und weder gespeichert noch gesendet."
      ]
     ],
     [
@@ -790,7 +805,7 @@
      [
       "Widgets neu gemacht: Jedes hat mehrere Formen, etwa Zeiger, Ringe, ein Verlauf oder die Woche, in ruhigen Feldern mit der Farbe im Wert.",
       "Rechtsklick auf ein Widget, um seine Form über dem Dock zu wählen: antippen, und es ändert sich sofort.",
-      "Der Player, neu gemacht: Das Cover füllt seine Seite, färbt das Feld und ist der Knopf.",
+      "Der Player, neu gemacht: Das Cover füllt seine Seite, färbt das Feld und ist der Knopf. Die Balken folgen der Lautstärke des PCs.",
       "Ein Widget wird länger oder kürzer, wenn du an seinem Rand ziehst, direkt im Dock."
      ]
     ],

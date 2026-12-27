@@ -219,18 +219,21 @@ It understands what you want to do
 
 - The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.
 - Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.
+- Your calendar in Your day: paste its private link once and today's classes and meetings are there, with what is on now. Booki only reads it, and keeps the link encrypted.
 - The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.
+- Enter in the clipboard pastes where you were writing, and what you copied is seen large beside the list. Ctrl+Enter only copies it.
 - With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes.
 - A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.
 - A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.
 - Widgets show their buttons when you come near: start the timer, silence, the next song.
 - What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is.
+- If you turn it on, a code to sign in that arrives in a notification is shown to copy with one press. It is read on your PC, and neither saved nor sent.
 - Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.
 - They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.
 - Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.
 - Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.
 - Right-click a widget to choose its shape over the dock: press one and it changes at once.
-- The player, made again: the cover fills its side, gives its colour to the card and is the button.
+- The player, made again: the cover fills its side, gives its colour to the card and is the button. Its bars follow how loud the PC sounds.
 - A widget is made longer or shorter by pulling its end, right on the dock.
 - Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.
 - Make the right-click menus yours: what they have, in what order, and things of your own.
