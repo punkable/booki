@@ -1577,6 +1577,33 @@ impl Stage {
         None
     }
 
+    fn find_over(&mut self, along: Option<f32>) {
+        let over = along.and_then(|along| self.layout.at(along));
+        if over != self.over {
+            let was = std::mem::replace(&mut self.over, over);
+            for at in [was, over].into_iter().flatten() {
+                self.paint_tile(at);
+            }
+            self.over_changed();
+        }
+    }
+
+    /// What is under the hand, before its click is seen to. On a busy PC the
+    /// way there and the click come together, with no frame between them: it
+    /// would go to what the hand was on before.
+    pub(super) fn see_hand(&mut self) {
+        if !self.out || self.dropping || self.press.is_some() || self.leaves_at.is_some() {
+            return;
+        }
+        if !std::mem::replace(&mut self.near, true) {
+            self.comings.pointer(true, Instant::now());
+            self.reach();
+        }
+        let along = self.pointer();
+        let along = along.map(|[x, y]| if self.vertical() { y } else { x });
+        self.find_over(along.map(|along| along + self.scroll));
+    }
+
     fn frame(&mut self) {
         let dt = self.last.elapsed().as_secs_f32().min(0.1);
         self.last = Instant::now();
@@ -1592,16 +1619,7 @@ impl Stage {
         let along = pointer.map(|[x, y]| if self.vertical() { y } else { x });
         self.scroll_at_ends(along, dt);
         let along = along.map(|along| along + self.scroll);
-        let over = along
-            .filter(|_| !dragging)
-            .and_then(|along| self.layout.at(along));
-        if over != self.over {
-            let was = std::mem::replace(&mut self.over, over);
-            for at in [was, over].into_iter().flatten() {
-                self.paint_tile(at);
-            }
-            self.over_changed();
-        }
+        self.find_over(along.filter(|_| !dragging));
         let grows = self.cfg.magnification && self.layout.beyond() <= 0.0 && !dragging;
         let how = Manner {
             size: self.layout.size,

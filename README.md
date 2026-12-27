@@ -64,15 +64,15 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 |---|---|
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
-| **Folders** | The whole folder inside Booki: look, search, sort, preview, copy, paste, rename, throw away and undo, and drag files out, without opening Explorer. |
+| **Folders** | The whole folder inside Booki: look, search, sort, preview, copy, paste, rename, throw away and undo, and drag files out, without opening Explorer. Put a messy one in order, by type, by month or by its names: you see it before, and it can be undone. |
 | **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. Each in several shapes, chosen over the dock itself. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
-| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and what you write: *mute in 20 min*, *gym at 8*, *icon size*. |
+| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and what you write: *mute in 20 min*, *gym at 8*, *icon size*. With your OpenCode plan, *reply yes, but better on Thursday* is a text ready to copy. |
 | **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor, put your headphones on or open a game. Each says why it is on. The Assistant makes one from a sentence. |
 | **Look** | Ink, glass, solid or nothing at all; light, dark, or the colours of your wallpaper. |
 | **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
 
-It learns what you open and when, and suggests it, without a word leaving your PC. It speaks English, Spanish, Portuguese, French and German.
+It learns what you open and when, and suggests it, without a word leaving your PC. Its ideas are yours and have your numbers: a dock for your mornings, or an app you use every day and is inside a group. It speaks English, Spanish, Portuguese, French and German.
 
 <p align="center"><img src="docs/presentation/looks-en.jpg" width="1000" alt="The same dock in six styles, one over another on the pond: Booki, like Windows, your wallpaper, air, ink and candy" /></p>
 

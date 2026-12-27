@@ -108,6 +108,12 @@ impl Stage {
     pub(super) fn hands(&mut self) {
         for hand in hands::done(self.hands.window) {
             let now = Instant::now();
+            if matches!(
+                hand,
+                Hand::Down | Hand::Twice | Hand::Middle(_) | Hand::Menu
+            ) {
+                self.see_hand();
+            }
             match hand {
                 Hand::Moved => {
                     if !self.near && self.out && self.leaves_at.is_none() {

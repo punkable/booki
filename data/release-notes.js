@@ -18,11 +18,19 @@ export function formatReleaseDate(text, lang = curLang()) {
 }
 
 /** From 1.0 on. Before that, docs/releases in the repository. */
-export function previousReleases() { return [release240(), release231(), release230(), release223(), release222(), release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
+export function previousReleases() { return [release250(), release240(), release231(), release230(), release223(), release222(), release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
 /** `gains`: what is won with it, in three things. It is told before the version
     is downloaded, and in a line when it is there. */
 export function currentRelease() {
+  return { version: "2.6.0", date: "2026-12-27", headline: t("release260.headline"),
+    gains: ["g1", "g2", "g3"].map((one) => [t(`release260.${one}`), t(`release260.${one}t`)]), sections: [
+    { icon: "lightbulb", title: t("release260.you"), notes: [t("release260.ideas"), t("release260.thinks"), t("release260.write")] },
+    { icon: "folder", title: t("release260.folders"), notes: [t("release260.sorts"), t("release260.names"), t("release260.left"), t("release260.whole")] },
+    { icon: "sparkles", title: t("motion.title"), notes: [t("release260.moves"), t("release260.walks")] },
+  ] };
+}
+function release250() {
   return { version: "2.5.0", date: "2026-12-27", headline: t("release250.headline"),
     gains: ["g1", "g2", "g3"].map((one) => [t(`release250.${one}`), t(`release250.${one}t`)]), sections: [
     { icon: "search", title: t("release250.words"), notes: [t("release250.does"), t("release250.day"), t("release250.agenda"), t("release250.clip"), t("release250.mind")] },
