@@ -59,7 +59,7 @@ function dates(lang) {
     date: pattern({ weekday: "short", day: "numeric", month: "short" }),
     dayMonth: pattern({ day: "numeric", month: "long" }), monthWeekday: pattern({ month: "short", weekday: "short" }),
     dayShort: pattern({ day: "numeric", month: "short" }),
-    units: ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"].map((unit) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" })
+    units: ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"].map((unit) => new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: unit === "byte" ? "narrow" : "short" })
       .formatToParts(5).find((part) => part.type === "unit").value),
     group: new Intl.NumberFormat(locale).formatToParts(12345.6).find((part) => part.type === "group").value,
     decimal: new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal").value,

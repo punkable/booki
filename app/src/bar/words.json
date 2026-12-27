@@ -2047,7 +2047,7 @@
    "monthWeekday": "{month} {weekday}",
    "dayShort": "{month} {day}",
    "units": [
-    "byte",
+    "B",
     "kB",
     "MB",
     "GB",
@@ -6168,7 +6168,7 @@
    "monthWeekday": "{month} {weekday}",
    "dayShort": "{day} de {month}",
    "units": [
-    "bytes",
+    "B",
     "kB",
     "MB",
     "GB",
@@ -10286,7 +10286,7 @@
    "monthWeekday": "{month} {weekday}",
    "dayShort": "{day}. {month}",
    "units": [
-    "Byte",
+    "B",
     "kB",
     "MB",
     "GB",

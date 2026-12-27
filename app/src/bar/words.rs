@@ -355,7 +355,7 @@ pub(super) mod tests {
 
     #[test]
     fn sizes_and_days_are_told_as_each_language_does() {
-        assert_eq!(words("en").size(512), "512 byte");
+        assert_eq!(words("en").size(512), "512 B");
         assert_eq!(words("es").size(2_516_582), "2,4 MB");
         assert_eq!(words("en").size(2_000 * 1024), "2 MB");
         assert_eq!(civil(0), (1970, 1, 1));
