@@ -857,7 +857,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 }
             } else if one.minds && on.minds == Some(false) {
                 all.push(Item::Line);
-                let page = Act::Settings(Some("assistant".into()));
+                let page = Act::Settings(Some("mind".into()));
                 all.push(row("sparkles", text("clip.connect"), page));
             }
             all.push(Item::Line);

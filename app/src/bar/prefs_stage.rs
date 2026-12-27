@@ -525,6 +525,9 @@ impl Stage {
                 let past = care::past().into_iter();
                 let past = past.map(|one| (one.at, care::things(&one.pins)));
                 talk.past = past.collect();
+            }
+            "mind" => {
+                self.ask_ready();
                 spawn(async {
                     let sends = crate::assistant::assistant_sends().await;
                     know(Fact::Talk(Said::Sends(sends.unwrap_or_default())));
@@ -1784,7 +1787,7 @@ impl Stage {
                     // Who chose the AI has only its key left to give.
                     let ai = self.cfg.assistant_ai == Some(true);
                     let has = self.desk.chat.talk.ready == Some(true);
-                    let page = if ai && !has { "assistant" } else { "home" };
+                    let page = if ai && !has { "mind" } else { "home" };
                     return self.go_to(page);
                 }
                 if let Some(open) = &mut self.desk.prefs {
@@ -1866,15 +1869,6 @@ impl Stage {
                 if let Some(open) = &mut self.desk.prefs {
                     open.state.setup_seen = true;
                 }
-            }
-            "tip-next" => {
-                if let Some(open) = &mut self.desk.prefs {
-                    open.state.tip += 1;
-                }
-            }
-            "tips-off" => {
-                self.set_pref("homeTips", false.into());
-                self.keep_prefs();
             }
             "idea" | "idea-never" => self.use_idea(&about, what == "idea"),
             "recovered" => {

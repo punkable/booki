@@ -268,22 +268,37 @@
   [
    "assist.title",
    "assistant",
-   "ia ai opencode go ordenar organizar pedir asistente assistant ask tidy organize"
+   "ordenar organizar pedir asistente assistant ask tidy organize"
+  ],
+  [
+   "mind.page",
+   "mind",
+   "ia ai inteligencia artificial intelligence opencode go clave key modelo model basica basic conectar connect"
   ],
   [
    "assist.model",
-   "assistant",
+   "mind",
    ""
   ],
   [
    "assist.global",
-   "assistant",
+   "mind",
    "deepseek longcat flash pro global region modelos models"
   ],
   [
    "assist.quota",
-   "assistant",
+   "mind",
    "cuota limite uso opencode go quota limit usage"
+  ],
+  [
+   "assist.sends",
+   "mind",
+   ""
+  ],
+  [
+   "help.title",
+   "mind",
+   ""
   ],
   [
    "learn.on",
@@ -314,11 +329,6 @@
    "learn.forget",
    "learning",
    "borrar historial olvidar privacidad clear history forget privacy"
-  ],
-  [
-   "guide.title",
-   "learning",
-   ""
   ],
   [
    "plugins.title",
@@ -442,9 +452,11 @@
   "ap.accent": "themes.title",
   "dock.intensity": "finish.title",
   "surface.color": "finish.title",
-  "assist.model": "assist.title",
-  "assist.global": "assist.title",
-  "assist.quota": "assist.title",
+  "assist.model": "mind.page",
+  "assist.global": "mind.page",
+  "assist.quota": "mind.page",
+  "assist.sends": "mind.page",
+  "help.title": "mind.page",
   "look.tiles": "finish.title",
   "learn.next": "learn.on",
   "learn.week": "learn.on",

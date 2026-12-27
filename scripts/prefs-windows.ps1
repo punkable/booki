@@ -1,7 +1,7 @@
 # Settings drawn by Rust on a real Windows: a picture of each page, and its
 # controls used as a hand, a keyboard and a screen reader do. Runs Booki Dev.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'assistant', 'activity', 'learning', 'plugins', 'updates', 'system', 'about'))
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'mind', 'assistant', 'activity', 'learning', 'plugins', 'updates', 'system', 'about'))
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
@@ -110,7 +110,7 @@ $titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock =
 $script:shut = 0
 $names = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
 $text = $names['en']['text']
-$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; assistant = 'assist.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; updates = 'updates.title'; system = 'overhaul.system'; about = 'ab.title' }
+$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; mind = 'mind.page'; assistant = 'assist.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; updates = 'updates.title'; system = 'overhaul.system'; about = 'ab.title' }
 foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
 $titles['widgets'] = $text['strip.widgetsMore']
 
@@ -614,15 +614,17 @@ Use-Named $es['plugins.title']; Use-Named "$($es['plugins.turnOn']): HeadsetCont
 Say "terms accepted without a yes: $([int](Read-Config).pluginTerms) (0 is right)"
 Use-Named $es['tab.profiles']; $name = $es['prof.idea.work']; if (-not $name) { $name = 'Trabajo' }
 Use-Named $name; Start-Sleep -Milliseconds 1200; Save-Window 'in-profile'; Say "profile in use: '$((Read-Config).lastProfile)'; kept: $(@(Get-ChildItem (Join-Path $data 'profiles') -File -ErrorAction SilentlyContinue).Name -join ', ')"
-Use-Named $es['assist.title']; if (Find-Once $es['assist.key']) { Fail 'mind: with no AI its key is asked for' }; 
+Use-Named $es['mind.page']; Save-Window 'in-basic'; if (Find-Once $es['assist.key']) { Fail 'mind: with no AI its key is asked for' }; Use-Named $es['assist.title']
 $size = (Read-Config).iconSize; Use-Named $es['moods.big']; Start-Sleep -Milliseconds 900; Save-Window 'in-mood'; if ((Read-Config).iconSize -ne 64) { Fail 'mood: the larger dock was not put on' }
 if (-not (Push-At (Find-On 'BookiPanel' $es['act.undo']))) { Fail 'mood: there is no way back by the dock' }; Start-Sleep -Milliseconds 900; if ((Read-Config).iconSize -ne $size) { Fail "mood: it did not go back to $size" }
-Use-Named $es['mind.ai']; Save-Window 'in-mind'; if ((Read-Config).assistantAi -ne $true) { Fail 'mind: the AI was not chosen' }; Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
+# Chosen on Home, its key is asked for at once.
+Use-Named $es['overhaul.home']; Save-Window 'in-home'; Use-Named $es['mind.ai']; Start-Sleep -Seconds 1; Save-Window 'in-mind'; if ((Read-Config).assistantAi -ne $true) { Fail 'mind: the AI was not chosen' }; if (-not (Find-Once $es['assist.key'])) { Fail 'mind: nobody asks for the key' }
+Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
 # The way back by keys, and a row that is moved with them.
 Use-Named $es['tab.dock']; Use-Named $es['overhaul.system']; Send-Keys '%{LEFT}'; Save-Window 'in-went-back'
 Use-Named $es['overhaul.appsFolders']; (Find-Named 'Paint').SetFocus(); Start-Sleep -Milliseconds 300; Send-Keys '%{UP}'; Start-Sleep -Seconds 1
 Say "after Alt+Up on Paint: $((Read-Config).pinned.name -join ', ') (Paint before Notepad is right)"; Save-Window 'in-moved'
-Use-Named $es['assist.title']
+Use-Named $es['mind.page']
 # A key that is not one: it is never shown, nor told to a screen reader.
 Turn-Wheel -5; Use-Named $es['assist.key']; Send-Keys 'oc_not_a_real_one'; Start-Sleep -Milliseconds 400; Save-Window 'in-key'
 $told = (Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name; $value = $null; if ($_.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $value.Current.Value } }
@@ -752,7 +754,7 @@ Ask-Her 'take it all off'; Save-Screen 'hard-empties'; $sure = Find-On 'BookiPan
 Ask-Her 'open them all'; Save-Screen 'hard-opens'; if (Get-Process mspaint -ErrorAction SilentlyContinue) { Fail 'hard: many programs opened without asking' }
 # Shut in the middle, and begun again: the docks of before are there.
 Stop-Process -Id $running.Id -Force; Start-Sleep 2; $env:BOOKI_PREFS = 'assistant'; $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out 'prefs-again.log')
-foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }; Start-Sleep 3; Turn-Wheel 30; Use-Named 'Plan and data'; Use-Named 'How your dock was before'; Start-Sleep 1; Turn-Wheel 30; Save-Window 'hard-before'
+foreach ($try in 1..40) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }; Start-Sleep 3; Turn-Wheel 30; Use-Named 'Actions and memory'; Use-Named 'How your dock was before'; Start-Sleep 1; Turn-Wheel 30; Save-Window 'hard-before'
 Use-Named 'Go back to it'; Start-Sleep 3; Save-Window 'hard-back'; Test-Whole 'back to a dock of before' ($whole - 1)
 $script:keeps = $null; $script:more = @(); Remove-Item Env:BOOKI_ANSWERS; Stop-Settings 'prefs-hard'
 # A window of others where the notch is: one with nothing to be seen, as a dictation leaves it, and one that is seen.

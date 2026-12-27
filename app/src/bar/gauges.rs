@@ -779,7 +779,7 @@ impl Stage {
         self.say(match error {
             "secret" | "long" => note,
             _ => {
-                let page = Act::Settings(Some("assistant".into()));
+                let page = Act::Settings(Some("mind".into()));
                 note.with(super::notes::Button::new("", words.get("m.settings"), page))
             }
         });

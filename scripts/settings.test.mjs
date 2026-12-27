@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 const root = new URL("../app/src/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, root), "utf8").split("#[cfg(test)]\nmod tests")[0];
 // Of Settings themselves, or of the file they are kept in.
-const own = ["home_tips", "ignored_app_suggestions", "settings_intro_seen", "settings_rev"];
+const own = ["ignored_app_suggestions", "settings_intro_seen", "settings_rev"];
 
 test("every setting does something", () => {
   const files = readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".rs"));

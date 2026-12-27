@@ -189,7 +189,8 @@ fn ready(to: &mut Build) -> String {
     ];
     to.scenes("autoHideMode", hides, to.t("beh.hide"), &ways);
     to.end("");
-    super::ask::mind(to);
+    to.section_that("sparkles", to.t("mind.title"), to.t("mind.hint"));
+    super::mind::mind(to);
     head(to, to.t("start.parts"), to.t("start.partsHint"));
     to.open();
     super::parts::flags(to);

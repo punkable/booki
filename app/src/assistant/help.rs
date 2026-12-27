@@ -29,11 +29,12 @@ impl Part {
     }
 }
 
-/// The person has not turned it off there.
+/// The person has not turned it off there. It is for all of Booki, also for who
+/// does without the Assistant; who turned her off before there was a choice
+/// meant the AI too.
 pub(crate) fn wanted(cfg: &config::Config, part: Part) -> bool {
-    cfg.assistant_ai != Some(false)
-        && cfg.uses("assistant")
-        && cfg.ai_help.get(part.key()) != Some(&Value::Bool(false))
+    let chosen = cfg.assistant_ai.unwrap_or_else(|| cfg.uses("assistant"));
+    chosen && cfg.ai_help.get(part.key()) != Some(&Value::Bool(false))
 }
 
 /// The longest thing it is asked about.

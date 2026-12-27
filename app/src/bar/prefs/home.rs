@@ -1,10 +1,10 @@
-//! The first page: the dock as it is, how it is set, what it could have and
-//! what Booki weighs. And what each version brought.
+//! The first page: the dock as it is, what can be done with it, how it is set
+//! and what it could have. And what each version brought.
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::super::tiles::{stand, Picture};
 use super::super::words::Words;
+use super::ask::DEEDS;
 use super::build::{at, words, Build, IN, TIP};
-use super::widgets::head;
 use super::Pref;
 use crate::config::PinnedApp;
 use serde_json::Value;
@@ -69,63 +69,15 @@ fn counts(now: &Value) -> [usize; 3] {
     [of(&["app", "folder"]), of(&["widget"]), of(&["group"])]
 }
 
+/// Everything at hand: the dock, what can be done with it, what is changed
+/// most, right here, and what it could have.
 pub(super) fn page(to: &mut Build) {
-    to.title("home", to.t("overhaul.home"), to.t("overhaul.welcome"));
-    let [apps, widgets, groups] = counts(to.now);
-    let now = to.now.clone();
-    let upright = matches!(to.text("edge", "bottom"), "left" | "right");
-    let top = to.y;
-    if apps + widgets + groups > 0 {
-        to.stage(&now, if upright { 280.0 } else { 170.0 });
-    }
-    to.y = to.y.max(top) + 10.0;
     newer(to);
-    // How many there are of each, which lead to them.
-    let mut x = to.x;
-    for (label, many, page) in [
-        ("overhaul.apps", apps, "apps"),
-        ("tab.widgets", widgets, "widgets"),
-        ("overhaul.groups", groups, "apps"),
-    ] {
-        let says = format!("{}  {many}", to.t(label));
-        let wide = (to.measure)(&says, 13.0, 600) + 26.0;
-        let look = Look::Button {
-            glyph: "",
-            kind: Kind::Quiet,
-        };
-        let cell = Cell::new([x, to.y, wide, 32.0], look, says);
-        to.push(cell.does(Act::Pref(Pref::Go(page))));
-        x += wide + 4.0;
-    }
-    let says = to.t("premium.addApps");
-    let wide = (to.measure)(says, 13.0, 600) + 48.0;
-    let look = Look::Button {
-        glyph: "plus",
-        kind: Kind::Primary,
-    };
-    let place = [to.x + to.wide - wide, to.y, wide, 32.0];
-    to.push(Cell::new(place, look, says).does(act("add-apps", "")));
-    to.y += 52.0;
     begin(to);
-    today(to);
-    glance(to);
-    ideas(to);
-    if to.on("homeTips", true) && apps >= 3 {
-        tip(to, [apps, widgets, groups]);
-    }
-    weight(to);
-    if let Some(news) = releases(crate::native_text::current()).first() {
-        to.open();
-        to.leads(to.t("parts.row"), to.t("parts.rowHint"), "parts");
-        let title = format!("{} · v{}", to.t("cl.title"), news.version);
-        to.button(
-            (&title, &news.headline),
-            to.t("ab.whatsNew"),
-            Kind::Plain,
-            act("whats-new", ""),
-        );
-        to.end("");
-    }
+    mirror(to);
+    hands(to);
+    for_dock(to);
+    booki(to);
 }
 
 /// A newer Booki that is there, or that waits to be put in place.
@@ -152,93 +104,320 @@ fn begin(to: &mut Build) {
         return;
     }
     to.open();
-    let label = (to.t("start.again"), to.t("start.againHint"));
+    let says = to.t("start.begin");
+    let long = (to.measure)(says, 13.0, 600) + 30.0;
+    let (label, hint) = (to.t("start.again"), to.t("start.againHint"));
+    // The way out is an icon, and ends where icons do.
+    let [x, y, w, h] = to.line(label, hint, [long + 28.0 + IN, 32.0]);
+    let look = Look::Button {
+        glyph: "",
+        kind: Kind::Primary,
+    };
     let goes = act("start-step", "0");
-    to.button(label, to.t("start.begin"), Kind::Primary, goes);
-    let place = to.row(42.0);
-    to.push(Cell::new(place, Look::Leads, to.t("setup.dismiss")).does(act("setup-seen", "")));
+    to.push(
+        Cell::new([x, y, long, h], look, says)
+            .says(label)
+            .does(goes),
+    );
+    let place = [x + w + IN - TIP - 30.0, y + 1.0, 30.0, 30.0];
+    let gone = Cell::new(place, Look::Icon("x"), to.t("setup.dismiss"));
+    to.push(gone.does(act("setup-seen", "")));
     to.end("");
 }
 
-/// How the dock is today: what is used, what is spare and what was changed.
-fn today(to: &mut Build) {
-    let Some((most, days)) = to.state.facts.most.clone() else {
-        return;
-    };
-    to.section("dock", to.t("home.today"));
-    if days == 0 {
-        let label = (to.t("home.soon"), to.t("home.soonHint"));
-        to.line(label.0, label.1, [0.0, 0.0]);
-    } else if let Some((name, _, times)) = most.first() {
-        let hint = to.words.with("home.mostHint", "name", name);
-        let hint = hint.replace("{n}", &times.to_string());
-        let hint = hint.replace("{all}", &days.to_string());
-        let wide = most.len() as f32 * 34.0;
-        let [x, y, _, h] = to.line(to.t("home.most"), &hint, [wide, 28.0]);
-        for (nth, (name, path, _)) in most.iter().enumerate() {
-            let place = [
-                x + 6.0 + nth as f32 * 34.0,
-                y + (h - 28.0) / 2.0,
-                28.0,
-                28.0,
-            ];
-            let look = Look::Face(Picture::Of(path.clone()), stand(name, path, "app"));
-            to.push(Cell::new(place, look, ""));
-        }
-        let ideas = &to.state.facts.ideas;
-        if !ideas.iter().any(|idea| idea.kind == "unused") {
-            done(to, to.t("home.spare"), to.t("home.spareHint"));
-        }
+/// The dock as it is, and under it what it has and the two ways to change it.
+fn mirror(to: &mut Build) {
+    const AROUND: f32 = 8.0;
+    const FOOT: f32 = 56.0;
+    let [apps, widgets, groups] = counts(to.now);
+    let now = to.now.clone();
+    let upright = matches!(to.text("edge", "bottom"), "left" | "right");
+    to.open();
+    if apps + widgets + groups > 0 {
+        let tall = if upright { 270.0 } else { 160.0 };
+        to.row(tall + AROUND);
+        let (x, y, wide) = (to.x, to.y, to.wide);
+        // In its card, as far from its sides as from its top.
+        (to.x, to.y, to.wide) = (x + AROUND, y - tall, wide - AROUND * 2.0);
+        to.stage(&now, tall);
+        (to.x, to.y, to.wide) = (x, y, wide);
     }
+    let [x, y, wide, _] = to.row_plain(FOOT);
+    let mut end = x + wide - IN;
+    for (glyph, says, kind, does) in [
+        ("plus", to.t("home.add"), Kind::Primary, act("add-apps", "")),
+        (
+            "palette",
+            to.t("tab.appearance"),
+            Kind::Plain,
+            Act::Pref(Pref::Go("appearance")),
+        ),
+    ] {
+        let long = (to.measure)(says, 13.0, 600) + 50.0;
+        end -= long;
+        let look = Look::Button { glyph, kind };
+        let place = [end, y + (FOOT - 34.0) / 2.0, long, 34.0];
+        to.push(Cell::new(place, look, says).does(does));
+        end -= 8.0;
+    }
+    let has = [
+        ("home.app", "home.apps", apps),
+        ("home.widget", "home.widgets", widgets),
+        ("home.group", "home.groups", groups),
+    ];
+    let has = has.into_iter().filter(|(.., many)| *many > 0);
+    let has = has.map(|(one, some, many)| {
+        let key = if many == 1 { one } else { some };
+        to.words.with(key, "n", &many.to_string())
+    });
+    let has = has.collect::<Vec<_>>().join(" · ");
+    let place = [x + IN, y + (FOOT - 20.0) / 2.0, end - x - IN, 20.0];
+    to.push(Cell::new(place, words(13.5, true, false), has));
+    to.end("");
+    to.y -= 10.0;
+}
+
+/// Each of the settings that are here takes this much.
+const EACH: f32 = 54.0;
+
+/// Booki, that does it, and what is changed most: one beside the other when
+/// there is room for both.
+fn hands(to: &mut Build) {
+    const BETWEEN: f32 = 14.0;
+    let (x, y, wide) = (to.x, to.y, to.wide);
+    let helps = to.on("parts.assistant", true);
+    let beside = helps && wide >= 640.0;
+    if helps {
+        if beside {
+            to.wide = (wide * 0.42).round();
+        }
+        asks(to);
+    }
+    let (left, down) = (to.wide, to.y);
+    if beside {
+        (to.x, to.y, to.wide) = (x + left + BETWEEN, y, wide - left - BETWEEN);
+    }
+    most_changed(to, !helps);
+    (to.x, to.wide) = (x, wide);
+    to.y = if beside { down.max(to.y) } else { to.y };
+}
+
+/// She greets, and does what is asked for the most.
+fn asks(to: &mut Build) {
+    let hour = to.eyes.now.hour;
+    let hello = match hour {
+        5..=11 => "home.morning",
+        12..=19 => "home.afternoon",
+        _ => "home.evening",
+    };
+    to.open();
+    // With the row under it, as tall as the four of the other card.
+    let [x, y, wide, _] = to.row(EACH * 3.0);
+    let logo = [x + IN - 6.0, y + 12.0, 52.0, 52.0];
+    to.push(Cell::new(logo, Look::Logo("brand:points"), ""));
+    let room = wide - 70.0 - IN;
+    let place = [x + 70.0, y + 18.0, room, 21.0];
+    to.push(Cell::new(place, words(15.0, true, false), to.t(hello)));
+    let place = [x + 70.0, y + 39.0, room, 18.0];
+    to.push(Cell::new(place, words(12.5, false, true), to.t("home.ask")));
+    let part = (wide - IN * 2.0 - 8.0) / 2.0;
+    for (nth, (deed, key, glyph)) in [
+        ("tidy", "home.tidy", "sparkles"),
+        ("group", "home.puts", "folder"),
+        ("used", "home.uses", "pin"),
+        ("fix", "home.fix", "check"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (column, line) = ((nth % 2) as f32, (nth / 2) as f32);
+        let place = [
+            x + IN + column * (part + 8.0),
+            y + 74.0 + line * 40.0,
+            part,
+            34.0,
+        ];
+        let kind = Kind::Plain;
+        // What it does whole, for who asks: these are short names.
+        let whole = DEEDS.iter().find(|(id, ..)| *id == deed);
+        let whole = whole.map_or("", |(_, key, _)| to.t(key));
+        let cell = Cell::new(place, Look::Button { glyph, kind }, to.t(key));
+        to.push(cell.says(whole).does(super::ask::act("deed", deed)));
+    }
+    clever(to);
+    to.end("");
+}
+
+/// The one choice of how clever Booki is.
+fn clever(to: &mut Build) {
+    let ai = super::mind::wants_ai(to);
+    let all = [("basic", "mind.basic", !ai), ("ai", "mind.ai", ai)];
+    let all = all.map(|(id, key, on)| (to.t(key), on, super::ask::act("mind", id)));
+    short(to, to.t("mind.page"), &all);
+}
+
+/// What is changed most, changed here.
+fn most_changed(to: &mut Build, alone: bool) {
+    let set = |path: &'static str, value: &str| Act::Pref(Pref::Set(path, value.into()));
+    to.open();
+    let now = to.text("autoHideMode", "smart");
+    let all = [
+        ("off", "beh.never"),
+        ("smart", "home.covered"),
+        ("edge", "home.always"),
+    ];
+    let all = all.map(|(id, key)| (to.t(key), now == id, set("autoHideMode", id)));
+    short(to, to.t("home.hide"), &all);
+    let now = to.text("theme", "system");
+    let all = [
+        ("light", to.t("theme.light")),
+        ("dark", to.t("theme.dark")),
+        ("system", "Windows"),
+    ];
+    let all = all.map(|(id, says)| (says, now == id, set("theme", id)));
+    short(to, to.t("home.theme"), &all);
+    size(to);
+    let now = to.text("edge", "bottom");
+    let all = [
+        ("bottom", "edge.bottom"),
+        ("top", "edge.top"),
+        ("left", "edge.left"),
+        ("right", "edge.right"),
+    ];
+    let all = all.map(|(id, key)| (to.t(key), now == id, set("edge", id)));
+    short(to, to.t("home.place"), &all);
+    if alone {
+        clever(to);
+    }
+    to.end("");
+}
+
+/// A name and a few options, in a line that is always as tall.
+fn short(to: &mut Build, label: &str, options: &[(&str, bool, Act)]) {
+    let [x, y, wide, _] = to.row(EACH);
+    let name = (to.measure)(label, 13.5, 400).ceil() + 2.0;
+    let place = [x + IN, y + (EACH - 19.0) / 2.0, name, 19.0];
+    to.push(Cell::new(place, words(13.5, false, false), label));
+    let longs = options
+        .iter()
+        .map(|(says, ..)| (to.measure)(says, 12.5, 600) + 22.0);
+    let longs: Vec<f32> = longs.collect();
+    let whole = longs.iter().sum::<f32>();
+    let room = wide - IN * 2.0 - name - 12.0 - 6.0;
+    let part = (room / whole).min(1.0);
+    let tray = [
+        x + wide - IN - whole * part - 6.0,
+        y + (EACH - 34.0) / 2.0,
+        whole * part + 6.0,
+        34.0,
+    ];
+    to.push(Cell::new(tray, Look::Tray, ""));
+    let mut from = tray[0] + 3.0;
+    for ((says, on, does), long) in options.iter().zip(longs) {
+        let place = [from, tray[1] + 3.0, long * part, 28.0];
+        let cell = Cell::new(place, Look::Segment, *says).says(label);
+        to.push(cell.chosen(*on).does(does.clone()));
+        from += long * part;
+    }
+}
+
+fn size(to: &mut Build) {
+    const RANGE: [f32; 3] = [28.0, 80.0, 4.0];
+    let now = to.number("iconSize", 48.0);
+    let (label, says) = (to.t("home.size"), format!("{now:.0} px"));
+    let [x, y, wide, _] = to.row(EACH);
+    let place = [x + IN, y + (EACH - 19.0) / 2.0, wide * 0.3, 19.0];
+    to.push(Cell::new(place, words(13.5, false, false), label));
+    let track = (wide * 0.42).clamp(110.0, 240.0);
+    let top = y + (EACH - 32.0) / 2.0;
+    let place = [x + wide - IN - 56.0 - 4.0 - track, top, track, 32.0];
+    let part = ((now - RANGE[0]) / (RANGE[1] - RANGE[0])).clamp(0.0, 1.0);
+    let slide = Cell::new(place, Look::Slide(part, false), label).says(&*says);
+    to.push(slide.does(Act::Pref(Pref::Slide("iconSize", RANGE))));
+    let place = [x + wide - IN - 56.0, top, 56.0, 32.0];
+    to.push(Cell::new(place, Look::Side, says));
+}
+
+/// What its dock could have, with its reason, and the way back of what was
+/// changed last.
+fn for_dock(to: &mut Build) {
+    let learns = to.on("usageRecommendationsEnabled", true);
+    let all = to.state.facts.ideas.clone();
+    let most = to.state.facts.most.clone();
     let recent = to.state.facts.deeds.clone().unwrap_or_default();
-    let recent: Vec<_> = recent.into_iter().take(2).collect();
-    if to.on("parts.activity", true) {
+    let recent: Vec<_> = recent.into_iter().take(1).collect();
+    let keeps = to.on("parts.activity", true);
+    to.section("lightbulb", to.t("home.forDock"));
+    if learns {
+        ideas(to, &all);
+    }
+    if let Some((most, days)) = most.filter(|_| all.is_empty() || !learns) {
+        used(to, &most, days);
+    }
+    if keeps {
         super::told::deeds(to, &recent);
         to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
     }
     to.end("");
 }
-fn done(to: &mut Build, label: &str, hint: &str) {
-    let [x, y, w, h] = to.line(label, hint, [24.0, 24.0]);
-    let place = [x + w - 18.0, y + (h - 18.0) / 2.0, 18.0, 18.0];
-    to.push(Cell::new(place, Look::Mark("check", Kind::Primary), ""));
+
+/// What is used, when there is nothing to propose.
+fn used(to: &mut Build, most: &[(String, String, usize)], days: usize) {
+    if days == 0 {
+        to.line(to.t("home.soon"), to.t("home.soonHint"), [0.0, 0.0]);
+        return;
+    }
+    let Some((name, _, times)) = most.first() else {
+        return;
+    };
+    let hint = to.words.with("home.mostHint", "name", name);
+    let hint = hint.replace("{n}", &times.to_string());
+    let hint = hint.replace("{all}", &days.to_string());
+    let wide = most.len() as f32 * 34.0;
+    let [x, y, _, h] = to.line(to.t("home.most"), &hint, [wide, 28.0]);
+    for (nth, (name, path, _)) in most.iter().enumerate() {
+        let place = [
+            x + 6.0 + nth as f32 * 34.0,
+            y + (h - 28.0) / 2.0,
+            28.0,
+            28.0,
+        ];
+        let look = Look::Face(Picture::Of(path.clone()), stand(name, path, "app"));
+        to.push(Cell::new(place, look, ""));
+    }
 }
 
-/// How it is set, and where to change it.
-fn glance(to: &mut Build) {
-    head(to, ("sliders", to.t("home.atGlance")), 0, None);
-    let hides = match to.text("autoHideMode", "smart") {
-        "off" => "beh.never",
-        "edge" => "beh.idle",
-        _ => "beh.covered",
-    };
-    let theme = to.words.of("theme", to.text("theme", "system"), "system");
-    let edge = to.words.of("edge", to.text("edge", "bottom"), "bottom");
-    let stuff = to
-        .words
-        .of("finish", to.text("surfaceStyle", "glass"), "glass");
-    let notch = match to.text("notchMode", "attached") {
-        "floating" => "be.notchModeFloating",
-        "smart" => "be.notchModeSmart",
-        _ => "be.notchModeAttached",
-    };
-    let size = format!("{:.0} px", to.number("iconSize", 48.0));
-    let all = [
-        ("eye", "beh.hide", to.t(hides).to_string(), "dock"),
-        ("palette", "finish.title", stuff.into(), "appearance"),
-        ("sun", "ap.theme", theme.into(), "appearance"),
-        ("dock", "be.position", edge.into(), "dock"),
-        ("notch", "beh.hidden", to.t(notch).into(), "notch"),
-        ("grid", "ap.iconSize", size, "appearance"),
-    ];
-    let many = if to.wide < 520.0 { 2 } else { 3 };
-    let all = all.into_iter().map(|(glyph, label, value, page)| {
-        let label = to.t(label);
-        let does = Act::Pref(Pref::Found(label.into(), page));
-        (glyph, label, value, does)
-    });
-    let all = all.collect();
-    to.quicks(all, many);
+/// Booki itself: what it takes now, what of it is used and what it brought.
+fn booki(to: &mut Build) {
+    to.open();
+    if let Some(now) = to.state.facts.weight.clone() {
+        let cpu = match now.cpu {
+            cpu if cpu < 0.1 => "< 0.1".to_string(),
+            cpu => format!("{cpu:.1}").replace('.', &to.words.marks().1.to_string()),
+        };
+        // With this window open it is more than what it is all day: both are told.
+        let rest = to.state.facts.rest.filter(|rest| *rest < now.memory);
+        let open = match rest {
+            Some(_) => "home.usageOpen",
+            None => "home.usageDock",
+        };
+        let rest = rest.map(|rest| format!("{rest} MB {}", to.t("home.usageRest")));
+        let open = format!("{} MB {}", now.memory, to.t(open));
+        let cpu = format!("{cpu} % {}", to.t("home.usageCpu"));
+        let all: Vec<_> = rest.into_iter().chain([open, cpu]).collect();
+        to.line(to.t("home.usageTitle"), &all.join(" · "), [0.0, 0.0]);
+    }
+    to.leads(to.t("parts.row"), to.t("parts.rowHint"), "parts");
+    if let Some(news) = releases(crate::native_text::current()).first() {
+        let title = format!("{} · v{}", to.t("cl.title"), news.version);
+        to.button(
+            (&title, &news.headline),
+            to.t("ab.whatsNew"),
+            Kind::Plain,
+            act("whats-new", ""),
+        );
+    }
+    to.end("");
 }
 
 /// An idea with its reason, and what does it.
@@ -261,13 +440,8 @@ pub(crate) fn told(idea: &Idea, words: &Words) -> (String, &'static str) {
     }
 }
 
-fn ideas(to: &mut Build) {
-    let all = to.state.facts.ideas.clone();
+fn ideas(to: &mut Build, all: &[Idea]) {
     let thinks = to.state.talk.ready == Some(true) && to.on("parts.assistant", true);
-    if (all.is_empty() && !thinks) || !to.on("usageRecommendationsEnabled", true) {
-        return;
-    }
-    to.section("lightbulb", to.t("ideas.title"));
     for (nth, idea) in all.iter().enumerate() {
         let (title, does) = told(idea, to.words);
         let says = to.t(does);
@@ -315,99 +489,6 @@ fn ideas(to: &mut Build) {
         let asks = act("ask-ideas", "");
         to.button(label, to.t("ideas.thinkDo"), Kind::Plain, asks);
     }
-    to.end("");
-}
-
-fn tip(to: &mut Build, [_, widgets, groups]: [usize; 3]) {
-    let all = [
-        (
-            "guide.widget",
-            "overhaul.addWidget",
-            Act::Pref(Pref::Go("widgets")),
-        ),
-        ("guide.group", "overhaul.apps", Act::Pref(Pref::Go("apps"))),
-        (
-            "guide.finish",
-            "finish.title",
-            Act::Pref(Pref::Go("appearance")),
-        ),
-    ];
-    let first = match (widgets, groups) {
-        (0, _) => 0,
-        (_, 0) => 1,
-        _ => 2,
-    };
-    let (says, label, goes) = all[(first + to.state.tip) % all.len()].clone();
-    to.open();
-    let says = to.t(says);
-    let label = to.t(label);
-    let button = (to.measure)(label, 13.0, 600) + 30.0;
-    let room = to.wide - 86.0 - button - 88.0;
-    let tall = to.tall(says, 13.0, room);
-    let high = (tall + 28.0).max(70.0);
-    let [x, y, wide, _] = to.row(high);
-    let logo = [x + IN - 6.0, y + (high - 62.0) / 2.0, 62.0, 62.0];
-    to.push(Cell::new(logo, Look::Logo("brand:points"), ""));
-    let place = [x + 78.0, y + (high - tall) / 2.0, room, tall];
-    to.push(Cell::new(place, words(13.0, false, false), says));
-    let mut end = x + wide - TIP + 2.0;
-    for (glyph, key, does) in [
-        ("x", "guide.hide", "tips-off"),
-        ("chevron-right", "guide.next", "tip-next"),
-    ] {
-        end -= 34.0;
-        let place = [end, y + (high - 32.0) / 2.0, 32.0, 32.0];
-        to.push(Cell::new(place, Look::Icon(glyph), to.t(key)).does(act(does, "")));
-    }
-    let place = [end - button - 8.0, y + (high - 32.0) / 2.0, button, 32.0];
-    let look = Look::Button {
-        glyph: "",
-        kind: Kind::Plain,
-    };
-    to.push(Cell::new(place, look, label).does(goes));
-    to.end("");
-}
-
-fn weight(to: &mut Build) {
-    let Some(now) = to.state.facts.weight.clone() else {
-        return;
-    };
-    to.section("zap", to.t("home.usageTitle"));
-    let cpu = if now.cpu < 0.1 {
-        "< 0.1".to_string()
-    } else {
-        format!("{:.1}", now.cpu)
-    };
-    let (_, point) = to.words.marks();
-    // With this window open it is more than what it is all day: both are told.
-    let rest = to.state.facts.rest.filter(|rest| *rest < now.memory);
-    let rest = rest.map(|rest| (format!("{rest} MB"), to.t("home.usageRest")));
-    let open = if rest.is_some() {
-        "home.usageOpen"
-    } else {
-        "home.usageDock"
-    };
-    let all: Vec<_> = [
-        rest,
-        Some((format!("{} MB", now.memory), to.t(open))),
-        Some((
-            format!("{} %", cpu.replace('.', &point.to_string())),
-            to.t("home.usageCpu"),
-        )),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let [x, y, wide, _] = to.row(74.0);
-    let part = (wide - IN) / all.len() as f32;
-    for (nth, (value, label)) in all.into_iter().enumerate() {
-        let x = x + nth as f32 * part + IN;
-        let place = [x, y + 13.0, part - 24.0, 26.0];
-        to.push(Cell::new(place, words(18.0, true, false), value));
-        let place = [x, y + 40.0, part - 24.0, 18.0];
-        to.push(Cell::new(place, words(12.0, false, true), label));
-    }
-    to.end("");
 }
 
 /// What a version brought: each part with its glyph, its name and its notes.

@@ -38,6 +38,8 @@ pub(super) struct Chat {
     pub kept: String,
     /// Something was answered while nobody looked.
     pub news: bool,
+    /// The AI was just chosen on Home: without a key, it is asked for now.
+    seeks_key: bool,
     /// What is being thought out was her own idea.
     own: bool,
     /// The profile that goes out of the hours of a new one.
@@ -261,6 +263,7 @@ impl Stage {
         }
         // Known again in a moment, with what was chosen.
         talk.ready = None;
+        self.desk.chat.seeks_key = ai;
         self.ask_ready();
         self.show_prefs(None);
     }
@@ -349,6 +352,11 @@ impl Stage {
         match said {
             Said::Ready(ready) => {
                 talk.ready = Some(ready);
+                let seeks = std::mem::take(&mut self.desk.chat.seeks_key) && !ready;
+                let home = self.desk.prefs.as_ref();
+                if seeks && home.is_some_and(|open| open.state.page == "home") {
+                    return self.go_to("mind");
+                }
                 if ready {
                     ask_plan();
                     if self.talks_on_dock() {
@@ -968,7 +976,7 @@ impl Stage {
                 };
                 let key = Secret::new(std::mem::take(&mut open.state.written));
                 open.state.writing = "search";
-                if !ask::is_key(key.trim()) {
+                if !super::prefs::mind::is_key(key.trim()) {
                     talk.trouble = Some("shape".into());
                     return self.show_prefs(None);
                 }

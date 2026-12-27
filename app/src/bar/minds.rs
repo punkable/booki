@@ -129,7 +129,7 @@ fn plan(
     }
     if coding.windows.is_empty() {
         y = lines(cells, y, words.get("opencode.connectHint"), measure);
-        let page = Act::Settings(Some("assistant".into()));
+        let page = Act::Settings(Some("mind".into()));
         let place = [PAD, y, INNER, 34.0];
         let says = words.get("opencode.connect");
         cells.push(button(place, "sparkles", Kind::Plain, says).does(page));
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn without_a_key_or_sessions_it_says_so_and_offers_the_way() {
         let cells = told(json!({}), "");
-        let goes = Act::Settings(Some("assistant".into()));
+        let goes = Act::Settings(Some("mind".into()));
         assert!(cells.iter().any(|cell| cell.act.as_ref() == Some(&goes)));
         assert!(!cells.iter().any(|cell| cell.name.contains('%')));
         let with = told(json!({ "key": true }), "");

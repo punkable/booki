@@ -293,8 +293,6 @@ pub struct Config {
     /// What the menus of the right click have, where it is not as it comes.
     #[serde(default)]
     pub menus: serde_json::Value,
-    #[serde(default = "default_true")]
-    pub home_tips: bool,
     #[serde(default)]
     pub ignored_app_suggestions: Vec<String>,
     /// Whole looks the person kept: a name and what it is made of.
@@ -622,7 +620,6 @@ impl Default for Config {
             parts: serde_json::Map::new(),
             menus: serde_json::Value::Null,
             notices: serde_json::Map::new(),
-            home_tips: true,
             ignored_app_suggestions: Vec::new(),
             pinned: Vec::new(),
             edge: default_edge(),

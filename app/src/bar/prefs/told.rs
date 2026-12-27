@@ -221,7 +221,6 @@ pub(super) fn learning(to: &mut Build) {
     }
     let hint = to.t("notchPage.learnHint");
     to.toggle("notchLive.learn", true, to.t("notchPage.learn"), hint);
-    to.toggle("homeTips", true, to.t("guide.title"), "");
 
     let found = to.state.facts.learned.clone();
     if learns {

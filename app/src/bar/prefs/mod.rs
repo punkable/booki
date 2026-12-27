@@ -8,6 +8,7 @@ pub(crate) mod carry;
 pub(crate) mod home;
 mod keys;
 pub(crate) mod look;
+pub(crate) mod mind;
 mod pages;
 pub(crate) mod parts;
 pub(crate) mod profiles;
@@ -194,7 +195,6 @@ pub(crate) struct Prefs {
     /// and which news the notch is seen with.
     pub at_what: u8,
     pub heard: String,
-    pub tip: usize,
     /// The profile that is being named.
     pub about: String,
     pub review: Option<profiles::Review>,
@@ -257,7 +257,6 @@ impl Default for Prefs {
             kind: "app",
             at_what: 1,
             heard: "notchLive.media".into(),
-            tip: 0,
             about: String::new(),
             review: None,
             asks: None,
@@ -285,7 +284,8 @@ const GROUPS: [(&str, &[Page]); 4] = [
     (
         "nav.helps",
         &[
-            ("assistant", "assist.title", "sparkles", "#8a55c8"),
+            ("mind", "mind.page", "sparkles", "#a97a08"),
+            ("assistant", "assist.title", "lib:chat", "#8a55c8"),
             ("plugins", "plugins.title", "plugins", "#3a8a4d"),
         ],
     ),
@@ -946,6 +946,8 @@ pub(crate) mod tests {
                             // Where a hand is seen over it; what it says begins inside.
                             Look::Line2 => return None,
                             Look::Logo(_) => super::build::IN - 6.0,
+                            // A picture in its card, as near its sides as its top.
+                            Look::Stage(_) => 8.0,
                             _ => super::build::IN,
                         })
                     };

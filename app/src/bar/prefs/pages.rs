@@ -44,6 +44,7 @@ pub(super) fn page(to: &mut Build) {
         "menus" => super::parts::menus(to),
         "profiles" => super::profiles::page(to),
         "plugins" => super::tools::page(to),
+        "mind" => super::mind::page(to),
         "assistant" => super::ask::page(to),
         "about" if to.state.news => super::home::news(to),
         "about" => about(to),

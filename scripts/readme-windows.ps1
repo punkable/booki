@@ -186,7 +186,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
         if ($big) { $window = & $own; if ($window) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') }; Start-Sleep -Milliseconds 1200 }
         Save-Picture "$label-1"; Send-Keys 'Tidy up my dock, and make it dark and out of my way'; Start-Sleep -Milliseconds 300; Save-Picture "$label-2"; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 6500; Save-Picture "$label-3"
         $yes = Find-In 'BookiPanel' 'Apply'; if ($yes) { Move-Hand $yes[0] $yes[1]; Push-Button; Start-Sleep -Milliseconds 2500; Save-Picture "$label-4" } else { Say "$label`: nothing to apply is in sight" }
-        $more = Find-In 'BookiPanel' 'Plan and data'; if ($more) { Move-Hand $more[0] $more[1]; Push-Button; Start-Sleep -Milliseconds 1200; Save-Picture "$label-5" }
+        $more = Find-In 'BookiPanel' 'Actions and memory'; if ($more) { Move-Hand $more[0] $more[1]; Push-Button; Start-Sleep -Milliseconds 1200; Save-Picture "$label-5" }
       }
     }
     $env:BOOKI_ANSWERS = $null; $env:BOOKI_SAMPLE = $null; $env:BOOKI_PREFS = $null; return

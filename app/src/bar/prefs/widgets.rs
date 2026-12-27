@@ -739,7 +739,7 @@ fn opencode(to: &mut Build) {
         true => to.t("opencode.connected"),
         false => to.t("opencode.connectHint"),
     };
-    to.leads(to.t("opencode.connect"), hint, "assistant");
+    to.leads(to.t("opencode.connect"), hint, "mind");
     note(to, to.t("opencode.source"));
 }
 

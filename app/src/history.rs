@@ -13,7 +13,7 @@ const CALM: Duration = Duration::from_millis(2500);
 const SAME_MS: i64 = 5 * 60_000;
 
 /// What says nothing of how the dock is.
-const INSIDE: [&str; 16] = [
+const INSIDE: [&str; 15] = [
     "revision",
     "seenVersion",
     "settingsRev",
@@ -27,7 +27,6 @@ const INSIDE: [&str; 16] = [
     "pluginTerms",
     "looks",
     "autostart",
-    "homeTips",
     "aiHelp",
     "appNotices",
 ];

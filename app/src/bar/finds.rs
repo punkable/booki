@@ -203,7 +203,8 @@ impl Stage {
         hunt.now = Some(now);
         hunt.settings = settings;
         hunt.laters = laters;
-        let helps = self.cfg.uses("assistant");
+        let helps =
+            self.cfg.uses("assistant") || crate::assistant::help::wanted(&self.cfg, Part::Search);
         hunt.asks = helps && self.desk.chat.talk.ready == Some(true);
         hunt.look(&self.cfg.pinned, words);
         let sheet = hunt.sheet(words, self.cfg.focus_if_running, tallest);
@@ -373,8 +374,7 @@ impl Stage {
             .as_ref()
             .is_some_and(|(asked, _)| *asked == text);
         if asked || !helps {
-            self.close_hunt();
-            return self.talk_here(text);
+            return self.hand_over(text);
         }
         hunt.thinks = true;
         self.look_for_hits();
@@ -383,6 +383,17 @@ impl Stage {
             let answer = help(Part::Search, wishes::RULES, about).await;
             tell(Tell::Known(Known::Minded(text, answer)));
         });
+    }
+
+    /// It is something to talk about; for who does without the Assistant there
+    /// is nobody to talk with, and it is said.
+    fn hand_over(&mut self, text: String) {
+        self.close_hunt();
+        if self.cfg.uses("assistant") {
+            return self.talk_here(text);
+        }
+        let words = words(native_text::current());
+        self.say(Note::failed(words.get("wish.none")));
     }
 
     /// It was understood: it is shown, and Return does it. Or it is something
@@ -401,8 +412,7 @@ impl Stage {
             .ok()
             .and_then(|answer| wishes::answered(&answer, &now, &apps));
         if wish.is_none() {
-            self.close_hunt();
-            return self.talk_here(text);
+            return self.hand_over(text);
         }
         hunt.minded = Some((text, wish));
         self.look_for_hits();
