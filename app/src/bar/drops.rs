@@ -205,6 +205,7 @@ impl Stage {
 
     /// What a question about files was answered.
     pub(super) fn move_files(&mut self, act: Act) {
+        self.begins_moving();
         spawn(async move {
             match act {
                 Act::Move(paths, to) => {

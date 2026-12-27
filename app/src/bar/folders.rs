@@ -283,7 +283,7 @@ impl Stage {
                 Used::Close => self.back_in_flyout(),
                 Used::Away => {
                     let menu = self.desk.menu.as_ref().is_some_and(|menu| menu.shown);
-                    if !menu {
+                    if !menu && !self.is_moving() {
                         self.close_flyout();
                     }
                 }
@@ -573,6 +573,7 @@ impl Stage {
                 }
             }
             Files::Paste(into) => {
+                self.begins_moving();
                 crate::host::spawn(async move { moved(crate::files::paste_into(into).await) });
             }
             Files::ToTable(paths) => {
@@ -580,6 +581,7 @@ impl Stage {
                     return fail("files.failed");
                 };
                 let table = table.to_string_lossy().into_owned();
+                self.begins_moving();
                 crate::host::spawn(
                     async move { moved(crate::files::move_paths(paths, table).await) },
                 );
@@ -590,6 +592,7 @@ impl Stage {
                 });
             }
             Files::NewFolder(inside) => {
+                self.begins_moving();
                 let name = words(native_text::current()).get("m.newFolder").to_string();
                 std::thread::spawn(move || {
                     let made = crate::files::new_folder(Path::new(&inside), &name);
@@ -653,11 +656,44 @@ impl Stage {
             tell(Tell::Known(Known::Moved(None, wrong)));
         });
         flyout.writing = Writing::Nothing;
+        self.begins_moving();
         self.show_flyout(false);
+    }
+
+    /// Windows has windows of its own for this: what was open does not leave
+    /// because of them.
+    pub(super) fn begins_moving(&mut self) {
+        let (many, since) = &mut self.desk.moving;
+        if *many == 0 {
+            *since = Some(Instant::now());
+        }
+        *many += 1;
+    }
+
+    /// Files are being moved, or were just now: that window can be told late.
+    fn is_moving(&self) -> bool {
+        const LATE: Duration = Duration::from_millis(500);
+        let (many, since) = self.desk.moving;
+        many > 0 || since.is_some_and(|ended| ended.elapsed() < LATE)
     }
 
     /// The folder that is open is read again; one that is new waits for a name.
     pub(super) fn files_moved(&mut self, new: Option<String>) {
+        // Who waited for a long one may be somewhere else by now.
+        const SHORT: Duration = Duration::from_secs(4);
+        let (many, since) = &mut self.desk.moving;
+        *many = many.saturating_sub(1);
+        let short = since.is_some_and(|begun| begun.elapsed() < SHORT);
+        if *many == 0 {
+            *since = Some(Instant::now());
+        }
+        if self.desk.flyout.as_ref().is_some_and(|one| one.folder) {
+            match self.desk.fly.as_ref().filter(|fly| fly.shown) {
+                Some(fly) if short || fly.is_front() => fly.take_keyboard(),
+                Some(_) => return self.close_flyout(),
+                None => {}
+            }
+        }
         if self.desk.flyout.as_ref().is_none_or(|one| !one.folder) {
             return;
         }

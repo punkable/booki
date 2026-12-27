@@ -2029,6 +2029,9 @@ impl Panel {
         let how = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
         let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), 0, 0, 0, 0, how) };
     }
+    pub(super) fn is_front(&self) -> bool {
+        unsafe { GetForegroundWindow() == self.window }
+    }
     pub(super) fn take_keyboard(&self) {
         let _ = unsafe { SetForegroundWindow(self.window) };
     }

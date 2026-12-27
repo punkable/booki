@@ -261,6 +261,7 @@ function Test-Slide {
 }
 # The timer is run from the dock itself; one that comes and clicks at once opens it, as always.
 function Test-Pushes {
+  $env:BOOKI_LOUD = '40'
   $script:more = @(@{ id = 'loud'; kind = 'widget'; widget = 'volume'; style = @{ span = 3 } }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; Start-Settings 'prefs-pushes' 'dark' '' $true; Start-Sleep 9
   $timer = Find-On 'BookiHands' 'Enfoque*'; $loud = Find-On 'BookiHands' 'Volumen*'; $style = { ((Read-Config).pinned | Where-Object id -eq 'focus').style }
   $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-timer'
@@ -269,7 +270,7 @@ function Test-Pushes {
   Say "pushes: it runs: $($runs -gt 0) (True is right); and $([int](($more - $runs) / 1000)) s more (300 is right)"; if ($runs -le 0 -or [Math]::Abs(($more - $runs) / 1000 - 300) -gt 3) { Fail 'pushes: the timer was not run from the dock' }
   if ($loud) { $null = [Booki.Win]::SetCursorPos($loud[0], $loud[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-loud' }
   $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 60; & $press; Save-Screen 'pushes-at-once'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: a click at once did not open it' }
-  $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'
+  $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'; $env:BOOKI_LOUD = $null
 }
 # The files of a folder that is open: copied, pasted, called something else, taken to the desktop and thrown away.
 function Test-Files {
@@ -283,10 +284,10 @@ function Test-Files {
   & $right (Find-On 'BookiPanel' 'Lista*') 'menu'; & $picks 'Copiar'
   $folder = Find-On 'BookiPanel' 'Facturas*'; & $right $folder 'menu-folder'; & $picks 'Pegar dentro'; & $has 'Facturas/Lista.txt' $true 'the copy is inside'; & $has 'Lista.txt' $true 'the first one stays'
   # Nothing is under the pointer in the title: the menu is of the folder.
-  $title = Find-On 'BookiPanel' 'Mis cosas*'; & $right $title 'menu-place'; & $picks 'Pegar'; if (@(Get-ChildItem $home2 -Filter 'Lista*').Count -ne 2) { Fail 'files: pasted where it was, there are not two' }
+  $one = Find-On 'BookiPanel' 'Facturas*'; if (-not $one) { Fail 'files: the folder closed by itself after pasting'; $null = Push-At (Find-On 'BookiHands' 'Mis cosas*'); Start-Sleep 1; $one = Find-On 'BookiPanel' 'Facturas*' }; $title = @(($one[0] + 40), ($one[1] - 105)); & $right $title 'menu-place'; & $picks 'Pegar'; if (@(Get-ChildItem $home2 -Filter 'Lista*').Count -ne 2) { Fail 'files: pasted where it was, there are not two' }
   & $right $title 'menu-place-2'; & $picks 'Carpeta nueva'; Save-Screen 'files-new'; Send-Keys 'Viajes{ENTER}'; Start-Sleep 1; Save-Screen 'files-called'; & $has 'Viajes' $true 'the new folder has the name that was written'
   & $right (Find-On 'BookiPanel' 'Viejo*') 'menu-old'; & $picks 'Cambiar nombre'; Send-Keys 'Lista{ENTER}'; Start-Sleep 1; Save-Screen 'files-taken'; & $has 'Viejo.txt' $true 'nothing is written over'; if ((Get-Content "$home2/Lista.txt") -ne 'uno') { Fail 'files: one was lost' }
-  if (-not (Find-On 'BookiPanel' 'Viejo*')) { $null = Push-At (Find-On 'BookiHands' 'Mis cosas*'); Start-Sleep 1 }
+  if (-not (Find-On 'BookiPanel' 'Viejo*')) { Fail 'files: the folder closed by itself after the name'; $null = Push-At (Find-On 'BookiHands' 'Mis cosas*'); Start-Sleep 1 }
   & $right (Find-On 'BookiPanel' 'Horario*') 'menu-time'; & $picks 'Mover al escritorio'; Start-Sleep 1; & $has 'Horario.txt' $false 'it left the folder'; if (-not (Test-Path "$table/Horario.txt")) { Fail 'files: it is not on the desktop' }; Save-Screen 'files-moved'
   & $right (Find-On 'BookiPanel' 'Viejo*') 'menu-gone'; & $picks 'A la papelera'; & $has 'Viejo.txt' $true 'it asks before'; Save-Screen 'files-asked'; if (-not (Push-At (Find-On 'BookiPanel' 'Eliminar*'))) { Fail 'files: there is no question to answer' }; Start-Sleep 2; & $has 'Viejo.txt' $false 'it is in the bin'; Save-Screen 'files-end'
   Remove-Item "$table/Horario.txt", $home2 -Recurse -Force -ErrorAction SilentlyContinue; $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-files'

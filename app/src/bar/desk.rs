@@ -102,6 +102,8 @@ pub(super) struct Desk {
     pub card: Option<Panel>,
     /// A folder that is being read opens then, and whether with the keyboard.
     pub fly_waits: Option<(Instant, bool)>,
+    /// Files are being moved: how many times, and since when.
+    pub moving: (u32, Option<Instant>),
     pub card_open: Option<Card>,
     /// The launcher.
     pub hunt: Option<Hunt>,
@@ -164,6 +166,7 @@ impl Default for Desk {
             fly_anchor: Anchor::Bar(0.0),
             card: None,
             fly_waits: None,
+            moving: (0, None),
             card_open: None,
             hunt: None,
             hunt_panel: None,

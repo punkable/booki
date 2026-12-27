@@ -520,7 +520,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 all.push(row("clipboard", text("m.pasteIn"), into));
             }
             let table = does(Files::ToTable(one()));
-            all.push(row("take-out", text("m.toTable"), table));
+            all.push(row("lib:monitor", text("m.toTable"), table));
             all.push(row(
                 "pin",
                 text("suggest.pin"),
