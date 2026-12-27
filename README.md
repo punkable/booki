@@ -65,7 +65,7 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
 | **Folders** | The whole folder inside Booki: look, search, sort, preview, copy, paste, rename, throw away and undo, and drag files out, without opening Explorer. |
-| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. |
+| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. Each in several shapes, chosen over the dock itself. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and what you write: *mute in 20 min*, *gym at 8*, *icon size*. |
 | **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor, put your headphones on or open a game. Each says why it is on. The Assistant makes one from a sentence. |
@@ -132,7 +132,7 @@ Windows may show a SmartScreen warning, because the installers do not have a Win
 | `Ctrl` + `Shift` + click a pin | Open it as administrator |
 | `Ctrl` + middle-click a pin | Reveal its location in Explorer |
 | Click a widget | Open its details or controls |
-| Right-click a widget, or its gear | Open the settings of that copy |
+| Right-click a widget | Change its shape, or open the settings of that copy |
 | Open all, in a group | Start everything in it; right-click → **Open all with one click** makes it the click (`Shift` looks inside) |
 | Right-click a group → Customize | Edit name, icon and color; expand a picker only when needed, then Apply or Cancel |
 | `Ctrl` + wheel over a widget | Change its look |
@@ -214,16 +214,32 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 <!-- booki:news:start -->
 ## What's new in 2.5.0
 
-Updates that tell you what you gain
+It understands what you want to do
 
-- Updating Booki has a page of its own in Settings: the version you have, what the next one brings, its size, and every step until it is ready. It can be stopped, or skipped.
-- It goes on with Settings closed: the notch shows how far it is, and Booki tells you when it is ready.
-- You choose the moment: now, or once you have left the PC alone for ten minutes with nothing going on.
-- When it comes back, Booki says what changed, in a line, whichever version it is.
-- The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.
+- The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.
+- Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.
+- The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.
+- With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes.
+- A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.
+- A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.
+- Widgets show their buttons when you come near: start the timer, silence, the next song.
+- What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is.
+- Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.
+- They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.
+- Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.
+- Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.
+- Right-click a widget to choose its shape over the dock: press one and it changes at once.
+- A widget is made longer or shorter by pulling its end, right on the dock.
+- Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.
+- Make the right-click menus yours: what they have, in what order, and things of your own.
+- The first start is three steps: your apps, your style, and ready.
+- Home says how your dock is today; Activity keeps what you change, to go back to before; Dock and Notch show what they will do.
+- Profiles say why they are on, and can be put on by a game or your headphones.
+- Updating Booki has its own page, and tells you what you gain and each step.
 - Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.
 - Appearance plays each change in its viewer and tells in a line what it does, movement too.
 - System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.
+- The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.
 
 [Full release notes](docs/releases/v2.5.0.md)
 <!-- booki:news:end -->

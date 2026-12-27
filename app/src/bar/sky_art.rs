@@ -3,16 +3,15 @@
 use crate::colour::{hex, Rgb};
 
 const SUN: &str = "#ffc64a";
-const MOON: &str = "#f3dfae";
 const RAIN: &str = "#5fb0f0";
 
 /// A cloud and what goes with it, by the kind of sky (`sky.rs`).
 pub(crate) fn sky(kind: &str, dark: bool) -> String {
-    // Over a light card a white cloud would not be seen.
-    let (cloud, shade) = if dark {
-        ("#f2f6fc", "#c3cede")
+    // Over a light card a white cloud or a pale moon would not be seen.
+    let (cloud, shade, night) = if dark {
+        ("#f2f6fc", "#c3cede", "#f3dfae")
     } else {
-        ("#9fb3cc", "#7f96b3")
+        ("#9fb3cc", "#7f96b3", "#dfb04c")
     };
     let over = |x: f32, y: f32, much: f32, fill: &str| {
         format!(
@@ -36,7 +35,7 @@ pub(crate) fn sky(kind: &str, dark: bool) -> String {
     };
     let moon = |x: f32, y: f32, much: f32| {
         format!(
-            "<g transform=\"translate({x} {y}) scale({much})\"><path fill=\"{MOON}\" d=\"M19 3A16 16 0 1 0 34 25 13.500 13.500 0 0 1 19 3z\"/></g>"
+            "<g transform=\"translate({x} {y}) scale({much})\"><path fill=\"{night}\" d=\"M19 3A16 16 0 1 0 34 25 13.500 13.500 0 0 1 19 3z\"/></g>"
         )
     };
     let drops = |all: &[(f32, f32)], long: f32| -> String {

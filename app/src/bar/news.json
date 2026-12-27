@@ -45,7 +45,15 @@
      [
       "Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.",
       "They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.",
-      "Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group.",
+      "Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group."
+     ]
+    ],
+    [
+     "clock",
+     "Widgets",
+     [
+      "Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.",
+      "Right-click a widget to choose its shape over the dock: press one and it changes at once.",
       "A widget is made longer or shorter by pulling its end, right on the dock."
      ]
     ],
@@ -53,6 +61,8 @@
      "sliders",
      "Settings",
      [
+      "Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.",
+      "Make the right-click menus yours: what they have, in what order, and things of your own.",
       "The first start is three steps: your apps, your style, and ready.",
       "Home says how your dock is today; Activity keeps what you change, to go back to before; Dock and Notch show what they will do.",
       "Profiles say why they are on, and can be put on by a game or your headphones.",
@@ -217,7 +227,15 @@
      [
       "Los grupos se entienden mejor: en mosaico, con una app grande y las demás al lado, o con su icono. El color los tiñe y ya no los tapa.",
       "Se abren en un panel con su nombre y las acciones escritas, o con un gesto: pulsas, deslizas hasta una app y sueltas.",
-      "Al editar un grupo ves pocas opciones, y más si las pides. El clic derecho ofrece lo que toca: una app, una app dentro de un grupo o el grupo.",
+      "Al editar un grupo ves pocas opciones, y más si las pides. El clic derecho ofrece lo que toca: una app, una app dentro de un grupo o el grupo."
+     ]
+    ],
+    [
+     "clock",
+     "Widgets",
+     [
+      "Widgets rehechos: cada uno tiene varias formas, como agujas, aros, una gráfica o la semana, en cajas tranquilas con el color en el dato.",
+      "Clic derecho en un widget para elegir su forma encima del dock: pulsa una y cambia al momento.",
       "Un widget se alarga o se acorta tirando de su borde, en el propio dock."
      ]
     ],
@@ -225,6 +243,8 @@
      "sliders",
      "Ajustes",
      [
+      "Apaga lo que no uses de Booki, como los perfiles, y desaparece de Ajustes, de los menús y del buscador.",
+      "Haz tuyos los menús del clic derecho: qué tienen, en qué orden, y con cosas tuyas.",
       "El primer arranque son tres pasos: tus apps, tu estilo y listo.",
       "Inicio dice cómo está tu dock hoy; Actividad guarda lo que cambias, para volver a antes; Dock y Notch enseñan lo que harán.",
       "Los perfiles dicen por qué están puestos, y pueden ponerse solos con un juego o con tus auriculares.",
@@ -389,7 +409,15 @@
      [
       "Os grupos ficam mais claros: em mosaico, com um app grande e os demais ao lado, ou com seu ícone. A cor os tinge e não os cobre mais.",
       "Abrem em um painel com o nome e as ações escritas, ou com um gesto: pressione, deslize até um app e solte.",
-      "Ao editar um grupo você vê poucas opções, e mais se pedir. O clique direito oferece o que cabe: um app, um app em um grupo ou o grupo.",
+      "Ao editar um grupo você vê poucas opções, e mais se pedir. O clique direito oferece o que cabe: um app, um app em um grupo ou o grupo."
+     ]
+    ],
+    [
+     "clock",
+     "Widgets",
+     [
+      "Widgets refeitos: cada um tem várias formas, como ponteiros, anéis, um gráfico ou a semana, em caixas calmas com a cor no dado.",
+      "Clique com o botão direito em um widget para escolher a forma acima do dock: toque em uma e ela muda na hora.",
       "Um widget fica maior ou menor puxando a borda, no próprio dock."
      ]
     ],
@@ -397,6 +425,8 @@
      "sliders",
      "Ajustes",
      [
+      "Desligue o que você não usa do Booki, como os perfis, e some dos Ajustes, dos menus e da busca.",
+      "Deixe os menus do botão direito do seu jeito: o que têm, em que ordem, e com coisas suas.",
       "O primeiro início são três passos: seus apps, seu estilo e pronto.",
       "Início diz como está seu dock hoje; Atividade guarda o que você muda, para voltar; Dock e Notch mostram o que farão.",
       "Os perfis dizem por que estão ativos, e podem entrar com um jogo ou seus fones.",
@@ -561,7 +591,15 @@
      [
       "Les groupes sont plus clairs : en mosaïque, une app en grand et les autres à côté, ou leur propre icône. La couleur les teinte sans les couvrir.",
       "Ils s'ouvrent dans un panneau avec leur nom et des actions écrites, ou d'un geste : appuyez, glissez jusqu'à une app, relâchez.",
-      "Modifier un groupe montre peu de choix, et plus sur demande. Le clic droit propose ce qui convient : une app, une app d'un groupe ou le groupe.",
+      "Modifier un groupe montre peu de choix, et plus sur demande. Le clic droit propose ce qui convient : une app, une app d'un groupe ou le groupe."
+     ]
+    ],
+    [
+     "clock",
+     "Widgets",
+     [
+      "Widgets refaits : chacun a plusieurs formes, comme aiguilles, anneaux, un graphique ou la semaine, dans des cases sobres où la couleur est dans la donnée.",
+      "Clic droit sur un widget pour choisir sa forme au-dessus du dock : touchez-en une et il change aussitôt.",
       "Un widget s'allonge ou se raccourcit en tirant son bord, sur le dock même."
      ]
     ],
@@ -569,6 +607,8 @@
      "sliders",
      "Réglages",
      [
+      "Désactivez ce que vous n'utilisez pas dans Booki, comme les profils : il quitte les réglages, les menus et la recherche.",
+      "Faites vôtres les menus du clic droit : ce qu'ils ont, dans quel ordre, et avec vos propres entrées.",
       "Le premier démarrage tient en trois étapes : vos apps, votre style, et c'est prêt.",
       "Accueil dit comment va votre dock ; Activité garde vos changements, pour revenir avant ; Dock et Encoche montrent ce qu'ils feront.",
       "Les profils disent pourquoi ils sont là, et un jeu ou votre casque peut les mettre.",
@@ -733,7 +773,15 @@
      [
       "Gruppen sind klarer: als Mosaik, eine App groß und der Rest daneben, oder mit eigenem Symbol. Die Farbe tönt sie nur noch.",
       "Sie öffnen sich als Fenster mit Namen und beschrifteten Aktionen, oder mit einer Geste: drücken, zur App ziehen, loslassen.",
-      "Beim Bearbeiten siehst du wenige Optionen und auf Wunsch mehr. Der Rechtsklick bietet, was passt: App, App in einer Gruppe oder Gruppe.",
+      "Beim Bearbeiten siehst du wenige Optionen und auf Wunsch mehr. Der Rechtsklick bietet, was passt: App, App in einer Gruppe oder Gruppe."
+     ]
+    ],
+    [
+     "clock",
+     "Widgets",
+     [
+      "Widgets neu gemacht: Jedes hat mehrere Formen, etwa Zeiger, Ringe, ein Verlauf oder die Woche, in ruhigen Feldern mit der Farbe im Wert.",
+      "Rechtsklick auf ein Widget, um seine Form über dem Dock zu wählen: antippen, und es ändert sich sofort.",
       "Ein Widget wird länger oder kürzer, wenn du an seinem Rand ziehst, direkt im Dock."
      ]
     ],
@@ -741,6 +789,8 @@
      "sliders",
      "Einstellungen",
      [
+      "Schalte aus, was du von Booki nicht brauchst, etwa Profile, und es verschwindet aus Einstellungen, Menüs und Suche.",
+      "Mach die Rechtsklick-Menüs zu deinen: was drin ist, in welcher Reihenfolge, und mit Eigenem.",
       "Der erste Start hat drei Schritte: deine Apps, dein Stil, fertig.",
       "Start sagt, wie es deinem Dock geht; Aktivität merkt sich Änderungen, um zurückzugehen; Dock und Notch zeigen, was sie tun werden.",
       "Profile sagen, warum sie an sind, und ein Spiel oder Kopfhörer kann sie einschalten.",
