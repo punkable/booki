@@ -912,6 +912,8 @@ mod tests {
             turn: 0,
             ignored: &[],
             player: None,
+            pins: &[],
+            week_start: 1,
         };
         let on = On {
             words: words("en"),

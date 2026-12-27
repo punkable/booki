@@ -138,6 +138,8 @@ impl Stage {
             turn: self.around.turn,
             ignored: &self.cfg.ignored_updates,
             player: player(&self.cfg.pinned, source),
+            pins: &self.cfg.pinned,
+            week_start: self.around.week_start,
         };
         let measure = |text: &str, size: f32, weight: i32| {
             self.paint.wide(text, super::paint::Type::new(size, weight))

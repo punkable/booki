@@ -39,7 +39,7 @@ const KEEP: Duration = Duration::from_millis(700);
 const LISTEN: Duration = Duration::from_secs(2);
 
 /// The day weeks begin with on this PC; 0 is Sunday.
-fn week_start() -> u8 {
+pub(super) fn week_start() -> u8 {
     let mut said = [0_u16; 4];
     let many = unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_IFIRSTDAYOFWEEK, Some(&mut said)) };
     // Windows counts from Monday.
@@ -454,6 +454,8 @@ impl Stage {
             turn: self.around.turn,
             ignored: &self.cfg.ignored_updates,
             player: None,
+            pins: &self.cfg.pinned,
+            week_start: self.around.week_start,
         };
         let mut asides = Vec::new();
         let sky =

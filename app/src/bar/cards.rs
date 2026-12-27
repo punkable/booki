@@ -132,6 +132,8 @@ impl From<crate::connectivity::WifiStatus> for Wifi {
     }
 }
 
+pub(crate) type Hour = (String, Option<i32>, Option<f32>, Option<i32>);
+
 #[derive(Deserialize, Clone, Default, PartialEq, Debug)]
 #[serde(default)]
 pub(crate) struct Weather {
@@ -139,6 +141,9 @@ pub(crate) struct Weather {
     pub temperature_max: Option<f32>,
     pub temperature_min: Option<f32>,
     pub weather_code: Option<i32>,
+    pub is_day: Option<i32>,
+    /// The next hours: when, their code, how warm and whether it is day.
+    pub hours: Vec<Hour>,
 }
 
 /// What a card says when it is not a reading.
@@ -201,6 +206,8 @@ pub(crate) struct Readings {
     pub volume: Option<(f32, bool)>,
     pub battery: Option<Option<(f32, bool)>>,
     pub load: Option<Load>,
+    /// How busy the processor was lately, from 0 to 1.
+    pub past: Vec<f32>,
     pub devices: Option<Vec<Device>>,
     pub coding: Coding,
     /// "working" or "error", and since when in milliseconds.
@@ -211,6 +218,8 @@ pub(crate) struct Readings {
     pub copied: Copied,
     pub wifi: Option<Wifi>,
     pub bluetooth: Option<Option<bool>>,
+    /// When what plays was last told, to know where it is now.
+    pub song_at: i64,
     /// By "latitude,longitude"; an error when it could not be asked.
     pub weather: HashMap<String, Result<Weather, ()>>,
     pub quiet: bool,
@@ -384,6 +393,11 @@ pub(crate) struct Card {
     pub variant: String,
     /// The icon of the app that plays, for a song without a cover.
     pub player: Option<super::tiles::Picture>,
+    /// The shape it has, and what is drawn in it.
+    pub form: &'static str,
+    pub art: Option<super::forms::Art>,
+    /// How far the song is, where it is told.
+    pub part: Option<f32>,
 }
 
 /// The glyph of a widget inside a group.
@@ -523,12 +537,14 @@ pub(crate) fn pulled(was: u8, by: f32, step: f32) -> u8 {
 pub(crate) fn cells(pin: &PinnedApp) -> u8 {
     let style = Style::of(pin);
     let widget = widget_of(pin);
-    if widget == "system" {
+    let form = super::forms::chosen(pin);
+    if widget == "system" && form.is_none_or(|form| form.key != "graph") {
         let wide = |metric: &&str| if *metric == "net" { 2 } else { 1 };
         return metrics(&style).iter().map(wide).sum();
     }
     match style.number("span") {
         Some(span) if span == 1.0 || span == 2.0 || span == 3.0 => span as u8,
+        _ if form.is_some_and(|form| form.span > 0) => form.map_or(1, |form| form.span),
         _ => match widget {
             "media" | "notes" | "clipboard" => 3,
             "clock" | "focus" | "calendar" | "weather" | "wifi" | "bluetooth" | "winsettings" => 2,
@@ -719,6 +735,10 @@ pub(crate) struct Sight<'a> {
     pub ignored: &'a [String],
     /// The app that is playing, when it is on the bar.
     pub player: Option<&'a PinnedApp>,
+    /// All that is pinned: a widget may tell what another one keeps.
+    pub pins: &'a [PinnedApp],
+    /// The day a week begins with.
+    pub week_start: u8,
 }
 
 pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
@@ -741,6 +761,9 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         buttons: &[],
         variant: style.text("variant").to_string(),
         player: None,
+        form: super::forms::form_of(pin, cells(pin)),
+        art: None,
+        part: None,
     };
     let mut here = true;
     let wide = matches!(style.number("span"), Some(span) if span >= 2.0);
@@ -1026,6 +1049,20 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         _ => {}
     }
     card.gone = !here && style.on("hideWhenUnavailable");
+    if card.form == "track" {
+        card.part = on.seen.media.as_ref().and_then(|song| {
+            let whole = song.duration_ms.filter(|whole| *whole > 0)? as f32;
+            let since = if song.playing {
+                on.now.ms - on.seen.song_at
+            } else {
+                0
+            };
+            let at = song.position_ms? as f32 + since.max(0) as f32;
+            // By steps that are seen: it is not painted for each second.
+            Some(((at / whole).clamp(0.0, 1.0) * 60.0).round() / 60.0)
+        });
+    }
+    card.art = super::forms::art(pin, &card, on);
     card
 }
 
@@ -1040,7 +1077,7 @@ fn clock(card: &mut Card, style: &Style, on: &Sight) {
     card.body = Body::Lines { value, label };
 }
 
-fn degrees(celsius: Option<f32>, units: &str) -> String {
+pub(crate) fn degrees(celsius: Option<f32>, units: &str) -> String {
     celsius.map_or("—".into(), |c| {
         let degrees = if units == "fahrenheit" {
             c * 9.0 / 5.0 + 32.0
@@ -1407,6 +1444,13 @@ fn coding(card: &mut Card, style: &Style, own: Option<Rgb>, on: &Sight, ring: Fi
     true
 }
 
+/// What follows the first line of the note that is open.
+pub(crate) fn second(style: &Style) -> Option<String> {
+    let whole = super::scribbles::active(&style.whole()).text;
+    let mut lines = whole.lines().map(str::trim).filter(|line| !line.is_empty());
+    lines.nth(1).map(str::to_string)
+}
+
 /// The first line of the note that is open, and how many there are.
 fn note(style: &Style) -> (String, usize) {
     let notes = style.list("notes");
@@ -1453,6 +1497,8 @@ mod tests {
             turn: 0,
             ignored: &["b@2".into()],
             player: None,
+            pins: &[],
+            week_start: 1,
         };
         card(&pin(widget, style), &on)
     }

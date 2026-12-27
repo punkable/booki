@@ -139,6 +139,8 @@ pub(crate) struct Around {
     /// What Hex is at.
     pub dictation: Dictation,
     pub turn: usize,
+    /// The day a week begins with on this PC; 0 is Sunday.
+    pub week_start: u8,
 }
 
 /// The families of the group palette that carry white text.
@@ -621,6 +623,8 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
         turn: around.turn,
         ignored: &cfg.ignored_updates,
         player: playing,
+        pins: &cfg.pinned,
+        week_start: around.week_start,
     };
     let mut all: Vec<Tile> = cfg
         .pinned

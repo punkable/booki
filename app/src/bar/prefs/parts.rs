@@ -191,7 +191,7 @@ fn adds(to: &mut Build, kind: &str, own: usize) {
     let field = [x, to.y, wide - 40.0, 34.0];
     to.push(Cell::new(field, Look::Field, to.t("menus.addHint")));
     let shut = [x + wide - 34.0, to.y, 34.0, 34.0];
-    let shut = Cell::new(shut, Look::Icon("x"), to.t("sc.clear"));
+    let shut = Cell::new(shut, Look::Icon("x"), to.t("stack.close"));
     to.push(shut.does(act("stop-writing", String::new())));
     to.y += 40.0;
     let query = super::plain(to.state.written.trim());

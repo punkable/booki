@@ -283,6 +283,9 @@ fn own_of(pin: &PinnedApp, on: &Around) -> Vec<Own> {
                 let more = Act::Panel(Some(pin.id.clone()));
                 all.push(("details", row("sliders", text("m.details"), more)));
             }
+            let shapes = Act::Gallery(Some(pin.id.clone()));
+            let says = text("gallery.change");
+            all.push(("form", row("palette", says, shapes)));
             let page = Act::Settings(Some(format!("widget:{}", pin.id)));
             all.push(("settings", row("settings", text("m.settings"), page)));
             let now = hub_size(pin);
@@ -368,6 +371,10 @@ fn own_of_dock(on: &Around) -> Vec<Own> {
         ("add", row("plus", text("add.open"), page("apps:add"))),
         ("search", row("search", text("launcher.menu"), Act::Search)),
         ("widgets", row("grid", text("refine.hub"), Act::Widgets)),
+        (
+            "gallery",
+            row("palette", text("gallery.open"), Act::Gallery(None)),
+        ),
         (
             "audio",
             row("volume", text("refine.audio"), Act::Panel(None)),

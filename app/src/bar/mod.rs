@@ -16,6 +16,8 @@ mod alone;
 #[cfg(windows)]
 mod aloud;
 #[cfg(windows)]
+mod arts;
+#[cfg(windows)]
 mod begin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod body;
@@ -45,8 +47,10 @@ mod finds;
 mod flyout;
 #[cfg(windows)]
 mod folders;
+mod forms;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod fresh;
+mod gallery;
 mod gauge;
 #[cfg(windows)]
 mod gauges;
@@ -108,11 +112,14 @@ mod screen;
 pub(crate) mod scribbles;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sense;
+#[cfg(windows)]
+mod shapes;
 mod sheet;
 mod shows;
 mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sky;
+mod sky_art;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod spell;
 mod sums;

@@ -39,6 +39,7 @@ impl Forecast {
             now: Moment {
                 temperature: card.temperature_2m.map(f64::from),
                 code: card.weather_code.map(i64::from),
+                is_day: card.is_day.map(i64::from),
                 ..Default::default()
             },
             today: Some(Day {
@@ -58,6 +59,19 @@ impl Forecast {
             temperature_max: today.and_then(|day| day.max).map(|max| max as f32),
             temperature_min: today.and_then(|day| day.min).map(|min| min as f32),
             weather_code: self.now.code.map(|code| code as i32),
+            is_day: self.now.is_day.map(|day| day as i32),
+            hours: self
+                .hours
+                .iter()
+                .map(|one| {
+                    (
+                        one.time.clone(),
+                        one.code.map(|code| code as i32),
+                        one.temperature.map(|warm| warm as f32),
+                        one.is_day.map(|day| day as i32),
+                    )
+                })
+                .collect(),
         })
     }
 }
@@ -106,6 +120,14 @@ fn kind(code: Option<i64>, day: bool) -> (&'static str, &'static str) {
         71..=77 | 85 | 86 => ("cloud-snow", "weather.snow"),
         95..=99 => ("cloud-lightning", "weather.storm"),
         _ => ("cloud", "weather.cloudy"),
+    }
+}
+
+/// The same, for a card.
+pub(crate) fn sort(code: Option<i32>, day: bool) -> (&'static str, &'static str) {
+    match code {
+        Some(1 | 2) if !day => ("cloud-moon", "weather.partly"),
+        code => kind(code.map(i64::from), day),
     }
 }
 
@@ -246,13 +268,12 @@ impl Sky {
             Some(Ok(known)) => known,
         };
         let units = style.text("units");
-        let (glyph, says) = kind(known.now.code, known.now.is_day != Some(0));
-        let art = [PAD + 2.0, y + 6.0, 44.0, 44.0];
-        cells.push(Cell::new(
-            art,
-            Look::Mark(glyph, Kind::Plain),
-            words.get(says),
-        ));
+        let is_day = known.now.is_day != Some(0);
+        let (_, says) = kind(known.now.code, is_day);
+        let sky = |code: Option<i64>, day: bool| sort(code.map(|code| code as i32), day).0;
+        let art = [PAD - 2.0, y, 56.0, 56.0];
+        let look = Look::Sky(sky(known.now.code, is_day));
+        cells.push(Cell::new(art, look, words.get(says)));
         let now = [PAD + 56.0, y, 92.0, 56.0];
         let look = said(34.0, true, false, false);
         cells.push(Cell::new(now, look, degrees(known.now.temperature, units)));
@@ -290,13 +311,10 @@ impl Sky {
                 let x = PAD + at as f32 * wide;
                 let quiet = said(11.0, false, true, true);
                 cells.push(Cell::new([x, y, wide, 16.0], quiet, hour(&one.time, words)));
-                let (glyph, says) = kind(one.code, one.is_day != Some(0));
-                let art = [x + wide / 2.0 - 10.0, y + 20.0, 20.0, 20.0];
-                cells.push(Cell::new(
-                    art,
-                    Look::Mark(glyph, Kind::Plain),
-                    words.get(says),
-                ));
+                let day = one.is_day != Some(0);
+                let art = [x + wide / 2.0 - 13.0, y + 17.0, 26.0, 26.0];
+                let look = Look::Sky(sky(one.code, day));
+                cells.push(Cell::new(art, look, words.get(kind(one.code, day).1)));
                 let value = said(12.5, true, false, true);
                 let text = degrees(one.temperature, units);
                 cells.push(Cell::new([x, y + 44.0, wide, 18.0], value, text));
@@ -311,26 +329,42 @@ impl Sky {
         }
         if !known.days.is_empty() {
             y = label(cells, y, words.get("weather.nextDays"));
-            for one in &known.days {
-                let look = said(13.0, false, false, false);
-                let name = weekday(&one.date, words);
-                cells.push(Cell::new([PAD, y, 80.0, 30.0], look, name));
-                let (glyph, says) = kind(one.code, true);
-                let art = [PAD + 92.0, y + 5.0, 20.0, 20.0];
-                cells.push(Cell::new(
-                    art,
-                    Look::Mark(glyph, Kind::Plain),
-                    words.get(says),
-                ));
-                let wet = said(11.5, false, true, false);
-                let place = [PAD + 124.0, y, 50.0, 30.0];
+            // Today too: the days are told by how they are against each other.
+            let today = known.today.iter().filter(|day| day.max.is_some());
+            let all: Vec<&Day> = today.chain(&known.days).collect();
+            let ends = |of: fn(&Day) -> Option<f64>, pick: fn(f64, f64) -> f64| {
+                all.iter().filter_map(|day| of(day)).reduce(pick)
+            };
+            let low = ends(|day| day.min, f64::min).unwrap_or(0.0);
+            let high = ends(|day| day.max, f64::max).unwrap_or(1.0);
+            let part = |warm: Option<f64>| {
+                let all = (high - low).max(1.0);
+                ((warm.unwrap_or(low) - low) / all).clamp(0.0, 1.0) as f32
+            };
+            let many = all.len() - known.days.len();
+            for (nth, one) in all.iter().enumerate() {
+                let name = match nth < many {
+                    true => words.get("day.today").to_string(),
+                    false => weekday(&one.date, words),
+                };
+                let look = said(13.0, nth < many, false, false);
+                cells.push(Cell::new([PAD, y, 58.0, 30.0], look, name));
+                let art = [PAD + 60.0, y + 2.0, 26.0, 26.0];
+                let look = Look::Sky(sky(one.code, true));
+                cells.push(Cell::new(art, look, words.get(kind(one.code, true).1)));
+                let wet = said(10.5, false, true, true);
+                let place = [PAD + 88.0, y, 34.0, 30.0];
                 cells.push(Cell::new(place, wet, rain(one.precipitation)));
-                let range = format!("{} / {}", degrees(one.min, units), degrees(one.max, units));
-                cells.push(Cell::new(
-                    [PAD + INNER - 110.0, y, 106.0, 30.0],
-                    Look::Side,
-                    range,
-                ));
+                let from = PAD + 124.0;
+                let cold = said(12.5, false, true, true);
+                let place = [from, y, 32.0, 30.0];
+                cells.push(Cell::new(place, cold, degrees(one.min, units)));
+                let bar = [from + 36.0, y + 12.5, INNER - 124.0 - 72.0, 5.0];
+                let look = Look::Range([part(one.min), part(one.max)]);
+                cells.push(Cell::new(bar, look, ""));
+                let warm = said(12.5, true, false, true);
+                let place = [PAD + INNER - 32.0, y, 32.0, 30.0];
+                cells.push(Cell::new(place, warm, degrees(one.max, units)));
                 y += 30.0;
             }
             y += 8.0;
@@ -385,11 +419,11 @@ mod tests {
         };
         let place = json!({ "latitude": 40.4, "longitude": -3.7, "city": "Madrid" });
         let cells = drawn(&sky, place.clone());
-        for text in ["21°", "Madrid", "↑ 25° · ↓ 0°", "55%", "Fri", "10° / 30°"] {
+        for text in ["21°", "Madrid", "↑ 25° · ↓ 0°", "55%", "Fri", "10°", "30°"] {
             assert!(has(&cells, text), "{text}");
         }
         assert!(!has(&cells, "5%"), "little rain is not worth telling");
-        let moon = Look::Mark("moon", Kind::Plain);
+        let moon = Look::Sky("moon");
         assert!(
             cells.iter().any(|cell| cell.look == moon),
             "it is night there"

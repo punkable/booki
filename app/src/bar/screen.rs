@@ -435,7 +435,10 @@ impl Stage {
             paint,
             cfg: Config::default(),
             world: World::default(),
-            around: Around::default(),
+            around: Around {
+                week_start: super::gauges::week_start(),
+                ..Around::default()
+            },
             drop_gap: None,
             skin: None,
             layout: layout(
@@ -646,6 +649,7 @@ impl Stage {
             News::Still(still) => self.comings.still(still && self.cfg.capture_visible, at),
             News::Media(media) => {
                 seen.media = media.filter(|media| !media.title.is_empty());
+                seen.song_at = crate::clock::now_ms();
                 sight.media(seen.media.clone(), at);
             }
             News::Place(place) => sight.place = place,
@@ -681,6 +685,9 @@ impl Stage {
             News::Trash(many) => self.around.trash = many,
             News::Load(load) => {
                 self.desk.trace.add(&load);
+                seen.past.push((load.of("cpu") / 100.0).clamp(0.0, 1.0));
+                let old = seen.past.len().saturating_sub(40);
+                seen.past.drain(..old);
                 seen.load = Some(load);
             }
             News::Devices(all) => {
@@ -1045,6 +1052,12 @@ impl Stage {
         self.lost.set(false);
     }
 
+    pub(super) fn paint_all(&self) {
+        for at in 0..self.shown.len() {
+            self.paint_tile(at);
+        }
+    }
+
     pub(super) fn paint_tile(&self, at: usize) {
         let (Some(shown), Some(skin)) = (self.shown.get(at), &self.skin) else {
             return;
@@ -1062,6 +1075,7 @@ impl Stage {
             dots: self.cfg.show_indicators,
             launching: acts::starting(self, shown),
             end: self.end.as_ref() == Some(&shown.tile.id),
+            goes: self.gallery_open(),
             find: &find,
         };
         let width = if self.vertical() {
@@ -1752,7 +1766,9 @@ impl Stage {
     /// How long until something changes by itself.
     fn until_next(&self) -> Duration {
         let ticks = |shown: &Shown| match &shown.tile.face {
-            Face::Card(card) => matches!(card.body, cards::Body::Lines { .. }),
+            Face::Card(card) => {
+                matches!(card.body, cards::Body::Lines { .. }) || card.part.is_some()
+            }
             _ => false,
         };
         let mut wait = Duration::from_secs(60);

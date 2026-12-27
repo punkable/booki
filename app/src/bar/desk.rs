@@ -125,6 +125,8 @@ pub(super) struct Desk {
     /// The launcher.
     pub hunt: Option<Hunt>,
     pub hunt_panel: Option<Panel>,
+    pub gallery: Option<super::gallery::Gallery>,
+    pub gallery_panel: Option<Panel>,
     pub copied_at: Option<Instant>,
     /// The panel of a widget.
     pub gauge: Option<Gauge>,
@@ -193,6 +195,8 @@ impl Default for Desk {
             card_open: None,
             hunt: None,
             hunt_panel: None,
+            gallery: None,
+            gallery_panel: None,
             copied_at: None,
             gauge: None,
             gauge_panel: None,
@@ -236,6 +240,7 @@ impl Desk {
             &self.ask,
             &self.card,
             &self.hunt_panel,
+            &self.gallery_panel,
             &self.gauge_panel,
             &self.ghost,
         ]
@@ -255,6 +260,7 @@ impl Desk {
             &mut self.ask,
             &mut self.card,
             &mut self.hunt_panel,
+            &mut self.gallery_panel,
             &mut self.gauge_panel,
             &mut self.ghost,
         ]
@@ -268,6 +274,7 @@ impl Desk {
             || open(&self.ask)
             || open(&self.fly)
             || open(&self.hunt_panel)
+            || open(&self.gallery_panel)
             || open(&self.gauge_panel)
     }
     /// Something is where the names of the tiles would be.
@@ -412,7 +419,12 @@ impl Stage {
     fn what_is_open(&self) -> Option<([f32; 4], f32)> {
         let desk = &self.desk;
         let card = desk.card.as_ref().filter(|_| !self.out);
-        let panels = [&desk.fly, &desk.hunt_panel, &desk.gauge_panel];
+        let panels = [
+            &desk.fly,
+            &desk.hunt_panel,
+            &desk.gallery_panel,
+            &desk.gauge_panel,
+        ];
         let mut all = panels.into_iter().flatten().chain(card);
         let open = all.find(|panel| panel.shown)?;
         Some((open.frame(), open.radius()))
@@ -765,6 +777,12 @@ impl Stage {
 
     /// Everything that was open and is not a notice.
     pub(super) fn close_panels(&mut self) {
+        self.close_gallery();
+        self.close_others();
+    }
+
+    /// All but the gallery, which goes on while the dock is changed.
+    pub(super) fn close_others(&mut self) {
         self.leave_question();
         self.close_menu();
         self.close_flyout();
@@ -1346,6 +1364,7 @@ impl Stage {
         self.flyout_hands();
         self.card_hands();
         self.hunt_hands();
+        self.gallery_hands();
         self.gauge_hands();
         self.over_named();
         self.read_on();
@@ -1508,6 +1527,7 @@ impl Stage {
                 let anchor = self.beside_tile(None);
                 self.open_flyout(HUB, anchor, false);
             }
+            Act::Gallery(id) => self.open_gallery(id),
             Act::Search => self.open_hunt(),
             Act::Remove(id) => self.remove(&id, None),
             Act::TakeOut(id) => {

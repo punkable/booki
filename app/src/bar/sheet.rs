@@ -98,6 +98,12 @@ pub(crate) enum Act {
     DayAdd(bool),
     /// These tasks were not wanted.
     NoTasks(Vec<String>),
+    /// The gallery of widgets, at one of the dock or at the first; one of its
+    /// subjects; whether what is pressed is one more; and a shape of a widget.
+    Gallery(Option<String>),
+    Shelf(&'static str),
+    Another(bool),
+    Shape(&'static str, &'static str),
     /// How loud an app is by itself: its session, how much and if it is mute.
     Loud(String, u32, bool),
     /// A setting takes this value, right where it was found.
@@ -425,6 +431,12 @@ pub(crate) enum Look {
     Offer(bool),
     /// What the dock does with a window in front: none, one or all the screen.
     Happens(u8, Stands),
+    /// A sky in colour, by its kind.
+    Sky(&'static str),
+    /// From how cold to how warm, in the range of all the days.
+    Range([f32; 2]),
+    /// The colour of a thing, before it.
+    Hued(Rgb),
     /// The notch, as it says something; or as it is with nothing to say.
     Says(Option<super::pill::Said>, Scene),
     /// One that could be, with where it would go and the place of that. It is told from the corner

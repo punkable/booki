@@ -91,7 +91,7 @@ pub(crate) fn things(pins: &[PinnedApp], now: &Now) -> Vec<Thing> {
 }
 
 /// "In 40 min", "17:30", "Late", "Any time", "Tomorrow 9:00".
-fn when(one: &Thing, now: &Now, words: &Words) -> String {
+pub(crate) fn when(one: &Thing, now: &Now, words: &Words) -> String {
     let Some(at) = one.at else {
         return words.get("day.anytime").into();
     };
@@ -107,6 +107,23 @@ fn when(one: &Thing, now: &Now, words: &Words) -> String {
         0 => clock,
         far if far < 0 => format!("{} · {clock}", words.get("day.late")),
         _ => format!("{} {clock}", words.get("remind.tomorrow")),
+    }
+}
+
+const DONE: crate::colour::Rgb = [63, 169, 95];
+
+/// What is said of it beside its hour.
+fn how(one: &Thing, now: &Now, words: &Words) -> String {
+    let minutes = i64::from(now.hour) * 60 + i64::from(now.minute);
+    let left = one.at.map(|at| at - minutes);
+    match (one.far, left) {
+        _ if one.done => words.get("day.done").into(),
+        (0, None) => words.get("day.anytime").into(),
+        (0, Some(left)) if left < 0 => words.get("day.late").into(),
+        (0, Some(left)) if left <= 90 => words.with("day.inMin", "n", &left.to_string()),
+        (0, _) => words.get("day.today").into(),
+        (far, _) if far < 0 => words.get("day.late").into(),
+        _ => words.get("day.tomorrow").into(),
     }
 }
 
@@ -156,22 +173,33 @@ impl Day {
         // What was done goes first when there is no room for all.
         let left = self.things.iter().filter(|one| !one.done).count();
         let shown = self.things.iter().take(MOST.max(left.min(MOST)));
-        for one in shown {
+        for (nth, one) in shown.enumerate() {
+            // Its hour, its colour, what it is, and whether it is done.
+            let hour = one.at.map(|at| format!("{}:{:02}", at / 60, at % 60));
+            let look = Look::Words {
+                size: 12.5,
+                bold: true,
+                quiet: one.done,
+                middle: false,
+            };
+            let place = [x, y, 42.0, 38.0];
+            cells.push(Cell::new(place, look, hour.unwrap_or_default()));
+            let colour = if one.done {
+                DONE
+            } else {
+                super::forms::hue(nth, one, now)
+            };
+            let strip = [x + 46.0, y + 5.0, 3.0, 28.0];
+            cells.push(Cell::new(strip, Look::Hued(colour), ""));
+            let text = [x + 58.0, y + 2.0, wide - 92.0, 18.0];
+            let look = said(13.0, !one.done, one.done);
+            cells.push(Cell::new(text, look, &*one.text));
+            let at = [x + 58.0, y + 20.0, wide - 92.0, 15.0];
+            cells.push(Cell::new(at, said(11.5, false, true), how(one, now, words)));
             let act = Act::Task(one.widget.clone(), one.id.clone(), !one.done);
-            let tick = Cell::new([x, y + 9.0, 20.0, 20.0], Look::Tick, &*one.text);
+            let tick = [x + wide - 26.0, y + 9.0, 20.0, 20.0];
+            let tick = Cell::new(tick, Look::Tick, &*one.text);
             cells.push(tick.chosen(one.done).does(act));
-            let text = [x + 30.0, y + 2.0, wide - 32.0, 18.0];
-            cells.push(Cell::new(
-                text,
-                said(13.0, !one.done && one.at.is_some(), one.done),
-                &*one.text,
-            ));
-            let at = [x + 30.0, y + 20.0, wide - 32.0, 15.0];
-            cells.push(Cell::new(
-                at,
-                said(11.5, false, true),
-                when(one, now, words),
-            ));
             y += 40.0;
         }
         if self.things.len() > MOST {

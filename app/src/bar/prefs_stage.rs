@@ -2227,6 +2227,24 @@ impl Stage {
                     return self.see_pin(Some(id), None);
                 }
             }
+            "widget-form" => {
+                let state = self.desk.prefs.as_ref().map(|open| &open.state);
+                let pin = state.and_then(|state| {
+                    let kept = state.pin.as_deref().and_then(|id| self.any_pin(id));
+                    state.draft.clone().or(kept)
+                });
+                let widget = pin.as_ref().map_or("", super::cards::widget_of);
+                let mut all = super::forms::forms(widget).iter();
+                if let Some(form) = all.find(|form| form.key == about) {
+                    let span = match form.span {
+                        0 => Value::Null,
+                        span => span.into(),
+                    };
+                    self.set_style("form", form.key.into());
+                    self.set_style("span", span);
+                    self.keep_prefs();
+                }
+            }
             "widget-remove" => {
                 self.keep_prefs();
                 self.leave_pin();

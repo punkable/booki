@@ -91,9 +91,10 @@ static GROUP: [Entry; 13] = [
     one("remove", "m.removeGroup", "trash", 4),
     one("dock", "m.dockMenu", "settings", 5),
 ];
-static WIDGET: [Entry; 10] = [
+static WIDGET: [Entry; 11] = [
     one("open", "m.open", "app", 0),
     one("details", "m.details", "sliders", 0),
+    one("form", "gallery.change", "palette", 0),
     one("settings", "m.settings", "settings", 0),
     one("size", "menus.k.size", "grid", 1),
     one("organize", "refine.organize", "grid", 2),
@@ -103,10 +104,11 @@ static WIDGET: [Entry; 10] = [
     one("group", "menus.k.group", "grid", 4),
     one("dock", "m.dockMenu", "settings", 4),
 ];
-static DOCK: [Entry; 8] = [
+static DOCK: [Entry; 9] = [
     one("add", "add.open", "plus", 0),
     one("search", "launcher.menu", "search", 0),
     one("widgets", "refine.hub", "grid", 0),
+    one("gallery", "gallery.open", "palette", 0),
     one("audio", "refine.audio", "volume", 0),
     one("organize", "refine.organize", "pencil", 1),
     one("style", "m.style", "sliders", 1),

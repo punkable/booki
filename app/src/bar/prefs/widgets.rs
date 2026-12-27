@@ -48,7 +48,7 @@ const ALSO: [(&str, &str); 3] = [
 ];
 
 /// Readings to show what a widget is like, when there are none.
-fn example() -> &'static Readings {
+pub(crate) fn example() -> &'static Readings {
     static ALL: OnceLock<Readings> = OnceLock::new();
     ALL.get_or_init(|| {
         fn of<T: serde::de::DeserializeOwned>(value: Value) -> Option<T> {
@@ -56,9 +56,13 @@ fn example() -> &'static Readings {
         }
         Readings {
             media: of(
-                json!({ "title": "Blue in Green", "artist": "Miles Davis", "playing": true }),
+                json!({ "title": "Blue in Green", "artist": "Miles Davis", "playing": false,
+                    "position_ms": 90, "duration_ms": 200 }),
             ),
             volume: Some((55.0, false)),
+            past: [2, 4, 3, 6, 5, 8, 6, 4, 5, 3, 4, 2]
+                .map(|part| part as f32 / 10.0)
+                .to_vec(),
             battery: Some(Some((78.0, false))),
             load: of(json!({ "cpu": 24.0, "mem": 58.0, "disk": 71.0, "net_down_kbps": 840.0 })),
             devices: of(json!([{ "name": "Headphones", "level": 72.0, "kind": "headset" }])),
@@ -68,13 +72,38 @@ fn example() -> &'static Readings {
             wifi: of(json!({ "adapter": true, "connected": true, "ssid": "Home", "signal": 82.0 })),
             bluetooth: Some(Some(true)),
             weather: of(
-                json!({ "temperature_2m": 21.0, "temperature_max": 25.0, "temperature_min": 14.0 }),
+                json!({ "temperature_2m": 21.0, "temperature_max": 25.0, "temperature_min": 14.0,
+                    "weather_code": 2, "is_day": 1, "hours": [
+                        ["2026-01-01T17:00", 2, 21.0, 1], ["2026-01-01T18:00", 61, 19.0, 1],
+                        ["2026-01-01T19:00", 3, 18.0, 1], ["2026-01-01T20:00", 1, 16.0, 0]
+                    ] }),
             )
             .map(|now| ("40,-3".to_string(), Ok(now)))
             .into_iter()
             .collect(),
             ..Default::default()
         }
+    })
+}
+
+/// Something to do, for the shapes that tell it.
+pub(crate) fn examples() -> &'static [PinnedApp] {
+    static ALL: OnceLock<Vec<PinnedApp>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let bell = |at: &str, day: u8| json!({ "at": at, "days": [day] });
+        let all: Vec<u8> = (0..7).collect();
+        let daily = |at: &str| json!({ "at": at, "days": all });
+        let tasks = json!([
+            { "id": "1", "text": "Ana", "remind": daily("23:30") },
+            { "id": "2", "text": "Leo", "remind": daily("23:45") },
+            { "id": "3", "text": "Eva" }, { "id": "4", "text": "Kai", "remind": bell("9:00", 4) }
+        ]);
+        let weather = json!({ "latitude": 40, "longitude": -3 });
+        serde_json::from_value(json!([
+            { "id": "f", "kind": "widget", "widget": "focus", "style": { "tasks": tasks } },
+            { "id": "w", "kind": "widget", "widget": "weather", "style": weather }
+        ]))
+        .unwrap_or_default()
     })
 }
 
@@ -109,6 +138,8 @@ fn preview(to: &Build, pin: &PinnedApp) -> Look {
         turn: 0,
         ignored: &[],
         player: None,
+        pins: examples(),
+        week_start: to.eyes.around.week_start,
     };
     Look::Widget(Box::new(card(&pin, &sight)))
 }
@@ -373,6 +404,7 @@ fn detail(to: &mut Build, pin: &PinnedApp, group: Option<&String>) {
             .does(act(does, &pin.id)),
     );
 
+    shapes(to, pin);
     to.section("sliders", to.t("widgetFlow.content"));
     content(to, &widget);
     to.section("palette", to.t("widgetFlow.appearance"));
@@ -386,7 +418,8 @@ fn detail(to: &mut Build, pin: &PinnedApp, group: Option<&String>) {
         ("minimal", to.t("w.v.minimal")),
     ];
     to.segments("pin.variant", now, (to.t("w.variant"), ""), &options);
-    if widget != "system" {
+    // One with shapes has the width of the one it has.
+    if widget != "system" && super::super::forms::forms(&widget).len() < 2 {
         let span = at(to.now, "pin.span").as_u64().unwrap_or(0);
         let now = ["auto", "1", "2", "3"][(span as usize).min(3)];
         let options = [
@@ -404,6 +437,47 @@ fn detail(to: &mut Build, pin: &PinnedApp, group: Option<&String>) {
         to.section("keyboard", to.t("sc.pin"));
         super::pages::pin_shortcut(to, pin);
     }
+}
+
+/// Its shapes, as they are on the dock.
+fn shapes(to: &mut Build, pin: &PinnedApp) {
+    use super::super::forms::{form_of, forms, wear};
+    let all = forms(cards::widget_of(pin));
+    if all.len() < 2 {
+        return;
+    }
+    to.section("palette", to.t("form.title"));
+    let now = form_of(pin, cards::cells(pin));
+    const TALL: f32 = 44.0;
+    let mut places = Vec::new();
+    let (mut x, mut y) = (0.0, 0.0);
+    let room = to.wide - 28.0;
+    for form in all {
+        let mut worn = pin.clone();
+        wear(&mut worn, form);
+        let many = f32::from(cards::cells(&worn));
+        let long = many * TALL + (many - 1.0) * 6.0;
+        let name = to.t(form.word);
+        let wide = (long + 20.0)
+            .max((to.measure)(name, 12.0, 600) + 16.0)
+            .min(room);
+        if x + wide > room && x > 0.0 {
+            (x, y) = (0.0, y + TALL + 48.0);
+        }
+        places.push((form, worn, name, [x, y, wide], long.min(wide)));
+        x += wide + 8.0;
+    }
+    let [left, top, ..] = to.row(y + TALL + 40.0 + 28.0);
+    for (form, worn, name, [x, y, wide], long) in places {
+        let (x, y) = (left + 14.0 + x, top + 14.0 + y);
+        let cell = Cell::new([x, y, wide, TALL + 40.0], Look::Way, name);
+        let cell = cell.chosen(form.key == now);
+        to.push(cell.does(act("widget-form", form.key)));
+        let look = preview(to, &worn);
+        let place = [x + (wide - long) / 2.0, y + 11.0, long, TALL];
+        to.push(Cell::new(place, look, ""));
+    }
+    to.end("");
 }
 
 /// One of a few of a widget's style; "" is what it does by itself.

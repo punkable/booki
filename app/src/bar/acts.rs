@@ -312,9 +312,15 @@ impl Stage {
         let gauge = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone());
         self.desk.closed = flyout.or(gauge);
         let open = self.desk.open();
-        self.close_panels();
-        if open {
-            self.hands.hold();
+        // With the gallery open, a widget is pressed to change it.
+        let picks = self.gallery_open() && self.over_widget();
+        if picks {
+            self.close_others();
+        } else {
+            self.close_panels();
+            if open {
+                self.hands.hold();
+            }
         }
         let Some(from) = self.on_bar() else { return };
         self.hint.hide();
@@ -345,6 +351,11 @@ impl Stage {
         if let Some(at) = self.over {
             self.paint_tile(at);
         }
+    }
+
+    fn over_widget(&self) -> bool {
+        let shown = self.over.and_then(|at| self.shown.get(at));
+        shown.is_some_and(|shown| matches!(shown.tile.face, Face::Card(_)))
     }
 
     pub(super) fn pressed(&self, at: usize) -> bool {
@@ -460,6 +471,9 @@ impl Stage {
             return;
         };
         self.hint.hide();
+        if self.picks_for_gallery(at, held) {
+            return;
+        }
         if let Face::Welcome = tile.face {
             return self.open_prefs(Some("apps:add"));
         }

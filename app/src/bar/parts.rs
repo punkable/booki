@@ -510,6 +510,7 @@ fn rank(pen: &Pen, sample: &Sample, poses: &[Pose], mood: &Mood) -> Result<()> {
         dots: sample.dots,
         launching: false,
         end: false,
+        goes: false,
         find: mood.find,
     };
     let whole = if upright {
@@ -1959,6 +1960,31 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.inside(at, Corner::Round(CARD), |pen| {
                 happens(pen, at, *window, *stands, mood)
             })?;
+        }
+        Look::Sky(kind) => {
+            let svg = super::sky_art::sky(kind, mood.skin.dark);
+            pen.svg(&svg, centered(at, w.min(h)), 1.0)?;
+        }
+        Look::Range([from, to]) => {
+            let round = Corner::Round(h / 2.0);
+            pen.plate(at, round, mood.ink(0.1))?;
+            let long = ((to - from) * w).max(h);
+            let left = (x + from * w).min(x + w - long);
+            // As warm as each end is: from a cold blue to the yellow of the sun.
+            let tone = |part: f32| crate::colour::mix([75, 155, 236], [255, 198, 74], part);
+            let many = (long / 3.0).ceil().max(1.0) as usize;
+            pen.inside([left, y, long, h], round, |pen| {
+                for nth in 0..many {
+                    let part = from + (to - from) * nth as f32 / many as f32;
+                    let step = long / many as f32;
+                    let place = [left + nth as f32 * step, y, step + 0.6, h];
+                    pen.plate(place, Corner::Round(0.0), (tone(part), 1.0))?;
+                }
+                Ok(())
+            })?;
+        }
+        Look::Hued(colour) => {
+            pen.plate(at, Corner::Round(w.min(h) / 2.0), (*colour, 1.0))?;
         }
         Look::Says(said, scene) => {
             desktop(pen, at, None, mood)?;
