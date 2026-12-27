@@ -667,6 +667,10 @@ impl Stage {
     }
 
     fn menu_sheet(&self, which: &Menu) -> Option<Sheet> {
+        let place = menu::place(which);
+        let from = self.desk.menu.as_ref().filter(|menu| menu.shown);
+        let from = from.filter(|menu| menu.sheet.place.alike(&place));
+        let least = from.map_or(0.0, |menu| menu.sheet.size[0]);
         let words = words(native_text::current());
         let away: Vec<String> = self
             .cfg
@@ -742,9 +746,10 @@ impl Stage {
                 .map(|(id, name, new)| (&**id, &**name, &**new)),
             guess,
             measure: &measure,
+            least,
         };
         let mut sheet = menu::menu(which, &around, self.tallest())?;
-        sheet.place = menu::place(which);
+        sheet.place = place;
         Some(sheet)
     }
 

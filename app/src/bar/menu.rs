@@ -53,6 +53,9 @@ pub(crate) struct Around<'a> {
     pub sound: Option<(&'a str, u32, bool)>,
     /// How wide a text of this size and weight is.
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
+    /// How wide the page of this menu is that one comes from: it is not
+    /// narrower than that.
+    pub least: f32,
 }
 
 enum Item {
@@ -916,7 +919,7 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
             }
             _ => 0.0,
         })
-        .fold(LEAST, f32::max)
+        .fold(LEAST.max(on.least), f32::max)
         .min(MOST)
         .ceil();
     let inner = wide - PAD * 2.0;
@@ -1118,6 +1121,7 @@ mod tests {
             plays: None,
             sound: None,
             measure: &measure,
+            least: 0.0,
         };
         menu(&which, &around, 600.0)
     }

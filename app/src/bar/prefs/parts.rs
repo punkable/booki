@@ -349,6 +349,7 @@ fn seen(to: &mut Build, kind: &'static str) {
         plays: None,
         sound: None,
         measure: to.measure,
+        least: 0.0,
     };
     let Some(sheet) = menu::menu(&which, &around, 2_000.0) else {
         return;

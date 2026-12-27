@@ -2280,7 +2280,15 @@ impl Panel {
             } else {
                 pen.plate(plate, round, fill)?;
             }
-            if let Some(tint) = sheet.tint {
+            let steps = self.walk.as_ref().map(|walk| walk.now(Instant::now()));
+            let (gone, much) = steps.map_or((0.0, 1.0), |[goes, comes]| (goes.1, comes.1));
+            let was = self.walk.as_ref().and_then(|walk| walk.old.tint);
+            let tints = match sheet.tint == was {
+                true => [(None, 0.0), (sheet.tint, 1.0)],
+                false => [(was, gone), (sheet.tint, much)],
+            };
+            for (tint, much) in tints {
+                let Some(tint) = tint else { continue };
                 // Its colour comes down from the top and fades.
                 let rows = 50;
                 for row in 0..rows {
@@ -2289,7 +2297,7 @@ impl Panel {
                     let up = (radius - y - 1.5).max(0.0);
                     let side = radius - (radius * radius - up * up).sqrt();
                     let strip = [side, y, w - side * 2.0, 3.0];
-                    pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part))?;
+                    pen.plate(strip, Corner::Round(0.0), (tint, 0.3 * part * much))?;
                 }
             }
             let edge = if skin.strong() { 1.0 } else { 0.1 };
