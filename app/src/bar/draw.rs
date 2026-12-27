@@ -624,8 +624,22 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                 }
             }
         }
-        if !all.is_empty() {
-            return Ok(());
+        if let Some((_, [first, ..])) = all.first() {
+            // What it says is still there, and is where it is opened.
+            let said = card.short();
+            let mut how = Type::new(size * 0.34, 700).display().centered();
+            let room = first - size * 0.1;
+            let long = pen.wide(said, how);
+            if long > room - 4.0 {
+                how.size *= (room - 4.0) / long;
+            }
+            let dim = if card.dim { 0.5 } else { 1.0 };
+            return pen.words(
+                said,
+                [at[0] + size * 0.05, at[1], room, size],
+                how,
+                (wear.ink, dim),
+            );
         }
     }
     let dim = if card.dim { 0.5 } else { 1.0 };

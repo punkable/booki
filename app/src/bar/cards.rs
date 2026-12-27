@@ -305,6 +305,16 @@ pub(crate) enum Push {
     Mute,
     Louder,
 }
+impl Card {
+    /// What it says in the shortest way, next to its buttons.
+    pub(crate) fn short(&self) -> &str {
+        match &self.body {
+            Body::Lines { value, .. } => value,
+            Body::Rings { rings, .. } => rings.first().map_or("", |ring| &ring.text),
+            _ => "",
+        }
+    }
+}
 impl Push {
     /// Its glyph, or its letters when no drawing says it.
     pub(crate) fn sign(self) -> Result<&'static str, &'static str> {
@@ -318,11 +328,16 @@ impl Push {
         }
     }
 }
-/// Where they go in a card this wide and an icon high: in its middle, as large
-/// as they can be hit without looking. None when they do not fit.
+/// What a card says goes on being said at its start, where it is pressed to
+/// open it as always: this much of it, by the size of the bar.
+pub(crate) const SAYS: f32 = 1.04;
+/// Where they go in a card this wide and an icon high: at its end, as large as
+/// they can be hit without looking. With no room for them all, the one that
+/// matters most; with none for it, none.
 pub(crate) fn pushes(all: &[Push], wide: f32, size: f32) -> Vec<(Push, [f32; 4])> {
     let side = size * 0.62;
-    let gap = size * 0.12;
+    let gap = size * 0.1;
+    let end = size * 0.14;
     let long = |push: &Push| {
         if push.sign().is_err() {
             side * 1.35
@@ -330,11 +345,17 @@ pub(crate) fn pushes(all: &[Push], wide: f32, size: f32) -> Vec<(Push, [f32; 4])
             side
         }
     };
-    let whole = all.iter().map(|push| long(push) + gap).sum::<f32>() - gap;
-    if all.is_empty() || whole > wide - size * 0.16 {
+    let whole = |all: &[Push]| all.iter().map(|push| long(push) + gap).sum::<f32>() - gap;
+    let room = wide - size * SAYS - end;
+    let main = match all.first() {
+        Some(Push::Softer) => &[Push::Mute][..],
+        Some(_) => &all[..1],
+        None => return Vec::new(),
+    };
+    let Some(all) = [all, main].into_iter().find(|some| whole(some) <= room) else {
         return Vec::new();
-    }
-    let mut x = (wide - whole) / 2.0;
+    };
+    let mut x = wide - end - whole(all);
     let place = |push: &Push| {
         let at = [x, (size - side) / 2.0, long(push), side];
         x += at[2] + gap;
@@ -1460,14 +1481,24 @@ mod tests {
     }
 
     #[test]
-    fn what_can_be_pressed_is_large_and_inside_or_is_not_there() {
-        let three = [Push::Softer, Push::Mute, Push::Louder];
-        assert!(pushes(&three, 48.0, 48.0).is_empty(), "an icon wide: none");
-        for (all, wide) in [(&three[..], 156.0), (&[Push::Wait, Push::Five][..], 102.0)] {
+    fn what_can_be_pressed_is_large_and_leaves_room_to_open_it() {
+        let (volume, timer) = (
+            [Push::Softer, Push::Mute, Push::Louder],
+            [Push::Wait, Push::Five],
+        );
+        assert!(pushes(&volume, 48.0, 48.0).is_empty(), "an icon wide: none");
+        assert_eq!(pushes(&volume, 102.0, 48.0)[0].0, Push::Mute);
+        for (all, wide, many) in [
+            (&volume[..], 156.0, 3),
+            (&volume[..], 102.0, 1),
+            (&timer[..], 102.0, 1),
+            (&timer[..], 156.0, 2),
+        ] {
             let places = pushes(all, wide, 48.0);
-            assert_eq!(places.len(), all.len());
+            assert_eq!(places.len(), many, "{wide}");
+            assert!(places[0].1[0] >= 48.0, "what it says is seen, and opens it");
             for (nth, (_, [x, y, w, h])) in places.iter().enumerate() {
-                assert!(*x >= 0.0 && x + w <= wide && *y >= 0.0 && y + h <= 48.0);
+                assert!(x + w <= wide && *y >= 0.0 && y + h <= 48.0);
                 assert!(*w >= 28.0 && *h >= 28.0);
                 if let Some((_, next)) = places.get(nth + 1) {
                     assert!(x + w < next[0]);

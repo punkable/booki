@@ -262,14 +262,17 @@ function Test-Slide {
 # The timer is run from the dock itself; one that comes and clicks at once opens it, as always.
 function Test-Pushes {
   $env:BOOKI_LOUD = '40'
-  $script:more = @(@{ id = 'loud'; kind = 'widget'; widget = 'volume'; style = @{ span = 3 } }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; Start-Settings 'prefs-pushes' 'dark' '' $true; Start-Sleep 9
-  $timer = Find-On 'BookiHands' 'Enfoque*'; $loud = Find-On 'BookiHands' 'Volumen*'; $style = { ((Read-Config).pinned | Where-Object id -eq 'focus').style }
-  $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-timer'
+  $script:more = @(@{ id = 'long'; kind = 'widget'; widget = 'focus'; style = @{ span = 3 } }, @{ id = 'loud'; kind = 'widget'; widget = 'volume'; style = @{ span = 3 } }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; Start-Settings 'prefs-pushes' 'dark' '' $true; Start-Sleep 9
+  $timer = Find-On 'BookiHands' 'Enfoque*'; $loud = Find-On 'BookiHands' 'Volumen*'; $style = { ((Read-Config).pinned | Where-Object id -eq 'long').style }
+  $timers = foreach ($window in [System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'BookiHands'))) { foreach ($one in $window.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)) { if ($one.Current.Name -like 'Enfoque*') { $one.Current.BoundingRectangle } } }
+  $short = $timers[0]; $long = $timers[-1]; $row = [int]($long.Y + $long.Height / 2); $size = $long.Height
+  $null = [Booki.Win]::SetCursorPos([int]($short.X + $short.Width / 2), $row); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-short'
+  $null = [Booki.Win]::SetCursorPos([int]($long.Right - $size * 1.6), $row); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-timer'
   $press = { [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
-  & $press; $runs = [long](& $style).endsAt; Save-Screen 'pushes-runs'; $null = [Booki.Win]::SetCursorPos($timer[0] + 22, $timer[1]); Start-Sleep -Milliseconds 500; & $press; $more = [long](& $style).endsAt
+  & $press; $runs = [long](& $style).endsAt; Save-Screen 'pushes-runs'; $null = [Booki.Win]::SetCursorPos([int]($long.Right - $size * 0.5), $row); Start-Sleep -Milliseconds 500; & $press; $more = [long](& $style).endsAt
   Say "pushes: it runs: $($runs -gt 0) (True is right); and $([int](($more - $runs) / 1000)) s more (300 is right)"; if ($runs -le 0 -or [Math]::Abs(($more - $runs) / 1000 - 300) -gt 3) { Fail 'pushes: the timer was not run from the dock' }
   if ($loud) { $null = [Booki.Win]::SetCursorPos($loud[0], $loud[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-loud' }
-  $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 60; & $press; Save-Screen 'pushes-at-once'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: a click at once did not open it' }
+  $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos([int]($long.X + $size * 0.4), $row); Start-Sleep -Milliseconds 900; & $press; Save-Screen 'pushes-opens'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: what it says does not open it' }; $runs = [long](& $style).endsAt; if ($runs -ne $more) { Fail 'pushes: opening it changed the timer' }
   $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'; $env:BOOKI_LOUD = $null
 }
 # What the notch and what is open say: each thing the notch shows, one message, one with a button and several that wait.
