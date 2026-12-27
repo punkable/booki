@@ -341,6 +341,7 @@ fn dock(to: &mut Build) {
         };
         to.choose(choice, to.t("be.monitor"), hint);
     }
+    gestures(to);
     if to.fold("dock.more", to.t("dock.more"), to.t("dock.interactionHint")) {
         let now = to.text("overflowMode", "adapt");
         let options = [
@@ -380,6 +381,36 @@ fn dock(to: &mut Build) {
                 to.t("be.taskbarHoldHoverHint"),
             );
         }
+    }
+}
+
+/// All that the mouse does besides pressing, told in one place.
+fn gestures(to: &mut Build) {
+    to.section_that("mouse", to.t("gesture.title"), to.t("gesture.hint"));
+    for (path, name, hint) in [
+        (
+            "gestures.wheelVolume",
+            "gesture.wheelVolume",
+            "gesture.wheelVolumeHint",
+        ),
+        (
+            "gestures.wheelLook",
+            "gesture.wheelLook",
+            "gesture.wheelLookHint",
+        ),
+        ("gestures.middle", "gesture.middle", "gesture.middleHint"),
+        (
+            "gestures.doubleEmpty",
+            "gesture.doubleEmpty",
+            "gesture.doubleEmptyHint",
+        ),
+        ("gestures.dragOut", "gesture.dragOut", "gesture.dragOutHint"),
+        ("gestures.dragBar", "gesture.dragBar", "gesture.dragBarHint"),
+    ] {
+        let own = path.trim_start_matches("gestures.");
+        let all = crate::gestures::GESTURES;
+        let usual = all.iter().any(|(gesture, on)| *gesture == own && *on);
+        to.toggle(path, usual, to.t(name), to.t(hint));
     }
 }
 

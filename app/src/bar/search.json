@@ -91,6 +91,41 @@
    "avisos notificaciones descargas dispositivos actualizaciones silenciar notices notifications mute quiet"
   ],
   [
+   "gesture.title",
+   "dock",
+   "gestos raton rueda clic doble central arrastrar sin querer mouse gestures wheel click drag middle"
+  ],
+  [
+   "gesture.wheelVolume",
+   "dock",
+   ""
+  ],
+  [
+   "gesture.wheelLook",
+   "dock",
+   ""
+  ],
+  [
+   "gesture.middle",
+   "dock",
+   ""
+  ],
+  [
+   "gesture.doubleEmpty",
+   "dock",
+   ""
+  ],
+  [
+   "gesture.dragOut",
+   "dock",
+   ""
+  ],
+  [
+   "gesture.dragBar",
+   "dock",
+   ""
+  ],
+  [
    "notch.song",
    "notch",
    "musica cancion spotify podcast reproductor sonando music song player playing"

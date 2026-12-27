@@ -42,6 +42,7 @@ mod file_tray;
 mod files;
 mod focus;
 mod foresight;
+mod gestures;
 mod habits;
 mod history;
 mod host;

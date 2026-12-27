@@ -1613,8 +1613,12 @@ impl Stage {
     fn frame(&mut self) {
         let dt = self.last.elapsed().as_secs_f32().min(0.1);
         self.last = Instant::now();
-        if self.press.is_some() {
-            self.hold();
+        if let Some(press) = &self.press {
+            // One that was let go is not taken anywhere by where the hand is.
+            if press.left.is_none() || super::hands::pressed() {
+                self.hold();
+            }
+            self.press_ends();
         }
         if self.dropping {
             self.show_drop();
@@ -1722,8 +1726,8 @@ impl Stage {
         };
         let scale = self.scale;
         // The corner of a widget (`draw::corner_of`).
-        let round = self.skin.as_ref().map_or(12.0, |skin| skin.radius);
-        let round = (round - pad[0].min(layout::PAD) - 1.0).clamp(3.0, size * 0.4);
+        let round = self.skin.as_ref().map_or(20.0, |skin| skin.radius);
+        let round = super::corners::on_dock(round, size, size);
         let held = self.dragged().map(|(at, drag)| {
             let [x, y] = drag.at;
             let (along, across) = if vertical { (y, x) } else { (x, y) };

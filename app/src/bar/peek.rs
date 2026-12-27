@@ -25,6 +25,8 @@ const TICK: Duration = Duration::from_millis(500);
 /// Nobody reads it and clicks in less: that click was for the notch, that was
 /// there when the hand went for it.
 const SETTLES: Duration = Duration::from_millis(400);
+/// It asks whether a download is to be stopped for this long.
+const ASKS: Duration = Duration::from_secs(4);
 
 pub(super) struct Card {
     small: bool,
@@ -283,6 +285,7 @@ impl Stage {
     }
 
     fn use_in_card(&mut self, at: usize, act: Act, held: Held) {
+        let now = Instant::now();
         let card = self.desk.card.as_ref();
         let still = card.is_some_and(Panel::pressed);
         let dragged = card.is_some_and(Panel::dragged);
@@ -315,6 +318,10 @@ impl Stage {
                 self.press_button("", what);
                 self.show_card();
             }
+            Act::CancelDownload(_) if self.notch.sight.stops.is_none_or(|until| until < now) => {
+                self.notch.sight.stops = Some(now + ASKS);
+                self.show_card();
+            }
             Act::CancelDownload(id) if id == crate::updates::JOB => crate::updates::stop(),
             Act::CancelDownload(id) => {
                 crate::plugin_tools::plugin_cancel_download(id);
@@ -323,9 +330,10 @@ impl Stage {
             Act::Close => {}
             Act::Untray(None) => {
                 let all = self.notch.sight.tray.iter().map(|file| file.path.clone());
-                let all = all.collect();
-                spawn(crate::file_tray::tray_remove(all));
+                let all: Vec<String> = all.collect();
+                spawn(crate::file_tray::tray_remove(all.clone()));
                 self.close_card();
+                self.offer_tray(all);
             }
             act => {
                 self.close_card();

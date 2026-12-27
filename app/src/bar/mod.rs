@@ -30,6 +30,7 @@ pub(crate) mod chores;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod clips;
 mod comings;
+mod corners;
 mod day;
 #[cfg(windows)]
 mod desk;

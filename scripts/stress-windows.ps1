@@ -471,6 +471,18 @@ Use-Booki 'twice-folder' @{} {
     Click; Start-Sleep -Milliseconds 900; if (Get-Windows 'BookiPanel') { Trouble "twice: $name does not shut"; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 500 }
   }
 }
+# What somebody turned off does not happen, however one insists.
+$off = @{}; foreach ($one in 'wheelVolume', 'wheelLook', 'middle', 'doubleEmpty', 'dragOut', 'dragBar') { $off[$one] = $false }
+Use-Booki 'gestures-off' @{ gestures = $off } {
+  $was = (Read-Ids) -join ' '; $edge = (Read-Config).edge; $tile = Get-Tile 'Character'
+  Point-At $tile.X $tile.Y 2; Do-Mouse 2; Point-At $tile.X ($tile.Y - 180) 12; Start-Sleep -Milliseconds 400; Do-Mouse 4; Start-Sleep -Milliseconds 1200
+  if (((Read-Ids) -join ' ') -ne $was) { Trouble 'gestures: an icon was taken off' }
+  $all = (Get-Windows 'BookiHands' | Sort-Object { $_.Current.BoundingRectangle.Width })[-1].Current.BoundingRectangle; $x = [int]$all.X + 4; $y = [int]($all.Y + $all.Height / 2)
+  Point-At $x $y; Do-Mouse 2; Point-At 512 380 12; Start-Sleep -Milliseconds 500; Point-At 6 400 12; Start-Sleep -Milliseconds 400; Do-Mouse 4; Start-Sleep -Seconds 1
+  if ((Read-Config).edge -ne $edge) { Trouble "gestures: the dock went to $((Read-Config).edge)" }
+  Point-At $x $y; Click; Start-Sleep -Milliseconds 90; Click; Start-Sleep -Seconds 2
+  $open = @(Get-Windows 'BookiPanel').Count; if ($open) { Trouble 'gestures: two clicks on a gap opened something' }; Say "gestures off: the same icons, at $((Read-Config).edge), $open windows"; Save-Picture 'gestures-off'
+}
 # The screen changes under it, and Windows' own shell starts again.
 Use-Booki 'screen' @{} {
   $mode = [Booki.Hand+Mode]::new(); $mode.size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $null = [Booki.Hand]::EnumDisplaySettingsW($null, -1, [ref]$mode); 

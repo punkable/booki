@@ -609,8 +609,8 @@ fn inset([x, y, w, h]: Box4, by: f32) -> Box4 {
 #[derive(Clone, Copy)]
 pub(super) enum Corner {
     Round(f32),
-    /// Rounder in the middle and flatter where it meets the sides, as the
-    /// page's cards are.
+    /// It eases into its sides, and is seen as round as the other
+    /// (`corners::eased`).
     Soft(f32),
 }
 
@@ -642,12 +642,14 @@ impl Pen<'_> {
                     })?
                     .cast();
             }
-            // One corner of x⁴ + y⁴ = r⁴, turned to the four of them.
-            const STEPS: usize = 12;
+            // One corner of xⁿ + yⁿ = 1, turned to the four of them.
+            const STEPS: usize = 16;
+            let half = at[2].min(at[3]) / 2.0;
+            let [radius, power] = super::corners::eased(radius, half);
             let curve: Vec<[f32; 2]> = (0..=STEPS)
                 .map(|step| {
                     let angle = step as f32 / STEPS as f32 * std::f32::consts::FRAC_PI_2;
-                    [angle.cos().max(0.0).sqrt(), angle.sin().max(0.0).sqrt()]
+                    [angle.cos(), angle.sin()].map(|side| side.max(0.0).powf(2.0 / power))
                 })
                 .collect();
             let [x, y, w, h] = at;

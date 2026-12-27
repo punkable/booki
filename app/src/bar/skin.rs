@@ -99,7 +99,6 @@ pub(crate) struct Skin {
     pub under: f32,
     pub finish: Finish,
     pub radius: f32,
-    pub tile_radius: f32,
     /// Apps have a tile of their own, as widgets do.
     pub boxes: bool,
 }
@@ -261,7 +260,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             under: 0.0,
             finish: Finish::Plain,
             radius: cfg.corner_radius as f32 + 8.0,
-            tile_radius: cfg.corner_radius as f32,
             boxes: cfg.app_tiles,
         };
     }
@@ -384,7 +382,6 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
             _ => Finish::Plain,
         },
         radius: cfg.corner_radius as f32 + 8.0,
-        tile_radius: cfg.corner_radius as f32,
         boxes: cfg.app_tiles,
     }
 }

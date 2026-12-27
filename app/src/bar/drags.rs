@@ -91,7 +91,7 @@ impl Stage {
         }
         let Some(id) = press.id.clone().filter(|_| !press.beside) else {
             // The bar itself: it goes to another edge.
-            if moved > 20.0 {
+            if moved > 20.0 && self.cfg.takes("dragBar") {
                 if let Some(press) = &mut self.press {
                     press.edge = true;
                 }
@@ -198,7 +198,7 @@ impl Stage {
         };
         let words = words(native_text::current());
         let far = self.pulled(at);
-        let leaves = far > 44.0;
+        let leaves = far > 44.0 && self.cfg.takes("dragOut");
         let along = self.along(at)[0];
         let kind = |id: &str| {
             let pin = self.cfg.pinned.iter().find(|pin| pin.id == id);

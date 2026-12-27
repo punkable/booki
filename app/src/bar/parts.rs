@@ -1644,7 +1644,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         }
         Look::Tinted(glyph, colour) => {
             // As a widget stands on the dock: on a veil, not on a colour.
-            let round = Corner::Soft(w * 0.28);
+            let round = Corner::Soft(w * 0.3);
             let (fill, line) = if mood.skin.dark {
                 (0.1, 0.09)
             } else {
@@ -2180,7 +2180,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             }
         }
         Look::Cover(picture) => {
-            let round = Corner::Round((w * 0.22).min(12.0));
+            let own = super::corners::inside(super::panel::ROUND, 14.0, w);
+            let round = Corner::Soft(own);
             match picture.as_ref().and_then(|picture| (mood.find)(picture)) {
                 Some(pixels) => pen.cover(&pixels, at, round)?,
                 None => {

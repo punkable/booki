@@ -5,7 +5,7 @@
 export const SEARCH_INDEX = [
   ["dock.behavior", "dock"], ["beh.hide", "dock"], ["beh.show", "notch"], ["beh.hidden", "notch"], ["be.notchPresence", "notch"], ["be.hideDelay", "dock"], ["be.hideInFullscreen", "dock"],
   ["presence.preview", "notch"], ["notchPage.learn", "learning"], ["presence.hideVideo", "notch"], ["presence.maximized", "notch"], ["presence.predict", "notch"], ["presence.criticalPower", "notch"], ["beh.apps", "dock"], ["appNotice.toggle", "notch"], ["appNotice.badges", "notch"],
-  ["notch.section", "notch"], ["beh.live", "notch"], ["notch.song", "notch"], ["notch.film", "notch"], ["notch.rest", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["notices.ai", "notch"],
+  ["notch.section", "notch"], ["beh.live", "notch"], ["gesture.title", "dock"], ["gesture.wheelVolume", "dock"], ["gesture.wheelLook", "dock"], ["gesture.middle", "dock"], ["gesture.doubleEmpty", "dock"], ["gesture.dragOut", "dock"], ["gesture.dragBar", "dock"], ["notch.song", "notch"], ["notch.film", "notch"], ["notch.rest", "notch"], ["beh.liveTimer", "notch"], ["beh.liveBattery", "notch"], ["beh.liveVolume", "notch"], ["beh.liveDownload", "notch"], ["beh.liveCapture", "notch"], ["beh.liveTray", "notch"], ["notch.music", "notch"], ["notices.ai", "notch"],
   ["be.position", "dock"], ["be.monitor", "dock"], ["be.edgeGap", "dock"],
   ["ap.theme", "appearance"], ["themes.title", "appearance"], ["styles.title", "appearance"], ["dock.intensity", "appearance"], ["finish.title", "appearance"], ["surface.color", "appearance"],
   ["ap.iconSize", "appearance"], ["ap.spacing", "appearance"], ["ap.radius", "appearance"],
@@ -36,6 +36,7 @@ export const SEARCH_PARENT = {
 
 
 export const SEARCH_ALIASES = {
+  "gesture.title": "gestos raton rueda clic doble central arrastrar sin querer mouse gestures wheel click drag middle",
   "notch.song": "musica cancion spotify podcast reproductor sonando music song player playing",
   "notch.rest": "notch personalizado frase texto propio tiempo clima proxima tarea evento custom text weather next task event idle",
   "notch.film": "pelicula serie youtube video cancion musica controles botones barra adelantar posicion clic sin querer reproduccion movie film song seek skip controls accidental click",

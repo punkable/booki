@@ -44,6 +44,9 @@ pub(super) struct Press {
     pub sizes: Option<Sizes>,
     /// Its list opened with it: letting go on one of them opens that one.
     pub slides: bool,
+    /// The hand left with the button up, and nobody has said yet that it was
+    /// let go: since when.
+    pub left: Option<Instant>,
 }
 #[derive(Clone, Copy)]
 pub(super) struct Sizes {
@@ -160,14 +163,16 @@ impl Stage {
                     self.wake();
                 }
                 Hand::Left => {
-                    // A click that lost its hand ends where nobody hears of it.
-                    let ended = |press: &Press| press.drag.is_none() && !press.edge;
-                    if self.press.as_ref().is_some_and(ended) && !hands::pressed() {
-                        self.press = None;
-                        self.see_busy();
-                    }
-                    if self.press.is_none() {
-                        self.pointer_left();
+                    // A click that lost its hand ends where nobody hears of
+                    // it. But that it was let go may still be on its way: all
+                    // of a quick gesture comes at once, and this goes first.
+                    match &mut self.press {
+                        Some(press) if !hands::pressed() => {
+                            press.left.get_or_insert(now);
+                            self.wake();
+                        }
+                        Some(_) => {}
+                        None => self.pointer_left(),
                     }
                 }
                 Hand::Down => self.down(),
@@ -177,7 +182,9 @@ impl Stage {
                     self.down();
                     if self.press.as_ref().is_some_and(|press| press.id.is_none()) {
                         self.press = None;
-                        super::open_prefs(None);
+                        if self.cfg.takes("doubleEmpty") {
+                            super::open_prefs(None);
+                        }
                     }
                 }
                 Hand::Middle(held) => self.middle(held),
@@ -318,6 +325,24 @@ impl Stage {
         self.reach();
     }
 
+    /// Nobody said that it was let go, and it was.
+    pub(super) fn press_ends(&mut self) {
+        const LATE: Duration = Duration::from_millis(200);
+        let ended = |press: &Press| {
+            let still = press.drag.is_none() && !press.edge;
+            still && press.left.is_some_and(|since| since.elapsed() > LATE)
+        };
+        if self.press.as_ref().is_some_and(ended) {
+            if !hands::pressed() {
+                self.press = None;
+                self.see_busy();
+                self.pointer_left();
+            } else if let Some(press) = &mut self.press {
+                press.left = None;
+            }
+        }
+    }
+
     /// The tile the pointer is right on. `over` is more generous: there a
     /// click goes to the nearest one.
     fn touched(&self) -> Option<usize> {
@@ -387,6 +412,7 @@ impl Stage {
             beside: self.touched_by(NEAR).is_none(),
             sizes,
             slides: false,
+            left: None,
         });
         self.slide_begins();
         self.see_busy();
@@ -724,7 +750,7 @@ impl Stage {
             .over
             .and_then(|at| self.shown.get(at))
             .and_then(|shown| self.pin(&shown.tile.id));
-        let Some(pin) = pin.filter(|pin| !pin.path.is_empty()) else {
+        let Some(pin) = pin.filter(|pin| !pin.path.is_empty() && self.cfg.takes("middle")) else {
             return;
         };
         if !matches!(pin.kind.as_str(), "app" | "folder") {
@@ -766,7 +792,8 @@ impl Stage {
         };
         let style = Style::of(&pin);
         let widget = cards::widget_of(&pin);
-        if widget == "volume" || (widget == "media" && style.on("scrollVolume")) {
+        let turns = widget == "volume" && self.cfg.takes("wheelVolume");
+        if turns || (widget == "media" && style.on("scrollVolume")) {
             let Some((level, _)) = self.around.readings.volume else {
                 return;
             };
@@ -780,7 +807,7 @@ impl Stage {
             self.around.readings.volume = Some((level, level <= 0.0));
             self.refresh();
             spawn(crate::media::volume_set(level as u32));
-        } else if held.ctrl {
+        } else if held.ctrl && self.cfg.takes("wheelLook") {
             const VARIANTS: [&str; 3] = ["glass", "solid", "minimal"];
             let now = Style::of(&pin).text("variant").to_string();
             let now = VARIANTS.iter().position(|one| *one == now).unwrap_or(0) as f32;

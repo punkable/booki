@@ -1,7 +1,7 @@
 //! What the notch opens into: what is going on, who is at work and the files
 //! left on it. Small first, all of it for who stays.
 use super::pill::{Glance, Lets, Sight};
-use super::sheet::{Act, Cell, Look, Sheet};
+use super::sheet::{Act, Cell, Kind, Look, Sheet};
 use super::tiles::{stand, Picture};
 use super::words::{Now, Words};
 use crate::colour::Rgb;
@@ -247,10 +247,22 @@ impl Sight {
                 }
                 right -= 6.0;
             } else if let Some(id) = shown.cancels.as_ref().filter(|_| !small) {
-                right -= 34.0;
-                let at = [right, 14.0, 34.0, 34.0];
-                let says = words.get("notch.cancelDownload");
-                let stop = Cell::new(at, Look::Round("x", false), says);
+                let asks = self.stops.is_some_and(|until| now < until);
+                let side = if asks { 96.0 } else { 34.0 };
+                right -= side;
+                let at = [right, 14.0, side, 34.0];
+                let sure = Look::Button {
+                    glyph: "",
+                    kind: Kind::Danger,
+                };
+                let stop = match asks {
+                    true => Cell::new(at, sure, words.get("notch.cancelSure")),
+                    false => Cell::new(
+                        at,
+                        Look::Round("x", false),
+                        words.get("notch.cancelDownload"),
+                    ),
+                };
                 cells.push(stop.does(Act::CancelDownload(id.clone())));
                 right -= 8.0;
             }
@@ -496,6 +508,30 @@ mod tests {
         assert!(!says(&shown(&sight, false)).contains(&"A film"));
         sight.live.insert("film".into(), json!("see"));
         assert!(says(&shown(&sight, false)).contains(&"A film"));
+    }
+
+    #[test]
+    fn a_download_is_not_stopped_by_one_click() {
+        let (mut sight, now) = (self::sight(), Instant::now());
+        let goes = crate::plugin_tools::DownloadEvent {
+            id: "d".into(),
+            title: "A game".into(),
+            state: crate::plugin_tools::Goes::On,
+            percent: 40.0,
+            ..Default::default()
+        };
+        sight.download(&goes, now);
+        let stop = |sight: &Sight| {
+            let card = shown(sight, false);
+            let stop = card.cells.into_iter();
+            let mut stop = stop.filter(|cell| matches!(cell.act, Some(Act::CancelDownload(_))));
+            stop.next().expect("it can be stopped")
+        };
+        assert_eq!(stop(&sight).name, "Cancel the download");
+        sight.stops = Some(now + std::time::Duration::from_secs(4));
+        assert_eq!(stop(&sight).name, "Cancel it?");
+        sight.stops = Some(now);
+        assert_eq!(stop(&sight).name, "Cancel the download");
     }
 
     #[test]

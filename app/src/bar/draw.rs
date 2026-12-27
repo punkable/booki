@@ -1,5 +1,6 @@
 //! What each thing on the bar looks like: everything in parts of an icon's side.
 use super::cards::{self, Body, Card, Lay, Ring};
+use super::corners;
 use super::paint::{Align, Box4, Corner, Pen, Pixels, Type};
 use super::skin::{Skin, Tint};
 use super::tiles::{seats, Face, Mini, Picture, Shows, Stand, Tile};
@@ -67,7 +68,7 @@ fn blend(a: Tint, b: Tint) -> Tint {
 pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()> {
     let size = look.size;
     let at = [ROOM, ROOM, width, size];
-    let round = Corner::Round(look.skin.tile_radius.min(size * 0.38));
+    let round = tile_corner(at, look);
     if look.over
         && matches!(
             tile.face,
@@ -81,7 +82,7 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
     }
     if look.focus {
         let around = [at[0] - 2.0, at[1] - 2.0, at[2] + 4.0, at[3] + 4.0];
-        let corner = Corner::Round((look.skin.tile_radius + 2.0).min(size / 2.0));
+        let corner = Corner::Soft(corner_of(at, look) + 2.0);
         pen.line(around, corner, 2.0, (look.skin.mark, 1.0))?;
     }
     // A bar that is hardly there does not carry words or glyphs: they bring
@@ -135,10 +136,10 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
                 _ => {
                     let mut ink = look.ink(1.0);
                     if *lit {
-                        pen.plate(face, Corner::Round(face[2] * 0.27), (look.skin.accent, 1.0))?;
+                        pen.plate(face, tile_corner(face, look), (look.skin.accent, 1.0))?;
                         ink = (look.skin.on_accent, 1.0);
                     } else if *plate {
-                        pen.plate(face, Corner::Round(face[2] * 0.27), look.ink(0.08))?;
+                        pen.plate(face, tile_corner(face, look), look.ink(0.08))?;
                     }
                     pen.glyph(glyph, centered(face, face[2] * 0.76), ink)?;
                 }
@@ -232,7 +233,7 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
                 size * 0.98,
                 size * 0.98,
             ];
-            pen.dashes(edge, size * 0.28, 1.5, (look.skin.mark, 0.75))?;
+            pen.dashes(edge, corner_of(edge, look), 1.5, (look.skin.mark, 0.75))?;
             let mark = size * 0.32;
             let corner = [at[0] + size - mark, at[1], mark, mark];
             pen.plate(corner, Corner::Round(mark / 2.0), (look.skin.accent, 1.0))?;
@@ -349,7 +350,7 @@ pub(super) fn count_mark(
 
 /// What a pin without a picture wears: its letter, or what it is.
 fn plain(pen: &Pen, stand: &Stand, at: Box4, radius: f32, letter: f32, part: f32) -> Result<()> {
-    pen.plate(at, Corner::Round(radius), (stand.colour, 1.0))?;
+    pen.plate(at, Corner::Soft(radius), (stand.colour, 1.0))?;
     match stand.glyph {
         Some(glyph) => pen.glyph(glyph, centered(at, at[2] * part), (stand.ink, 1.0)),
         None => pen.words(
@@ -460,14 +461,7 @@ fn icon(pen: &Pen, picture: &Picture, stand: &Stand, at: Box4, look: &Look) -> R
     }
     match (look.find)(picture) {
         Some(pixels) => pen.icon(&pixels, face, true),
-        None => plain(
-            pen,
-            stand,
-            face,
-            (look.skin.tile_radius * 0.55).max(2.0),
-            at[3] * 0.34,
-            0.52,
-        ),
+        None => plain(pen, stand, face, corner_of(face, look), at[3] * 0.34, 0.52),
     }
 }
 
@@ -488,9 +482,8 @@ fn group(
     at: Box4,
     look: &Look,
 ) -> Result<()> {
-    let radius = look.skin.tile_radius;
     let box4 = centered(at, look.size * 0.88);
-    let corner = Corner::Round((radius * 0.85).max(4.0).min(box4[2] * 0.34));
+    let corner = tile_corner(box4, look);
     // A little more light under the pointer.
     let more: f32 = if look.over { 1.35 } else { 1.0 };
     // Its colour is a veil: what is on it goes on being read.
@@ -527,7 +520,7 @@ fn group(
         let side = side * whole;
         let at = [box4[0] + x * whole, box4[1] + y * whole, side, side];
         if shows == Shows::Mosaic && nth == 3 && many > 4 {
-            pen.plate(at, Corner::Round(side * 0.28), look.ink(0.16))?;
+            pen.plate(at, Corner::Soft(inner(at, box4, look)), look.ink(0.16))?;
             let how = Type::new(side * 0.52, 700).centered();
             pen.words(&format!("+{left}"), at, how, look.ink(0.95))?;
             continue;
@@ -537,12 +530,12 @@ fn group(
             Mini::Picture(Picture::Drawn(name, worn), _) => drawn(pen, name, worn, at, look)?,
             Mini::Picture(picture, stand) => match (look.find)(picture) {
                 Some(pixels) => pen.icon(&pixels, at, false)?,
-                None => plain(pen, stand, at, (side * 0.24).max(2.0), side * 0.62, 0.7)?,
+                None => plain(pen, stand, at, inner(at, box4, look), side * 0.62, 0.7)?,
             },
             Mini::Glyph(glyph, colour) => {
                 let ink = match colour {
                     Some(colour) => {
-                        let corner = Corner::Round((side * 0.24).max(2.0));
+                        let corner = Corner::Soft(inner(at, box4, look));
                         pen.plate(at, corner, (*colour, 0.22))?;
                         // Dark tints are lost on a dark bar.
                         (mix(*colour, look.skin.ink, 0.25), 1.0)
@@ -582,11 +575,12 @@ fn tile_corner(at: Box4, look: &Look) -> Corner {
     Corner::Soft(corner_of(at, look))
 }
 fn corner_of([_, _, w, h]: Box4, look: &Look) -> f32 {
-    // Of a small one, the same part and no more: it is never a circle.
-    // As far from the corner of the bar as from its sides (`layout.rs`).
-    (look.skin.radius - super::layout::PAD - 1.0)
-        .max(3.0)
-        .min(w.min(h) * 0.4)
+    corners::on_dock(look.skin.radius, look.size, w.min(h))
+}
+/// The corner of what is inside of one of them.
+fn inner(at: Box4, of: Box4, look: &Look) -> f32 {
+    let gap = (at[1] - of[1]).max(0.0);
+    corners::inside(corner_of(of, look), gap, at[2].min(at[3]))
 }
 /// What a widget stands on, and an app if it is wanted: a veil of light and an
 /// edge that is hardly there.
@@ -648,7 +642,8 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
         let all = cards::pushes(card.buttons, at[2], size);
         for (push, [x, y, w, h]) in &all {
             let place = [at[0] + x, at[1] + y, *w, *h];
-            pen.plate(place, Corner::Round(h * 0.3), look.ink(0.14))?;
+            let round = Corner::Soft(inner(place, at, look));
+            pen.plate(place, round, look.ink(0.14))?;
             match push.sign() {
                 Ok(glyph) => pen.glyph(glyph, centered(place, h * 0.52), (wear.ink, 1.0))?,
                 Err(letters) => {
@@ -769,7 +764,7 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
             action,
         } => {
             let face = face_box(at, size, vertical);
-            let corner = Corner::Soft(size * 0.24);
+            let corner = Corner::Soft(inner(face, at, look));
             let copied = picture
                 .as_ref()
                 .and_then(|id| (look.find)(&Picture::Data(format!("copied:{id}"))));

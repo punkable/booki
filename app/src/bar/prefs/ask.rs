@@ -973,7 +973,7 @@ fn brings(to: &Build, one: &Also) -> (&'static str, String) {
 }
 
 /// The settings that are told with the words of their page.
-const NAMES: [(&str, &str); 38] = [
+const NAMES: [(&str, &str); 44] = [
     ("theme", "ap.theme"),
     ("surfaceStyle", "finish.title"),
     ("materialStrength", "dock.intensity"),
@@ -1012,6 +1012,12 @@ const NAMES: [(&str, &str); 38] = [
     ("notchLive.tray", "beh.liveTray"),
     ("notchLive.hideVideo", "presence.hideVideo"),
     ("suggestNext", "learn.next"),
+    ("gestures.wheelVolume", "gesture.wheelVolume"),
+    ("gestures.wheelLook", "gesture.wheelLook"),
+    ("gestures.middle", "gesture.middle"),
+    ("gestures.doubleEmpty", "gesture.doubleEmpty"),
+    ("gestures.dragOut", "gesture.dragOut"),
+    ("gestures.dragBar", "gesture.dragBar"),
 ];
 
 fn setting(to: &Build, key: &str, value: &Value) -> Option<String> {

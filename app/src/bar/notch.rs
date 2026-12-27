@@ -361,7 +361,7 @@ impl Notch {
             return;
         };
         let away = f64::from(x - press.from[0]).hypot(f64::from(y - press.from[1]));
-        if !press.moved && away < 6.0 {
+        if !press.moved && (away < 6.0 || self.sight.fixed) {
             return;
         }
         press.moved = true;

@@ -61,6 +61,8 @@ enum Undo {
         before: Vec<PinnedApp>,
         after: Vec<PinnedApp>,
     },
+    /// What was in the tray of files.
+    Tray(Vec<String>),
     /// Settings, by their path, as they were.
     Settings(serde_json::Map<String, serde_json::Value>),
 }
@@ -1248,6 +1250,17 @@ impl Stage {
         });
     }
 
+    /// The tray was emptied: its files are where they were, and its list too
+    /// for who did not mean it.
+    pub(super) fn offer_tray(&mut self, paths: Vec<String>) {
+        if paths.is_empty() {
+            return;
+        }
+        let undo = Button::new("undo", text("act.undo"), Act::Undo);
+        self.say(Note::done("tray", text("notch.trayEmptied")).with(undo));
+        self.desk.undo = Some(Undo::Tray(paths));
+    }
+
     /// One of the ways of having the dock that are ready to be put on.
     pub(super) fn wear_mood(&mut self, name: &str) {
         let words = words(native_text::current());
@@ -1280,17 +1293,24 @@ impl Stage {
             return false;
         };
         self.end_note();
-        if let Undo::Settings(before) = undo {
-            self.keep_all(before);
-            return true;
-        }
+        let undo = match undo {
+            Undo::Settings(before) => {
+                self.keep_all(before);
+                return true;
+            }
+            Undo::Tray(paths) => {
+                spawn(crate::file_tray::tray_add(paths));
+                return true;
+            }
+            undo => undo,
+        };
         self.change(|pins| match undo {
             Undo::Pin(pin, place) => pins::put_back(pins, *pin, &place),
             Undo::Pins { before, after } => {
                 // What came later is not hers to take back.
                 *pins = crate::assistant::care::rebase(&after, before, pins);
             }
-            Undo::Settings(_) => {}
+            Undo::Settings(_) | Undo::Tray(_) => {}
         })
     }
 

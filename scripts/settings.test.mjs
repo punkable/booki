@@ -22,3 +22,12 @@ test("every setting does something", () => {
   const idle = fields.filter((name) => !own.includes(name) && !new RegExp(`\\.${name}\\b`).test(code));
   assert.deepEqual(idle, []);
 });
+
+test("every gesture that can be turned off is asked about before it is done", () => {
+  const files = readdirSync(root, { recursive: true }).filter((name) => name.endsWith(".rs"));
+  const code = files.map(read).join("\n");
+  const all = read("gestures.rs").match(/GESTURES[^;]*; \d+\] = \[([^\]]*)\]/)[1];
+  const names = [...all.matchAll(/"(\w+)"/g)].map((one) => one[1]);
+  assert.ok(names.length > 4);
+  assert.deepEqual(names.filter((name) => !code.includes(`takes("${name}")`)), []);
+});

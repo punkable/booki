@@ -272,6 +272,10 @@ pub(crate) struct Sight {
     left: Option<Instant>,
     nudged: Option<Instant>,
     pub(super) rest: Option<super::rests::Rest>,
+    /// It is not taken to another edge by hand.
+    pub(super) fixed: bool,
+    /// The download is stopped by who says it twice: until then it is asked.
+    pub(super) stops: Option<Instant>,
 }
 
 fn after(at: Option<Instant>, now: Instant) -> bool {
@@ -320,6 +324,7 @@ impl Sight {
         self.live.clone_from(&cfg.notch_live);
         self.song_stays = cfg.notch_music == "playing";
         self.agents_shown = cfg.notch_agents;
+        self.fixed = !cfg.takes("dragBar");
     }
 
     fn shows(&self, what: &str) -> bool {
