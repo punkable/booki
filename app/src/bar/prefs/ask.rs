@@ -973,7 +973,7 @@ fn brings(to: &Build, one: &Also) -> (&'static str, String) {
 }
 
 /// The settings that are told with the words of their page.
-const NAMES: [(&str, &str); 36] = [
+const NAMES: [(&str, &str); 37] = [
     ("theme", "ap.theme"),
     ("surfaceStyle", "finish.title"),
     ("materialStrength", "dock.intensity"),
@@ -1009,6 +1009,7 @@ const NAMES: [(&str, &str); 36] = [
     ("notchLive.download", "beh.liveDownload"),
     ("notchLive.tray", "beh.liveTray"),
     ("notchLive.hideVideo", "presence.hideVideo"),
+    ("notchLive.songKeys", "notch.keys"),
     ("suggestNext", "learn.next"),
 ];
 
@@ -1052,6 +1053,8 @@ fn setting(to: &Build, key: &str, value: &Value) -> Option<String> {
         ("notchVisibility", _) => on(text != "always"),
         ("notchMusic", "playing") => to.t("notch.musicPlaying"),
         ("notchMusic", _) => to.t("notch.musicBrief"),
+        ("notchLive.songKeys", "none" | "all") => to.words.get(&format!("notch.keys.{text}")),
+        ("notchLive.songKeys", _) => to.t("notch.keys.keys"),
         ("materialStrength", _) => return Some(format!("{}: {value}%", to.t(label))),
         ("autoHideDelay", _) => return Some(format!("{}: {value} ms", to.t(label))),
         _ if value.is_number() => return Some(format!("{}: {value} px", to.t(label))),

@@ -199,7 +199,7 @@ pub(crate) struct Sight {
     pub wide: bool,
     pub hover: bool,
     visibility: String,
-    live: Map<String, Value>,
+    pub(super) live: Map<String, Value>,
     song_stays: bool,
     pub(super) agents_shown: bool,
     focus: Vec<(i64, f64)>,
@@ -559,8 +559,13 @@ impl Sight {
             .filter(|_| recent && self.shows("media"))?;
         (!media.title.is_empty() || !media.artist.is_empty()).then_some(media)
     }
-    pub(super) fn can_seek(&self) -> bool {
-        self.media.as_ref().is_some_and(|media| media.can_seek)
+    /// What can be done there with what plays: nothing, its buttons, or its bar
+    /// too. A film was taken to its middle by a click that was for the notch,
+    /// so its bar only shows how far it is until somebody wants more.
+    pub(super) fn song_keys(&self) -> (bool, bool) {
+        let kept = self.live.get("songKeys").and_then(Value::as_str);
+        let seeks = self.media.as_ref().is_some_and(|media| media.can_seek);
+        (kept != Some("none"), kept == Some("all") && seeks)
     }
     /// How far the song is, going on by itself since it was read.
     pub(super) fn song_part(&self, now: Instant) -> Option<f32> {

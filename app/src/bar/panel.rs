@@ -2626,6 +2626,21 @@ impl Panel {
         self.press.is_some()
     }
 
+    /// The hand that presses it has gone somewhere, and does not only shake.
+    pub(super) fn dragged(&self) -> bool {
+        let from = self.press.as_ref().map(|press| press.from);
+        let to = from.and_then(|from| Some((from, super::acts::pointer_at()?)));
+        to.is_some_and(|(from, to)| {
+            let far = f64::from(to[0] - from[0]).hypot(f64::from(to[1] - from[1]));
+            far > f64::from(5.0 * self.scale)
+        })
+    }
+
+    /// The pointer is on something that does something.
+    pub(super) fn over_key(&self) -> bool {
+        self.over.is_some()
+    }
+
     /// The pointer is on it.
     pub(super) fn over_it(&self) -> bool {
         let [w, h] = self.sheet.size;

@@ -51,6 +51,11 @@
    ""
   ],
   [
+   "notch.keys",
+   "notch",
+   "pelicula video cancion musica controles botones barra adelantar posicion clic sin querer reproduccion movie film song seek skip controls accidental click"
+  ],
+  [
    "presence.maximized",
    "notch",
    "maximizada navegador edge chrome atenuar tenue dim ocultar notch"
@@ -447,6 +452,7 @@
   "presence.maximized": "be.notchPresence",
   "presence.predict": "be.notchPresence",
   "notch.music": "beh.live",
+  "notch.keys": "beh.live",
   "be.hideDelay": "dock.behavior",
   "be.monitor": "be.position",
   "ap.accent": "themes.title",

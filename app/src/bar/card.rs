@@ -216,7 +216,8 @@ impl Sight {
                 cells.push(Cell::new(at, Look::Chip(mark), ""));
                 left += side + 14.0;
             }
-            if shown.song {
+            let (keys, seeks) = self.song_keys();
+            if shown.song && keys {
                 let playing = self.playing();
                 let play = if playing { "media:pause" } else { "media:play" };
                 let side = if small { 28.0 } else { 34.0 };
@@ -283,7 +284,7 @@ impl Sight {
                 if let Some((part, colour)) = bar {
                     let at = [left, top + 1.0, room, 12.0];
                     let mut bar = Cell::new(at, Look::Bar(part, colour), words.get("media.seek"));
-                    if shown.song && self.can_seek() {
+                    if shown.song && seeks {
                         bar = bar.does(Act::Seek);
                     }
                     cells.push(bar);
@@ -426,11 +427,29 @@ mod tests {
         let sight = song();
         let card = shown(&sight, false);
         assert_eq!(says(&card)[..3], ["Next", "Play / pause", "Previous"]);
-        let bar = card.cells.iter().find(|cell| cell.act == Some(Act::Seek));
-        assert!(matches!(bar.unwrap().look, Look::Bar(part, None) if (0.24..0.27).contains(&part)));
+        let bar = |card: &Sheet| {
+            let mut all = card.cells.iter();
+            let bar = all.find(|cell| matches!(cell.look, Look::Bar(..)));
+            let bar = bar.expect("it says how far it is");
+            assert!(matches!(bar.look, Look::Bar(part, None) if (0.24..0.27).contains(&part)));
+            bar.act.clone()
+        };
+        // Nobody takes a film elsewhere without wanting to.
+        assert_eq!(bar(&card), None);
         let small = shown(&sight, true);
         assert_eq!(small.size, [232.0, 42.0]);
         assert_eq!(says(&small), ["Play / pause", "Song"]);
+        let mut sight = sight;
+        sight.live.insert("songKeys".into(), json!("all"));
+        assert_eq!(bar(&shown(&sight, false)), Some(Act::Seek));
+        sight.live.insert("songKeys".into(), json!("none"));
+        let card = shown(&sight, false);
+        assert_eq!(bar(&card), None);
+        assert!(card.cells.iter().all(|cell| cell.act.is_none()));
+        assert!(shown(&sight, true)
+            .cells
+            .iter()
+            .all(|cell| cell.act.is_none()));
     }
 
     #[test]

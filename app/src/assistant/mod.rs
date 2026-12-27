@@ -203,7 +203,7 @@ iconSize 28-80, spacing 0-20, cornerRadius 0-24. edge: bottom, top, left, right.
 the edge: start, center, end. edgeGap 0-72. autoHideMode: off never hides, smart hides under windows, edge \
 hides when unused; autoHideDelay 0-2500 ms. overflowMode: adapt, scroll. The notch is what is left when the dock \
 hides: notchMode attached, floating, smart (a dot); notchTrigger click, hover; notchVisibility always, auto; \
-notchMusic brief, playing; notchLive.* is what it shows. The others are true or false.\n\
+notchMusic brief, playing; notchLive.songKeys is what can be done there with what plays: none, keys, all; notchLive.* is what it shows. The others are true or false.\n\
 - \"acts\": {\"act\": \"task\", \"text\": string, \"at\": \"HH:MM\", \"date\": \"YYYY-MM-DD\", \"days\": [0-6, 0 is \
 Sunday]} adds something to do, with a reminder if it has \"at\"; {\"act\": \"note\", \"text\": string} writes a new \
 note; {\"act\": \"timer\", \"minutes\": number} starts a while to focus; {\"act\": \"open\", \"id\": id} opens an \

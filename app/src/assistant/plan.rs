@@ -162,7 +162,7 @@ enum Takes {
 /// The settings it may propose, and only with values Settings itself offers.
 /// What is about privacy, keys and other programs is not here: that is changed
 /// by hand.
-const SETTINGS: [(&str, Takes); 39] = [
+const SETTINGS: [(&str, Takes); 40] = [
     ("theme", Takes::One(&["system", "light", "dark", "auto"])),
     (
         "surfaceStyle",
@@ -210,6 +210,7 @@ const SETTINGS: [(&str, Takes); 39] = [
     ("notchLive.download", Takes::Flag),
     ("notchLive.tray", Takes::Flag),
     ("notchLive.hideVideo", Takes::Flag),
+    ("notchLive.songKeys", Takes::One(&["none", "keys", "all"])),
     ("suggestNext", Takes::Flag),
 ];
 

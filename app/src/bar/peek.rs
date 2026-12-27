@@ -22,10 +22,17 @@ const LEAVES: Duration = Duration::from_millis(140);
 /// Files that stay over the dock's side bring it out.
 const TO_DOCK: Duration = Duration::from_millis(350);
 const TICK: Duration = Duration::from_millis(500);
+/// Nobody reads it and clicks in less: that click was for the notch, that was
+/// there when the hand went for it.
+const SETTLES: Duration = Duration::from_millis(400);
 
 pub(super) struct Card {
     small: bool,
     pub(super) opened: Instant,
+    /// Since when what is in it is where it is.
+    settled: Instant,
+    /// Its bar is being taken along.
+    slides: bool,
     /// Something in it was used.
     used: bool,
     leaves: Option<Instant>,
@@ -146,6 +153,8 @@ impl Stage {
             self.desk.card_open = Some(Card {
                 small,
                 opened: now,
+                settled: now,
+                slides: false,
                 used: false,
                 leaves: None,
                 files: None,
@@ -215,6 +224,7 @@ impl Stage {
         // The dot that was opened stays while the dock beside it is used.
         let over = panel.over_it() || self.uses_dock(panel);
         let seeking = panel.pressed();
+        let on_key = panel.over_key();
         let Some(open) = &mut self.desk.card_open else {
             return true;
         };
@@ -232,8 +242,9 @@ impl Stage {
         }
         if over || seeking {
             open.leaves = None;
-            if open.small && now >= open.opened + MORE {
-                open.small = false;
+            // Not under a hand that is about to press one of its buttons.
+            if open.small && now >= open.opened + MORE && !seeking && !on_key {
+                (open.small, open.settled) = (false, now);
                 self.show_card();
             }
         } else if now >= *open.leaves.get_or_insert(now + LEAVES) {
@@ -271,14 +282,31 @@ impl Stage {
     }
 
     fn use_in_card(&mut self, at: usize, act: Act, held: Held) {
+        let card = self.desk.card.as_ref();
+        let still = card.is_some_and(Panel::pressed);
+        let dragged = card.is_some_and(Panel::dragged);
+        let part = card.and_then(|card| card.part(at));
+        let Some(open) = &mut self.desk.card_open else {
+            return;
+        };
+        open.slides |= act == Act::Seek && dragged;
+        let slides = open.slides && (still || std::mem::take(&mut open.slides));
+        let soon = open.settled.elapsed() < SETTLES;
+        // A click that was for the notch, or on a bar that is only dragged.
+        if !slides && (soon || act == Act::Seek) {
+            if !still {
+                super::motion::told(|| format!("a click on the notch, and not {act:?}"));
+                self.dock_comes();
+            }
+            return;
+        }
         match act {
             Act::Seek => {
-                let part = self.desk.card.as_ref().and_then(|card| card.part(at));
                 let to = part.and_then(|part| self.notch.sight.seek(part, Instant::now()));
                 self.show_card();
-                let still = self.desk.card.as_ref().is_some_and(Panel::pressed);
                 // Asked for once, where it is let go.
                 if let Some(to) = to.filter(|_| !still) {
+                    super::motion::told(|| format!("what plays is taken to {to}"));
                     spawn(crate::media::media_seek(to));
                 }
             }

@@ -405,6 +405,30 @@ Use-Booki 'takes-off' @{} {
   }
   Point-At 5 5; Say "taken off and put back: $((Read-Config).pinned.id -join ' ')"
 }
+# A film plays, and the click that was for the notch comes when its card has opened under the hand.
+$env:BOOKI_TELLS = '1'; $env:BOOKI_SAMPLE = @{ media = @{ title = 'A film of two hours'; artist = 'Some Player'; playing = $true; position_ms = 1200000; duration_ms = 7200000; can_seek = $true } } | ConvertTo-Json -Depth 5
+foreach ($keys in 'keys', 'none', 'all') {
+  Use-Booki "film-$keys" @{ autoHideMode = 'edge'; notchMode = 'floating'; notchLive = @{ hoverPreview = $true; songKeys = $keys } } {
+    $told = { @(Get-Content (Join-Path $Out "film-$keys.log") | Where-Object { $_ -match 'what plays is taken' }).Count }
+    $find = { Get-Windows 'BookiHands' | Where-Object { $_.Current.BoundingRectangle.Width -lt 400 -and -not $_.Current.IsOffscreen } | Select-Object -First 1 }
+    # Whenever it comes: before the card is there, as it opens, as it grows and once it is whole.
+    foreach ($wait in 60, 250, 450, 700, 900, 1100, 1600, 2400) {
+      Point-At 512 200; Start-Sleep -Milliseconds 2200; $pill = & $find; if (-not $pill) { Trouble "film, ${keys}: there is no notch"; Save-Picture "film-$keys-none"; return }
+      $at = $pill.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Start-Sleep -Milliseconds $wait
+      if ($wait -eq 1600) { Save-Picture "film-$keys" }
+      Click; Start-Sleep -Milliseconds 900; if ($wait -eq 1600) { Save-Picture "film-$keys-after" }
+      if (-not (Get-Tile 'Character')) { Trouble "film, ${keys}: a click after $wait ms did not open the dock"; Save-Picture "film-$keys-$wait" }
+    }
+    $moved = & $told; Say "film, ${keys}: 8 clicks, the film was moved $moved times"; if ($moved) { Trouble "film, ${keys}: a click moved the film" }
+    # Dragged on purpose, it goes only where somebody has asked for that.
+    Point-At 512 200; Start-Sleep -Milliseconds 2200; $at = (& $find).Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Start-Sleep -Milliseconds 1700
+    $bar = Get-Windows 'BookiPanel' | ForEach-Object { $_.FindAll('Descendants', $everything) } | Where-Object { $_.Current.Name -eq 'Position in the song' } | Select-Object -First 1
+    if ($bar) { $at = $bar.Current.BoundingRectangle; $y = [int]($at.Y + $at.Height / 2); Point-At ([int]($at.X + 20)) $y 6; Do-Mouse 2; Point-At ([int]($at.X + $at.Width - 20)) $y 12; Start-Sleep -Milliseconds 200; Do-Mouse 4; Start-Sleep -Milliseconds 700 }
+    elseif ($keys -eq 'all') { Trouble 'film, all: its bar is not there'; Save-Picture 'film-all-nobar' }
+    $moved = & $told; Say "film, ${keys}: dragged, it was moved $moved times"; if (($moved -gt 0) -ne ($keys -eq 'all')) { Trouble "film, ${keys}: dragged, it was moved $moved times" }
+  }
+}
+$env:BOOKI_SAMPLE = $null; Remove-Item Env:BOOKI_TELLS
 # The screen changes under it, and Windows' own shell starts again.
 Use-Booki 'screen' @{} {
   $mode = [Booki.Hand+Mode]::new(); $mode.size = [System.Runtime.InteropServices.Marshal]::SizeOf($mode); $null = [Booki.Hand]::EnumDisplaySettingsW($null, -1, [ref]$mode); 

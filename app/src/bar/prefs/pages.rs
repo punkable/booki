@@ -593,6 +593,22 @@ fn notch(to: &mut Build) {
                 ("playing", to.t("notch.musicPlaying")),
             ];
             to.segments("notchMusic", now, (to.t("notch.music"), hint), &options);
+            let now = match to.text("notchLive.songKeys", "keys") {
+                now @ ("none" | "all") => now,
+                _ => "keys",
+            };
+            let hint = to.words.get(&format!("notch.keys.{now}Hint"));
+            let options = [
+                ("none", to.t("notch.keys.none")),
+                ("keys", to.t("notch.keys.keys")),
+                ("all", to.t("notch.keys.all")),
+            ];
+            to.segments(
+                "notchLive.songKeys",
+                now,
+                (to.t("notch.keys"), hint),
+                &options,
+            );
         }
         if aside {
             let now = match to.text("notchLive.overMaximized", "dim") {
