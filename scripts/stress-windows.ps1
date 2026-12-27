@@ -335,14 +335,14 @@ Use-Booki 'onward' @{} {
   Say "onward: $($names.Count * 3) clicks from one thing to the next, $wrong lost"
   # The way there and the click at once, as they come to a PC that is busy: it is for what is under it now.
   $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $late = 0
-  foreach ($n in 1..4) {
+  foreach ($n in 1..12) {
     foreach ($name in $names) {
-      $tile = Get-Tile $name; [Booki.Hand]::mouse_event(0x8001, [int](($tile.X + 0.5) * 65536 / $all.Width), [int](($tile.Y + 0.5) * 65536 / $all.Height), 0, $none); Do-Mouse 2; Do-Mouse 4; Start-Sleep -Milliseconds 700
+      $tile = Get-Tile $name; [Booki.Hand]::mouse_event(0x8001, [int](($tile.X + 0.5) * 65536 / $all.Width), [int](($tile.Y + 0.5) * 65536 / $all.Height), 0, $none); Do-Mouse 2; Do-Mouse 4; Start-Sleep -Milliseconds (Get-Random 300, 450, 700)
       $there = @(); for ($wait = 0; $wait -lt 7 -and $there.Count -eq 0; $wait++) { if ($wait) { Start-Sleep -Milliseconds 300 }; $there = @(Get-Windows 'BookiPanel' | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name }) }
       if ($there.Count -eq 0) { $late++; Save-Picture "onward-once-$name"; Trouble "onward: a click on $name that came with its way there opened nothing" }
     }
   }
-  Say "onward: $($names.Count * 4) clicks that came with their way there, $late lost"; Point-At 640 200; Click; Start-Sleep -Milliseconds 600
+  Say "onward: $($names.Count * 12) clicks that came with their way there, $late lost"; Point-At 640 200; Click; Start-Sleep -Milliseconds 600
   # And with the pointer at the end of the screen, under the tile: it is the same one.
   $low = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Bottom - 1; $missed = 0
   foreach ($name in $names) {

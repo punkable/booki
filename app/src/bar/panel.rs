@@ -690,6 +690,11 @@ impl Panel {
         scale: f32,
         keys: bool,
     ) -> Result<()> {
+        if !self.shown {
+            // That it is not in front, told as it went, is of what it had
+            // before: what comes now would go away with it.
+            hands::done(self.window);
+        }
         let unseen = std::mem::take(&mut self.unseen) && self.shown;
         // Another page of the same thing: it stays, and one is seen to go there.
         let alike = self.shown && self.sheet.place.alike(&sheet.place);
@@ -1303,6 +1308,7 @@ impl Panel {
     /// Nothing of it is left.
     fn gone(&mut self) {
         let _ = unsafe { ShowWindow(self.window, SW_HIDE) };
+        hands::done(self.window);
         self.sheet = Sheet::default();
         self.leaving = false;
         // Nothing is kept for what is not seen.
