@@ -745,7 +745,8 @@ impl Hunt {
             tone: None,
             joint: Default::default(),
             comes: super::sheet::Comes::Settles,
-            place: super::walks::Place::new("hunt", i32::from(wrote.is_some())),
+            // With each letter it is another list, and it is there at once.
+            place: Default::default(),
         }
     }
 }

@@ -221,6 +221,11 @@ pub(super) struct Panel {
     /// It has less to show than it had: until it is seen to be smaller, its
     /// window is still this one.
     holds: Option<[f32; 4]>,
+    /// From where to where it is seen to go inside its window, on the screen,
+    /// and since when: what comes meanwhile goes on from there.
+    sized: Option<([f32; 4], [f32; 4], Instant)>,
+    /// Where it was seen when it was given something else to show.
+    stood: [f32; 4],
     /// It is as small as it says and is painted so: its window goes after it,
     /// once Windows has taken that in.
     settles: bool,
@@ -511,6 +516,8 @@ impl Panel {
                 widens: None,
                 grew: false,
                 holds: None,
+                sized: None,
+                stood: [0.0; 4],
                 settles: false,
                 follows: None,
                 walk: None,
@@ -679,6 +686,14 @@ impl Panel {
         [self.at[0], self.at[1], w, h]
     }
 
+    /// Where it is seen now: on its way to another size, not all its window.
+    fn seen_at(&self) -> [f32; 4] {
+        self.sized.map_or(self.room, |(from, to, since)| {
+            let part = since.elapsed().as_secs_f32() / motion::WIDENS.as_secs_f32();
+            motion::between(from, to, motion::spring(part.min(1.0)))
+        })
+    }
+
     /// Show a sheet, its corner at a point of the screen. `keys`: it was called
     /// with the keyboard, and begins at its first cell.
     pub(super) fn show(
@@ -701,10 +716,15 @@ impl Panel {
         let way = self.sheet.place.way(&sheet.place);
         let way = way.filter(|_| alike && !unseen && !self.calm && self.seen.is_some());
         let painted = self.painted;
-        // The same page that says something else goes on as it was going.
-        if self.holds.is_some() && !(alike && self.sheet.size == sheet.size) {
+        // The same page that says something else goes on from where it is seen.
+        self.stood = self.seen_at();
+        (self.settles, self.follows) = (false, None);
+        if !alike {
             self.holds = None;
             self.whole();
+            self.sized = None;
+        } else if self.sheet.size != sheet.size {
+            self.holds = None;
         }
         let again = self.shown;
         let same = again && self.sheet.title == sheet.title;
@@ -789,7 +809,8 @@ impl Panel {
             let less = [was[2] - w, was[3] - h];
             let shrinks =
                 less.iter().any(|less| *less > 3.0) && less.iter().all(|less| *less > -1.0);
-            if shrinks && !self.calm && !self.framed && !self.of_notch && self.seen.is_some() {
+            let still = self.folds.is_none() && !self.opens && self.seen.is_some();
+            if shrinks && still && !self.calm && !self.framed && !self.of_notch {
                 self.holds = Some(was);
             }
         }
@@ -1040,7 +1061,12 @@ impl Panel {
             [left, top, one[2].min(w), one[3].min(h)]
         };
         let (from, to) = (inside(was), inside(is));
-        if (0..4).all(|side| (from[side] - to[side]).abs() < 3.0) {
+        let stays = (0..4).all(|side| (from[side] - to[side]).abs() < 3.0);
+        // In a larger window it has to be kept as small as it is.
+        if stays && self.holds.is_none() {
+            if self.sized.take().is_some() {
+                self.whole();
+            }
             return Ok(());
         }
         let steps = (0..=STEPS).map(|nth| {
@@ -1057,7 +1083,9 @@ impl Panel {
         self.page.SetOffset(Vector3::new(from[0], from[1], 0.0))?;
         self.page.StartAnimation(h!("Offset"), &goes)?;
         self.shapes(paint, motion::WIDENS, steps)?;
-        self.widens = Some(Instant::now() + motion::WIDENS);
+        let now = Instant::now();
+        self.widens = Some(now + motion::WIDENS);
+        self.sized = Some((was, is, now));
         Ok(())
     }
 
@@ -1102,6 +1130,9 @@ impl Panel {
     fn put(&mut self, how: SET_WINDOW_POS_FLAGS) {
         self.goes = false;
         self.room = self.frame();
+        if self.holds.is_none() {
+            self.sized = None;
+        }
         let [x, y, w, h] = self.room.map(|side| side as i32);
         let _ = unsafe { SetWindowPos(self.window, Some(HWND_TOPMOST), x, y, w, h, how) };
         // What it goes on under is what the hand finds there.
@@ -1138,7 +1169,6 @@ impl Panel {
         if !self.framed && self.folds.is_none() && !self.opens {
             self.root.SetOpacity(1.0)?;
         }
-        let was = self.room;
         if std::mem::take(&mut self.settles) {
             // It is seen as small as it is, in a window that is larger still.
             self.whole();
@@ -1158,7 +1188,12 @@ impl Panel {
         }
         if std::mem::take(&mut self.grew) && self.folds.is_none() && !self.opens {
             let is = self.sheet.size.map(|side| (side * self.scale).round());
-            self.resize(paint, was, [self.at[0], self.at[1], is[0], is[1]])?;
+            let is = [self.at[0], self.at[1], is[0], is[1]];
+            self.resize(paint, self.stood, is)?;
+        }
+        if self.holds.is_some() && self.widens.is_none() {
+            // It is not seen to go: its window does not stay larger than it.
+            self.widens = Some(Instant::now());
         }
         Ok(())
     }
@@ -1318,7 +1353,8 @@ impl Panel {
         (self.waits, self.taken) = (0, None);
         self.unseen = false;
         (self.walk, self.grew) = (None, false);
-        (self.holds, self.settles, self.follows) = (None, false, None);
+        (self.holds, self.sized) = (None, None);
+        (self.settles, self.follows) = (false, None);
         self.unfolded();
         self.whole();
         // It rests unseen. Windows shows a window at once, and what is said of
@@ -2051,6 +2087,7 @@ impl Panel {
                 self.dirty = true;
             } else {
                 self.whole();
+                self.sized = None;
             }
         }
         rests &= self.widens.is_none() && self.follows.is_none();
@@ -2086,7 +2123,23 @@ impl Panel {
         if let Err(error) = self.unfold(paint) {
             log::debug!("panel: {error}");
         }
+        #[cfg(debug_assertions)]
+        if rests && !self.dirty {
+            self.fits();
+        }
         rests
+    }
+
+    /// At rest its window is where it is, and no larger: what is over the edge
+    /// of it takes the clicks of what is behind.
+    #[cfg(debug_assertions)]
+    fn fits(&self) {
+        let is = self.sheet.size.map(|side| (side * self.scale).round());
+        let over = [self.room[2] - is[0], self.room[3] - is[1]];
+        if !self.framed && self.shown && over.iter().any(|over| over.abs() > 1.0) {
+            let of = &self.sheet.title;
+            log::warn!("panel: the window of {of:?} is {over:?} larger than it is");
+        }
     }
 
     /// How far a cell is from what it was, and where what is chosen on a tray
