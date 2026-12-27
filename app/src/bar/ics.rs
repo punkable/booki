@@ -158,7 +158,7 @@ fn time(value: &str, zone: Option<&String>) -> Option<Time> {
 
 /// "PT1H30M", "P1D" → minutes.
 fn length(value: &str) -> Option<i64> {
-    let (mut all, mut some) = (0, String::new());
+    let (mut all, mut some) = (0_i64, String::new());
     for c in value.trim_start_matches('+').chars() {
         let each = match c {
             '0'..='9' => {
@@ -173,7 +173,11 @@ fn length(value: &str) -> Option<i64> {
             'P' | 'T' => continue,
             _ => return None,
         };
-        all += some.parse::<i64>().ok()? * each;
+        all = some
+            .parse::<i64>()
+            .ok()?
+            .saturating_mul(each)
+            .saturating_add(all);
         some.clear();
     }
     Some(all)
@@ -670,8 +674,23 @@ mod tests {
             "DTSTART;TZID=Nowhere:20261228T090000\r\nDURATION:PXX\r\n",
             "RRULE:FREQ=DAILY\r\n",
             "DTSTART:19000101T000000Z\r\nRRULE:FREQ=DAILY;COUNT=999999999\r\n",
+            "DTSTART:20261228T090000\r\nDURATION:P999999999999999999W\r\n",
+            "DTSTART:99991231T235959Z\r\nDTEND:00000101T000000\r\nRRULE:FREQ=YEARLY;INTERVAL=9223372036854775807\r\n",
+            "DTSTART;TZID=Europe/Madrid:20261228T09é000\r\nEXDATE:,,;\r\nBYDAY=é\r\nRRULE:FREQ=WEEKLY;BYDAY=é,ñMO\r\n",
+            "DTSTART:20261228T090000\r\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-9223372036854775808;BYDAY=-9223372036854775808MO\r\n",
         ] {
             told(&event(lines), [2026, 12, 28], 3);
+        }
+        // Cut anywhere, it is read as far as it goes.
+        let whole = format!(
+            "BEGIN:VCALENDAR\r\n{MADRID}{}",
+            event("DTSTART;TZID=Europe/Madrid:20261228T090000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\n")
+        );
+        let day = days_of(2026, 12, 28);
+        for cut in 16..whole.len() {
+            if let Some(one) = whole.get(..cut).and_then(read) {
+                one.between([day, day + 1], |world| world);
+            }
         }
     }
 }
