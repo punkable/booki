@@ -13,6 +13,7 @@ use super::sheet::{Act, Files, Kind, Menu, Sheet};
 use super::sorting::Sort;
 use super::tiles::{name_of, player, stand, Picture};
 use super::words::words;
+use crate::assistant::help::{wanted, Part};
 use crate::config::PinnedApp;
 use crate::directory::{self, DirItem, Summary};
 use crate::{icon_cache, native_text};
@@ -183,6 +184,11 @@ impl Stage {
             card: &|pin| card(pin, &sight),
             tallest: self.tallest(),
             usual: &self.cfg.group_look,
+            mute: match self.desk.chat.talk.ready {
+                Some(false) => "help.key",
+                _ if !wanted(&self.cfg, Part::Files) => "help.off",
+                _ => "",
+            },
         };
         Some(flyout.sheet(&pin, &on))
     }

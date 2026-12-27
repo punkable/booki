@@ -64,8 +64,6 @@ pub(crate) struct Sorting {
     /// The files keep the names they have.
     pub plainly: bool,
     pub last: Option<Done>,
-    /// There is a key, and the person lets it help here.
-    pub ready: bool,
     pub works: bool,
 }
 
@@ -298,23 +296,23 @@ impl Sorting {
             y = tells(cells, y, words.get(&key), on);
         }
         y = lines(cells, y, words.get("sort.namesHint"), (13.0, false), on);
-        let (glyph, label, does) = match self.ready {
-            true => ("sparkles", "sort.ask", Act::Sort(Sort::Ask)),
-            false => (
-                "sparkles",
-                "opencode.connect",
-                Act::Settings(Some("mind".into())),
-            ),
+        if !on.mute.is_empty() {
+            y = tells(cells, y, words.get(on.mute), on);
+        }
+        let ready = on.mute.is_empty();
+        let (label, does) = match ready {
+            true => ("sort.ask", Act::Sort(Sort::Ask)),
+            false => ("m.settings", Act::Settings(Some("mind".into()))),
         };
         let look = Look::Button {
-            glyph,
+            glyph: if ready { "sparkles" } else { "settings" },
             kind: Kind::Primary,
         };
         let long = (on.measure)(words.get(label), 13.0, 600) + 52.0;
         let at = [PAD, y + 4.0, long, 34.0];
         cells.push(Cell::new(at, look, words.get(label)).does(does));
         y += 50.0;
-        if !self.ready {
+        if !ready {
             return y;
         }
         let (about, told) = sorts::asks(seen, native_text::current());
@@ -526,10 +524,7 @@ mod tests {
             loose: loose.collect(),
             folders: vec!["Images".into()],
         };
-        let mut new = Sorting {
-            ready: true,
-            ..Default::default()
-        };
+        let mut new = Sorting::default();
         new.found(Ok(seen), words("en"), 0);
         new
     }
@@ -605,9 +600,17 @@ mod tests {
         one.change(&Sort::By(By::Kind), words("en"), 0);
         one.change(&Sort::By(By::Names), words("en"), 0);
         assert!(one.goes.len() == 1 && one.asked == Asked::Told);
-        one.ready = false;
+        // Without a key it is told how, and nothing can be sent.
         one.asked = Asked::Not;
-        assert!(has(&drawn(&one), Act::Settings(Some("mind".into()))));
+        let sheet = drawn_with(|on| {
+            let on = On {
+                mute: "help.key",
+                ..*on
+            };
+            one.sheet(("C:/D", "D"), &on)
+        });
+        assert!(has(&sheet, Act::Settings(Some("mind".into()))));
+        assert!(!has(&sheet, Act::Sort(Sort::Ask)) && !says(&sheet, "luz_dic"));
     }
 
     #[test]

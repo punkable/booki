@@ -326,10 +326,11 @@ impl Hunt {
         if self.writes && many > 2 {
             let write = Hit::Write(query.into());
             match writes::begins(query) {
-                // "Write to Ana at 8" may be a task too, and that goes first.
-                true => hits.insert(usize::from(sum), write),
-                false if many > 3 && !sum => hits.push(write),
-                false => {}
+                Some(true) => hits.insert(0, write),
+                // "Email to Ana at 8" is a task too, and that goes first.
+                Some(false) => hits.insert(usize::from(sum), write),
+                None if many > 3 && !sum => hits.push(write),
+                None => {}
             }
         }
         self.hits = hits;
@@ -788,6 +789,27 @@ mod tests {
     fn names(hunt: &mut Hunt, pins: &[PinnedApp]) -> Vec<String> {
         hunt.look(pins, words("en"));
         hunt.hits.iter().map(|hit| hit.name().to_string()).collect()
+    }
+
+    #[test]
+    fn who_orders_a_text_gets_it_first_and_who_names_a_task_gets_the_task() {
+        let first = |query: &str, writes: bool| {
+            let mut one = hunt(query);
+            one.now = Some(super::super::words::tests::NOW);
+            one.writes = writes;
+            one.look(&[], words("es"));
+            one.hits
+        };
+        let says = "responde que sí, pero mejor el jueves";
+        assert!(matches!(first(says, true)[0], Hit::Write(_)));
+        assert!(!first(says, false)
+            .iter()
+            .any(|hit| matches!(hit, Hit::Write(_))));
+        let both = first("correo a Ana a las 8", true);
+        assert!(matches!(both[0], Hit::Wish(Wish::Task(..))) && matches!(both[1], Hit::Write(_)));
+        assert!(!first("abre firefox", true)
+            .iter()
+            .any(|hit| matches!(hit, Hit::Write(_))));
     }
 
     #[test]

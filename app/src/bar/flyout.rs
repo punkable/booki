@@ -120,6 +120,9 @@ pub(crate) struct On<'a> {
     pub tallest: f32,
     /// How groups are seen, unless one says otherwise.
     pub usual: &'a str,
+    /// Why OpenCode cannot be asked about a folder, by its word; empty when it
+    /// can.
+    pub mute: &'static str,
 }
 
 fn known(all: &[&'static str], one: &str) -> Option<&'static str> {
@@ -992,6 +995,7 @@ pub(crate) mod tests {
             card: &|pin| super::super::cards::card(pin, &sight),
             tallest: 600.0,
             usual: "mosaic",
+            mute: "",
         };
         draw(&on)
     }

@@ -41,68 +41,83 @@ pub(crate) const RULES: &str = "The person asks you to write something for them.
     is the only thing to change in it: \"shorter\", \"formal\", or \"to\" and a language. Answer \
     {\"text\": \"what you wrote\"}.";
 
-/// How someone begins who wants something written, in the languages of Booki.
-const BEGINS: [&str; 52] = [
+/// How someone begins who orders it to be written, in the languages of Booki…
+const ORDERS: [&str; 37] = [
     "escribe",
     "escribeme",
     "escribele",
-    "escribir",
     "redacta",
     "redactame",
-    "redactar",
     "responde",
     "respondele",
-    "responder",
     "contesta",
     "contestale",
-    "contestar",
-    "correo",
-    "mensaje",
+    "dile",
+    "diles",
     "write",
     "reply",
     "answer",
     "draft",
     "compose",
+    "tell",
+    "escreve",
+    "escreva",
+    "redige",
+    "redija",
+    "responda",
+    "diga",
+    "ecris",
+    "ecrivez",
+    "reponds",
+    "repondez",
+    "redigez",
+    "dis",
+    "dites",
+    "schreib",
+    "schreibe",
+    "antworte",
+    "verfasse",
+    "formuliere",
+    "sag",
+    "sage",
+];
+/// …and who may be saying that, or something to remember.
+const NAMES: [&str; 19] = [
+    "escribir",
+    "redactar",
+    "responder",
+    "contestar",
+    "correo",
+    "mensaje",
     "email",
     "mail",
     "message",
-    "escreve",
-    "escreva",
     "escrever",
-    "redige",
-    "redija",
     "redigir",
-    "responda",
     "mensagem",
-    "ecris",
     "ecrire",
-    "reponds",
     "repondre",
     "rediger",
     "courriel",
-    "schreib",
-    "schreibe",
     "schreiben",
-    "antworte",
     "antworten",
-    "verfasse",
-    "formuliere",
     "nachricht",
-    "dile",
-    "diles",
-    "digale",
-    "tell",
-    "diga",
-    "dis",
-    "sag",
 ];
 
-/// It asks for something to be written, from its first word.
-pub(crate) fn begins(query: &str) -> bool {
+/// It asks for something to be written, from its first word: `true` when it can
+/// hardly be anything else.
+pub(crate) fn begins(query: &str) -> Option<bool> {
     let query = plain(query);
     let mut words = query.split_whitespace();
     let first = words.next().unwrap_or("").trim_end_matches([',', ':']);
-    BEGINS.contains(&first) && words.count() >= 2
+    if words.count() < 2 {
+        return None;
+    }
+    match (ORDERS.contains(&first), NAMES.contains(&first)) {
+        (true, _) => Some(true),
+        (_, true) => Some(false),
+        _ => None,
+    }
 }
 
 /// What goes: what was typed, and of what was written already, what to change.
@@ -240,10 +255,13 @@ mod tests {
             "write a note to my landlord",
             "écris un message à Ana",
         ] {
-            assert!(begins(yes), "{yes}");
+            assert_eq!(begins(yes), Some(true), "{yes}");
+        }
+        for maybe in ["correo a Ana a las 8", "responder a Juan mañana"] {
+            assert_eq!(begins(maybe), Some(false), "{maybe}");
         }
         for no in ["mail", "escribe", "abre el correo de Ana", "message app"] {
-            assert!(!begins(no), "{no}");
+            assert_eq!(begins(no), None, "{no}");
         }
     }
 

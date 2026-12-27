@@ -352,6 +352,9 @@ impl Stage {
         match said {
             Said::Ready(ready) => {
                 talk.ready = Some(ready);
+                // What was open before this was known.
+                self.renew_flyout();
+                self.look_for_hits();
                 let seeks = std::mem::take(&mut self.desk.chat.seeks_key) && !ready;
                 let home = self.desk.prefs.as_ref();
                 if seeks && home.is_some_and(|open| open.state.page == "home") {

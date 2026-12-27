@@ -7,7 +7,7 @@ use super::notes::Note;
 use super::screen::{tell, Stage, Tell};
 use super::sorting::{told, Asked, Sort, Sorting};
 use super::words::words;
-use crate::assistant::help::{help, wanted, Part};
+use crate::assistant::help::{help, Part};
 use crate::sorts::{self, Done, No, Seen};
 use crate::{clock, host, native_text};
 use serde_json::Value;
@@ -38,12 +38,7 @@ impl Stage {
         }
         match what {
             Sort::Open => {
-                let helps = wanted(&self.cfg, Part::Files);
-                let ready = helps && self.desk.chat.talk.ready == Some(true);
-                flyout.sorts = Some(Box::new(Sorting {
-                    ready,
-                    ..Default::default()
-                }));
+                flyout.sorts = Some(Box::default());
                 self.ask_ready();
                 self.close_menu();
                 self.look_to_sort(path);
