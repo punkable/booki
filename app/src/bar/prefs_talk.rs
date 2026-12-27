@@ -822,11 +822,6 @@ impl Stage {
             }
             "mood" => self.wear_mood(about),
             "mind" => self.choose_mind(about == "ai"),
-            "ask-ideas" => {
-                let text = words(native_text::current()).get("ideas.thinkAsk").into();
-                self.go_to("assistant");
-                self.put_question(text, false);
-            }
             "ask-wide" => {
                 if let Some((text, _)) = talk.wider.take() {
                     self.put_question(text, true);

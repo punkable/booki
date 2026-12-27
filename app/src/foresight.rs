@@ -191,7 +191,16 @@ fn around(hours: u32, hour: u32) -> bool {
 }
 
 impl Memory {
-    fn note(&mut self, program: &str, before: Option<&str>, day: u32, hour: u32) {
+    /// Program → day → the hours it was used, one bit each.
+    pub(crate) fn used(&self) -> &BTreeMap<String, BTreeMap<u32, u32>> {
+        &self.used
+    }
+    /// "a\nb" → the days b came to the front soon after a.
+    pub(crate) fn after(&self) -> &BTreeMap<String, Days> {
+        &self.after
+    }
+
+    pub(crate) fn note(&mut self, program: &str, before: Option<&str>, day: u32, hour: u32) {
         *self
             .used
             .entry(program.into())
@@ -405,6 +414,11 @@ pub(crate) struct Suggestion {
 
 /// Program → how it is called and opened.
 type Apps = HashMap<String, (String, String)>;
+
+/// How a program is called and where it is, if it is one of the installed apps.
+pub(crate) fn named(program: &str) -> Option<(String, String)> {
+    catalog().get(program).cloned()
+}
 
 /// The installed apps, read again every quarter of an hour at most.
 fn catalog() -> Apps {

@@ -4,7 +4,7 @@
 //! or a time. It stays in one file on this PC, only while recommendations are
 //! on, and "Clear history" deletes it.
 use crate::config::{self, PinnedApp};
-use crate::{brain, programs, usage, util, win};
+use crate::{brain, foresight, programs, rhythms, usage, util, win};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -208,7 +208,7 @@ pub(crate) fn start() {
     });
 }
 
-#[derive(Serialize, Default)]
+#[derive(Default)]
 pub(crate) struct Ideas {
     /// Used a lot lately and not on the dock: its name, its path, and on how
     /// many days.
@@ -219,6 +219,24 @@ pub(crate) struct Ideas {
     pub(crate) unused: Vec<(String, u32)>,
     /// Pin ids that are always opened together.
     pub(crate) group: Vec<String>,
+    /// The same few apps at the same hours: its program, its name and its path.
+    pub(crate) rhythm: Option<(rhythms::Rhythm, Vec<rhythms::App>)>,
+    /// One used nearly every day that is inside a group, and on how many days.
+    pub(crate) buried: Option<(String, usize)>,
+    /// Two pins that follow each other and are far away, and on how many days.
+    pub(crate) follows: Option<([String; 2], [usize; 2])>,
+}
+
+/// How a program is called and opened: as it is on the dock, or as Windows has it.
+pub(crate) fn known_app(pins: &[PinnedApp], program: &str) -> Option<(String, String)> {
+    let mut all = pins
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+    let is = |pin: &&PinnedApp| {
+        pin.kind == "app" && !pin.path.is_empty() && programs::of(&pin.path).key == program
+    };
+    let pin = all.find(is).map(|pin| (pin.name.clone(), pin.path.clone()));
+    pin.or_else(|| foresight::named(program))
 }
 
 /// What is used on many days, this week too, and is nowhere on the dock.
@@ -245,6 +263,19 @@ fn missed(
     let mut seen = BTreeSet::new();
     found.retain(|(key, _)| seen.insert(key.clone()));
     found.into_iter().map(|(_, app)| app).take(6).collect()
+}
+
+/// What OpenCode would be told of how this PC is used, to be read before.
+pub(crate) fn summary() -> rhythms::Summary {
+    let cfg = config::snapshot();
+    if !cfg.usage_recommendations_enabled {
+        return Default::default();
+    }
+    let key = |path: &str| programs::of(path).key;
+    let profiles = cfg.uses("profiles") && cfg.profile_rules.schedule_profile.is_empty();
+    brain::read(|all| {
+        rhythms::Summary::of(&all.next, &cfg.pinned, profiles, &key, &foresight::named)
+    })
 }
 
 pub(crate) async fn dock_ideas() -> Ideas {
@@ -284,7 +315,30 @@ pub(crate) async fn dock_ideas() -> Ideas {
                 unused.collect(),
             )
         });
+        let key = |path: &str| programs::of(path).key;
+        let (rhythm, buried, follows) = brain::read(|all| {
+            (
+                rhythms::rhythm(&all.next, day),
+                rhythms::buried(&cfg.pinned, &days, &key),
+                rhythms::follows(&cfg.pinned, &all.next, &days, &key),
+            )
+        });
+        let rhythm = rhythm.and_then(|rhythm| {
+            let all: Vec<_> = rhythm
+                .programs
+                .iter()
+                .filter_map(|program| {
+                    let (name, path) = known_app(&cfg.pinned, program)?;
+                    Some((program.clone(), name, path))
+                })
+                .collect();
+            // Without one of them it would be another thing.
+            (all.len() == rhythm.programs.len()).then_some((rhythm, all))
+        });
         Ideas {
+            rhythm,
+            buried,
+            follows,
             add,
             days: days.days,
             unused,

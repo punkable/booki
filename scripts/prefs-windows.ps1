@@ -68,6 +68,7 @@ function Start-Settings([string]$Label, [string]$Theme, [string]$Page, [bool]$Al
   $pins += @($script:more | Where-Object { $_ })
   @{ pinned = $pins; theme = $Theme; autoHideMode = 'edge'; captureVisible = $true; onboarded = $true; seenVersion = $version; settingsRev = 14; language = 'en' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
   if ($script:keeps) { $whole = Read-Sealed (Join-Path $data 'config.json') | ConvertFrom-Json -AsHashtable; foreach ($key in $script:keeps.Keys) { $whole[$key] = $script:keeps[$key] }; $whole | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM }
+  if ($script:learned) { $script:learned | ConvertTo-Json -Depth 6 -Compress | Set-Content (Join-Path $data 'foresight.json') -Encoding utf8NoBOM }
   # Empty is still there, and would open Settings: what is tested alone is tested with it shut.
   if ($Page) { $env:BOOKI_PREFS = $Page } else { Remove-Item Env:BOOKI_PREFS -ErrorAction SilentlyContinue }
   $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out "$Label.log")
@@ -297,6 +298,57 @@ function Test-Smart {
   $null = Push-At (Find-On 'BookiHands' 'Reloj*'); Start-Sleep 1; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 400; Save-Screen 'smart-day'; if (-not (Find-On 'BookiPanel' 'Gimnasio*')) { Fail 'smart: the day has not the task' }
   $field = Find-On 'BookiPanel' 'Añade algo*'; if (-not (Push-At $field)) { Fail 'smart: the day has no line to write in' } else { Send-Keys 'dentista mañana a las 10, comprar pan y llamar a Ana'; Start-Sleep -Milliseconds 600; Save-Screen 'smart-day-written'; $many = @((& $focus).tasks).Count; $null = Push-At (Find-On 'BookiPanel' 'Varias a la vez*'); Start-Sleep 4; Save-Screen 'smart-day-apart'; $now = @((& $focus).tasks).Count; Say "smart: $many tasks, and $now after three were said at once"; if ($now -ne $many + 3) { Fail 'smart: they were not put apart' } }
   Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_DND, Env:BOOKI_LOUD; $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-smart'
+}
+# What is of one person: their folder put in order and as it was, a text written for them, and ideas from their own hours.
+function Test-Mine {
+  $t = $names['es']['text']; $answers = Join-Path $env:TEMP 'mine.txt'; $env:BOOKI_ANSWERS = $answers; $env:BOOKI_DND = 'off'
+  @('{"goes": [[0, "facturas", "Luz, diciembre"], [4, "Facturas", "Agua, noviembre 2031"], [1, "Historia", "Apuntes, tema 4"], [6, "Historia", "Examen 2025"], [8, "Lisboa", "Billetes"], [9, "Lisboa", "Hotel"], [10, "Lisboa", ""], [3, "Instaladores", "setup_v8"], [40, "Nada", ""]]}',
+    '{"text": "¡Hola! Sí, cuenta conmigo. ¿Te viene bien el jueves en vez del miércoles?\n\nUn saludo."}', '{"text": "Sí, pero mejor el jueves."}',
+    '{"ideas": [{"do": "group", "apps": [0, 1], "name": "Trabajo", "why": "Las usas juntas casi cada mañana, de 9 a 12."}, {"do": "add", "apps": [0], "why": "Ya está en el dock."}]}') | Set-Content $answers -Encoding utf8NoBOM
+  $home1 = Join-Path $env:USERPROFILE 'Descargas'; Remove-Item $home1 -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory (Join-Path $home1 'Facturas'); Set-Content (Join-Path $home1 'Facturas/Luz, diciembre.pdf') 'antes'
+  $loose = 'factura_luz_dic (3).pdf', 'hist_apuntes_t4 v2.docx', 'IMG_20261201_1012.jpg', 'setup_v8 (1).exe', 'factura_agua_nov.pdf', 'captura.png', 'hist_examen_2025.pdf', 'cancion.mp3', 'viaje_lisboa_billetes.pdf', 'viaje_lisboa_hotel.pdf', 'fotos_lisboa.zip', 'notas.txt', 'raro.xyz', 'pelicula.mkv.crdownload', 'atajo.lnk'
+  $n = 0; foreach ($file in $loose) { $path = Join-Path $home1 $file; Set-Content $path $file; (Get-Item $path).LastWriteTime = (Get-Date).AddDays(-$n * 9).AddMinutes(-5); $n++ }
+  $tree = { (Get-ChildItem $home1 -Recurse -File | ForEach-Object { "$($_.FullName.Substring($home1.Length + 1))=$((Get-Content $_.FullName -Raw).Trim())" } | Sort-Object) -join '; ' }; $before = & $tree
+  # Three weeks of somebody: three apps in the mornings, one at night and one of a group every day.
+  $note = @{}; foreach ($one in 'explorer.exe', 'system32\notepad.exe', 'system32\mspaint.exe', 'regedit.exe', 'system32\taskmgr.exe') { $note["c:\windows\$one"] = [ordered]@{} }; $late = [ordered]@{}; $pair = @()
+  foreach ($back in 1..21) { $day = (Get-Date).Date.AddDays(-$back); $number = [int]($day - [datetime]'1970-01-01').TotalDays; $note['c:\windows\system32\taskmgr.exe']["$number"] = (1 -shl 10) -bor (1 -shl 16) -bor (1 -shl 22)
+    if ($day.DayOfWeek -in 'Saturday', 'Sunday') { continue }; $pair += $number
+    $note['c:\windows\explorer.exe']["$number"] = (1 -shl 9) -bor (1 -shl 10); $note['c:\windows\system32\notepad.exe']["$number"] = 1 -shl 10; $note['c:\windows\system32\mspaint.exe']["$number"] = (1 -shl 10) -bor (1 -shl 11) }
+  $script:learned = @{ used = $note; after = @{ "c:\windows\explorer.exe`nc:\windows\system32\mspaint.exe" = $pair }; never = @() }
+  $script:more = @(@{ id = 'loose'; kind = 'folder'; name = 'Descargas'; path = $home1 }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; language = 'es'; assistantAi = $true }
+  Start-Settings 'prefs-mine' 'dark' '' $true; Start-Sleep 9
+  $push = { param([string]$What, [string]$Label, [double]$Wait = 1) if (-not (Push-At (Find-On 'BookiPanel' $What))) { Fail "mine: there is no '$What' to press" }; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds ([int]($Wait * 1000)); if ($Label) { Save-Screen "mine-$Label" } }
+  # The folder: by type, by month, and by its names, with what goes in sight before it goes.
+  $null = Push-At (Find-On 'BookiHands' 'Descargas*'); Start-Sleep 2; Save-Screen 'mine-folder'
+  & $push $t['sort.open'] 'sort-kind' 1.5; if (-not (Find-On 'BookiPanel' $t['sort.put'].Replace('{n}', '12'))) { Fail 'mine: by type it is not 12 files' }
+  if (Find-On 'BookiPanel' 'pelicula*') { Fail 'mine: a download on its way is to be moved' }
+  & $push $t['sort.month'] 'sort-month'; & $push $t['sort.names'] 'sort-asks'
+  if (Find-On 'BookiPanel' $t['sort.put'].Replace('{n}', '8')) { Fail 'mine: it was asked before anybody pressed' }
+  & $push $t['sort.ask'] 'sort-thinks' 0.7; Start-Sleep 3; Save-Screen 'mine-sort-names'
+  if (Find-On 'BookiPanel' '*2031*') { Fail 'mine: a year that nobody said is in a name' }
+  & $push 'setup_v8.exe' 'sort-chosen'; & $push $t['sort.put'].Replace('{n}', '7') 'sort-done' 1.6; Start-Sleep 1; Save-Screen 'mine-sort-after'
+  $after = & $tree; Say "mine: the folder is now $after"
+  foreach ($one in 'Facturas\Luz, diciembre.pdf=antes', 'Facturas\Luz, diciembre (2).pdf=factura_luz_dic (3).pdf', 'Facturas\factura_agua_nov.pdf=', 'Lisboa\Hotel.pdf=viaje_lisboa_hotel.pdf', 'Historia\Examen 2025.pdf=', 'setup_v8 (1).exe=setup_v8 (1).exe') { if (-not $after.Contains($one)) { Fail "mine: '$one' is not in the folder" } }
+  $null = Push-At (Find-On 'BookiPanel' $t['act.undo']); Start-Sleep 2; Save-Screen 'mine-sort-undone'; if ((& $tree) -ne $before) { Fail "mine: it is not as it was: $(& $tree)" }; if (Test-Path (Join-Path $home1 'Lisboa')) { Fail 'mine: a folder was left behind' }
+  # The same by type, and undone from the folder, later.
+  if (-not (Find-On 'BookiPanel' $t['sort.open'])) { $null = Push-At (Find-On 'BookiHands' 'Descargas*'); Start-Sleep 2 }; & $push $t['sort.open'] '' 1.5; & $push $t['sort.put'].Replace('{n}', '12') '' 2; Send-Keys '{ESC}'; Start-Sleep 9
+  $null = Push-At (Find-On 'BookiHands' 'Descargas*'); Start-Sleep 2; Save-Screen 'mine-sorted'; $box = Find-On 'BookiPanel' $t['folder.look']; $null = Push-At $box; Start-Sleep 1; Save-Screen 'mine-views'; & $push $t['sort.open'] 'sort-again' 1.5
+  & $push $t['act.undo'] 'sort-undone-later' 2; if ((& $tree) -ne $before) { Fail "mine: undone later it is not as it was: $(& $tree)" }; Send-Keys '{ESC}'; Start-Sleep 1
+  # Something that is written for them.
+  Send-Keys '^% '; Start-Sleep -Milliseconds 1300; Send-Keys 'responde que sí, pero mejor el jueves'; Start-Sleep -Milliseconds 900; Save-Screen 'mine-write'; Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Screen 'mine-write-thinks'; Start-Sleep 3; Save-Screen 'mine-written'
+  if (-not (Find-On 'BookiPanel' '*cuenta conmigo*')) { Fail 'mine: what was written is not shown' }; & $push $t['write.shorter'] 'written-thinks' 0.7; Start-Sleep 3; Save-Screen 'mine-written-shorter'
+  [System.Windows.Forms.Clipboard]::SetText('antes'); Send-Keys '{ENTER}'; Start-Sleep -Milliseconds 400; Save-Screen 'mine-written-copied'; Start-Sleep 1; $kept = [System.Windows.Forms.Clipboard]::GetText(); if ($kept -ne 'Sí, pero mejor el jueves.') { Fail "mine: what was copied is '$kept'" }
+  Stop-Settings 'prefs-mine'
+  # The ideas, and what goes before more are asked for.
+  @(Get-Content $answers)[3] | Set-Content $answers -Encoding utf8NoBOM
+  Start-Settings 'prefs-hours' 'dark' 'home'; Start-Sleep 4; Turn-Wheel 5; Save-Window 'mine-ideas'
+  foreach ($one in 'rhythm.hoursDo', 'rhythm.outDo', 'rhythm.besideDo') { if (-not (Find-Once $t[$one])) { Fail "mine: '$($t[$one])' is not offered" } }
+  Use-Named $t['ideas.think']; Turn-Wheel 9; Save-Window 'mine-ideas-sends'; Use-Named $t['sort.ask']; Start-Sleep 4; Turn-Wheel -20; Turn-Wheel 5; Save-Window 'mine-ideas-thought'; if (-not (Find-Once '*Las usas juntas*') -and -not (Find-Once $t['ideas.groupDo'])) { Fail 'mine: what OpenCode thought of is not shown' }
+  Use-Named $t['rhythm.outDo']; Start-Sleep 1; if (-not ((Read-Config).pinned | Where-Object id -eq 'taskmgr')) { Fail 'mine: it was not taken out of its group' }; Save-Screen 'mine-out'
+  $many = @((Read-Config).pinned).Count; Use-Named $t['rhythm.hoursDo']; Start-Sleep 3; Save-Screen 'mine-hours'; $rules = (Read-Config).profileRules; Say "mine: the hours are $($rules | ConvertTo-Json -Compress)"
+  if (-not $rules.enabled -or $rules.scheduleProfile -ne $t['rhythm.name.morning'] -or $rules.scheduleFrom -ne '09:00' -or -not $rules.otherProfile) { Fail 'mine: the mornings have no profile of their own' }
+  Use-Named $t['tab.profiles']; Start-Sleep 2; Save-Window 'mine-profiles'; Say "mine: $many pins before, and $(@((Read-Config).pinned).Count) now, in '$((Read-Config).lastProfile)'"
+  Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_DND; $script:more = @(); $script:keeps = $null; $script:learned = $null; Stop-Settings 'prefs-hours'; Remove-Item $home1 -Recurse -Force -ErrorAction SilentlyContinue
 }
 # The first start by itself, what Settings tells of the dock, going back to before a change, the menu of an app and the profiles.
 function Test-Steps {
@@ -567,7 +619,7 @@ function Test-System {
   Stop-Settings 'prefs-system'
 }
 if ($Only -eq 'shapes') { Test-Shapes; return }
-if ($Only -eq 'ideas') { Test-Ideas; return }
+if ($Only -eq 'ideas') { Test-Mine; Test-Ideas; return }
 if ($Only -eq 'dew') { Test-Shapes $true; return }
 if ($Only -eq 'smart') { Test-Smart; Test-Steps; Test-Own; return }
 if ($Only -eq 'says') { Test-Says; Test-Pushes; Test-Files; return }

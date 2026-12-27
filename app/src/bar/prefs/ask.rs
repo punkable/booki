@@ -119,12 +119,11 @@ impl Talk {
     }
 }
 /// All that this page does. One that is not here would do nothing.
-pub(crate) const DOES: [&str; 22] = [
+pub(crate) const DOES: [&str; 21] = [
     "mind",
     "mood",
     "past-back",
     "helper-add",
-    "ask-ideas",
     "memory-drop",
     "place-drop",
     "ask",

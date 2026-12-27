@@ -76,6 +76,7 @@ mod readings;
 mod recent_files;
 mod recovery;
 mod reminders;
+mod rhythms;
 mod running;
 mod sealed;
 mod sensors;

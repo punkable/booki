@@ -102,6 +102,11 @@ pub(crate) struct Facts {
     pub shelf: Option<Shelf>,
     pub missing: HashSet<String>,
     pub ideas: Vec<home::Idea>,
+    /// What OpenCode would be told to think of some more; whether it is
+    /// thinking, and what it came to.
+    pub summary: Option<crate::rhythms::Summary>,
+    pub thinking: bool,
+    pub thought: Option<&'static str>,
     /// What of the dock is used the most, on how many days, and how many are
     /// known; 0: too few.
     pub most: Option<Most>,
@@ -848,8 +853,8 @@ pub(crate) mod tests {
             ideas: vec![home::Idea {
                 kind: "add",
                 apps: vec![("Correo".into(), "C:/Correo.exe".into(), String::new())],
-                weeks: 0,
                 days: [9, 14],
+                ..Default::default()
             }],
             most: Some((vec![("Notas".into(), "C:/two.exe".into(), 12)], 14)),
             weight: Some(crate::metrics::AppUsage {

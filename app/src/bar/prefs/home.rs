@@ -12,15 +12,21 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// Something Booki would do with the dock, from how it is used.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Default)]
 pub(crate) struct Idea {
-    /// "add", "unused" or "group".
+    /// "add", "unused", "group", "hours", "out" or "beside".
     pub kind: &'static str,
     /// The apps it is about: their name, their path and their pin.
     pub apps: Vec<(String, String, String)>,
     pub weeks: u32,
     /// On how many days it was used, out of how many.
     pub days: [usize; 2],
+    /// When a dock with only these is for, and which part of the day that is.
+    pub hours: Option<crate::assistant::Hours>,
+    pub part: &'static str,
+    /// OpenCode thought of it: what it would be called, and why.
+    pub name: String,
+    pub why: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -358,6 +364,9 @@ fn for_dock(to: &mut Build) {
         super::told::deeds(to, &recent);
         to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
     }
+    if learns {
+        thinks(to);
+    }
     to.end("");
 }
 
@@ -423,36 +432,79 @@ fn booki(to: &mut Build) {
 /// An idea with its reason, and what does it.
 pub(crate) fn told(idea: &Idea, words: &Words) -> (String, &'static str) {
     let names: Vec<&str> = idea.apps.iter().map(|(name, ..)| name.as_str()).collect();
+    let [n, all] = idea.days.map(|days| days.to_string());
+    let days = |says: String| says.replace("{n}", &n).replace("{all}", &all);
+    let does = match idea.kind {
+        "add" => "ideas.addDo",
+        "group" => "ideas.groupDo",
+        "hours" => "rhythm.hoursDo",
+        "out" => "rhythm.outDo",
+        "beside" => "rhythm.besideDo",
+        _ => "ideas.unusedDo",
+    };
+    if !idea.why.is_empty() {
+        return (idea.why.clone(), does);
+    }
+    match (idea.kind, &idea.hours) {
+        ("hours", Some(hours)) => {
+            let key = match idea.part {
+                "weekend" => "rhythm.hoursWeekend",
+                _ => "rhythm.hours",
+            };
+            let says = words.with(key, "from", &hours.from);
+            let says = says.replace("{to}", &hours.to);
+            return (days(says.replace("{k}", &names.len().to_string())), does);
+        }
+        ("out", _) => return (days(words.with("rhythm.out", "name", names[0])), does),
+        ("beside", _) => {
+            let says = words.with("rhythm.beside", "a", names[0]);
+            return (days(says.replace("{b}", names[1])), does);
+        }
+        _ => {}
+    }
     let names = names.join(", ");
     match idea.kind {
         "add" => {
             let says = words.with("ideas.add", "name", &names);
-            let [times, all] = idea.days.map(|days| days.to_string());
-            let says = says.replace("{n}", &times).replace("{all}", &all);
-            (says, "ideas.addDo")
+            (days(says), does)
         }
-        "group" => (words.with("ideas.group", "names", &names), "ideas.groupDo"),
+        "group" => (words.with("ideas.group", "names", &names), does),
         _ => {
             let says = words.with("ideas.unused", "names", &names);
             let says = says.replace("{n}", &idea.weeks.to_string());
-            (says, "ideas.unusedDo")
+            (says, does)
         }
     }
 }
 
+/// What it would be called, over its reason: only what is one of its own.
+fn title(idea: &Idea, words: &Words) -> String {
+    match (idea.kind, idea.part) {
+        ("hours", "") => words.with("rhythm.dockNamed", "name", &idea.name),
+        ("hours", part) => words.get(&format!("rhythm.dock.{part}")).into(),
+        ("group", _) if !idea.name.is_empty() => {
+            words.with("rhythm.groupNamed", "name", &idea.name)
+        }
+        _ => String::new(),
+    }
+}
+
 fn ideas(to: &mut Build, all: &[Idea]) {
-    let thinks = to.state.talk.ready == Some(true) && to.on("parts.assistant", true);
     for (nth, idea) in all.iter().enumerate() {
         let (title, does) = told(idea, to.words);
+        let head = self::title(idea, to.words);
+        let over = if head.is_empty() { 0.0 } else { 20.0 };
+        let mind = !idea.why.is_empty();
         let says = to.t(does);
         let button = (to.measure)(says, 13.0, 600) + 30.0;
-        let faces = idea.apps.len().min(3) as f32;
+        let many = if to.wide < 560.0 { 3 } else { 5 };
+        let faces = idea.apps.len().min(many) as f32;
         let from = 24.0 + faces * 32.0;
         let room = to.wide - from - button - 64.0;
         let tall = to.tall(&title, 13.0, room);
-        let high = (tall + 26.0).max(56.0);
+        let high = (tall + over + 26.0).max(56.0);
         let [x, y, wide, _] = to.row(high);
-        for (at, (name, path, _)) in idea.apps.iter().take(3).enumerate() {
+        for (at, (name, path, _)) in idea.apps.iter().take(many).enumerate() {
             let place = [
                 x + 16.0 + at as f32 * 32.0,
                 y + (high - 26.0) / 2.0,
@@ -462,8 +514,18 @@ fn ideas(to: &mut Build, all: &[Idea]) {
             let look = Look::Face(Picture::Of(path.clone()), stand(name, path, "app"));
             to.push(Cell::new(place, look, ""));
         }
-        let label = [x + from, y + (high - tall) / 2.0, room, tall];
-        to.push(Cell::new(label, words(13.0, false, false), &*title));
+        let top = y + (high - tall - over) / 2.0;
+        if !head.is_empty() {
+            let at = [x + from, top, room, 18.0];
+            to.push(Cell::new(at, words(13.5, true, false), &*head));
+        }
+        let label = [x + from, top + over, room, tall];
+        to.push(Cell::new(label, words(13.0, false, over > 0.0), &*title));
+        if mind {
+            // Of OpenCode, and not of what Booki counts.
+            let at = [x + from - 15.0, y + 8.0, 11.0, 11.0];
+            to.push(Cell::new(at, Look::Mark("sparkles", Kind::Primary), ""));
+        }
         let place = [
             x + wide - TIP - 30.0 - 6.0 - button,
             y + (high - 32.0) / 2.0,
@@ -484,10 +546,43 @@ fn ideas(to: &mut Build, all: &[Idea]) {
         let never = Cell::new(place, Look::Icon("x"), to.t("ideas.dismiss"));
         to.push(never.says(&*title).does(act("idea-never", &nth)));
     }
-    if thinks {
-        let label = (to.t("ideas.think"), to.t("ideas.thinkHint"));
-        let asks = act("ask-ideas", "");
-        to.button(label, to.t("ideas.thinkDo"), Kind::Plain, asks);
+}
+
+/// OpenCode thinks of some that are for them and nobody else: what goes is
+/// there to be read before it is asked.
+fn thinks(to: &mut Build) {
+    let summary = to.state.facts.summary.clone();
+    let summary = summary.filter(crate::rhythms::Summary::knows);
+    let (Some(summary), Some(true)) = (summary, to.state.talk.ready) else {
+        return;
+    };
+    if !super::mind::wants_ai(to) || !to.on("aiHelp.ideas", true) {
+        return;
+    }
+    if !to.fold("ideas-ai", to.t("ideas.think"), to.t("ideas.thinkHint")) {
+        return;
+    }
+    let busy = to.state.facts.thinking;
+    let label = (to.t("rhythm.ask"), to.t("rhythm.sends"));
+    let (says, does) = match busy {
+        true => (to.t("rhythm.thinks"), Act::Close),
+        false => (to.t("sort.ask"), act("ideas-ask", "")),
+    };
+    let wide = (to.measure)(says, 13.0, 600) + 30.0;
+    let place = to.line(label.0, label.1, [wide, 32.0]);
+    let kind = if busy { Kind::Plain } else { Kind::Primary };
+    let look = Look::Button { glyph: "", kind };
+    let cell = Cell::new(place, look, says);
+    to.push(if busy { cell } else { cell.does(does) });
+    match to.state.facts.thought {
+        Some("") | None => {}
+        Some(key) => to.notice(0, to.t(key), None),
+    }
+    let lines = summary.lines(to.words);
+    let [x, y, wide, _] = to.row(lines.len() as f32 * 18.0 + 22.0);
+    for (nth, line) in lines.iter().enumerate() {
+        let place = [x + IN, y + 10.0 + nth as f32 * 18.0, wide - IN * 2.0, 17.0];
+        to.push(Cell::new(place, words(12.0, false, true), &**line));
     }
 }
 
@@ -553,6 +648,9 @@ pub(crate) fn worth(now: &Value, found: crate::habits::Ideas) -> Vec<Idea> {
         days,
         unused,
         group,
+        rhythm,
+        buried,
+        follows,
     } = found;
     let pins: Vec<PinnedApp> = serde_json::from_value(now["pinned"].clone()).unwrap_or_default();
     let plain = |path: &str| path.replace('\\', "/").to_lowercase();
@@ -567,14 +665,61 @@ pub(crate) fn worth(now: &Value, found: crate::habits::Ideas) -> Vec<Idea> {
         Some((pin.name.clone(), pin.path.clone(), pin.id.clone()))
     };
     let mut all = Vec::new();
+    let inside = |id: &str| {
+        let mut all = pins.iter().flat_map(|pin| &pin.children);
+        let pin = all.find(|pin| pin.id == id)?;
+        Some((pin.name.clone(), pin.path.clone(), pin.id.clone()))
+    };
+    // What is only theirs goes first.
+    let hours = at(now, "profileRules")["scheduleProfile"].as_str();
+    let free = hours.is_none_or(str::is_empty) && at(now, "parts")["profiles"] != false;
+    if let Some((rhythm, apps)) = rhythm.filter(|_| free) {
+        let hour = |hour: u32| format!("{:02}:{:02}", hour.min(23), if hour > 23 { 59 } else { 0 });
+        all.push(Idea {
+            kind: "hours",
+            apps: apps
+                .into_iter()
+                .map(|(_, name, path)| (name, path, String::new()))
+                .collect(),
+            days: rhythm.days,
+            hours: Some(crate::assistant::Hours {
+                from: hour(rhythm.from),
+                to: hour(rhythm.to),
+                days: if rhythm.weekend {
+                    vec![0, 6]
+                } else {
+                    (1..6).collect()
+                },
+            }),
+            part: rhythm.part(),
+            ..Default::default()
+        });
+    }
+    if let Some((one, times)) = buried.and_then(|(id, times)| Some((inside(&id)?, times))) {
+        all.push(Idea {
+            kind: "out",
+            apps: vec![one],
+            days: [times, days],
+            ..Default::default()
+        });
+    }
+    if let Some(([a, b], of)) = follows {
+        if let (Some(a), Some(b)) = (app(&a), app(&b)) {
+            all.push(Idea {
+                kind: "beside",
+                apps: vec![a, b],
+                days: of,
+                ..Default::default()
+            });
+        }
+    }
     let mut together: Vec<_> = group.iter().filter_map(|id| app(id)).collect();
     together.sort_by(|a, b| a.2.cmp(&b.2));
     if together.len() > 1 {
         all.push(Idea {
             kind: "group",
             apps: together,
-            weeks: 0,
-            days: [0; 2],
+            ..Default::default()
         });
     }
     let there = |path: &str| {
@@ -588,8 +733,8 @@ pub(crate) fn worth(now: &Value, found: crate::habits::Ideas) -> Vec<Idea> {
         all.push(Idea {
             kind: "add",
             apps: vec![(name, path, String::new())],
-            weeks: 0,
             days: [times, days],
+            ..Default::default()
         });
     }
     let old: Vec<_> = unused
@@ -603,7 +748,7 @@ pub(crate) fn worth(now: &Value, found: crate::habits::Ideas) -> Vec<Idea> {
             kind: "unused",
             apps: old.into_iter().map(|(app, _)| app).collect(),
             weeks: days / 7,
-            days: [0; 2],
+            ..Default::default()
         });
     }
     all.retain(|idea| {
@@ -613,9 +758,54 @@ pub(crate) fn worth(now: &Value, found: crate::habits::Ideas) -> Vec<Idea> {
     all
 }
 
+/// What OpenCode thought of, as ideas that can be done, without those that were
+/// sent away.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn thought(
+    told: &crate::rhythms::Summary,
+    answer: &Value,
+    ignored: &[String],
+) -> Vec<Idea> {
+    let all = crate::rhythms::answered(answer, told).into_iter();
+    let all = all.map(|one| {
+        let hour = |hour: u32| format!("{:02}:{:02}", hour.min(23), if hour > 23 { 59 } else { 0 });
+        let apps = one.apps.iter().map(|at| &told.apps[*at]);
+        Idea {
+            kind: one.does,
+            apps: apps
+                .map(|app| (app.name.clone(), app.path.clone(), app.id.clone()))
+                .collect(),
+            hours: (one.does == "hours").then(|| crate::assistant::Hours {
+                from: hour(one.hours[0]),
+                to: hour(one.hours[1]),
+                days: one.days.clone(),
+            }),
+            name: one.name,
+            why: one.why,
+            ..Default::default()
+        }
+    });
+    let sent = |idea: &Idea| never(idea).iter().any(|key| ignored.contains(key));
+    all.filter(|idea| !sent(idea)).collect()
+}
+
 /// How an idea that was sent away is remembered.
 pub(crate) fn never(idea: &Idea) -> Vec<String> {
+    let paths = || idea.apps.iter().map(|(_, path, _)| path.clone());
     match idea.kind {
+        // Any morning, and any reason for these.
+        "hours" if !idea.part.is_empty() => {
+            vec![crate::rhythms::never("hours", &[idea.part.into()])]
+        }
+        "group" if !idea.why.is_empty() => {
+            vec![crate::rhythms::never("group", &paths().collect::<Vec<_>>())]
+        }
+        "hours" | "out" | "beside" => {
+            vec![crate::rhythms::never(
+                idea.kind,
+                &paths().collect::<Vec<_>>(),
+            )]
+        }
         "unused" => idea
             .apps
             .iter()
@@ -656,6 +846,7 @@ mod tests {
                     days: 20,
                     unused: vec![("a".into(), 40)],
                     group: vec!["b".into(), "a".into()],
+                    ..Default::default()
                 },
             )
         };
@@ -673,6 +864,72 @@ mod tests {
             assert_eq!(left.len(), 2, "{nth}");
             assert!(left.iter().all(|one| one.kind != idea.kind));
         }
+    }
+
+    #[test]
+    fn what_is_only_theirs_goes_first_and_with_its_numbers() {
+        let mut now = json!({ "pinned": [
+            { "id": "g", "kind": "group", "name": "G", "children": [
+                { "id": "c", "kind": "app", "name": "Code", "path": "C:/code.exe" }] },
+            { "id": "a", "kind": "app", "name": "Game", "path": "C:/a.exe" },
+            { "id": "x", "kind": "app", "name": "X", "path": "C:/x.exe" },
+            { "id": "b", "kind": "app", "name": "Chat", "path": "C:/b.exe" }
+        ] });
+        let some = |now: &Value| {
+            let app = |name: &str| {
+                (
+                    name.to_lowercase(),
+                    name.to_string(),
+                    format!("C:/{name}.exe"),
+                )
+            };
+            let found = crate::habits::Ideas {
+                days: 20,
+                rhythm: Some((
+                    crate::rhythms::Rhythm {
+                        from: 21,
+                        to: 24,
+                        days: [12, 15],
+                        ..Default::default()
+                    },
+                    ["Code", "Mail", "Music"].map(app).into(),
+                )),
+                buried: Some(("c".into(), 18)),
+                follows: Some((["a".into(), "b".into()], [9, 11])),
+                ..Default::default()
+            };
+            worth(now, found)
+        };
+        let all = some(&now);
+        let kinds: Vec<_> = all.iter().map(|one| one.kind).collect();
+        assert_eq!(kinds, ["hours", "out", "beside"]);
+        let hours = all[0].hours.as_ref().unwrap();
+        assert_eq!(
+            (&*hours.from, &*hours.to, hours.days.len()),
+            ("21:00", "23:59", 5)
+        );
+        for lang in ["en", "es", "pt", "fr", "de"] {
+            let words = super::super::super::words::words(lang);
+            for (one, numbers) in all.iter().zip([["12", "15"], ["18", "20"], ["9", "11"]]) {
+                let (says, does) = told(one, words);
+                assert!(!says.contains('{') && !words.get(does).is_empty(), "{says}");
+                assert!(
+                    numbers.iter().all(|one| says.contains(one)),
+                    "{lang}: {says}"
+                );
+            }
+            assert!(!title(&all[0], words).is_empty());
+        }
+        for (nth, idea) in all.iter().enumerate() {
+            now["ignoredAppSuggestions"] = json!(never(idea));
+            assert_eq!(some(&now).len(), 2, "{nth}");
+        }
+        // Who has hours already, or no profiles, is not offered them.
+        now["profileRules"] = json!({ "scheduleProfile": "Work" });
+        assert!(some(&now).iter().all(|one| one.kind != "hours"));
+        now["profileRules"] = Value::Null;
+        now["parts"] = json!({ "profiles": false });
+        assert!(some(&now).iter().all(|one| one.kind != "hours"));
     }
 
     #[test]

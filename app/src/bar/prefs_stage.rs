@@ -100,6 +100,9 @@ pub(crate) enum Fact {
     Colour(String, bool),
     Shelf(prefs::Shelf),
     Ideas(Vec<home::Idea>),
+    Summary(crate::rhythms::Summary),
+    /// What OpenCode thought of, from that summary.
+    Thought(crate::rhythms::Summary, Result<Value, String>),
     /// What of the dock is used the most, and out of how many days.
     Most(prefs::Most),
     Weight(crate::metrics::AppUsage),
@@ -506,6 +509,7 @@ impl Stage {
                     let all = home::worth(&now, found);
                     know(Fact::Ideas(all));
                     know(Fact::Most(most_used(&now)));
+                    know(Fact::Summary(crate::habits::summary()));
                 });
             }
             "profiles" => ask_profiles(),
@@ -607,7 +611,33 @@ impl Stage {
             Fact::Senders(all) => facts.senders = all,
             Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
             Fact::Shelf(shelf) => facts.shelf = Some(shelf),
-            Fact::Ideas(all) => facts.ideas = all,
+            Fact::Ideas(mut all) => {
+                // What was thought of stays while its page is looked at.
+                let thought = facts.ideas.drain(..).filter(|one| !one.why.is_empty());
+                let mut thought: Vec<home::Idea> = thought.collect();
+                thought.append(&mut all);
+                facts.ideas = thought;
+            }
+            Fact::Summary(summary) => facts.summary = Some(summary),
+            Fact::Thought(told, answer) => {
+                facts.thinking = false;
+                match answer {
+                    Ok(answer) => {
+                        let ignored = &self.cfg.ignored_app_suggestions;
+                        let new = home::thought(&told, &answer, ignored);
+                        facts.thought = Some(if new.is_empty() { "rhythm.nothing" } else { "" });
+                        facts.ideas.retain(|one| one.why.is_empty());
+                        facts.ideas.splice(0..0, new);
+                    }
+                    Err(error) => {
+                        facts.thought = Some(match error.as_str() {
+                            "key" => "help.key",
+                            "off" => "help.off",
+                            _ => "help.failed",
+                        });
+                    }
+                }
+            }
             Fact::Most(most) => facts.most = Some(most),
             Fact::Weight(now) => {
                 facts.weight = Some(now);
@@ -1871,6 +1901,20 @@ impl Stage {
                 }
             }
             "idea" | "idea-never" => self.use_idea(&about, what == "idea"),
+            "ideas-ask" => {
+                let facts = self.desk.prefs.as_mut().map(|open| &mut open.state.facts);
+                if let Some(facts) = facts.filter(|facts| !facts.thinking) {
+                    if let Some(told) = facts.summary.clone() {
+                        (facts.thinking, facts.thought) = (true, None);
+                        spawn(async move {
+                            use crate::assistant::help::{help, Part};
+                            let about = told.asks(native_text::current());
+                            let answer = help(Part::Ideas, crate::rhythms::RULES, about).await;
+                            know(Fact::Thought(told, answer));
+                        });
+                    }
+                }
+            }
             "recovered" => {
                 let _ = crate::settings_file::acknowledge_config_recovery();
                 ask_recovery();
@@ -2129,7 +2173,7 @@ impl Stage {
             "chosen-group" => {
                 let all = self.forget_chosen();
                 self.keep_prefs();
-                self.change(|pins| together(pins, &all));
+                self.change(|pins| together(pins, &all, ""));
                 let group = self.cfg.pinned.iter();
                 let mut group = group.filter(|pin| {
                     let inside = |child: &PinnedApp| all.contains(&child.id);
@@ -2433,6 +2477,9 @@ impl Stage {
         let (glyph, said) = match idea.kind {
             "add" => ("check", words.with("ideas.added", "name", &names)),
             "group" => ("check", words.get("ideas.grouped").to_string()),
+            "hours" => return self.give_part_of_day(&idea),
+            "out" => ("check", words.with("rhythm.outDone", "name", &names)),
+            "beside" => ("check", words.get("rhythm.besideDone").to_string()),
             _ => ("trash", words.with("ideas.removed", "names", &names)),
         };
         self.change(|pins| match idea.kind {
@@ -2441,10 +2488,73 @@ impl Stage {
                     super::pins::add(pins, None, name, path, "app");
                 }
             }
-            "group" => together(pins, &ids),
+            "group" => {
+                // One that OpenCode thought of may not be on the dock yet.
+                let there = |pins: &mut Vec<PinnedApp>, one: &(String, String, String)| match one {
+                    (name, path, id) if id.is_empty() => {
+                        super::pins::add(pins, None, name, path, "app")
+                    }
+                    (_, _, id) => id.clone(),
+                };
+                let all: Vec<_> = idea.apps.iter().map(|one| there(pins, one)).collect();
+                together(pins, &all, &idea.name);
+            }
+            "out" => {
+                super::pins::take_out(pins, &ids[0]);
+            }
+            "beside" => super::pins::after(pins, &ids[1], &ids[0]),
             _ => pins.retain(|pin| !ids.contains(&pin.id)),
         });
         self.offer_back(glyph, said, before);
+    }
+
+    /// A dock with only those apps at those hours, in a profile of its own: the
+    /// one there is stays as it is, for the rest of the time.
+    fn give_part_of_day(&mut self, idea: &home::Idea) {
+        let Some(hours) = idea.hours.clone() else {
+            return;
+        };
+        let words = words(native_text::current());
+        let name = match idea.part {
+            "" => idea.name.clone(),
+            part => words.get(&format!("rhythm.name.{part}")).to_string(),
+        };
+        let apps = idea.apps.iter();
+        let apps =
+            apps.map(|(name, path, _)| (crate::programs::of(path).key, name.clone(), path.clone()));
+        let apps: Vec<_> = apps.collect();
+        self.keep_prefs();
+        std::thread::spawn(move || {
+            let known = crate::profiles::names();
+            let is = |one: &str| known.iter().any(|own| own.eq_ignore_ascii_case(one));
+            let mut all =
+                std::iter::once(name.clone()).chain((2..99).map(|nth| format!("{name} {nth}")));
+            let name = all.find(|one| !is(one)).unwrap_or(name);
+            let done = crate::profiles::begin(&name, words.get("prof.first")).and_then(|rest| {
+                crate::config::update(|cfg| {
+                    let key = |path: &str| crate::programs::of(path).key;
+                    let mut add = |name: &str, path: &str| {
+                        let mut one = Vec::new();
+                        super::pins::add(&mut one, None, name, path, "app");
+                        one.remove(0)
+                    };
+                    cfg.pinned = crate::rhythms::only(&cfg.pinned, &apps, &key, &mut add);
+                    Ok(())
+                })?;
+                crate::profiles::give_hours(&name, &hours, &rest)
+            });
+            if let Err(error) = done {
+                log::warn!("profile: {error}");
+                return super::desk::fail("overhaul.failed");
+            }
+            let says = words.with("prof.timed", "name", &name);
+            let says = says
+                .replace("{from}", &hours.from)
+                .replace("{to}", &hours.to);
+            let page = Act::Settings(Some("profiles".into()));
+            let sees = Button::new("", words.get("assist.see"), page);
+            crate::bar::say(Note::done("clock", says).with(sees));
+        });
     }
 
     /// What is asked of Booki's own update, from its page or from a note.
@@ -2552,7 +2662,7 @@ fn programs() -> Vec<Program> {
 }
 
 /// A new group of these, where the first of them was.
-fn together(pins: &mut Vec<PinnedApp>, all: &[String]) {
+fn together(pins: &mut Vec<PinnedApp>, all: &[String], name: &str) {
     let first = pins.iter().position(|pin| {
         let inside = pin.children.iter().any(|child| all.contains(&child.id));
         inside || all.contains(&pin.id)
@@ -2560,7 +2670,10 @@ fn together(pins: &mut Vec<PinnedApp>, all: &[String]) {
     let group = PinnedApp {
         id: super::pins::new_id(),
         kind: "group".into(),
-        name: text("group.new").into(),
+        name: match name {
+            "" => text("group.new").into(),
+            name => name.into(),
+        },
         ..Default::default()
     };
     let id = group.id.clone();
