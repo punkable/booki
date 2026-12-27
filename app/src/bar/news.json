@@ -3,30 +3,40 @@
   {
    "version": "2.5.0",
    "date": "Dec 27, 2026",
-   "headline": "Updates that tell you what you gain",
+   "headline": "It understands what you want to do",
    "gains": [
     [
-     "Clear",
-     "What the next version brings, in your language and before you download it."
+     "In your words",
+     "Write «mute in 20 min» or «gym at 8» in the launcher, and it is done."
     ],
     [
-     "In sight",
-     "Each step is told, and the notch follows it with Settings closed."
+     "At hand",
+     "Your day in one panel, whole folders inside Booki, and a menu for each app."
     ],
     [
-     "When you want",
-     "Restart now, or let Booki do it when you are away."
+     "Calm",
+     "What Booki tells you is joined to what you are using, and any change can be taken back."
     ]
    ],
    "sections": [
     [
-     "refresh",
-     "Update Booki",
+     "search",
+     "In your words",
      [
-      "Updating Booki has a page of its own in Settings: the version you have, what the next one brings, its size, and every step until it is ready. It can be stopped, or skipped.",
-      "It goes on with Settings closed: the notch shows how far it is, and Booki tells you when it is ready.",
-      "You choose the moment: now, or once you have left the PC alone for ten minutes with nothing going on.",
-      "When it comes back, Booki says what changed, in a line, whichever version it is."
+      "The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.",
+      "Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.",
+      "The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.",
+      "With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes."
+     ]
+    ],
+    [
+     "folder",
+     "At hand",
+     [
+      "A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.",
+      "A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.",
+      "Widgets show their buttons when you come near: start the timer, silence, the next song.",
+      "What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is."
      ]
     ],
     [
@@ -43,10 +53,14 @@
      "sliders",
      "Settings",
      [
-      "The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left.",
+      "The first start is three steps: your apps, your style, and ready.",
+      "Home says how your dock is today; Activity keeps what you change, to go back to before; Dock and Notch show what they will do.",
+      "Profiles say why they are on, and can be put on by a game or your headphones.",
+      "Updating Booki has its own page, and tells you what you gain and each step.",
       "Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.",
       "Appearance plays each change in its viewer and tells in a line what it does, movement too.",
-      "System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone."
+      "System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.",
+      "The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left."
      ]
     ]
    ]
@@ -161,30 +175,40 @@
   {
    "version": "2.5.0",
    "date": "27 dic 2026",
-   "headline": "Actualizaciones que te dicen qué ganas",
+   "headline": "Entiende lo que quieres hacer",
    "gains": [
     [
-     "Más claro",
-     "Qué trae la versión siguiente, en tu idioma y antes de descargarla."
+     "Con tus palabras",
+     "Escribe «silenciar en 20 min» o «gimnasio a las 8» en el buscador, y queda hecho."
     ],
     [
-     "A la vista",
-     "Se ve cada paso, y el notch lo sigue con Ajustes cerrado."
+     "A mano",
+     "Tu día en un panel, las carpetas enteras dentro de Booki y un menú para cada app."
     ],
     [
-     "Cuando quieras",
-     "Reinicia ya, o deja que Booki lo haga cuando no uses el PC."
+     "Con calma",
+     "Lo que Booki te dice sale unido a lo que usas, y cualquier cambio tiene vuelta atrás."
     ]
    ],
    "sections": [
     [
-     "refresh",
-     "Actualizar Booki",
+     "search",
+     "Con tus palabras",
      [
-      "Actualizar Booki tiene su propia página en Ajustes: la versión que tienes, qué trae la siguiente, cuánto ocupa y cada paso hasta que está lista. Se puede parar, o saltar.",
-      "Sigue adelante con Ajustes cerrado: el notch enseña cuánto lleva y Booki te avisa cuando está lista.",
-      "Tú eliges el momento: ahora, o cuando lleves diez minutos sin tocar el PC y no haya nada en marcha.",
-      "Al volver, Booki te dice en una línea qué ha cambiado, sea la versión que sea."
+      "El buscador hace lo que escribes: silenciar, bloquear, abrir una app o añadir una tarea, ahora o a una hora. Y cambia ajustes ahí mismo.",
+      "Tu día, en el reloj: las tareas de hoy con su hora, tu nota, el clima y el calendario. Añade algo tal como lo dirías.",
+      "El portapapeles sabe qué es cada cosa: abre o descarga un enlace, pon un color en el dock, recuerda una fecha.",
+      "Con tu plan OpenCode Go, ayuda también ahí: frases de todo tipo, resumir o traducir un texto, separar varias tareas. Solo cuando lo pulsas, y te dice qué se envía."
+     ]
+    ],
+    [
+     "folder",
+     "A mano",
+     [
+      "Una carpeta está entera dentro de Booki: copiar, pegar, cambiar nombre, crear otra, tirar y deshacer. Los archivos entran soltándolos en su icono y salen arrastrándolos.",
+      "El clic derecho en una app empieza por lo que haces con ella: sus ventanas, su canción, su propio volumen y lo último que abriste. El resto, a un paso.",
+      "Los widgets enseñan sus botones al acercarte: empezar el temporizador, silenciar, la siguiente canción.",
+      "Lo que Booki te dice sale unido a lo que está abierto, o lo dice el propio notch en una línea, con un color según lo que es."
      ]
     ],
     [
@@ -201,10 +225,14 @@
      "sliders",
      "Ajustes",
      [
-      "El dock ya no se va mientras lo cambia el Asistente, o lo cambias tú: se queda hasta que ves cómo queda.",
+      "El primer arranque son tres pasos: tus apps, tu estilo y listo.",
+      "Inicio dice cómo está tu dock hoy; Actividad guarda lo que cambias, para volver a antes; Dock y Notch enseñan lo que harán.",
+      "Los perfiles dicen por qué están puestos, y pueden ponerse solos con un juego o con tus auriculares.",
+      "Actualizar Booki tiene su propia página, y te dice qué ganas y cada paso.",
       "Apps y widgets te propone lo que de verdad usas y no está en tu dock, con su razón y cómo decir que no; y lo nuevo en este PC, tus carpetas y los widgets que aún no tienes.",
       "Apariencia enseña cada cambio en la vista de arriba y cuenta en una línea qué hace, también el movimiento.",
-      "Sistema dice de un vistazo cómo está Booki, y va por orden: idioma e inicio, atajos, tus datos y qué hacer si algo va mal. Volver a los ajustes del principio se puede deshacer."
+      "Sistema dice de un vistazo cómo está Booki, y va por orden: idioma e inicio, atajos, tus datos y qué hacer si algo va mal. Volver a los ajustes del principio se puede deshacer.",
+      "El dock ya no se va mientras lo cambia el Asistente, o lo cambias tú: se queda hasta que ves cómo queda."
      ]
     ]
    ]
@@ -319,30 +347,40 @@
   {
    "version": "2.5.0",
    "date": "27 de dez. de 2026",
-   "headline": "Atualizações que dizem o que você ganha",
+   "headline": "Entende o que você quer fazer",
    "gains": [
     [
-     "Mais claro",
-     "O que a próxima versão traz, no seu idioma e antes de baixar."
+     "Com suas palavras",
+     "Escreva «silenciar em 20 min» ou «academia às 8h» na busca, e está feito."
     ],
     [
-     "À vista",
-     "Cada passo aparece, e o notch acompanha com os Ajustes fechados."
+     "À mão",
+     "Seu dia em um painel, as pastas inteiras no Booki e um menu para cada app."
     ],
     [
-     "Quando quiser",
-     "Reinicie já, ou deixe o Booki fazer isso quando você sair."
+     "Com calma",
+     "O que o Booki diz aparece junto ao que você usa, e qualquer mudança tem volta."
     ]
    ],
    "sections": [
     [
-     "refresh",
-     "Atualizar o Booki",
+     "search",
+     "Com suas palavras",
      [
-      "Atualizar o Booki tem uma página própria nos Ajustes: a versão que você tem, o que a próxima traz, o tamanho e cada passo até ficar pronta. Dá para parar, ou pular.",
-      "Continua com os Ajustes fechados: o notch mostra quanto falta e o Booki avisa quando fica pronta.",
-      "Você escolhe o momento: agora, ou após dez minutos sem tocar no PC e sem nada em andamento.",
-      "Ao voltar, o Booki diz em uma linha o que mudou, seja qual for a versão."
+      "A busca faz o que você escreve: silenciar, bloquear, abrir um app ou adicionar uma tarefa, agora ou em uma hora. E muda configurações ali mesmo.",
+      "Seu dia, no relógio: as tarefas de hoje com hora, sua nota, o clima e o calendário. Adicione algo como você diria.",
+      "A área de transferência sabe o que é cada coisa: abra ou baixe um link, use uma cor, lembre uma data.",
+      "Com seu plano OpenCode Go, ajuda ali também: frases de todo tipo, resumir ou traduzir um texto, separar várias tarefas. Só quando você toca, e diz o que é enviado."
+     ]
+    ],
+    [
+     "folder",
+     "À mão",
+     [
+      "Uma pasta está inteira no Booki: copiar, colar, renomear, criar outra, excluir e desfazer. Os arquivos entram soltando no ícone e saem arrastando.",
+      "O clique direito em um app começa pelo que você faz com ele: janelas, música, volume próprio e o que abriu por último. O resto, a um passo.",
+      "Os widgets mostram seus botões quando você chega perto: iniciar o timer, silenciar, a próxima música.",
+      "O que o Booki diz aparece junto ao que está aberto, ou o próprio notch diz em uma linha, com uma cor conforme o que é."
      ]
     ],
     [
@@ -359,10 +397,14 @@
      "sliders",
      "Ajustes",
      [
-      "O dock não some mais enquanto o Assistente o muda, ou você: fica até você ver como ficou.",
+      "O primeiro início são três passos: seus apps, seu estilo e pronto.",
+      "Início diz como está seu dock hoje; Atividade guarda o que você muda, para voltar; Dock e Notch mostram o que farão.",
+      "Os perfis dizem por que estão ativos, e podem entrar com um jogo ou seus fones.",
+      "Atualizar o Booki tem página própria, e diz o que você ganha e cada passo.",
       "Apps e widgets propõe o que você realmente usa e não está no dock, com o motivo e como dizer não; e o que é novo neste PC, suas pastas e os widgets que ainda não tem.",
       "Aparência mostra cada mudança na prévia de cima e conta em uma linha o que faz, também o movimento.",
-      "Sistema diz de relance como está o Booki, e está em ordem: idioma e início, atalhos, seus dados e o que fazer se algo der errado. Voltar aos ajustes iniciais pode ser desfeito."
+      "Sistema diz de relance como está o Booki, e está em ordem: idioma e início, atalhos, seus dados e o que fazer se algo der errado. Voltar aos ajustes iniciais pode ser desfeito.",
+      "O dock não some mais enquanto o Assistente o muda, ou você: fica até você ver como ficou."
      ]
     ]
    ]
@@ -477,30 +519,40 @@
   {
    "version": "2.5.0",
    "date": "27 déc. 2026",
-   "headline": "Des mises à jour qui disent ce que vous gagnez",
+   "headline": "Il comprend ce que vous voulez faire",
    "gains": [
     [
-     "Plus clair",
-     "Ce qu'apporte la version suivante, dans votre langue et avant de la télécharger."
+     "Avec vos mots",
+     "Écrivez « couper le son dans 20 min » ou « sport à 8 h », et c'est fait."
     ],
     [
-     "Bien visible",
-     "Chaque étape est indiquée, et l'encoche la suit, Réglages fermés."
+     "Sous la main",
+     "Votre journée en un panneau, des dossiers entiers dans Booki et un menu par app."
     ],
     [
-     "Quand vous voulez",
-     "Redémarrez tout de suite, ou laissez Booki le faire en votre absence."
+     "En douceur",
+     "Ce que Booki vous dit est joint à ce que vous utilisez, et tout changement s'annule."
     ]
    ],
    "sections": [
     [
-     "refresh",
-     "Mettre à jour Booki",
+     "search",
+     "Avec vos mots",
      [
-      "La mise à jour de Booki a sa propre page dans les Réglages : votre version, ce qu'apporte la suivante, sa taille et chaque étape jusqu'au bout. On peut l'arrêter, ou l'ignorer.",
-      "Elle continue, Réglages fermés : l'encoche montre où elle en est et Booki vous prévient quand elle est prête.",
-      "Vous choisissez le moment : tout de suite, ou après dix minutes sans toucher au PC et sans rien en cours.",
-      "À son retour, Booki dit en une ligne ce qui a changé, quelle que soit la version."
+      "La recherche fait ce que vous écrivez : couper le son, verrouiller, ouvrir une app ou ajouter une tâche, maintenant ou à une heure. Et elle change des réglages sur place.",
+      "Votre journée, dans l'horloge : les tâches du jour avec leur heure, votre note, la météo et le calendrier. Ajoutez comme vous le diriez.",
+      "Le presse-papiers sait ce qu'est chaque chose : ouvrir ou télécharger un lien, porter une couleur, retenir une date.",
+      "Avec votre offre OpenCode Go, il aide là aussi : toutes sortes de phrases, résumer ou traduire un texte, séparer plusieurs tâches. Seulement si vous appuyez, en disant ce qui part."
+     ]
+    ],
+    [
+     "folder",
+     "Sous la main",
+     [
+      "Un dossier est entier dans Booki : copier, coller, renommer, en créer un, jeter et annuler. Les fichiers entrent en les lâchant sur son icône et sortent en les glissant.",
+      "Le clic droit sur une app commence par ce que vous en faites : ses fenêtres, son titre, son volume et vos derniers fichiers. Le reste est à un pas.",
+      "Les widgets montrent leurs boutons à votre approche : lancer le minuteur, couper le son, titre suivant.",
+      "Ce que Booki vous dit est joint à ce qui est ouvert, ou dit par l'encoche en une ligne, d'une couleur selon ce que c'est."
      ]
     ],
     [
@@ -517,10 +569,14 @@
      "sliders",
      "Réglages",
      [
-      "Le dock ne part plus pendant que l'Assistant le change, ou vous : il reste le temps de voir le résultat.",
+      "Le premier démarrage tient en trois étapes : vos apps, votre style, et c'est prêt.",
+      "Accueil dit comment va votre dock ; Activité garde vos changements, pour revenir avant ; Dock et Encoche montrent ce qu'ils feront.",
+      "Les profils disent pourquoi ils sont là, et un jeu ou votre casque peut les mettre.",
+      "La mise à jour de Booki a sa page, et dit ce que vous gagnez et chaque étape.",
       "Apps et widgets propose ce que vous utilisez vraiment et qui n'est pas dans le dock, avec sa raison et de quoi refuser ; et les nouveautés de ce PC, vos dossiers et les widgets que vous n'avez pas.",
       "Apparence montre chaque changement dans l'aperçu et dit en une ligne ce qu'il fait, mouvement compris.",
-      "Système dit d'un coup d'œil comment va Booki, dans l'ordre : langue et démarrage, raccourcis, vos données et quoi faire en cas de problème. Revenir aux réglages d'origine peut s'annuler."
+      "Système dit d'un coup d'œil comment va Booki, dans l'ordre : langue et démarrage, raccourcis, vos données et quoi faire en cas de problème. Revenir aux réglages d'origine peut s'annuler.",
+      "Le dock ne part plus pendant que l'Assistant le change, ou vous : il reste le temps de voir le résultat."
      ]
     ]
    ]
@@ -635,30 +691,40 @@
   {
    "version": "2.5.0",
    "date": "27. Dez. 2026",
-   "headline": "Updates, die sagen, was du davon hast",
+   "headline": "Es versteht, was du tun willst",
    "gains": [
     [
-     "Klarer",
-     "Was die nächste Version bringt, in deiner Sprache und vor dem Laden."
+     "In deinen Worten",
+     "Schreib «stumm in 20 Min.» oder «Sport um 8 Uhr» in die Suche, und es ist erledigt."
     ],
     [
-     "Im Blick",
-     "Jeder Schritt wird gezeigt, und die Notch folgt ihm bei geschlossenen Einstellungen."
+     "Zur Hand",
+     "Dein Tag in einem Fenster, ganze Ordner in Booki und ein Menü je App."
     ],
     [
-     "Wann du willst",
-     "Jetzt neu starten, oder Booki macht es, wenn du weg bist."
+     "In Ruhe",
+     "Was Booki sagt, steht bei dem, was du nutzt, und jede Änderung lässt sich zurücknehmen."
     ]
    ],
    "sections": [
     [
-     "refresh",
-     "Booki aktualisieren",
+     "search",
+     "In deinen Worten",
      [
-      "Booki zu aktualisieren hat eine eigene Seite in den Einstellungen: deine Version, was die nächste bringt, ihre Größe und jeder Schritt, bis sie bereit ist. Man kann es anhalten oder überspringen.",
-      "Es läuft bei geschlossenen Einstellungen weiter: Die Notch zeigt den Stand, und Booki meldet, wenn es bereit ist.",
-      "Du wählst den Moment: jetzt, oder wenn du den PC zehn Minuten nicht berührt hast und nichts läuft.",
-      "Danach sagt Booki in einer Zeile, was sich geändert hat, bei jeder Version."
+      "Die Suche tut, was du schreibst: stumm, sperren, App öffnen oder Aufgabe anlegen, jetzt oder zu einer Uhrzeit. Und sie ändert Einstellungen gleich dort.",
+      "Dein Tag, in der Uhr: heutige Aufgaben mit Uhrzeit, deine Notiz, das Wetter und der Kalender. Füge hinzu, wie du es sagen würdest.",
+      "Die Zwischenablage weiß, was etwas ist: Link öffnen oder laden, Farbe übernehmen, an ein Datum erinnern.",
+      "Mit deinem OpenCode-Go-Plan hilft es auch dort: freie Sätze, Texte zusammenfassen oder übersetzen, mehrere Aufgaben trennen. Nur wenn du drückst, und es sagt, was mitgeht."
+     ]
+    ],
+    [
+     "folder",
+     "Zur Hand",
+     [
+      "Ein Ordner ist ganz in Booki: kopieren, einfügen, umbenennen, neu anlegen, löschen und rückgängig machen. Dateien kommen über sein Symbol hinein und per Ziehen heraus.",
+      "Der Rechtsklick auf eine App beginnt mit dem, was du damit tust: Fenster, Titel, eigene Lautstärke und zuletzt Geöffnetes. Der Rest ist einen Schritt entfernt.",
+      "Widgets zeigen ihre Knöpfe, wenn du dich näherst: Timer starten, stumm, nächster Titel.",
+      "Was Booki sagt, steht bei dem, was offen ist, oder die Notch sagt es in einer Zeile, in einer Farbe je nach Art."
      ]
     ],
     [
@@ -675,10 +741,14 @@
      "sliders",
      "Einstellungen",
      [
-      "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast.",
+      "Der erste Start hat drei Schritte: deine Apps, dein Stil, fertig.",
+      "Start sagt, wie es deinem Dock geht; Aktivität merkt sich Änderungen, um zurückzugehen; Dock und Notch zeigen, was sie tun werden.",
+      "Profile sagen, warum sie an sind, und ein Spiel oder Kopfhörer kann sie einschalten.",
+      "Booki zu aktualisieren hat eine eigene Seite und sagt, was du gewinnst, und jeden Schritt.",
       "Apps und Widgets schlägt vor, was du wirklich nutzt und nicht im Dock ist, mit Grund und einem Nein; dazu Neues auf diesem PC, deine Ordner und Widgets, die du noch nicht hast.",
       "Aussehen zeigt jede Änderung in der Vorschau und sagt in einer Zeile, was sie tut, auch bei Bewegung.",
-      "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen."
+      "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen.",
+      "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast."
      ]
     ]
    ]

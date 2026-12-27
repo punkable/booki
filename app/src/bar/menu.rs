@@ -764,6 +764,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             }
             if one.minds && on.minds == Some(true) {
                 all.push(Item::Line);
+                all.push(Item::Label(text("clip.goes")));
                 for (mind, says, _) in Mind::ALL {
                     all.push(row("sparkles", text(says), does(Clip::Mind(one.id, mind))));
                 }

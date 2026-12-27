@@ -25,9 +25,10 @@ export function previousReleases() { return [release240(), release231(), release
 export function currentRelease() {
   return { version: "2.5.0", date: "2026-12-27", headline: t("release250.headline"),
     gains: ["g1", "g2", "g3"].map((one) => [t(`release250.${one}`), t(`release250.${one}t`)]), sections: [
-    { icon: "refresh", title: t("updates.title"), notes: [t("release250.page"), t("release250.goes"), t("release250.calm"), t("release250.back")] },
+    { icon: "search", title: t("release250.words"), notes: [t("release250.does"), t("release250.day"), t("release250.clip"), t("release250.mind")] },
+    { icon: "folder", title: t("release250.hand"), notes: [t("release250.folders"), t("release250.menu"), t("release250.push"), t("release250.says")] },
     { icon: "grid", title: t("group.all"), notes: [t("release250.groupsLook"), t("release250.groupsOpen"), t("release250.groupsEdit"), t("release250.pull")] },
-    { icon: "sliders", title: t("release250.settings"), notes: [t("release250.stays"), t("release250.offers"), t("release250.viewer"), t("release250.system")] },
+    { icon: "sliders", title: t("release250.settings"), notes: [t("release250.steps"), t("release250.tells"), t("release250.why"), t("release250.allup"), t("release250.offers"), t("release250.viewer"), t("release250.system"), t("release250.stays")] },
   ] };
 }
 function release240() {

@@ -64,11 +64,11 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 |---|---|
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
-| **Folders** | Look inside, search, sort, preview photos and drag files out, without opening Explorer. |
+| **Folders** | The whole folder inside Booki: look, search, sort, preview, copy, paste, rename, throw away and undo, and drag files out, without opening Explorer. |
 | **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
-| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and actions such as lock or mute. |
-| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor. The Assistant makes one from a sentence. |
+| **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and what you write: *mute in 20 min*, *gym at 8*, *icon size*. |
+| **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor, put your headphones on or open a game. Each says why it is on. The Assistant makes one from a sentence. |
 | **Look** | Ink, glass, solid or nothing at all; light, dark, or the colours of your wallpaper. |
 | **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
 
@@ -86,7 +86,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 **With one click, and no account.** Tidy the dock, group apps by what they are, fix what is broken, add what you use and take off what you don't. It is done on your PC, there is always Undo, and it asks before anything leaves your dock.
 
-**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* *"A work mode from 9 to 18."* *"Update my programs."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
+**In your own words**, if you connect your own OpenCode Go plan. *"Darker, smaller, and hidden when I don't use it."* *"Remind me to call Ana tomorrow at 9:30."* *"A work mode from 9 to 18."* *"Update my programs."* Ask in Settings, from the launcher, or on the dock itself, where she has a widget of her own. You see each change before it is made, and then you see her make it. The same plan helps in the launcher, the clipboard (sum up, translate, correct or explain a text) and your day, only when you press it. Booki keeps to the dock, remembers what you like, and does not spend your plan on anything else.
 
 ## Light on purpose
 
