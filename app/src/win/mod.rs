@@ -51,6 +51,8 @@ pub(crate) mod displays;
 #[cfg(windows)]
 pub(crate) use devices::{device_batteries, kind_from_name};
 #[cfg(windows)]
+pub(crate) mod give;
+#[cfg(windows)]
 pub mod link_drop;
 #[cfg(windows)]
 mod logitech;

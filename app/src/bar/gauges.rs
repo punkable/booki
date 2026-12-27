@@ -148,6 +148,25 @@ fn look_finely(first: impl FnOnce() -> Result<(), crate::kin::logi::Why> + Send 
     });
 }
 
+/// A picture that was copied, as a file for a while.
+fn picture_file(id: &str) -> Option<std::path::PathBuf> {
+    let png = crate::clipboard_images::bytes(id)?;
+    let now = super::screen::now();
+    let name = super::desk::text("clip.image");
+    let when = format!(
+        "{} {:02}.{:02}.{:02}",
+        now.date(),
+        now.hour,
+        now.minute,
+        now.second
+    );
+    let folder = std::env::temp_dir().join(env!("BOOKI_DATA"));
+    std::fs::create_dir_all(&folder).ok()?;
+    let file = folder.join(format!("{name} {when}.png"));
+    std::fs::write(&file, png.as_slice()).ok()?;
+    Some(file)
+}
+
 /// OpenCode is told what a mail says, and gives back a text.
 async fn mind_mail(id: u64, rules: &'static str) -> Result<(u64, String), String> {
     use crate::assistant::help::text_of;
@@ -1218,6 +1237,7 @@ impl Stage {
                         .and_then(|panel| panel.part(at));
                     self.use_gauge(part, act, held);
                 }
+                Used::Take(at) => self.take_clip(at),
                 Used::Nudge(at, act, by) => {
                     let cell = self
                         .desk
@@ -1295,6 +1315,43 @@ impl Stage {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// Something that was copied goes into another program: a text as a text,
+    /// and a picture as a file.
+    fn take_clip(&mut self, at: usize) {
+        let Some(panel) = &mut self.desk.gauge_panel else {
+            return;
+        };
+        let id = panel
+            .sheet
+            .cells
+            .get(at)
+            .and_then(|cell| cell.id.parse().ok());
+        panel.let_go();
+        let window = panel.window().0 as isize;
+        let gauge = self.desk.gauge.as_ref();
+        let one = gauge.and_then(|gauge| gauge.clips.get(id?).cloned());
+        let Some(one) = one else { return };
+        let taken = match &one.image {
+            None => win::give::give_text(window, &one.text),
+            Some(image) => match picture_file(&image.id) {
+                Some(file) => {
+                    let path = file.to_string_lossy().into_owned();
+                    let taken = super::folders::drag_out(window, vec![path]);
+                    // Who took it has had the time to read it.
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_secs(if taken { 90 } else { 1 }));
+                        let _ = std::fs::remove_file(file);
+                    });
+                    taken
+                }
+                None => false,
+            },
+        };
+        if taken {
+            self.close_gauge();
         }
     }
 

@@ -78,6 +78,19 @@ Use-Booki 'clips' @{ captureVisible = $true } {
   Click-Named 'Copy as one'; Start-Sleep -Milliseconds 700
   $both = (Get-Clipboard) -join '|'; $both = $both -replace '\r?\n', '|'; if ($both -ne 'The first thing|14 Elm Street, third floor, the bell does not ring') { Trouble "clips: together they are $both" } else { Say 'clips: two are copied as one' }
   Click-Named 'Links'; Start-Sleep -Milliseconds 500; Save-Picture 'clips-links'
+  # And dragged into another program: a text as a text, a picture as a file.
+  Click-Named 'All'; Start-Sleep -Milliseconds 500
+  $took = Join-Path $made 'took.txt'; Remove-Item $took -ErrorAction SilentlyContinue
+  $taker = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-STA', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$form = [System.Windows.Forms.Form]::new(); `$form.Text = 'Taker'; `$form.StartPosition = 'Manual'; `$form.Location = '20,20'; `$form.Size = '260,200'; `$form.TopMost = `$true; `$form.AllowDrop = `$true; `$form.add_DragEnter({ param(`$from, `$drag) `$drag.Effect = 'Copy' }); `$form.add_DragDrop({ param(`$from, `$drag) `$files = `$drag.Data.GetData('FileDrop'); `$text = `$drag.Data.GetData('UnicodeText'); Add-Content '$took' `$(if (`$files) { 'file ' + (Get-Item `$files[0]).Length + ' ' + `$files[0] } else { 'text ' + `$text }) }); `$form.add_Shown({ `$form.Activate() }); [System.Windows.Forms.Application]::Run(`$form)"
+  Start-Sleep -Seconds 4
+  foreach ($name in 'The first thing', 'Image*') {
+    if (-not (Find-Cell $name)) { $tile = Get-Tile 'Clipboard'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1400 }
+    Press $name; Do-Mouse 2; Start-Sleep -Milliseconds 80; Point-At 400 300 12; Save-Picture "clips-goes-$($name.Substring(0, 5).Trim())"; Point-At 140 130 14; Start-Sleep -Milliseconds 250; Do-Mouse 4; Start-Sleep -Milliseconds 900
+  }
+  $all = @(Get-Content $took -ErrorAction SilentlyContinue); Say "clips: taken $($all -join ' | ')"
+  if ($all -notcontains 'text The first thing') { Trouble 'clips: the text was not taken' }
+  if (-not ($all -match '^file [1-9]\d+ .*\.png$')) { Trouble 'clips: the picture was not taken' }
+  Stop-Process -Id $taker.Id -Force -ErrorAction SilentlyContinue
 }
 Use-Booki 'clips-list' @{ clipboardCompact = $true; theme = 'light' } {
   foreach ($text in 'One line of a list', 'https://example.com/pumpkin/bread', '#3A86FF') { Set-Clipboard $text; Start-Sleep -Milliseconds 900 }; Start-Sleep -Seconds 1

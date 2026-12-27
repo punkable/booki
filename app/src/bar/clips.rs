@@ -536,7 +536,9 @@ impl Clips {
         };
         let says = format!("{} · {}", face.info, face.key);
         let card = Cell::new(at, Look::Copied(Box::new(face)), name).says(says);
-        cells.push(card.does(Act::Clip(does)).menu(Menu::Clip(which.clone())));
+        let card = card.does(Act::Clip(does)).menu(Menu::Clip(which.clone()));
+        // It can be dragged into another program.
+        cells.push(card.of(one.id.to_string()));
         // What it is good for, and all the rest, at its foot.
         let more = ("more", "library.more", Act::Menu(Menu::Clip(which)));
         let first = first.and_then(|(says, act)| {
