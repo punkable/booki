@@ -108,7 +108,7 @@ pub(crate) struct Skin {
 pub(crate) const INK_LIGHT: [f32; 2] = [0.24, 1.04];
 
 /// And behind the dew.
-pub(crate) const DEW_LIGHT: [f32; 2] = [0.6, 1.0];
+pub(crate) const DEW_LIGHT: [f32; 2] = [0.62, 1.0];
 
 impl Skin {
     /// Windows' high contrast.
@@ -328,7 +328,8 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         Style::Ink if dark => (0.3 + strength * 0.42).max(read),
         Style::Ink => (0.5 + strength * 0.36).max(read),
         // As clear as one likes: what has words has more of it under them.
-        Style::Dew if dewy => 0.32 + strength * 0.46,
+        Style::Dew if dewy && dark => 0.24 + strength * 0.44,
+        Style::Dew if dewy => 0.3 + strength * 0.46,
         Style::Dew => 0.7 + strength * 0.26,
         Style::Bare => 0.0,
     };

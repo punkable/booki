@@ -342,7 +342,7 @@ function Test-Own {
   $script:keeps = $null; Stop-Settings 'prefs-own'
 }
 # The widgets in their shapes, and the gallery where they are chosen.
-function Test-Shapes {
+function Test-Shapes([bool]$Dew = $false) {
   $t = $names['es']['text']; $today = Get-Date -Format 'yyyy-MM-dd'; $env:BOOKI_LOUD = '40'
   $env:BOOKI_SAMPLE = @{ media = @{ title = 'Marea'; artist = 'Costa Norte'; playing = $true; position_ms = 60000; duration_ms = 200000 }; volume = @(40, $false); battery = @(80, $false)
     devices = @(@{ name = 'Cascos'; level = 80; kind = 'headset' }, @{ name = 'Raton'; level = 45; kind = 'mouse' }, @{ name = 'Teclado'; level = 14; kind = 'keyboard' }) } | ConvertTo-Json -Depth 6 -Compress
@@ -356,13 +356,21 @@ function Test-Shapes {
     'pc' = @((& $one 'a' 'system' 'hoops' 0), (& $one 'b' 'system' 'graph' 2), (& $one 'c' 'devices' 'hoops' 3), (& $one 'd' 'devices' 'name' 2), (& $one 'e' 'battery' 'level' 1), (& $one 'f' 'battery' 'hoop' 1))
     'sky' = @((& $one 'a' 'weather' 'small' 1 $place), (& $one 'b' 'weather' 'now' 2 $place), (& $one 'c' 'weather' 'more' 3 $place), (& $one 'd' 'weather' 'hours' 3 $place), (& $one 'e' 'clock' 'sky' 3))
     'rest' = @((& $one 'a' 'notes' 'text' 3 @{ note = "Compra`nPan, leche y cafe" }), (& $one 'b' 'notes' 'sheet' 1 @{ note = 'x' }), (& $one 'c' 'wifi' 'name' 2), (& $one 'd' 'bluetooth' 'icon' 1), (& $one 'e' 'clipboard' 'text' 3), (& $one 'f' 'winsettings' 'icon' 1)) }
-  foreach ($row in $rows.Keys) { foreach ($tone in $(if ($row -in 'clock', 'song') { 'dark', 'light' } else { 'dark' })) {
+  foreach ($row in $(if ($Dew) { @() } else { $rows.Keys })) { foreach ($tone in $(if ($row -in 'clock', 'song') { 'dark', 'light' } else { 'dark' })) {
     $script:keeps = @{ pinned = $rows[$row]; autoHideMode = 'off'; iconSize = 56; language = 'es'; theme = $tone }; Start-Settings "prefs-shapes-$row-$tone" $tone '' $true; Start-Sleep 7; $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 500; Save-Screen "shapes-$row-$tone"; if ($row -in 'sky', 'day') { $null = Push-At (Find-On 'BookiHands' $(if ($row -eq 'sky') { "$($t['w.weather'])*" } else { "$($t['w.clock'])*" })); Start-Sleep 3; Save-Screen "shapes-$row-panel" }; Stop-Settings "prefs-shapes-$row-$tone" } }
-  # The dew: the bar, what opens and its page, by night and by day.
-  foreach ($tone in 'dark', 'light') {
-    $script:keeps = @{ pinned = $rows['clock']; autoHideMode = 'off'; iconSize = 56; language = 'es'; theme = $tone; surfaceStyle = 'dew'; colorSource = 'wallpaper'; springs = $true; materialStrength = 60 }; Start-Settings "prefs-dew-$tone" $tone '' $true; Start-Sleep 7; $null = Push-At (Find-On 'BookiHands' "$($t['w.clock'])*"); Start-Sleep 2; Save-Screen "dew-$tone"; Send-Keys '{ESC}'; Stop-Settings "prefs-dew-$tone"
-    Start-Settings "prefs-dew-page-$tone" $tone 'appearance' $true; Start-Sleep 6; Save-Screen "dew-page-$tone"; Stop-Settings "prefs-dew-page-$tone"
+  # The dew: the bar, what opens and its page, by night and by day. There is no graphics card to blur with: Booki is told what is behind.
+  Add-Type -Namespace Booki -Name Ground -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfoW(uint what, uint a, string file, uint how);' -ErrorAction SilentlyContinue
+  $walls = @(Get-ChildItem 'C:/Windows/Web/Wallpaper' -Recurse -Filter *.jpg | Sort-Object FullName); Say "walls: $(($walls | ForEach-Object { $_.FullName.Substring(25) }) -join ', ')"
+  $was = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper; $grounds = @($was) + @($walls | Where-Object { $_.DirectoryName -match 'Theme' } | Select-Object -First 3 | ForEach-Object FullName); $at = 0
+  foreach ($ground in $grounds) { if (-not $ground -or -not (Test-Path $ground)) { continue }; $at++
+    $null = [Booki.Ground]::SystemParametersInfoW(20, 0, $ground, 3); $env:BOOKI_BEHIND = $ground; Start-Sleep 2
+    foreach ($tone in 'dark', 'light') {
+      $script:keeps = @{ pinned = @($rows['song'] | Select-Object -Skip 1 -First 2) + @($rows['clock'] | Select-Object -First 1) + @($rows['pc'] | Select-Object -Skip 2 -First 1) + @(@{ id = 'timer'; kind = 'widget'; widget = 'focus'; style = $some }); autoHideMode = 'off'; iconSize = 56; language = 'es'; theme = $tone; surfaceStyle = 'dew'; colorSource = 'wallpaper'; springs = $true; materialStrength = 60; cornerRadius = 18 }
+      Start-Settings "prefs-dew-$at-$tone" $tone '' $true; Start-Sleep 8; $null = Push-At (Find-On 'BookiHands' 'Enfoque*' ); Start-Sleep 2; Save-Screen "dew-$at-$tone"; Send-Keys '{ESC}'; Stop-Settings "prefs-dew-$at-$tone"
+    }
+    if ($at -eq 1) { Start-Settings 'prefs-dew-page' 'dark' 'appearance' $true; Start-Sleep 6; Save-Screen 'dew-page'; Stop-Settings 'prefs-dew-page' }
   }
+  $null = [Booki.Ground]::SystemParametersInfoW(20, 0, $was, 3); $env:BOOKI_BEHIND = $null; if ($Dew) { Remove-Item Env:BOOKI_SAMPLE, Env:BOOKI_LOUD; $script:keeps = $null; return }
   $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; $script:more = @((& $one 'song' 'media' 'song' 3), (& $one 'loud' 'volume' 'level' 1)); Start-Settings 'prefs-gallery' 'dark' '' $true; Start-Sleep 8
   $style = { param($id) ((Read-Config).pinned | Where-Object id -eq $id).style }
   $clock = Find-On 'BookiHands' "$($t['w.clock'])*"; $null = [Booki.Win]::SetCursorPos($clock[0], $clock[1]); Start-Sleep -Milliseconds 300; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Screen 'gallery-menu'
@@ -523,6 +531,7 @@ function Test-System {
   Stop-Settings 'prefs-system'
 }
 if ($Only -eq 'shapes') { Test-Shapes; return }
+if ($Only -eq 'dew') { Test-Shapes $true; return }
 if ($Only -eq 'smart') { Test-Smart; Test-Steps; Test-Own; return }
 if ($Only -eq 'says') { Test-Says; Test-Pushes; Test-Files; return }
 if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }

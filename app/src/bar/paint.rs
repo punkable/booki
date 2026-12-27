@@ -169,7 +169,11 @@ impl Paint {
         let picture = picture.as_ref()?;
         let [x, y, ..] = *STANDS.lock().ok()?;
         Some((|| {
-            let screen = [0.0, 0.0, 1920.0, 1080.0];
+            use windows::Win32::UI::WindowsAndMessaging::{
+                GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN,
+            };
+            let side = |what| unsafe { GetSystemMetrics(what) }.max(1) as f32;
+            let screen = [0.0, 0.0, side(SM_CXSCREEN), side(SM_CYSCREEN)];
             let surface = self.surface([screen[2], screen[3]])?;
             self.draw(&surface, 1.0, |pen| {
                 pen.through(picture, screen, screen, Corner::Round(0.0))
