@@ -792,6 +792,18 @@ impl Pen<'_> {
         Ok(())
     }
 
+    /// A colour that goes along a card and fades, from one place to another.
+    pub(super) fn washed(
+        &self,
+        at: Box4,
+        (colour, much): Tint,
+        [from, to]: [f32; 2],
+    ) -> Result<()> {
+        let all = [(0.0, (colour, much)), (1.0, (colour, 0.0))];
+        let ends = [[at[0] + from, at[1]], [at[0] + to, at[1]]];
+        self.poured_along(at, Corner::Round(0.0), &all, None, ends)
+    }
+
     /// Colours from one end of a shape to the other.
     pub(super) fn along(
         &self,
@@ -1508,6 +1520,23 @@ impl Pixels {
     }
 
     /// Its colours as an effect leaves them: how much colour, and how much light.
+    /// The colour it is remembered by: the more of one it has, the more a point
+    /// counts.
+    pub(super) fn colour(&self) -> crate::colour::Rgb {
+        let step = (self.data.len() / 4 / 4096).max(1) * 4;
+        let (mut sum, mut all) = ([0.0_f32; 3], 0.0_f32);
+        for at in (0..self.data.len().saturating_sub(3)).step_by(step) {
+            // Blue goes first in here.
+            let [b, g, r] = [0, 1, 2].map(|part| f32::from(self.data[at + part]));
+            let far = r.max(g).max(b) - r.min(g).min(b);
+            let much = 0.02 + (far / 255.0).powi(2);
+            for (sum, part) in sum.iter_mut().zip([r, g, b]) {
+                *sum += part * much;
+            }
+            all += much;
+        }
+        sum.map(|part| (part / all.max(0.001)) as u8)
+    }
     pub(super) fn coloured(mut self, how: [f32; 2]) -> Self {
         let all = super::vivid::matrix(how);
         for one in self.data.as_chunks_mut::<4>().0 {

@@ -526,6 +526,7 @@ fn rank(pen: &Pen, sample: &Sample, poses: &[Pose], mood: &Mood) -> Result<()> {
         launching: false,
         end: false,
         goes: false,
+        still: true,
         find: mood.find,
     };
     let whole = if upright {

@@ -127,7 +127,7 @@ fn edge(pen: &Pen, at: Box4, corner: f32, part: f32, tint: Tint) -> Result<()> {
     pen.svg(&line(long * part.clamp(0.0, 1.0)), at, tint.1)
 }
 
-/// A round button that is always there.
+/// A button that is always there.
 fn button(pen: &Pen, glyph: &str, at: Box4, look: &Look) -> Result<()> {
     let round = Corner::Round(at[3] / 2.0);
     pen.plate(at, round, (look.skin.accent, 1.0))?;

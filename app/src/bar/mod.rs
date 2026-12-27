@@ -120,6 +120,8 @@ mod skin;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod sky;
 mod sky_art;
+#[cfg(windows)]
+mod songs;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod spell;
 mod sums;

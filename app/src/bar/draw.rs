@@ -32,6 +32,8 @@ pub(super) struct Look<'a> {
     pub end: bool,
     /// It can be taken off with the button at its corner.
     pub goes: bool,
+    /// Nothing moves there: a picture of it, or animations are off.
+    pub still: bool,
     pub find: Find<'a>,
 }
 
@@ -438,6 +440,7 @@ fn alone<'a>(skin: &'a Skin, find: Find<'a>, size: f32, over: bool) -> Look<'a> 
         launching: false,
         end: false,
         goes: false,
+        still: true,
         find,
     }
 }
@@ -575,7 +578,10 @@ fn tile_corner(at: Box4, look: &Look) -> Corner {
 }
 fn corner_of([_, _, w, h]: Box4, look: &Look) -> f32 {
     // Of a small one, the same part and no more: it is never a circle.
-    (look.skin.tile_radius + 2.0).min(w.min(h) * 0.4)
+    // As far from the corner of the bar as from its sides (`layout.rs`).
+    (look.skin.radius - super::layout::PAD - 1.0)
+        .max(3.0)
+        .min(w.min(h) * 0.4)
 }
 /// What a widget stands on, and an app if it is wanted: a veil of light and an
 /// edge that is hardly there.
@@ -824,87 +830,16 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
                 pen.words(line, [x, top + first + 1.0, wide, second], how, wear.quiet)?;
             }
         }
-        Body::Player {
-            title,
-            artist,
-            playing,
-            art_id,
-            ..
-        } => {
-            let face = face_box(at, size, vertical);
-            let corner = Corner::Soft(size * 0.24);
-            let art = (!art_id.is_empty())
-                .then(|| (look.find)(&Picture::Data(format!("art:{art_id}"))))
-                .flatten();
-            match (art, &card.player) {
-                (Some(pixels), _) => pen.cover(&pixels, face, corner)?,
-                (None, Some(path)) if (look.find)(path).is_some() => {
-                    if let Some(pixels) = (look.find)(path) {
-                        pen.icon(&pixels, face, false)?;
-                    }
-                }
-                _ => {
-                    pen.plate(face, corner, (card.tint, 1.0))?;
-                    pen.glyph("music", centered(face, face[2] * 0.5), (WHITE, 1.0))?;
-                }
-            }
-            if !vertical && !small {
-                let all = look.over || card.form == "buttons";
-                let buttons = player_buttons(at, size, all);
-                let x = face[0] + face[2] + size * 0.18;
-                // With its three buttons a small one has no room for the
-                // song: its whole name is over the bar meanwhile.
-                let named = !all || room_for_song(at, size) >= SONG * size;
-                let wide =
-                    buttons.last().map_or(at[0] + at[2], |(_, first)| first[0]) - size * 0.1 - x;
-                let (first, second) = (size * 0.35, size * 0.25);
-                let up = if card.part.is_some() {
-                    size * 0.06
-                } else {
-                    0.0
-                };
-                let top = at[1] + (size - first - second - 1.0) / 2.0 - up;
-                if named {
-                    pen.words(
-                        title,
-                        [x, top, wide, first],
-                        Type::new(size * 0.26, 600),
-                        (wear.ink, 1.0),
-                    )?;
-                    pen.words(
-                        artist,
-                        [x, top + first + 1.0, wide, second],
-                        Type::new(size * 0.2, 600),
-                        wear.quiet,
-                    )?;
-                    if let Some(part) = card.part.filter(|_| wide > size * 0.4) {
-                        let bar = [x, at[1] + size * 0.84, wide, (size * 0.06).max(2.0)];
-                        let round = Corner::Round(bar[3] / 2.0);
-                        pen.plate(bar, round, wear.track)?;
-                        let full = [bar[0], bar[1], wide * part, bar[3]];
-                        pen.plate(full, round, wear.tint(look.skin.mark))?;
-                    }
-                }
-                for (what, button) in buttons {
-                    let ink = if what == "toggle" {
-                        pen.plate(
-                            button,
-                            Corner::Round(button[2] / 2.0),
-                            (look.skin.accent, 1.0),
-                        )?;
-                        (look.skin.on_accent, 1.0)
-                    } else {
-                        (wear.ink, 1.0)
-                    };
-                    let glyph = match what {
-                        "toggle" if *playing => "media:pause",
-                        "toggle" => "media:play",
-                        "prev" => "media:prev",
-                        _ => "media:next",
-                    };
-                    pen.glyph(glyph, centered(button, size * 0.27), ink)?;
-                }
-            }
+        Body::Player { .. } => {
+            let inks = super::songs::Inks {
+                ink: wear.ink,
+                quiet: wear.quiet,
+                track: wear.track,
+                mark: wear.tint(look.skin.mark),
+                solid: wear.solid,
+                corner: corner_of(at, look),
+            };
+            super::songs::player(pen, card, at, look, &inks)?;
         }
     }
     marked(pen, card, at, size, wear.quiet)
@@ -946,42 +881,6 @@ pub(super) fn wide_buttons(
         (what, button)
     };
     actions.iter().rev().map(place).collect()
-}
-
-/// The buttons of the player, the last one first; the two at the sides are
-/// only there while the pointer is on the card.
-pub(super) fn player_buttons(at: Box4, size: f32, over: bool) -> Vec<(&'static str, Box4)> {
-    let room = room_for_song(at, size);
-    let mut right = at[0] + at[2] - size * 0.12;
-    if over && room < SONG * size {
-        // In the middle of what the song leaves.
-        right -= room.max(0.0) / 2.0;
-    }
-    let all = if over {
-        &PLAYER[..]
-    } else {
-        &[("toggle", 0.56)]
-    };
-    all.iter()
-        .map(|&(what, part)| {
-            let side = size * part;
-            right -= side;
-            let button = [right, at[1] + (size - side) / 2.0, side, side];
-            right -= 2.0;
-            (what, button)
-        })
-        .collect()
-}
-
-const PLAYER: [(&str, f32); 3] = [("next", 0.44), ("toggle", 0.56), ("prev", 0.44)];
-/// Less than this, by the size of the bar, says nothing of a song.
-const SONG: f32 = 1.3;
-
-/// What is left between the cover and the three buttons.
-fn room_for_song(at: Box4, size: f32) -> f32 {
-    let face = face_box(at, size, false);
-    let buttons: f32 = PLAYER.iter().map(|(_, part)| size * part + 2.0).sum();
-    at[0] + at[2] - size * 0.12 - buttons - (face[0] + face[2])
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1078,20 +977,4 @@ fn rings_card(
         pen.words(up, [from, top + line + 2.0, wide, line], how, wear.quiet)?;
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_buttons_of_the_player_never_touch_its_cover() {
-        for (long, size) in [(156.0, 48.0), (96.0, 32.0), (330.0, 48.0), (250.0, 80.0)] {
-            let at = [10.0, 0.0, long, size];
-            let face = face_box(at, size, false);
-            let buttons = player_buttons(at, size, true);
-            assert!(buttons[2].1[0] >= face[0] + face[2] - 0.5, "{long} {size}");
-            assert!(buttons[0].1[0] + buttons[0].1[2] <= at[0] + long);
-        }
-    }
 }

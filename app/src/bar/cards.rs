@@ -413,6 +413,8 @@ pub(crate) struct Card {
     pub art: Option<super::forms::Art>,
     /// How far the song is, where it is told.
     pub part: Option<f32>,
+    /// What is gone of a song and all of it, as they are read.
+    pub times: Option<[String; 2]>,
 }
 
 /// The glyph of a widget inside a group.
@@ -779,6 +781,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         form: super::forms::form_of(pin, cells(pin)),
         art: None,
         part: None,
+        times: None,
     };
     let mut here = true;
     let wide = matches!(style.number("span"), Some(span) if span >= 2.0);
@@ -1064,7 +1067,13 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         _ => {}
     }
     card.gone = !here && style.on("hideWhenUnavailable");
-    if card.form == "track" {
+    if matches!(card.form, "song" | "buttons" | "track") {
+        let clock = |ms: f32| {
+            let all = (ms / 1000.0) as u64;
+            format!("{}:{:02}", all / 60, all % 60)
+        };
+        let tells = card.form == "track";
+        let times = &mut card.times;
         card.part = on.seen.media.as_ref().and_then(|song| {
             let whole = song.duration_ms.filter(|whole| *whole > 0)? as f32;
             let since = if song.playing {
@@ -1073,6 +1082,10 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 0
             };
             let at = song.position_ms? as f32 + since.max(0) as f32;
+            let at = at.min(whole);
+            if tells {
+                *times = Some([clock(at), clock(whole)]);
+            }
             // By steps that are seen: it is not painted for each second.
             Some(((at / whole).clamp(0.0, 1.0) * 60.0).round() / 60.0)
         });

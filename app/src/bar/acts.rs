@@ -71,6 +71,9 @@ pub(super) fn pointer_at() -> Option<[i32; 2]> {
     Some([at.x, at.y])
 }
 
+/// What came with the pointer is seen after this long.
+const SEEN: Duration = Duration::from_millis(220);
+
 impl Stage {
     fn pin(&self, id: &str) -> Option<PinnedApp> {
         self.cfg.pinned.iter().find(|pin| pin.id == id).cloned()
@@ -432,9 +435,14 @@ impl Stage {
         ];
         let buttons = match &shown.tile.face {
             Face::Card(card) => match &card.body {
-                // Only its cover: it opens.
-                cards::Body::Player { .. } if place[2] < self.layout.size * 1.5 => return None,
-                cards::Body::Player { .. } => draw::player_buttons(place, self.layout.size, true),
+                cards::Body::Player { .. } => {
+                    // Only its cover: who comes and clicks at once opens it.
+                    let small = place[2] < self.layout.size * 1.5;
+                    if small && self.over_since.elapsed() < SEEN {
+                        return None;
+                    }
+                    super::songs::buttons(place, self.layout.size, true)
+                }
                 _ => return self.push(card, [along - place[0], across - place[1]]),
             },
             Face::Wide { actions, .. } => draw::wide_buttons(place, self.layout.size, actions),
@@ -461,7 +469,6 @@ impl Stage {
             let five = cards::go_five(wide, self.layout.size);
             return five.is_some_and(on).then_some("five");
         }
-        const SEEN: Duration = Duration::from_millis(220);
         if self.over_since.elapsed() < SEEN {
             return None;
         }

@@ -1,5 +1,8 @@
 //! Where everything goes, in units that Windows' scale turns into pixels.
 
+/// The air between the edge of the bar and what is on it: the same all
+/// around, or a widget at its end is seen out of place.
+pub(crate) const PAD: f32 = 8.0;
 /// Icons do not get smaller than this: past it the bar scrolls.
 const LEAST: f32 = 30.0;
 /// What the bar keeps free of the screen at its ends.
@@ -97,8 +100,8 @@ impl Layout {
 
 fn arrange(items: &[Length], how: Measures, size: f32) -> Layout {
     let (gap, pad) = match (how.compact, how.vertical) {
-        (false, false) => (how.gap, [10.0, 8.0]),
-        (false, true) => (how.gap, [8.0, 6.0]),
+        (false, false) => (how.gap, [PAD, PAD]),
+        (false, true) => (how.gap, [6.0, 6.0]),
         (true, false) => (how.gap * 0.6, [6.0, 4.0]),
         (true, true) => (how.gap * 0.6, [6.0, 4.0]),
     };
@@ -227,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn it_measures_what_the_page_measures() {
+    fn the_air_around_is_the_same_on_every_side() {
         // Three icons, a line and a clock two icons wide.
         let items = [
             Length::Icon,
@@ -238,9 +241,10 @@ mod tests {
         ];
         let bar = layout(&items, HOW, 1920.0, "center");
         let at: Vec<f32> = bar.places.iter().map(|place| place.at).collect();
-        assert_eq!(at, [11.0, 65.0, 119.0, 173.0, 203.0]);
+        assert_eq!(at, [9.0, 63.0, 117.0, 171.0, 201.0]);
         assert_eq!(bar.places[4].length, 102.0);
-        assert_eq!([bar.length, bar.depth], [316.0, 66.0]);
+        assert_eq!([bar.length, bar.depth], [312.0, 66.0]);
+        assert_eq!(bar.pad[0], bar.pad[1]);
         // Standing up everything is one icon wide.
         let tall = Measures {
             vertical: true,
@@ -267,7 +271,7 @@ mod tests {
             ..HOW
         };
         assert_eq!(layout(&some, scrolls, 1280.0, "center").size, 48.0);
-        assert_eq!(layout(&[], HOW, 1280.0, "center").length, 22.0);
+        assert_eq!(layout(&[], HOW, 1280.0, "center").length, 18.0);
     }
 
     #[test]
@@ -275,8 +279,8 @@ mod tests {
         let bar = layout(&[Length::Icon, Length::Icon], HOW, 1920.0, "center");
         assert_eq!(bar.at(5.0), None);
         assert_eq!(bar.at(12.0), Some(0));
-        assert_eq!(bar.at(61.0), Some(0));
-        assert_eq!(bar.at(63.0), Some(1));
+        assert_eq!(bar.at(59.0), Some(0));
+        assert_eq!(bar.at(61.0), Some(1));
         assert_eq!(bar.at(120.0), None);
     }
 

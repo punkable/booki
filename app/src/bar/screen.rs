@@ -20,7 +20,7 @@ use super::words::{words, Now};
 use super::{cards, paint::Pixels, Call};
 use crate::config::{self, Config};
 use crate::{dock_window, native_text, win};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -50,8 +50,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionDrawingSurface, CompositionEasingFunction, CompositionRoundedRectangleGeometry,
-    CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
+    AnimationIterationBehavior, CompositionDrawingSurface, CompositionEasingFunction,
+    CompositionRoundedRectangleGeometry, CompositionSurfaceBrush, ContainerVisual, SpriteVisual,
 };
 use windows_numerics::{Vector2, Vector3};
 
@@ -261,6 +261,8 @@ pub(super) struct Shown {
     pub visual: SpriteVisual,
     /// How far it still is from its place, along the bar.
     pub shift: f32,
+    /// The bars that dance while it plays, moved by Windows.
+    bars: RefCell<Option<(ContainerVisual, [u32; 5])>>,
     faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
     face: usize,
 }
@@ -1022,6 +1024,7 @@ impl Stage {
             faces,
             face: 0,
             shift: 0.0,
+            bars: RefCell::default(),
         })
     }
 
@@ -1080,6 +1083,7 @@ impl Stage {
             launching: acts::starting(self, shown),
             end: self.end.as_ref() == Some(&shown.tile.id),
             goes: self.gallery_open(),
+            still: !self.world.animations,
             find: &find,
         };
         let width = if self.vertical() {
@@ -1099,6 +1103,83 @@ impl Stage {
                 log::warn!("bar: {} was not drawn: {error}", shown.tile.name);
             }
         }
+        if let Err(error) = self.dance(shown, width, &look) {
+            log::debug!("bar: {error}");
+        }
+    }
+
+    /// The bars of what plays: made once, and from there on it is Windows that
+    /// moves them. Nothing is painted because they dance.
+    fn dance(&self, shown: &Shown, width: f32, look: &Look) -> Result<()> {
+        use super::songs;
+        let size = look.size;
+        let card = match &shown.tile.face {
+            Face::Card(card) if !look.over && !look.still && !self.vertical() => Some(card),
+            _ => None,
+        };
+        let card = card.filter(|card| songs::dances(card, width, size));
+        let mut kept = shown.bars.borrow_mut();
+        let Some(card) = card else {
+            if let Some((bars, _)) = kept.take() {
+                shown.visual.Children()?.Remove(&bars)?;
+            }
+            return Ok(());
+        };
+        let ink = songs::bars_ink(card, look);
+        let scale = self.scale;
+        let is = [width, size, scale].map(f32::to_bits);
+        let is = [
+            is[0],
+            is[1],
+            is[2],
+            u32::from(ink[0]) << 8 | u32::from(ink[1]),
+            ink[2].into(),
+        ];
+        if kept.as_ref().is_some_and(|(_, was)| *was == is) {
+            return Ok(());
+        }
+        if let Some((bars, _)) = kept.take() {
+            shown.visual.Children()?.Remove(&bars)?;
+        }
+        let compositor = &self.paint.compositor;
+        let all = compositor.CreateContainerVisual()?;
+        let [left, middle] = songs::dances_at([ROOM, ROOM, width, size], size);
+        let [wide, tall] = songs::BAR.map(|side| (side * size * scale).round().max(2.0));
+        let colour = windows::UI::Color {
+            A: 255,
+            R: ink[0],
+            G: ink[1],
+            B: ink[2],
+        };
+        let brush = compositor.CreateColorBrushWithColor(colour)?;
+        // None goes with another: they are different long.
+        let steps = [
+            (0.92, [0.35, 0.8, 0.45, 0.95]),
+            (1.14, [0.7, 0.3, 1.0, 0.5]),
+            (0.84, [1.0, 0.45, 0.75, 0.3]),
+            (1.26, [0.5, 0.95, 0.35, 0.8]),
+            (1.02, [0.8, 0.4, 0.9, 0.55]),
+        ];
+        for (nth, (long, ways)) in steps.into_iter().enumerate() {
+            let bar = compositor.CreateSpriteVisual()?;
+            bar.SetBrush(&brush)?;
+            bar.SetSize(Vector2::new(wide, tall))?;
+            let x = ((left + nth as f32 * songs::step(size)) * scale).round();
+            bar.SetOffset(Vector3::new(x, (middle * scale - tall / 2.0).round(), 0.0))?;
+            bar.SetCenterPoint(Vector3::new(0.0, tall / 2.0, 0.0))?;
+            let moves = compositor.CreateVector3KeyFrameAnimation()?;
+            for (at, way) in ways.iter().chain(&ways[..1]).enumerate() {
+                let part = at as f32 / ways.len() as f32;
+                moves.InsertKeyFrame(part, Vector3::new(1.0, *way, 1.0))?;
+            }
+            moves.SetDuration(Duration::from_secs_f32(long).into())?;
+            moves.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+            bar.StartAnimation(windows::core::h!("Scale"), &moves)?;
+            all.Children()?.InsertAtTop(&bar)?;
+        }
+        shown.visual.Children()?.InsertAtTop(&all)?;
+        *kept = Some((all, is));
+        Ok(())
     }
 
     /// The fill and the outline of the bar, its shadow and the blur behind it.
