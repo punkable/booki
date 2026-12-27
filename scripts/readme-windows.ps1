@@ -238,6 +238,21 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
         Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; Mark 'menuShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900
         & $press 'clock' $clock; Mark 'clockShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Slide-To 960 420 200
         Mark 'finds'; [System.Windows.Forms.SendKeys]::SendWait('^% '); Start-Sleep -Milliseconds 1100; Mark 'findsShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 900; Mark 'end' } }
+    # Through the pages of one thing: folders in a folder, a folder in a group, a menu, the months.
+    $trips = Join-Path $env:USERPROFILE 'Documents/Trips'; $few = @(Get-ChildItem $photos -File | Select-Object -First 9)
+    foreach ($one in 'Lisbon', 'Kyoto', 'Oslo', 'Lisbon/Day 1', 'Lisbon/Day 2') { $null = New-Item -ItemType Directory -Force (Join-Path $trips $one) }
+    foreach ($one in 'Tickets.pdf', 'Budget.xlsx', 'Lisbon/Hotel.docx', 'Lisbon/Map.txt', 'Lisbon/Ideas.txt', 'Lisbon/Day 2/Notes.txt') { Set-Content (Join-Path $trips $one) 'x' }
+    foreach ($one in $few) { Copy-Item $one.FullName (Join-Path $trips 'Lisbon/Day 1') }
+    $mixed = & $inside 'plans' 'Plans' '#3f7f78' @('Mail', 'Maps', 'Notes'); $mixed.children = @($mixed.children) + @(@{ id = 'plans-trips'; kind = 'folder'; name = 'All trips'; path = $trips })
+    $walks = @(@{ id = 'trips'; kind = 'folder'; name = 'Trips'; path = $trips }, $mixed) + @($nice)
+    Use-Booki 'moves-walk' (@{ theme = 'light'; pinned = $walks; magnification = $false } + $ink) '' { & $away
+      $folder = Find-Tile 'Trips*'; $group = Find-Tile 'Plans*'; $app = Find-Tile 'Mail*'; $clock = Find-Tile 'Clock*'
+      $in = { param($Mark, $Name) $one = Find-In 'BookiPanel' $Name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 350; Mark $Mark; Push-Button; Start-Sleep -Milliseconds 800 } else { Say "TROUBLE walk: there is no $Name" } }
+      Film-It 'moves-walk' { param($watch)
+        & $press 'folder' $folder; & $in 'enters' 'Lisbon'; & $in 'deeper' 'Day 1'; & $in 'back' 'Back*'; & $in 'first' 'Trips'; Mark 'shuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 700
+        & $press 'group' $group; & $in 'fromGroup' 'All trips'; & $in 'inGroup' 'Kyoto'; & $in 'up' 'Back*'; & $in 'toGroup' 'Back*'; Mark 'groupShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 700
+        Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; & $in 'more' 'More*'; & $in 'lessMenu' 'Back*'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
+        & $press 'clock' $clock; & $in 'nextMonth' 'Next month*'; & $in 'monthBack' 'Previous month*'; Mark 'end'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } }
     # With the dock out of the notch, and with nothing that moves.
     foreach ($how in 'fluid', 'none') {
       Use-Booki "moves-$how" (@{ theme = 'light'; pinned = $nice; magnification = $false; animations = ($how -ne 'none'); autoHideMode = 'edge'; notchMode = 'floating' } + $ink) '' { & $away
@@ -252,7 +267,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
         $undo = Find-In 'BookiPanel' 'Undo*'; if ($undo) { Slide-To $undo[0] $undo[1] 200; Mark 'undo'; Push-Button; Start-Sleep -Milliseconds 1200 } else { Say 'moves: there is no Undo' }; Mark 'end' } }
     Use-Booki 'moves-prefs' (@{ theme = 'light'; pinned = $nice } + $ink) 'notch' { & $away
       $in = { param($Name) $one = Find-In 'BookiPanel' $Name; if ($one) { Slide-To $one[0] $one[1] 200; Start-Sleep -Milliseconds 300; Mark $Name; Push-Button; Start-Sleep -Milliseconds 700 } else { Say "moves: there is no $Name" } }
-      Film-It 'moves-prefs' { param($watch) & $in 'Focus timer'; & $in 'Floating notch'; & $in 'Hide and place'; & $in 'Hide in fullscreen'; & $in 'Never'; & $in 'Appearance'; & $in 'Home'; Mark 'end' } }
+      Film-It 'moves-prefs' { param($watch) & $in 'Focus timer'; & $in 'Floating notch'; & $in 'Hide and place'; & $in 'Hide in fullscreen'; & $in 'Never'; & $in 'Appearance'; & $in 'Apps and widgets'; & $in 'Home'; & $in 'Activity*'; & $in 'Home'; Mark 'end' } }
     # Over the taskbar; and with it hidden by Windows, from the end of the screen.
     Add-Type -Namespace Booki -Name Tray -MemberDefinition '[StructLayout(LayoutKind.Sequential)] public struct Data { public int size; public System.IntPtr window; public uint call; public uint edge; public int l, t, r, b; public System.IntPtr param; } [DllImport("shell32.dll")] public static extern System.IntPtr SHAppBarMessage(uint what, ref Data data);'
     $tray = [Booki.Desk]::FindWindowW('Shell_TrayWnd', [NullString]::Value); $null = [Booki.Desk]::ShowWindow($tray, 5)

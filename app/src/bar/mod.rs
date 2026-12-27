@@ -132,6 +132,7 @@ pub(crate) mod tiles;
 mod turns;
 #[cfg(windows)]
 mod vivid;
+mod walks;
 mod warmth;
 mod wave;
 pub(crate) mod wishes;

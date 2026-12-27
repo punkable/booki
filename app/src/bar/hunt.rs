@@ -708,6 +708,8 @@ impl Hunt {
             letters: false,
             tone: None,
             joint: Default::default(),
+            comes: super::sheet::Comes::Settles,
+            place: Default::default(),
         }
     }
 }

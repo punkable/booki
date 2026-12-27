@@ -93,6 +93,10 @@ pub(crate) struct Flyout {
     pub order: &'static str,
     /// Which question the answer that comes belongs to.
     pub asked: u32,
+    /// The group it was opened from, by its pin and its name: the way back.
+    pub home: Option<(String, String)>,
+    /// How tall it has been: while one goes through it, it does not shrink.
+    pub tall: f32,
 }
 
 /// What it is laid out from.
@@ -219,6 +223,18 @@ impl Flyout {
         }
     }
 
+    /// The pin of the dock it hangs from.
+    pub(crate) fn root(&self) -> &str {
+        self.home.as_ref().map_or(&self.id, |(id, _)| id)
+    }
+    /// Which page it is: in a folder, each one it was gone into; in a group,
+    /// a folder of it, or its edition.
+    fn place(&self) -> super::walks::Place {
+        let deep = self.trail.len().saturating_sub(1);
+        let deep = deep + usize::from(self.home.is_some()) + usize::from(self.looks);
+        super::walks::Place::new(format!("flyout {}", self.root()), deep as i32)
+    }
+
     pub(crate) fn path(&self) -> &str {
         self.trail.last().map_or("", |(path, _)| path)
     }
@@ -334,7 +350,7 @@ impl Flyout {
         let mut cells = Vec::new();
         let mut field = None;
         let mut hint = String::new();
-        let inside = self.trail.len() > 1;
+        let inside = self.trail.len() > 1 || self.home.is_some();
 
         if !self.folder {
             return self.group_sheet(pin, on);
@@ -344,7 +360,11 @@ impl Flyout {
         if inside {
             let at = [PAD - 4.0, 16.0, 30.0, 32.0];
             let back = Cell::new(at, Look::Icon("chevron-left"), words.get("next.backFolder"));
-            cells.push(back.does(Act::Up(self.trail.len() - 2)).stays());
+            let goes = match (self.trail.len(), &self.home) {
+                (0 | 1, Some((group, _))) => Act::Open(group.clone()),
+                (many, _) => Act::Up(many.saturating_sub(2)),
+            };
+            cells.push(back.does(goes).stays());
             x += 28.0;
         }
         let face = [x + 2.0, 13.0, 38.0, 38.0];
@@ -389,18 +409,24 @@ impl Flyout {
         // Where one is, to go back anywhere of it.
         if inside {
             let wide = |name: &str| ((on.measure)(name, 12.0, 400) + 16.0).min(160.0);
-            let mut from = self.trail.len();
+            let home = self.home.iter();
+            let home = home.map(|(group, name)| (name, Act::Open(group.clone())));
+            let trail = self.trail.iter().enumerate();
+            let trail = trail.map(|(at, (_, name))| (name, Act::Up(at)));
+            let all: Vec<(&String, Act)> = home.chain(trail).collect();
+            let mut from = all.len();
             let mut long = 0.0;
-            while from > 0 && (long == 0.0 || long + wide(&self.trail[from - 1].1) < INNER - 14.0) {
+            while from > 0 && (long == 0.0 || long + wide(all[from - 1].0) < INNER - 14.0) {
                 from -= 1;
-                long += wide(&self.trail[from].1) + 14.0;
+                long += wide(all[from].0) + 14.0;
             }
             let mut x = PAD - 4.0;
-            for (at, (_, name)) in self.trail.iter().enumerate().skip(from) {
+            let many = all.len();
+            for (at, (name, goes)) in all.into_iter().enumerate().skip(from) {
                 let place = [x, y - 2.0, wide(name), 26.0];
-                let last = at + 1 == self.trail.len();
+                let last = at + 1 == many;
                 let crumb = Cell::new(place, Look::Crumb(last), name.as_str()).stays();
-                cells.push(if last { crumb } else { crumb.does(Act::Up(at)) });
+                cells.push(if last { crumb } else { crumb.does(goes) });
                 x += wide(name);
                 if !last {
                     let mark = [x, y + 5.0, 12.0, 12.0];
@@ -435,7 +461,8 @@ impl Flyout {
         let mut flow = Flow::new(top, INNER);
         self.file_cells(on, &mut flow, &mut cells);
         let long = flow.long().max(44.0);
-        let tall = (top + long + PAD).min(on.tallest.min(460.0));
+        let tall = (top + long + PAD).max(self.tall);
+        let tall = tall.min(on.tallest.min(460.0));
         Sheet {
             title: name,
             size: [WIDE, tall.ceil()],
@@ -448,6 +475,8 @@ impl Flyout {
             letters: false,
             tone: None,
             joint: Default::default(),
+            comes: super::sheet::Comes::Unfolds,
+            place: self.place(),
         }
     }
 
@@ -558,6 +587,8 @@ impl Flyout {
             letters: false,
             tone: None,
             joint: Default::default(),
+            comes: super::sheet::Comes::Unfolds,
+            place: self.place(),
         }
     }
 

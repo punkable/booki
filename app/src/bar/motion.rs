@@ -32,6 +32,9 @@ pub(crate) const STEPS_ASIDE: Duration = Duration::from_millis(240);
 /// A switch that is turned, a choice that slides to another.
 pub(crate) const TURNS: Duration = Duration::from_millis(160);
 
+/// What is open has more to show, and is made larger.
+pub(crate) const WIDENS: Duration = Duration::from_millis(200);
+
 /// How far from its place a panel begins, in units, and how much smaller.
 pub(crate) const RISES: f32 = 12.0;
 pub(crate) const SHRINKS: f32 = 0.1;

@@ -384,6 +384,9 @@ impl Gauge {
             long,
             field,
             hint,
+            comes: super::sheet::Comes::Unfolds,
+            // The months are one after another.
+            place: super::walks::Place::new(format!("gauge {}", pin.id), self.month),
             ..Default::default()
         }
     }

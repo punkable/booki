@@ -354,6 +354,7 @@ impl Stage {
             cells,
             view: [HEAD + 1.0, seen - 1.0],
             long,
+            comes: super::sheet::Comes::Unfolds,
             ..Default::default()
         })
     }

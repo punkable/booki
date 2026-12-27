@@ -7,8 +7,9 @@ use super::hands::{self, Hand, Held};
 use super::motion;
 use super::paint::{Corner, Paint};
 use super::parts::{self, Mood, NOTED, PAPER, WRITTEN};
-use super::sheet::{Act, Joint, Look, Menu, Sheet, Side, Way};
+use super::sheet::{Act, Comes, Joint, Look, Menu, Sheet, Side, Way};
 use super::skin::{Back, Finish, Skin};
+use super::walks::Walk;
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -211,6 +212,16 @@ pub(super) struct Panel {
     /// Windows says itself when it has, where it can, and for how many pictures
     /// more it is waited for: a busy PC takes longer.
     taken: Option<(Box<dyn Fn() -> bool>, u8)>,
+    /// All that is seen of it while it unfolds, or while it is made larger.
+    window_shape: Option<CompositionRoundedRectangleGeometry>,
+    /// It is made larger until then.
+    widens: Option<Instant>,
+    /// Larger than it was, which is seen once it is painted.
+    grew: bool,
+    /// It goes from one page to another.
+    walk: Option<Walk>,
+    /// How far down it was when it was painted the last time.
+    painted: f32,
     /// It was called, and nothing of it has been painted yet: another word of
     /// what it has changes nothing that is seen, and nothing is waited for.
     unseen: bool,
@@ -489,6 +500,11 @@ impl Panel {
                 taken: None,
                 unseen: false,
                 escaped: false,
+                window_shape: None,
+                widens: None,
+                grew: false,
+                walk: None,
+                painted: 0.0,
                 swells: None,
                 opens: false,
                 folds: None,
@@ -662,12 +678,17 @@ impl Panel {
         keys: bool,
     ) -> Result<()> {
         let unseen = std::mem::take(&mut self.unseen) && self.shown;
+        // Another page of the same thing: it stays, and one is seen to go there.
+        let alike = self.shown && self.sheet.place.alike(&sheet.place);
+        let way = self.sheet.place.way(&sheet.place);
+        let way = way.filter(|_| alike && !unseen && !self.calm && self.seen.is_some());
+        let painted = self.painted;
         let again = self.shown;
         let same = again && self.sheet.title == sheet.title;
         let left = std::mem::take(&mut self.leaving);
         let was_place = (again || left).then_some(self.room);
         let titled = self.sheet.title == sheet.title;
-        let alike = super::turns::alike(&self.sheet.cells, &sheet.cells);
+        let says_the_same = super::turns::alike(&self.sheet.cells, &sheet.cells);
         self.thick = None;
         if !same {
             (self.scroll, self.wanted) = (0.0, 0.0);
@@ -699,7 +720,7 @@ impl Panel {
             self.focus = near.or_else(|| sheet.cells.iter().position(is));
         }
         // What is turned is seen to turn; a page that is another one is not.
-        let turned = match again && !unseen && !self.calm {
+        let turned = match again && !unseen && !self.calm && way.is_none() {
             true => super::turns::turns(&self.sheet.cells, &sheet.cells),
             false => Vec::new(),
         };
@@ -708,7 +729,16 @@ impl Panel {
         } else if self.sheet.cells.len() != sheet.cells.len() {
             self.turned = None;
         }
-        self.sheet = sheet;
+        let old = std::mem::replace(&mut self.sheet, sheet);
+        if let Some(way) = way {
+            self.walk = Some(Walk::new(old, painted, &self.sheet, way));
+        } else if let Some(walk) = &mut self.walk {
+            // It is still on its way, to a page that says something else now.
+            match alike {
+                true => walk.goes_to(&self.sheet),
+                false => self.walk = None,
+            }
+        }
         // The caret stays where it was.
         if let (Some(old), Some(new)) = (field, &mut self.sheet.field) {
             if old.real() == new.real() {
@@ -736,7 +766,9 @@ impl Panel {
         // before what is in it, and it is not seen until both are there.
         let moved = was_place
             .is_some_and(|[x, y, w, h]| [w, h] == [to[2], to[3]] && [x, y] != [to[0], to[1]]);
-        if !self.framed && (again || left) && (!titled || (moved && !alike)) {
+        let another = !alike && (!titled || (moved && !says_the_same));
+        self.grew = alike && !unseen && !self.calm && !self.framed && !self.of_notch;
+        if !self.framed && (again || left) && another {
             self.unfolded();
             self.root.SetOpacity(0.0)?;
             self.opens = !self.calm;
@@ -830,6 +862,14 @@ impl Panel {
         let [x, y, w, h] = self.frame();
         let side = |from: f32, long: f32| long * (1.0 + from) / 2.0;
         let [mut px, mut py] = [side(self.from[0], w), side(self.from[1], h)];
+        match (self.sheet.comes, self.out_of) {
+            (Comes::Settles, _) => return Vector3::new(w / 2.0, h / 2.0, 0.0),
+            // A menu, out of the very point.
+            (Comes::Points, Some([at, down])) => {
+                return Vector3::new((at - x).clamp(0.0, w), (down - y).clamp(0.0, h), 0.0)
+            }
+            _ => {}
+        }
         if let Some([at, down]) = self.out_of {
             // Along the bar where it was touched; across it, the side by the bar.
             if self.from[0] == 0.0 {
@@ -851,11 +891,37 @@ impl Panel {
         let ways = compositor.CreateVector3KeyFrameAnimation()?;
         let sizes = compositor.CreateVector3KeyFrameAnimation()?;
         let much = compositor.CreateScalarKeyFrameAnimation()?;
+        let comes = if self.of_notch {
+            Comes::Rises
+        } else {
+            self.sheet.comes
+        };
+        let away = match comes {
+            Comes::Rises => away,
+            _ => [0.0; 2],
+        };
+        let shrinks = match comes {
+            Comes::Rises => motion::SHRINKS,
+            Comes::Points => motion::SHRINKS * 0.7,
+            Comes::Settles => motion::SHRINKS * 0.35,
+            Comes::Unfolds => 0.0,
+        };
         let at = |far: f32| Vector3::new(away[0] * far, away[1] * far, 0.0);
         let size = |far: f32| {
-            let side = 1.0 - motion::SHRINKS * far;
+            let side = 1.0 - shrinks * far;
             Vector3::new(side, side, 1.0)
         };
+        if comes == Comes::Unfolds {
+            let [_, _, w, h] = self.frame();
+            let (bud, whole) = (self.bud(), [0.0, 0.0, w, h]);
+            let steps = (0..=STEPS).map(|nth| {
+                let time = nth as f32 / STEPS as f32;
+                let [far, _] = motion::fold(opens, from, time);
+                (time, motion::between(whole, bud, far))
+            });
+            self.widens = None;
+            self.shapes(paint, long, steps)?;
+        }
         for nth in 0..=STEPS {
             let time = nth as f32 / STEPS as f32;
             let [far, seen] = motion::fold(opens, from, time);
@@ -883,11 +949,102 @@ impl Panel {
         Ok(())
     }
 
+    /// Nothing of it is out of sight any more.
+    fn whole(&mut self) {
+        self.widens = None;
+        let _ = self
+            .root
+            .SetClip(None::<&windows::UI::Composition::CompositionClip>);
+    }
+
+    /// What it has of the way from one shape to another inside its window, moved
+    /// by Windows: only what is in that shape is seen.
+    fn shapes(
+        &mut self,
+        paint: &Paint,
+        long: Duration,
+        steps: impl Iterator<Item = (f32, [f32; 4])>,
+    ) -> Result<()> {
+        let compositor = &paint.compositor;
+        let shape = match &self.window_shape {
+            Some(shape) => shape.clone(),
+            None => compositor.CreateRoundedRectangleGeometry()?,
+        };
+        let even = compositor.CreateLinearEasingFunction()?;
+        let places = compositor.CreateVector2KeyFrameAnimation()?;
+        let sides = compositor.CreateVector2KeyFrameAnimation()?;
+        for (nth, (time, [x, y, w, h])) in steps.enumerate() {
+            let (place, side) = (Vector2::new(x, y), Vector2::new(w.max(1.0), h.max(1.0)));
+            if nth == 0 {
+                shape.StopAnimation(h!("Offset"))?;
+                shape.StopAnimation(h!("Size"))?;
+                shape.SetOffset(place)?;
+                shape.SetSize(side)?;
+            }
+            places.InsertKeyFrameWithEasingFunction(time, place, &even)?;
+            sides.InsertKeyFrameWithEasingFunction(time, side, &even)?;
+        }
+        let round = self.radius * self.scale;
+        shape.SetCornerRadius(Vector2::new(round, round))?;
+        places.SetDuration(long.into())?;
+        sides.SetDuration(long.into())?;
+        self.root
+            .SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?;
+        shape.StartAnimation(h!("Offset"), &places)?;
+        shape.StartAnimation(h!("Size"), &sides)?;
+        self.window_shape = Some(shape);
+        Ok(())
+    }
+
+    /// It has more to show than it had: it is seen to grow from what it was.
+    fn widen(&mut self, paint: &Paint, was: [f32; 4]) -> Result<()> {
+        const STEPS: usize = 10;
+        let [x, y, w, h] = self.frame();
+        let from = [
+            (was[0] - x).clamp(0.0, w),
+            (was[1] - y).clamp(0.0, h),
+            was[2].min(w),
+            was[3].min(h),
+        ];
+        let larger = (w - from[2]) + (h - from[3]);
+        if larger < 4.0 {
+            return Ok(());
+        }
+        let whole = [0.0, 0.0, w, h];
+        let steps = (0..=STEPS).map(|nth| {
+            let time = nth as f32 / STEPS as f32;
+            (time, motion::between(from, whole, motion::spring(time)))
+        });
+        self.shapes(paint, motion::WIDENS, steps)?;
+        self.widens = Some(Instant::now() + motion::WIDENS);
+        Ok(())
+    }
+
+    /// As much of it as there is over what was touched, in its window: where
+    /// what unfolds begins.
+    fn bud(&self) -> [f32; 4] {
+        const ALONG: f32 = 64.0;
+        const DEEP: f32 = 30.0;
+        let [_, _, w, h] = self.frame();
+        let at = self.comes_from();
+        let (long, deep) = (ALONG * self.scale, DEEP * self.scale);
+        let stands = self.from[0] != 0.0;
+        let [bw, bh] = if stands { [deep, long] } else { [long, deep] };
+        let (bw, bh) = (bw.min(w), bh.min(h));
+        [
+            (at.X - bw / 2.0).clamp(0.0, w - bw),
+            (at.Y - bh / 2.0).clamp(0.0, h - bh),
+            bw,
+            bh,
+        ]
+    }
+
     /// It is whole, and nothing of that is left.
     fn unfolded(&mut self) {
         if self.folds.take().is_none() {
             return;
         }
+        self.whole();
         let ended = || -> Result<()> {
             for what in [h!("Offset"), h!("Scale"), h!("Opacity")] {
                 self.root.StopAnimation(what)?;
@@ -940,9 +1097,13 @@ impl Panel {
         if !self.framed && self.folds.is_none() && !self.opens {
             self.root.SetOpacity(1.0)?;
         }
+        let was = self.room;
         if self.goes {
             // Once shown it keeps its place: a menu or a name may be over it.
             self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER);
+        }
+        if std::mem::take(&mut self.grew) && self.folds.is_none() && !self.opens {
+            self.widen(paint, was)?;
         }
         Ok(())
     }
@@ -1072,6 +1233,7 @@ impl Panel {
         let dense = self.dense();
         let plain = self.framed || self.calm || self.seen.is_none() || self.opens;
         self.shown = false;
+        self.walk = None;
         self.thick = Some(dense);
         self.press = None;
         self.focus = None;
@@ -1098,7 +1260,9 @@ impl Panel {
         self.laid = 0;
         (self.waits, self.taken) = (0, None);
         self.unseen = false;
+        (self.walk, self.grew) = (None, false);
         self.unfolded();
+        self.whole();
         // It rests unseen. Windows shows a window at once, and what is said of
         // what is in it a moment later: the next thing to open would be seen
         // first as this one's glass, empty and of its size.
@@ -1794,6 +1958,16 @@ impl Panel {
         if self.writing() {
             self.dirty = true; // the caret
         }
+        if self.walk.is_some() {
+            // Once more when it is there, with nothing left of what there was.
+            self.walk = self.walk.take().filter(|walk| !walk.over(Instant::now()));
+            self.dirty = true;
+            rests = false;
+        }
+        if self.widens.is_some_and(|until| Instant::now() >= until) {
+            self.whole();
+        }
+        rests &= self.widens.is_none();
         if let Some((_, since)) = &self.turned {
             // Once more when it is there.
             if since.elapsed() > motion::TURNS {
@@ -2061,6 +2235,44 @@ impl Panel {
             }
             let scrolls = |at: &usize| !sheet.cells[*at].fixed;
             let all = 0..sheet.cells.len();
+            if let Some(walk) = &self.walk {
+                // What it stands on does not move, nor what both pages have.
+                let around =
+                    |pen: &super::paint::Pen, with: &dyn Fn(&super::paint::Pen) -> Result<()>| {
+                        let room = if self.framed {
+                            [w, h]
+                        } else {
+                            [w - 2.0, h - 2.0]
+                        };
+                        let edge = (w - room[0]) / 2.0;
+                        pen.clipped([edge, edge, room[0], room[1]], |pen| with(pen))
+                    };
+                let [goes, comes] = walk.now(Instant::now());
+                around(pen, &|pen| {
+                    pen.seen_so(whole, goes.1, |pen| {
+                        pen.moved(goes.0, 1.0, |pen| self.was(pen, walk, skin, find))
+                    })?;
+                    pen.seen_so(whole, comes.1, |pen| {
+                        pen.moved(comes.0, 1.0, |pen| {
+                            let moves = |at: &usize| !walk.stays[0][*at];
+                            let rolls = all.clone().filter(scrolls).filter(moves);
+                            let mut rolls = rolls;
+                            let view = if tall > 0.0 {
+                                [-w, top, w * 3.0, tall]
+                            } else {
+                                [-w, -h, w * 3.0, h * 3.0]
+                            };
+                            pen.clipped(view, |pen| rolls.try_for_each(|at| one(pen, at)))?;
+                            let stuck = all.clone().filter(|at| !scrolls(at)).filter(moves);
+                            let mut stuck = stuck;
+                            stuck.try_for_each(|at| one(pen, at))
+                        })
+                    })?;
+                    let mut still = all.clone().filter(|at| walk.stays[0][*at]);
+                    still.try_for_each(|at| one(pen, at))
+                })?;
+                return Ok(());
+            }
             if tall > 0.0 {
                 pen.clipped([0.0, top, w, tall], |pen| {
                     all.clone().filter(scrolls).try_for_each(|at| one(pen, at))
@@ -2099,8 +2311,55 @@ impl Panel {
             }
             Ok(())
         })?;
+        self.painted = self.scroll;
+        if let Some(walk) = &mut self.walk {
+            walk.begins(Instant::now());
+        }
         self.place_letters(paint);
         Ok(())
+    }
+
+    /// The page one comes from, as it was: nothing of it is touched any more.
+    fn was(&self, pen: &super::paint::Pen, walk: &Walk, skin: &Skin, find: Find) -> Result<()> {
+        let old = &walk.old;
+        let [w, h] = old.size;
+        let one = |at: usize| -> Result<()> {
+            let cell = &old.cells[at];
+            let seen = old.seen(cell, walk.scroll);
+            let [top, tall] = old.view;
+            let away = seen[1] + seen[3] + 20.0 < top || seen[1] > top + tall;
+            if !cell.fixed && tall > 0.0 && away {
+                return Ok(());
+            }
+            let mood = Mood {
+                skin,
+                find,
+                over: false,
+                pressed: false,
+                focus: false,
+                grow: 0.0,
+                field: old.field.as_ref().filter(|_| cell.writes()),
+                hint: &old.hint,
+                turn: 1.0,
+                slides: None,
+                caret: false,
+                shift: 0.0,
+                nested: None,
+            };
+            parts::cell(pen, cell, seen, &mood)
+        };
+        let goes = |at: &usize| !walk.stays[1][*at];
+        let all = (0..old.cells.len()).filter(goes);
+        let (top, tall) = match old.view[1] > 0.0 {
+            true => (old.view[0], old.view[1]),
+            false => (-h, h * 3.0),
+        };
+        pen.clipped([-w, top, w * 3.0, tall], |pen| {
+            let _ = pen;
+            let mut rolls = all.clone().filter(|at| !old.cells[*at].fixed);
+            rolls.try_for_each(one)
+        })?;
+        all.filter(|at| old.cells[*at].fixed).try_for_each(one)
     }
 
     /// What is being put together was for another text: it is not brought here.

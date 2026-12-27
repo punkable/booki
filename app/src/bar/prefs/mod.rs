@@ -548,8 +548,30 @@ impl Prefs {
             letters: false,
             tone: None,
             joint: Default::default(),
+            comes: Default::default(),
+            place: self.place(),
         };
         (sheet, there)
+    }
+
+    /// Which page it is: the ones of the list go up and down as the list does,
+    /// and what hangs from one of them is further in.
+    fn place(&self) -> super::walks::Place {
+        let (mut root, mut deep) = (self.page, 0);
+        while let Some((id, ..)) = over(root) {
+            (root, deep) = (id, deep + 1);
+        }
+        let mut all = GROUPS.iter().flat_map(|(_, pages)| pages.iter());
+        let line = all.position(|(id, ..)| *id == root).unwrap_or(0);
+        let more = self.open.contains(ask::MORE) && self.page == "assistant";
+        let inside = [self.pin.is_some(), self.news, more, self.review.is_some()];
+        let inside = inside.into_iter().filter(|one| *one).count();
+        let step = if self.page == "start" { self.step } else { 0 };
+        super::walks::Place {
+            of: "settings".into(),
+            deep: (deep + inside + step) as i32,
+            line: line as i32,
+        }
     }
 
     /// The pages, and the place to look for a setting.

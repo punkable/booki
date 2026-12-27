@@ -110,8 +110,7 @@ impl Stage {
         self.desk.fly_anchor = anchor;
         let known = folder && self.read_before();
         if folder && !known {
-            self.read_folder(0);
-            self.sum_folder();
+            self.read_whole();
         }
         self.follow_readings();
         if folder {
@@ -139,6 +138,9 @@ impl Stage {
             return self.close_flyout();
         };
         let anchor = self.desk.fly_anchor;
+        if let Some(flyout) = self.desk.flyout.as_mut().filter(|one| one.folder) {
+            flyout.tall = sheet.size[1];
+        }
         self.present(|desk| &mut desk.fly, sheet, anchor, (false, keys));
     }
 
@@ -183,6 +185,9 @@ impl Stage {
             if let Some((_, keys)) = self.desk.fly_waits.take() {
                 return self.show_flyout(keys);
             }
+        }
+        if self.desk.fly_waits.is_some() {
+            return; // it is on its way
         }
         let shown = self.desk.fly.as_ref().is_some_and(|fly| fly.shown);
         if !shown || self.desk.flyout.is_none() || self.desk.carried.is_some() {
@@ -386,6 +391,9 @@ impl Stage {
         match act {
             Act::Menu(_) => {}
             Act::Open(id) => {
+                if self.go_from_group(&id) {
+                    return;
+                }
                 self.close_flyout();
                 let pin = self.any_pin(&id);
                 return match pin.filter(|pin| held.shift && pin.kind == "app") {
@@ -461,11 +469,23 @@ impl Stage {
             Act::Enter(path, name) => {
                 flyout.enter(path.clone(), name.clone());
                 self.go_in_folder();
+                return true;
             }
             Act::Up(at) => {
                 if flyout.up(*at) {
                     self.go_in_folder();
                 }
+                return true;
+            }
+            // Out of a folder, to the group it was opened from.
+            Act::Open(id) if flyout.home.as_ref().is_some_and(|(home, _)| home == id) => {
+                let Some(pin) = self.any_pin(id) else {
+                    return false;
+                };
+                self.close_menu();
+                self.turn_to(&pin, None);
+                self.show_flyout(false);
+                return true;
             }
             Act::More => {
                 flyout.state = State::Loading;
@@ -487,13 +507,66 @@ impl Stage {
         true
     }
 
+    /// Another folder in the same panel. What there was is left as it is until
+    /// this one is read, nearly always at once: it is not seen empty between.
     fn go_in_folder(&mut self) {
-        if let Some(fly) = &mut self.desk.fly {
-            fly.scroll = 0.0;
-            fly.scroll_to(0.0);
+        self.close_menu();
+        self.read_whole();
+        self.desk.fly_waits = Some((Instant::now() + READS, false));
+        self.wake();
+    }
+
+    /// What is in the panel is another pin from now on.
+    fn turn_to(&mut self, pin: &PinnedApp, home: Option<(String, String)>) {
+        let slim = self.cfg.group_opens == "list" && pin.kind == "group";
+        let mut next = Flyout::new(pin, words(native_text::current()), slim);
+        next.tall = self.desk.fly.as_ref().map_or(0.0, |fly| fly.sheet.size[1]);
+        next.home = home;
+        self.desk.flyout = Some(next);
+        self.follow_readings();
+    }
+
+    /// A folder of the group that is open: further in, with a way back to it.
+    fn go_from_group(&mut self, id: &str) -> bool {
+        let Some(group) = self.desk.flyout.as_ref().filter(|one| !one.folder) else {
+            return false;
+        };
+        let home = group.id.clone();
+        let (Some(pin), Some(holder)) = (self.any_pin(id), self.any_pin(&home)) else {
+            return false;
+        };
+        if pin.kind != "folder" {
+            return false;
         }
-        self.read_folder(0);
-        self.sum_folder();
+        let name = name_of(&holder, words(native_text::current()));
+        self.turn_to(&pin, Some((home, name)));
+        self.pictures
+            .want(&super::tiles::Picture::Of(pin.path.clone()));
+        self.go_in_folder();
+        true
+    }
+
+    /// What is in the folder and of what sort it is, which decides how it is
+    /// seen: together, or it would be seen one way and then another.
+    fn read_whole(&mut self) {
+        let Some(flyout) = &mut self.desk.flyout else {
+            return;
+        };
+        let asked = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
+        flyout.asked = asked;
+        flyout.state = State::Loading;
+        flyout.more = false;
+        let (path, order) = (flyout.path().to_string(), flyout.order);
+        std::thread::spawn(move || {
+            let found = directory::read(Path::new(&path), 0, PAGE + 1, "", order);
+            if ASKED.load(Ordering::Acquire) != asked {
+                return;
+            }
+            if let Ok(inside) = directory::summary(Path::new(&path)) {
+                tell(Tell::Known(Known::Inside(path, inside)));
+            }
+            tell(Tell::Known(Known::Files(asked, 0, found)));
+        });
     }
 
     fn keep_view(&mut self, kept: Option<(&'static str, serde_json::Value)>) {
@@ -638,6 +711,11 @@ impl Stage {
             });
         } else if key == VK_BACK.0 && inside > 1 {
             self.run_in_flyout(&Act::Up(inside - 2));
+        } else if let (true, Some(home)) = (
+            key == VK_BACK.0,
+            self.desk.flyout.as_ref().and_then(|one| one.home.clone()),
+        ) {
+            self.run_in_flyout(&Act::Open(home.0));
         }
     }
 

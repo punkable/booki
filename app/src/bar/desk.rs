@@ -743,7 +743,9 @@ impl Stage {
             guess,
             measure: &measure,
         };
-        menu::menu(which, &around, self.tallest())
+        let mut sheet = menu::menu(which, &around, self.tallest())?;
+        sheet.place = menu::place(which);
+        Some(sheet)
     }
 
     /// Something it was made from is different.

@@ -640,6 +640,21 @@ pub(crate) enum Way {
     Before,
 }
 
+/// How it is seen to open, and to go: each by what it is.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(crate) enum Comes {
+    /// Out of the side it is called from: a notice, the card of the notch.
+    #[default]
+    Rises,
+    /// It unfolds from the icon that was touched, and folds back into it: a
+    /// folder, a group, what a widget has.
+    Unfolds,
+    /// Out of the point that was touched: a menu.
+    Points,
+    /// Right where it is: what is called with the keyboard.
+    Settles,
+}
+
 #[derive(Clone, Default, PartialEq, Debug)]
 pub(crate) struct Sheet {
     /// What a screen reader calls it all.
@@ -659,6 +674,9 @@ pub(crate) struct Sheet {
     pub joint: Joint,
     /// A letter goes to the next one that begins with it: a menu.
     pub letters: bool,
+    pub comes: Comes,
+    /// Which page of what thing it is.
+    pub place: super::walks::Place,
 }
 
 impl Sheet {

@@ -299,6 +299,7 @@ impl Gallery {
             long: whole - fixed,
             field: Some(super::field::Field::new(&self.query, 40)),
             hint: words.get("gallery.find").into(),
+            comes: super::sheet::Comes::Settles,
             ..Default::default()
         }
     }

@@ -1056,8 +1056,28 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
         view: [fixed, tall - fixed - PAD],
         long: whole - fixed - PAD,
         letters: true,
+        comes: super::sheet::Comes::Points,
         ..Default::default()
     })
+}
+
+/// Which page of a menu it is: what has a way back is further in.
+pub(crate) fn place(menu: &Menu) -> super::walks::Place {
+    let pin = |id: &str| match id.is_empty() {
+        true => "menu of the dock".to_string(),
+        false => format!("menu {id}"),
+    };
+    let (of, deep) = match menu {
+        Menu::Dock => (pin(""), 0),
+        Menu::DockOrganize | Menu::DockStyle | Menu::Profiles => (pin(""), 2),
+        Menu::Pin(id) => (pin(id), 0),
+        Menu::More(id) => (pin(id), 1),
+        Menu::Windows(id) | Menu::Recents(id) | Menu::Customize(id) | Menu::Organize(id) => {
+            (pin(id), 2)
+        }
+        _ => return Default::default(),
+    };
+    super::walks::Place::new(of, deep)
 }
 
 #[cfg(test)]

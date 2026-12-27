@@ -312,7 +312,8 @@ impl Stage {
 
     fn down(&mut self) {
         // The bar takes the keyboard from nobody: a menu does not hear of it.
-        let flyout = self.desk.flyout.as_ref().map(|flyout| flyout.id.clone());
+        let flyout = self.desk.flyout.as_ref();
+        let flyout = flyout.map(|flyout| flyout.root().to_string());
         let gauge = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone());
         self.desk.closed = flyout.or(gauge);
         let open = self.desk.open();
