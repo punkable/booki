@@ -40,6 +40,9 @@ pub(super) struct Mood<'a> {
     /// The caret is on, and the text goes back by this much.
     pub caret: bool,
     pub shift: f32,
+    /// In something as low as the notch, the corners of what is in it: its own
+    /// less the gap between them, so that both curves go together.
+    pub nested: Option<f32>,
 }
 
 impl Mood<'_> {
@@ -893,7 +896,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
         Look::Label => pen.words(&cell.name, at, Type::new(12.0, 600), mood.ink(0.72))?,
         Look::Line => pen.plate(at, Corner::Round(0.0), mood.ink(0.1))?,
         Look::Button { glyph, kind } => {
-            let round = Corner::Round(PRESS);
+            let press = mood.nested.unwrap_or(PRESS);
+            let round = Corner::Round(press);
             let (fill, ink) = match kind {
                 Kind::Primary => ((mood.skin.accent, 1.0), (mood.skin.on_accent, 1.0)),
                 Kind::Danger => ((DANGER, 1.0), ([255; 3], 1.0)),
@@ -908,7 +912,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                     pen.plate(at, round, ([0; 3], part))?;
                 }
             } else {
-                light(pen, at, PRESS, mood)?;
+                light(pen, at, press, mood)?;
             }
             let mut words = at;
             if !glyph.is_empty() {
@@ -925,7 +929,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             if cell.on == Some(true) {
                 pen.plate(at, Corner::Round(RADIUS), mood.ink(0.1))?;
             }
-            light(pen, at, RADIUS, mood)?;
+            light(pen, at, mood.nested.unwrap_or(RADIUS), mood)?;
             let side = w.min(h) * 0.5;
             pen.glyph(glyph, centered(at, side), mood.ink(0.86))?;
         }
@@ -1554,7 +1558,8 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let far = if mood.skin.dark { 0.42 } else { 0.3 };
             let tint = crate::colour::mix(*colour, mood.skin.ink, far);
             if *plate {
-                pen.plate(at, Corner::Soft(w * 0.3), (*colour, 0.26))?;
+                // As the button at the other end.
+                pen.plate(at, Corner::Round(PRESS), (*colour, 0.26))?;
             }
             let side = if *plate { w * 0.52 } else { w };
             pen.glyph(glyph, centered(at, side), (tint, 1.0))?;

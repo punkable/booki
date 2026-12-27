@@ -1931,6 +1931,11 @@ impl Panel {
                 slides,
                 caret,
                 shift: self.shift,
+                nested: self.of_notch.then(|| {
+                    let gap = cell.at[1].max(0.0);
+                    let most = cell.at[2].min(cell.at[3]) / 2.0;
+                    (self.radius - gap).max(5.0).min(most)
+                }),
             };
             parts::cell(pen, cell, seen, &mood)
         };
