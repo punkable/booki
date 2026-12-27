@@ -10,6 +10,8 @@ use crate::clipboard::ClipEntry;
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Clip {
     Copy(u64),
+    /// Copied, and written where somebody was writing.
+    Paste(u64),
     /// It stays when the others go; it is never written to the disk.
     Keep(u64, bool),
     Private(u64, bool),
@@ -85,6 +87,8 @@ pub(crate) struct Clips {
     pub compact: bool,
     /// The one that is written in.
     pub editing: Option<u64>,
+    /// There is somewhere to paste: who opened it was writing in a window.
+    pub pastes: bool,
     /// The one OpenCode is at.
     pub minding: Option<u64>,
 }
@@ -151,7 +155,131 @@ fn useful(id: u64, is: &What) -> Vec<(&'static str, Clip)> {
     }
 }
 
+/// How wide what is seen of the one that is chosen is.
+pub(crate) const ASIDE: f32 = 236.0;
+/// And how high all of it is, at the least.
+pub(crate) const HIGH: f32 = 320.0;
+
 impl Clips {
+    /// The one Return is for: the one just copied, or the first that is found.
+    pub(crate) fn picked(&self, words: &Words) -> Option<&ClipEntry> {
+        // While something is looked for, it is what is found.
+        let looks = !self.query.trim().is_empty();
+        let copied = self.copied.filter(|_| !looks);
+        let copied = copied.and_then(|id| self.get(id));
+        copied.or_else(|| self.first(words).and_then(|id| self.get(id)))
+    }
+
+    /// It in large, beside the list, with what is done with it.
+    pub(crate) fn aside(
+        &self,
+        cells: &mut Vec<Cell>,
+        [x, y, wide, tall]: [f32; 4],
+        (words, now): (&Words, &Now),
+    ) {
+        let Some(one) = self.picked(words) else {
+            return;
+        };
+        let foot = if self.pastes { 86.0 } else { 44.0 };
+        let room = tall - foot - 10.0;
+        let sheet = [x, y, wide, room];
+        cells.push(Cell::new(sheet, Look::Plate, "").stays());
+        let is = match one.image {
+            Some(_) => What::Text,
+            None => sense::what(&one.text, now),
+        };
+        match (&one.image, is) {
+            (Some(image), _) => {
+                let (w, h) = (image.width.max(1) as f32, image.height.max(1) as f32);
+                let fits = ((wide - 20.0) / w).min((room - 20.0) / h).min(1.0);
+                let size = [(w * fits).max(28.0), (h * fits).max(28.0)];
+                let place = [
+                    x + (wide - size[0]) / 2.0,
+                    y + (room - size[1]) / 2.0,
+                    size[0],
+                    size[1],
+                ];
+                let picture = Picture::Data(format!("copied:{}", image.id));
+                let name = words.get("clip.image");
+                let look = Look::Photo(picture, stand(name, "", "file"));
+                cells.push(Cell::new(place, look, name).stays());
+            }
+            (None, What::Colour(colour)) => {
+                let side = 96.0_f32.min(room - 60.0);
+                let place = [
+                    x + (wide - side) / 2.0,
+                    y + (room - side) / 2.0 - 14.0,
+                    side,
+                    side,
+                ];
+                cells.push(Cell::new(place, Look::Hued(colour), "").stays());
+                let look = Look::Words {
+                    size: 13.0,
+                    bold: true,
+                    quiet: false,
+                    middle: true,
+                };
+                let under = [x + 10.0, place[1] + side + 12.0, wide - 20.0, 20.0];
+                cells.push(Cell::new(under, look, one.text.trim()).stays());
+            }
+            (None, _) => {
+                // As it was written, with its lines, as far as there is room.
+                let look = Look::Words {
+                    size: 12.5,
+                    bold: false,
+                    quiet: false,
+                    middle: false,
+                };
+                let text: String = one.text.trim().chars().take(900).collect();
+                let place = [x + 12.0, y + 10.0, wide - 24.0, room - 20.0];
+                cells.push(Cell::new(place, look, text).stays());
+            }
+        }
+        let y = y + room + 10.0;
+        let (glyph, key, act) = if self.pastes {
+            ("", "clip.paste", Clip::Paste(one.id))
+        } else {
+            ("copy", "clip.save", Clip::Copy(one.id))
+        };
+        let keep = 38.0;
+        let look = Look::Button {
+            glyph,
+            kind: Kind::Primary,
+        };
+        let place = [x, y, wide - keep * 2.0, 34.0];
+        cells.push(
+            Cell::new(place, look, words.get(key))
+                .does(Act::Clip(act))
+                .stays(),
+        );
+        let other = if self.pastes {
+            ("copy", "clip.save", Clip::Copy(one.id))
+        } else {
+            ("trash", "clip.delete", Clip::Forget(one.id))
+        };
+        let pin = if one.favorite {
+            "clip.unfavorite"
+        } else {
+            "clip.favorite"
+        };
+        let both = [other, ("pin", pin, Clip::Keep(one.id, !one.favorite))];
+        for (nth, (glyph, key, act)) in both.into_iter().enumerate() {
+            let at = [x + wide - keep * (2 - nth) as f32 + 4.0, y, 34.0, 34.0];
+            let cell = Cell::new(at, Look::Icon(glyph), words.get(key));
+            cells.push(cell.does(Act::Clip(act)).stays());
+        }
+        if self.pastes {
+            let look = Look::Words {
+                size: 11.0,
+                bold: false,
+                quiet: true,
+                middle: false,
+            };
+            let at = [x, y + 40.0, wide, 34.0];
+            cells.push(Cell::new(at, look, words.get("clip.keys")).stays());
+        }
+    }
+
     /// The ones the search leaves: those that are kept, and the others.
     fn found(&self, words: &Words) -> [Vec<&ClipEntry>; 2] {
         let query = self.query.trim().to_lowercase();

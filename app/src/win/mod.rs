@@ -81,6 +81,8 @@ pub(crate) mod secret;
 #[cfg(windows)]
 pub(crate) use secret::chance;
 #[cfg(windows)]
+mod paste;
+#[cfg(windows)]
 mod shell;
 #[cfg(windows)]
 mod shell_menu;
@@ -99,7 +101,8 @@ mod wifi;
 #[cfg(windows)]
 pub(crate) use {
     app_windows::*, apps::*, audio::*, bt_audio::*, clipboard::*, foreground::*, icons::*,
-    index::*, media::*, notices::*, shell::*, shell_menu::*, startup::*, taskbar::*, wifi::*,
+    index::*, media::*, notices::*, paste::*, shell::*, shell_menu::*, startup::*, taskbar::*,
+    wifi::*,
 };
 
 #[cfg(not(windows))]

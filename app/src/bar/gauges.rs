@@ -229,11 +229,16 @@ impl Stage {
         let Some(pin) = pin.filter(|pin| gauge::has(widget_of(pin))) else {
             return false;
         };
+        // Something of Booki may have the keyboard already: then it is known.
+        win::note_place();
         self.close_panels();
         self.desk.gauge = Some(Gauge {
             id: pin.id,
             ..Default::default()
         });
+        if let Some(gauge) = &mut self.desk.gauge {
+            gauge.clips.pastes = win::has_place();
+        }
         self.open_notes();
         self.desk.gauge_anchor = anchor;
         self.follow_readings();
@@ -650,6 +655,19 @@ impl Stage {
                 gauge.clips.copied = Some(id);
                 self.desk.clip_at = Some(Instant::now());
             }
+            Clip::Paste(id) => {
+                let Some(entry) = gauge.clips.get(id) else {
+                    return;
+                };
+                let ready = match entry.image.as_ref().map(|image| image.id.clone()) {
+                    Some(image) => block_on(clips::clipboard_copy_image(image)),
+                    None => block_on(clips::clipboard_copy(entry.text.clone())),
+                };
+                if ready {
+                    win::paste_there();
+                }
+                return self.close_gauge();
+            }
             Clip::Keep(id, on) => drop(spawn(clips::clipboard_favorite(id, on))),
             Clip::Private(id, on) => drop(spawn(clips::clipboard_private(id, on))),
             Clip::Forget(id) => drop(spawn(clips::clipboard_delete(id))),
@@ -959,11 +977,14 @@ impl Stage {
                     self.use_chore(if new { Chore::Add } else { Chore::Keep });
                 }
                 Used::Entered(_) if self.edits_clip() => self.use_clip(Clip::Written(true)),
-                Used::Entered(_) => {
+                Used::Entered(held) => {
                     let words = words(native_text::current());
-                    let gauge = self.desk.gauge.as_ref();
-                    if let Some(id) = gauge.and_then(|gauge| gauge.clips.first(words)) {
-                        self.use_clip(Clip::Copy(id));
+                    let clips = self.desk.gauge.as_ref().map(|gauge| &gauge.clips);
+                    let one = clips.and_then(|clips| clips.picked(words));
+                    let pastes = clips.is_some_and(|clips| clips.pastes) && !held.ctrl;
+                    if let Some(id) = one.map(|one| one.id) {
+                        let act = if pastes { Clip::Paste } else { Clip::Copy };
+                        self.use_clip(act(id));
                     }
                 }
                 Used::Menu(Some(menu)) => {

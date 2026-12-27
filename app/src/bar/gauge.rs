@@ -294,7 +294,16 @@ impl Gauge {
             }
             _ => {}
         }
-        let mut end = WIDE - 8.0;
+        // What is copied is seen in large beside its list.
+        let beside = widget == "clipboard"
+            && self.clips.editing.is_none()
+            && self.clips.picked(words).is_some();
+        let across = if beside {
+            WIDE + super::clips::ASIDE + PAD
+        } else {
+            WIDE
+        };
+        let mut end = across - 8.0;
         for (glyph, says, act) in tools {
             end -= 34.0;
             let at = [end, 10.0, 32.0, 32.0];
@@ -304,7 +313,7 @@ impl Gauge {
         }
         let name = [PAD + 38.0, 12.0, end - PAD - 42.0, 28.0];
         cells.push(Cell::new(name, said(14.0, true, false, false), title).stays());
-        cells.push(Cell::new([0.0, 52.0, WIDE, 1.0], Look::Line, "").stays());
+        cells.push(Cell::new([0.0, 52.0, across, 1.0], Look::Line, "").stays());
         let mut top = 62.0;
         let (mut field, mut hint) = (None, String::new());
         if widget == "clipboard" && self.clips.editing.is_none() {
@@ -375,10 +384,16 @@ impl Gauge {
             }
         }
         let long = end - top;
-        let tall = (end + 6.0).min(on.tallest);
+        let mut tall = (end + 6.0).min(on.tallest);
+        if beside {
+            use super::clips::{ASIDE, HIGH};
+            tall = tall.clamp(HIGH.min(on.tallest), 520.0);
+            let place = [WIDE, 62.0, ASIDE, tall - 62.0 - PAD];
+            self.clips.aside(&mut cells, place, (words, &on.now));
+        }
         Sheet {
             title: title.into(),
-            size: [WIDE, tall.ceil()],
+            size: [across, tall.ceil()],
             cells,
             view: [top - 4.0, tall.ceil() - top],
             long,
