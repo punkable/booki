@@ -26,6 +26,7 @@ mod clipboard;
 mod clipboard_images;
 mod clipboard_storage;
 mod clock;
+mod codes;
 mod colour;
 mod config;
 mod config_document;

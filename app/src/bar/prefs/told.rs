@@ -144,16 +144,18 @@ pub(super) fn activity(to: &mut Build) {
 pub(super) fn others(to: &mut Build) {
     let on = to.on("appNotices.enabled", false);
     let badges = to.on("appNotices.badges", false);
+    let codes = to.on("appNotices.codes", false);
     to.section("bell", to.t("appNotice.title"));
     for (key, on, name, hint) in [
         ("enabled", on, "appNotice.toggle", "appNotice.hint"),
         ("badges", badges, "appNotice.badges", "appNotice.badgesHint"),
+        ("codes", codes, "codes.toggle", "codes.hint"),
     ] {
         let act = Act::Pref(Pref::Do("app-notices", key.into()));
         to.switch(on, act, to.t(name), to.t(hint));
     }
     let access = to.state.facts.access.as_deref().unwrap_or("allowed");
-    if (on || badges) && access != "allowed" {
+    if (on || badges || codes) && access != "allowed" {
         if access == "denied" {
             let page = "ms-settings:privacy-notifications";
             let act = Act::Launch(page.into(), Vec::new());

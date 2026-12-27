@@ -1501,6 +1501,9 @@ impl Stage {
             Act::Copy(text) => {
                 win::set_clipboard_text(&text);
             }
+            Act::CopySecret(text) => {
+                win::set_clipboard_secret(&text);
+            }
             Act::OpenWith(path) => {
                 spawn(crate::files::open_with(path));
             }

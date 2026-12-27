@@ -306,6 +306,14 @@ pub(crate) fn forget_cut_files() {
 
 /// Put plain text on the Windows clipboard (CF_UNICODETEXT).
 pub(crate) fn set_clipboard_text(text: &str) -> bool {
+    put_text(text, false)
+}
+/// The same, asking everybody not to keep it: neither Booki nor Windows
+/// (Win+V) nor its cloud.
+pub(crate) fn set_clipboard_secret(text: &str) -> bool {
+    put_text(text, true)
+}
+fn put_text(text: &str, secret: bool) -> bool {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, SetClipboardData};
     use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
@@ -331,8 +339,37 @@ pub(crate) fn set_clipboard_text(text: &str) -> bool {
                 let _ = windows::Win32::Foundation::GlobalFree(Some(h));
             }
         }
+        if ok && secret {
+            keep_out();
+        }
         let _ = CloseClipboard();
         ok
+    }
+}
+
+/// Call with the clipboard open, after what is to be left alone.
+unsafe fn keep_out() {
+    use windows::core::w;
+    use windows::Win32::Foundation::{GlobalFree, HANDLE};
+    use windows::Win32::System::DataExchange::{RegisterClipboardFormatW, SetClipboardData};
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    for name in [
+        w!("ExcludeClipboardContentFromMonitorProcessing"),
+        w!("CanIncludeInClipboardHistory"),
+        w!("CanUploadToCloudClipboard"),
+    ] {
+        let format = RegisterClipboardFormatW(name);
+        let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, 4) else {
+            continue;
+        };
+        let at = GlobalLock(memory) as *mut u32;
+        if !at.is_null() {
+            at.write_unaligned(0);
+            let _ = GlobalUnlock(memory);
+        }
+        if format == 0 || SetClipboardData(format, Some(HANDLE(memory.0))).is_err() {
+            let _ = GlobalFree(Some(memory));
+        }
     }
 }
 

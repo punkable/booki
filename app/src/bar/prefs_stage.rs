@@ -532,7 +532,8 @@ impl Stage {
     /// Whether Windows lets it hear other apps, and which ones speak.
     fn ask_senders(&self, asks: bool) {
         let rules = &self.prefs_now()["appNotices"];
-        if !asks && rules["enabled"] != true && rules["badges"] != true {
+        let reads = ["enabled", "badges", "codes"].iter();
+        if !asks && !reads.into_iter().any(|key| rules[*key] == true) {
             return;
         }
         spawn(async move {
@@ -2305,10 +2306,10 @@ impl Stage {
                 });
             }
             "app-notices" => {
-                let path = if about == "enabled" {
-                    "appNotices.enabled"
-                } else {
-                    "appNotices.badges"
+                let path = match about.as_str() {
+                    "enabled" => "appNotices.enabled",
+                    "codes" => "appNotices.codes",
+                    _ => "appNotices.badges",
                 };
                 let on = build::at(&self.prefs_now(), path) != true;
                 self.set_pref(path, on.into());

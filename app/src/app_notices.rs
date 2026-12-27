@@ -3,7 +3,7 @@
 //! event to apps installed like Booki, so its list is read every few seconds
 //! while this is on. Nothing read here is written to disk, logged or sent.
 use crate::bar::{self, News};
-use crate::bar::{Act, Button, Note};
+use crate::bar::{Act, Button, Kind, Note, Tone};
 use crate::config::{self, AppNoticeRules, PinnedApp};
 use crate::{native_text, notifications, recent_files, util, win};
 use serde::Serialize;
@@ -98,6 +98,41 @@ fn short(text: &str, max: usize) -> String {
 #[derive(Default)]
 struct Feed(Option<HashSet<u32>>);
 
+/// The codes that arrived since the last look, with who sent them. It keeps the
+/// numbers of the notifications and nothing of what they say.
+#[derive(Default)]
+struct Codes(Option<HashSet<u32>>);
+impl Codes {
+    fn news(&mut self, list: &[Notice]) -> Vec<(String, String)> {
+        let now: HashSet<u32> = list.iter().map(|one| one.id).collect();
+        let Some(before) = self.0.replace(now) else {
+            return Vec::new();
+        };
+        let new = list.iter().filter(|one| !before.contains(&one.id));
+        let new = new.filter(|one| !is_own(&one.app_id));
+        new.filter_map(|one| {
+            let code = crate::codes::find(&format!("{}\n{}", one.title, one.body))?;
+            Some((code, short(&one.app, MAX_TITLE)))
+        })
+        .collect()
+    }
+}
+/// It waits as long as somebody takes to look for where it goes.
+fn code_note(code: String, app: &str) -> Note {
+    const STAYS: Duration = Duration::from_secs(45);
+    let word = |key: &str| crate::bar::word(native_text::current(), key);
+    let copy = Button::new("", word("codes.copy"), Act::CopySecret(code.clone()));
+    let mut note = Note::news(
+        "lock",
+        crate::codes::read(&code),
+        vec![copy.kind(Kind::Primary)],
+    )
+    .says(word("codes.of").replace("{app}", app))
+    .toned(Tone::Yours);
+    note.stays = Some(STAYS);
+    note
+}
+
 impl Feed {
     fn news(&mut self, list: &[Notice], rules: &AppNoticeRules) -> Vec<Announcement> {
         let now: HashSet<u32> = list.iter().map(|n| n.id).collect();
@@ -186,17 +221,24 @@ pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut feed = Feed::default();
+        let mut codes = Codes::default();
         // Reading a shortcut is a disk visit; its id does not change.
         let mut known: HashMap<String, Vec<String>> = HashMap::new();
         loop {
             let live = config::snapshot();
             let rules = &live.app_notices;
-            let waited = if rules.enabled || rules.badges {
+            let waited = if rules.enabled || rules.badges || rules.codes {
                 let list = win::notice_list();
                 let wait = if list.is_some() { LOOK } else { LOOK_DENIED };
                 match list {
                     Some(list) => {
                         remember_sources(&list);
+                        // Whoever signs in waits for it: also when nothing
+                        // else is to be said.
+                        let arrived = codes.news(&list).into_iter();
+                        for (code, app) in arrived.filter(|_| rules.codes) {
+                            crate::bar::say(code_note(code, &app));
+                        }
                         let news = feed.news(&list, rules);
                         for news in news.into_iter().filter(|_| rules.enabled) {
                             // They never wait: Windows keeps them already.
@@ -217,11 +259,15 @@ pub(crate) fn start() {
                         publish_counts(counts);
                     }
                     // Unreadable is not empty: old ones must not return as new.
-                    None => feed = Feed::default(),
+                    None => {
+                        feed = Feed::default();
+                        codes = Codes::default();
+                    }
                 }
                 changes.recv_timeout(wait)
             } else {
                 feed = Feed::default();
+                codes = Codes::default();
                 publish_counts(BTreeMap::new());
                 changes.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };
@@ -244,7 +290,7 @@ pub(crate) async fn app_notices_access(ask: bool) -> Result<&'static str, String
 pub(crate) async fn app_notice_sources() -> Result<Vec<NoticeSource>, String> {
     util::blocking(|| {
         let rules = &config::snapshot().app_notices;
-        if !rules.enabled && !rules.badges {
+        if !rules.enabled && !rules.badges && !rules.codes {
             return Vec::new();
         }
         remember_sources(&win::notice_list().unwrap_or_default());
@@ -284,6 +330,7 @@ mod tests {
             enabled: true,
             show_text,
             badges: false,
+            codes: false,
             apps: vec![NoticeApp {
                 id: "Chat!App".into(),
                 name: "Chat".into(),
@@ -301,6 +348,20 @@ mod tests {
         assert_eq!((news[0].id, news[0].more), (3, 0));
         assert_eq!(news[0].body, "line one line two");
         assert!(feed.news(&list, &rules(true)).is_empty());
+    }
+
+    #[test]
+    fn a_code_is_told_once_and_not_the_ones_that_were_there() {
+        let mut codes = Codes::default();
+        let sms = |id: u32, body: &str| Notice {
+            body: body.into(),
+            ..notice(id, "Messages")
+        };
+        let old = sms(1, "Your code is 111222");
+        assert!(codes.news(std::slice::from_ref(&old)).is_empty());
+        let list = [old, sms(2, "Your code is 482913"), sms(3, "See you at 5")];
+        assert_eq!(codes.news(&list), [("482913".into(), "Messages".into())]);
+        assert!(codes.news(&list).is_empty());
     }
 
     #[test]

@@ -48,6 +48,8 @@ pub(crate) enum Act {
     Launch(String, Vec<String>),
     Location(String),
     Copy(String),
+    /// The same, and no list of what was copied keeps it.
+    CopySecret(String),
     OpenWith(String),
     Blip(Vec<String>, Option<String>),
     Dictate,
