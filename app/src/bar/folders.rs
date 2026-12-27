@@ -142,6 +142,14 @@ impl Stage {
             flyout.tall = sheet.size[1];
         }
         self.present(|desk| &mut desk.fly, sheet, anchor, (false, keys));
+        // Back in a folder, one is where one was.
+        let here = |one: &&mut Flyout| matches!(one.state, State::Here);
+        let left = self.desk.flyout.as_mut().filter(here);
+        if let Some(left) = left.and_then(|one| one.left.take()) {
+            if let Some(fly) = &mut self.desk.fly {
+                fly.stand_at(left);
+            }
+        }
     }
 
     fn flyout_sheet(&self) -> Option<Sheet> {
@@ -467,7 +475,8 @@ impl Stage {
                 return true;
             }
             Act::Enter(path, name) => {
-                flyout.enter(path.clone(), name.clone());
+                let down = self.desk.fly.as_ref().map_or(0.0, |fly| fly.scroll);
+                flyout.enter(path.clone(), name.clone(), down);
                 self.go_in_folder();
                 return true;
             }

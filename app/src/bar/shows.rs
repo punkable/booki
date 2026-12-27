@@ -43,6 +43,7 @@ pub(super) struct Way {
     /// How much of the way from the notch to the dock it is, when it is one
     /// body with it.
     pub part: f32,
+    /// How far it is from being whole (1: the bud it unfolds from).
     pub panel: [f32; 2],
 }
 const WHOLE: Way = Way {
@@ -55,8 +56,7 @@ const WHOLE: Way = Way {
 fn fold(opens: bool, since: f32) -> [f32; 2] {
     let long = if opens { motion::comes() } else { motion::GOES };
     let from = if opens { [1.0, 0.0] } else { [0.0, 1.0] };
-    let [far, seen] = motion::fold(opens, from, since / long.as_secs_f32());
-    [far * motion::RISES, seen]
+    motion::fold(opens, from, since / long.as_secs_f32())
 }
 
 /// None when it is over.

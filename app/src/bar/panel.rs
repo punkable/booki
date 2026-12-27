@@ -1367,6 +1367,12 @@ impl Panel {
             self.keys = keys;
         }
     }
+    /// That far down, with no way to there.
+    pub(super) fn stand_at(&mut self, down: f32) {
+        self.scroll_to(down);
+        self.scroll = self.wanted;
+    }
+
     pub(super) fn scroll_to(&mut self, wanted: f32) {
         self.wanted = wanted.clamp(0.0, self.sheet.beyond());
         self.dirty = true;

@@ -97,6 +97,10 @@ pub(crate) struct Flyout {
     pub home: Option<(String, String)>,
     /// How tall it has been: while one goes through it, it does not shrink.
     pub tall: f32,
+    /// How far down each of the folders before this one was, and where one is
+    /// to be left on coming back to one of them.
+    downs: Vec<f32>,
+    pub left: Option<f32>,
 }
 
 /// What it is laid out from.
@@ -246,8 +250,11 @@ impl Flyout {
         self.inside = None;
         self.state = State::Loading;
     }
-    pub(crate) fn enter(&mut self, path: String, name: String) {
+    /// `down`: how far down this one is, to be found so on the way back.
+    pub(crate) fn enter(&mut self, path: String, name: String, down: f32) {
         self.trail.push((path, name));
+        self.downs.push(down);
+        self.left = None;
         self.begin();
     }
     /// Back to one of the folders gone through.
@@ -256,6 +263,8 @@ impl Flyout {
             return false;
         }
         self.trail.truncate(at + 1);
+        self.left = self.downs.get(at).copied();
+        self.downs.truncate(at);
         self.begin();
         true
     }
@@ -1058,13 +1067,14 @@ mod tests {
                 ..
             }
         ));
-        flyout.enter("C:\\Docs\\New".into(), "New".into());
+        flyout.enter("C:\\Docs\\New".into(), "New".into(), 120.0);
         assert_eq!(flyout.state, State::Loading);
         assert!(sheet(&flyout, &folder)
             .cells
             .iter()
             .any(|cell| cell.act == Some(Act::Up(0))));
         assert!(flyout.up(0) && !flyout.up(0));
+        assert_eq!(flyout.left, Some(120.0), "where one was");
         assert_eq!(flyout.path(), "C:\\Docs");
     }
 

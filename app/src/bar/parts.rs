@@ -346,32 +346,51 @@ fn shown_moving(
         "right" => [x - room - bw, y + 6.0, bw, bh],
         _ => [x + 14.0, y - room - bh, bw, bh],
     };
-    let box4 = [box4[0] + ox * far, box4[1] + oy * far, bw, bh];
+    // It unfolds from the tile that was touched, as it does on the dock.
+    let bud = [
+        box4[0]
+            + if ox == 0.0 {
+                4.0
+            } else {
+                (bw - 14.0) * (1.0 + ox) / 2.0
+            },
+        box4[1]
+            + if oy == 0.0 {
+                4.0
+            } else {
+                (bh - 14.0) * (1.0 + oy) / 2.0
+            },
+        if ox == 0.0 { 30.0 } else { 14.0 },
+        if oy == 0.0 { 30.0 } else { 14.0 },
+    ];
+    let shape = super::motion::between(box4, bud, far.clamp(0.0, 1.0));
     pen.seen_so(at, much, |pen| {
-        let round = Corner::Round(11.0);
-        let dark = sample.skin.dark;
-        let fill = if dark { [0x1c; 3] } else { [0xf7; 3] };
-        pen.plate(box4, round, (fill, 0.95))?;
-        pen.line(
-            box4,
-            round,
-            1.0,
-            (if dark { [255; 3] } else { [0; 3] }, 0.1),
-        )?;
-        let head = [box4[0] + 12.0, box4[1] + 11.0, 46.0, 6.0];
-        pen.plate(head, Corner::Round(3.0), (sample.skin.ink, 0.6))?;
-        let side = 20.0;
-        let rows = if bh > 72.0 { 2 } else { 1 };
-        for nth in 0..rows * 4 {
-            let tint = match nth % 4 {
-                0 => sample.skin.accent,
-                more => LITTLE[more - 1],
-            };
-            let left = box4[0] + 12.0 + (nth % 4) as f32 * (side + 9.0);
-            let top = box4[1] + 25.0 + (nth / 4) as f32 * (side + 5.0);
-            pen.plate([left, top, side, side], Corner::Round(6.0), (tint, 0.9))?;
-        }
-        Ok(())
+        pen.inside(shape, Corner::Round(11.0), |pen| {
+            let round = Corner::Round(11.0);
+            let dark = sample.skin.dark;
+            let fill = if dark { [0x1c; 3] } else { [0xf7; 3] };
+            pen.plate(box4, round, (fill, 0.95))?;
+            pen.line(
+                box4,
+                round,
+                1.0,
+                (if dark { [255; 3] } else { [0; 3] }, 0.1),
+            )?;
+            let head = [box4[0] + 12.0, box4[1] + 11.0, 46.0, 6.0];
+            pen.plate(head, Corner::Round(3.0), (sample.skin.ink, 0.6))?;
+            let side = 20.0;
+            let rows = if bh > 72.0 { 2 } else { 1 };
+            for nth in 0..rows * 4 {
+                let tint = match nth % 4 {
+                    0 => sample.skin.accent,
+                    more => LITTLE[more - 1],
+                };
+                let left = box4[0] + 12.0 + (nth % 4) as f32 * (side + 9.0);
+                let top = box4[1] + 25.0 + (nth / 4) as f32 * (side + 5.0);
+                pen.plate([left, top, side, side], Corner::Round(6.0), (tint, 0.9))?;
+            }
+            Ok(())
+        })
     })
 }
 
