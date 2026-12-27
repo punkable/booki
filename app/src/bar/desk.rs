@@ -34,6 +34,8 @@ use std::time::{Duration, Instant};
 const PARTNERS: Duration = Duration::from_secs(600);
 /// Between a panel and what it opens beside, in units.
 const GAP: f32 = 10.0;
+/// The menu of an app waits this long for what it opened lately.
+const MENU_READS: Duration = Duration::from_millis(110);
 
 /// Where a panel is.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -63,8 +65,9 @@ enum Undo {
 
 /// What took a moment to be known.
 pub(crate) enum Known {
-    Recents(String, Vec<Recent>),
-    Profiles(Vec<String>),
+    /// What an app opened lately, and how it sounds by itself.
+    Recents(String, Vec<Recent>, Option<super::gauge::Sound>),
+    Profiles(Vec<crate::profiles::Small>),
     /// Whether Blip is here, and where Hex is.
     Partners(bool, Option<String>),
     Sent(Vec<String>, Result<Sent, String>),
@@ -157,7 +160,10 @@ pub(super) struct Desk {
     naming: Option<String>,
     pub devices: Devices,
     recents: Option<(String, Vec<Recent>)>,
-    pub profiles: Option<Vec<String>>,
+    app_sound: Option<(String, super::gauge::Sound)>,
+    /// The menu of an app, for a moment, while that is read.
+    pub(super) menu_waits: Option<(Instant, Menu, Anchor, bool)>,
+    pub profiles: Option<Vec<crate::profiles::Small>>,
     pub blip: bool,
     pub hex: Option<String>,
     partners_at: Option<Instant>,
@@ -211,6 +217,8 @@ impl Default for Desk {
             naming: None,
             devices: Devices::default(),
             recents: None,
+            app_sound: None,
+            menu_waits: None,
             profiles: None,
             blip: false,
             hex: None,
@@ -578,17 +586,62 @@ impl Stage {
             }
             Menu::Profiles if self.desk.profiles.is_none() => {
                 std::thread::spawn(|| {
-                    tell(Tell::Known(Known::Profiles(crate::profiles::names())));
+                    tell(Tell::Known(Known::Profiles(crate::profiles::seen_small())));
                 });
+            }
+            // What it opened lately is there when it opens, nearly always:
+            // nothing moves under the hand.
+            Menu::Pin(id)
+                if self.is_app(id)
+                    && self.desk.which.as_ref() != Some(&which)
+                    && self.desk.recents.as_ref().is_none_or(|(of, _)| of != id) =>
+            {
+                self.desk.recents = None;
+                self.desk.app_sound = None;
+                self.read_recents(id.clone());
+                let until = Instant::now() + MENU_READS;
+                self.desk.menu_waits = Some((until, which, anchor, keys));
+                return;
             }
             _ => {}
         }
+        self.desk.menu_waits = None;
         let Some(sheet) = self.menu_sheet(&which) else {
             return self.close_menu();
         };
         self.desk.which = Some(which);
         self.desk.anchor = anchor;
         self.present(|desk| &mut desk.menu, sheet, anchor, (false, keys));
+    }
+
+    fn is_app(&self, id: &str) -> bool {
+        pins::find(&self.cfg.pinned, id).is_some_and(|pin| pin.kind == "app")
+    }
+
+    /// It took too long: it opens with what there is.
+    pub(super) fn due_menu(&mut self, now: Instant) {
+        if let Some((.., which, anchor, keys)) =
+            self.desk.menu_waits.take_if(|(until, ..)| now >= *until)
+        {
+            self.menu_now(which, anchor, keys);
+        }
+    }
+
+    fn menu_now(&mut self, which: Menu, anchor: Anchor, keys: bool) {
+        if self.desk.recents.is_none() {
+            // It is on its way, and is not waited for again.
+            self.desk.which = Some(which.clone());
+        }
+        self.open_menu(which, anchor, keys);
+    }
+
+    /// How loud an app is, from its own menu, that stays.
+    fn loud(&mut self, session: String, percent: u32, muted: bool) {
+        if let Some((_, sound)) = &mut self.desk.app_sound {
+            (sound.percent, sound.muted) = (percent as f32, muted);
+        }
+        spawn(crate::media::app_volume_set(session, percent, muted));
+        self.renew_menu();
     }
 
     fn menu_sheet(&self, which: &Menu) -> Option<Sheet> {
@@ -623,6 +676,20 @@ impl Stage {
             open: &self.around.open,
             words,
             blip: self.desk.blip,
+            plays: match (which, &self.around.readings.media) {
+                (Menu::Pin(id), Some(media)) if !media.title.is_empty() => {
+                    let own = super::tiles::player(&self.cfg.pinned, &media.source);
+                    let is = own.is_some_and(|pin| pin.id == *id);
+                    is.then_some((media.title.as_str(), media.playing))
+                }
+                _ => None,
+            },
+            sound: match (which, &self.desk.app_sound) {
+                (Menu::Pin(id), Some((of, sound))) if of == id => {
+                    Some((sound.id.as_str(), sound.percent as u32, sound.muted))
+                }
+                _ => None,
+            },
             pastes: win::has_files(),
             minds: self
                 .desk
@@ -632,7 +699,7 @@ impl Stage {
                 .filter(|_| crate::assistant::help::wanted(&self.cfg, Part::Clip)),
             hex: self.desk.hex.as_deref(),
             recents: match (which, &self.desk.recents) {
-                (Menu::Recents(id), Some((of, all))) if of == id => Some(all),
+                (Menu::Recents(id) | Menu::Pin(id), Some((of, all))) if of == id => Some(all),
                 _ => None,
             },
             profiles: self.desk.profiles.as_deref(),
@@ -676,6 +743,8 @@ impl Stage {
     pub(super) fn close_menu(&mut self) {
         let by_prefs = std::mem::take(&mut self.desk.by_prefs);
         self.desk.which = None;
+        self.desk.menu_waits = None;
+        self.desk.app_sound = None;
         self.desk.recents = None;
         self.desk.profiles = None;
         if let Some(menu) = self.desk.menu.as_mut().filter(|menu| menu.shown) {
@@ -726,6 +795,21 @@ impl Stage {
             return;
         };
         std::thread::spawn(move || {
+            let file = |path: &str| {
+                let name = path.rsplit(['\\', '/']).next().unwrap_or("");
+                let name = name.rsplit_once('.').map_or(name, |(name, _)| name);
+                name.to_lowercase()
+            };
+            let own = file(&path);
+            let sounds = block_on(crate::media::app_volumes()).unwrap_or_default();
+            let sound = sounds.into_iter().find(|app| file(&app.path) == own);
+            let sound = sound.map(|app| super::gauge::Sound {
+                id: app.id,
+                name: app.name,
+                path: app.path,
+                percent: app.percent as f32,
+                muted: app.muted,
+            });
             // What the app itself remembers says it best.
             let own = block_on(crate::recent_files::app_recent_items(path.clone()));
             let by_app = !own.is_empty();
@@ -738,15 +822,24 @@ impl Stage {
                 .into_iter()
                 .map(|file| (file.name, file.path, by_app))
                 .collect();
-            tell(Tell::Known(Known::Recents(id, all)));
+            tell(Tell::Known(Known::Recents(id, all, sound)));
         });
     }
 
     pub(super) fn known(&mut self, known: Known) {
         match known {
             // One that was asked for before may answer after.
-            Known::Recents(id, _) if self.desk.which != Some(Menu::Recents(id.clone())) => {}
-            Known::Recents(id, all) => self.desk.recents = Some((id, all)),
+            Known::Recents(id, all, sound) => {
+                let of = |which: &Menu| matches!(which, Menu::Recents(own) | Menu::Pin(own) if *own == id);
+                let waits = self.desk.menu_waits.take_if(|(_, which, ..)| of(which));
+                if waits.is_some() || self.desk.which.as_ref().is_some_and(of) {
+                    self.desk.app_sound = sound.map(|sound| (id.clone(), sound));
+                    self.desk.recents = Some((id, all));
+                }
+                if let Some((_, which, anchor, keys)) = waits {
+                    self.open_menu(which, anchor, keys);
+                }
+            }
             Known::Profiles(all) => {
                 self.desk.profiles = Some(all);
                 if self.hunt_open() {
@@ -1493,12 +1586,15 @@ impl Stage {
             }
             Act::Files(what) => self.do_files(what),
             Act::Tune(key, value) => self.tune(key, value),
+            Act::Loud(session, percent, muted) => self.loud(session, percent, muted),
+            Act::Song(what) => self.press_button("", what),
             Act::NotLater(id) => self.not_later(id),
             Act::NoTasks(ids) => {
                 self.change(|pins| super::chores::forget(pins, &ids));
             }
             act @ (Act::Move(..) | Act::Trash(_)) => self.move_files(act),
             Act::Profile(name) => {
+                crate::auto_profile::by_hand();
                 std::thread::spawn(move || {
                     if let Err(error) = crate::profiles::switch_to(&name, None) {
                         log::warn!("profile: {error}");

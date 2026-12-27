@@ -99,7 +99,7 @@ impl Stage {
                 },
                 loaded: true,
             })));
-            tell(Tell::Known(Known::Profiles(crate::profiles::names())));
+            tell(Tell::Known(Known::Profiles(crate::profiles::seen_small())));
         });
     }
 
@@ -168,7 +168,8 @@ impl Stage {
         all.push(deed("widgets", "grid", "refine.hub"));
         all.push(deed("settings", "settings", "m.settings"));
         let other = |name: &&String| **name != self.cfg.last_profile;
-        for name in self.desk.profiles.iter().flatten().filter(other) {
+        let names = self.desk.profiles.iter().flatten().map(|one| &one.name);
+        for name in names.filter(other) {
             all.push(Deed {
                 id: format!("profile:{name}"),
                 glyph: "sparkles",

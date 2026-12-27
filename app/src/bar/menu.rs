@@ -29,7 +29,7 @@ pub(crate) struct Around<'a> {
     pub hex: Option<&'a str>,
     /// Lists that take a moment to read. None: they are on their way.
     pub recents: Option<&'a [(String, String, bool)]>,
-    pub profiles: Option<&'a [String]>,
+    pub profiles: Option<&'a [crate::profiles::Small]>,
     /// The update of the app this is of: its id, its name and the version.
     pub newer: Option<(&'a str, &'a str, &'a str)>,
     /// Widgets that hid themselves as there is nothing to show.
@@ -45,6 +45,11 @@ pub(crate) struct Around<'a> {
     /// None: it is not known yet, or not wanted there.
     pub minds: Option<bool>,
     pub guess: Option<(&'a str, &'a str, &'a str, String)>,
+    /// What plays, when it is this app that does: its title, and whether it
+    /// is not paused.
+    pub plays: Option<(&'a str, bool)>,
+    /// How this app sounds by itself: its session, how loud and if it is mute.
+    pub sound: Option<(&'a str, u32, bool)>,
     /// How wide a text of this size and weight is.
     pub measure: &'a dyn Fn(&str, f32, i32) -> f32,
 }
@@ -57,6 +62,10 @@ enum Item {
     Label(String),
     Samples,
     Line,
+    /// A profile, by its name, when it is put on and what its dock begins with.
+    Dock(crate::profiles::Small),
+    /// How loud an app is by itself: whose it is, how much and whether at all.
+    Level(String, u32, bool),
 }
 
 fn row(glyph: &'static str, text: impl Into<String>, act: Act) -> Item {
@@ -86,7 +95,170 @@ fn is_link(pin: &PinnedApp) -> bool {
     pin.path.to_lowercase().ends_with(".lnk")
 }
 
+/// The recent files that are at hand in the menu itself.
+const NEAR: usize = 4;
+
+fn opens(pin: &PinnedApp, (name, path, by_app): &(String, String, bool)) -> Item {
+    let does = if *by_app {
+        Act::Launch(pin.path.clone(), vec![path.clone()])
+    } else {
+        Act::Launch(path.clone(), Vec::new())
+    };
+    row("file", name, does)
+}
+
+/// An app: what is done with it first, whatever it is; what is done to it on
+/// the dock is a step away.
+fn of_app(pin: &PinnedApp, on: &Around) -> Vec<Item> {
+    let words = on.words;
+    let text = |key: &str| words.get(key).to_string();
+    let id = || pin.id.clone();
+    let parent = group_of(&on.cfg.pinned, &pin.id);
+    let windows = on.open.of(pin);
+    let says = match parent {
+        Some(group) => words.with("m.inside", "group", &name_of(group, words)),
+        None if windows.is_empty() => text("m.app"),
+        None => text("m.openNow"),
+    };
+    let mut all = vec![Item::Head(name_of(pin, words), says)];
+    match windows.len() {
+        0 => all.push(row("app", text("m.open"), Act::NewWindow(id()))),
+        1..=3 => {
+            for one in &windows {
+                all.push(row("app", title(one, pin, words), Act::Focus(one.hwnd)));
+            }
+        }
+        many => {
+            let says = words.with("m.windows", "n", &many.to_string());
+            all.push(Item::Next("app", says, Menu::Windows(id())));
+        }
+    }
+    if let Some((song, playing)) = on.plays {
+        all.push(Item::Line);
+        let (glyph, key) = match playing {
+            true => ("media:pause", "m.hold"),
+            false => ("media:play", "m.goOn"),
+        };
+        let song: String = song.chars().take(40).collect();
+        all.push(row(
+            glyph,
+            words.with(key, "name", &song),
+            Act::Song("toggle"),
+        ));
+        all.push(row("media:next", text("m.nextSong"), Act::Song("next")));
+    }
+    if let Some((session, percent, muted)) = on.sound {
+        if on.plays.is_none() {
+            all.push(Item::Line);
+        }
+        all.push(Item::Level(session.into(), percent, muted));
+    }
+    let recents = on.recents.unwrap_or_default();
+    if !recents.is_empty() {
+        all.push(Item::Line);
+        all.extend(recents.iter().take(NEAR).map(|file| opens(pin, file)));
+    }
+    if on.recents.is_none() || recents.len() > NEAR {
+        all.push(Item::Next(
+            "external",
+            text("m.recent"),
+            Menu::Recents(id()),
+        ));
+    }
+    all.push(Item::Line);
+    if !windows.is_empty() {
+        all.push(row("plus", text("m.newWindow"), Act::NewWindow(id())));
+    }
+    if let Some((id, _, new)) = on.newer {
+        let says = words.with("m.update", "v", new);
+        all.push(row("download", says, Act::New(New::One(id.into()))));
+    }
+    if !windows.is_empty() {
+        let key = if windows.len() == 1 {
+            "m.closeWindow"
+        } else {
+            "m.closeAll"
+        };
+        let close = Act::CloseWindows(windows.iter().map(|one| one.hwnd).collect());
+        all.push(row("x", text(key), close));
+    }
+    all.push(Item::Next("grid", text("m.moreOf"), Menu::More(id())));
+    all
+}
+
+/// What is done to an app on the dock.
+fn more_of(pin: &PinnedApp, on: &Around) -> Vec<Item> {
+    let words = on.words;
+    let text = |key: &str| words.get(key).to_string();
+    let id = || pin.id.clone();
+    let parent = group_of(&on.cfg.pinned, &pin.id);
+    let mut all = vec![
+        Item::Back(Menu::Pin(id())),
+        Item::Head(name_of(pin, words), String::new()),
+    ];
+    if !pin.path.is_empty() {
+        all.push(row("shield", text("m.runAsAdmin"), Act::Admin(id())));
+        let place = Act::Location(pin.path.clone());
+        all.push(row("folder", text("m.showInExplorer"), place));
+    }
+    all.push(Item::Next(
+        "pencil",
+        text("refine.customize"),
+        Menu::Customize(id()),
+    ));
+    if parent.is_none() {
+        all.push(Item::Next(
+            "grid",
+            text("refine.organize"),
+            Menu::Organize(id()),
+        ));
+    }
+    all.push(Item::Line);
+    leaves(pin, on, &mut all);
+    all
+}
+
+/// How it goes from where it is, and what is a step further.
+fn leaves(pin: &PinnedApp, on: &Around, all: &mut Vec<Item>) {
+    let words = on.words;
+    let text = |key: &str| words.get(key).to_string();
+    let id = || pin.id.clone();
+    let parent = group_of(&on.cfg.pinned, &pin.id);
+    let inside = on.inside == Some(&*pin.id);
+    if let Some(group) = parent {
+        let first = group.children.first();
+        if first.is_some_and(|first| first.id != pin.id) {
+            all.push(row("chevron-left", text("m.first"), Act::First(id())));
+        }
+        all.push(row("take-out", text("group.takeOut"), Act::TakeOut(id())));
+    }
+    let says = match (parent, pin.kind.as_str()) {
+        (Some(_), _) => "m.removeMember",
+        (_, "group") => "m.removeGroup",
+        _ => "m.remove",
+    };
+    all.push(Item::Row(
+        "trash",
+        text(says),
+        Act::Remove(id()),
+        Kind::Danger,
+    ));
+    if let Some(group) = parent {
+        // From one of its apps, what is of the group is a step away.
+        all.push(Item::Line);
+        let says = words.with("m.ofGroup", "name", &name_of(group, words));
+        all.push(Item::Next("grid", says, Menu::Pin(group.id.clone())));
+    }
+    if parent.is_none() && !inside {
+        all.push(Item::Line);
+        all.push(Item::Next("settings", text("m.dockMenu"), Menu::Dock));
+    }
+}
+
 fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
+    if pin.kind == "app" {
+        return of_app(pin, on);
+    }
     let words = on.words;
     let text = |key: &str| words.get(key).to_string();
     let id = || pin.id.clone();
@@ -107,7 +279,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         "folder" => text("m.folder"),
         "group" => text("m.group"),
         "trash" => text("trash.name"),
-        _ => text("m.app"),
+        _ => String::new(),
     };
     let head = if kind == "separator" {
         text("m.separator")
@@ -116,7 +288,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     };
     let mut all = vec![Item::Head(head, says)];
     let windows = match kind {
-        "app" | "group" => on.open.of(pin),
+        "group" => on.open.of(pin),
         _ => Vec::new(),
     };
     match windows.as_slice() {
@@ -140,20 +312,6 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
             }
         }
         "action" => all.push(row("settings", text("m.open"), Act::Settings(None))),
-        "app" => {
-            if windows.is_empty() {
-                all.push(row("app", text("m.open"), Act::NewWindow(id())));
-            } else {
-                all.push(row("plus", text("m.newWindow"), Act::NewWindow(id())));
-            }
-            if !pin.path.is_empty() {
-                all.push(row("shield", text("m.runAsAdmin"), Act::Admin(id())));
-            }
-            if let Some((id, _, new)) = on.newer {
-                let says = words.with("m.update", "v", new);
-                all.push(row("download", says, Act::New(New::One(id.into()))));
-            }
-        }
         // It is open: nobody asks it to open.
         "group" if on.inside == Some(&*pin.id) => {}
         "folder" | "group" | "widget" => {
@@ -214,8 +372,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         let sends = Act::Blip(vec![pin.path.clone()], None);
         all.push(row("send", text("blip.send"), sends));
     }
-    let shows = kind == "app" || (kind == "folder" && parent.is_some());
-    if shows && !pin.path.is_empty() {
+    if kind == "folder" && parent.is_some() && !pin.path.is_empty() {
         let place = Act::Location(pin.path.clone());
         all.push(row("folder", text("m.showInExplorer"), place));
     }
@@ -223,14 +380,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         let close = Act::CloseWindows(vec![one.hwnd]);
         all.push(row("x", text("m.closeWindow"), close));
     }
-    if kind == "app" {
-        all.push(Item::Next(
-            "external",
-            text("m.recent"),
-            Menu::Recents(id()),
-        ));
-    }
-    if matches!(kind, "app" | "folder") {
+    if kind == "folder" {
         let says = text("refine.customize");
         all.push(Item::Next("pencil", says, Menu::Customize(id())));
     }
@@ -250,33 +400,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
         all.push(Item::Next("grid", says, Menu::Organize(id())));
     }
     all.push(Item::Line);
-    if let Some(group) = parent {
-        if group
-            .children
-            .first()
-            .is_some_and(|first| first.id != pin.id)
-        {
-            all.push(row("chevron-left", text("m.first"), Act::First(id())));
-        }
-        all.push(row("take-out", text("group.takeOut"), Act::TakeOut(id())));
-    }
-    let gone = Act::Remove(id());
-    let says = match (parent, kind) {
-        (Some(_), _) => "m.removeMember",
-        (_, "group") => "m.removeGroup",
-        _ => "m.remove",
-    };
-    all.push(Item::Row("trash", text(says), gone, Kind::Danger));
-    if let Some(group) = parent {
-        // From one of its apps, what is of the group is a step away.
-        all.push(Item::Line);
-        let says = words.with("m.ofGroup", "name", &name_of(group, words));
-        all.push(Item::Next("grid", says, Menu::Pin(group.id.clone())));
-    }
-    if parent.is_none() && !inside {
-        all.push(Item::Line);
-        all.push(Item::Next("settings", text("m.dockMenu"), Menu::Dock));
-    }
+    leaves(pin, on, &mut all);
     all
 }
 
@@ -292,6 +416,38 @@ pub(crate) fn hub_size(pin: &PinnedApp) -> &str {
     }
 }
 
+/// When a profile is put on by itself; and of the one that is on, whether it
+/// was that or someone.
+pub(crate) fn why_on(
+    rules: &crate::config::ProfileRules,
+    name: &str,
+    used: bool,
+    words: &Words,
+) -> String {
+    use crate::auto_profile::{when, why};
+    let rule = when(rules, name).map(|why| why.told(rules, words));
+    match why(name).filter(|_| used) {
+        Some(why) => words.with("prof.byItself", "why", &lower(&why.told(rules, words))),
+        None if used => rule.unwrap_or_else(|| words.get("prof.byHand").into()),
+        None => rule.unwrap_or_default(),
+    }
+}
+
+/// To go on inside a sentence.
+fn lower(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().into_iter().flat_map(char::to_lowercase);
+    first.chain(letters).collect()
+}
+
+/// The menu that led to what is done to a pin.
+fn before(pin: &PinnedApp) -> Menu {
+    match pin.kind.as_str() {
+        "app" => Menu::More(pin.id.clone()),
+        _ => Menu::Pin(pin.id.clone()),
+    }
+}
+
 fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
     let words = on.words;
     let text = |key: &str| words.get(key).to_string();
@@ -299,6 +455,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
     let mut all = Vec::new();
     match which {
         Menu::Pin(id) => return Some(of_pin(pin(id)?, on)),
+        Menu::More(id) => return Some(more_of(pin(id)?, on)),
         Menu::Windows(id) => {
             let pin = pin(id)?;
             let windows = on.open.of(pin);
@@ -324,20 +481,13 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 None => all.push(Item::Label(text("overhaul.loading"))),
                 Some([]) => all.push(Item::Label(text("refine.noRecent"))),
                 Some(recents) => {
-                    for (name, path, by_app) in recents {
-                        let opens = if *by_app {
-                            Act::Launch(pin.path.clone(), vec![path.clone()])
-                        } else {
-                            Act::Launch(path.clone(), Vec::new())
-                        };
-                        all.push(row("external", name, opens));
-                    }
+                    all.extend(recents.iter().map(|file| opens(pin, file)));
                 }
             }
         }
         Menu::Customize(id) => {
             let pin = pin(id)?;
-            all.push(Item::Back(Menu::Pin(id.clone())));
+            all.push(Item::Back(before(pin)));
             all.push(Item::Head(name_of(pin, words), String::new()));
             let rename = format!("{}…", text("apps.rename"));
             all.push(row("pencil", rename, Act::Rename(id.clone())));
@@ -360,7 +510,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
         }
         Menu::Organize(id) => {
             let pin = pin(id)?;
-            all.push(Item::Back(Menu::Pin(id.clone())));
+            all.push(Item::Back(before(pin)));
             all.push(Item::Head(text("refine.organize"), String::new()));
             let line = Act::Separator(id.clone());
             all.push(row("minus", text("m.addSep"), line));
@@ -476,13 +626,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             match on.profiles {
                 None => all.push(Item::Label(text("overhaul.loading"))),
                 Some([]) => all.push(Item::Label(text("design.profileEmpty"))),
-                Some(names) => {
-                    for name in names {
-                        let on = *name == on.cfg.last_profile;
-                        let glyph = if on { "check" } else { "sparkles" };
-                        all.push(row(glyph, name, Act::Profile(name.clone())));
-                    }
-                }
+                Some(docks) => all.extend(docks.iter().cloned().map(Item::Dock)),
             }
             all.push(Item::Line);
             let page = Act::Settings(Some("system".into()));
@@ -674,6 +818,14 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
             }
             Item::Row(_, text, ..) => (on.measure)(text, 14.0, 400) + 62.0,
             Item::Next(_, text, _) => (on.measure)(text, 14.0, 400) + 86.0,
+            // What a profile is called, when it is put on and its dock.
+            Item::Dock(one) => {
+                let used = one.name == on.cfg.last_profile;
+                let says = why_on(&on.cfg.profile_rules, &one.name, used, on.words);
+                let name = (on.measure)(&one.name, 13.0, 600);
+                let says = (on.measure)(&says, 11.5, 400);
+                name.max(says) + 70.0 + one.faces.len() as f32 * 24.0
+            }
             _ => 0.0,
         })
         .fold(LEAST, f32::max)
@@ -762,6 +914,48 @@ pub(crate) fn menu(which: &Menu, on: &Around, tallest: f32) -> Option<Sheet> {
                 cells.push(Cell::new([0.0, y + 2.0, wide, 1.0], Look::Line, ""));
                 7.0
             }
+            Item::Dock(one) => {
+                const TALL: f32 = 46.0;
+                let rules = &on.cfg.profile_rules;
+                let used = one.name == on.cfg.last_profile;
+                let says = why_on(rules, &one.name, used, on.words);
+                let place = [PAD, y, inner, TALL - 4.0];
+                let cell = Cell::new(place, Look::Two, &*one.name).says(says);
+                cells.push(cell.chosen(used).does(Act::Profile(one.name.clone())));
+                let many = one.faces.len() as f32;
+                let from = PAD + inner - 36.0 - many * 24.0;
+                for (nth, (name, path, kind)) in one.faces.iter().enumerate() {
+                    let side = [from + nth as f32 * 24.0, y + 11.0, 20.0, 20.0];
+                    let picture = super::tiles::Picture::Of(path.clone());
+                    let stand = super::tiles::stand(name, path, kind);
+                    cells.push(Cell::new(side, Look::Face(picture, stand), ""));
+                }
+                TALL
+            }
+            Item::Level(session, percent, muted) => {
+                let words = on.words;
+                let end = PAD + inner;
+                let loud = |percent: u32, muted: bool| Act::Loud(session.clone(), percent, muted);
+                let at = |x: f32| [x, y + 2.0, 28.0, 28.0];
+                let glyph = if muted { "volume-x" } else { "volume" };
+                let mute = Cell::new(at(PAD + 5.0), Look::Icon(glyph), words.get("launcher.mute"));
+                cells.push(mute.does(loud(percent, !muted)));
+                let said = |quiet: bool, middle: bool| Look::Words {
+                    size: 13.0,
+                    bold: false,
+                    quiet,
+                    middle,
+                };
+                let name = [PAD + 40.0, y, inner - 40.0 - 116.0, ROW - 2.0];
+                cells.push(Cell::new(name, said(false, false), words.get("m.itsSound")));
+                let less = Cell::new(at(end - 112.0), Look::Icon("minus"), "−");
+                cells.push(less.does(loud(percent.saturating_sub(10), false)));
+                let told = [end - 84.0, y, 52.0, ROW - 2.0];
+                cells.push(Cell::new(told, said(muted, true), format!("{percent}%")));
+                let more = Cell::new(at(end - 32.0), Look::Icon("plus"), "+");
+                cells.push(more.does(loud((percent + 10).min(100), false)));
+                ROW
+            }
         };
         y += tall;
     }
@@ -813,6 +1007,8 @@ mod tests {
             minds: Some(true),
             newer: None,
             guess: None,
+            plays: None,
+            sound: None,
             measure: &measure,
         };
         menu(&which, &around, 600.0)
@@ -835,15 +1031,36 @@ mod tests {
     fn an_app_offers_its_windows_first_and_leaving_near_the_end() {
         let cfg = cfg(json!([{ "id": "a", "name": "Notes", "path": "C:\\notes.exe" }]));
         let pin = || Menu::Pin("a".into());
-        let shut = sheet(pin(), &cfg, json!({}), None).unwrap();
+        let files: Vec<_> = (0..6)
+            .map(|n| (format!("File {n}"), format!("C:\\{n}.txt"), true))
+            .collect();
+        let shut = sheet(pin(), &cfg, json!({}), Some(&files[..2])).unwrap();
         assert_eq!(
             says(&shut),
             [
                 "Notes",
                 "Open",
+                "—",
+                "File 0",
+                "File 1",
+                "—",
+                "Move, icon, remove…"
+            ]
+        );
+        let many = sheet(pin(), &cfg, json!({}), Some(&files)).unwrap();
+        assert_eq!(
+            says(&many)[6..],
+            ["File 3", "Recent", "—", "Move, icon, remove…"]
+        );
+        let none = sheet(pin(), &cfg, json!({}), Some(&[])).unwrap();
+        assert_eq!(says(&none), ["Notes", "Open", "—", "Move, icon, remove…"]);
+        let more = sheet(Menu::More("a".into()), &cfg, json!({}), None).unwrap();
+        assert_eq!(
+            says(&more)[1..],
+            [
+                "Notes",
                 "Run as administrator",
                 "Show in Explorer",
-                "Recent",
                 "Customize",
                 "Organize",
                 "—",
@@ -853,18 +1070,22 @@ mod tests {
             ]
         );
         let one = json!({ "windows": [{ "hwnd": 7, "title": "List" }], "pins": { "a": [7] } });
-        let open = sheet(pin(), &cfg, one, None).unwrap();
+        let open = sheet(pin(), &cfg, one, Some(&[])).unwrap();
         assert_eq!(
-            says(&open)[..5],
-            ["Notes", "List", "—", "New window", "Run as administrator"]
+            says(&open),
+            [
+                "Notes",
+                "List",
+                "—",
+                "New window",
+                "Close window",
+                "Move, icon, remove…"
+            ]
         );
         assert_eq!(open.cells[1].act, Some(Act::Focus(7)));
         let two = json!({ "windows": [{ "hwnd": 7 }, { "hwnd": 8, "title": "B" }], "pins": { "a": [7, 8] } });
         let many = sheet(pin(), &cfg, two.clone(), None).unwrap();
-        assert_eq!(
-            many.cells[1].act,
-            Some(Act::Menu(Menu::Windows("a".into())))
-        );
+        assert_eq!(says(&many)[1..3], ["Notes", "B"], "a few are at hand");
         let list = sheet(Menu::Windows("a".into()), &cfg, two, None).unwrap();
         assert_eq!(says(&list)[2..4], ["Notes", "B"]);
         assert!(sheet(Menu::Pin("gone".into()), &cfg, json!({}), None).is_none());
@@ -880,7 +1101,8 @@ mod tests {
         let of = |id: &str| sheet(Menu::Pin(id.into()), &cfg, json!({}), None).unwrap();
         let group = of("g");
         assert!(says(&group).contains(&"Open all"), "{:?}", says(&group));
-        let app = of("a");
+        let more = |id: &str| sheet(Menu::More(id.into()), &cfg, json!({}), None).unwrap();
+        let app = more("a");
         let own = says(&app);
         assert!(own.ends_with(&[
             "Take out to the dock",
@@ -889,7 +1111,7 @@ mod tests {
             "Group «Work»"
         ]));
         assert!(!own.contains(&"Make it the first"), "it is already");
-        assert!(says(&of("b")).contains(&"Make it the first"));
+        assert!(says(&more("b")).contains(&"Make it the first"));
         assert!(says(&group).ends_with(&["Remove the group", "—", "Dock menu"]));
         assert!(!own.contains(&"Organize"));
         let widget = of("w");

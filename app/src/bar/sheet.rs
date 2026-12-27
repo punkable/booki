@@ -98,6 +98,8 @@ pub(crate) enum Act {
     DayAdd(bool),
     /// These tasks were not wanted.
     NoTasks(Vec<String>),
+    /// How loud an app is by itself: its session, how much and if it is mute.
+    Loud(String, u32, bool),
     /// A setting takes this value, right where it was found.
     Tune(&'static str, Value),
     /// What was asked for at an hour is not wanted any more.
@@ -207,6 +209,8 @@ pub(crate) enum Files {
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Menu {
     Pin(String),
+    /// What is done to an app on the dock, and not with it.
+    More(String),
     Windows(String),
     Recents(String),
     Customize(String),

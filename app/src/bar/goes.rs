@@ -290,6 +290,7 @@ impl Stage {
         self.due_laters();
         self.due_gauge(now);
         self.due_flyout(now);
+        self.due_menu(now);
         self.hint.due(now);
         self.tell_name(now);
         self.see_hint(now);
@@ -309,6 +310,7 @@ impl Stage {
             self.desk.next(),
             self.gauge_due(),
             self.desk.fly_waits.map(|(at, _)| at),
+            self.desk.menu_waits.as_ref().map(|(at, ..)| *at),
             self.hint.gone_at,
             self.comings.next(),
             self.looks_at,

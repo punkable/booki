@@ -184,6 +184,10 @@ pub struct ProfileRules {
     pub schedule_to: String,
     /// Days the schedule applies, 0 = Sunday … 6 = Saturday.
     pub schedule_days: Vec<u8>,
+    /// Profile while a game is open.
+    pub game_profile: String,
+    /// Profile while the sound goes to headphones.
+    pub headphones_profile: String,
     /// Profile when no rule above matches.
     pub other_profile: String,
 }
@@ -230,6 +234,8 @@ impl Default for ProfileRules {
             schedule_from: "09:00".into(),
             schedule_to: "18:00".into(),
             schedule_days: vec![1, 2, 3, 4, 5],
+            game_profile: String::new(),
+            headphones_profile: String::new(),
             other_profile: String::new(),
         }
     }
