@@ -103,8 +103,9 @@ fn steps(way: [f32; 2], time: f32) -> [Seen; 2] {
     let time = time.clamp(0.0, 1.0);
     let far = motion::spring(time);
     let at = |part: f32| [way[0] * FAR[0] * part, way[1] * FAR[1] * part];
-    let goes = (at(-0.6 * far), 1.0 - motion::smooth(time / 0.26));
-    let comes = (at(1.0 - far), motion::smooth((time - 0.08) / 0.4));
+    // One after the other: two texts in the same place are not read.
+    let goes = (at(-0.6 * far), 1.0 - motion::smooth(time / 0.19));
+    let comes = (at(1.0 - far), motion::smooth((time - 0.11) / 0.36));
     [goes, comes]
 }
 
@@ -176,10 +177,10 @@ mod tests {
         for step in 1..=100 {
             let now = steps(way, step as f32 / 100.0);
             assert!(
-                now[0].1 + now[1].1 < 1.35,
+                now[0].1 + now[1].1 < 1.02 && now[0].1.min(now[1].1) < 0.12,
                 "both are read at once at {step}"
             );
-            assert!(now[0].1 + now[1].1 > 0.2, "there is nothing at {step}");
+            assert!(now[0].1 + now[1].1 > 0.08, "there is nothing at {step}");
             assert!(now[1].0[0] <= last[1].0[0] && now[0].0[0] <= last[0].0[0]);
             assert!((now[1].0[0] - last[1].0[0]).abs() < 4.0);
             last = now;

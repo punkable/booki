@@ -251,7 +251,7 @@ if ($Film -or $Flow -or $Large -or $Moves -or $Looks -or $Pace) {
       Film-It 'moves-walk' { param($watch)
         & $press 'folder' $folder; & $in 'enters' 'Lisbon'; & $in 'deeper' 'Day 1'; & $in 'back' 'Back*'; & $in 'first' 'Trips'; Mark 'shuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 700
         & $press 'group' $group; & $in 'fromGroup' 'All trips'; & $in 'inGroup' 'Kyoto'; & $in 'up' 'Back*'; & $in 'toGroup' 'Back*'; Mark 'groupShuts'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 700
-        Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; & $in 'more' 'More*'; & $in 'lessMenu' 'Back*'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
+        Slide-To $app[0] $app[1] 200; Start-Sleep -Milliseconds 500; Mark 'menu'; Push-Button 8 16; Start-Sleep -Milliseconds 900; & $in 'more' 'Move, icon*'; & $in 'lessMenu' 'Back*'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 600
         & $press 'clock' $clock; & $in 'nextMonth' 'Next month*'; & $in 'monthBack' 'Previous month*'; Mark 'end'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') } }
     # With the dock out of the notch, and with nothing that moves.
     foreach ($how in 'fluid', 'none') {

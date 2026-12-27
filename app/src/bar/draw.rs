@@ -411,6 +411,11 @@ pub(super) fn plain_icon(
     }
     match find(picture) {
         Some(pixels) => pen.icon(&pixels, at, false),
+        // A photo that is on its way: quietly, or its letter would be seen
+        // for a moment and then the photo.
+        None if matches!(picture, Picture::Thumb(..)) => {
+            pen.glyph("image", centered(at, at[3] * 0.5), (skin.ink, 0.22))
+        }
         None => plain(pen, stand, at, at[3] * 0.18, at[3] * 0.44, 0.52),
     }
 }

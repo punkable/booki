@@ -218,6 +218,13 @@ pub(super) struct Panel {
     widens: Option<Instant>,
     /// Larger than it was, which is seen once it is painted.
     grew: bool,
+    /// It has less to show than it had: until it is seen to be smaller, its
+    /// window is still this one.
+    holds: Option<[f32; 4]>,
+    /// It is as small as it says and is painted so: its window goes after it,
+    /// once Windows has taken that in.
+    settles: bool,
+    follows: Option<(Box<dyn Fn() -> bool>, u8)>,
     /// It goes from one page to another.
     walk: Option<Walk>,
     /// How far down it was when it was painted the last time.
@@ -503,6 +510,9 @@ impl Panel {
                 window_shape: None,
                 widens: None,
                 grew: false,
+                holds: None,
+                settles: false,
+                follows: None,
                 walk: None,
                 painted: 0.0,
                 swells: None,
@@ -662,6 +672,9 @@ impl Panel {
 
     /// Its place on the screen, in pixels.
     pub(super) fn frame(&self) -> [f32; 4] {
+        if let Some(held) = self.holds {
+            return held;
+        }
         let [w, h] = self.sheet.size.map(|side| (side * self.scale).round());
         [self.at[0], self.at[1], w, h]
     }
@@ -683,6 +696,11 @@ impl Panel {
         let way = self.sheet.place.way(&sheet.place);
         let way = way.filter(|_| alike && !unseen && !self.calm && self.seen.is_some());
         let painted = self.painted;
+        // The same page that says something else goes on as it was going.
+        if self.holds.is_some() && !(alike && self.sheet.size == sheet.size) {
+            self.holds = None;
+            self.whole();
+        }
         let again = self.shown;
         let same = again && self.sheet.title == sheet.title;
         let left = std::mem::take(&mut self.leaving);
@@ -760,6 +778,15 @@ impl Panel {
         } else {
             self.scale = scale;
             self.at = at.map(f32::round);
+        }
+        if let (Some(was), None, true) = (was_place, self.holds, alike && !unseen) {
+            let [_, _, w, h] = self.frame();
+            let less = [was[2] - w, was[3] - h];
+            let shrinks =
+                less.iter().any(|less| *less > 3.0) && less.iter().all(|less| *less > -1.0);
+            if shrinks && !self.calm && !self.framed && !self.of_notch && self.seen.is_some() {
+                self.holds = Some(was);
+            }
         }
         let to = self.frame();
         // Another thing, or the same one somewhere else: Windows moves its window
@@ -955,6 +982,8 @@ impl Panel {
         let _ = self
             .root
             .SetClip(None::<&windows::UI::Composition::CompositionClip>);
+        let _ = self.page.StopAnimation(h!("Offset"));
+        let _ = self.page.SetOffset(Vector3::default());
     }
 
     /// What it has of the way from one shape to another inside its window, moved
@@ -996,25 +1025,32 @@ impl Panel {
         Ok(())
     }
 
-    /// It has more to show than it had: it is seen to grow from what it was.
-    fn widen(&mut self, paint: &Paint, was: [f32; 4]) -> Result<()> {
+    /// It has more to show than it had, or less: it is seen to go from one size
+    /// to the other, and what it says goes with its upper corner.
+    fn resize(&mut self, paint: &Paint, was: [f32; 4], is: [f32; 4]) -> Result<()> {
         const STEPS: usize = 10;
         let [x, y, w, h] = self.frame();
-        let from = [
-            (was[0] - x).clamp(0.0, w),
-            (was[1] - y).clamp(0.0, h),
-            was[2].min(w),
-            was[3].min(h),
-        ];
-        let larger = (w - from[2]) + (h - from[3]);
-        if larger < 4.0 {
+        let inside = |one: [f32; 4]| {
+            let (left, top) = ((one[0] - x).clamp(0.0, w), (one[1] - y).clamp(0.0, h));
+            [left, top, one[2].min(w), one[3].min(h)]
+        };
+        let (from, to) = (inside(was), inside(is));
+        if (0..4).all(|side| (from[side] - to[side]).abs() < 3.0) {
             return Ok(());
         }
-        let whole = [0.0, 0.0, w, h];
         let steps = (0..=STEPS).map(|nth| {
             let time = nth as f32 / STEPS as f32;
-            (time, motion::between(from, whole, motion::spring(time)))
+            (time, motion::between(from, to, motion::spring(time)))
         });
+        let compositor = &paint.compositor;
+        let even = compositor.CreateLinearEasingFunction()?;
+        let goes = compositor.CreateVector3KeyFrameAnimation()?;
+        for (time, [left, top, ..]) in steps.clone() {
+            goes.InsertKeyFrameWithEasingFunction(time, Vector3::new(left, top, 0.0), &even)?;
+        }
+        goes.SetDuration(motion::WIDENS.into())?;
+        self.page.SetOffset(Vector3::new(from[0], from[1], 0.0))?;
+        self.page.StartAnimation(h!("Offset"), &goes)?;
         self.shapes(paint, motion::WIDENS, steps)?;
         self.widens = Some(Instant::now() + motion::WIDENS);
         Ok(())
@@ -1098,12 +1134,26 @@ impl Panel {
             self.root.SetOpacity(1.0)?;
         }
         let was = self.room;
+        if std::mem::take(&mut self.settles) {
+            // It is seen as small as it is, in a window that is larger still.
+            self.whole();
+            self.goes = false;
+            self.follows = paint.compositor.RequestCommitAsync().ok().map(|goes| {
+                let done = move || goes.Status().map_or(true, |now| now.0 != 0);
+                (Box::new(done) as Box<dyn Fn() -> bool>, PATIENCE)
+            });
+            if self.follows.is_none() {
+                self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER);
+            }
+            return Ok(());
+        }
         if self.goes {
             // Once shown it keeps its place: a menu or a name may be over it.
             self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER);
         }
         if std::mem::take(&mut self.grew) && self.folds.is_none() && !self.opens {
-            self.widen(paint, was)?;
+            let is = self.sheet.size.map(|side| (side * self.scale).round());
+            self.resize(paint, was, [self.at[0], self.at[1], is[0], is[1]])?;
         }
         Ok(())
     }
@@ -1169,7 +1219,7 @@ impl Panel {
         // and only if something is seen of it that would jump. One that nobody
         // has seen yet, or that keeps its size, waits for nothing.
         let grows = (0..2).any(|side| (is[side + 2] - was[side + 2]).abs() >= 0.5);
-        let jumps = grows && self.shown && !self.framed && self.seen.is_some();
+        let jumps = grows && self.shown && !self.framed && !self.settles && self.seen.is_some();
         self.waits = match (jumps, self.waits) {
             (false, _) => 0,
             (true, 0) => PICTURES,
@@ -1232,6 +1282,7 @@ impl Panel {
         }
         let dense = self.dense();
         let plain = self.framed || self.calm || self.seen.is_none() || self.opens;
+        let plain = plain || self.holds.is_some() || self.follows.is_some();
         self.shown = false;
         self.walk = None;
         self.thick = Some(dense);
@@ -1261,6 +1312,7 @@ impl Panel {
         (self.waits, self.taken) = (0, None);
         self.unseen = false;
         (self.walk, self.grew) = (None, false);
+        (self.holds, self.settles, self.follows) = (None, false, None);
         self.unfolded();
         self.whole();
         // It rests unseen. Windows shows a window at once, and what is said of
@@ -1934,6 +1986,13 @@ impl Panel {
         if !self.shown {
             return true;
         }
+        if let Some((taken, left)) = &mut self.follows {
+            *left = left.saturating_sub(1);
+            if *left == 0 || taken() {
+                self.follows = None;
+                self.put(SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOZORDER);
+            }
+        }
         if self.waits > 0 {
             self.waits -= 1;
             if self.waits == 0 && !self.was_taken() {
@@ -1971,9 +2030,18 @@ impl Panel {
             rests = false;
         }
         if self.widens.is_some_and(|until| Instant::now() >= until) {
-            self.whole();
+            if self.holds.take().is_some() {
+                self.widens = None;
+                self.settles = true;
+                if let Err(error) = self.ground(paint, skin) {
+                    log::debug!("panel: {error}");
+                }
+                self.dirty = true;
+            } else {
+                self.whole();
+            }
         }
-        rests &= self.widens.is_none();
+        rests &= self.widens.is_none() && self.follows.is_none();
         if let Some((_, since)) = &self.turned {
             // Once more when it is there.
             if since.elapsed() > motion::TURNS {
@@ -2111,7 +2179,11 @@ impl Panel {
             let (at, room) = (paint.wide(&field.up_to_caret(), WRITTEN), cell.at[2] - 22.0);
             self.shift = self.shift.min(at).max(at - room).max(0.0);
         }
-        let [w, h] = self.sheet.size;
+        // While it is seen to be made smaller, what it stands on is as large.
+        let [w, h] = match self.holds {
+            Some([_, _, w, h]) => [w / self.scale, h / self.scale],
+            None => self.sheet.size,
+        };
         let sheet = &self.sheet;
         let (top, tall) = (sheet.view[0], sheet.view[1]);
         // Denser than the bar: it is read over whatever is behind.
