@@ -1738,8 +1738,10 @@ impl Stage {
             // corners, down to the place of an icon; from there on it shrinks
             // as an icon does.
             let long = shown.place.length;
-            let stays = (part * long).max(size.min(long));
-            let shrinks = (part * long / size.min(long).max(1.0)).min(1.0);
+            // A little less than an icon: what it says begins right after.
+            let least = if long > size * 1.5 { size * 0.92 } else { long };
+            let stays = (part * long).max(least);
+            let shrinks = (part * long / least.max(1.0)).min(1.0);
             let grown = grown * shrinks.max(0.01);
             if cast.is_none() && shown.part != part {
                 // The last of it is not seen at all: it would be a speck.
