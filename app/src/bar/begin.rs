@@ -12,6 +12,9 @@ pub(super) fn readings() {
     let attention = crate::win::system_events::attention_windows();
     hear(News::Attention(attention));
     hear(News::Unread(crate::app_notices::app_unread()));
+    if let Some(chats) = crate::app_notices::app_chats() {
+        hear(News::Chats(chats));
+    }
     hear(News::Guess(crate::foresight::suggestion()));
     hear(News::Copied(
         block_on(crate::clipboard::clipboard_summary()),

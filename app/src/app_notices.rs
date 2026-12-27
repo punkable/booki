@@ -2,7 +2,7 @@
 //! and then only for the apps they choose. Windows refuses the "something new"
 //! event to apps installed like Booki, so its list is read every few seconds
 //! while this is on. Nothing read here is written to disk, logged or sent.
-use crate::bar::chats::Book;
+use crate::bar::chats::{Book, Chats};
 use crate::bar::{self, News};
 use crate::bar::{Act, Button, Kind, Note, Tone};
 use crate::config::{self, AppNoticeRules, PinnedApp};
@@ -225,6 +225,19 @@ pub(crate) fn app_unread() -> BTreeMap<String, usize> {
     COUNTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// The last that was told of the chats: the bar may come after it.
+static CHATS: Mutex<Option<Chats>> = Mutex::new(None);
+fn publish_chats(now: Chats) {
+    let mut last = CHATS.lock().unwrap_or_else(|e| e.into_inner());
+    if last.as_ref() != Some(&now) {
+        bar::hear(News::Chats(now.clone()));
+        *last = Some(now);
+    }
+}
+pub(crate) fn app_chats() -> Option<Chats> {
+    CHATS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// What waits in Windows. Only in what Booki is tested with, what a file says:
 /// "id|app|who|text" in each line.
 fn listed() -> Option<Vec<Notice>> {
@@ -257,7 +270,6 @@ pub(crate) fn start() {
         let mut feed = Feed::default();
         let mut codes = Codes::default();
         let mut chats = Book::default();
-        let mut denied = false;
         // Reading a shortcut is a disk visit; its id does not change.
         let mut known: HashMap<String, Vec<String>> = HashMap::new();
         loop {
@@ -273,8 +285,9 @@ pub(crate) fn start() {
                 match list {
                     Some(list) => {
                         remember_sources(&list);
-                        if talks && (chats.take(&list) || std::mem::take(&mut denied)) {
-                            bar::hear(News::Chats(Ok(chats.all())));
+                        if talks {
+                            chats.take(&list);
+                            publish_chats(Ok(chats.all()));
                         }
                         // Whoever signs in waits for it: also when nothing
                         // else is to be said.
@@ -305,8 +318,8 @@ pub(crate) fn start() {
                     None => {
                         feed = Feed::default();
                         codes = Codes::default();
-                        if talks && !std::mem::replace(&mut denied, true) {
-                            bar::hear(News::Chats(Err(())));
+                        if talks {
+                            publish_chats(Err(()));
                         }
                     }
                 }

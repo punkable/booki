@@ -76,9 +76,8 @@ pub(crate) struct Book {
     seen: HashSet<u32>,
 }
 impl Book {
-    /// What waits in Windows now. True when something is different.
-    pub(crate) fn take(&mut self, list: &[Notice]) -> bool {
-        let before = self.all.clone();
+    /// What waits in Windows now.
+    pub(crate) fn take(&mut self, list: &[Notice]) {
         let here: HashSet<u32> = list.iter().map(|one| one.id).collect();
         for one in list.iter().filter(|one| talks(&one.app, &one.app_id)) {
             // One that says nothing is a call that ended, or "2 new messages".
@@ -106,7 +105,6 @@ impl Book {
             .sort_by_key(|one| std::cmp::Reverse((one.at, one.id)));
         self.all.truncate(MOST);
         self.seen.retain(|id| here.contains(id));
-        self.all != before
     }
     pub(crate) fn all(&self) -> Vec<Message> {
         self.all.clone()
@@ -345,7 +343,8 @@ mod tests {
             notice(4, "WhatsApp", "Ana", "Hello?"),
             notice(5, "WhatsApp", "Missed call", ""),
         ];
-        assert!(book.take(&list) && !book.take(&list), "told once");
+        book.take(&list);
+        book.take(&list); // told once
         assert_eq!(waiting(&book.all()), 3);
         let all = book.all();
         let threads = threads(&all);
@@ -359,7 +358,7 @@ mod tests {
             Some(("Ana".into(), "Hi there\nHello?".into()))
         );
         // It was read there: it stays here, and waits no more.
-        assert!(book.take(&[]));
+        book.take(&[]);
         assert_eq!((book.all().len(), waiting(&book.all())), (3, 0));
     }
 
