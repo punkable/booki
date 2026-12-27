@@ -1396,7 +1396,7 @@ impl Stage {
         let one = gauge.and_then(|gauge| gauge.clips.get(id?).cloned());
         let Some(one) = one else { return };
         let taken = match &one.image {
-            None => win::give::give_text(window, &one.text),
+            None => win::give::give_text(&one.text),
             Some(image) => match picture_file(&image.id) {
                 Some(file) => {
                     let path = file.to_string_lossy().into_owned();
