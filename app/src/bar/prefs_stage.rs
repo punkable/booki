@@ -166,6 +166,9 @@ impl Stage {
         if tab == Some(NEWS) {
             self.do_pref("whats-new", String::new());
         }
+        if let Some(kind) = tab.and_then(|tab| tab.strip_prefix("menus:")) {
+            self.do_pref("menu-of", kind.into());
+        }
         if tab == Some("apps:add") {
             self.do_pref("add-apps", String::new());
         }
@@ -1774,6 +1777,33 @@ impl Stage {
                 if let Some(name) = found.map(|one| one.name.clone()) {
                     self.change(|pins| prefs::start::turn(pins, &name, &about, &shelf));
                 }
+            }
+            "menu-of" => {
+                let mut kinds = super::menus::KINDS.into_iter();
+                let kind = kinds.find(|(one, _)| *one == about);
+                if let (Some(open), Some((kind, _))) = (&mut self.desk.prefs, kind) {
+                    open.state.kind = kind;
+                }
+            }
+            "menu-put" | "menu-step" | "menu-usual" => {
+                use super::menus::{put, step, Where};
+                let mut menus = self.prefs_now()["menus"].take();
+                let mut parts = about.split(' ');
+                let mut part = || parts.next().unwrap_or("");
+                let (kind, key, how) = (part(), part(), part());
+                match (what, how) {
+                    ("menu-put", "front") => put(&mut menus, kind, key, Where::Front),
+                    ("menu-put", "more") => put(&mut menus, kind, key, Where::More),
+                    ("menu-put", _) => put(&mut menus, kind, key, Where::Off),
+                    ("menu-step", how) => step(&mut menus, kind, key, how == "up"),
+                    _ => {
+                        if let Some(menus) = menus.as_object_mut() {
+                            menus.remove(kind);
+                        }
+                    }
+                }
+                self.set_pref("menus", menus);
+                self.keep_prefs();
             }
             "at-what" => {
                 if let Some(open) = &mut self.desk.prefs {

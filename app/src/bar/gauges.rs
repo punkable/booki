@@ -404,8 +404,8 @@ impl Stage {
         let paint = &self.paint;
         let measure = |text: &str| paint.wide(text, Type::new(13.0, 400)).ceil();
         let day = match widget_of(&pin) {
-            "clock" => self.day(),
-            _ => Default::default(),
+            "clock" if self.cfg.uses("day") => Some(self.day()),
+            _ => None,
         };
         let on = On {
             words,
@@ -419,7 +419,7 @@ impl Stage {
                 .or_else(|| source.contains('!').then(String::new)),
             trace: &self.desk.trace,
             coming: &coming,
-            day: &day,
+            day: day.as_ref(),
             jobs: &self.desk.fetches.jobs,
             week_start: week_start(),
             accent: self.skin.as_ref()?.mark,

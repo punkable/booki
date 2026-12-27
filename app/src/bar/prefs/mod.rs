@@ -9,6 +9,7 @@ pub(crate) mod home;
 mod keys;
 pub(crate) mod look;
 mod pages;
+pub(crate) mod parts;
 pub(crate) mod profiles;
 pub(crate) mod start;
 mod strip;
@@ -187,6 +188,8 @@ pub(crate) struct Prefs {
     pub setup_seen: bool,
     /// Which of the first steps.
     pub step: usize,
+    /// The menu that is being changed.
+    pub kind: &'static str,
     /// What the dock is seen with: nothing, a window or all the screen taken;
     /// and which news the notch is seen with.
     pub at_what: u8,
@@ -251,6 +254,7 @@ impl Default for Prefs {
             news: false,
             setup_seen: false,
             step: 0,
+            kind: "app",
             at_what: 1,
             heard: "notchLive.media".into(),
             tip: 0,
@@ -294,7 +298,9 @@ const GROUPS: [(&str, &[Page]); 4] = [
     ),
 ];
 /// Pages that hang from another one, and are not in the list at the side.
-const UNDER: [(&str, Page); 5] = [
+const UNDER: [(&str, Page); 7] = [
+    ("home", ("parts", "parts.title", "grid", "#5b61c4")),
+    ("parts", ("menus", "menus.title", "list", "#0c8387")),
     ("home", ("start", "start.title", "sparkles", "#c8763a")),
     ("home", ("activity", "activity.title", "clock", "#cf6a1c")),
     ("apps", ("widgets", "tab.widgets", "widgets", "#7b5cc9")),
@@ -326,6 +332,7 @@ pub(crate) fn page_of(name: &str) -> Option<&'static str> {
         "notices" => "notch",
         "clipboard" => "widgets",
         "apps:add" => "apps",
+        name if name.starts_with("menus:") => "menus",
         name if name.starts_with("widget:") || name == "widgets:add" => "widgets",
         name => name,
     };
@@ -521,7 +528,7 @@ impl Prefs {
         let mut cells = page.cells;
         let field = cells.iter().find(|cell| cell.writes());
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
-        self.side(&mut cells, h, words);
+        self.side(&mut cells, h, (words, &parts::hidden(&now["parts"])));
         let sheet = Sheet {
             title: words.get("m.settings").trim_end_matches('…').into(),
             size,
@@ -546,10 +553,13 @@ impl Prefs {
     }
 
     /// The pages, and the place to look for a setting.
-    fn side(&self, cells: &mut Vec<Cell>, h: f32, words: &Words) {
+    fn side(&self, cells: &mut Vec<Cell>, h: f32, (words, hidden): (&Words, &[&str])) {
         let x = 14.0;
         let wide = SIDE - 24.0;
-        let here = over(self.page).map_or(self.page, |(id, ..)| id);
+        let mut here = self.page;
+        while let Some((id, ..)) = over(here) {
+            here = id;
+        }
         let mut all = Vec::new();
         // Its name leads to what it is.
         let about = Cell::new([x, 11.0, wide, 36.0], Look::Line2, words.get("ab.title"));
@@ -600,6 +610,9 @@ impl Prefs {
                     y += head + 6.0;
                 }
                 for (id, name, glyph, hue) in pages {
+                    if hidden.contains(id) {
+                        continue;
+                    }
                     let hue = parse(hue).unwrap_or_default();
                     let look = Look::Nav(glyph, hue);
                     let cell = Cell::new([x, y, wide, tall], look, words.get(name));
@@ -609,7 +622,8 @@ impl Prefs {
                 }
             }
         } else {
-            let found = find(query, words);
+            let mut found = find(query, words);
+            found.retain(|(_, page)| !hidden.contains(page));
             if found.is_empty() {
                 let place = [x + 8.0, y, wide - 16.0, 40.0];
                 all.push(Cell::new(

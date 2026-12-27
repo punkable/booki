@@ -116,6 +116,7 @@ pub(super) fn page(to: &mut Build) {
     weight(to);
     if let Some(news) = releases(crate::native_text::current()).first() {
         to.open();
+        to.leads(to.t("parts.row"), to.t("parts.rowHint"), "parts");
         let title = format!("{} · v{}", to.t("cl.title"), news.version);
         to.button(
             (&title, &news.headline),
@@ -191,8 +192,10 @@ fn today(to: &mut Build) {
     }
     let recent = to.state.facts.deeds.clone().unwrap_or_default();
     let recent: Vec<_> = recent.into_iter().take(2).collect();
-    super::told::deeds(to, &recent);
-    to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
+    if to.on("parts.activity", true) {
+        super::told::deeds(to, &recent);
+        to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
+    }
     to.end("");
 }
 fn done(to: &mut Build, label: &str, hint: &str) {
@@ -260,7 +263,7 @@ pub(crate) fn told(idea: &Idea, words: &Words) -> (String, &'static str) {
 
 fn ideas(to: &mut Build) {
     let all = to.state.facts.ideas.clone();
-    let thinks = to.state.talk.ready == Some(true);
+    let thinks = to.state.talk.ready == Some(true) && to.on("parts.assistant", true);
     if (all.is_empty() && !thinks) || !to.on("usageRecommendationsEnabled", true) {
         return;
     }

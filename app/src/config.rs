@@ -279,6 +279,13 @@ pub struct Config {
     /// day}.
     #[serde(default)]
     pub ai_help: serde_json::Map<String, serde_json::Value>,
+    /// Parts of Booki that are not used, each with `false`: {profiles,
+    /// assistant, plugins, day, activity}.
+    #[serde(default)]
+    pub parts: serde_json::Map<String, serde_json::Value>,
+    /// What the menus of the right click have, where it is not as it comes.
+    #[serde(default)]
+    pub menus: serde_json::Value,
     #[serde(default = "default_true")]
     pub home_tips: bool,
     #[serde(default)]
@@ -581,6 +588,13 @@ fn default_overflow() -> String {
     "scroll".into()
 }
 
+impl Config {
+    /// The person has not turned off that part of Booki.
+    pub(crate) fn uses(&self, part: &str) -> bool {
+        self.parts.get(part) != Some(&serde_json::Value::Bool(false))
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Config {
@@ -594,6 +608,8 @@ impl Default for Config {
             assistant_model: String::new(),
             assistant_global: false,
             ai_help: serde_json::Map::new(),
+            parts: serde_json::Map::new(),
+            menus: serde_json::Value::Null,
             notices: serde_json::Map::new(),
             home_tips: true,
             ignored_app_suggestions: Vec::new(),

@@ -170,7 +170,7 @@ pub(crate) fn start() {
         loop {
             let live = config::snapshot();
             let rules = &live.profile_rules;
-            let waited = if rules.enabled {
+            let waited = if rules.enabled && live.uses("profiles") {
                 let (games, sounds) = (
                     !rules.game_profile.is_empty(),
                     !rules.headphones_profile.is_empty(),
@@ -216,7 +216,8 @@ pub(crate) fn start() {
             }
             while changes.try_recv().is_ok() {}
             // Changed rules are answered afresh, even with the same profile.
-            if config::snapshot().profile_rules != live.profile_rules {
+            let now = config::snapshot();
+            if now.profile_rules != live.profile_rules || now.parts != live.parts {
                 last = None;
             }
         }

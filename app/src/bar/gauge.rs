@@ -133,7 +133,8 @@ pub(crate) struct On<'a> {
     pub player: Option<String>,
     pub trace: &'a Trace,
     pub coming: &'a [Coming],
-    pub day: &'a super::day::Day,
+    /// None: it is only a calendar.
+    pub day: Option<&'a super::day::Day>,
     /// What the Collector saves.
     pub jobs: &'a [Job],
     /// 0 is Sunday.
@@ -247,7 +248,7 @@ impl Gauge {
         let words = on.words;
         let widget = widget_of(pin);
         let title = match widget {
-            "clock" => words.get("day.title"),
+            "clock" if on.day.is_some() => words.get("day.title"),
             widget => words.widget(widget),
         };
         let mut cells = Vec::new();
@@ -475,16 +476,20 @@ impl Gauge {
             cells.push(Cell::new([PAD, y, INNER, 1.0], Look::Line, ""));
             y += 10.0;
         }
-        if time {
+        if let Some(day) = on.day.filter(|_| time) {
             let place = [PAD, y, INNER];
-            y = on.day.cells(cells, place, &self.written, (now, words));
+            y = day.cells(cells, place, &self.written, (now, words));
             y += 6.0;
             cells.push(Cell::new([PAD, y, INNER, 1.0], Look::Line, ""));
             y += 10.0;
         }
         let today = days_of(now.year.into(), now.month.into(), now.day.into());
         // What the calendar by itself says of the days that come.
-        let coming = if time { &[] } else { on.coming };
+        let coming = if time && on.day.is_some() {
+            &[]
+        } else {
+            on.coming
+        };
         for coming in coming.iter().take(3) {
             let day = match coming.day - today {
                 0 => words.get("focus.today").to_string(),
@@ -879,7 +884,7 @@ mod tests {
             player: None,
             trace: &trace,
             coming: &coming,
-            day: &super::super::day::Day::default(),
+            day: Some(&super::super::day::Day::default()),
             week_start: 1,
             accent: [0, 120, 212],
             tallest: 640.0,

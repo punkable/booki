@@ -29,7 +29,9 @@ pub(crate) enum From {
     Copy,
 }
 
-pub(super) const LABELS: [(&str, &str); 39] = [
+pub(super) const LABELS: [(&str, &str); 41] = [
+    ("parts", "parts.title"),
+    ("menus", "menus.title"),
     ("pinned", "workspace.pinned"),
     ("suggestNext", "learn.title"),
     ("weeklyReview", "learn.title"),
@@ -96,6 +98,12 @@ pub(super) fn page(to: &mut Build) {
     }
     if let Some(file) = to.state.carry.asks.clone() {
         return super::carry::asks(to, &file);
+    }
+    if !to.on("parts.profiles", true) {
+        // What is left of this page is of everybody.
+        to.title("cloud", to.t("system.copies"), to.t("system.copiesHint"));
+        super::carry::section(to);
+        return copies(to);
     }
     to.title("copy", to.t("tab.profiles"), to.t("prof.pageHint"));
     let all = to.state.facts.profiles.clone();

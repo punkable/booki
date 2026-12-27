@@ -68,6 +68,7 @@ mod liquid;
 #[cfg(windows)]
 mod magic;
 mod menu;
+mod menus;
 mod minds;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod motion;

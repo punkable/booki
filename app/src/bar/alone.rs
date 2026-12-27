@@ -189,7 +189,7 @@ fn review() {
     if now.saturating_sub(last) < WEEK {
         return;
     }
-    if cfg.assistant_weekly && crate::assistant::has_key() {
+    if cfg.assistant_weekly && cfg.uses("assistant") && crate::assistant::has_key() {
         // Not from a plan that is nearly used up: another day.
         let (does, done) = std::sync::mpsc::channel();
         if !crate::assistant::plan_is_low() {
@@ -253,6 +253,9 @@ fn look() {
 
 /// A new Booki may know newer plugins. Nothing is brought by itself.
 fn plugins() {
+    if !config::snapshot().uses("plugins") {
+        return;
+    }
     let old = block_on(crate::plugins::plugins_outdated());
     let kept = config::config_dir().join("plugins-told.txt");
     let now = old.join("|");

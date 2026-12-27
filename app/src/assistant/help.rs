@@ -31,7 +31,7 @@ impl Part {
 
 /// The person has not turned it off there.
 pub(crate) fn wanted(cfg: &config::Config, part: Part) -> bool {
-    cfg.ai_help.get(part.key()) != Some(&Value::Bool(false))
+    cfg.uses("assistant") && cfg.ai_help.get(part.key()) != Some(&Value::Bool(false))
 }
 
 /// The longest thing it is asked about.

@@ -3,6 +3,7 @@
 use super::cards::Style;
 use super::clips::{Clip, Mind};
 use super::fresh::New;
+use super::menus::{self, Where};
 use super::pins::{find, group_of};
 use super::prefs::Pref;
 use super::sheet::{Act, Cell, Files, Kind, Look, Menu, Sheet};
@@ -107,155 +108,123 @@ fn opens(pin: &PinnedApp, (name, path, by_app): &(String, String, bool)) -> Item
     row("file", name, does)
 }
 
-/// An app: what is done with it first, whatever it is; what is done to it on
-/// the dock is a step away.
-fn of_app(pin: &PinnedApp, on: &Around) -> Vec<Item> {
+/// Something a menu may have, by what it is known by.
+type Own = (&'static str, Item);
+
+/// An app: what is done with it, whatever it is, and what is done to it on the
+/// dock. In which order, and what is a step away, is of the person.
+fn of_app(pin: &PinnedApp, on: &Around) -> Vec<Own> {
     let words = on.words;
     let text = |key: &str| words.get(key).to_string();
     let id = || pin.id.clone();
-    let parent = group_of(&on.cfg.pinned, &pin.id);
     let windows = on.open.of(pin);
-    let says = match parent {
-        Some(group) => words.with("m.inside", "group", &name_of(group, words)),
-        None if windows.is_empty() => text("m.app"),
-        None => text("m.openNow"),
-    };
-    let mut all = vec![Item::Head(name_of(pin, words), says)];
+    let mut all = Vec::new();
     match windows.len() {
-        0 => all.push(row("app", text("m.open"), Act::NewWindow(id()))),
+        0 => all.push(("open", row("app", text("m.open"), Act::NewWindow(id())))),
         1..=3 => {
             for one in &windows {
-                all.push(row("app", title(one, pin, words), Act::Focus(one.hwnd)));
+                let goes = Act::Focus(one.hwnd);
+                all.push(("open", row("app", title(one, pin, words), goes)));
             }
         }
         many => {
             let says = words.with("m.windows", "n", &many.to_string());
-            all.push(Item::Next("app", says, Menu::Windows(id())));
+            all.push(("open", Item::Next("app", says, Menu::Windows(id()))));
         }
     }
     if let Some((song, playing)) = on.plays {
-        all.push(Item::Line);
         let (glyph, key) = match playing {
             true => ("media:pause", "m.hold"),
             false => ("media:play", "m.goOn"),
         };
         let song: String = song.chars().take(40).collect();
-        all.push(row(
-            glyph,
-            words.with(key, "name", &song),
-            Act::Song("toggle"),
-        ));
-        all.push(row("media:next", text("m.nextSong"), Act::Song("next")));
+        let says = words.with(key, "name", &song);
+        all.push(("song", row(glyph, says, Act::Song("toggle"))));
+        let next = row("media:next", text("m.nextSong"), Act::Song("next"));
+        all.push(("song", next));
     }
     if let Some((session, percent, muted)) = on.sound {
-        if on.plays.is_none() {
-            all.push(Item::Line);
-        }
-        all.push(Item::Level(session.into(), percent, muted));
+        all.push(("sound", Item::Level(session.into(), percent, muted)));
     }
     let recents = on.recents.unwrap_or_default();
-    if !recents.is_empty() {
-        all.push(Item::Line);
-        all.extend(recents.iter().take(NEAR).map(|file| opens(pin, file)));
-    }
+    let near = recents.iter().take(NEAR);
+    all.extend(near.map(|file| ("recents", opens(pin, file))));
     if on.recents.is_none() || recents.len() > NEAR {
-        all.push(Item::Next(
-            "external",
-            text("m.recent"),
-            Menu::Recents(id()),
-        ));
-    }
-    all.push(Item::Line);
-    if !windows.is_empty() {
-        all.push(row("plus", text("m.newWindow"), Act::NewWindow(id())));
-    }
-    if let Some((id, _, new)) = on.newer {
-        let says = words.with("m.update", "v", new);
-        all.push(row("download", says, Act::New(New::One(id.into()))));
+        let more = Item::Next("external", text("m.recent"), Menu::Recents(id()));
+        all.push(("recents", more));
     }
     if !windows.is_empty() {
+        let new = row("plus", text("m.newWindow"), Act::NewWindow(id()));
+        all.push(("new", new));
         let key = if windows.len() == 1 {
             "m.closeWindow"
         } else {
             "m.closeAll"
         };
         let close = Act::CloseWindows(windows.iter().map(|one| one.hwnd).collect());
-        all.push(row("x", text(key), close));
+        all.push(("close", row("x", text(key), close)));
     }
-    all.push(Item::Next("grid", text("m.moreOf"), Menu::More(id())));
-    all
-}
-
-/// What is done to an app on the dock.
-fn more_of(pin: &PinnedApp, on: &Around) -> Vec<Item> {
-    let words = on.words;
-    let text = |key: &str| words.get(key).to_string();
-    let id = || pin.id.clone();
-    let parent = group_of(&on.cfg.pinned, &pin.id);
-    let mut all = vec![
-        Item::Back(Menu::Pin(id())),
-        Item::Head(name_of(pin, words), String::new()),
-    ];
+    if let Some((id, _, new)) = on.newer {
+        let says = words.with("m.update", "v", new);
+        let act = Act::New(New::One(id.into()));
+        all.push(("update", row("download", says, act)));
+    }
     if !pin.path.is_empty() {
-        all.push(row("shield", text("m.runAsAdmin"), Act::Admin(id())));
-        let place = Act::Location(pin.path.clone());
-        all.push(row("folder", text("m.showInExplorer"), place));
-    }
-    all.push(Item::Next(
-        "pencil",
-        text("refine.customize"),
-        Menu::Customize(id()),
-    ));
-    if parent.is_none() {
-        all.push(Item::Next(
-            "grid",
-            text("refine.organize"),
-            Menu::Organize(id()),
+        all.push((
+            "admin",
+            row("shield", text("m.runAsAdmin"), Act::Admin(id())),
         ));
+        let place = Act::Location(pin.path.clone());
+        all.push(("explorer", row("folder", text("m.showInExplorer"), place)));
     }
-    all.push(Item::Line);
+    let says = text("refine.customize");
+    let looks = Item::Next("pencil", says, Menu::Customize(id()));
+    all.push(("customize", looks));
     leaves(pin, on, &mut all);
     all
 }
 
-/// How it goes from where it is, and what is a step further.
-fn leaves(pin: &PinnedApp, on: &Around, all: &mut Vec<Item>) {
+/// Where it is on the dock, how it goes from there, and what is a step further.
+fn leaves(pin: &PinnedApp, on: &Around, all: &mut Vec<Own>) {
     let words = on.words;
     let text = |key: &str| words.get(key).to_string();
     let id = || pin.id.clone();
     let parent = group_of(&on.cfg.pinned, &pin.id);
+    // Inside a group nothing is said of the dock.
     let inside = on.inside == Some(&*pin.id);
+    if parent.is_none() && pin.kind != "separator" && !inside {
+        let says = text("refine.organize");
+        let organize = Item::Next("grid", says, Menu::Organize(id()));
+        all.push(("organize", organize));
+    }
     if let Some(group) = parent {
         let first = group.children.first();
         if first.is_some_and(|first| first.id != pin.id) {
-            all.push(row("chevron-left", text("m.first"), Act::First(id())));
+            let first = row("chevron-left", text("m.first"), Act::First(id()));
+            all.push(("first", first));
         }
-        all.push(row("take-out", text("group.takeOut"), Act::TakeOut(id())));
+        let out = row("take-out", text("group.takeOut"), Act::TakeOut(id()));
+        all.push(("out", out));
+        // From one of its apps, what is of the group is a step away.
+        let says = words.with("m.ofGroup", "name", &name_of(group, words));
+        let group = Item::Next("grid", says, Menu::Pin(group.id.clone()));
+        all.push(("group", group));
     }
     let says = match (parent, pin.kind.as_str()) {
         (Some(_), _) => "m.removeMember",
         (_, "group") => "m.removeGroup",
         _ => "m.remove",
     };
-    all.push(Item::Row(
-        "trash",
-        text(says),
-        Act::Remove(id()),
-        Kind::Danger,
-    ));
-    if let Some(group) = parent {
-        // From one of its apps, what is of the group is a step away.
-        all.push(Item::Line);
-        let says = words.with("m.ofGroup", "name", &name_of(group, words));
-        all.push(Item::Next("grid", says, Menu::Pin(group.id.clone())));
-    }
+    let gone = Item::Row("trash", text(says), Act::Remove(id()), Kind::Danger);
+    all.push(("remove", gone));
     if parent.is_none() && !inside {
-        all.push(Item::Line);
-        all.push(Item::Next("settings", text("m.dockMenu"), Menu::Dock));
+        let dock = Item::Next("settings", text("m.dockMenu"), Menu::Dock);
+        all.push(("dock", dock));
     }
 }
 
-fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
+/// What there is to do with a pin now.
+fn own_of(pin: &PinnedApp, on: &Around) -> Vec<Own> {
     if pin.kind == "app" {
         return of_app(pin, on);
     }
@@ -264,29 +233,7 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     let id = || pin.id.clone();
     let parent = group_of(&on.cfg.pinned, &pin.id);
     let kind = pin.kind.as_str();
-    let dictates = pin.action.as_deref() == Some("dictate");
-    let says = match kind {
-        _ if parent.is_some() => {
-            let group = parent
-                .map(|group| name_of(group, words))
-                .unwrap_or_default();
-            words.with("m.inside", "group", &group)
-        }
-        "separator" => String::new(),
-        "action" if dictates => "Hex".into(),
-        "action" => text("m.settings"),
-        "widget" => text("m.widgets"),
-        "folder" => text("m.folder"),
-        "group" => text("m.group"),
-        "trash" => text("trash.name"),
-        _ => String::new(),
-    };
-    let head = if kind == "separator" {
-        text("m.separator")
-    } else {
-        name_of(pin, words)
-    };
-    let mut all = vec![Item::Head(head, says)];
+    let mut all: Vec<Own> = Vec::new();
     let windows = match kind {
         "group" => on.open.of(pin),
         _ => Vec::new(),
@@ -294,114 +241,242 @@ fn of_pin(pin: &PinnedApp, on: &Around) -> Vec<Item> {
     match windows.as_slice() {
         [] => {}
         [one] => {
-            all.push(row("app", title(one, pin, words), Act::Focus(one.hwnd)));
-            all.push(Item::Line);
+            let goes = Act::Focus(one.hwnd);
+            all.push(("open", row("app", title(one, pin, words), goes)));
         }
         more => {
             let says = words.with("m.windows", "n", &more.len().to_string());
-            all.push(Item::Next("app", says, Menu::Windows(id())));
-            all.push(Item::Line);
+            all.push(("open", Item::Next("app", says, Menu::Windows(id()))));
         }
     }
     match kind {
-        "action" if dictates => {
-            all.push(row("mic", text("hex.dictate"), Act::Dictate));
+        "action" if pin.action.as_deref() == Some("dictate") => {
+            all.push(("open", row("mic", text("hex.dictate"), Act::Dictate)));
             if let Some(path) = on.hex {
                 let opens = Act::Launch(path.into(), Vec::new());
-                all.push(row("external", text("hex.open"), opens));
+                all.push(("open", row("external", text("hex.open"), opens)));
             }
         }
-        "action" => all.push(row("settings", text("m.open"), Act::Settings(None))),
+        "action" => {
+            let opens = row("settings", text("m.open"), Act::Settings(None));
+            all.push(("open", opens));
+        }
         // It is open: nobody asks it to open.
         "group" if on.inside == Some(&*pin.id) => {}
         "folder" | "group" | "widget" => {
             let glyph = if kind == "widget" { "app" } else { "folder" };
-            all.push(row(glyph, text("m.open"), Act::Open(id())));
+            all.push(("open", row(glyph, text("m.open"), Act::Open(id()))));
         }
         "trash" => {
             let bin = Act::Launch("shell:RecycleBinFolder".into(), Vec::new());
-            all.push(row("trash", text("m.open"), bin));
+            all.push(("open", row("trash", text("m.open"), bin)));
             let empty = text("trash.empty");
-            all.push(Item::Row("trash", empty, Act::AskEmptyBin, Kind::Danger));
+            let empty = Item::Row("trash", empty, Act::AskEmptyBin, Kind::Danger);
+            all.push(("open", empty));
         }
         _ => {}
     }
-    if kind == "group" {
-        if together(pin) > 1 {
-            all.push(row("external", text("group.openAll"), Act::OpenAll(id())));
-            let on = Style::of(pin).on("openAll");
-            let next = if on { Value::Null } else { json!(true) };
-            let glyph = if on { "check" } else { "launch" };
-            let act = Act::Style(id(), "openAll", next);
-            all.push(row(glyph, text("group.openAllClick"), act));
-        }
-        all.push(Item::Line);
-        let app = Act::AddTo(id(), false);
-        all.push(row("plus", text("m.addApp"), app));
-        let folder = Act::AddTo(id(), true);
-        all.push(row("folder-plus", text("m.addFolder"), folder));
-        all.push(Item::Line);
-        let look = Act::Customize(id());
-        all.push(row("pencil", text("m.editGroup"), look));
-        if on.inside == Some(&*pin.id) {
-            // A list is only a list.
-            if on.cfg.group_opens != "list" {
-                all.push(Item::Next("grid", text("refine.groupView"), Menu::Views));
+    match kind {
+        "group" => of_group(pin, on, &mut all),
+        "widget" => {
+            if matches!(pin.widget.as_deref(), Some("media" | "volume")) {
+                let more = Act::Panel(Some(pin.id.clone()));
+                all.push(("details", row("sliders", text("m.details"), more)));
             }
-            all.push(row("search", text("refine.searchGroup"), Act::Search));
+            let page = Act::Settings(Some(format!("widget:{}", pin.id)));
+            all.push(("settings", row("settings", text("m.settings"), page)));
+            let now = hub_size(pin);
+            for size in ["small", "medium", "wide"] {
+                if parent.is_none() {
+                    break;
+                }
+                let glyph = if size == now { "check" } else { "grid" };
+                let act = Act::Style(id(), "hubSize", json!(size));
+                let says = text(&format!("hub.size.{size}"));
+                all.push(("size", row(glyph, says, act)));
+            }
         }
-        all.push(row("ungroup", text("group.ungroup"), Act::Ungroup(id())));
-    }
-    if kind == "widget" {
-        if matches!(pin.widget.as_deref(), Some("media" | "volume")) {
-            let more = Act::Panel(Some(pin.id.clone()));
-            all.push(row("sliders", text("m.details"), more));
+        "folder" => {
+            if parent.is_none() {
+                let opens = Act::Launch(pin.path.clone(), Vec::new());
+                let opens = row("external", text("stack.openExplorer"), opens);
+                all.push(("explorer", opens));
+                if on.pastes {
+                    let into = Act::Files(Files::Paste(pin.path.clone()));
+                    all.push(("paste", row("clipboard", text("m.pasteIn"), into)));
+                }
+            } else if !pin.path.is_empty() {
+                let place = Act::Location(pin.path.clone());
+                let place = row("folder", text("m.showInExplorer"), place);
+                all.push(("explorer", place));
+            }
+            if on.blip {
+                let sends = Act::Blip(vec![pin.path.clone()], None);
+                all.push(("send", row("send", text("blip.send"), sends)));
+            }
+            let says = text("refine.customize");
+            let looks = Item::Next("pencil", says, Menu::Customize(id()));
+            all.push(("customize", looks));
         }
-        let page = Act::Settings(Some(format!("widget:{}", pin.id)));
-        all.push(row("settings", text("m.settings"), page));
-    }
-    if kind == "folder" && parent.is_none() {
-        let opens = Act::Launch(pin.path.clone(), Vec::new());
-        all.push(row("external", text("stack.openExplorer"), opens));
-        if on.pastes {
-            let into = Act::Files(Files::Paste(pin.path.clone()));
-            all.push(row("clipboard", text("m.pasteIn"), into));
-        }
-    }
-    if kind == "folder" && on.blip {
-        let sends = Act::Blip(vec![pin.path.clone()], None);
-        all.push(row("send", text("blip.send"), sends));
-    }
-    if kind == "folder" && parent.is_some() && !pin.path.is_empty() {
-        let place = Act::Location(pin.path.clone());
-        all.push(row("folder", text("m.showInExplorer"), place));
+        _ => {}
     }
     if let [one] = windows.as_slice() {
         let close = Act::CloseWindows(vec![one.hwnd]);
-        all.push(row("x", text("m.closeWindow"), close));
+        all.push(("close", row("x", text("m.closeWindow"), close)));
     }
-    if kind == "folder" {
-        let says = text("refine.customize");
-        all.push(Item::Next("pencil", says, Menu::Customize(id())));
-    }
-    if parent.is_some() && kind == "widget" {
-        all.push(Item::Line);
-        let now = hub_size(pin);
-        for size in ["small", "medium", "wide"] {
-            let glyph = if size == now { "check" } else { "grid" };
-            let act = Act::Style(id(), "hubSize", json!(size));
-            all.push(row(glyph, text(&format!("hub.size.{size}")), act));
-        }
-    }
-    // Inside a group nothing is said of the dock.
-    let inside = on.inside == Some(&*pin.id);
-    if parent.is_none() && kind != "separator" && !inside {
-        let says = text("refine.organize");
-        all.push(Item::Next("grid", says, Menu::Organize(id())));
-    }
-    all.push(Item::Line);
     leaves(pin, on, &mut all);
     all
+}
+
+fn of_group(pin: &PinnedApp, on: &Around, all: &mut Vec<Own>) {
+    let text = |key: &str| on.words.get(key).to_string();
+    let id = || pin.id.clone();
+    if together(pin) > 1 {
+        let opens = row("external", text("group.openAll"), Act::OpenAll(id()));
+        all.push(("all", opens));
+        let whole = Style::of(pin).on("openAll");
+        let next = if whole { Value::Null } else { json!(true) };
+        let glyph = if whole { "check" } else { "launch" };
+        let act = Act::Style(id(), "openAll", next);
+        all.push(("allClick", row(glyph, text("group.openAllClick"), act)));
+    }
+    let app = Act::AddTo(id(), false);
+    all.push(("addApp", row("plus", text("m.addApp"), app)));
+    let folder = Act::AddTo(id(), true);
+    let folder = row("folder-plus", text("m.addFolder"), folder);
+    all.push(("addFolder", folder));
+    let look = Act::Customize(id());
+    all.push(("edit", row("pencil", text("m.editGroup"), look)));
+    if on.inside == Some(&*pin.id) {
+        // A list is only a list.
+        if on.cfg.group_opens != "list" {
+            let views = Item::Next("grid", text("refine.groupView"), Menu::Views);
+            all.push(("views", views));
+        }
+        let seek = row("search", text("refine.searchGroup"), Act::Search);
+        all.push(("search", seek));
+    }
+    let apart = row("ungroup", text("group.ungroup"), Act::Ungroup(id()));
+    all.push(("apart", apart));
+}
+
+/// The dock itself.
+fn own_of_dock(on: &Around) -> Vec<Own> {
+    let text = |key: &str| on.words.get(key).to_string();
+    let page = |tab: &str| Act::Settings(Some(tab.into()));
+    let mut all = vec![
+        ("add", row("plus", text("add.open"), page("apps:add"))),
+        ("search", row("search", text("launcher.menu"), Act::Search)),
+        ("widgets", row("grid", text("refine.hub"), Act::Widgets)),
+        (
+            "audio",
+            row("volume", text("refine.audio"), Act::Panel(None)),
+        ),
+        (
+            "organize",
+            Item::Next("pencil", text("refine.organize"), Menu::DockOrganize),
+        ),
+        (
+            "style",
+            Item::Next("sliders", text("m.style"), Menu::DockStyle),
+        ),
+        (
+            "settings",
+            row("settings", text("m.settings"), page("home")),
+        ),
+    ];
+    // Of the ones who have some: nobody chooses from none.
+    if on.cfg.uses("profiles") && !on.cfg.last_profile.is_empty() {
+        let docks = Item::Next("sparkles", text("prof.title"), Menu::Profiles);
+        all.push(("profiles", docks));
+    }
+    all
+}
+
+/// The menu of a pin, or of the dock with no pin: what is in sight, or what is
+/// a step away.
+fn laid(pin: Option<&PinnedApp>, on: &Around, place: Where) -> Vec<Item> {
+    let words = on.words;
+    let text = |key: &str| words.get(key).to_string();
+    let own = pin.map_or_else(|| own_of_dock(on), |pin| own_of(pin, on));
+    let kind = pin.map_or("dock", |pin| pin.kind.as_str());
+    let id = pin.map(|pin| pin.id.clone()).unwrap_or_default();
+    // One of another kind is as it comes.
+    if menus::entries(kind).is_empty() {
+        let mut all = vec![pin.map_or(Item::Line, |pin| head(pin, on))];
+        for (key, item) in own {
+            if key == "remove" || key == "dock" {
+                all.push(Item::Line);
+            }
+            all.push(item);
+        }
+        return all;
+    }
+    let (own, waits) = menus::arrange(on.cfg, kind, own, place);
+    let mut all = match (place, pin) {
+        (Where::Front, Some(pin)) => vec![head(pin, on)],
+        (Where::Front, None) => vec![Item::Head("Booki".into(), text("m.dockMenu"))],
+        (_, Some(pin)) => vec![
+            Item::Back(Menu::Pin(id.clone())),
+            Item::Head(name_of(pin, words), String::new()),
+        ],
+        (_, None) => vec![
+            Item::Back(Menu::Dock),
+            Item::Head("Booki".into(), String::new()),
+        ],
+    };
+    for (line, item) in own {
+        if line {
+            all.push(Item::Line);
+        }
+        all.push(item);
+    }
+    if place == Where::Front && waits {
+        // What is there is told while it is what it was.
+        let usual = kind == "app" && !menus::changed(&on.cfg.menus, kind);
+        let says = if usual { "m.moreOf" } else { "menus.moreShort" };
+        all.push(Item::Line);
+        all.push(Item::Next("more", text(says), Menu::More(id)));
+    } else if place == Where::More {
+        all.push(Item::Line);
+        all.push(changes(kind, words));
+    }
+    all
+}
+
+/// To where a menu is made one's own.
+fn changes(kind: &str, words: &Words) -> Item {
+    let page = Act::Settings(Some(format!("menus:{kind}")));
+    row("sliders", words.get("menus.edit"), page)
+}
+
+/// Whose menu it is.
+fn head(pin: &PinnedApp, on: &Around) -> Item {
+    let words = on.words;
+    let text = |key: &str| words.get(key).to_string();
+    let parent = group_of(&on.cfg.pinned, &pin.id);
+    let kind = pin.kind.as_str();
+    let says = match kind {
+        _ if parent.is_some() => {
+            let group = parent.map(|group| name_of(group, words));
+            words.with("m.inside", "group", &group.unwrap_or_default())
+        }
+        "separator" => String::new(),
+        "action" if pin.action.as_deref() == Some("dictate") => "Hex".into(),
+        "action" => text("m.settings"),
+        "widget" => text("m.widgets"),
+        "folder" => text("m.folder"),
+        "group" => text("m.group"),
+        "trash" => text("trash.name"),
+        _ if on.open.of(pin).is_empty() => text("m.app"),
+        _ => text("m.openNow"),
+    };
+    let name = if kind == "separator" {
+        text("m.separator")
+    } else {
+        name_of(pin, words)
+    };
+    Item::Head(name, says)
 }
 
 /// How much room a widget takes inside a group.
@@ -440,11 +515,15 @@ fn lower(text: &str) -> String {
     first.chain(letters).collect()
 }
 
-/// The menu that led to what is done to a pin.
-fn before(pin: &PinnedApp) -> Menu {
-    match pin.kind.as_str() {
-        "app" => Menu::More(pin.id.clone()),
-        _ => Menu::Pin(pin.id.clone()),
+/// The menu that led to what is done to a pin: this one of its entries is in
+/// sight, or a step away.
+fn before(pin: &PinnedApp, on: &Around, key: &str) -> Menu {
+    let all = menus::shape(&on.cfg.menus, &pin.kind);
+    let far = |(one, place): &(&menus::Entry, Where)| one.key == key && *place == Where::More;
+    if all.iter().any(far) {
+        Menu::More(pin.id.clone())
+    } else {
+        Menu::Pin(pin.id.clone())
     }
 }
 
@@ -454,8 +533,10 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
     let pin = |id: &str| find(&on.cfg.pinned, id);
     let mut all = Vec::new();
     match which {
-        Menu::Pin(id) => return Some(of_pin(pin(id)?, on)),
-        Menu::More(id) => return Some(more_of(pin(id)?, on)),
+        Menu::Pin(id) => return Some(laid(Some(pin(id)?), on, Where::Front)),
+        Menu::More(id) if id.is_empty() => return Some(laid(None, on, Where::More)),
+        Menu::More(id) => return Some(laid(Some(pin(id)?), on, Where::More)),
+        Menu::Dock => return Some(laid(None, on, Where::Front)),
         Menu::Windows(id) => {
             let pin = pin(id)?;
             let windows = on.open.of(pin);
@@ -487,7 +568,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
         }
         Menu::Customize(id) => {
             let pin = pin(id)?;
-            all.push(Item::Back(before(pin)));
+            all.push(Item::Back(before(pin, on, "customize")));
             all.push(Item::Head(name_of(pin, words), String::new()));
             let rename = format!("{}…", text("apps.rename"));
             all.push(row("pencil", rename, Act::Rename(id.clone())));
@@ -510,7 +591,7 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
         }
         Menu::Organize(id) => {
             let pin = pin(id)?;
-            all.push(Item::Back(before(pin)));
+            all.push(Item::Back(before(pin, on, "organize")));
             all.push(Item::Head(text("refine.organize"), String::new()));
             let line = Act::Separator(id.clone());
             all.push(row("minus", text("m.addSep"), line));
@@ -520,22 +601,13 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                 let desktop = Act::Shortcut(id.clone(), true);
                 all.push(row("external", text("shortcut.desktop"), desktop));
             }
-        }
-        Menu::Dock => {
-            let add = Act::Settings(Some("apps:add".into()));
-            all.push(Item::Head("Booki".into(), text("m.dockMenu")));
-            all.push(row("plus", text("add.open"), add));
-            all.push(row("search", text("launcher.menu"), Act::Search));
-            all.push(row("grid", text("refine.hub"), Act::Widgets));
-            all.push(row("volume", text("refine.audio"), Act::Panel(None)));
-            all.push(Item::Line);
-            let organize = text("refine.organize");
-            all.push(Item::Next("pencil", organize, Menu::DockOrganize));
-            all.push(Item::Next("sliders", text("m.style"), Menu::DockStyle));
-            all.push(Item::Next("sparkles", text("prof.title"), Menu::Profiles));
-            all.push(Item::Line);
-            let home = Act::Settings(Some("home".into()));
-            all.push(row("settings", text("m.settings"), home));
+            // Where there is no more to it, that is where it is told.
+            let shape = menus::shape(&on.cfg.menus, &pin.kind);
+            let more = shape.iter().any(|(_, place)| *place == Where::More);
+            if !shape.is_empty() && !more {
+                all.push(Item::Line);
+                all.push(changes(&pin.kind, words));
+            }
         }
         Menu::DockOrganize => {
             let page = |tab: &str| Act::Settings(Some(tab.into()));
@@ -544,7 +616,9 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             let tidy = Act::Deed("tidy");
             all.push(row("sparkles", text("assist.ideaTidy"), tidy));
             all.push(row("check", text("assist.ideaFix"), Act::Deed("fix")));
-            all.push(row("agent-working", text("assist.menu"), page("assistant")));
+            if on.cfg.uses("assistant") {
+                all.push(row("agent-working", text("assist.menu"), page("assistant")));
+            }
             all.push(row("grid", text("workspace.library"), page("apps")));
             for id in on.away {
                 if let Some(pin) = pin(id) {
@@ -552,6 +626,8 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
                     all.push(row("eye", name_of(pin, words), show));
                 }
             }
+            all.push(Item::Line);
+            all.push(changes("dock", words));
         }
         Menu::Library(which) => {
             let act = |what, about: &str| Act::Pref(Pref::Do(what, about.into()));
@@ -1067,7 +1143,9 @@ mod tests {
                 "—",
                 "Remove from dock",
                 "—",
-                "Dock menu"
+                "Dock menu",
+                "—",
+                "Change this menu…"
             ]
         );
         let one = json!({ "windows": [{ "hwnd": 7, "title": "List" }], "pins": { "a": [7] } });
@@ -1080,6 +1158,7 @@ mod tests {
                 "—",
                 "New window",
                 "Close window",
+                "—",
                 "Move, icon, remove…"
             ]
         );
@@ -1109,7 +1188,9 @@ mod tests {
             "Take out to the dock",
             "Remove from group",
             "—",
-            "Group «Work»"
+            "Group «Work»",
+            "—",
+            "Change this menu…"
         ]));
         assert!(!own.contains(&"Make it the first"), "it is already");
         assert!(says(&more("b")).contains(&"Make it the first"));

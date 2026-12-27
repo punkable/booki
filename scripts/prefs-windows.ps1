@@ -322,6 +322,25 @@ function Test-Steps {
   $null = Push-At (Find-On 'BookiPanel' $t['m.dockMenu']); Start-Sleep 1; $null = Push-At (Find-On 'BookiPanel' $t['prof.title']); Start-Sleep 2; Save-Screen 'tells-menu-profiles'; Send-Keys '{ESC}'; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
   $script:keeps = $null; Stop-Settings 'prefs-tells'
 }
+# What is not used is not there, and a menu is as it is wanted.
+function Test-Own {
+  $t = $names['es']['text']; $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; language = 'es'; lastProfile = 'Trabajo' }; Start-Settings 'prefs-own' 'dark' 'parts'; Save-Screen 'own-parts'
+  if (-not (Find-Named $t['tab.profiles'])) { Fail 'own: Profiles was not in the list' }; Use-Named $t['tab.profiles']; Start-Sleep 1; Save-Screen 'own-parts-profiles'; if ((Read-Config).parts.profiles -ne $false) { Fail 'own: Profiles was not turned off' }
+  Use-Named $t['tab.dock']; Save-Screen 'own-list'; if (Find-Once $t['tab.profiles']) { Fail 'own: Profiles is still in the list' }
+  $window = Get-Settings; $null = [Booki.Win]::PostMessageW([IntPtr]$window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2
+  $right = { param($At, [string]$Label) if (-not $At) { Fail "own: nothing to press for $Label"; return }; $null = [Booki.Win]::SetCursorPos($At[0], $At[1]); Start-Sleep -Milliseconds 300; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Screen "own-$Label" }
+  & $right (Find-On 'BookiHands' 'Paint*') 'menu'; if (Find-On 'BookiPanel' $t['m.remove']) { Fail 'own: what is a step away is in sight' }; $null = Push-At (Find-On 'BookiPanel' $t['m.moreOf']); Start-Sleep 1; Save-Screen 'own-menu-more'; $null = Push-At (Find-On 'BookiPanel' $t['menus.edit']); Start-Sleep 4; Save-Screen 'own-menus'
+  if (-not (Get-Settings)) { Fail 'own: the menu does not lead to where it is changed' } else {
+    foreach ($do in @($t['m.remove'], $t['menus.front']), @($t['m.runAsAdmin'], $t['menus.off'])) {
+      $rows = (Get-Settings).FindAll('Children', [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::HelpTextProperty, $do[0])); $one = $rows | Where-Object { $_.Current.Name -eq $do[1] } | Select-Object -First 1
+      if ($one) { $one.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1 } else { Fail "own: there is no '$($do[1])' for '$($do[0])'" }
+    }
+    Save-Screen 'own-menus-changed'; Say "own: the menu of apps is kept as $((Read-Config).menus.app | ConvertTo-Json -Compress)"
+    $window = Get-Settings; $null = [Booki.Win]::PostMessageW([IntPtr]$window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2
+    & $right (Find-On 'BookiHands' 'Paint*') 'menu-changed'; if (-not (Find-On 'BookiPanel' $t['m.remove'])) { Fail 'own: what was put in sight is not there' }; $null = Push-At (Find-On 'BookiPanel' $t['menus.moreShort']); Start-Sleep 1; Save-Screen 'own-menu-changed-more'; if (Find-On 'BookiPanel' $t['m.runAsAdmin']) { Fail 'own: what was taken out is still there' }; Send-Keys '{ESC}'
+  }
+  $script:keeps = $null; Stop-Settings 'prefs-own'
+}
 # What the notch and what is open say: each thing the notch shows, one message, one with a button and several that wait.
 function Test-Says {
   $file = Join-Path $env:TEMP 'booki-says.txt'; '' | Set-Content $file; $env:BOOKI_SAYS = $file; $env:BOOKI_DND = 'off'
@@ -461,7 +480,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'smart') { Test-Smart; Test-Steps; return }
+if ($Only -eq 'smart') { Test-Smart; Test-Steps; Test-Own; return }
 if ($Only -eq 'says') { Test-Says; Test-Pushes; Test-Files; return }
 if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {

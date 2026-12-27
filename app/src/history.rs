@@ -235,7 +235,9 @@ pub(crate) fn start() {
         while changes.recv().is_ok() {
             while changes.recv_timeout(CALM).is_ok() {}
             let now = config::snapshot();
-            note(&last, &now);
+            if now.uses("activity") && last.uses("activity") {
+                note(&last, &now);
+            }
             last = now;
         }
     });

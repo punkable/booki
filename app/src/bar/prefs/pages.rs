@@ -40,6 +40,8 @@ pub(super) fn page(to: &mut Build) {
         "updates" => super::update::page(to),
         "home" => super::home::page(to),
         "start" => super::start::page(to),
+        "parts" => super::parts::page(to),
+        "menus" => super::parts::menus(to),
         "profiles" => super::profiles::page(to),
         "plugins" => super::tools::page(to),
         "assistant" => super::ask::page(to),

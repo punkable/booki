@@ -169,7 +169,8 @@ impl Stage {
         all.push(deed("settings", "settings", "m.settings"));
         let other = |name: &&String| **name != self.cfg.last_profile;
         let names = self.desk.profiles.iter().flatten().map(|one| &one.name);
-        for name in names.filter(other) {
+        let used = self.cfg.uses("profiles");
+        for name in names.filter(|_| used).filter(other) {
             all.push(Deed {
                 id: format!("profile:{name}"),
                 glyph: "sparkles",
@@ -202,7 +203,8 @@ impl Stage {
         hunt.now = Some(now);
         hunt.settings = settings;
         hunt.laters = laters;
-        hunt.asks = self.desk.chat.talk.ready == Some(true);
+        let helps = self.cfg.uses("assistant");
+        hunt.asks = helps && self.desk.chat.talk.ready == Some(true);
         hunt.look(&self.cfg.pinned, words);
         let sheet = hunt.sheet(words, self.cfg.focus_if_running, tallest);
         let anchor = self.middle_of_bar();
