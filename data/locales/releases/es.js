@@ -190,7 +190,6 @@ export default {
   "release250.widgets": "Widgets rehechos: cada uno tiene varias formas, como agujas, aros, una gráfica o la semana, en cajas tranquilas con el color en el dato.",
   "release250.gallery": "Clic derecho en un widget para elegir su forma encima del dock: pulsa una y cambia al momento.",
   "release250.agenda": "Tu calendario en Tu día: pega una vez su enlace privado y ahí están las clases y reuniones de hoy, con lo que toca ahora. Booki solo lo lee, y guarda el enlace cifrado.",
-  "release250.paste": "Enter en el portapapeles pega donde estabas escribiendo, y lo que copiaste se ve en grande junto a la lista. Ctrl+Enter solo lo copia.",
   "release250.codes": "Si lo activas, un código para iniciar sesión que llega en una notificación sale para copiarlo con un clic. Se lee en tu PC, y ni se guarda ni se envía.",
   "release250.player": "El reproductor, rehecho: la portada llena su lado, tiñe la caja y es el botón. Las barritas siguen lo fuerte que suena el PC.",
   "release250.dew": "Rocío, un aspecto nuevo si lo quieres: un cristal claro con los colores de tu fondo muy vivos, y un pequeño rebote.",

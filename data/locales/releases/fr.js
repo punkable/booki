@@ -190,7 +190,6 @@ export default {
   "release250.widgets": "Widgets refaits : chacun a plusieurs formes, comme aiguilles, anneaux, un graphique ou la semaine, dans des cases sobres où la couleur est dans la donnée.",
   "release250.gallery": "Clic droit sur un widget pour choisir sa forme au-dessus du dock : touchez-en une et il change aussitôt.",
   "release250.agenda": "Votre agenda dans Votre journée : collez une fois son lien privé et les cours et réunions du jour sont là, avec ce qui est en cours. Booki ne fait que le lire, et garde le lien chiffré.",
-  "release250.paste": "Entrée dans le presse-papiers colle là où vous écriviez, et ce que vous avez copié s'affiche en grand à côté. Ctrl+Entrée ne fait que copier.",
   "release250.codes": "Si vous l'activez, un code de connexion reçu en notification s'affiche pour être copié d'un clic. Il est lu sur votre PC, ni gardé ni envoyé.",
   "release250.player": "Le lecteur, refait : la pochette remplit son côté, donne sa couleur à la case et sert de bouton. Ses barres suivent l'intensité du son du PC.",
   "release250.dew": "Rosée, un nouveau style si vous le voulez : un verre clair où les couleurs de votre fond sont bien vives, et un petit rebond.",

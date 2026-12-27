@@ -419,7 +419,7 @@ function Test-Says {
   $note = Find-On 'BookiPanel' 'Llamar a Ana*'; $dock = Find-On 'BookiHands' 'Enfoque*'; if (-not $note -or $dock[1] - $note[1] -gt 150) { Fail 'says: it did not come down to the dock' }
   $env:BOOKI_SAYS = $null; $script:keeps = $null; Stop-Settings 'prefs-says-dock'
 }
-# A code that arrives, what was copied pasted where one was writing, the bars with what sounds, and a calendar by its link.
+# A code that arrives, the bars with what sounds, and a calendar by its link.
 function Test-Ideas {
   $file = Join-Path $env:TEMP 'booki-ideas.txt'; '' | Set-Content $file; $env:BOOKI_SAYS = $file; $env:BOOKI_DND = 'off'; $env:BOOKI_BEAT = '1'
   $env:BOOKI_SAMPLE = @{ media = @{ title = 'Una tarde junto al mar'; artist = 'Costa Norte'; art_id = 'sample'; playing = $true; position_ms = 60000; duration_ms = 200000 } } | ConvertTo-Json -Depth 5 -Compress
@@ -442,14 +442,7 @@ function Test-Ideas {
   'code|Mi banco|Tu código de verificación es 482 913. No lo compartas.' | Set-Content $file -Encoding utf8NoBOM; Start-Sleep -Milliseconds 1300; Save-Screen 'ideas-code'
   Set-Clipboard 'otra cosa'; Start-Sleep -Milliseconds 700; if (-not (Push-At (Find-On 'BookiPanel' 'Copiar*'))) { Fail 'ideas: the code has no button to copy it' }; Start-Sleep -Milliseconds 900; $got = Get-Clipboard -Raw; Say "ideas: copied '$got' (482913 is right)"; if ($got.Trim() -ne '482913') { Fail 'ideas: the code was not copied' }; & $aside; Save-Screen 'ideas-code-copied'
   'code|Tienda|Tu pedido 482913 sale hoy' | Set-Content $file -Encoding utf8NoBOM; Start-Sleep -Milliseconds 1000; if (Find-On 'BookiPanel' 'Copiar*') { Fail 'ideas: the number of an order was taken for a code' }
-  # Pasted where one was writing.
-  foreach ($text in 'Primera frase copiada', 'Segunda frase copiada') { Set-Clipboard $text; Start-Sleep -Milliseconds 900 }
-  $pad = Start-Process notepad -PassThru; Start-Sleep 3; $null = [Booki.Win]::SetForegroundWindow($pad.MainWindowHandle); Start-Sleep -Milliseconds 500; Send-Keys 'Hola: '
-  $says = { Send-Keys '^a'; Send-Keys '^c'; Start-Sleep -Milliseconds 700; $all = Get-Clipboard -Raw; Send-Keys '{END}'; $all }
-  $null = Push-At (Find-On 'BookiHands' 'Portapapeles*'); Start-Sleep 1; & $aside; Save-Screen 'ideas-clips'; if (Find-On 'BookiPanel' '*482913*') { Fail 'ideas: the code was kept in the list' }
-  Send-Keys '{ENTER}'; Start-Sleep 1; Save-Screen 'ideas-pasted'; $all = & $says; Say "ideas: the notepad says '$all'"; if ($all -notmatch '^Hola: (Primera|Segunda) frase copiada') { Fail 'ideas: it was not pasted where one was writing' }
-  Set-Clipboard 'Solo copiada'; Start-Sleep -Milliseconds 900; $null = Push-At (Find-On 'BookiHands' 'Portapapeles*'); Start-Sleep 1; Send-Keys '^{ENTER}'; Start-Sleep 1; $null = [Booki.Win]::SetForegroundWindow($pad.MainWindowHandle); Start-Sleep -Milliseconds 400; $all = & $says; if ($all -match 'Solo copiada') { Fail 'ideas: Ctrl+Enter pasted it too' }
-  Stop-Process -Id $pad.Id -Force; Start-Sleep -Milliseconds 600
+  $null = Push-At (Find-On 'BookiHands' 'Portapapeles*'); Start-Sleep 1; & $aside; Save-Screen 'ideas-clips'; if (Find-On 'BookiPanel' '*482913*') { Fail 'ideas: the code was kept in the list' }; Send-Keys '{ESC}'; Start-Sleep -Milliseconds 600
   # The calendar: from the day to where it is given, a wrong one, and the good one.
   $null = Push-At (Find-On 'BookiHands' 'Reloj*'); Start-Sleep 1; & $aside; Save-Screen 'ideas-day-bare'; if (-not (Push-At (Find-On 'BookiPanel' 'Ver aquí tu calendario'))) { Fail 'ideas: the day does not lead to the calendar' }; Start-Sleep 3; Save-Window 'ideas-calendar-page'
   $gives = { param([string]$Link, [string]$Label) Use-Named 'Pega su enlace privado (.ics)'; Set-Clipboard $Link; Send-Keys '^v'; Start-Sleep -Milliseconds 400; Save-Window "ideas-calendar-$Label-0"; Send-Keys '{ENTER}'; Start-Sleep 2; Save-Window "ideas-calendar-$Label" }

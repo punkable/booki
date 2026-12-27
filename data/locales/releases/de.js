@@ -190,7 +190,6 @@ export default {
   "release250.widgets": "Widgets neu gemacht: Jedes hat mehrere Formen, etwa Zeiger, Ringe, ein Verlauf oder die Woche, in ruhigen Feldern mit der Farbe im Wert.",
   "release250.gallery": "Rechtsklick auf ein Widget, um seine Form über dem Dock zu wählen: antippen, und es ändert sich sofort.",
   "release250.agenda": "Dein Kalender in Dein Tag: Füge einmal den privaten Link ein, und Kurse und Termine von heute sind da, samt dem, was gerade läuft. Booki liest nur und verschlüsselt den Link.",
-  "release250.paste": "Enter in der Zwischenablage fügt dort ein, wo du geschrieben hast, und das Kopierte steht groß neben der Liste. Strg+Enter kopiert nur.",
   "release250.codes": "Wenn du es einschaltest, erscheint ein Anmeldecode aus einer Benachrichtigung zum Kopieren mit einem Klick. Er wird auf deinem PC gelesen und weder gespeichert noch gesendet.",
   "release250.player": "Der Player, neu gemacht: Das Cover füllt seine Seite, färbt das Feld und ist der Knopf. Die Balken folgen der Lautstärke des PCs.",
   "release250.dew": "Tau, ein neuer Look, wenn du willst: klares Glas mit sehr lebendigen Farben deines Hintergrunds und einem kleinen Federn.",

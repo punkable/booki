@@ -221,7 +221,6 @@ It understands what you want to do
 - Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.
 - Your calendar in Your day: paste its private link once and today's classes and meetings are there, with what is on now. Booki only reads it, and keeps the link encrypted.
 - The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.
-- Enter in the clipboard pastes where you were writing, and what you copied is seen large beside the list. Ctrl+Enter only copies it.
 - With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes.
 - A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.
 - A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.

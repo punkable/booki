@@ -190,7 +190,6 @@ export default {
   "release250.widgets": "Widgets refeitos: cada um tem várias formas, como ponteiros, anéis, um gráfico ou a semana, em caixas calmas com a cor no dado.",
   "release250.gallery": "Clique com o botão direito em um widget para escolher a forma acima do dock: toque em uma e ela muda na hora.",
   "release250.agenda": "Sua agenda em Seu dia: cole uma vez o link privado e ali estão as aulas e reuniões de hoje, com o que acontece agora. O Booki só lê, e guarda o link criptografado.",
-  "release250.paste": "Enter na área de transferência cola onde você estava escrevendo, e o que você copiou aparece grande ao lado da lista. Ctrl+Enter só copia.",
   "release250.codes": "Se você ativar, um código de acesso que chega em uma notificação aparece para copiar com um clique. É lido no seu PC, e não é salvo nem enviado.",
   "release250.player": "O tocador, refeito: a capa preenche seu lado, dá cor à caixa e é o botão. As barrinhas seguem o volume do que toca no PC.",
   "release250.dew": "Orvalho, um visual novo se você quiser: um vidro claro com as cores do seu fundo bem vivas, e um pequeno quique.",
