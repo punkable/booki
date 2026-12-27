@@ -108,7 +108,7 @@ fn begin(to: &mut Build) {
     let long = (to.measure)(says, 13.0, 600) + 30.0;
     let (label, hint) = (to.t("start.again"), to.t("start.againHint"));
     // The way out is an icon, and ends where icons do.
-    let [x, y, w, h] = to.line(label, hint, [long + 28.0 + IN, 32.0]);
+    let [x, y, w, h] = to.line(label, hint, [long + 8.0 + 30.0 + TIP - IN, 32.0]);
     let look = Look::Button {
         glyph: "",
         kind: Kind::Primary,

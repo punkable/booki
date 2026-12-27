@@ -30,7 +30,7 @@ pub(super) fn page(to: &mut Build) {
         // With no AI all this is there, and it is told where.
         _ if used => {
             to.open();
-            to.leads(to.t("assist.title"), to.t("assist.calm"), "assistant");
+            to.leads(to.t("assist.title"), to.t("assist.hint"), "assistant");
             to.end("");
         }
         _ => {}
