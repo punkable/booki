@@ -32,6 +32,8 @@ pub(crate) enum News {
     Wifi(Wifi),
     /// Whether it is on; none without Bluetooth.
     Bluetooth(Option<bool>),
+    /// The last messages of the chats; none can be read without permission.
+    Chats(super::chats::Chats),
     /// The last mail, or why there is none to see.
     Mail(Result<Vec<crate::kin::post::Thread>, crate::kin::post::Why>),
     Open(Open),

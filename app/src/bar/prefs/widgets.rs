@@ -32,6 +32,7 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
         &[
             "assistant",
             "ai",
+            "messages",
             "mail",
             "notes",
             "clipboard",
@@ -43,7 +44,11 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     ),
 ];
 /// Words people look for that are not in a widget's name.
-const ALSO: [(&str, &str); 4] = [
+const ALSO: [(&str, &str); 5] = [
+    (
+        "messages",
+        "whatsapp zapfast telegram discord signal chat mensajes",
+    ),
     ("mail", "godwit email correo gmail outlook inbox"),
     ("ai", "ai opencode tokens quota cost"),
     ("assistant", "booki chat ai opencode capybara"),
@@ -897,7 +902,7 @@ mod tests {
                 .map(|cell| cell.name.clone())
                 .collect()
         };
-        assert_eq!(names(&prefs).len(), 20);
+        assert_eq!(names(&prefs).len(), 21);
         prefs.written = "tokens".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();

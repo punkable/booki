@@ -133,3 +133,19 @@ Use-Booki 'mail' @{} {
 $door.Stop()
 Use-Booki 'mail-shut' @{ theme = 'light' } { Start-Sleep -Seconds 4; $tile = Get-Tile 'Mail'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 4; Save-Picture 'mail-shut' }
 Remove-Item Env:BOOKI_GODWIT
+
+# The messages of the chats, from what Windows was told of them.
+$notices = Join-Path $made 'notices.txt'
+Set-Content $notices "91|WhatsApp|Ana Ruiz|Are you still at home?`n92|Outlook|Shop|Offers of the week`n95|Telegram Desktop|Climbing group|Luis: Saturday at nine by the bridge`n97|WhatsApp|Ana Ruiz|I left my keys on your table, the small ones with the red tag. Can you bring them tonight?" -Encoding utf8NoBOM
+$env:BOOKI_NOTICES = $notices
+$pins = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'talks'; kind = 'widget'; widget = 'messages' })
+Use-Booki 'chats' @{} {
+  Start-Sleep -Seconds 3; $tile = Get-Tile 'Messages'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Milliseconds 1400; Save-Picture 'chats'
+  $names = @(Read-Names); foreach ($want in 'Ana Ruiz', 'Climbing group') { if ($names -notcontains $want) { Trouble "chats: nothing says $want" } }
+  if ($names -match 'Offers') { Trouble 'chats: what is no chat is there too' }
+  Click-Named 'Ana Ruiz'; Start-Sleep -Milliseconds 700; Save-Picture 'chats-open'
+  # Read in its own program, it waits no more, and it is still here.
+  Set-Content $notices ''; Start-Sleep -Seconds 4; Save-Picture 'chats-read'
+  if (@(Read-Names) -notcontains 'Ana Ruiz') { Trouble 'chats: what was read is gone' } else { Say 'chats: what was read stays here' }
+}
+Remove-Item Env:BOOKI_NOTICES

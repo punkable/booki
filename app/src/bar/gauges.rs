@@ -96,6 +96,8 @@ pub(crate) enum Heard {
     Chosen(Result<Value, String>),
     /// What a mail says in short.
     Short(u64, Result<String, String>),
+    /// Words to answer a chat with.
+    Words(u32, Result<String, String>),
     /// Something of the mail was done, well or not.
     Posted(Result<(), String>),
     Cleaned(Result<crate::kin::post::Gone, crate::kin::post::Why>),
@@ -926,6 +928,70 @@ impl Stage {
         self.wake();
     }
 
+    fn use_talk(&mut self, talk: super::chats::Talk) {
+        use super::chats::{self, Talk};
+        let chats = match &self.around.readings.chats {
+            Some(Ok(all)) => all.clone(),
+            _ => Vec::new(),
+        };
+        let Some(gauge) = &mut self.desk.gauge else {
+            return;
+        };
+        let talks = &mut gauge.talks;
+        match talk {
+            Talk::Unfold(id) => talks.open = (talks.open != Some(id)).then_some(id),
+            Talk::Open(app, id) => {
+                self.close_gauge();
+                return self.run(Act::OpenNotice(app, id), Held::default());
+            }
+            Talk::Answer(id) => {
+                let Some((who, text)) = chats::told(&chats, id).filter(|_| talks.works.is_none())
+                else {
+                    return;
+                };
+                talks.works = Some(id);
+                let about = json!({ "who": who, "text": text });
+                spawn(async move {
+                    let answer = help(Part::Mail, chats::RULES, about).await;
+                    let text = answer.and_then(|answer| {
+                        let text = crate::assistant::help::text_of(&answer, "text", 1_000);
+                        text.ok_or_else(|| "answer".to_string())
+                    });
+                    hears(Heard::Words(id, text));
+                });
+            }
+            Talk::Take => {
+                let Some((id, text)) = talks.words.take() else {
+                    return;
+                };
+                let app = chats.iter().find(|one| one.id == id);
+                let app = app.map(|one| one.app_id.clone());
+                self.close_gauge();
+                spawn(crate::clipboard::clipboard_copy(text));
+                let says = super::desk::text("chats.ready");
+                self.say(super::notes::Note::done("copy", says));
+                if let Some(app) = app {
+                    self.run(Act::OpenNotice(app, id), Held::default());
+                }
+                return;
+            }
+            Talk::Allow => {
+                self.close_gauge();
+                spawn(async {
+                    let access = crate::app_notices::app_notices_access(true).await;
+                    if access != Ok("allowed") {
+                        // Windows asks only once: after that, it is in its settings.
+                        let page = "ms-settings:privacy-notifications".to_string();
+                        let _ = crate::launch::launch_app(page, None, None).await;
+                    }
+                });
+                return;
+            }
+        }
+        self.show_gauge(false);
+        self.wake();
+    }
+
     /// What became of the cleaning, with a way back.
     fn cleaned(&mut self, done: Result<crate::kin::post::Gone, crate::kin::post::Why>) {
         use super::notes::{Button, Note};
@@ -1295,6 +1361,7 @@ impl Stage {
             Act::Clip(clip) => return self.use_clip(clip),
             Act::Link(link) => return self.use_link(link),
             Act::Post(post) => return self.use_post(post),
+            Act::Talks(talk) => return self.use_talk(talk),
             Act::Sky(air) => return self.use_sky(air),
             Act::New(new) => return self.use_fresh(new),
             Act::Chore(chore) => return self.use_chore(chore),
@@ -1390,6 +1457,7 @@ impl Stage {
                     read_updates(None);
                 }
             }
+            "messages" => self.ask_ready(),
             "mail" => {
                 self.ask_ready();
                 crate::on_screen::mail_soon();
@@ -1508,6 +1576,16 @@ impl Stage {
                         return self.help_failed(&error);
                     }
                     _ => {}
+                }
+            }
+            Heard::Words(id, answer) => {
+                gauge.talks.works = None;
+                match answer {
+                    Ok(text) => gauge.talks.words = Some((id, text)),
+                    Err(error) => {
+                        self.renew_gauge();
+                        return self.help_failed(&error);
+                    }
                 }
             }
             Heard::Short(id, answer) => {

@@ -2,6 +2,7 @@
 //! and then only for the apps they choose. Windows refuses the "something new"
 //! event to apps installed like Booki, so its list is read every few seconds
 //! while this is on. Nothing read here is written to disk, logged or sent.
+use crate::bar::chats::Book;
 use crate::bar::{self, News};
 use crate::bar::{Act, Button, Kind, Note, Tone};
 use crate::config::{self, AppNoticeRules, PinnedApp};
@@ -26,6 +27,8 @@ pub(crate) struct Notice {
     pub app: String,
     pub title: String,
     pub body: String,
+    /// When it came, in seconds since 1970.
+    pub at: i64,
 }
 
 /// What is said of them beside the bar.
@@ -222,22 +225,57 @@ pub(crate) fn app_unread() -> BTreeMap<String, usize> {
     COUNTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// What waits in Windows. Only in what Booki is tested with, what a file says:
+/// "id|app|who|text" in each line.
+fn listed() -> Option<Vec<Notice>> {
+    #[cfg(debug_assertions)]
+    if let Some(file) = std::env::var_os("BOOKI_NOTICES") {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let one = |line: &str| {
+            let mut parts = line.split('|').map(str::trim);
+            let id = parts.next()?.parse().ok()?;
+            let mut next = || parts.next().unwrap_or("").to_string();
+            let (app, title, body) = (next(), next(), next());
+            let at = crate::clock::now_ms() / 1000 - 60 * (100 - i64::from(id));
+            Some(Notice {
+                id,
+                app_id: format!("{app}!App"),
+                app,
+                title,
+                body,
+                at,
+            })
+        };
+        return Some(text.lines().filter_map(one).collect());
+    }
+    win::notice_list()
+}
+
 pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut feed = Feed::default();
         let mut codes = Codes::default();
+        let mut chats = Book::default();
+        let mut denied = false;
         // Reading a shortcut is a disk visit; its id does not change.
         let mut known: HashMap<String, Vec<String>> = HashMap::new();
         loop {
             let live = config::snapshot();
             let rules = &live.app_notices;
-            let waited = if rules.enabled || rules.badges || rules.codes {
-                let list = win::notice_list();
+            let talks = config::has_widget(&live.pinned, "messages", &|_| true);
+            if !talks {
+                chats.forget();
+            }
+            let waited = if rules.enabled || rules.badges || rules.codes || talks {
+                let list = listed();
                 let wait = if list.is_some() { LOOK } else { LOOK_DENIED };
                 match list {
                     Some(list) => {
                         remember_sources(&list);
+                        if talks && (chats.take(&list) || std::mem::take(&mut denied)) {
+                            bar::hear(News::Chats(Ok(chats.all())));
+                        }
                         // Whoever signs in waits for it: also when nothing
                         // else is to be said.
                         let arrived = codes.news(&list).into_iter();
@@ -267,6 +305,9 @@ pub(crate) fn start() {
                     None => {
                         feed = Feed::default();
                         codes = Codes::default();
+                        if talks && !std::mem::replace(&mut denied, true) {
+                            bar::hear(News::Chats(Err(())));
+                        }
                     }
                 }
                 changes.recv_timeout(wait)
@@ -328,6 +369,7 @@ mod tests {
             app: app.into(),
             title: format!("From {id}"),
             body: "line one\n  line two".into(),
+            at: 0,
         }
     }
     fn rules(show_text: bool) -> AppNoticeRules {

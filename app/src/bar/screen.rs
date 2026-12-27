@@ -788,6 +788,7 @@ impl Stage {
             News::Wifi(wifi) => seen.wifi = Some(wifi),
             News::Bluetooth(on) => seen.bluetooth = Some(on),
             News::Mail(mail) => seen.mail = Some(mail),
+            News::Chats(chats) => seen.chats = Some(chats),
             News::Open(open) => self.around.open = open,
             News::Attention(windows) => self.around.attention = windows,
             News::Unread(counts) => self.around.unread = counts,

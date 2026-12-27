@@ -48,6 +48,8 @@ pub(crate) fn notice_list() -> Option<Vec<crate::app_notices::Notice>> {
             app: app.DisplayInfo()?.DisplayName()?.to_string(),
             title: lines.next().unwrap_or_default(),
             body: lines.collect::<Vec<_>>().join(" "),
+            // Tenths of a millionth of a second since 1601.
+            at: item.CreationTime()?.UniversalTime / 10_000_000 - 11_644_473_600,
         })
     }
     let _runtime = MediaRuntime::new();

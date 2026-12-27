@@ -26,6 +26,7 @@ mod body;
 mod capy;
 mod card;
 mod cards;
+pub(crate) mod chats;
 pub(crate) mod chores;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod clips;

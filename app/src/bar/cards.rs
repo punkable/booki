@@ -229,6 +229,7 @@ pub(crate) struct Readings {
     pub wifi: Option<Wifi>,
     pub bluetooth: Option<Option<bool>>,
     pub mail: Option<Result<Vec<crate::kin::post::Thread>, crate::kin::post::Why>>,
+    pub chats: Option<super::chats::Chats>,
     /// When what plays was last told, to know where it is now.
     pub song_at: i64,
     /// By "latitude,longitude"; an error when it could not be asked.
@@ -452,6 +453,7 @@ pub(crate) fn glyph_of(widget: &str) -> &'static str {
         "bluetooth" => "bluetooth",
         "winsettings" => "settings",
         "mail" => "mail",
+        "messages" => "chat",
         _ => "activity",
     }
 }
@@ -464,7 +466,7 @@ pub(crate) fn accent(widget: &str) -> Rgb {
         "net" | "volume" | "weather" => "#00b7c3",
         "battery" => "#13a10e",
         "collector" | "bluetooth" | "mail" => "#0f6cbd",
-        "updates" => "#30a46c",
+        "updates" | "messages" => "#30a46c",
         "calendar" | "media" | "lighting" => "#e3008c",
         "notes" => "#ffb900",
         "assistant" => "#dfaa75",
@@ -944,6 +946,35 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
                 }
             }
         },
+        "messages" => {
+            let name = on.words.get("w.messages");
+            here = !matches!(on.seen.chats, Some(Err(())));
+            let Some(Ok(all)) = &on.seen.chats else {
+                ring(&mut card, word_ring("—", "chat", tint), name);
+                if !here {
+                    card.hint = on.words.get("chats.denied").into();
+                }
+                card.art = super::forms::art(pin, &card, on);
+                return card;
+            };
+            let many = super::chats::waiting(all);
+            let count = many.to_string();
+            let says = match many {
+                0 => name.to_string(),
+                _ => on.words.with("chats.new", "n", &count),
+            };
+            ring(&mut card, word_ring(&count, "chat", tint), &says);
+            // Who, and not what: it is seen by who passes by.
+            let mut who: Vec<&str> = Vec::new();
+            for one in all.iter().filter(|one| one.waits) {
+                if !who.contains(&one.who.as_str()) && who.len() < 5 {
+                    who.push(&one.who);
+                }
+            }
+            if !who.is_empty() {
+                card.hint = format!("{says}\n{}", who.join("\n"));
+            }
+        }
         "mail" => {
             let name = on.words.get("w.mail");
             here = on.seen.mail.is_none();

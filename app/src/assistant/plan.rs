@@ -261,7 +261,7 @@ pub(super) fn settings_now(config: &Value) -> Value {
 }
 
 /// Every widget there is: the ones that are not on the dock can be added.
-const WIDGETS: [&str; 20] = [
+const WIDGETS: [&str; 21] = [
     "assistant",
     "clock",
     "calendar",
@@ -282,6 +282,7 @@ const WIDGETS: [&str; 20] = [
     "updates",
     "lighting",
     "mail",
+    "messages",
 ];
 
 impl Reply {
