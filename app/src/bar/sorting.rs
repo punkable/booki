@@ -236,7 +236,8 @@ impl Sorting {
             },
         };
         let long = y - top;
-        let acts = open && (self.by != By::Names || self.asked == Asked::Told);
+        let known = self.by != By::Names || self.asked == Asked::Told;
+        let acts = open && known && !self.goes.is_empty();
         let foot = if acts { 56.0 } else { PAD };
         let tall = (top + long + foot)
             .min(on.tallest.min(520.0))
@@ -410,12 +411,11 @@ impl Sorting {
         }
         let stay = seen.loose.len().saturating_sub(self.goes.len());
         if stay > 0 {
-            let key = if self.goes.is_empty() {
-                "sort.none"
-            } else {
-                "sort.stay"
+            let says = match (self.goes.is_empty(), stay) {
+                (true, _) => words.get("sort.none").to_string(),
+                (_, 1) => words.get("sort.stayOne").to_string(),
+                _ => words.with("sort.stay", "n", &stay.to_string()),
             };
-            let says = words.with(key, "n", &stay.to_string());
             y = lines(cells, y, &says, (12.0, true), on);
         }
         y
@@ -554,7 +554,10 @@ mod tests {
         ] {
             assert!(says(&sheet, text), "{text}: {:#?}", sheet.cells);
         }
-        assert!(!says(&sheet, "g.what"));
+        assert!(!says(&sheet, "g.what") && says(&sheet, "One stays"));
+        // With nothing to do there is no button that does nothing.
+        let none = drawn(&sorting(&["g.what", "h.what"]));
+        assert!(says(&none, "tell apart") && !says(&none, "Put"));
         let change = |one: &mut Sorting, what: Sort| assert!(one.change(&what, words("en"), 0));
         change(&mut one, Sort::All("Images".into()));
         assert!(says(&drawn(&one), "Put it in order"));

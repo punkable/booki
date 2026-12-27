@@ -304,7 +304,7 @@ impl Summary {
             }
         }
         let mut apps: Vec<Told> = Vec::new();
-        for (program, own) in memory.used() {
+        for (program, own) in memory.used().iter().filter(|(_, own)| !own.is_empty()) {
             let pin = there.get(program);
             let known = match pin {
                 Some((pin, _)) => Some((pin.name.clone(), pin.path.clone())),

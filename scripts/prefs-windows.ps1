@@ -326,9 +326,9 @@ function Test-Mine {
   if (Find-On 'BookiPanel' $t['sort.put'].Replace('{n}', '8')) { Fail 'mine: it was asked before anybody pressed' }
   & $push $t['sort.ask'] 'sort-thinks' 0.7; Start-Sleep 3; Save-Screen 'mine-sort-names'
   if (Find-On 'BookiPanel' '*2031*') { Fail 'mine: a year that nobody said is in a name' }
-  & $push 'setup_v8.exe' 'sort-chosen'; & $push $t['sort.put'].Replace('{n}', '7') 'sort-done' 1.6; Start-Sleep 1; Save-Screen 'mine-sort-after'
+  & $push 'Billetes.pdf' 'sort-chosen'; & $push $t['sort.put'].Replace('{n}', '7') 'sort-done' 1.6; Start-Sleep 1; Save-Screen 'mine-sort-after'
   $after = & $tree; Say "mine: the folder is now $after"
-  foreach ($one in 'Facturas\Luz, diciembre.pdf=antes', 'Facturas\Luz, diciembre (2).pdf=factura_luz_dic (3).pdf', 'Facturas\factura_agua_nov.pdf=', 'Lisboa\Hotel.pdf=viaje_lisboa_hotel.pdf', 'Historia\Examen 2025.pdf=', 'setup_v8 (1).exe=setup_v8 (1).exe') { if (-not $after.Contains($one)) { Fail "mine: '$one' is not in the folder" } }
+  foreach ($one in 'Facturas\Luz, diciembre.pdf=antes', 'Facturas\Luz, diciembre (2).pdf=factura_luz_dic (3).pdf', 'Facturas\factura_agua_nov.pdf=', 'Lisboa\Hotel.pdf=viaje_lisboa_hotel.pdf', 'Historia\Examen 2025.pdf=', 'viaje_lisboa_billetes.pdf=viaje_lisboa_billetes.pdf', 'Instaladores\setup_v8.exe=setup_v8 (1).exe') { if (-not $after.Contains($one)) { Fail "mine: '$one' is not in the folder" } }
   $null = Push-At (Find-On 'BookiPanel' $t['act.undo']); Start-Sleep 2; Save-Screen 'mine-sort-undone'; if ((& $tree) -ne $before) { Fail "mine: it is not as it was: $(& $tree)" }; if (Test-Path (Join-Path $home1 'Lisboa')) { Fail 'mine: a folder was left behind' }
   # The same by type, and undone from the folder, later.
   if (-not (Find-On 'BookiPanel' $t['sort.open'])) { $null = Push-At (Find-On 'BookiHands' 'Descargas*'); Start-Sleep 2 }; & $push $t['sort.open'] '' 1.5; & $push $t['sort.put'].Replace('{n}', '12') '' 2; Send-Keys '{ESC}'; Start-Sleep 9
