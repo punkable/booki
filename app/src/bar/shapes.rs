@@ -71,8 +71,9 @@ impl Stage {
         let known = own.weather.iter().filter(|(_, now)| now.is_ok());
         seen.weather
             .extend(known.map(|(at, now)| (at.clone(), now.clone())));
+        seen.agenda.clone_from(&own.agenda);
         seen.song_at = own.song_at;
-        let busy = super::day::things(&self.cfg.pinned, &self.said_at);
+        let busy = super::day::things(&self.cfg.pinned, &seen.agenda, &self.said_at);
         let tells = if busy.is_empty() {
             super::prefs::widgets::examples()
         } else {

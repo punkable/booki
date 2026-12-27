@@ -11,6 +11,7 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 #[cfg(windows)]
 mod acts;
+mod agenda;
 #[cfg(windows)]
 mod alone;
 #[cfg(windows)]
@@ -64,6 +65,7 @@ mod hears;
 #[cfg(windows)]
 mod hint;
 mod hunt;
+mod ics;
 mod layout;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod links;

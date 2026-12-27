@@ -4,6 +4,7 @@
 //! be given to OpenCode to be put apart: what is written goes, and nothing of
 //! what was there.
 use super::cards::done;
+use super::ics::Event;
 use super::sense;
 use super::sheet::{Act, Cell, Kind, Look};
 use super::words::{days_of, Now, Words};
@@ -22,6 +23,9 @@ pub(crate) struct Thing {
     /// It is of another day: how many from today.
     pub far: i64,
     pub done: bool,
+    /// It is of a calendar: the minute it ends at and where it is. It is
+    /// looked at and not ticked.
+    pub event: Option<(i64, String)>,
 }
 
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -32,11 +36,13 @@ pub(crate) struct Day {
     /// OpenCode can be asked, and is at it.
     pub asks: bool,
     pub thinks: bool,
+    /// No calendar was given yet, and here is where to: the clock.
+    pub offers: Option<String>,
 }
 
-/// What of the tasks is of today, in its order: what has an hour, what has
-/// none, and what comes tomorrow.
-pub(crate) fn things(pins: &[PinnedApp], now: &Now) -> Vec<Thing> {
+/// What of the tasks and of the calendars is of today, in its order: what has
+/// an hour, what has none, and what comes tomorrow.
+pub(crate) fn things(pins: &[PinnedApp], agenda: &[Event], now: &Now) -> Vec<Thing> {
     fn walk(pins: &[PinnedApp], now: &Now, into: &mut Vec<Thing>) {
         let today = days_of(now.year.into(), now.month.into(), now.day.into());
         for pin in pins {
@@ -80,12 +86,32 @@ pub(crate) fn things(pins: &[PinnedApp], now: &Now) -> Vec<Thing> {
                     at: at.map(i64::from),
                     far,
                     done: ticked,
+                    event: None,
                 });
             }
         }
     }
     let mut all = Vec::new();
     walk(pins, now, &mut all);
+    let today = days_of(now.year.into(), now.month.into(), now.day.into());
+    let minute = i64::from(now.hour) * 60 + i64::from(now.minute);
+    for one in agenda {
+        let far = one.day - today;
+        let ends = one.at.map_or(1440, |(at, ends)| ends.max(at + 1));
+        // What is over is no longer of the day.
+        if !(0..=1).contains(&far) || (far == 0 && ends <= minute) {
+            continue;
+        }
+        all.push(Thing {
+            widget: String::new(),
+            id: String::new(),
+            text: one.text.clone(),
+            at: one.at.map(|(at, _)| at),
+            far,
+            done: false,
+            event: Some((ends, one.place.clone())),
+        });
+    }
     all.sort_by_key(|one| (one.done, one.far.max(0), one.at.is_none(), one.far, one.at));
     all
 }
@@ -93,12 +119,17 @@ pub(crate) fn things(pins: &[PinnedApp], now: &Now) -> Vec<Thing> {
 /// "In 40 min", "17:30", "Late", "Any time", "Tomorrow 9:00".
 pub(crate) fn when(one: &Thing, now: &Now, words: &Words) -> String {
     let Some(at) = one.at else {
-        return words.get("day.anytime").into();
+        return match (&one.event, one.far) {
+            (Some(_), 0) => words.get("agenda.allDay").into(),
+            (Some(_), _) => words.get("remind.tomorrow").into(),
+            _ => words.get("day.anytime").into(),
+        };
     };
     let clock = format!("{}:{:02}", at / 60, at % 60);
     let left = at - i64::from(now.hour) * 60 - i64::from(now.minute);
     match one.far {
         0 if one.done => clock,
+        0 if left <= 0 && one.event.is_some() => until(one, words),
         0 if left < 0 => format!("{} · {clock}", words.get("day.late")),
         0 if left <= 90 => format!(
             "{clock} · {}",
@@ -112,8 +143,31 @@ pub(crate) fn when(one: &Thing, now: &Now, words: &Words) -> String {
 
 const DONE: crate::colour::Rgb = [63, 169, 95];
 
+fn until(one: &Thing, words: &Words) -> String {
+    let ends = one.event.as_ref().map_or(0, |(ends, _)| ends % 1440);
+    let clock = format!("{}:{:02}", ends / 60, ends % 60);
+    words.with("agenda.until", "time", &clock)
+}
+
 /// What is said of it beside its hour.
 fn how(one: &Thing, now: &Now, words: &Words) -> String {
+    let Some((_, place)) = &one.event else {
+        return own(one, now, words);
+    };
+    let minutes = i64::from(now.hour) * 60 + i64::from(now.minute);
+    let says = match (one.far, one.at) {
+        (0, None) => words.get("agenda.allDay").into(),
+        (0, Some(at)) if at <= minutes => until(one, words),
+        _ => own(one, now, words),
+    };
+    match place.as_str() {
+        "" => says,
+        // The link of a call says nothing here.
+        link if link.contains("://") => says,
+        place => format!("{says} · {place}"),
+    }
+}
+fn own(one: &Thing, now: &Now, words: &Words) -> String {
     let minutes = i64::from(now.hour) * 60 + i64::from(now.minute);
     let left = one.at.map(|at| at - minutes);
     match (one.far, left) {
@@ -170,6 +224,17 @@ impl Day {
             ));
             y += 30.0;
         }
+        if let Some(clock) = &self.offers {
+            let row = Cell::new([x - 4.0, y, wide + 8.0, 30.0], Look::Plate, "");
+            let row = row.says(words.get("agenda.offer"));
+            cells.push(row.does(Act::Settings(Some(format!("widget:{clock}")))));
+            let mark = [x + 8.0, y + 7.0, 16.0, 16.0];
+            cells.push(Cell::new(mark, Look::Mark("calendar", Kind::Quiet), ""));
+            let at = [x + 34.0, y, wide - 42.0, 30.0];
+            let look = said(12.5, false, true);
+            cells.push(Cell::new(at, look, words.get("agenda.offer")));
+            y += 34.0;
+        }
         // What was done goes first when there is no room for all.
         let left = self.things.iter().filter(|one| !one.done).count();
         let shown = self.things.iter().take(MOST.max(left.min(MOST)));
@@ -196,6 +261,12 @@ impl Day {
             cells.push(Cell::new(text, look, &*one.text));
             let at = [x + 58.0, y + 20.0, wide - 92.0, 15.0];
             cells.push(Cell::new(at, said(11.5, false, true), how(one, now, words)));
+            if one.event.is_some() {
+                let mark = [x + wide - 24.0, y + 11.0, 16.0, 16.0];
+                cells.push(Cell::new(mark, Look::Mark("calendar", Kind::Quiet), ""));
+                y += 40.0;
+                continue;
+            }
             let act = Act::Task(one.widget.clone(), one.id.clone(), !one.done);
             let tick = [x + wide - 26.0, y + 9.0, 20.0, 20.0];
             let tick = Cell::new(tick, Look::Tick, &*one.text);
@@ -204,9 +275,12 @@ impl Day {
         }
         if self.things.len() > MOST {
             let more = words.with("day.more", "n", &(self.things.len() - MOST).to_string());
-            let first = &self.things[0].widget;
+            let first = self.things.iter().find(|one| one.event.is_none());
             let cell = Cell::new([x, y, wide, 26.0], said(12.0, false, true), more);
-            cells.push(cell.does(Act::Open(first.clone())));
+            cells.push(match first {
+                Some(first) => cell.does(Act::Open(first.widget.clone())),
+                None => cell,
+            });
             y += 28.0;
         }
         y += 4.0;
@@ -300,9 +374,73 @@ mod tests {
         .unwrap()
     }
 
+    fn event(day: i64, at: Option<(i64, i64)>, text: &str, place: &str) -> Event {
+        Event {
+            day: days_of(2026, 12, 23) + day,
+            at,
+            text: text.into(),
+            place: place.into(),
+        }
+    }
+
+    #[test]
+    fn a_calendar_is_seen_among_the_tasks_and_never_ticked() {
+        let agenda = [
+            event(-1, Some((600, 660)), "Yesterday", ""),
+            event(0, Some((540, 600)), "Over", ""),
+            event(0, Some((930, 1020)), "Class", "Room 3"),
+            event(
+                0,
+                Some((1080, 1140)),
+                "Meeting",
+                "https://meet.example.com/a",
+            ),
+            event(0, None, "Birthday", ""),
+            event(1, Some((600, 660)), "Tomorrow's", "Office"),
+            event(2, Some((600, 660)), "Later", ""),
+        ];
+        let all = things(&[], &agenda, &NOW);
+        let words = words("en");
+        let told: Vec<(&str, String)> = all
+            .iter()
+            .map(|one| (one.text.as_str(), how(one, &NOW, words)))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("Class", "Now · until 17:00 · Room 3".into()),
+                ("Meeting", "Today".into()),
+                ("Birthday", "All day".into()),
+                ("Tomorrow's", "Tomorrow · Office".into()),
+            ]
+        );
+        let day = Day {
+            things: all,
+            ..Default::default()
+        };
+        let mut cells = Vec::new();
+        day.cells(&mut cells, [12.0, 0.0, 300.0], "", (&NOW, words));
+        assert!(!cells.iter().any(|cell| matches!(cell.look, Look::Tick)));
+        assert!(!cells
+            .iter()
+            .any(|cell| matches!(cell.act, Some(Act::Task(..)))));
+    }
+
+    #[test]
+    fn who_gave_no_calendar_is_told_where_it_goes() {
+        let day = Day {
+            offers: Some("k".into()),
+            ..Default::default()
+        };
+        let mut cells = Vec::new();
+        day.cells(&mut cells, [12.0, 0.0, 300.0], "", (&NOW, words("en")));
+        let to = Act::Settings(Some("widget:k".into()));
+        assert!(cells.iter().any(|cell| cell.act == Some(to.clone())));
+    }
+
     #[test]
     fn the_day_has_what_is_of_it_in_its_order() {
-        let all = things(&pins(), &NOW);
+        let all = things(&pins(), &[], &NOW);
         let names: Vec<&str> = all.iter().map(|one| one.text.as_str()).collect();
         assert_eq!(
             names,
@@ -333,7 +471,8 @@ mod tests {
         for lang in ["en", "es", "pt", "fr", "de"] {
             for written in ["", "gym at 8", "dentist tomorrow at 10, bread and call Ana"] {
                 let day = Day {
-                    things: things(&pins(), &NOW),
+                    things: things(&pins(), &[], &NOW),
+                    offers: None,
                     asides: vec![("cloud", "Madrid 12°".into(), "w".into())],
                     asks: true,
                     thinks: false,

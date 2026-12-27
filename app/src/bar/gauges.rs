@@ -481,8 +481,14 @@ impl Stage {
             }
         }
         let helps = crate::assistant::help::wanted(&self.cfg, Part::Day);
+        let agenda = &self.around.readings.agenda;
+        let things = super::day::things(&self.cfg.pinned, agenda, &self.said_at);
+        // Only on a day with nothing, and only to who has given none.
+        let bare = things.is_empty() && !super::agenda::any();
+        let clock = self.desk.gauge.as_ref().map(|gauge| gauge.id.clone());
         super::day::Day {
-            things: super::day::things(&self.cfg.pinned, &self.said_at),
+            things,
+            offers: clock.filter(|_| bare),
             asides,
             asks: helps && self.desk.chat.talk.ready == Some(true),
             thinks: self

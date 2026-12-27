@@ -117,6 +117,11 @@ impl Codes {
         .collect()
     }
 }
+/// For the tests: what would be said of a notification that arrives.
+#[cfg(debug_assertions)]
+pub(crate) fn rehearse(app: &str, body: &str) -> Option<Note> {
+    Some(code_note(crate::codes::find(body)?, app))
+}
 /// It waits as long as somebody takes to look for where it goes.
 fn code_note(code: String, app: &str) -> Note {
     const STAYS: Duration = Duration::from_secs(45);

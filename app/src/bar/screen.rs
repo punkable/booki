@@ -55,6 +55,9 @@ use windows::UI::Composition::{
 };
 use windows_numerics::{Vector2, Vector3};
 
+/// Where it is kept when the calendars are read again.
+const AGENDA: &str = "calendars";
+
 /// What the bar is told.
 pub(crate) enum Tell {
     /// The settings, what is pinned or the screens are different.
@@ -63,6 +66,8 @@ pub(crate) enum Tell {
     Found(Picture, Option<Pixels>),
     /// The weather of a place, or that it could not be asked.
     Weather(String, std::result::Result<Weather, ()>),
+    /// What the calendars have, and whether all of them could be read.
+    Agenda(Vec<super::ics::Event>, bool),
     Call(Call),
     /// Something may have come over it.
     Raise,
@@ -581,6 +586,14 @@ impl Stage {
                         again = true;
                     }
                 }
+                Tell::Agenda(events, well) => {
+                    if !well {
+                        let soon = Instant::now() + Duration::from_secs(120);
+                        self.asked.insert(AGENDA.into(), soon);
+                    }
+                    again |= self.around.readings.agenda != events;
+                    self.around.readings.agenda = events;
+                }
                 Tell::Call(call) => self.called(call),
                 Tell::Raise => {
                     if self.out && self.cfg.always_on_top {
@@ -841,6 +854,7 @@ impl Stage {
             self.pictures.want(&picture);
         }
         self.ask_weather();
+        self.ask_agenda();
         self.follow_readings();
         if let Err(error) = self.lay(tiles, anew, before.places != self.layout.places) {
             log::warn!("bar: {error}");
@@ -905,6 +919,24 @@ impl Stage {
                 tell(Tell::Weather(place, answer.ok_or(())));
             });
         }
+    }
+
+    /// Every half an hour while the dock is out, if there is any and the day
+    /// is used.
+    fn ask_agenda(&mut self) {
+        let now = Instant::now();
+        let early = self.asked.get(AGENDA).is_some_and(|again| now < *again);
+        if !self.out || early || !self.cfg.uses("day") {
+            return;
+        }
+        let wait = Duration::from_secs(1800);
+        self.asked.insert(AGENDA.into(), now + wait);
+        std::thread::spawn(|| {
+            if super::agenda::any() {
+                let (events, well) = super::agenda::look();
+                tell(Tell::Agenda(events, well));
+            }
+        });
     }
 
     /// Put the tiles on the bar, keeping those that are there.

@@ -72,6 +72,13 @@ fn listen(tells: fn()) {
         let peak = from
             .as_ref()
             .and_then(|meter: &IAudioMeterInformation| unsafe { meter.GetPeakValue() }.ok());
+        // The PC of the tests has nothing to sound with; never in a published
+        // Booki.
+        #[cfg(debug_assertions)]
+        let peak = std::env::var_os("BOOKI_BEAT").map_or(peak, |_| {
+            let ms = crate::clock::now_ms() as f32;
+            Some(0.35 + 0.3 * (ms / 170.0).sin().abs() * (ms / 1100.0).cos().abs())
+        });
         let level = peak.map(|peak| loudness.hear(peak));
         let mut heard = HEARD.lock().unwrap_or_else(|e| e.into_inner());
         let new = heard.level != level;

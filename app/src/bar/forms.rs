@@ -231,13 +231,14 @@ const LATE: Rgb = [229, 72, 77];
 pub(crate) fn hue(nth: usize, one: &Thing, now: &Now) -> Rgb {
     let minutes = i64::from(now.hour) * 60 + i64::from(now.minute);
     match one.at {
+        Some(_) if one.event.is_some() => HUES[nth % HUES.len()],
         Some(at) if one.far < 0 || (one.far == 0 && at < minutes) => LATE,
         _ => HUES[nth % HUES.len()],
     }
 }
 /// What is to do, and not what is done.
 fn to_do(on: &Sight) -> Vec<Thing> {
-    let mut all = things(on.pins, &on.now);
+    let mut all = things(on.pins, &on.seen.agenda, &on.now);
     all.retain(|one| !one.done);
     all
 }
@@ -263,16 +264,17 @@ fn week(on: &Sight, starts: u8) -> Vec<(String, u8, bool, bool)> {
         let all = on.pins.iter();
         let all = all.flat_map(|pin| std::iter::once(pin).chain(&pin.children));
         let tasks = all.filter_map(|pin| pin.style.as_ref()?["tasks"].as_array());
-        tasks.flatten().any(|task| {
-            let bell = &task["remind"];
-            let (year, month, of) = super::words::civil(day);
-            let days = bell["days"].as_array().filter(|days| !days.is_empty());
-            match days {
-                _ if bell["at"].as_str().unwrap_or("").is_empty() => false,
-                Some(days) => days.iter().any(|one| one.as_u64() == Some(weekday)),
-                None => bell["date"] == format!("{year:04}-{month:02}-{of:02}").as_str(),
-            }
-        })
+        on.seen.agenda.iter().any(|one| one.day == day)
+            || tasks.flatten().any(|task| {
+                let bell = &task["remind"];
+                let (year, month, of) = super::words::civil(day);
+                let days = bell["days"].as_array().filter(|days| !days.is_empty());
+                match days {
+                    _ if bell["at"].as_str().unwrap_or("").is_empty() => false,
+                    Some(days) => days.iter().any(|one| one.as_u64() == Some(weekday)),
+                    None => bell["date"] == format!("{year:04}-{month:02}-{of:02}").as_str(),
+                }
+            })
     };
     let one = |nth: i64| {
         let day = today - back + nth;

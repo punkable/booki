@@ -222,6 +222,8 @@ pub(crate) struct Readings {
     pub song_at: i64,
     /// By "latitude,longitude"; an error when it could not be asked.
     pub weather: HashMap<String, Result<Weather, ()>>,
+    /// What the calendars of the person have these days.
+    pub agenda: Vec<super::ics::Event>,
     pub quiet: bool,
     pub told: HashMap<String, Told>,
     /// What the Assistant is doing.

@@ -787,6 +787,7 @@ impl Stage {
                             "copy.word" => open.state.copy_word.clone_from(&written),
                             // The key was refused, and is another one now.
                             "key" => self.desk.chat.talk.trouble = None,
+                            "agenda" => super::agenda::hush(),
                             path @ ("hours.from" | "hours.to") => {
                                 if let Some(at) = super::chores::time_of(&written) {
                                     let path = match path {
@@ -821,6 +822,7 @@ impl Stage {
                     let open = self.desk.prefs.as_ref();
                     match open.map_or("", |open| open.state.writing) {
                         "city" => self.find_city(),
+                        "agenda" => self.do_pref("agenda-add", String::new()),
                         "ask" => self.do_pref("ask", String::new()),
                         "key" => self.do_pref("key-give", String::new()),
                         "copy.word" => self.do_pref("backup-lock", String::new()),
@@ -2264,6 +2266,26 @@ impl Stage {
                     self.set_style("metrics", json!(all));
                     self.keep_prefs();
                 }
+            }
+            "agenda-add" => {
+                let open = self.desk.prefs.as_mut();
+                let link = open.map(|open| {
+                    open.state.writing = "search";
+                    std::mem::take(&mut open.state.written)
+                });
+                let link = link.map(crate::util::Secret::new);
+                let link = link.filter(|link| !link.trim().is_empty());
+                let Some(link) = link.filter(|_| super::agenda::begins()) else {
+                    return self.show_prefs(None);
+                };
+                std::thread::spawn(move || {
+                    tell(Tell::Agenda(super::agenda::add(&link), true));
+                    know(Fact::Look);
+                });
+            }
+            "agenda-gone" => {
+                let events = super::agenda::remove(about.parse().unwrap_or(usize::MAX));
+                tell(Tell::Agenda(events, true));
             }
             "city" => {
                 let open = self.desk.prefs.as_mut();

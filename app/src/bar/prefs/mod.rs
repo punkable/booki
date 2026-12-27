@@ -537,7 +537,7 @@ impl Prefs {
             long,
             field: Some(match self.writing {
                 "key" | "carry.word" | "copy.word" => Field::new(&self.written, 400).hidden(),
-                "ask" => Field::new(&self.written, 2000),
+                "ask" | "agenda" => Field::new(&self.written, 2000),
                 _ => Field::new(&self.written, 200),
             }),
             hint: match self.writing {

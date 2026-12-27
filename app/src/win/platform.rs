@@ -15,6 +15,35 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
 
+/// Minutes since 1970 of the world, on the clock of this PC as it is on that
+/// day: with summer time or without.
+pub(crate) fn local_minutes(world: i64) -> i64 {
+    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows::Win32::System::Time::{
+        FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
+    };
+    // Windows counts from 1601, in tenths of a microsecond.
+    const MINUTE: i64 = 600_000_000;
+    const BEFORE: i64 = 11_644_473_600 / 60;
+    let ticks = ((world + BEFORE).max(0) * MINUTE) as u64;
+    let time = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let (mut there, mut here, mut back) = (
+        SYSTEMTIME::default(),
+        SYSTEMTIME::default(),
+        FILETIME::default(),
+    );
+    let done = unsafe {
+        FileTimeToSystemTime(&time, &mut there)
+            .and_then(|()| SystemTimeToTzSpecificLocalTime(None, &there, &mut here))
+            .and_then(|()| SystemTimeToFileTime(&here, &mut back))
+    };
+    let ticks = (i64::from(back.dwHighDateTime) << 32) | i64::from(back.dwLowDateTime);
+    done.map_or(world, |()| ticks / MINUTE - BEFORE)
+}
+
 pub struct Capabilities {
     pub system_backdrop: bool,
     pub high_contrast: bool,

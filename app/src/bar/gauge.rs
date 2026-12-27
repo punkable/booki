@@ -592,7 +592,9 @@ impl Gauge {
                 side,
                 32.0,
             ];
-            let rings = day >= today && on.coming.iter().any(|one| one.on(day, weekday(day)));
+            let there = on.day.is_some() && on.seen.agenda.iter().any(|one| one.day == day);
+            let rings =
+                day >= today && (there || on.coming.iter().any(|one| one.on(day, weekday(day))));
             let look = Look::Day {
                 today: day == today,
                 rings,

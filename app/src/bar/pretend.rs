@@ -47,6 +47,7 @@ fn one(line: &str) -> Option<Note> {
         },
         "done" => Glance::Done,
         "tray" => Glance::Tray(level as usize),
+        "code" => return crate::app_notices::rehearse(part(1), part(2)),
         kind => {
             *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = None;
             let glyphs = ["bell", "headphones", "timer", "download", "check"];

@@ -1,5 +1,6 @@
 //! The page of the widgets: those on the dock, the library, and what each one
 //! can be told.
+use super::super::agenda::Told;
 use super::super::cards::{self, card, Readings, Sight};
 use super::super::sheet::{Act, Cell, Kind, Look};
 use super::super::words::Words;
@@ -407,6 +408,9 @@ fn detail(to: &mut Build, pin: &PinnedApp, group: Option<&String>) {
     shapes(to, pin);
     to.section("sliders", to.t("widgetFlow.content"));
     content(to, &widget);
+    if widget == "clock" && to.on("parts.day", true) {
+        agenda(to, &super::super::agenda::told());
+    }
     to.section("palette", to.t("widgetFlow.appearance"));
     let now = match to.text("pin.variant", "glass") {
         now @ ("solid" | "minimal") => now,
@@ -677,6 +681,36 @@ fn content(to: &mut Build, widget: &str) {
             "plugins",
         );
     }
+}
+
+/// The calendars of the person: the ones there are, and one more by its link.
+fn agenda(to: &mut Build, all: &Told) {
+    to.section_that("calendar", to.t("agenda.title"), to.t("agenda.hint"));
+    for (nth, name) in all.names.iter().enumerate() {
+        let [x, y, w, h] = to.line(name, to.t("agenda.reads"), [32.0, 32.0]);
+        let gone = Cell::new([x, y, w, h], Look::Icon("trash"), to.t("agenda.remove"));
+        to.push(gone.says(name).does(act("agenda-gone", &nth.to_string())));
+    }
+    let says = to.t(if all.busy {
+        "agenda.busy"
+    } else {
+        "agenda.add"
+    });
+    let long = (to.measure)(says, 13.0, 600) + 36.0;
+    let [x, y, w, h] = to.row(52.0);
+    let field = [x + 14.0, y + 9.0, w - 28.0 - long - 8.0, h - 18.0];
+    to.field("agenda", field, to.t("agenda.link"), "");
+    let go = [x + w - 14.0 - long, y + 9.0, long, h - 18.0];
+    let kind = Kind::Plain;
+    let cell = Cell::new(go, Look::Button { glyph: "", kind }, says);
+    to.push(match all.busy {
+        true => cell,
+        false => cell.does(act("agenda-add", "")),
+    });
+    if let Some(why) = all.trouble {
+        to.notice(2, to.t(why), None);
+    }
+    to.end(to.t("agenda.how"));
 }
 
 /// Two things a card of OpenCode can show; the rest is known by itself.
