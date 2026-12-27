@@ -259,6 +259,18 @@ function Test-Slide {
   $null = Push-At (Find-On 'BookiHands' 'Seis cosas*'); Start-Sleep -Milliseconds 700; if (Find-On 'BookiPanel' 'Character Map') { Fail 'groups: another click does not shut it' }
   $script:keeps = $null; $script:more = @(); Stop-Settings 'prefs-groups-list'
 }
+# The timer is run from the dock itself; one that comes and clicks at once opens it, as always.
+function Test-Pushes {
+  $script:more = @(@{ id = 'loud'; kind = 'widget'; widget = 'volume'; style = @{ span = 3 } }); $script:keeps = @{ autoHideMode = 'off'; iconSize = 56; language = 'es' }; Start-Settings 'prefs-pushes' 'dark' '' $true; Start-Sleep 9
+  $timer = Find-On 'BookiHands' 'Enfoque*'; $loud = Find-On 'BookiHands' 'Volumen*'; $style = { ((Read-Config).pinned | Where-Object id -eq 'focus').style }
+  $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-timer'
+  $press = { [Booki.Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
+  & $press; $runs = [long](& $style).endsAt; Save-Screen 'pushes-runs'; $null = [Booki.Win]::SetCursorPos($timer[0] + 22, $timer[1]); Start-Sleep -Milliseconds 500; & $press; $more = [long](& $style).endsAt
+  Say "pushes: it runs: $($runs -gt 0) (True is right); and $([int](($more - $runs) / 1000)) s more (300 is right)"; if ($runs -le 0 -or [Math]::Abs(($more - $runs) / 1000 - 300) -gt 3) { Fail 'pushes: the timer was not run from the dock' }
+  if ($loud) { $null = [Booki.Win]::SetCursorPos($loud[0], $loud[1]); Start-Sleep -Milliseconds 700; Save-Screen 'pushes-loud' }
+  $null = [Booki.Win]::SetCursorPos(30, 60); Start-Sleep -Milliseconds 600; $null = [Booki.Win]::SetCursorPos($timer[0] - 18, $timer[1]); Start-Sleep -Milliseconds 60; & $press; Save-Screen 'pushes-at-once'; if (-not (Find-On 'BookiPanel' '*')) { Fail 'pushes: a click at once did not open it' }
+  $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-pushes'
+}
 # The end of a widget is pulled, and it is another length.
 function Test-Sizes {
   $script:keeps = @{ autoHideMode = 'off'; iconSize = 48; spacing = 8 }; Start-Settings 'prefs-sizes' 'dark' '' $true; Start-Sleep 9
@@ -346,7 +358,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
+if ($Only -eq 'renew') { Test-Slide; Test-Pushes; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {
   Start-Settings 'prefs-new' 'dark' 'home'; foreach ($page in 'home', 'notch', 'activity', 'widgets', 'dock') { Open-Under $page; Use-Named $titles[$page]; Save-Window "new-$page"; Turn-Wheel 7; Save-Window "new-$page-2" }; Stop-Settings 'prefs-new'
   Test-Strip; Test-Carry; Test-Copy; Test-Modes; return

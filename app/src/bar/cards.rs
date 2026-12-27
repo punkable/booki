@@ -295,6 +295,54 @@ pub(crate) fn lay(value: &str, narrow: bool, [named, fits]: [bool; 2]) -> Lay {
     }
 }
 
+/// A button of a card: what it does, and what is on it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Push {
+    Begin,
+    Wait,
+    Five,
+    Softer,
+    Mute,
+    Louder,
+}
+impl Push {
+    /// Its glyph, or its letters when no drawing says it.
+    pub(crate) fn sign(self) -> Result<&'static str, &'static str> {
+        match self {
+            Self::Begin => Ok("play"),
+            Self::Wait => Ok("pause"),
+            Self::Five => Err("+5"),
+            Self::Softer => Ok("minus"),
+            Self::Mute => Ok("volume-x"),
+            Self::Louder => Ok("plus"),
+        }
+    }
+}
+/// Where they go in a card this wide and an icon high: in its middle, as large
+/// as they can be hit without looking. None when they do not fit.
+pub(crate) fn pushes(all: &[Push], wide: f32, size: f32) -> Vec<(Push, [f32; 4])> {
+    let side = size * 0.62;
+    let gap = size * 0.12;
+    let long = |push: &Push| {
+        if push.sign().is_err() {
+            side * 1.35
+        } else {
+            side
+        }
+    };
+    let whole = all.iter().map(|push| long(push) + gap).sum::<f32>() - gap;
+    if all.is_empty() || whole > wide - size * 0.16 {
+        return Vec::new();
+    }
+    let mut x = (wide - whole) / 2.0;
+    let place = |push: &Push| {
+        let at = [x, (size - side) / 2.0, long(push), side];
+        x += at[2] + gap;
+        (*push, at)
+    };
+    all.iter().map(place).collect()
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) struct Card {
     pub body: Body,
@@ -309,6 +357,8 @@ pub(crate) struct Card {
     pub gone: bool,
     /// A small mark at the corner.
     pub mark: Option<&'static str>,
+    /// What can be done with it on the dock itself, while the pointer is there.
+    pub buttons: &'static [Push],
     /// "glass", "solid" or "minimal".
     pub variant: String,
     /// The icon of the app that plays, for a song without a cover.
@@ -667,6 +717,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         alarm: false,
         gone: false,
         mark: None,
+        buttons: &[],
         variant: style.text("variant").to_string(),
         player: None,
     };
@@ -736,6 +787,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             if let Some((level, muted)) = known {
                 card.hint = format!("{}: {}%", on.words.get("w.volume"), level.round());
                 card.dim = muted;
+                card.buttons = &[Push::Softer, Push::Mute, Push::Louder];
             }
             ring(&mut card, shown, name);
         }
@@ -1070,6 +1122,10 @@ fn focus(card: &mut Card, style: &Style, on: &Sight) {
         (name.into(), time)
     };
     card.mark = on.seen.quiet.then_some("moon");
+    card.buttons = match runs && seconds > 0 {
+        true => &[Push::Wait, Push::Five],
+        false => &[Push::Begin, Push::Five],
+    };
     card.body = Body::Lines { value, label };
 }
 
@@ -1401,6 +1457,23 @@ mod tests {
     }
     fn of<T: serde::de::DeserializeOwned>(value: Value) -> T {
         serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn what_can_be_pressed_is_large_and_inside_or_is_not_there() {
+        let three = [Push::Softer, Push::Mute, Push::Louder];
+        assert!(pushes(&three, 48.0, 48.0).is_empty(), "an icon wide: none");
+        for (all, wide) in [(&three[..], 156.0), (&[Push::Wait, Push::Five][..], 102.0)] {
+            let places = pushes(all, wide, 48.0);
+            assert_eq!(places.len(), all.len());
+            for (nth, (_, [x, y, w, h])) in places.iter().enumerate() {
+                assert!(*x >= 0.0 && x + w <= wide && *y >= 0.0 && y + h <= 48.0);
+                assert!(*w >= 28.0 && *h >= 28.0);
+                if let Some((_, next)) = places.get(nth + 1) {
+                    assert!(x + w < next[0]);
+                }
+            }
+        }
     }
 
     #[test]

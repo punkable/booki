@@ -611,6 +611,23 @@ fn card(pen: &Pen, card: &Card, at: Box4, look: &Look) -> Result<()> {
         pen.line(at, corner, 2.0, wear.tint(card.tint))?;
     }
     let vertical = look.vertical();
+    if look.over && !vertical {
+        let all = cards::pushes(card.buttons, at[2], size);
+        for (push, [x, y, w, h]) in &all {
+            let place = [at[0] + x, at[1] + y, *w, *h];
+            pen.plate(place, Corner::Round(h * 0.3), look.ink(0.14))?;
+            match push.sign() {
+                Ok(glyph) => pen.glyph(glyph, centered(place, h * 0.52), (wear.ink, 1.0))?,
+                Err(letters) => {
+                    let how = Type::new(h * 0.46, 700).centered();
+                    pen.words(letters, place, how, (wear.ink, 1.0))?;
+                }
+            }
+        }
+        if !all.is_empty() {
+            return Ok(());
+        }
+    }
     let dim = if card.dim { 0.5 } else { 1.0 };
     match &card.body {
         Body::Rings { rings, rates, name } => {

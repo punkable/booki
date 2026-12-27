@@ -10,6 +10,8 @@ pub(crate) enum Chore {
     /// The timer begins, or waits.
     Toggle,
     Reset,
+    /// Five minutes more of what is left.
+    More,
     Longer,
     Shorter,
     /// "dnd" or "tuckDuringFocus".
@@ -159,6 +161,16 @@ pub(crate) fn apply(
                 let seconds = if seconds > 0 { seconds } else { now_long * 60 };
                 style["remaining"] = Value::Null;
                 style["endsAt"] = (now.ms + seconds * 1000).into();
+            }
+        }
+        Chore::More => {
+            const FIVE: i64 = 5 * 60;
+            let runs = seen.number("endsAt").is_some_and(|end| end != 0.0);
+            let seconds = (left(&seen, now.ms) + FIVE).min(180 * 60);
+            if runs {
+                style["endsAt"] = (now.ms + seconds * 1000).into();
+            } else {
+                style["remaining"] = seconds.into();
             }
         }
         Chore::Reset => long(style, now_long),
@@ -412,6 +424,22 @@ mod tests {
 
     fn doing(style: &mut Value, chore: Chore, written: &str, writing: &Writing) -> bool {
         apply(&chore, style, written, writing, (&NOW, "new".into()))
+    }
+
+    #[test]
+    fn five_minutes_more_are_of_what_is_left() {
+        let more = |style: &mut Value| {
+            apply(&Chore::More, style, "", &Writing::New, (&NOW, "x".into()));
+            left(&Style::from(&style.clone()), NOW.ms)
+        };
+        let mut runs = json!({ "minutes": 25, "endsAt": NOW.ms + 90_000 });
+        assert_eq!(more(&mut runs), 390);
+        assert!(runs["endsAt"].as_i64().unwrap() > NOW.ms, "it goes on");
+        let mut waits = json!({ "minutes": 25, "remaining": 60 });
+        assert_eq!(more(&mut waits), 360);
+        assert!(waits["endsAt"].is_null());
+        let mut most = json!({ "minutes": 180 });
+        assert_eq!(more(&mut most), 180 * 60);
     }
 
     #[test]

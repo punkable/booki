@@ -353,6 +353,8 @@ pub(super) struct Stage {
     pub(super) liquid: super::liquid::Liquid,
     pub(super) flows_until: Option<Instant>,
     pub(super) press: Option<Press>,
+    /// Since when the pointer is on the tile it is on.
+    pub(super) over_since: Instant,
     /// The widget whose end the pointer is on.
     pub(super) end: Option<String>,
     /// What has the keyboard, and what had it.
@@ -487,6 +489,7 @@ impl Stage {
             liquid: Default::default(),
             flows_until: None,
             press: None,
+            over_since: Instant::now(),
             end: None,
             focus: None,
             keyed: 0,

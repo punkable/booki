@@ -422,7 +422,7 @@ impl Stage {
         let buttons = match &shown.tile.face {
             Face::Card(card) => match &card.body {
                 cards::Body::Player { .. } => draw::player_buttons(place, self.layout.size, true),
-                _ => return None,
+                _ => return self.push(card, [along - place[0], across - place[1]]),
             },
             Face::Wide { actions, .. } => draw::wide_buttons(place, self.layout.size, actions),
             _ => return None,
@@ -431,6 +431,28 @@ impl Stage {
             along >= x && along < x + w && across >= y && across < y + h
         };
         buttons.into_iter().find(hit).map(|(what, _)| what)
+    }
+
+    /// The one of a card under the pointer. They came with it: one that comes
+    /// and clicks at once did not see them, and opens the card.
+    fn push(&self, card: &cards::Card, [x, y]: [f32; 2]) -> Option<&'static str> {
+        const SEEN: Duration = Duration::from_millis(220);
+        if self.over_since.elapsed() < SEEN {
+            return None;
+        }
+        let wide = self.over.and_then(|at| self.shown.get(at))?.place.length;
+        let all = cards::pushes(card.buttons, wide, self.layout.size);
+        let hit = |(_, [left, top, w, h]): &(cards::Push, [f32; 4])| {
+            (*left..left + w).contains(&x) && (*top..top + h).contains(&y)
+        };
+        let (push, _) = all.into_iter().find(hit)?;
+        Some(match push {
+            cards::Push::Begin | cards::Push::Wait => "chore",
+            cards::Push::Five => "five",
+            cards::Push::Softer => "softer",
+            cards::Push::Mute => "mute",
+            cards::Push::Louder => "louder",
+        })
     }
 
     fn act(&mut self, at: usize, held: Held) {
@@ -582,6 +604,33 @@ impl Stage {
             }
             "prev" => {
                 spawn(crate::media::media_prev());
+            }
+            "chore" | "five" => {
+                use super::chores::{self, Chore, Writing};
+                let chore = match button {
+                    "five" => Chore::More,
+                    _ => Chore::Toggle,
+                };
+                let now = self.said_at;
+                self.change(|pins| {
+                    if let Some(pin) = super::pins::find_mut(pins, id) {
+                        let style = pin.style.get_or_insert_with(|| json!({}));
+                        chores::apply(&chore, style, "", &Writing::New, (&now, String::new()));
+                    }
+                });
+            }
+            "softer" | "mute" | "louder" => {
+                let Some((level, muted)) = self.around.readings.volume else {
+                    return;
+                };
+                let (level, muted) = match button {
+                    "mute" => (level, !muted),
+                    "softer" => ((level - 5.0).max(0.0).round(), false),
+                    _ => ((level + 5.0).min(100.0).round(), false),
+                };
+                self.around.readings.volume = Some((level, muted));
+                self.refresh();
+                spawn(crate::media::volume_set_state(level as u32, muted));
             }
             // What a browser or a calendar offers as a card.
             _ => {
@@ -837,6 +886,7 @@ impl Stage {
 
     /// The pointer went to another tile.
     pub(super) fn over_changed(&mut self) {
+        self.over_since = Instant::now();
         if self.press.is_some() || self.focus.is_some() {
             return;
         }
