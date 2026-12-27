@@ -386,7 +386,8 @@ Use-Booki 'takes-off' @{} {
   # All of it at once, as it comes to a PC that was busy: it is taken off too.
   foreach ($n in 1..3) {
     $was = (Read-Ids) -join ' '; $tile = Get-Tile 'Character'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 300
-    Do-Mouse 2; $null = [Booki.Hand]::SetCursorPos($tile.X, $tile.Y - 140); Do-Mouse 4; Start-Sleep -Milliseconds 1500
+    # Its way goes in the same queue as its buttons, as a hand's does: put there at once it could come before them.
+    $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; Do-Mouse 2; [Booki.Hand]::mouse_event(0x8001, [int](($tile.X + 0.5) * 65536 / $all.Width), [int](($tile.Y - 139.5) * 65536 / $all.Height), 0, $none); Do-Mouse 4; Start-Sleep -Milliseconds 1500
     if (((Read-Ids) -join ' ') -eq $was) { Trouble 'takes-off: a gesture that came at once was lost' } else { Click-Named 'Undo'; Start-Sleep -Milliseconds 900; if (((Read-Ids) -join ' ') -ne $was) { Trouble 'takes-off: and it did not come back' } }
   }
   Point-At 5 5; Say "taken off and put back: $((Read-Config).pinned.id -join ' ')"

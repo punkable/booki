@@ -134,6 +134,28 @@ pub(crate) fn form_of(pin: &PinnedApp, span: u8) -> &'static str {
         .map_or("", |form| form.key)
 }
 
+/// The same, for a dock that stands up: there a widget has the place of an
+/// icon, whatever it has lying down.
+pub(crate) fn narrow(pin: &PinnedApp) -> PinnedApp {
+    let mut worn = pin.clone();
+    let widget = widget_of(pin).to_string();
+    let fits = chosen(pin).is_some_and(|form| (form.from..=form.to).contains(&1));
+    let mut style = worn.style.take().filter(serde_json::Value::is_object);
+    let style = style.get_or_insert_with(|| serde_json::json!({}));
+    if widget == "system" {
+        // It has as many rings as it is asked for, one under another.
+        style["form"] = "hoops".into();
+    } else {
+        style["span"] = 1.into();
+        if widget == "clock" && !fits {
+            // What was read there is still read.
+            style["form"] = "time".into();
+        }
+    }
+    worn.style = Some(std::mem::take(style));
+    worn
+}
+
 /// What is drawn in a card, when it is not only a line of words.
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Art {
@@ -653,6 +675,44 @@ mod tests {
             week_start: 1,
         };
         card(pin, &on).art
+    }
+
+    #[test]
+    fn on_a_dock_that_stands_up_nothing_is_wider_than_an_icon() {
+        for widget in ALL {
+            for form in forms(widget) {
+                let style =
+                    json!({ "form": form.key, "span": form.span, "latitude": 40, "longitude": -3 });
+                let one = narrow(&pin(widget, style));
+                if widget != "system" {
+                    assert_eq!(cells(&one), 1, "{widget} {}", form.key);
+                }
+                let worn = form_of(&one, 1);
+                let worn = forms(widget).iter().find(|form| form.key == worn).unwrap();
+                assert!((worn.from..=worn.to).contains(&1), "{widget} {}", form.key);
+                let art = seen_as(&one, std::slice::from_ref(&one), "es");
+                let wide = matches!(
+                    art,
+                    Some(
+                        Art::Two { .. }
+                            | Art::Named { .. }
+                            | Art::Next { .. }
+                            | Art::Three(_)
+                            | Art::Week(_)
+                            | Art::Hours(_)
+                            | Art::Bar { .. }
+                            | Art::Graph { .. }
+                            | Art::Edge { .. }
+                            | Art::Go { .. }
+                    )
+                );
+                assert!(!wide, "{widget} {}: {art:?}", form.key);
+            }
+        }
+        // What was chosen for one place stays, and the hour is still read.
+        let hands = narrow(&pin("clock", json!({ "form": "hands" })));
+        assert_eq!(form_of(&hands, 1), "hands");
+        assert_eq!(form_of(&narrow(&pin("clock", json!({}))), 1), "time");
     }
 
     #[test]

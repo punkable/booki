@@ -205,7 +205,8 @@ impl Stage {
         }
         for shown in &mut self.shown {
             let _ = shown.visual.SetOpacity(1.0);
-            shown.part = 1.0;
+            // `pose` says again how much of it is seen.
+            shown.part = f32::NAN;
             let _ = shown.visual.SetRotationAngleInDegrees(0.0);
         }
     }

@@ -614,7 +614,7 @@ Use-Named $es['plugins.title']; Use-Named "$($es['plugins.turnOn']): HeadsetCont
 Say "terms accepted without a yes: $([int](Read-Config).pluginTerms) (0 is right)"
 Use-Named $es['tab.profiles']; $name = $es['prof.idea.work']; if (-not $name) { $name = 'Trabajo' }
 Use-Named $name; Start-Sleep -Milliseconds 1200; Save-Window 'in-profile'; Say "profile in use: '$((Read-Config).lastProfile)'; kept: $(@(Get-ChildItem (Join-Path $data 'profiles') -File -ErrorAction SilentlyContinue).Name -join ', ')"
-Use-Named $es['assist.title']; Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
+Use-Named $es['assist.title']; if (Find-Once $es['assist.key']) { Fail 'mind: with no AI its key is asked for' }; Use-Named $es['mind.ai']; Save-Window 'in-mind'; if ((Read-Config).assistantAi -ne $true) { Fail 'mind: the AI was not chosen' }; Use-Named $es['assist.sends']; Turn-Wheel 5; Save-Window 'in-sends'
 # The way back by keys, and a row that is moved with them.
 Use-Named $es['tab.dock']; Use-Named $es['overhaul.system']; Send-Keys '%{LEFT}'; Save-Window 'in-went-back'
 Use-Named $es['overhaul.appsFolders']; (Find-Named 'Paint').SetFocus(); Start-Sleep -Milliseconds 300; Send-Keys '%{UP}'; Start-Sleep -Seconds 1

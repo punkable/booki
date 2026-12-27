@@ -268,10 +268,42 @@ pub(super) struct Shown {
     pub shift: f32,
     /// How much of it was seen, at an end of a bar that does not fit.
     pub part: f32,
+    /// What is seen of a long one there.
+    window: Option<CompositionRoundedRectangleGeometry>,
     /// The bars that dance while it plays, moved by Windows.
     bars: RefCell<Option<Bars>>,
     faces: Vec<(f32, CompositionDrawingSurface, CompositionSurfaceBrush)>,
     face: usize,
+}
+
+impl Shown {
+    /// Only this much of it is seen, from there on; None: all of it.
+    fn cut(
+        &mut self,
+        paint: &Paint,
+        cut: Option<[f32; 2]>,
+        [size, round]: [f32; 2],
+        scale: f32,
+    ) -> Result<()> {
+        let Some([from, long]) = cut else {
+            return match self.window.take() {
+                Some(_) => self.visual.SetClip(None),
+                None => Ok(()),
+            };
+        };
+        if self.window.is_none() {
+            let shape = paint.compositor.CreateRoundedRectangleGeometry()?;
+            let clip = paint.compositor.CreateGeometricClipWithGeometry(&shape)?;
+            self.visual.SetClip(&clip)?;
+            self.window = Some(shape);
+        }
+        let Some(shape) = &self.window else {
+            return Ok(());
+        };
+        shape.SetOffset(Vector2::new((ROOM + from) * scale, ROOM * scale))?;
+        shape.SetSize(Vector2::new(long * scale, size * scale))?;
+        shape.SetCornerRadius(Vector2::new(round * scale, round * scale))
+    }
 }
 
 struct Bars {
@@ -1073,6 +1105,7 @@ impl Stage {
             face: 0,
             shift: 0.0,
             part: 1.0,
+            window: None,
             bars: RefCell::default(),
         })
     }
@@ -1661,6 +1694,9 @@ impl Stage {
             -1.0
         };
         let scale = self.scale;
+        // The corner of a widget (`draw::corner_of`).
+        let round = self.skin.as_ref().map_or(12.0, |skin| skin.radius);
+        let round = (round - pad[0].min(layout::PAD) - 1.0).clamp(3.0, size * 0.4);
         let held = self.dragged().map(|(at, drag)| {
             let [x, y] = drag.at;
             let (along, across) = if vertical { (y, x) } else { (x, y) };
@@ -1695,12 +1731,22 @@ impl Stage {
                 true => (1.0, false),
                 false => self.layout.at_end(begins, shown.place.length, self.scroll),
             };
-            let grown = grown * part.max(0.01);
+            // A long one keeps its nearest part, with round corners, down to
+            // the place of an icon; from there on it shrinks as an icon does.
+            let long = shown.place.length;
+            let stays = (part * long).max(size.min(long));
+            let shrinks = (part * long / size.min(long).max(1.0)).min(1.0);
+            let grown = grown * shrinks.max(0.01);
             if cast.is_none() && shown.part != part {
                 // The last of it is not seen at all: it would be a speck.
-                let seen = ((part - 0.3) / 0.5).clamp(0.0, 1.0);
+                let seen = ((shrinks - 0.3) / 0.5).clamp(0.0, 1.0);
                 let _ = shown.visual.SetOpacity(seen);
                 shown.part = part;
+                let from = if first { long - stays } else { 0.0 };
+                let cut = (stays < long - 0.5).then_some([from, stays]);
+                if let Err(error) = shown.cut(&self.paint, cut, [size, round], scale) {
+                    log::debug!("bar: {error}");
+                }
             }
             let mut along = shown.place.at - ROOM + push + shown.shift;
             let mut across = pad[1] - ROOM + away * lift;

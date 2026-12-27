@@ -616,6 +616,7 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
         .as_ref()
         .map_or("", |media| media.source.as_str());
     let playing = player(&cfg.pinned, source);
+    let stands = matches!(cfg.edge.as_str(), "left" | "right");
     let sight = Sight {
         now,
         words,
@@ -684,7 +685,10 @@ pub(crate) fn tiles(cfg: &Config, around: &Around, now: Now, words: &Words) -> V
                     )
                 }
                 "widget" => {
-                    let card = card(pin, &sight);
+                    let card = match stands {
+                        true => card(&super::forms::narrow(pin), &sight),
+                        false => card(pin, &sight),
+                    };
                     if card.gone {
                         return None;
                     }

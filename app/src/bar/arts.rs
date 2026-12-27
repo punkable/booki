@@ -154,6 +154,20 @@ pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> R
                 1.0,
             )
         }
+        Art::Alone(value) if w < size * 1.5 && value.contains(' ') => {
+            // "10:41 PM" in the width of an icon: the half of the day goes below.
+            let (time, half) = value.split_once(' ').unwrap_or((value, ""));
+            let mut how = Type::new(size * 0.36, 700).display().centered();
+            let (room, long) = (w - size * 0.16, pen.wide(time, how));
+            if long > room {
+                how.size *= room / long;
+            }
+            let (first, second) = (size * 0.36, size * 0.24);
+            let top = y + (h - first - second) / 2.0;
+            pen.words(time, [x, top, w, first], how, inks.ink)?;
+            let how = Type::new(size * 0.19, 600).centered();
+            pen.words(half, [x, top + first, w, second], how, inks.quiet)
+        }
         Art::Alone(value) => {
             let how = Type::new(size * 0.44, 700).display().centered();
             let room = w - size * 0.2;
