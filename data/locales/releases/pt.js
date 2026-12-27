@@ -189,6 +189,7 @@ export default {
   "release250.allup": "Atualizar o Booki tem página própria, e diz o que você ganha e cada passo.",
   "release250.widgets": "Widgets refeitos: cada um tem várias formas, como ponteiros, anéis, um gráfico ou a semana, em caixas calmas com a cor no dado.",
   "release250.gallery": "Clique com o botão direito em um widget para escolher a forma acima do dock: toque em uma e ela muda na hora.",
+  "release250.player": "O tocador, refeito: a capa preenche seu lado, dá cor à caixa e é o botão.",
   "release250.dew": "Orvalho, um visual novo se você quiser: um vidro claro com as cores do seu fundo bem vivas, e um pequeno quique.",
   "release250.parts": "Desligue o que você não usa do Booki, como os perfis, e some dos Ajustes, dos menus e da busca.",
   "release250.menus": "Deixe os menus do botão direito do seu jeito: o que têm, em que ordem, e com coisas suas.",

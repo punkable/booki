@@ -108,7 +108,7 @@ pub(crate) struct Skin {
 pub(crate) const INK_LIGHT: [f32; 2] = [0.24, 1.04];
 
 /// And behind the dew.
-pub(crate) const DEW_LIGHT: [f32; 2] = [0.62, 1.0];
+pub(crate) const DEW_LIGHT: [f32; 2] = [0.52, 1.0];
 
 impl Skin {
     /// Windows' high contrast.
@@ -290,6 +290,14 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
     let dark = match picked {
         Some(fill) => luminance(fill) <= 0.179,
         None => dark_now(&cfg.theme, !world.apps_light, hour),
+    };
+    // On clear dark glass a deep colour would be lost: it is given light.
+    let accent = match style == Style::Dew && dark {
+        true => (0..20)
+            .map(|step| mix(accent, WHITE, step as f32 * 0.04))
+            .find(|shade| contrast(*shade, [0x14, 0x12, 0x1c]) >= 6.0)
+            .unwrap_or(accent),
+        false => accent,
     };
     let fill = match (picked, choice.as_str(), wall) {
         (Some(fill), ..) => fill,

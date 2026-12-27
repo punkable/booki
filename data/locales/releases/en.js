@@ -189,6 +189,7 @@ export default {
   "release250.allup": "Updating Booki has its own page, and tells you what you gain and each step.",
   "release250.widgets": "Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.",
   "release250.gallery": "Right-click a widget to choose its shape over the dock: press one and it changes at once.",
+  "release250.player": "The player, made again: the cover fills its side, gives its colour to the card and is the button.",
   "release250.dew": "Dew, a new look if you want it: a clear glass with the colours of your wallpaper very much alive, and a small bounce.",
   "release250.parts": "Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.",
   "release250.menus": "Make the right-click menus yours: what they have, in what order, and things of your own.",

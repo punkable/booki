@@ -189,6 +189,7 @@ export default {
   "release250.allup": "Booki zu aktualisieren hat eine eigene Seite und sagt, was du gewinnst, und jeden Schritt.",
   "release250.widgets": "Widgets neu gemacht: Jedes hat mehrere Formen, etwa Zeiger, Ringe, ein Verlauf oder die Woche, in ruhigen Feldern mit der Farbe im Wert.",
   "release250.gallery": "Rechtsklick auf ein Widget, um seine Form über dem Dock zu wählen: antippen, und es ändert sich sofort.",
+  "release250.player": "Der Player, neu gemacht: Das Cover füllt seine Seite, färbt das Feld und ist der Knopf.",
   "release250.dew": "Tau, ein neuer Look, wenn du willst: klares Glas mit sehr lebendigen Farben deines Hintergrunds und einem kleinen Federn.",
   "release250.parts": "Schalte aus, was du von Booki nicht brauchst, etwa Profile, und es verschwindet aus Einstellungen, Menüs und Suche.",
   "release250.menus": "Mach die Rechtsklick-Menüs zu deinen: was drin ist, in welcher Reihenfolge, und mit Eigenem.",

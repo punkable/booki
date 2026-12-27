@@ -161,7 +161,7 @@ pub(super) fn dewed(dark: bool) -> [f32; 2] {
     [
         // By night a white window behind has to lose its light, and a colour
         // must not: the more it has, the more it keeps.
-        if dark { 2.2 } else { 1.5 },
+        if dark { 2.7 } else { 1.5 },
         super::skin::DEW_LIGHT[usize::from(!dark)],
     ]
 }

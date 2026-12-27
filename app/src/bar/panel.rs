@@ -1891,7 +1891,7 @@ impl Panel {
                 // Glass is as thin as its words let it be.
                 true if matches!(skin.finish, Finish::Polished | Finish::Dew(_)) => {
                     let least = if matches!(skin.finish, Finish::Dew(_)) {
-                        0.62
+                        0.54
                     } else {
                         0.84
                     };
