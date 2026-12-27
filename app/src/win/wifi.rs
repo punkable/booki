@@ -58,7 +58,7 @@ impl<T> Drop for Owned<T> {
 
 /// Whether there is an adapter, and whether one is connected.
 fn adapters() -> Option<(bool, bool)> {
-    let mut service = SERVICE.lock().unwrap();
+    let mut service = SERVICE.lock().unwrap_or_else(|e| e.into_inner());
     let handle = match *service {
         Some(raw) => HANDLE(raw as *mut c_void),
         None => {

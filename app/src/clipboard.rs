@@ -129,7 +129,7 @@ pub(crate) fn start() {
 }
 
 fn summary() -> ClipSummary {
-    let hist = CLIP_HISTORY.lock().unwrap();
+    let hist = CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
     ClipSummary {
         count: hist.len(),
         // Its card has a line for it.
@@ -146,7 +146,10 @@ fn summary() -> ClipSummary {
 pub(crate) fn clip_persist(cfg: &Config) {
     let _write = CLIP_PERSIST.lock().unwrap_or_else(|e| e.into_inner());
     crate::bar::hear(crate::bar::News::Copied(summary()));
-    let snapshot = CLIP_HISTORY.lock().unwrap().clone();
+    let snapshot = CLIP_HISTORY
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
     clip_write_disk(&snapshot, cfg);
     let names = |keep: &dyn Fn(&ClipEntry) -> bool| -> HashSet<String> {
         snapshot
@@ -213,7 +216,10 @@ pub(crate) fn clip_parse_disk(bytes: &[u8]) -> Option<Vec<ClipEntry>> {
 }
 
 pub(crate) fn clip_apply_config(cfg: &Config) {
-    clip_prune_locked(&mut CLIP_HISTORY.lock().unwrap(), cfg);
+    clip_prune_locked(
+        &mut CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner()),
+        cfg,
+    );
     clip_persist(cfg);
 }
 
@@ -248,7 +254,7 @@ pub(crate) fn clip_load_from_disk() {
         .unwrap_or(0)
         .saturating_add(1);
     CLIP_NEXT_ID.store(next_id.max(1), Ordering::Relaxed);
-    *CLIP_HISTORY.lock().unwrap() = hist;
+    *CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner()) = hist;
     if unreadable {
         // The next copy writes this file again: keep the old one beside it.
         let _ = fs::rename(
@@ -263,7 +269,10 @@ pub(crate) fn clip_load_from_disk() {
 
 pub(crate) fn clip_enforce_current_policy() {
     let cfg = config::load();
-    let changed = clip_prune_locked(&mut CLIP_HISTORY.lock().unwrap(), &cfg);
+    let changed = clip_prune_locked(
+        &mut CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner()),
+        &cfg,
+    );
     if changed {
         clip_persist(&cfg);
     }
@@ -346,7 +355,7 @@ pub(crate) fn clip_remember_image(copied: &Copied) {
 /// A secret copied only to hand it over leaves no trace in the history.
 pub(crate) fn clip_forget(secret: &str) {
     let forgotten = {
-        let mut hist = CLIP_HISTORY.lock().unwrap();
+        let mut hist = CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
         let before = hist.len();
         hist.retain(|entry| !entry.text.contains(secret));
         hist.len() != before
@@ -359,7 +368,7 @@ pub(crate) fn clip_forget(secret: &str) {
 fn clip_push(cfg: &Config, text: String, image: Option<ClipImage>) {
     let same = |entry: &ClipEntry| entry.text == text && entry.image == image;
     let should_write = {
-        let mut hist = CLIP_HISTORY.lock().unwrap();
+        let mut hist = CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
         let pruned = clip_prune_locked(&mut hist, cfg);
         if hist.first().is_some_and(same) {
             // Already the most recent entry — nothing changed.
@@ -440,7 +449,7 @@ pub(crate) async fn clipboard_history(limit: Option<usize>) -> Vec<ClipEntry> {
         clip_enforce_current_policy();
         let cfg = config::load();
         let cap = limit.unwrap_or(CLIP_HISTORY_MAX).min(clip_limit(&cfg));
-        let hist = CLIP_HISTORY.lock().unwrap();
+        let hist = CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner());
         hist.iter().take(cap).cloned().collect()
     })
     .await
@@ -502,7 +511,10 @@ pub(crate) async fn clipboard_copy_image(id: String) -> bool {
 async fn clip_edit(edit: impl FnOnce(&mut Vec<ClipEntry>, &Config) + Send + 'static) {
     let _ = util::blocking(move || {
         let cfg = config::load();
-        edit(&mut CLIP_HISTORY.lock().unwrap(), &cfg);
+        edit(
+            &mut CLIP_HISTORY.lock().unwrap_or_else(|e| e.into_inner()),
+            &cfg,
+        );
         clip_persist(&cfg);
     })
     .await;

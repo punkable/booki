@@ -64,7 +64,7 @@ const APART: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// A new sample, or the last one if it was taken just now.
 pub(crate) fn system_stats_now() -> SystemStats {
-    let mut last = LAST.lock().unwrap();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((stats, _)) = last.as_ref().filter(|(_, at)| at.elapsed() < APART) {
         return stats.clone();
     }
@@ -75,7 +75,7 @@ pub(crate) fn system_stats_now() -> SystemStats {
 
 /// Keeps its handles, so CPU and network are measured since the last call.
 fn collect_system_stats() -> SystemStats {
-    let mut guard = SYS.lock().unwrap();
+    let mut guard = SYS.lock().unwrap_or_else(|e| e.into_inner());
     let sys = guard.get_or_insert_with(sysinfo::System::new);
     sys.refresh_cpu_usage();
     sys.refresh_memory();
@@ -84,7 +84,7 @@ fn collect_system_stats() -> SystemStats {
     let used = sys.used_memory();
     let mem = (used as f64 / total as f64 * 100.0) as f32;
 
-    let mut nguard = NETS.lock().unwrap();
+    let mut nguard = NETS.lock().unwrap_or_else(|e| e.into_inner());
     let entry = nguard.get_or_insert_with(|| {
         (
             sysinfo::Networks::new_with_refreshed_list(),
@@ -102,7 +102,7 @@ fn collect_system_stats() -> SystemStats {
     // Disk usage (aggregate across mounted disks). Keep the disk
     // list cached and just refresh its figures each poll — re-enumerating every
     // volume (opening handles) on every tick was needless work.
-    let mut dguard = DISKS.lock().unwrap();
+    let mut dguard = DISKS.lock().unwrap_or_else(|e| e.into_inner());
     let (disks, measured) = dguard.get_or_insert_with(|| {
         (
             sysinfo::Disks::new_with_refreshed_list(),

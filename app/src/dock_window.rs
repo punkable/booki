@@ -39,7 +39,7 @@ pub(crate) fn start_monitor_follow() {
             let Some(name) = monitor_name_at_cursor() else {
                 continue;
             };
-            if *FOLLOWED.lock().unwrap() == name {
+            if *FOLLOWED.lock().unwrap_or_else(|e| e.into_inner()) == name {
                 candidate.clear();
                 continue;
             }
@@ -56,7 +56,7 @@ pub(crate) fn start_monitor_follow() {
                 candidate.clear();
                 continue;
             }
-            *FOLLOWED.lock().unwrap() = candidate.clone();
+            *FOLLOWED.lock().unwrap_or_else(|e| e.into_inner()) = candidate.clone();
             crate::DISPLAYS.fetch_add(1, Ordering::Relaxed);
             bar::look_again();
             #[cfg(windows)]
