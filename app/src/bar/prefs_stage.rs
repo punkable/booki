@@ -100,6 +100,8 @@ pub(crate) enum Fact {
     Colour(String, bool),
     Shelf(prefs::Shelf),
     Ideas(Vec<home::Idea>),
+    /// What of the dock is used the most, and out of how many days.
+    Most(prefs::Most),
     Weight(crate::metrics::AppUsage),
     Profiles(Vec<profiles::Profile>),
     Copy(crate::keeper::How),
@@ -467,6 +469,11 @@ impl Stage {
                 std::thread::spawn(|| know(Fact::Programs(programs())));
             }
             "activity" => ask_deeds(),
+            "start" => {
+                std::thread::spawn(|| {
+                    know(Fact::Autostart(crate::settings_file::get_autostart()));
+                });
+            }
             "notch" => self.ask_senders(false),
             "learning" => {
                 self.ask_ready();
@@ -484,6 +491,7 @@ impl Stage {
                     let found = crate::habits::dock_ideas().await;
                     let all = home::worth(&now, found);
                     know(Fact::Ideas(all));
+                    know(Fact::Most(most_used(&now)));
                 });
             }
             "profiles" => ask_profiles(),
@@ -582,6 +590,7 @@ impl Stage {
             Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
             Fact::Shelf(shelf) => facts.shelf = Some(shelf),
             Fact::Ideas(all) => facts.ideas = all,
+            Fact::Most(most) => facts.most = Some(most),
             Fact::Weight(now) => {
                 facts.weight = Some(now);
                 if open.state.page == "home" {
@@ -1506,6 +1515,9 @@ impl Stage {
             }
             Pref::Set(path, value) => {
                 open.state.trying = None;
+                if path.starts_with("notchLive.") || path.starts_with("notices.") {
+                    open.state.heard = path.into();
+                }
                 if path == "monitor" {
                     let screens = open.state.facts.screens.iter();
                     let mut screens = screens.filter(|one| json!(one.index) == value);
@@ -1740,6 +1752,34 @@ impl Stage {
                 self.go_to("apps");
                 return self.use_pref(Pref::Write("apps"), None);
             }
+            "start-step" => {
+                let step: usize = about.parse().unwrap_or(0);
+                if step > 2 {
+                    if let Some(open) = &mut self.desk.prefs {
+                        open.state.setup_seen = true;
+                        open.state.step = 0;
+                    }
+                    return self.go_to("home");
+                }
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.step = step;
+                }
+                return self.go_to("start");
+            }
+            "start-app" => {
+                let open = self.desk.prefs.as_ref();
+                let shelf = open.and_then(|open| open.state.facts.shelf.clone());
+                let shelf = shelf.unwrap_or_default();
+                let found = shelf.apps.iter().find(|one| one.path == about);
+                if let Some(name) = found.map(|one| one.name.clone()) {
+                    self.change(|pins| prefs::start::turn(pins, &name, &about, &shelf));
+                }
+            }
+            "at-what" => {
+                if let Some(open) = &mut self.desk.prefs {
+                    open.state.at_what = about.parse().unwrap_or(0);
+                }
+            }
             "setup-seen" => {
                 if let Some(open) = &mut self.desk.prefs {
                     open.state.setup_seen = true;
@@ -1908,6 +1948,10 @@ impl Stage {
             "tell" => {
                 let mut parts = about.split(' ');
                 let on = parts.next() == Some("true");
+                if let Some(open) = &mut self.desk.prefs {
+                    let first = parts.clone().next().unwrap_or("");
+                    open.state.heard = first.into();
+                }
                 for path in parts {
                     self.set_pref(path, on.into());
                 }
@@ -2191,6 +2235,17 @@ impl Stage {
                     let Some(one) = all.into_iter().find(|one| one.id == id) else {
                         return;
                     };
+                    if !one.before.is_null() {
+                        let back = move || crate::history::go_back(id);
+                        let done = crate::util::blocking(back).await;
+                        if let Ok(Err(error)) | Err(error) = done {
+                            log::warn!("Settings: it could not go back: {error}");
+                            return know(Fact::Told(3, "overhaul.failed"));
+                        }
+                        let _ = crate::activity::activity_undone(id).await;
+                        tell(Tell::Settings);
+                        return ask_deeds();
+                    }
                     super::desk::keep(|pins| super::pins::return_all(pins, &one.pins));
                     let _ = crate::activity::activity_undone(id).await;
                     ask_deeds();
@@ -2474,6 +2529,28 @@ fn ask_weight(after: Duration) {
         ASKED.store(false, Ordering::Relaxed);
         know(Fact::Weight(now));
     });
+}
+
+/// The apps of the dock that were used on more days: their name, their path and
+/// on how many; and how many days are known.
+fn most_used(now: &Value) -> prefs::Most {
+    let pins = serde_json::from_value(now["pinned"].clone());
+    let pins: Vec<crate::config::PinnedApp> = pins.unwrap_or_default();
+    let used = crate::foresight::days_used();
+    let apps = pins
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children))
+        .filter(|pin| pin.kind == "app" && !pin.path.is_empty());
+    let mut all: Vec<_> = apps
+        .map(|pin| {
+            let days = used.of(&crate::programs::of(&pin.path).key);
+            (pin.name.clone(), pin.path.clone(), days)
+        })
+        .filter(|(.., days)| *days > 0)
+        .collect();
+    all.sort_by_key(|(.., days)| std::cmp::Reverse(*days));
+    all.truncate(5);
+    (all, if used.knows() { used.days } else { 0 })
 }
 
 fn ask_deeds() {

@@ -10,6 +10,7 @@ mod keys;
 pub(crate) mod look;
 mod pages;
 pub(crate) mod profiles;
+pub(crate) mod start;
 mod strip;
 pub(crate) mod themes;
 pub(crate) mod told;
@@ -99,6 +100,9 @@ pub(crate) struct Facts {
     pub shelf: Option<Shelf>,
     pub missing: HashSet<String>,
     pub ideas: Vec<home::Idea>,
+    /// What of the dock is used the most, on how many days, and how many are
+    /// known; 0: too few.
+    pub most: Option<Most>,
     pub weight: Option<crate::metrics::AppUsage>,
     /// What it took before this window was open, in megabytes.
     pub rest: Option<u64>,
@@ -116,6 +120,10 @@ pub(crate) struct Facts {
     /// What was copied could not be kept.
     pub clip_failed: bool,
 }
+
+/// Apps by their name and path, with the days they were used on; and how many
+/// days are known.
+pub(crate) type Most = (Vec<(String, String, usize)>, usize);
 
 /// The apps of this PC, and what each path opens.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -177,6 +185,12 @@ pub(crate) struct Prefs {
     pub news: bool,
     /// First steps were sent away; which tip is told.
     pub setup_seen: bool,
+    /// Which of the first steps.
+    pub step: usize,
+    /// What the dock is seen with: nothing, a window or all the screen taken;
+    /// and which news the notch is seen with.
+    pub at_what: u8,
+    pub heard: String,
     pub tip: usize,
     /// The profile that is being named.
     pub about: String,
@@ -236,6 +250,9 @@ impl Default for Prefs {
             refused: None,
             news: false,
             setup_seen: false,
+            step: 0,
+            at_what: 1,
+            heard: "notchLive.media".into(),
             tip: 0,
             about: String::new(),
             review: None,
@@ -277,7 +294,8 @@ const GROUPS: [(&str, &[Page]); 4] = [
     ),
 ];
 /// Pages that hang from another one, and are not in the list at the side.
-const UNDER: [(&str, Page); 4] = [
+const UNDER: [(&str, Page); 5] = [
+    ("home", ("start", "start.title", "sparkles", "#c8763a")),
     ("home", ("activity", "activity.title", "clock", "#cf6a1c")),
     ("apps", ("widgets", "tab.widgets", "widgets", "#7b5cc9")),
     (

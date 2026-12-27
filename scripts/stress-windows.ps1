@@ -411,9 +411,9 @@ if ($Wild) {
     $dock = { Point-At ([int]$end.X + 4) ([int]($end.Y + $end.Height / 2)); Click-Right; Start-Sleep -Milliseconds 450 }
     $things = [ordered]@{
       'nothing' = { Start-Sleep -Milliseconds 500 }
-      'show in Explorer' = { Open-Menu 'Character'; Click-Named 'Show in Explorer'; Start-Sleep -Milliseconds 1500; Close-Folders }
+      'show in Explorer' = { Open-Menu 'Character'; Click-Named 'Move, icon, remove…'; Start-Sleep -Milliseconds 400; Click-Named 'Show in Explorer'; Start-Sleep -Milliseconds 1500; Close-Folders }
       'a folder in Explorer' = { Open-Tile 'Things'; Click-Named '*Explorer*'; Start-Sleep -Milliseconds 1500; Close-Folders }
-      'recent files' = { Open-Menu 'Character'; Click-Named 'Recent'; Start-Sleep -Milliseconds 900 }
+      'recent files' = { Open-Menu 'Character'; Start-Sleep -Milliseconds 900 }
       'the launcher' = { & $dock; Click-Named 'Search apps'; Start-Sleep -Milliseconds 900; Send-Keys 'ch'; Start-Sleep -Milliseconds 900 }
       'the bin' = { Start-Process explorer 'shell:RecycleBinFolder'; Start-Sleep -Milliseconds 900; Close-Folders }
       'a folder' = { Open-Tile 'Things' }

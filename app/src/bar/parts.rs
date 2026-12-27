@@ -3,8 +3,9 @@ use super::capy;
 use super::draw::{self, centered, Find};
 use super::field::Field;
 use super::paint::{Align, Corner, Pen, Pixels, Type};
+use super::pill::Said;
 use super::prefs::look::Sample;
-use super::sheet::{Box4, Cell, Kind, Look, Scene};
+use super::sheet::{Box4, Cell, Kind, Look, Scene, Stands};
 use super::skin::{Back, Skin, Tint};
 use super::tiles::{Picture, Stand};
 use super::wave::{Item, Manner, Pose};
@@ -740,6 +741,103 @@ fn desktop(pen: &Pen, at: Box4, scene: Option<Scene>, mood: &Mood) -> Result<()>
         }
     })?;
     pen.line(at, round, 1.0, mood.ink(0.12))
+}
+
+/// A window over the desktop, or all of the screen taken; and what is seen of
+/// Booki with it.
+fn happens(pen: &Pen, at: Box4, window: u8, stands: Stands, mood: &Mood) -> Result<()> {
+    let [x, y, w, h] = at;
+    let middle = x + w / 2.0;
+    match window {
+        1 => {
+            let place = [x, y, w, h];
+            pen.plate(place, Corner::Round(0.0), ([246; 3], 0.96))?;
+            pen.plate([x, y, w, 22.0], Corner::Round(0.0), ([226; 3], 1.0))?;
+            for (nth, part) in [0.42, 0.62, 0.55, 0.3].into_iter().enumerate() {
+                let line = [
+                    x + 28.0,
+                    y + 42.0 + nth as f32 * 18.0,
+                    (w - 56.0) * part,
+                    7.0,
+                ];
+                pen.plate(line, Corner::Round(3.5), ([0; 3], 0.1))?;
+            }
+        }
+        2 => {
+            pen.plate(at, Corner::Round(0.0), ([10, 12, 18], 1.0))?;
+            let round = [middle - 24.0, y + h / 2.0 - 24.0, 48.0, 48.0];
+            pen.plate(round, Corner::Round(24.0), ([255; 3], 0.14))?;
+            pen.glyph("play", centered(round, 20.0), ([255; 3], 0.9))?;
+        }
+        _ => {}
+    }
+    match stands {
+        Stands::Dock => {
+            let place = [middle - 74.0, y + h - 44.0, 148.0, 34.0];
+            // Over a white page its own veil would not be seen.
+            pen.plate(place, Corner::Round(10.0), ([17; 3], 0.92))?;
+            little_dock(pen, place, 1.0, mood)
+        }
+        Stands::Notch(Scene::Dot) => {
+            little_notch(pen, [middle, y + h], [18.0, 18.0], 8.0, 0.0, mood)
+        }
+        Stands::Notch(Scene::Floating) => {
+            little_notch(pen, [middle, y + h], [84.0, 14.0], 8.0, 0.0, mood)
+        }
+        Stands::Notch(_) => little_notch(pen, [middle, y + h], [84.0, 12.0], 0.0, 0.0, mood),
+        Stands::Nothing => Ok(()),
+    }
+}
+
+/// The notch as large as it is, on the edge of a desktop.
+fn says(pen: &Pen, at: Box4, said: Option<&Said>, scene: Scene, mood: &Mood) -> Result<()> {
+    let [x, y, w, h] = at;
+    let (middle, end) = (x + w / 2.0, y + h);
+    let skin = mood.skin;
+    let Some(said) = said else {
+        let (size, off) = match scene {
+            Scene::Dot => ([18.0, 18.0], 8.0),
+            Scene::Floating => ([128.0, 16.0], 8.0),
+            _ => ([112.0, 12.0], 0.0),
+        };
+        return little_notch(pen, [middle, end], size, off, 0.0, mood);
+    };
+    let name = Type::new(12.0, 600);
+    let value = Type::new(12.0, 500);
+    let long = |text: &str, how| match text {
+        "" => 0.0,
+        text => pen.wide(text, how).ceil() + 8.0,
+    };
+    let (first, last) = (long(&said.name, name), long(&said.value, value));
+    let wide = (24.0 + 16.0 + first + last).min(w - 24.0);
+    let off = if scene == Scene::Attached { 0.0 } else { 8.0 };
+    let place = [middle - wide / 2.0, end - off - 30.0, wide, 30.0];
+    let round = if off > 0.0 { 15.0 } else { 11.0 };
+    // Joined to the edge, its lower corners are out of sight.
+    let under = if off > 0.0 { 0.0 } else { round * 2.0 };
+    let plate = [place[0], place[1], wide, 30.0 + under];
+    let base = skin.fill.0;
+    let fill = said.tone.map_or(base, |tone| {
+        crate::colour::mix(base, tone, if skin.dark { 0.27 } else { 0.2 })
+    });
+    pen.plate(plate, Corner::Round(round), (fill, 1.0))?;
+    if let (Some(part), Some(tone)) = (said.part, said.tone) {
+        pen.clipped([place[0], place[1], wide * part, 30.0], |pen| {
+            pen.plate(plate, Corner::Round(round), (tone, 0.3))
+        })?;
+    }
+    let line = said.tone.map_or(mood.ink(0.12), |tone| (tone, 0.42));
+    pen.line(plate, Corner::Round(round), 1.0, line)?;
+    let ink = said.tone.map_or(mood.ink(0.85), |tone| {
+        let far = if skin.dark { 0.42 } else { 0.3 };
+        (crate::colour::mix(tone, skin.ink, far), 1.0)
+    });
+    let mark = [place[0] + 12.0, place[1] + 7.0, 16.0, 16.0];
+    pen.glyph(said.glyph, mark, ink)?;
+    let text = [mark[0] + 23.0, place[1], first, 30.0];
+    pen.words(&said.name, text, name, mood.ink(1.0))?;
+    let text = [place[0] + wide - 12.0 - last + 8.0, place[1], last, 30.0];
+    pen.words(&said.value, text, value, mood.ink(0.78))
 }
 
 fn light(pen: &Pen, at: Box4, radius: f32, mood: &Mood) -> Result<()> {
@@ -1853,6 +1951,18 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             pen.words(&cell.name, at, how, mood.ink(if on { 0.75 } else { 1.0 }))?;
         }
         Look::Screen => desktop(pen, at, None, mood)?,
+        Look::Happens(window, stands) => {
+            desktop(pen, at, None, mood)?;
+            pen.inside(at, Corner::Round(CARD), |pen| {
+                happens(pen, at, *window, *stands, mood)
+            })?;
+        }
+        Look::Says(said, scene) => {
+            desktop(pen, at, None, mood)?;
+            pen.inside(at, Corner::Round(CARD), |pen| {
+                says(pen, at, said.as_ref(), *scene, mood)
+            })?;
+        }
         Look::Spot(along) => {
             let on = cell.on == Some(true);
             if !on && !mood.over && !mood.focus {

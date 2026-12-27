@@ -4,7 +4,7 @@
 use super::notes::{Button, Note};
 use super::prefs::home;
 use super::screen::{here, tell, Tell};
-use super::sheet::{Act, Kind};
+use super::sheet::Act;
 use super::words::{words, Words};
 use super::{pins, Update};
 use crate::config::{self, Config, PinnedApp};
@@ -144,13 +144,8 @@ fn welcome() {
             cfg.onboarded = true;
             cfg.seen_version = version.into();
         });
-        let add = Act::Settings(Some("widgets".into()));
-        let add = Button::new("plus", text("overhaul.addWidget"), add).kind(Kind::Primary);
-        let note = Note::ask("brand:front", text("guide.first"))
-            .says(text("guide.firstHow"))
-            .with(add)
-            .with(Button::new("", text("cl.ok"), Act::Close));
-        tell(Tell::Note(Box::new(note)));
+        // The dock is made already: this is to have it to one's liking.
+        super::open_prefs(Some("start".into()));
         return;
     }
     if cfg.seen_version == version {

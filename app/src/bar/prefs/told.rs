@@ -19,6 +19,8 @@ pub(crate) struct Deed {
     pub when: String,
     pub undone: bool,
     pub back: bool,
+    /// The person did it, and not Booki.
+    pub mine: bool,
 }
 
 /// What it has understood of how this PC is used.
@@ -43,11 +45,14 @@ fn face(name: &str, path: &str, place: [f32; 4]) -> Cell {
 /// Rows of what it did, each with its way back.
 pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
     for one in all {
-        let says = to.t("activity.putBack");
+        let (says, was) = match one.mine {
+            true => (to.t("activity.back"), to.t("activity.wentBack")),
+            false => (to.t("activity.putBack"), to.t("activity.undone")),
+        };
         let button = if one.back && !one.undone {
             (to.measure)(says, 13.0, 600) + 46.0
         } else if one.undone {
-            (to.measure)(to.t("activity.undone"), 12.0, 400) + 26.0
+            (to.measure)(was, 12.0, 400) + 26.0
         } else {
             0.0
         };
@@ -82,7 +87,7 @@ pub(super) fn deeds(to: &mut Build, all: &[Deed]) {
         ];
         if one.undone {
             let look = words(12.0, false, true);
-            to.push(Cell::new(place, look, to.t("activity.undone")));
+            to.push(Cell::new(place, look, was));
         } else if one.back {
             let look = Look::Button {
                 glyph: "undo",
@@ -301,6 +306,37 @@ fn known(to: &mut Build, found: &Learned) {
     }
 }
 
+/// What was changed, by the names those settings have.
+fn changed(keys: &[String], words: &Words) -> String {
+    let of = |key: &String| match key.as_str() {
+        "pinned" => "activity.pins",
+        key => {
+            let mut all = super::profiles::LABELS.iter();
+            all.find(|(own, _)| *own == key)
+                .map_or("activity.other", |(_, label)| label)
+        }
+    };
+    let mut names: Vec<&str> = Vec::new();
+    for key in keys {
+        let name = words.get(of(key));
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    // One that has no name of its own is only told when it is alone.
+    if names.len() > 1 {
+        names.retain(|name| *name != words.get("activity.other"));
+    }
+    let rest = names.len().saturating_sub(2);
+    names.truncate(2);
+    let mut all = names.join(", ");
+    if rest > 0 {
+        all += " ";
+        all += &words.with("activity.more", "n", &rest.to_string());
+    }
+    all
+}
+
 /// How something it did is said, and how long ago.
 pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Deed {
     let first = one.names.first().map_or("", String::as_str);
@@ -314,6 +350,23 @@ pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Dee
             let names = one.names.join(", ");
             let title = words.with("activity.gone", "names", &names);
             ("trash", title, words.get(why).to_string())
+        }
+        "set" => {
+            let title = changed(&one.names, words);
+            let detail = match one.detail.as_str() {
+                "on" => words.get("activity.on").into(),
+                "off" => words.get("activity.off").into(),
+                "" if one.names.iter().any(|key| key == "pinned") => {
+                    words.get("activity.order").into()
+                }
+                detail => detail.into(),
+            };
+            let pins = one.names.iter().any(|key| key == "pinned");
+            (if pins { "dock" } else { "sliders" }, title, detail)
+        }
+        "profile" => {
+            let title = words.with("activity.profile", "name", first);
+            ("copy", title, String::new())
         }
         "updates" => {
             let title = words.with("up.found", "n", &one.detail);
@@ -339,7 +392,8 @@ pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Dee
         detail,
         when: words.ago(now, one.at),
         undone: one.undone,
-        back: !one.pins.is_empty(),
+        back: !one.pins.is_empty() || !one.before.is_null(),
+        mine: matches!(one.kind.as_str(), "set" | "profile"),
     }
 }
 

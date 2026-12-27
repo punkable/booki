@@ -647,9 +647,9 @@ mod tests {
         let measure = |text: &str, size: f32, _: i32| text.chars().count() as f32 * size * 0.56;
         for lang in ["en", "es", "pt", "fr", "de"] {
             let words = words(lang);
-            let says = words.get("guide.firstHow");
+            let says = words.get("start.readyHint");
             let add = Button::new("plus", words.get("overhaul.addWidget"), Act::Close);
-            let note = Note::ask("brand:front", words.get("guide.first")).says(says);
+            let note = Note::ask("brand:front", words.get("start.readyTitle")).says(says);
             let ok = Button::new("", words.get("cl.ok"), Act::Close);
             let free = Place::Tab(None, Joint::Free);
             let sheet = sheet(&note.with(add).with(ok), free, 520.0, None, &measure);

@@ -74,10 +74,6 @@ pub(super) fn page(to: &mut Build) {
     let [apps, widgets, groups] = counts(to.now);
     let now = to.now.clone();
     let upright = matches!(to.text("edge", "bottom"), "left" | "right");
-    if !to.state.setup_seen && to.state.facts.autostart == Some(false) {
-        let (title, says) = (to.t("hello.title"), to.t("hello.says"));
-        to.pond(title, says, 150.0);
-    }
     let top = to.y;
     if apps + widgets + groups > 0 {
         to.stage(&now, if upright { 280.0 } else { 170.0 });
@@ -110,21 +106,10 @@ pub(super) fn page(to: &mut Build) {
     let place = [to.x + to.wide - wide, to.y, wide, 32.0];
     to.push(Cell::new(place, look, says).does(act("add-apps", "")));
     to.y += 52.0;
-    if apps < 3 {
-        begin(to, apps);
-    }
+    begin(to);
+    today(to);
     glance(to);
-    if apps >= 3 {
-        begin(to, apps);
-    }
     ideas(to);
-    let recent = to.state.facts.deeds.clone().unwrap_or_default();
-    let recent: Vec<_> = recent.into_iter().take(2).collect();
-    if !recent.is_empty() {
-        to.section("clock", to.t("activity.title"));
-        super::told::deeds(to, &recent);
-        to.end("");
-    }
     if to.on("homeTips", true) && apps >= 3 {
         tip(to, [apps, widgets, groups]);
     }
@@ -138,7 +123,6 @@ pub(super) fn page(to: &mut Build) {
             Kind::Plain,
             act("whats-new", ""),
         );
-        to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
         to.end("");
     }
 }
@@ -161,39 +145,54 @@ fn newer(to: &mut Build) {
     to.notice(0, &says, Some((to.t(does), act)));
 }
 
-/// First steps: they go away once they are done, or when they are sent away.
-fn begin(to: &mut Build, apps: usize) {
-    let Some(starts) = to.state.facts.autostart else {
-        return;
-    };
-    if to.state.setup_seen || (apps >= 3 && starts) {
+/// The first steps, until they are done or sent away.
+fn begin(to: &mut Build) {
+    if to.state.setup_seen {
         return;
     }
-    to.section("sparkles", to.t("setup.title"));
-    if apps >= 3 {
-        done(to, to.t("setup.appsTitle"), to.t("setup.appsDone"));
-    } else {
-        let label = (to.t("setup.appsTitle"), to.t("setup.appsHint"));
-        to.button(
-            label,
-            to.t("setup.pickApps"),
-            Kind::Primary,
-            act("add-apps", ""),
-        );
-    }
-    if starts {
-        done(to, to.t("be.autostart"), to.t("setup.startDone"));
-    } else {
-        let label = (to.t("be.autostart"), to.t("setup.startHint"));
-        to.button(
-            label,
-            to.t("setup.startOn"),
-            Kind::Primary,
-            act("autostart", ""),
-        );
-    }
+    to.open();
+    let label = (to.t("start.again"), to.t("start.againHint"));
+    let goes = act("start-step", "0");
+    to.button(label, to.t("start.begin"), Kind::Primary, goes);
     let place = to.row(42.0);
     to.push(Cell::new(place, Look::Leads, to.t("setup.dismiss")).does(act("setup-seen", "")));
+    to.end("");
+}
+
+/// How the dock is today: what is used, what is spare and what was changed.
+fn today(to: &mut Build) {
+    let Some((most, days)) = to.state.facts.most.clone() else {
+        return;
+    };
+    to.section("dock", to.t("home.today"));
+    if days == 0 {
+        let label = (to.t("home.soon"), to.t("home.soonHint"));
+        to.line(label.0, label.1, [0.0, 0.0]);
+    } else if let Some((name, _, times)) = most.first() {
+        let hint = to.words.with("home.mostHint", "name", name);
+        let hint = hint.replace("{n}", &times.to_string());
+        let hint = hint.replace("{all}", &days.to_string());
+        let wide = most.len() as f32 * 34.0;
+        let [x, y, _, h] = to.line(to.t("home.most"), &hint, [wide, 28.0]);
+        for (nth, (name, path, _)) in most.iter().enumerate() {
+            let place = [
+                x + 6.0 + nth as f32 * 34.0,
+                y + (h - 28.0) / 2.0,
+                28.0,
+                28.0,
+            ];
+            let look = Look::Face(Picture::Of(path.clone()), stand(name, path, "app"));
+            to.push(Cell::new(place, look, ""));
+        }
+        let ideas = &to.state.facts.ideas;
+        if !ideas.iter().any(|idea| idea.kind == "unused") {
+            done(to, to.t("home.spare"), to.t("home.spareHint"));
+        }
+    }
+    let recent = to.state.facts.deeds.clone().unwrap_or_default();
+    let recent: Vec<_> = recent.into_iter().take(2).collect();
+    super::told::deeds(to, &recent);
+    to.leads(to.t("activity.title"), to.t("activity.desc"), "activity");
     to.end("");
 }
 fn done(to: &mut Build, label: &str, hint: &str) {

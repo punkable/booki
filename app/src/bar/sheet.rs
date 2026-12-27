@@ -423,6 +423,10 @@ pub(crate) enum Look {
     /// A pin in a list, and an app that could be one; `true` while it is open.
     Line2,
     Offer(bool),
+    /// What the dock does with a window in front: none, one or all the screen.
+    Happens(u8, Stands),
+    /// The notch, as it says something; or as it is with nothing to say.
+    Says(Option<super::pill::Said>, Scene),
     /// One that could be, with where it would go and the place of that. It is told from the corner
     /// of the cell, as all that is inside one: the page moves under them.
     Goes(Box4, String),
@@ -453,8 +457,17 @@ pub(crate) enum Look {
     Strip(f32, Vec<Rgb>, Rgb),
 }
 
+/// What is in front of the desktop, and what of Booki is seen then.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Stands {
+    Dock,
+    /// The way the notch is: a tab, a capsule or a dot.
+    Notch(Scene),
+    Nothing,
+}
+
 /// What a small picture of the desktop shows.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Scene {
     /// A window, and the dock under it.
     Dock,

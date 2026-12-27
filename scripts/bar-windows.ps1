@@ -138,7 +138,7 @@ if ($Only -eq 'panels') {
   Use-Booki 'aloud' @{} {
     try {
       Read-Aloud 'BookiHands' 'the bar says'; Press-Aloud 'Tools'; Start-Sleep -Milliseconds 1200; Read-Aloud 'BookiPanel' 'a group says'; Save-Picture 'aloud-group' 720
-      Send-Keys '{ESC}'; Open-Menu $paint; Read-Aloud 'BookiPanel' 'a menu says'; Press-Aloud 'Remove from dock'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'a notice says'; Press-Aloud 'Undo'; Start-Sleep -Milliseconds 700
+      Send-Keys '{ESC}'; Open-Menu $paint; Read-Aloud 'BookiPanel' 'a menu says'; Press-Aloud 'Move, icon, remove…'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'what is done to it says'; Press-Aloud 'Remove from dock'; Start-Sleep -Milliseconds 700; Read-Aloud 'BookiPanel' 'a notice says'; Press-Aloud 'Undo'; Start-Sleep -Milliseconds 700
       Say "after its undo by voice: $((Read-Pins | ForEach-Object id) -join ' ')"
     } catch { "aloud: $_" | Tee-Object -Append (Join-Path $Out 'trouble.txt') }
   }
@@ -309,11 +309,11 @@ if ($Only -eq 'panels') {
     Send-Keys '^a', 'paint', '{ENTER}'; Start-Sleep -Seconds 3; Say "paint open from the launcher: $([bool](Get-Process mspaint -ErrorAction SilentlyContinue))"; Get-Process mspaint -ErrorAction SilentlyContinue | Stop-Process -Force
   }
   Use-Booki 'notes' @{} {
-    Open-Menu $paint; Send-Keys '{UP}', '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
+    Open-Menu $paint 'menu-app'; Send-Keys '{UP}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-app-more' 720; Send-Keys '{END}', '{UP}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-undo'
     Say "after removing paint: $((Read-Pins | ForEach-Object id) -join ' ')"
     $half = [int]($area.Width / 2); Move-Hand ($half + 90) ($area.Bottom - 12 - 66 - 32); Save-Picture 'note-over'; Push-Button 2 4; Start-Sleep -Milliseconds 900
     Say "after its undo: $((Read-Pins | ForEach-Object id) -join ' ')"; Save-Picture 'note-undone'
-    Open-Menu $paint; Send-Keys '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{DOWN}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-customize' 720
+    Open-Menu $paint; Send-Keys '{UP}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Send-Keys '{END}', '{UP}', '{UP}', '{UP}', '{RIGHT}'; Start-Sleep -Milliseconds 500; Save-Picture 'menu-customize' 720
     Send-Keys '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-name'
     Send-Keys 'My paint', '{ENTER}'; Start-Sleep -Milliseconds 700; Say "after writing its name: $((Read-Pins | ForEach-Object name) -join ', ')"
     Open-Menu ($first + 270); Send-Keys '{DOWN}', '{DOWN}', '{ENTER}'; Start-Sleep -Milliseconds 700; Save-Picture 'note-question'

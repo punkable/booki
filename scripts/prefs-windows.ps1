@@ -298,6 +298,30 @@ function Test-Smart {
   $field = Find-On 'BookiPanel' 'Añade algo*'; if (-not (Push-At $field)) { Fail 'smart: the day has no line to write in' } else { Send-Keys 'dentista mañana a las 10, comprar pan y llamar a Ana'; Start-Sleep -Milliseconds 600; Save-Screen 'smart-day-written'; $many = @((& $focus).tasks).Count; $null = Push-At (Find-On 'BookiPanel' 'Varias a la vez*'); Start-Sleep 4; Save-Screen 'smart-day-apart'; $now = @((& $focus).tasks).Count; Say "smart: $many tasks, and $now after three were said at once"; if ($now -ne $many + 3) { Fail 'smart: they were not put apart' } }
   Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_DND, Env:BOOKI_LOUD; $script:more = @(); $script:keeps = $null; Stop-Settings 'prefs-smart'
 }
+# The first start by itself, what Settings tells of the dock, going back to before a change, the menu of an app and the profiles.
+function Test-Steps {
+  $t = $names['es']['text']; $script:keeps = @{ onboarded = $false; pinned = @(); language = 'es'; autoHideMode = 'off'; iconSize = 48 }
+  Start-Settings 'prefs-first' 'dark' '' $true; foreach ($try in 1..60) { Start-Sleep -Milliseconds 500; if (Get-Settings) { break } }; Start-Sleep 5; Save-Screen 'steps-apps'
+  if (-not (Get-Settings)) { Fail 'steps: Settings did not open the first time' } else {
+    $apps = { @((Read-Config).pinned | Where-Object { $_.kind -eq 'app' }) }; Say "steps: the first dock has $((& $apps).Count) apps"
+    $offers = @((Get-Settings).FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.BoundingRectangle.Height -gt 88 -and $_.Current.BoundingRectangle.Height -lt 97 -and $_.Current.Name }); Say "steps: it offers $($offers.Count): $(($offers | Select-Object -First 6 | ForEach-Object { $_.Current.Name }) -join ', ')"
+    if ($offers.Count) { $many = (& $apps).Count; Use-Named $offers[-1].Current.Name; Start-Sleep 1; $now = (& $apps).Count; Say "steps: $many apps, and $now after pressing one"; if ([Math]::Abs($now - $many) -ne 1) { Fail 'steps: pressing an app changed nothing' }; Save-Screen 'steps-apps-one' }
+    Use-Named $t['start.go'].Replace('{n}', "$((& $apps).Count)"); Start-Sleep 1; Save-Screen 'steps-look'; Use-Named $t['styles.air']; Start-Sleep 1; Save-Screen 'steps-look-air'; if ((Read-Config).iconSize -ne 56) { Fail 'steps: the look was not put on' }
+    Use-Named $t['start.next']; Start-Sleep 1; Save-Screen 'steps-ready'; Use-Named $t['start.end']; Start-Sleep 2; Save-Screen 'steps-home'
+  }
+  Stop-Settings 'prefs-first'
+  $script:keeps = @{ autoHideMode = 'smart'; iconSize = 48; language = 'es'; appTiles = $false }; Start-Settings 'prefs-tells' 'dark' 'dock'; Start-Sleep 3
+  foreach ($way in 'free', 'window', 'full') { Use-Named $t["happens.$way"]; Save-Screen "tells-dock-$way" }
+  Use-Named $t['notch.section']; Save-Screen 'tells-notch'; Turn-Wheel 5; foreach ($one in 'beh.liveBattery', 'beh.liveVolume', 'notices.devices', 'beh.liveCapture') { Use-Named $t[$one]; Start-Sleep -Milliseconds 300; Save-Screen "tells-$($one.Split('.')[1])-off"; Use-Named $t[$one]; Start-Sleep -Milliseconds 300; Save-Screen "tells-$($one.Split('.')[1])" }
+  Use-Named $t['tab.appearance']; Use-Named $t['styles.air']; Start-Sleep 4; if ((Read-Config).iconSize -ne 56) { Fail 'tells: the look was not put on' }
+  Use-Named $t['overhaul.home']; Start-Sleep 3; Save-Screen 'tells-home'; Use-Named $t['activity.title']; Start-Sleep 2; Save-Screen 'tells-activity'; Use-Named $t['activity.back']; Start-Sleep 5; $size = (Read-Config).iconSize; Say "tells: icons of $size after going back (48 is right)"; if ($size -ne 48) { Fail 'tells: it did not go back' }; Save-Screen 'tells-back'
+  Use-Named $t['tab.profiles']; Start-Sleep 2; Use-Named $t['prof.idea.work']; Start-Sleep 3; Use-Named $t['prof.idea.play']; Start-Sleep 3; Save-Screen 'tells-profiles'; Turn-Wheel 6; Use-Named $t['autoProf.toggle']; Start-Sleep 1; Save-Screen 'tells-rules'
+  $window = Get-Settings; $null = [Booki.Win]::PostMessageW([IntPtr]$window.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2
+  $right = { param($At, [string]$Label) if (-not $At) { Fail "tells: nothing to press for $Label"; return }; $null = [Booki.Win]::SetCursorPos($At[0], $At[1]); Start-Sleep -Milliseconds 300; [Booki.Win]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 40; [Booki.Win]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 900; Save-Screen "tells-$Label" }
+  $open = Start-Process notepad -PassThru; Start-Sleep 3; & $right (Find-On 'BookiHands' 'Notepad*') 'menu-app'; $null = Push-At (Find-On 'BookiPanel' $t['m.moreOf']); Start-Sleep 1; Save-Screen 'tells-menu-more'; if (-not (Find-On 'BookiPanel' $t['m.remove'])) { Fail 'tells: the rest of the menu is not there' }
+  $null = Push-At (Find-On 'BookiPanel' $t['m.dockMenu']); Start-Sleep 1; $null = Push-At (Find-On 'BookiPanel' $t['prof.title']); Start-Sleep 2; Save-Screen 'tells-menu-profiles'; Send-Keys '{ESC}'; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  $script:keeps = $null; Stop-Settings 'prefs-tells'
+}
 # What the notch and what is open say: each thing the notch shows, one message, one with a button and several that wait.
 function Test-Says {
   $file = Join-Path $env:TEMP 'booki-says.txt'; '' | Set-Content $file; $env:BOOKI_SAYS = $file; $env:BOOKI_DND = 'off'
@@ -437,7 +461,7 @@ function Test-System {
   Say "system: icons of 64 were $size after the reset, and $back after it was undone"; if ($size -eq 64 -or $back -ne 64) { Fail 'system: the reset or its way back did nothing' }
   Stop-Settings 'prefs-system'
 }
-if ($Only -eq 'smart') { Test-Smart; return }
+if ($Only -eq 'smart') { Test-Smart; Test-Steps; return }
 if ($Only -eq 'says') { Test-Says; Test-Pushes; Test-Files; return }
 if ($Only -eq 'renew') { Test-Slide; Test-Groups; Test-Sizes; Test-Stays; Test-Update; Test-Viewer; Test-System; $script:keeps = @{ language = 'es' }; Start-Settings 'prefs-offers' 'dark' 'apps'; Start-Sleep -Seconds 3; Save-Window 'offers'; Turn-Wheel 7; Save-Window 'offers-2'; Stop-Settings 'prefs-offers'; return }
 if ($Only -eq 'strip') {

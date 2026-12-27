@@ -2,7 +2,10 @@
 //! the way. This is what is there while its card is closed.
 use super::card::{Agent, Kept};
 use super::cards::Media;
+use super::notes::Tone;
+use super::words::Words;
 use crate::capture_use::CaptureUse;
+use crate::colour::Rgb;
 use crate::config::{Config, PinnedApp};
 use crate::plugin_tools::{DownloadEvent, Goes};
 use crate::watch::screen::Screen;
@@ -21,6 +24,98 @@ const PAUSED: Duration = Duration::from_secs(60);
 /// A timer and a download at once take turns.
 const TURN_MS: i64 = 6000;
 const DONE_MS: i64 = 60_000;
+
+pub(crate) const CAMERA: Rgb = [63, 169, 95];
+pub(crate) const MICROPHONE: Rgb = [232, 163, 23];
+
+impl Said {
+    /// For who cannot see it.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn told(&self) -> String {
+        [self.name.as_str(), &self.value].join(" ").trim().into()
+    }
+}
+
+/// What it says, all in one line.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub(crate) struct Said {
+    pub glyph: &'static str,
+    pub tone: Option<Rgb>,
+    pub name: String,
+    pub value: String,
+    /// How far it is: what is behind the words goes that far.
+    pub part: Option<f32>,
+}
+
+/// What it says of what it shows.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn said(glance: &Glance, words: &Words) -> Said {
+    let part = |level: f32| Some((level / 100.0).clamp(0.0, 1.0));
+    let percent = |level: f32| format!("{}%", level.round());
+    let new = |glyph, tone: Option<Tone>| Said {
+        glyph,
+        tone: tone.map(Tone::colour),
+        name: String::new(),
+        value: String::new(),
+        part: None,
+    };
+    match glance {
+        Glance::Volume { muted: true, .. } => Said {
+            name: words.get("notch.muted").into(),
+            ..new("volume-x", Some(Tone::News))
+        },
+        Glance::Volume { level, .. } => Said {
+            name: words.get("w.volume").into(),
+            value: percent(*level),
+            part: part(*level),
+            ..new("volume", Some(Tone::News))
+        },
+        Glance::Charging(level) => Said {
+            name: words.get("notch.charging").into(),
+            value: percent(*level),
+            part: part(*level),
+            ..new("battery", Some(Tone::Done))
+        },
+        Glance::Battery(level) => Said {
+            name: words.get("w.battery").into(),
+            value: percent(*level),
+            part: part(*level),
+            ..new("battery", Some(Tone::Danger))
+        },
+        // The colours Windows gives them.
+        Glance::Capture { names, camera } => Said {
+            name: names.clone(),
+            tone: Some(if *camera { CAMERA } else { MICROPHONE }),
+            ..new(if *camera { "camera" } else { "mic" }, None)
+        },
+        Glance::Song { title, .. } => Said {
+            name: title.clone(),
+            ..new("music", None)
+        },
+        Glance::Timer { left, part } => Said {
+            name: format!("{}:{:02}", left / 60, left % 60),
+            part: Some(*part),
+            ..new("timer", Some(Tone::Yours))
+        },
+        Glance::Download { failed: true, .. } => Said {
+            name: words.get("dl.failed").into(),
+            ..new("download", Some(Tone::Danger))
+        },
+        Glance::Download { percent: at, .. } => Said {
+            name: at.map_or("…".into(), percent),
+            part: at.and_then(part),
+            ..new("download", Some(Tone::News))
+        },
+        Glance::Done => Said {
+            name: words.get("notch.focusDone").into(),
+            ..new("check", Some(Tone::Done))
+        },
+        Glance::Tray(count) => Said {
+            name: count.to_string(),
+            ..new("tray", None)
+        },
+    }
+}
 
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Glance {

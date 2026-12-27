@@ -1,5 +1,7 @@
 //! What each page of Settings has.
-use super::super::sheet::{Act, Cell, Kind, Look, Scene};
+use super::super::notes::Tone;
+use super::super::pill::{said, Glance, Said};
+use super::super::sheet::{Act, Cell, Kind, Look, Scene, Stands};
 use super::build::{at, words, Build, Choice};
 use super::{spoken, Pref, Program, Update};
 use serde_json::{json, Value};
@@ -37,6 +39,7 @@ pub(super) fn page(to: &mut Build) {
         "system" => system(to),
         "updates" => super::update::page(to),
         "home" => super::home::page(to),
+        "start" => super::start::page(to),
         "profiles" => super::profiles::page(to),
         "plugins" => super::tools::page(to),
         "assistant" => super::ask::page(to),
@@ -67,8 +70,111 @@ fn seconds(ms: f32) -> String {
     format!("{text} s")
 }
 
+/// How the notch is.
+fn notch_scene(to: &Build) -> Scene {
+    match to.text("notchMode", "attached") {
+        "floating" => Scene::Floating,
+        "smart" => Scene::Dot,
+        _ => Scene::Attached,
+    }
+}
+
+/// What is seen of Booki with that in front, and how it is said.
+fn stands(to: &Build, window: u8) -> (Stands, &'static str) {
+    let hides = to.text("autoHideMode", "smart");
+    let goes = match (window, hides) {
+        (2, _) if to.on("hideInFullscreen", true) => return (Stands::Nothing, "happens.gone"),
+        (0, "edge") => true,
+        (0, _) | (_, "off") => false,
+        _ => true,
+    };
+    if !goes {
+        let key = if window == 0 {
+            "happens.stays"
+        } else {
+            "happens.over"
+        };
+        return (Stands::Dock, key);
+    }
+    let key = match to.text("notchTrigger", "click") {
+        "hover" => "happens.hover",
+        _ => "happens.click",
+    };
+    (Stands::Notch(notch_scene(to)), key)
+}
+
+/// A desktop with what one is at, and what the dock does with it as it is set.
+fn happens(to: &mut Build) {
+    to.section_that("eye", to.t("happens.title"), to.t("happens.hint"));
+    let window = to.state.at_what.min(2);
+    let (seen, key) = stands(to, window);
+    let says = to.t(key);
+    let under = to.tall(says, 13.0, to.wide - 28.0);
+    let [x, y, w, _] = to.row(14.0 + 34.0 + 10.0 + 150.0 + 12.0 + under + 14.0);
+    let part = (w - 28.0 - 16.0) / 3.0;
+    let ways = ["happens.free", "happens.window", "happens.full"];
+    for (nth, key) in ways.into_iter().enumerate() {
+        let place = [x + 14.0 + nth as f32 * (part + 8.0), y + 14.0, part, 34.0];
+        let on = nth as u8 == window;
+        let kind = if on { Kind::Primary } else { Kind::Plain };
+        let cell = Cell::new(place, Look::Button { glyph: "", kind }, to.t(key));
+        let does = Act::Pref(Pref::Do("at-what", nth.to_string()));
+        to.push(cell.chosen(on).does(does));
+    }
+    let place = [x + 14.0, y + 58.0, w - 28.0, 150.0];
+    to.push(Cell::new(place, Look::Happens(window, seen), ""));
+    let place = [x + 14.0, y + 220.0, w - 28.0, under + 2.0];
+    to.push(Cell::new(place, words(13.0, false, false), says));
+    to.end("");
+}
+
+/// What the notch would say of each sort of news, with something of its own.
+fn hears(to: &Build) -> Option<Said> {
+    let heard = to.state.heard.as_str();
+    if !to.on(heard, heard != "notices.updates") {
+        return None;
+    }
+    let glance = |glance: Glance| Some(said(&glance, to.words));
+    let note = |glyph: &'static str, tone: Tone, name: &str| {
+        Some(Said {
+            glyph,
+            tone: Some(tone.colour()),
+            name: name.into(),
+            ..Said::default()
+        })
+    };
+    match heard {
+        "notchLive.timer" => glance(Glance::Timer {
+            left: 754,
+            part: 0.5,
+        }),
+        "notchLive.battery" => glance(Glance::Battery(12.0)),
+        "notchLive.volume" => glance(Glance::Volume {
+            level: 40.0,
+            muted: false,
+        }),
+        "notchLive.download" => glance(Glance::Download {
+            percent: Some(64.0),
+            failed: false,
+        }),
+        "notchLive.capture" => glance(Glance::Capture {
+            names: to.t("hears.app").into(),
+            camera: true,
+        }),
+        "notchLive.tray" => glance(Glance::Tray(3)),
+        "notices.devices" => note("headphones", Tone::News, to.t("hears.device")),
+        "notices.updates" => note("refresh", Tone::News, to.t("hears.updates")),
+        "notchAgents" => note("agent-working", Tone::Done, to.t("hears.ai")),
+        _ => glance(Glance::Song {
+            art: String::new(),
+            title: to.t("hears.song").into(),
+        }),
+    }
+}
+
 fn dock(to: &mut Build) {
     to.title("dock", to.t("tab.dock"), to.t("dock.pageHint"));
+    happens(to);
     to.section("eye", to.t("dock.behavior"));
     let hides = to.text("autoHideMode", "smart");
     to.scenes(
@@ -183,7 +289,7 @@ fn dock(to: &mut Build) {
 }
 
 /// One picture of the screen: the dock goes where it is clicked.
-fn place(to: &mut Build) {
+pub(super) fn place(to: &mut Build) {
     let tall = (to.wide * 0.36).clamp(150.0, 230.0);
     let hint = to.t("be.positionHint");
     let under = to.tall(hint, 12.0, to.wide - 28.0) + 2.0;
@@ -418,6 +524,17 @@ fn notch(to: &mut Build) {
         "beh.liveHint"
     });
     to.section_that("sparkles", to.t("beh.live"), says);
+    let said = hears(to);
+    let [x, y, w, _] = to.row(128.0);
+    let quiet = said.is_none();
+    let look = Look::Says(said, notch_scene(to));
+    to.push(Cell::new([x + 14.0, y + 14.0, w - 28.0, 114.0], look, ""));
+    if quiet {
+        let says = to.t("hears.quiet");
+        let long = ((to.measure)(says, 12.0, 600) + 28.0).min(w - 60.0);
+        let place = [x + (w - long) / 2.0, y + 52.0, long, 26.0];
+        to.push(Cell::new(place, Look::Caption, says));
+    }
     to.tells(&[
         (&["notchLive.media"], true, "music", "beh.liveMedia"),
         (&["notchLive.timer"], true, "timer", "beh.liveTimer"),

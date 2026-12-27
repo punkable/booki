@@ -1,13 +1,13 @@
 //! The notch at rest. Resting on it opens its card (peek.rs), over it.
 use super::draw::centered;
 use super::hands::{self, Hand, Hands};
-use super::notes::{Tone, LINE};
+use super::notes::LINE;
 use super::paint::{Corner, Paint, Pixels, Type};
-use super::pill::{Glance, Presence, Shape, Sight};
+use super::pill::{said, Glance, Presence, Shape, Sight, CAMERA, MICROPHONE};
 use super::screen::make_window;
 use super::skin::{Back, Skin, Tint};
 use super::words::words;
-use crate::colour::{mix, Rgb};
+use crate::colour::mix;
 use crate::{native_text, win};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -49,26 +49,6 @@ const MARK: f32 = 16.0;
 const APART: f32 = 7.0;
 /// Three bars that dance.
 const BARS: f32 = 10.0;
-const CAMERA: Rgb = [63, 169, 95];
-const MICROPHONE: Rgb = [232, 163, 23];
-
-impl Said {
-    /// For who cannot see it.
-    fn told(&self) -> String {
-        [self.name.as_str(), &self.value].join(" ").trim().into()
-    }
-}
-
-/// What it says, all in one line.
-#[derive(Clone, PartialEq, Debug)]
-struct Said {
-    glyph: &'static str,
-    tone: Option<Rgb>,
-    name: String,
-    value: String,
-    /// How far it is: what is behind the words goes that far.
-    part: Option<f32>,
-}
 
 pub(super) struct Notch {
     window: HWND,
@@ -300,7 +280,7 @@ impl Notch {
         self.hands.place(place, true);
         use super::aloud::{tell, Item, Scene, Whole};
         let words = words(native_text::current());
-        let said = self.painted.as_ref().map(|(glance, _)| Self::said(glance));
+        let said = self.painted.as_ref().map(|(glance, _)| said(glance, words));
         let item = Item {
             name: words.get("notch.show").into(),
             detail: said.map(|said| said.told()).unwrap_or_default(),
@@ -546,81 +526,11 @@ impl Notch {
         }
     }
 
-    /// What it says of what it shows.
-    fn said(glance: &Glance) -> Said {
-        let words = words(native_text::current());
-        let part = |level: f32| Some((level / 100.0).clamp(0.0, 1.0));
-        let percent = |level: f32| format!("{}%", level.round());
-        let new = |glyph, tone: Option<Tone>| Said {
-            glyph,
-            tone: tone.map(Tone::colour),
-            name: String::new(),
-            value: String::new(),
-            part: None,
-        };
-        match glance {
-            Glance::Volume { muted: true, .. } => Said {
-                name: words.get("notch.muted").into(),
-                ..new("volume-x", Some(Tone::News))
-            },
-            Glance::Volume { level, .. } => Said {
-                name: words.get("w.volume").into(),
-                value: percent(*level),
-                part: part(*level),
-                ..new("volume", Some(Tone::News))
-            },
-            Glance::Charging(level) => Said {
-                name: words.get("notch.charging").into(),
-                value: percent(*level),
-                part: part(*level),
-                ..new("battery", Some(Tone::Done))
-            },
-            Glance::Battery(level) => Said {
-                name: words.get("w.battery").into(),
-                value: percent(*level),
-                part: part(*level),
-                ..new("battery", Some(Tone::Danger))
-            },
-            // The colours Windows gives them.
-            Glance::Capture { names, camera } => Said {
-                name: names.clone(),
-                tone: Some(if *camera { CAMERA } else { MICROPHONE }),
-                ..new(if *camera { "camera" } else { "mic" }, None)
-            },
-            Glance::Song { title, .. } => Said {
-                name: title.clone(),
-                ..new("music", None)
-            },
-            Glance::Timer { left, part } => Said {
-                name: format!("{}:{:02}", left / 60, left % 60),
-                part: Some(*part),
-                ..new("timer", Some(Tone::Yours))
-            },
-            Glance::Download { failed: true, .. } => Said {
-                name: words.get("dl.failed").into(),
-                ..new("download", Some(Tone::Danger))
-            },
-            Glance::Download { percent: at, .. } => Said {
-                name: at.map_or("…".into(), percent),
-                part: at.and_then(part),
-                ..new("download", Some(Tone::News))
-            },
-            Glance::Done => Said {
-                name: words.get("notch.focusDone").into(),
-                ..new("check", Some(Tone::Done))
-            },
-            Glance::Tray(count) => Said {
-                name: count.to_string(),
-                ..new("tray", None)
-            },
-        }
-    }
-
     const TYPE: Type = Type::new(12.0, 600).display();
     const VALUE: Type = Type::new(12.0, 500).display();
 
     fn said_width(&self, paint: &Paint, glance: &Glance) -> f32 {
-        let said = Self::said(glance);
+        let said = said(glance, words(native_text::current()));
         // A clock does not change its length with every second.
         let still = |text: &str| -> String {
             let one = |c: char| if c.is_ascii_digit() { '0' } else { c };
@@ -668,7 +578,7 @@ impl Notch {
         let whole = [x, y, w, h];
         let ink = |alpha: f32| (skin.ink, alpha);
         let fill = (skin.fill.0, skin.fill.1.max(0.94));
-        let said = glance.map(Self::said);
+        let said = glance.map(|glance| said(glance, words(native_text::current())));
         let tone = said.as_ref().and_then(|said| said.tone);
         let tone = tone.filter(|_| !skin.strong());
         let part = if skin.dark { 0.27 } else { 0.2 };

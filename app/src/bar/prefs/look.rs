@@ -323,6 +323,31 @@ fn styles() -> [(&'static str, Value); 6] {
     ]
 }
 
+/// The whole looks by themselves, for who has only begun.
+pub(super) fn whole_looks(to: &mut Build) {
+    let base = few(to.now);
+    let faces = tiles(&base, to.eyes.around, to.eyes.now, to.words);
+    let base = (base, faces);
+    let presets = styles();
+    let many = if to.wide < 600.0 { 2 } else { 3 };
+    let side = (to.wide - 12.0 * (many as f32 - 1.0)) / many as f32;
+    let count = presets.len();
+    for (nth, (id, patch)) in presets.into_iter().enumerate() {
+        let name = to.words.get(&format!("styles.{id}"));
+        let place = [
+            to.x + (nth % many) as f32 * (side + 12.0),
+            to.y + (nth / many) as f32 * 128.0,
+            side,
+            118.0,
+        ];
+        let look = Look::Theme(to.worn(&base, &patch), false);
+        let on = wears(to.now, &patch);
+        let act = Act::Pref(Pref::Wear(patch, name.into()));
+        to.push(Cell::new(place, look, name).does(act).chosen(on));
+    }
+    to.y += count.div_ceil(many) as f32 * 128.0 + 12.0;
+}
+
 /// As many cards in a row as there is room for: their side and how many.
 fn cards(to: &Build) -> (f32, usize) {
     let wide = to.part();

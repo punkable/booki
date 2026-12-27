@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 const MOST: usize = 60;
+/// How many changes can be gone back to.
+const BACK: usize = 40;
 const KEEP_MS: i64 = 21 * 86_400_000;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -17,7 +19,8 @@ pub(crate) struct Entry {
     /// When, in milliseconds since 1970.
     #[serde(default)]
     pub at: i64,
-    /// "gone", "updates" or "held"; Settings write the sentence.
+    /// "gone", "updates", "held", "set" or "profile"; Settings write the
+    /// sentence.
     pub kind: String,
     /// The names it is about.
     #[serde(default)]
@@ -27,6 +30,10 @@ pub(crate) struct Entry {
     /// The pins it took away and where they were, to put them back.
     #[serde(default)]
     pub pins: Vec<serde_json::Value>,
+    /// How it was before a change of the person: each setting, or the profile
+    /// that was on.
+    #[serde(default, skip_serializing_if = "serde_json::Value::is_null")]
+    pub before: serde_json::Value,
     #[serde(default)]
     pub undone: bool,
 }
@@ -35,12 +42,16 @@ pub(crate) struct Entry {
 fn add(list: &mut Vec<Entry>, mut entry: Entry, now: i64) {
     entry.at = now;
     entry.id = now.max(list.iter().map(|e| e.id).max().unwrap_or(0) + 1);
-    if entry.pins.is_empty() {
+    if entry.pins.is_empty() && entry.before.is_null() {
         list.retain(|e| e.kind != entry.kind || e.names != entry.names || !e.pins.is_empty());
     }
     list.insert(0, entry);
     list.retain(|e| now - e.at < KEEP_MS);
     list.truncate(MOST);
+    // Only the last ones can be gone back to: a dock is not small.
+    for old in list.iter_mut().skip(BACK) {
+        old.before = serde_json::Value::Null;
+    }
 }
 
 fn file() -> PathBuf {
@@ -77,9 +88,51 @@ pub(crate) fn note(kind: &str, names: Vec<String>, detail: String, pins: Vec<ser
         names,
         detail,
         pins,
+        before: serde_json::Value::Null,
         undone: false,
     };
     change(|list| add(list, entry, clock::now_ms()));
+}
+/// A change of the person, and how it was. It may be more of the last one,
+/// that then keeps how it was before that.
+pub(crate) fn write(
+    kind: &str,
+    names: Vec<String>,
+    detail: String,
+    before: serde_json::Value,
+    joins: impl FnOnce(Option<&Entry>, i64) -> bool,
+) {
+    let now = clock::now_ms();
+    change(|list| {
+        if joins(list.first(), now) {
+            let first = list[0].detail.split(" → ").next().unwrap_or("").to_string();
+            let last = detail.rsplit(" → ").next().unwrap_or("").to_string();
+            list[0].at = now;
+            list[0].detail = match detail.contains(" → ") {
+                true => format!("{first} → {last}"),
+                false => detail,
+            };
+            // It is as it was: nothing changed.
+            if first == last && list[0].detail.contains(" → ") {
+                list.remove(0);
+            }
+            return;
+        }
+        let entry = Entry {
+            id: 0,
+            at: 0,
+            kind: kind.into(),
+            names,
+            detail,
+            pins: Vec::new(),
+            before,
+            undone: false,
+        };
+        add(list, entry, now);
+    });
+}
+pub(crate) fn all() -> Vec<Entry> {
+    with(|list| list.clone())
 }
 pub(crate) async fn activity_list() -> Vec<Entry> {
     util::blocking(|| with(|list| list.clone()))
@@ -114,6 +167,7 @@ mod tests {
             names: vec![name.into()],
             detail: String::new(),
             pins: vec![serde_json::json!({}); pins],
+            before: serde_json::Value::Null,
             undone: false,
         }
     }
