@@ -135,7 +135,7 @@ fn read(picture: &Picture) -> Option<Pixels> {
             #[cfg(debug_assertions)]
             Some(("art", "sample")) => {
                 let file = std::env::var("BOOKI_COVER").ok()?;
-                Pixels::read(&std::fs::read(file).ok()?)
+                std::fs::read(file).ok()
             }
             Some(("art", id)) => media::media_art(id.into()).and_then(|art| decode(&art)),
             // "file|when": another one if the same file is another picture.
