@@ -336,6 +336,7 @@ impl Stage {
     /// Draw it as it is now; `reveal` brings what was looked for into sight.
     pub(super) fn show_prefs(&mut self, reveal: Option<bool>) {
         let now = self.prefs_now();
+        self.world.host_blur = win::platform::host_blur();
         let look = self.prefs_skin();
         let Some(open) = &mut self.desk.prefs else {
             return;
@@ -345,7 +346,13 @@ impl Stage {
         open.state.talk = self.desk.chat.talk.clone();
         if open.state.page == "appearance" && open.state.before.is_none() {
             // How it was when the page was opened, to come back to it.
-            open.state.before = Some(look::look_of(&now));
+            // Keep device-specific switches out of saved themes, but restore
+            // them along with the other controls when undoing this session.
+            let mut before = look::look_of(&now);
+            for key in ["reduceTransparency", "nativeMaterial"] {
+                before[key] = now[key].clone();
+            }
+            open.state.before = Some(before);
         }
         let Some(size) = open.panel.inside() else {
             return;
@@ -359,11 +366,11 @@ impl Stage {
         };
         open.skin = look;
         // What is behind it: Mica, not with a contrast theme.
-        let wanted = (!open.skin.strong(), open.skin.dark);
+        let glass = self.world.transparency && !self.cfg.reduce_transparency && !open.skin.strong();
+        let wanted = (glass, open.skin.dark);
         if open.behind != Some(wanted) {
             open.behind = Some(wanted);
             let window = open.panel.window().0 as isize;
-            let glass = !open.skin.strong();
             let there = win::platform::settings_backdrop(window, glass, open.skin.dark);
             open.mica = Some((there, open.skin.dark));
         }

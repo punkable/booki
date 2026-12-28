@@ -877,6 +877,7 @@ impl Stage {
         let lifted = std::mem::replace(&mut self.lift, lift);
         let (dx, dy) = crate::make_room::inward(&self.cfg.edge, lift);
         let bar = [home[0] + dx as f32, home[1] + dy as f32, home[2], home[3]];
+        self.world.host_blur = crate::win::platform::host_blur();
         let skin = skin(&self.cfg, &self.world, u32::from(self.said_at.hour));
 
         let anew = self.skin.as_ref() != Some(&skin)
@@ -1341,7 +1342,7 @@ impl Stage {
         }
         if let Some((blur, shape)) = &self.ground.blur {
             if back != Back::Nothing && self.ground.back != back {
-                blur.SetBrush(&self.paint.behind(back)?)?;
+                blur.SetBrush(&self.paint.behind(back, skin.dark)?)?;
                 self.ground.back = back;
             }
             blur.SetIsVisible(back != Back::Nothing)?;
@@ -2213,7 +2214,9 @@ pub(super) fn make_window() -> Result<HWND> {
         let on = BOOL(1);
         let corners = DWMWCP_DONOTROUND;
         let no_line = 0xffff_fffe_u32;
-        let _ = set(DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast());
+        crate::win::platform::set_host_blur(
+            set(DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast()).is_ok(),
+        );
         let _ = set(DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corners).cast());
         let _ = set(DWMWA_BORDER_COLOR, (&raw const no_line).cast());
         Ok(window)

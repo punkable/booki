@@ -188,8 +188,29 @@ impl Paint {
     }
 
     /// What Windows draws behind a surface.
-    pub(super) fn behind(&self, back: Back) -> Result<CompositionBrush> {
-        let blur = self.host()?;
+    pub(super) fn behind(&self, back: Back, dark: bool) -> Result<CompositionBrush> {
+        if crate::win::platform::host_blur() {
+            match self.host() {
+                Ok(blur) => return self.effects(back, blur),
+                Err(error) if self.gone() => return Err(error),
+                Err(error) => {
+                    log::warn!("bar: desktop blur unavailable: {error}");
+                    crate::win::platform::set_host_blur(false);
+                }
+            }
+        }
+        // A frame may already have been laid out for a blurred background.
+        let level = if dark { 24 } else { 236 };
+        let color = windows::UI::Color {
+            A: if back == Back::Vivid { 0 } else { 180 },
+            R: level,
+            G: level,
+            B: level,
+        };
+        self.compositor.CreateColorBrushWithColor(color)?.cast()
+    }
+
+    fn effects(&self, back: Back, blur: CompositionBrush) -> Result<CompositionBrush> {
         if let Back::Ink(dark) = back {
             return match super::vivid::ink(&self.compositor, &blur, dark) {
                 Ok(brush) => brush.cast(),

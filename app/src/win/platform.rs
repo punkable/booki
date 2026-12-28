@@ -1,5 +1,17 @@
 //! Documented backdrop capabilities and live accessibility preferences.
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// The dock and its popups share the compositor. Retry on window recreation.
+static HOST_BLUR: AtomicBool = AtomicBool::new(true);
+
+pub(crate) fn host_blur() -> bool {
+    HOST_BLUR.load(Ordering::Relaxed)
+}
+
+pub(crate) fn set_host_blur(enabled: bool) {
+    HOST_BLUR.store(enabled, Ordering::Relaxed);
+}
 use windows::core::{w, BOOL};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{

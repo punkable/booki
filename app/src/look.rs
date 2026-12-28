@@ -14,6 +14,7 @@ pub(crate) fn plain() -> World {
         accent: now.accent,
         apps_light: now.apps_light,
         transparency: now.transparency,
+        host_blur: win::platform::host_blur(),
         animations: now.animations,
         high_contrast: now.high_contrast,
         text_scale: now.text_scale as f32,

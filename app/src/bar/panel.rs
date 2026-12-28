@@ -1270,7 +1270,7 @@ impl Panel {
     }
 
     /// What it stands on, seen through it.
-    fn behind(&mut self, paint: &Paint, back: Back) -> Result<()> {
+    fn behind(&mut self, paint: &Paint, back: Back, dark: bool) -> Result<()> {
         let compositor = &paint.compositor;
         #[cfg(debug_assertions)]
         if let Ok(mut stands) = super::paint::STANDS.lock() {
@@ -1289,7 +1289,7 @@ impl Panel {
         }
         if let Some((blur, _)) = &self.blur {
             if back != Back::Nothing && self.back != back {
-                blur.SetBrush(&paint.behind(back)?)?;
+                blur.SetBrush(&paint.behind(back, dark)?)?;
                 self.back = back;
             }
             blur.SetIsVisible(back != Back::Nothing)?;
@@ -1305,7 +1305,7 @@ impl Panel {
             Some(_) => Back::Nothing,
             None => skin.back,
         };
-        self.behind(paint, back)?;
+        self.behind(paint, back, skin.dark)?;
         if self.surface.as_ref().map(|(_, had)| *had) != Some([w, h]) {
             let surface = paint.surface([w, h])?;
             let brush = compositor.CreateSurfaceBrushWithSurface(&surface)?;

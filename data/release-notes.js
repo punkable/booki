@@ -23,9 +23,9 @@ export function previousReleases() { return [release271(), release270(), release
 /** `gains`: what is won with it, in three things. It is told before the version
     is downloaded, and in a line when it is there. */
 export function currentRelease() {
-  return { version: "2.7.2", date: "2026-12-28", headline: t("release272.headline"),
-    gains: ["g1", "g2", "g3"].map((one) => [t(`release272.${one}`), t(`release272.${one}t`)]),
-    sections: [{ icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release272.g1t"), t("release272.g2t"), t("release272.g3t")] }],
+  return { version: "3.0.0", date: "2026-12-28", headline: t("release300.headline"),
+    gains: ["g1", "g2", "g3"].map((one) => [t(`release300.${one}`), t(`release300.${one}t`)]),
+    sections: [{ icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release300.g1t"), t("release300.g2t"), t("release300.g3t")] }],
   };
 }
 function release271() {

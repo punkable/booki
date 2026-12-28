@@ -20,6 +20,7 @@ pub(crate) struct World {
     pub accent: Option<String>,
     pub apps_light: bool,
     pub transparency: bool,
+    pub host_blur: bool,
     /// Things move: Windows lets them and the person wants them to.
     pub animations: bool,
     /// What Windows says of it, whatever the person wants here.
@@ -43,6 +44,7 @@ impl Default for World {
             accent: None,
             apps_light: false,
             transparency: true,
+            host_blur: true,
             animations: true,
             animates: true,
             high_contrast: false,
@@ -316,12 +318,13 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
     };
     let strength = cfg.material_strength.min(100) as f32 / 100.0;
     let mut there = behind(cfg, picture);
-    let inked = style == Style::Ink && cfg.native_material;
+    let native = cfg.native_material && world.host_blur;
+    let inked = style == Style::Ink && native;
     if inked {
         // Most of its light is gone before the fill.
         there = there.map(|tone| (tone * INK_LIGHT[usize::from(!dark)]).min(255.0));
     }
-    let dewy = style == Style::Dew && cfg.native_material;
+    let dewy = style == Style::Dew && native;
     if dewy {
         there = there.map(|tone| tone * DEW_LIGHT[usize::from(!dark)]);
     }
@@ -368,7 +371,7 @@ pub(crate) fn skin(cfg: &Config, world: &World, hour: u32) -> Skin {
         line,
         back: match style {
             _ if alpha >= 1.0 => Back::Nothing,
-            Style::Glass if cfg.native_material => Back::Vivid,
+            Style::Glass if native => Back::Vivid,
             Style::Ink if inked => Back::Ink(dark),
             Style::Dew if dewy => Back::Dew(dark),
             _ => Back::Nothing,
@@ -579,6 +582,22 @@ mod tests {
         let tinted = skin(&cfg(tones), &world, 12);
         assert_ne!(tinted.fill.0, solid.fill.0, "with the tones of the picture");
         assert_eq!(tinted.fill.1, 1.0);
+    }
+
+    #[test]
+    fn unsupported_blur_keeps_the_finish_and_uses_the_manual_fallback() {
+        let world = World {
+            host_blur: false,
+            ..Default::default()
+        };
+        for style in ["glass", "ink", "dew"] {
+            let mut settings = cfg(|c| c.surface_style = style.into());
+            let actual = skin(&settings, &world, 12);
+            settings.native_material = false;
+            assert_eq!(actual, skin(&settings, &World::default(), 12));
+            assert_eq!(actual.back, Back::Nothing);
+            assert_ne!(actual.finish, Finish::Plain);
+        }
     }
 
     #[test]

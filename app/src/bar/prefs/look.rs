@@ -556,11 +556,37 @@ pub(super) fn page(to: &mut Build) {
 
     to.section_that("material", to.t("finish.title"), to.t("finish.desc"));
     materials(to, &style, &base);
-    let reduced = to.on("reduceTransparency", false) || !to.eyes.world.transparency;
-    if reduced && style != "solid" {
-        to.notice(0, to.t("finish.reduced"), None);
+    let world = to.eyes.world;
+    let reduced = to.on("reduceTransparency", false);
+    if style != "solid" || reduced {
+        if world.high_contrast {
+            to.notice(0, to.t("finish.contrast"), None);
+        } else if !world.transparency {
+            to.notice(0, to.t("finish.reduced"), None);
+        } else {
+            to.toggle(
+                "reduceTransparency",
+                false,
+                to.t("overhaul.reduceTransparency"),
+                to.t("overhaul.reduceTransparencyHint"),
+            );
+        }
     }
-    if ["ink", "dew", "glass"].contains(&style.as_str()) {
+    if !world.high_contrast
+        && world.transparency
+        && !reduced
+        && ["ink", "dew", "glass"].contains(&style.as_str())
+    {
+        if world.host_blur {
+            to.toggle(
+                "nativeMaterial",
+                true,
+                to.t("ap.nativeMaterial"),
+                to.t("ap.nativeMaterialHint"),
+            );
+        } else {
+            to.notice(0, to.t("finish.noBlur"), None);
+        }
         let now = to.number("materialStrength", 60.0);
         let says = format!("{now:.0}%");
         let texts = (to.t("dock.intensity"), to.t("finish.densityHint"), says);
@@ -616,17 +642,6 @@ pub(super) fn page(to: &mut Build) {
     // Only for who changed them before, so it can be undone.
     if to.on("compact", false) {
         to.toggle("compact", false, to.t("ap.compact"), to.t("ap.compactHint"));
-    }
-    if to.on("reduceTransparency", false) {
-        let texts = (
-            to.t("overhaul.reduceTransparency"),
-            to.t("overhaul.reduceTransparencyHint"),
-        );
-        to.toggle("reduceTransparency", false, texts.0, texts.1);
-    }
-    if ["ink", "dew", "glass"].contains(&style.as_str()) && !to.on("nativeMaterial", true) {
-        let texts = (to.t("ap.nativeMaterial"), to.t("ap.nativeMaterialHint"));
-        to.toggle("nativeMaterial", true, texts.0, texts.1);
     }
 }
 
@@ -782,7 +797,7 @@ fn materials(to: &mut Build, now: &str, base: &(Config, Vec<Tile>)) {
     let rows = STYLES.len().div_ceil(many) as f32;
     let [x, y, ..] = to.row(rows * (tall + 10.0) + 18.0);
     for (at, style) in STYLES.into_iter().enumerate() {
-        let patch = json!({ "surfaceStyle": style, "reduceTransparency": false });
+        let patch = json!({ "surfaceStyle": style });
         let place = [
             x + 16.0 + (at % many) as f32 * (side + 10.0),
             y + 14.0 + (at / many) as f32 * (tall + 10.0),
