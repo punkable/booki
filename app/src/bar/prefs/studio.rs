@@ -27,11 +27,13 @@ pub(super) fn switches(to: &mut Build) {
 fn encoder(to: &mut Build) {
     let now = to.text("mediaTools.encoder", "");
     let all = [
-        ("", "CPU"),
-        ("auto", "GPU → CPU"),
-        ("nvidia", "NVIDIA NVENC"),
-        ("intel", "Intel Quick Sync"),
-        ("amd", "AMD AMF"),
+        ("", "H.264 · CPU"),
+        ("auto", "H.264 · GPU → CPU"),
+        ("hevc", "H.265 / HEVC · GPU"),
+        ("av1", "AV1 · GPU"),
+        ("nvidia", "H.264 · NVIDIA NVENC"),
+        ("intel", "H.264 · Intel Quick Sync"),
+        ("amd", "H.264 · AMD AMF"),
     ]
     .map(|(id, label)| (id.into(), label.to_string()))
     .to_vec();

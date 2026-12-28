@@ -633,6 +633,15 @@ mod worker {
                 thread::spawn(move || {
                     let ok = program(true)
                         .and_then(|mut cmd| {
+                            let library = if opts.folder.is_empty() {
+                                dirs::video_dir().map(|dir| dir.join("Booki"))
+                            } else {
+                                Some(PathBuf::from(&opts.folder))
+                            };
+                            cmd.env_remove("PULSO_LIBRARY");
+                            if let Some(path) = library {
+                                cmd.env("PULSO_LIBRARY", path);
+                            }
                             cmd.env("PULSO_ENCODER", &opts.encoder)
                                 .env("PULSO_AUTOSAVE", &opts.autosave)
                                 .args([
