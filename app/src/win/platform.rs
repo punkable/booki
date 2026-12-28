@@ -206,6 +206,23 @@ pub fn escape_is_down() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_ESCAPE};
     unsafe { GetKeyState(i32::from(VK_ESCAPE.0)) < 0 }
 }
+/// How long ago the program was opened, before any line of it was run.
+pub(crate) fn open_for() -> std::time::Duration {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let [mut opened, mut ended, mut inside, mut own] = [FILETIME::default(); 4];
+    let process = unsafe { GetCurrentProcess() };
+    let told = unsafe { GetProcessTimes(process, &mut opened, &mut ended, &mut inside, &mut own) };
+    if told.is_err() {
+        return std::time::Duration::ZERO;
+    }
+    let whole =
+        |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    let now = whole(unsafe { GetSystemTimeAsFileTime() });
+    std::time::Duration::from_nanos(now.saturating_sub(whole(opened)) * 100)
+}
+
 /// This thread is for the efficient cores and a low clock (EcoQoS). Before
 /// Windows 11 it is only a hint; without it the thread works as any other.
 pub(crate) fn spend_little() {

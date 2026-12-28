@@ -212,7 +212,11 @@ pub fn run() {
 }
 
 fn begin() {
-    log::info!("Booki backend started");
+    #[cfg(windows)]
+    log::info!(
+        "Booki backend started, {} ms after it was opened",
+        win::platform::open_for().as_millis()
+    );
     dock_window::start_monitor_follow();
     opencode::start();
     other_tools::once();

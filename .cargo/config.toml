@@ -1,4 +1,16 @@
 # All that Booki needs is inside the program. Without this it looks for
 # VCRUNTIME140.dll, which a new Windows does not have, and does not even open.
+# And what Windows can watch over in it, it does: a call only goes where one can
+# begin (control flow guard), and its libraries come from Windows' own folder
+# and not from beside the program, where anybody can leave another (0x800).
 [target.'cfg(all(windows, target_env = "msvc"))']
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = [
+  "-C", "target-feature=+crt-static",
+  "-C", "control-flow-guard=yes",
+  "-C", "link-arg=/DEPENDENTLOADFLAG:0x800",
+]
+
+# Nor does it go back to where nobody called from (shadow stack), in those
+# processors that keep count of it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/CETCOMPAT"]

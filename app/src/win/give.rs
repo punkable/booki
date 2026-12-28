@@ -1,9 +1,11 @@
-//! A text that is dragged into another program, as if it had been dragged from
-//! one. The hand says where it can go, and nothing hangs from it: Windows has
-//! only a white square for a text.
-use windows::core::{implement, BOOL, HRESULT};
+//! What is dragged into another program, as if it had been dragged from one.
+//! Files go as from Explorer: Windows puts their pictures under the hand, says
+//! how many they are and what would become of them where they are let go. From
+//! a text nothing hangs: Windows has only a white square for it.
+use windows::core::{implement, BOOL, HRESULT, HSTRING};
 use windows::Win32::Foundation::{
-    GlobalFree, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, HGLOBAL, S_OK,
+    GlobalFree, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, HGLOBAL, HWND,
+    S_OK,
 };
 use windows::Win32::System::Com::{
     IDataObject, DVASPECT_CONTENT, FORMATETC, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL,
@@ -14,7 +16,10 @@ use windows::Win32::System::Ole::{
     DROPEFFECT_NONE,
 };
 use windows::Win32::System::SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS};
-use windows::Win32::UI::Shell::SHCreateDataObject;
+use windows::Win32::UI::Shell::{
+    BHID_DataObject, ILCreateFromPathW, ILFree, SHCreateDataObject,
+    SHCreateShellItemArrayFromIDLists, SHDoDragDrop,
+};
 
 /// It goes until the button is let go, or Escape is pressed.
 #[implement(IDropSource)]
@@ -46,6 +51,33 @@ unsafe fn kept(text: &str) -> windows::core::Result<HGLOBAL> {
     std::ptr::copy_nonoverlapping(wide.as_ptr(), to, wide.len());
     let _ = GlobalUnlock(memory);
     Ok(memory)
+}
+
+/// Waits until they are let go. True when something took them. They are copied,
+/// never moved: what is on the dock does not go away by a slip of the hand.
+pub(crate) fn give_files(window: isize, paths: &[String]) -> bool {
+    let gives = || unsafe {
+        let all = paths
+            .iter()
+            .map(|path| ILCreateFromPathW(&HSTRING::from(path)));
+        let all: Vec<_> = all
+            .filter(|one| !one.is_null())
+            .map(|one| one.cast_const())
+            .collect();
+        let items = SHCreateShellItemArrayFromIDLists(&all);
+        all.iter().for_each(|one| ILFree(Some(*one)));
+        let given: IDataObject = items?.BindToHandler(None, &BHID_DataObject)?;
+        // Who holds it, and what is seen of it, is the shell's.
+        let window = HWND(window as *mut _);
+        SHDoDragDrop(Some(window), &given, None::<&IDropSource>, DROPEFFECT_COPY)
+    };
+    match gives() {
+        Ok(done) => done != DROPEFFECT_NONE,
+        Err(error) => {
+            log::warn!("bar: files were not dragged: {error}");
+            false
+        }
+    }
 }
 
 /// Waits until it is let go. True when something took it.

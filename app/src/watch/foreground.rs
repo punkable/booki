@@ -11,6 +11,10 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 const LOOK: Duration = Duration::from_millis(300);
+/// With nobody at the PC for this long there is little to see, and Windows says
+/// when a hand is back: it is only looked at now and then.
+const STILL: Duration = Duration::from_secs(4);
+const SELDOM: Duration = Duration::from_secs(2);
 /// What was just seen is looked at once more before it counts.
 const SURE: Duration = Duration::from_millis(100);
 /// The pointer is looked at this often while pushing the edge brings the dock,
@@ -55,6 +59,10 @@ pub(super) fn run() {
         let asleep = !crate::dock_window::is_out() && !FULLSCREEN_BLACKOUT.load(Ordering::Relaxed);
         let edge = (asleep && config::snapshot().notch_trigger == "hover")
             .then(crate::dock_window::anchor);
+        if !unsure && win::idle_for() > STILL && win::system_events::tell_when_touched() {
+            edge_streak = 0;
+            rest(SELDOM);
+        }
         let wait = if unsure { SURE } else { LOOK }.saturating_sub(looked.elapsed());
         // The pointer pressed against the dock's edge reveals a tucked dock.
         if let Some(dock) = edge {

@@ -1,6 +1,8 @@
 //! What the bar says and the glyphs it draws, copied from the pages' own
 //! sources (scripts/bar-assets.mjs) so there is one of each.
 use serde::Deserialize;
+use serde_json::value::RawValue;
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -30,7 +32,10 @@ struct Dates {
 
 #[derive(Deserialize)]
 pub(crate) struct Words {
-    text: HashMap<String, String>,
+    /// In the program itself: only what is written with a bar before it, as a
+    /// quote, is copied out.
+    #[serde(borrow)]
+    text: HashMap<&'static str, Cow<'static, str>>,
     dates: Dates,
 }
 
@@ -67,11 +72,19 @@ impl Now {
 }
 
 pub(crate) fn words(language: &str) -> &'static Words {
-    static ALL: OnceLock<HashMap<String, Words>> = OnceLock::new();
+    /// Each language, and its words once somebody reads it: nobody needs five.
+    type Each = HashMap<&'static str, (&'static RawValue, OnceLock<Words>)>;
+    static ALL: OnceLock<Each> = OnceLock::new();
     let all = ALL.get_or_init(|| {
-        serde_json::from_str(include_str!("words.json")).expect("the bar's words are well written")
+        let all: HashMap<&str, &RawValue> = serde_json::from_str(include_str!("words.json"))
+            .expect("the bar's words are well written");
+        let shut = |(name, words)| (name, (words, OnceLock::new()));
+        all.into_iter().map(shut).collect()
     });
-    all.get(language).unwrap_or_else(|| &all["en"])
+    let (words, read) = all.get(language).unwrap_or_else(|| &all["en"]);
+    read.get_or_init(|| {
+        serde_json::from_str(words.get()).expect("the bar's words are well written")
+    })
 }
 
 /// The other way: how many days after the first of 1970.
@@ -128,22 +141,22 @@ pub(crate) fn glyph(name: &str) -> Option<&'static str> {
 impl Words {
     pub(crate) fn get(&self, key: &str) -> &str {
         debug_assert!(self.text.contains_key(key), "no text for {key}");
-        self.text.get(key).map_or("", String::as_str)
+        self.text.get(key).map_or("", |text| text)
     }
 
     /// The text of a value that came from the settings: one that is not known
     /// (another version's, or written by hand) is told as the usual one.
     pub(crate) fn of(&self, sort: &str, value: &str, usual: &str) -> &str {
-        let own = self.text.get(&format!("{sort}.{value}"));
-        own.map_or_else(|| self.get(&format!("{sort}.{usual}")), String::as_str)
+        let own = self.text.get(&*format!("{sort}.{value}"));
+        own.map_or_else(|| self.get(&format!("{sort}.{usual}")), |text| text)
     }
 
     /// The name of a kind of widget. One that a newer Booki left in a profile
     /// has none here, and is told by its own.
     pub(crate) fn widget<'a>(&'a self, kind: &'a str) -> &'a str {
         self.text
-            .get(&format!("w.{kind}"))
-            .map_or(kind, String::as_str)
+            .get(&*format!("w.{kind}"))
+            .map_or(kind, |text| text)
     }
 
     /// A text with something in it: `{name}` is where it goes.

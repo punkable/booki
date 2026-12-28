@@ -174,6 +174,8 @@ fn live(soft: bool) -> Result<()> {
     set_capture(config::snapshot().capture_visible);
     stage.refresh();
     stage.follow_settings();
+    let after = crate::win::platform::open_for().as_millis();
+    log::info!("bar: in sight {after} ms after Booki was opened");
     // Settings at one of its pages, to be looked at (scripts/bar-windows.ps1).
     #[cfg(debug_assertions)]
     if let Ok(page) = std::env::var("BOOKI_PREFS") {

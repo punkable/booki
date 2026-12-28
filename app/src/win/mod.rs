@@ -83,6 +83,8 @@ mod notices;
 #[cfg(windows)]
 pub(crate) mod secret;
 #[cfg(windows)]
+pub(crate) mod shut;
+#[cfg(windows)]
 pub(crate) use secret::chance;
 #[cfg(windows)]
 mod shell;

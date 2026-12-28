@@ -16,14 +16,12 @@ use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_
 const MARK: &[u8] = b"booki1:";
 
 fn lock(name: &str, secret: &str) -> Option<Vec<u8>> {
-    let user = windows_dpapi::Scope::User;
-    let shut = windows_dpapi::encrypt_data(secret.as_bytes(), user, Some(name.as_bytes())).ok()?;
+    let shut = super::shut::shut(secret.as_bytes(), Some(name.as_bytes()))?;
     Some([MARK, &shut].concat())
 }
 fn unlock(name: &str, kept: &[u8]) -> Option<Secret> {
-    let user = windows_dpapi::Scope::User;
     let kept = kept.strip_prefix(MARK)?;
-    let open = windows_dpapi::decrypt_data(kept, user, Some(name.as_bytes())).ok()?;
+    let open = super::shut::open(kept, Some(name.as_bytes()))?;
     Secret::of(open)
 }
 

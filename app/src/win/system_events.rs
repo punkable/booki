@@ -333,6 +333,7 @@ unsafe extern "system" fn platform_message(
     }
     match message {
         WM_CLIPBOARDUPDATE => signal("clipboard"),
+        WM_INPUT => touched(),
         WM_POWERBROADCAST if wp.0 == PBT_POWERSETTINGCHANGE as usize => power_setting_changed(lp),
         // The taskbar takes another space.
         WM_SETTINGCHANGE if wp.0 == SPI_SETWORKAREA.0 as usize => signal("workarea"),
@@ -348,6 +349,45 @@ unsafe extern "system" fn platform_message(
         _ => {}
     }
     DefWindowProcW(hwnd, message, wp, lp)
+}
+
+/// The hidden window, while there is one; and whether it waits for a hand.
+static HEARS: AtomicIsize = AtomicIsize::new(0);
+static WAITS: AtomicBool = AtomicBool::new(false);
+
+fn hear_the_mouse(on: bool) -> bool {
+    use windows::Win32::UI::Input::{
+        RegisterRawInputDevices, RAWINPUTDEVICE, RIDEV_INPUTSINK, RIDEV_REMOVE,
+    };
+    let window = HWND(HEARS.load(Ordering::Acquire) as *mut _);
+    let (how, to) = match on {
+        true if window.is_invalid() => return false,
+        true => (RIDEV_INPUTSINK, window),
+        false => (RIDEV_REMOVE, HWND::default()),
+    };
+    let mouse = RAWINPUTDEVICE {
+        usUsagePage: 1,
+        usUsage: 2,
+        dwFlags: how,
+        hwndTarget: to,
+    };
+    let size = size_of::<RAWINPUTDEVICE>() as u32;
+    unsafe { RegisterRawInputDevices(&[mouse], size) }.is_ok()
+}
+/// Nobody touches the PC: Windows says when the mouse moves, once, and there is
+/// no need to look at it until then. False: it cannot be heard.
+pub(crate) fn tell_when_touched() -> bool {
+    WAITS.load(Ordering::Acquire) || {
+        let hears = hear_the_mouse(true);
+        WAITS.store(hears, Ordering::Release);
+        hears
+    }
+}
+fn touched() {
+    if WAITS.swap(false, Ordering::AcqRel) {
+        hear_the_mouse(false);
+        crate::watch::stir();
+    }
 }
 
 fn watch_windows() {
@@ -382,6 +422,10 @@ fn watch_windows() {
         .ok();
         let registered = observer.is_some_and(|hwnd| AddClipboardFormatListener(hwnd).is_ok());
         CLIPBOARD.store(registered, Ordering::Relaxed);
+        HEARS.store(
+            observer.map_or(0, |hwnd| hwnd.0 as isize),
+            Ordering::Release,
+        );
         // Display power and Energy Saver arrive as WM_POWERBROADCAST /
         // PBT_POWERSETTINGCHANGE on this hidden top-level window.
         let mut power = Vec::new();
@@ -440,6 +484,8 @@ fn watch_windows() {
         }
         if let Some(hwnd) = observer {
             SHELL_HOOK_MESSAGE.store(0, Ordering::Relaxed);
+            touched();
+            HEARS.store(0, Ordering::Release);
             let _ = DeregisterShellHookWindow(hwnd);
             let _ = RemoveClipboardFormatListener(hwnd);
             let _ = DestroyWindow(hwnd);

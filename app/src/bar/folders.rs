@@ -16,10 +16,10 @@ use super::words::words;
 use crate::assistant::help::{wanted, Part};
 use crate::config::PinnedApp;
 use crate::directory::{self, DirItem, Summary};
-use crate::{icon_cache, native_text};
-use std::path::{Path, PathBuf};
+use crate::native_text;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_C, VK_F, VK_F2, VK_F5, VK_V, VK_Z};
 
@@ -28,20 +28,6 @@ type Edit = Box<dyn FnOnce(&mut Vec<PinnedApp>)>;
 /// The last question that was asked: the ones before it are not worth reading.
 static ASKED: AtomicU32 = AtomicU32::new(0);
 
-/// `drag` only looks at which kind of window begins it.
-struct From(isize);
-impl raw_window_handle::HasWindowHandle for From {
-    fn window_handle(
-        &self,
-    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
-        let window = std::num::NonZeroIsize::new(self.0)
-            .ok_or(raw_window_handle::HandleError::Unavailable)?;
-        let window = raw_window_handle::Win32WindowHandle::new(window);
-        // SAFETY: it is the bar's own window, alive while it drags.
-        Ok(unsafe { raw_window_handle::WindowHandle::borrow_raw(window.into()) })
-    }
-}
-
 /// What is being dragged left from here: the notch does not take it back.
 pub(super) static OWN_DRAG: AtomicBool = AtomicBool::new(false);
 
@@ -49,26 +35,9 @@ pub(super) static OWN_DRAG: AtomicBool = AtomicBool::new(false);
 /// what becomes of them. True when something took them.
 pub(super) fn drag_out(window: isize, paths: Vec<String>) -> bool {
     OWN_DRAG.store(true, Ordering::Release);
-    let taken = drag_away(window, paths);
+    let taken = crate::win::give::give_files(window, &paths);
     OWN_DRAG.store(false, Ordering::Release);
     taken
-}
-
-fn drag_away(window: isize, paths: Vec<String>) -> bool {
-    let icon = paths.first().and_then(|path| icon_cache::icon(path));
-    let taken = Arc::new(AtomicBool::new(false));
-    let told = taken.clone();
-    let dragged = drag::start_drag(
-        &From(window),
-        drag::DragItem::Files(paths.into_iter().map(PathBuf::from).collect()),
-        drag::Image::Raw(icon.unwrap_or_default()),
-        move |end, _| told.store(matches!(end, drag::DragResult::Dropped), Ordering::Release),
-        drag::Options::default(),
-    );
-    if let Err(error) = dragged {
-        log::warn!("bar: files were not dragged: {error}");
-    }
-    taken.load(Ordering::Acquire)
 }
 
 /// What was done to some files, and how to undo it.
