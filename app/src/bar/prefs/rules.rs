@@ -58,7 +58,7 @@ fn say(to: &mut Build) {
         to.field(
             "rule.say",
             [x, y, w - long - 8.0, h],
-            to.t("rules.sayIt"),
+            to.t("rules.sayEg"),
             &written,
         );
         let look = Look::Button {

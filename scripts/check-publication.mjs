@@ -4,10 +4,11 @@ import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 /* What a sample copied from a real PC would carry. Samples are made up: these
-   names and this address belong to nobody. */
+   names and this address belong to nobody, and nobody can have a ".example"
+   (RFC 2606). */
 const MADE_UP_USERS = new Set(["me", "a", "owner", "test", "public", "proyectos", "you", "demo", "name", "..."]);
 const MADE_UP_ADDRESS = "001122aabbcc";
-const OWN_MAIL = /(?:^|@)(?:punkable@protonmail\.com|users\.noreply\.github\.com|anthropic\.com|example\.(?:com|org)|site\.org)$/i;
+const OWN_MAIL = /(?:^|@)(?:punkable@protonmail\.com|users\.noreply\.github\.com|anthropic\.com|example\.(?:com|org)|[\w-]+\.example|site\.org)$/i;
 
 /** The kinds of private things a line carries; never the things themselves. */
 export function privateThings(line) {

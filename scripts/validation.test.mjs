@@ -99,6 +99,7 @@ test("a sample copied from a real PC is told from a made-up one", () => {
   assert.deepEqual(privateThings(address.match(/../g).join(":")), ["address of a device"]);
   assert.deepEqual(privateThings(`let path = "${home}";`), ["folder of a person"]);
   assert.deepEqual(privateThings(["somebody", "mail.test"].join("@")), ["e-mail address"]);
+  assert.deepEqual(privateThings(["somebody", "shop.example.net"].join("@")), ["e-mail address"]);
   for (const fine of ["0&001122AABBCC_C00000000", "{0000110b-0000-1000-8000-00805f9b34fb}", "0x6fe69556_704a_47a0_8f24_c28d936fda47",
-    "C:/Users/me/Music", "logo@2x.png", "punkable@protonmail.com", "a feedbackdeed of words", "1234567890123 tokens"]) assert.deepEqual(privateThings(fine), [], fine);
+    "C:/Users/me/Music", "logo@2x.png", "punkable@protonmail.com", "news@shop.example", "a feedbackdeed of words", "1234567890123 tokens"]) assert.deepEqual(privateThings(fine), [], fine);
 });
