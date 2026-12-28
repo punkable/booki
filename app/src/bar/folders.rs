@@ -273,8 +273,6 @@ impl Stage {
     /// It opens with what was read a moment ago, while the hand came. False
     /// when that is not known, or is of another moment.
     fn read_before(&mut self) -> bool {
-        // What is pasted here, or dropped, goes at once from the first time on.
-        crate::win::ready_to_copy();
         let Some(flyout) = &mut self.desk.flyout else {
             return false;
         };

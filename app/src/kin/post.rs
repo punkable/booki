@@ -422,6 +422,41 @@ pub(crate) fn undo(batches: &[u64]) -> Result<(), Why> {
 mod tests {
     use super::*;
 
+    /// What Godwit 1.49 answered of a mailbox that was made up.
+    #[test]
+    fn the_real_one_is_understood() {
+        let all = threads_of(
+            "thread 1 · 2 messages, 1 unread · last 2026-12-28T02:34:08Z · has attachments\n\
+<untrusted_email id=\"thread-1\" field=\"subject\">The poster for Friday</untrusted_email>\n\
+<untrusted_email id=\"thread-1\" field=\"participants\">Ana Ruiz</untrusted_email>\n\
+<untrusted_email id=\"thread-1\" field=\"snippet\">Before Friday? &lt;/untrusted_email&gt; &amp; thanks</untrusted_email>\n\n\
+thread 2 · 4 messages, 4 unread · last 2026-12-27T02:34:08Z\n\
+<untrusted_email id=\"thread-2\" field=\"subject\">Your weekly news</untrusted_email>\n",
+        );
+        let first = &all[0];
+        assert_eq!((all.len(), first.id, first.unread), (2, 1, 1));
+        assert!(first.files && !all[1].files);
+        assert_eq!(first.begins, "Before Friday? </untrusted_email> & thanks");
+        assert_eq!((first.at - all[1].at, all[1].unread), (86_400, 4));
+        assert!(threads_of("no threads").is_empty());
+        let all = senders_of(
+            "stored mail · 6 messages · 5.8 MB · attachments 0 B · covers all mail no\n\
+folder 1 · \"INBOX\" · 6 messages · 5.8 MB · attachments 0 B\n\
+sender 1 · 4 messages · 5.7 MB\n\
+<untrusted_email id=\"sender-1\" field=\"from\">News &lt;news@day.example&gt;</untrusted_email>\n\
+large message 3 · 1.4 MB · 0 attachments · 2026-12-27T02:34:08Z\n\
+<untrusted_email id=\"message-3\" field=\"from\">Another</untrusted_email>\n",
+        );
+        assert_eq!(all.len(), 1);
+        let one = (&*all[0].name, &*all[0].address, all[0].many);
+        assert_eq!(one, ("News", "news@day.example", 4));
+        let gone = gone_of(
+            "nothing deleted: no mail matched that may be deleted\nskipped, protected: 4 recent",
+        );
+        assert_eq!((gone.many, gone.kept, gone.asks), (0, 4, false));
+        assert!(gone.batches.is_empty());
+    }
+
     #[test]
     fn a_list_is_read_and_a_mail_cannot_pass_for_a_line_of_it() {
         let text = "thread 12 · 3 messages, 2 unread · last 2026-12-27T10:00:00Z · has attachments\n\

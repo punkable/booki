@@ -1,9 +1,7 @@
 # Booki with the real programs it talks to, every condition of the rules, and
 # how long a paste takes while Booki looks at all the apps of the PC.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only)
-# paste-no-1, paste-load-2: with how Windows is made ready, on a machine of its own.
-$part, $how = $Only.Split('-'); if ($how -and $how[0] -in 'no', 'load') { $env:BOOKI_READY = $how[0] }
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [ValidateSet('paste', 'rules', 'lights', 'logi')][string]$Only)
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 . (Join-Path $PSScriptRoot 'hand-windows.ps1')
 $ProgressPreference = 'SilentlyContinue'
@@ -12,7 +10,7 @@ $made = Join-Path $env:TEMP 'Booki real'; $null = New-Item -ItemType Directory -
 function Read-Names { foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Descendants', $everything)) { if ($one.Current.Name) { $one.Current.Name } } } }
 function Wait-Until([scriptblock]$What, [int]$Seconds = 30) { $watch = [Diagnostics.Stopwatch]::StartNew(); while ($watch.Elapsed.TotalSeconds -lt $Seconds) { if (& $What) { return [int]$watch.ElapsedMilliseconds }; Start-Sleep -Milliseconds 120 }; -1 }
 function Expect([scriptblock]$What, [string]$Says, [int]$Seconds = 30) { $took = Wait-Until $What $Seconds; if ($took -lt 0) { Trouble "$Says, not after $Seconds s" } else { Say "$Says, after $took ms" } }
-function Do-Part([string]$Name, [scriptblock]$What) { if ($part -and $part -ne $Name) { return }; try { & $What } catch { Trouble "${Name}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" } }
+function Do-Part([string]$Name, [scriptblock]$What) { if ($Only -and $Only -ne $Name) { return }; try { & $What } catch { Trouble "${Name}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" } }
 $explorer = @{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }
 
 # A paste while Booki looks at the apps: a PC with many of them, and one after another from the first moment.
@@ -32,7 +30,7 @@ Do-Part 'paste' {
       Start-Sleep -Seconds 3; if ($round -eq 1) { Save-Picture 'paste' }
       $there = @(Get-ChildItem $stuff).Count; if ($there -eq 14) { Say "paste ${round}: all are there" } else { Trouble "paste ${round}: $there of 14 are there" }
     }
-    $log = @(Get-ChildItem $Out -Filter "paste-$round*.log" | Get-Content); $log | Where-Object { $_ -match 'apps: \d+ on|got ready' } | ForEach-Object { Say "paste ${round}: $($_.Substring(13, 8)) $($_ -replace '.*INFO\] ')" }
+    $log = @(Get-ChildItem $Out -Filter "paste-$round*.log" | Get-Content); $log | Where-Object { $_ -match 'apps: \d+ on' } | ForEach-Object { Say "paste ${round}: $($_.Substring(13, 8)) $($_ -replace '.*INFO\] ')" }
     $took = @($log | ForEach-Object { if ($_ -match 'pasted in (\d+) ms, begun at (\d+) and read at (\d+)') { [pscustomobject]@{ All = [int]$Matches[1]; Begun = [int]$Matches[2]; Read = [int]$Matches[3]; When = $_.Substring(13, 8) } } })
     if ($took) { $worst = $took | Sort-Object All -Descending | Select-Object -First 1; Say "paste ${round}: the first at $($took[0].When); all: $(($took | ForEach-Object All) -join ' ')"; if ($worst.All -gt 1000) { Trouble "paste ${round}: one took $($worst.All) ms (begun at $($worst.Begun), read at $($worst.Read))" } }
     else { Trouble "paste ${round}: nothing was pasted" }
@@ -41,8 +39,14 @@ Do-Part 'paste' {
   # Another program keeps the clipboard: it is said, and nothing is lost.
   Use-Booki 'busy' @{} {
     $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Milliseconds 1500; & $take; Start-Sleep -Milliseconds 400; $before = @(Get-ChildItem $stuff).Count
-    # Another program keeps it: 700 ms, and then four seconds.
-    $keep = { param([int]$Ms) $flag = Join-Path $made "kept-$Ms"; Start-Process powershell.exe "-NoProfile -Command Add-Type -Namespace B -Name C -MemberDefinition '[DllImport(\`"user32.dll\`")] public static extern bool OpenClipboard(IntPtr of); [DllImport(\`"user32.dll\`")] public static extern bool CloseClipboard();'; if ([B.C]::OpenClipboard([IntPtr]::Zero)) { Set-Content '$flag' yes; Start-Sleep -Milliseconds $Ms; [B.C]::CloseClipboard() }" -WindowStyle Hidden; if ((Wait-Until { Test-Path $flag } 20) -lt 0) { Trouble 'busy: the test could not take the clipboard' } }
+    # Another program keeps it, with a window of its own: a while, and then five seconds.
+    $holds = Join-Path $made 'holds.ps1'; Set-Content $holds @'
+param($Flag, [int]$Ms)
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Namespace B -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr of); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
+$own = [Windows.Forms.Form]::new(); if ([B.C]::OpenClipboard($own.Handle)) { Set-Content $Flag yes; Start-Sleep -Milliseconds $Ms; $null = [B.C]::CloseClipboard() }
+'@
+    $keep = { param([int]$Ms) $flag = Join-Path $made "kept-$Ms"; Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -File `"$holds`" `"$flag`" $Ms" -WindowStyle Hidden; if ((Wait-Until { Test-Path $flag } 20) -lt 0) { Trouble 'busy: the test could not take the clipboard' } }
     & $keep 900; Send-Keys '^v'; Start-Sleep -Milliseconds 400; if (@(Get-ChildItem $stuff).Count -ne $before) { Trouble 'busy: nobody had the clipboard' }; Start-Sleep -Milliseconds 2200
     if (@(Get-ChildItem $stuff).Count -ne $before + 1) { Trouble 'busy: a paste did not wait for the clipboard' } else { Say 'busy: a paste waits for its turn' }
     & $take; Start-Sleep -Milliseconds 400; & $keep 5000; Send-Keys '^v'; Start-Sleep -Milliseconds 3200; Save-Picture 'busy'
@@ -113,13 +117,20 @@ Do-Part 'rules' {
     Set-Content $signs '{}' -Encoding ascii; Expect { (Read-Config).lastProfile -eq 'My dock' } 'monitor: unplugged, the dock is that of before'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor-back'; if ((Get-Tile 'Note') -or @((Read-Config).pinned).Count -ne 2) { Trouble "monitor: the dock of before did not come back: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
     if (@(Get-Process charmap -ErrorAction SilentlyContinue).Count -ne 1) { Trouble "hours: it is open $(@(Get-Process charmap -ErrorAction SilentlyContinue).Count) times" }
     # What is played: one in the folder of a shop.
-    $game = 'C:/Booki games/steamapps/common/Little Ship'; $null = New-Item -ItemType Directory -Force $game; Copy-Item C:/Windows/System32/mspaint.exe, C:/Windows/System32/notepad.exe, C:/Windows/System32/charmap.exe $game -ErrorAction SilentlyContinue
-    Rename-Item (Join-Path $game 'charmap.exe') 'ship.exe'; if (-not (& $song 'it sounds')) { Trouble 'game: the song did not sound before' }
+    $game = 'C:/Booki games/steamapps/common/Little Ship'; $null = New-Item -ItemType Directory -Force $game
+    # A game of nothing: a window. Windows' own programs do not open away from where they are.
+    $says = Join-Path $made 'ship.ps1'; Set-Content $says @'
+param($To)
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -OutputType WindowsApplication -OutputAssembly $To -TypeDefinition 'public static class Ship { [System.STAThread] public static void Main() { var one = new System.Windows.Forms.Form(); one.Text = "Little Ship"; one.StartPosition = System.Windows.Forms.FormStartPosition.Manual; one.Left = 420; one.Top = 60; one.Width = 420; one.Height = 300; System.Windows.Forms.Application.Run(one); } }'
+'@
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File $says "$game/ship.exe"
+    if (-not (Test-Path "$game/ship.exe")) { Trouble 'game: there is no game to try with' }
+    if (-not (& $song 'it sounds')) { Trouble 'game: the song did not sound before' }
     $ship = & $front (Join-Path $game 'ship.exe')
     Expect { & $song 'it is quiet' } 'game: the song stops by itself'; Start-Sleep -Milliseconds 600; Save-Picture 'signs-game'; $ship | Stop-Process -Force
   }
   # One that only Windows knows, by its own list.
-  $hop = 'C:\Booki games\hop.exe'; Copy-Item C:/Windows/System32/charmap.exe $hop -Force; $key = 'HKCU:/System/GameConfigStore/Children/0b00c1aa-0000-4000-8000-000000000001'; $null = New-Item -Force $key; $null = New-ItemProperty $key 'MatchedExeFullPath' -Value $hop.ToUpper() -Force
+  $hop = 'C:\Booki games\hop.exe'; Copy-Item 'C:/Booki games/steamapps/common/Little Ship/ship.exe' $hop -Force; $key = 'HKCU:/System/GameConfigStore/Children/0b00c1aa-0000-4000-8000-000000000001'; $null = New-Item -Force $key; $null = New-ItemProperty $key 'MatchedExeFullPath' -Value $hop.ToUpper() -Force
   Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
   Use-Booki 'played' @{ rules = @{ r1 = @{ on = $true; when = 'game'; theme = 'light' } } } {
     $plain = & $front 'C:/Windows/System32/charmap.exe'; Start-Sleep -Seconds 9
