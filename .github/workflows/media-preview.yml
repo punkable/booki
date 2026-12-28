@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: f6c14aea208db8d985680c47ea5fe6af9def1b84
+          ref: b8f6418534bc4c4ad440689130e50bdc311e056d
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
