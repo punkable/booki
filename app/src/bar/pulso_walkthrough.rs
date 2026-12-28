@@ -227,3 +227,93 @@ fn pulso_controls_preview() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "synthetic settings in the pinned Windows preview build"]
+fn pulso_settings_preview() -> Result<()> {
+    use crate::bar::{parts, prefs};
+    let cfg = crate::config::Config {
+        theme: "dark".into(),
+        surface_style: "solid".into(),
+        material_strength: 100,
+        color_source: "custom".into(),
+        accent: "#efaf79".into(),
+        media_tools: crate::config::MediaTools {
+            pulso: true,
+            estudio: true,
+            mic: true,
+            qhd: true,
+            fast: true,
+            encoder: "auto".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut skin = skin::skin(&cfg, &Default::default(), 12);
+    skin.fill = ([32; 3], 1.);
+    let now = serde_json::to_value(cfg).unwrap();
+    let mut prefs = prefs::Prefs {
+        page: "pulso",
+        ..Default::default()
+    };
+    prefs.facts.tools = Some(vec![prefs::tools::Tool {
+        id: "ffmpeg".into(),
+        installed: true,
+        ..Default::default()
+    }]);
+    for i in 0..2 {
+        prefs.facts.screens.push(prefs::Screen {
+            index: i,
+            name: format!("Monitor {}", i + 1),
+            size: [2560, 1440],
+            primary: i == 0,
+        });
+    }
+    for (step, page, down) in [
+        (8, "pulso", false),
+        (9, "pulso", true),
+        (10, "estudio", false),
+    ] {
+        prefs.page = page;
+        let sheet = prefs::tests::drawn(&prefs, &now, 1120., "es");
+        let scroll = if down { sheet.beyond() } else { 0. };
+        let data = paint::snapshot(1120, 760, |pen| {
+            pen.plate([0., 0., 1120., 760.], Corner::Round(0.), skin.fill)?;
+            let mood = parts::Mood {
+                skin: &skin,
+                find: &|_| None,
+                over: false,
+                pressed: false,
+                focus: false,
+                grow: 0.,
+                turn: 1.,
+                slides: None,
+                field: None,
+                hint: &sheet.hint,
+                caret: false,
+                shift: 0.,
+                nested: None,
+            };
+            for cell in &sheet.cells {
+                let at = sheet.seen(cell, scroll);
+                if cell.fixed {
+                    parts::cell(pen, cell, at, &mood)?;
+                } else if at[1] + at[3] > sheet.view[0] && at[1] < 760. {
+                    pen.clipped([0., sheet.view[0], 1120., sheet.view[1]], |p| {
+                        parts::cell(p, cell, at, &mood)
+                    })?;
+                }
+            }
+            Ok(())
+        })?;
+        image::save_buffer(
+            std::env::temp_dir().join(format!("pulso-step-{step}.png")),
+            &data,
+            1120,
+            760,
+            image::ColorType::Rgba8,
+        )
+        .unwrap();
+    }
+    Ok(())
+}

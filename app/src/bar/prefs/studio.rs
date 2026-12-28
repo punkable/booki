@@ -393,7 +393,7 @@ pub(super) fn page(to: &mut Build) {
                 (to.t("pulso.takes"), "MP4"),
                 to.t("pulso.openEditor"),
                 Kind::Primary,
-                call("media-command", "TIMELINE"),
+                call("media-command", "TAKES"),
             );
         }
         to.end("");

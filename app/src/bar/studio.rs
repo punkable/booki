@@ -641,7 +641,8 @@ mod worker {
                 MODE.fetch_xor(true, Ordering::Relaxed);
                 tell(Tell::Studio);
             }
-            "TIMELINE" if opts.estudio => {
+            "TIMELINE" | "TAKES" if opts.estudio => {
+                let show_takes = action == "TAKES";
                 static OPEN: AtomicBool = AtomicBool::new(false);
                 if OPEN.swap(true, Ordering::AcqRel) {
                     return;
@@ -655,6 +656,7 @@ mod worker {
                                 Some(PathBuf::from(&opts.folder))
                             };
                             cmd.env_remove("PULSO_LIBRARY");
+                            cmd.env("PULSO_SHOW_TAKES", if show_takes { "1" } else { "0" });
                             if let Some(path) = library {
                                 cmd.env("PULSO_LIBRARY", path);
                             }
