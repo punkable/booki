@@ -105,6 +105,9 @@ impl Rule {
             // The first: another profile brings how all the rest is.
             does.push(Do::Profile(name.into()));
         }
+        if let Some(theme) = path("theme").filter(|one| matches!(*one, "light" | "dark")) {
+            does.push(Do::Theme(theme.into()));
+        }
         if all["quiet"] == true {
             does.push(Do::Quiet);
         }
@@ -113,9 +116,6 @@ impl Rule {
         }
         if all["pause"] == true {
             does.push(Do::Pause);
-        }
-        if let Some(theme) = path("theme").filter(|one| matches!(*one, "light" | "dark")) {
-            does.push(Do::Theme(theme.into()));
         }
         if let Some(lights) = path("lights") {
             does.push(Do::Lights(lights.into()));
@@ -535,11 +535,14 @@ fn does(one: &Do) -> Option<Was> {
 }
 /// The theme a rule has just put on, not to be told as a change of the person.
 static WORN: Mutex<Option<String>> = Mutex::new(None);
-fn wear(theme: &str) -> Result<config::Config, String> {
+fn wear(theme: &str) -> Result<(), String> {
     if let Ok(mut worn) = WORN.lock() {
         *worn = Some(theme.into());
     }
-    config::patch(json!({ "theme": theme }))
+    config::patch(json!({ "theme": theme }))?;
+    // Who saves it is who tells the dock.
+    crate::bar::look_again();
+    Ok(())
 }
 pub(crate) fn wore(theme: &str) -> bool {
     let worn = WORN.lock().ok().and_then(|mut worn| worn.take());
@@ -673,8 +676,17 @@ pub(crate) fn start() {
                 }
                 for at in begins {
                     let rule = &rules[at];
+                    // How the dock looks first, so that it is told with those
+                    // clothes; and before there is quiet, or it would not be.
+                    let looks = |one: &&Do| matches!(one, Do::Profile(_) | Do::Theme(_));
+                    let clothes = rule.does.iter().take_while(looks).count();
+                    let (clothes, rest) = rule.does.split_at(clothes);
+                    let mut was: Vec<Was> = clothes.iter().filter_map(does).collect();
+                    if !was.is_empty() {
+                        std::thread::sleep(Duration::from_millis(300)); // until it is dressed
+                    }
                     say(rule);
-                    let was = rule.does.iter().filter_map(does).collect();
+                    was.extend(rest.iter().filter_map(does));
                     log::info!("rules: {} began", rule.id);
                     runs.push(Runs {
                         rule: rule.clone(),

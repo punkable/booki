@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.6.0/Booki_2.6.0_x64-setup.exe"><b>Download for Windows v2.6.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.6.0/Booki_2.6.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.6.0.md">What's new v2.6.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.7.0/Booki_2.7.0_x64-setup.exe"><b>Download for Windows v2.7.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.7.0/Booki_2.7.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.7.0.md">What's new v2.7.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -65,12 +65,13 @@ Booki is a capybara, and the dock is her pond. Capybaras get on with everybody a
 | **Dock** | Apps, folders, files, websites and widgets on any edge of any screen. It hides when a window needs the space, or never. |
 | **Groups** | Drop one app on another. Name it, colour it, open everything in it at once. |
 | **Folders** | The whole folder inside Booki: look, search, sort, preview, copy, paste, rename, throw away and undo, and drag files out, without opening Explorer. Put a messy one in order, by type, by month or by its names: you see it before, and it can be undone. |
-| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, OpenCode and the Assistant. Each in several shapes, chosen over the dock itself. |
+| **Widgets** | Clock, calendar, weather, music, volume, system, battery, devices, Wi-Fi, Bluetooth, updates, focus and tasks, notes, clipboard, downloads, mail (Godwit), messages (ZapFast, WhatsApp), meetings (Anarlog), OpenCode and the Assistant. Each in several shapes, chosen over the dock itself. |
 | **Notch** | What is going on while the dock is hidden, and a tray to leave files on. |
 | **Launcher** | `Ctrl` + `Alt` + `Space`: apps, windows, files, sums, conversions, and what you write: *mute in 20 min*, *gym at 8*, *icon size*. With your OpenCode plan, *reply yes, but better on Thursday* is a text ready to copy. |
 | **Profiles** | One dock for work and another for play: by hand, by the hour, or when you connect a monitor, put your headphones on or open a game. Each says why it is on. The Assistant makes one from a sentence. |
+| **Rules** | *When I play, no notifications and the mouse at 1600.* Said once, in your words with your OpenCode plan, or by hand without it. When it is over, everything goes back to how it was. |
 | **Look** | Ink, glass, solid or nothing at all; light, dark, or the colours of your wallpaper. |
-| **Plugins** | Only if you want them: downloads, app updates, temperatures, headset battery, RGB lights. It gets on with Blip and Hex. |
+| **Plugins** | Only if you want them, and only what gives the dock something: downloads, app updates, temperatures, headset battery, your lights (OpenRGB), your Logitech mouse (OpenLogi). It gets on with Blip and Hex. |
 
 It learns what you open and when, and suggests it, without a word leaving your PC. Its ideas are yours and have your numbers: a dock for your mornings, or an app you use every day and is inside a group. It speaks English, Spanish, Portuguese, French and German.
 
@@ -209,25 +210,28 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.6.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.7.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.6.0
+## What's new in 2.7.0
 
-More yours, and each thing in its own way
+It does it by itself, and gives it all back
 
-- Home gives you ideas from how you use your PC, with their numbers: a dock with only the apps of your mornings at those hours, one you open every day and is inside a group, or two that you open one after the other and are far apart. Say no to one and it does not come back.
-- With your OpenCode Go plan it can think of more for you. Before asking you read the whole list of what goes: your apps, on how many days and at what hours.
-- Write it for me: type “reply yes, but better on Thursday” in the launcher and the text is there to copy. Then shorter, more formal or in another language. Only what you type goes to OpenCode.
-- Put a messy folder in order, by type or by month, all on your PC. You see what would go where, leave out what you want, and only then it is done. It deletes nothing, writes over nothing, and can be undone, also another day.
-- With your OpenCode plan it also goes by what the names say: bills, a course, a trip, with clearer names if you want them. Only the names go, and you read them before.
-- Folders of Windows, of programs and of projects are left alone, and so are downloads on their way.
-- A folder shows all it has: from 81 things on, the rest was not seen.
-- What you open says where it comes from: a folder or a group unfolds from its icon, a menu from where you point, and the launcher settles where it is.
-- Going into a folder, back, or to another month moves only what is inside: forward one way, back the other. A folder of a group opens in the same panel, with the way back, and one is where one was.
+- Say what you want while you play, while a program is open, at certain hours, with your headphones, with another screen or with little battery. Your OpenCode plan is only used to understand the phrase. You see the rule before you turn it on.
+- Or make it by hand, without AI: notifications, volume, music, theme, profile, lights, speed of the mouse, or a program to open.
+- It works on your PC alone. When it is over all goes back to how it was, also if you turned the PC off in the middle; and “Not now” stops it that time.
+- A photo looks like a photo, a colour like its colour, a link says where it goes. The card says when it is copied, and stays where it was.
+- Pick several with Ctrl and copy them as one, keep one for good with a name, or drag it into another program.
+- Mail: the last of Godwit, in short, with an answer to begin with, and who fills your mail, to clean it with a way back. Booki never sends one.
+- Messages: the last of ZapFast or WhatsApp, from the notices of Windows, only if you turn it on, and never on the disk. Meetings: what came out of them in Anarlog, and its tasks to yours.
+- OpenLogi: the battery and the speed of your Logitech mouse, on the dock. OpenRGB: your lights change without opening its window. The page of plugins has only what gives Booki something.
+- A click on the notch no longer moves the film you are watching: its bar only shows where it is. If you want to move it, choose it in Notch.
+- A double click by habit counts as one, the gestures can be turned off, and you choose what the notch shows when you listen, when you watch and at rest.
+- Folders open whole and in order, with the folders first, and going into one no longer moves things about.
+- Every corner follows how round your dock is, and turns around the same point.
 
-[Full release notes](docs/releases/v2.6.0.md)
+[Full release notes](docs/releases/v2.7.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -235,9 +239,9 @@ More yours, and each thing in its own way
 
 | Version | What changed |
 |---|---|
+| [2.6.0](docs/releases/v2.6.0.md) | More yours, and each thing in its own way |
 | [2.5.0](docs/releases/v2.5.0.md) | It understands what you want to do |
 | [2.4.0](docs/releases/v2.4.0.md) | Quick, and soft to the eye |
-| [2.3.1](docs/releases/v2.3.1.md) | Quick, calm and in its place |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

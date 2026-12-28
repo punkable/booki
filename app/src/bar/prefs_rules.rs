@@ -194,7 +194,7 @@ impl Stage {
                 apps.sort_by_key(|(name, _)| crate::util::plain(name));
                 let mut all: Vec<(Value, String)> = Vec::new();
                 if about != "app" {
-                    let none = super::desk::text("rule.leave").to_string();
+                    let none = super::desk::text("rule.none").to_string();
                     all.push((Value::Null, none));
                 }
                 let apps = apps.into_iter().take(300);

@@ -1511,6 +1511,7 @@ export default {
   "rule.lights": "Lumières",
   "rule.music": "Musique",
   "rule.name": "Nom",
+  "rule.none": "Aucun",
   "rule.notNow": "Pas maintenant",
   "rule.open": "Ouvrir un logiciel",
   "rule.pick.app": "Tant qu'un logiciel est ouvert",

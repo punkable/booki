@@ -222,7 +222,7 @@ fn form(to: &mut Build, rule: &Rule) {
     }
     let opens = to.text("rule.openName", "").to_string();
     let hint = if opens.is_empty() {
-        to.t("rule.leave")
+        to.t("rule.none")
     } else {
         &opens
     };
