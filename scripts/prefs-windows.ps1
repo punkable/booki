@@ -1,7 +1,7 @@
 # Settings drawn by Rust on a real Windows: a picture of each page, and its
 # controls used as a hand, a keyboard and a screen reader do. Runs Booki Dev.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'mind', 'assistant', 'activity', 'learning', 'plugins', 'updates', 'system', 'about'))
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only = '', [string[]]$Pages = @('home', 'apps', 'widgets', 'dock', 'notch', 'appearance', 'profiles', 'mind', 'assistant', 'rules', 'activity', 'learning', 'plugins', 'updates', 'system', 'about'))
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out

@@ -237,20 +237,22 @@ impl Stage {
                 return self.help_failed(&error);
             }
         };
-        match rules::clean(&answer, &text, &known) {
-            Some(rule) => {
-                open.state.written.clear();
-                open.state.writing = "search";
-                if self.add_rule(rule, false) {
-                    return self.see_rule();
-                }
-                self.rule_wrong(super::desk::text("rules.many").into());
-            }
-            None => {
-                let says = text_of(&answer, "no", 200);
-                self.rule_wrong(says.unwrap_or_else(|| super::desk::text("rules.unclear").into()));
-            }
+        let lacks = rules::missing(&answer, &known).map(|name| {
+            let words = super::words::words(native_text::current());
+            words.with("rules.noSuch", "name", &name)
+        });
+        open.state.rule_wrong.clone_from(&lacks);
+        let Some(rule) = rules::clean(&answer, &text, &known) else {
+            let says = lacks.or_else(|| text_of(&answer, "no", 200));
+            self.rule_wrong(says.unwrap_or_else(|| super::desk::text("rules.unclear").into()));
+            return self.show_prefs(None);
+        };
+        open.state.written.clear();
+        open.state.writing = "search";
+        if self.add_rule(rule, false) {
+            return self.see_rule();
         }
+        self.rule_wrong(super::desk::text("rules.many").into());
         self.show_prefs(None);
     }
     /// The one that is open, brought into sight.

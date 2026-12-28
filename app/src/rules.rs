@@ -265,6 +265,25 @@ pub(crate) fn clean(answer: &Value, said: &str, known: &Known) -> Option<Value> 
     (!read.does.is_empty()).then_some(rule)
 }
 
+/// What was named and is not here: it is said, and not left out in silence.
+pub(crate) fn missing(answer: &Value, known: &Known) -> Option<String> {
+    let has = |all: &[String], name: &str| {
+        let name = name.to_lowercase();
+        all.iter().any(|one| one.to_lowercase() == name)
+    };
+    ["app", "open", "profile", "lights"]
+        .into_iter()
+        .find_map(|key| {
+            let name = short(&answer[key], 60)?;
+            let here = match key {
+                "profile" => has(&known.profiles, &name),
+                "lights" => name == "off" || has(&known.lights, &name),
+                _ => crate::bar::app_named(&name, &known.apps).is_some(),
+            };
+            (!here).then_some(name)
+        })
+}
+
 /// A name for a new one, after those there are.
 pub(crate) fn fresh(kept: &Map<String, Value>) -> String {
     let nth = |id: &String| id.strip_prefix('r')?.parse::<u32>().ok();
@@ -729,6 +748,10 @@ mod tests {
         assert!(read
             .told(en)
             .starts_with("No notifications · Volume at 100%"));
+        // The first that is not here is told by its name.
+        assert_eq!(missing(&answer, &known()).as_deref(), Some("Discord"));
+        let here = json!({ "app": "Steam", "lights": "off", "profile": "play" });
+        assert_eq!(missing(&here, &known()), None);
         // Something that is not on this PC, no hour, or nothing to do.
         for no in [
             json!({ "when": "app", "app": "Nothing", "quiet": true }),
