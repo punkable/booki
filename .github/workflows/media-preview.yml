@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: 182ea3161122894dcce988f939ddfd0a030e5ebc
+          ref: faab9185d87c03f3d356d8c8cdc7d3f5a4dee1bf
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
@@ -45,6 +45,18 @@ jobs:
             Copy-Item $file preview/media/
           }
       - run: cargo test --locked --manifest-path app/Cargo.toml --lib
+      - name: Exercise Pulso dock and second display with synthetic data
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path app/Cargo.toml --lib pulso_controls_preview -- --ignored
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($step in 0..7) {
+            $file = Join-Path ([IO.Path]::GetTempPath()) "pulso-step-$step.png"
+            $png = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+            for ($i = 0; $i -lt $png.Length; $i += 6000) {
+              Write-Output "DEMO-$step-$($png.Substring($i,[Math]::Min(6000,$png.Length-$i)))"
+            }
+          }
       - run: cargo build --locked --manifest-path app/Cargo.toml --release
       - run: Copy-Item app/target/release/booki-dock.exe preview/
       - uses: actions/upload-artifact@v7

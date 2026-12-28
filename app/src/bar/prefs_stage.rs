@@ -2473,6 +2473,9 @@ impl Stage {
                 }
                 let opts = serde_json::from_value(self.prefs_now()["mediaTools"].clone())
                     .unwrap_or_default();
+                if let Some(skin) = self.skin.as_ref() {
+                    super::studio::appearance(skin, self.world.animations);
+                }
                 super::studio::dispatch(&about, opts);
             }
             "lamps" => drop(spawn(crate::plugin_tools::rgb_open())),

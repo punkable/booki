@@ -1694,3 +1694,63 @@ impl Pixels {
         }
     }
 }
+
+/// Test pixels come only from the supplied drawing, never from the desktop.
+#[cfg(test)]
+pub(super) fn snapshot(
+    width: u32,
+    height: u32,
+    draw: impl FnOnce(&Pen) -> Result<()>,
+) -> Result<Vec<u8>> {
+    unsafe {
+        let gpu = device(true)?;
+        let on = drawing_device(&gpu)?.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+        let size = D2D_SIZE_U { width, height };
+        let bitmap = |options| {
+            on.CreateBitmap(
+                size,
+                None,
+                0,
+                &D2D1_BITMAP_PROPERTIES1 {
+                    pixelFormat: D2D1_PIXEL_FORMAT {
+                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                        alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                    },
+                    dpiX: 96.,
+                    dpiY: 96.,
+                    bitmapOptions: options,
+                    ..Default::default()
+                },
+            )
+        };
+        let image = bitmap(D2D1_BITMAP_OPTIONS_TARGET)?;
+        let cpu = bitmap(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW)?;
+        let text = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+        on.SetTarget(&image);
+        on.BeginDraw();
+        on.Clear(Some(&colour(([16, 17, 22], 1.))));
+        on.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        let drawn = draw(&Pen {
+            on: &on,
+            text: &text,
+            given: RefCell::default(),
+        });
+        on.EndDraw(None, None)?;
+        drawn?;
+        on.SetTarget(None);
+        cpu.CopyFromBitmap(None, &image, None)?;
+        let mut out = Vec::with_capacity((width * height * 4) as usize);
+        let map = cpu.Map(D2D1_MAP_OPTIONS_READ)?;
+        for row in 0..height {
+            let data = std::slice::from_raw_parts(
+                map.bits.add((row * map.pitch) as usize),
+                width as usize * 4,
+            );
+            for px in data.as_chunks::<4>().0 {
+                out.extend([px[2], px[1], px[0], 255]);
+            }
+        }
+        cpu.Unmap()?;
+        Ok(out)
+    }
+}

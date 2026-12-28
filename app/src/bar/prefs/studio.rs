@@ -368,7 +368,9 @@ pub(super) fn page(to: &mut Build) {
         meters(to);
         return;
     }
-    if active == State::Recording && !to.on("mediaTools.silent", false) {
+    if active.active() && super::super::studio::PRACTICE.load(Ordering::Acquire) {
+        to.notice(0, to.t("pulso.demoLive"), None);
+    } else if active == State::Recording && !to.on("mediaTools.silent", false) {
         meters(to);
     }
     if active != State::Idle {
@@ -380,6 +382,22 @@ pub(super) fn page(to: &mut Build) {
     }
     to.open();
     if !active.active() {
+        to.button(
+            (to.t("pulso.practice"), to.t("pulso.demoInfo")),
+            to.t("pulso.try"),
+            Kind::Plain,
+            call("media-command", "PRACTICE"),
+        );
+        if active == State::Saved && to.on("mediaTools.estudio", false) {
+            to.button(
+                (to.t("pulso.takes"), "MP4"),
+                to.t("pulso.openEditor"),
+                Kind::Primary,
+                call("media-command", "TIMELINE"),
+            );
+        }
+        to.end("");
+        to.open();
         to.toggle(
             "captureVisible",
             false,

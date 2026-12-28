@@ -21,6 +21,7 @@ pub(super) enum State {
 use State::*;
 static STATUS: AtomicU8 = AtomicU8::new(0);
 pub(super) static WINDOW_CAPTURE: AtomicBool = AtomicBool::new(false);
+pub(super) static PRACTICE: AtomicBool = AtomicBool::new(false);
 static MODE: AtomicBool = AtomicBool::new(false);
 pub(super) static TESTING: AtomicBool = AtomicBool::new(false);
 pub(super) static EXPORTING: AtomicBool = AtomicBool::new(false);
@@ -119,7 +120,7 @@ pub(super) fn controls(
     }
     layout_controls(tiles, words, opts, current, panel(), secondary);
 }
-fn layout_controls(
+pub(super) fn layout_controls(
     tiles: &mut Vec<Tile>,
     words: &Words,
     opts: &crate::config::MediaTools,
@@ -286,11 +287,25 @@ mod worker {
             .stderr(Stdio::null());
         Some(cmd)
     }
+    pub(in crate::bar) fn appearance(skin: &crate::bar::skin::Skin, animate: bool) {
+        let [r, g, b] = skin.mark;
+        let [fr, fg, fb] = skin.fill.0;
+        *LOOK.lock().unwrap_or_else(|e| e.into_inner()) = format!(
+            "{r},{g},{b},{fr},{fg},{fb},{},{},{}",
+            skin.radius.round() as i32,
+            skin.fill.1,
+            animate as u8
+        );
+    }
+    static LOOK: Mutex<String> = Mutex::new(String::new());
     fn program(editor: bool) -> Option<Command> {
         let mut cmd = binary(editor)?;
+        cmd.env("PULSO_LOOK", LOOK.lock().ok()?.as_str());
         let ffmpeg = plugins::own_executable(plugins::find("ffmpeg")?)?;
         if !editor {
-            cmd.arg(if WINDOW_CAPTURE.load(Ordering::Acquire) {
+            cmd.arg(if PRACTICE.load(Ordering::Acquire) {
+                "--practice"
+            } else if WINDOW_CAPTURE.load(Ordering::Acquire) {
                 "--window"
             } else {
                 "--primary"
@@ -613,9 +628,10 @@ mod worker {
                     tell(Tell::Studio);
                 });
             }
-            "START" | "WINDOW"
+            "START" | "WINDOW" | "PRACTICE"
                 if opts.pulso && !current.active() && !TESTING.load(Ordering::Acquire) =>
             {
+                PRACTICE.store(action == "PRACTICE", Ordering::Release);
                 MODE.store(true, Ordering::Relaxed);
                 WINDOW_CAPTURE.store(action == "WINDOW", Ordering::Release);
                 change(Starting);
@@ -729,7 +745,7 @@ mod worker {
     }
 }
 #[cfg(windows)]
-pub(super) use worker::{devices, dispatch};
+pub(super) use worker::{appearance, devices, dispatch};
 
 #[cfg(test)]
 mod tests {

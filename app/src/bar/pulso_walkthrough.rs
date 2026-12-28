@@ -1,0 +1,229 @@
+//! Spanish walkthrough fixture. Uses native controls, a generated picture and synthetic levels.
+use super::*;
+use crate::bar::{draw, paint, skin};
+use State::*;
+#[test]
+#[ignore = "requires Direct2D with WARP"]
+fn pulso_controls_preview() -> Result<()> {
+    let cfg = crate::config::Config {
+        theme: "dark".into(),
+        accent: "#f1ad75".into(),
+        color_source: "custom".into(),
+        ..Default::default()
+    };
+    let skin = skin::skin(&cfg, &Default::default(), 12);
+    let cfg = crate::config::MediaTools {
+        pulso: true,
+        estudio: true,
+        fast: true,
+        qhd: true,
+        mic: true,
+        ..Default::default()
+    };
+    let lang = words("es");
+    let look = draw::Look {
+        skin: &skin,
+        size: 54.,
+        gap: 6.,
+        edge: "bottom",
+        over: false,
+        pressed: false,
+        focus: false,
+        dots: false,
+        launching: false,
+        end: false,
+        goes: false,
+        still: true,
+        find: &|_| None,
+    };
+    let mut frame = Pixels {
+        width: 328,
+        height: 184,
+        data: vec![],
+    };
+    for y in 0..184i32 {
+        for x in 0..328i32 {
+            let sun = (x - 210).pow(2) + (y - 79).pow(2) < 34 * 34;
+            let rgb = if y > 129 + (x as f32 * 0.033).sin().mul_add(22., 0.) as i32 {
+                [39, 27, 59]
+            } else if y > 98 + (x as f32 * 0.044).cos().mul_add(15., 0.) as i32 {
+                [103, 61, 103]
+            } else if sun {
+                [255, 216, 149]
+            } else {
+                [73 + y as u8, 63 + y as u8 / 2, 147]
+            };
+            frame.data.extend([rgb[2], rgb[1], rgb[0], 255]);
+        }
+    }
+    for (step, (state, title, description, focus, elapsed, take)) in [
+        (
+            Idle,
+            "Entra en Pulso",
+            "Pulsa el capibara del dock. El círculo rojo abre los ajustes.",
+            "PREPARE",
+            0,
+            1,
+        ),
+        (
+            Idle,
+            "Mueve los mandos",
+            "Con dos pantallas, la flecha lleva los controles al otro monitor.",
+            "MOVE",
+            0,
+            1,
+        ),
+        (
+            Recording,
+            "Comprueba la toma",
+            "Al grabar la pantalla principal verás la imagen y los niveles de audio.",
+            "PAUSE",
+            8,
+            1,
+        ),
+        (
+            Paused,
+            "Pausa y reanuda",
+            "El triángulo continúa el mismo vídeo sin incluir la pausa.",
+            "RESUME",
+            8,
+            1,
+        ),
+        (
+            Recording,
+            "Corta cuando quieras",
+            "Las tijeras guardan la toma actual y preparan la siguiente.",
+            "CUT",
+            14,
+            1,
+        ),
+        (
+            Ready,
+            "Empieza otra toma",
+            "El contador vuelve a cero. Pulsa el triángulo para iniciar la toma 002.",
+            "RESUME",
+            0,
+            2,
+        ),
+        (
+            Recording,
+            "Termina la sesión",
+            "El cuadrado rojo guarda la última toma y devuelve el dock a tus apps.",
+            "STOP",
+            6,
+            2,
+        ),
+        (
+            Idle,
+            "Abre Estudio",
+            "Entra de nuevo en Pulso. Pulsa la claqueta y abre la línea de tiempo.",
+            "EDITOR",
+            0,
+            1,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut tiles = vec![];
+        studio::layout_controls(&mut tiles, lang, &cfg, state, true, Some(step >= 2));
+        let selected = tiles
+            .iter()
+            .position(|t| t.id == format!(":pulso:{focus}"))
+            .unwrap();
+        let data = paint::snapshot(1280, 720, |pen| {
+            let light = ([247, 247, 249], 1.);
+            let warm = ([250, 196, 137], 1.);
+            pen.glyph("pulso-pulso", [62., 42., 52., 52.], warm)?;
+            pen.words(
+                "Pulso   /   Booki",
+                [126., 42., 330., 52.],
+                Type::new(25., 600),
+                light,
+            )?;
+            pen.words(
+                &format!("0{}   /   08", step + 1),
+                [1100., 42., 140., 52.],
+                Type::new(20., 500),
+                warm,
+            )?;
+            pen.words(
+                title,
+                [60., 99., 1160., 68.],
+                Type::new(46., 600).centered(),
+                light,
+            )?;
+            pen.words(
+                description,
+                [30., 171., 1220., 42.],
+                Type::new(25., 400).centered(),
+                ([199, 201, 212], 1.),
+            )?;
+            if state == Recording {
+                studio::PEAKS[0].store(11800, Ordering::Relaxed);
+                studio::PEAKS[1].store(4600, Ordering::Relaxed);
+            }
+            if step >= 2 {
+                pen.moved([284., 242.], 2., |p| {
+                    Panel {
+                        skin: &skin,
+                        cfg: &cfg,
+                        lang,
+                        elapsed,
+                        take,
+                        state,
+                        frame: (state == Recording).then_some(&frame),
+                    }
+                    .paint(p)
+                })?;
+            } else {
+                pen.glyph(
+                    if step == 0 {
+                        "pulso-pulso"
+                    } else {
+                        "pulso-monitor"
+                    },
+                    [545., 269., 190., 190.],
+                    warm,
+                )?;
+            }
+            let w = tiles.len() as f32 * 60. + 18.;
+            let left = 640. - w;
+            pen.plate(
+                [left, 526., w * 2., 144.],
+                Corner::Soft(43.),
+                ([34, 35, 41], 1.),
+            )?;
+            pen.line(
+                [left, 526., w * 2., 144.],
+                Corner::Soft(43.),
+                1.,
+                ([80, 81, 87], 1.),
+            )?;
+            for (i, tile) in tiles.iter().enumerate() {
+                let x = left + 15. + i as f32 * 120.;
+                pen.moved([x, 528.], 2., |p| draw::tile(p, tile, 54., &look))?;
+                if selected == i {
+                    pen.line([x + 13., 541., 114., 114.], Corner::Soft(26.), 3., warm)?;
+                }
+            }
+            for n in 0..8 {
+                pen.plate(
+                    [485. + n as f32 * 40., 692., 30., 4.],
+                    Corner::Round(2.),
+                    if n == step { warm } else { ([68, 69, 75], 1.) },
+                )?;
+            }
+            Ok(())
+        })?;
+        image::save_buffer(
+            std::env::temp_dir().join(format!("pulso-step-{step}.png")),
+            &data,
+            1280,
+            720,
+            image::ColorType::Rgba8,
+        )
+        .unwrap();
+    }
+    Ok(())
+}

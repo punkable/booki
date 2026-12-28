@@ -125,6 +125,7 @@ impl Stage {
         let state = studio::state();
         let active = state == State::Recording;
         let preview = active
+            && !studio::PRACTICE.load(Ordering::Acquire)
             && !studio::WINDOW_CAPTURE.load(Ordering::Acquire)
             && !self.cfg.media_tools.no_preview;
         if !preview {
@@ -187,8 +188,6 @@ impl Stage {
         }
         let (surface, _) = self.monitor.canvas.as_ref().unwrap();
         let lang = words(native_text::current());
-        let ink = (skin.ink, 1.);
-        let soft = (skin.ink, 0.76);
         let (elapsed, take) = if !state.active() {
             (0, 1)
         } else {
@@ -199,108 +198,16 @@ impl Stage {
             )
         };
         self.paint.draw(surface, scale, |pen| {
-            let whole = [0.5, 0.5, 355., 127.];
-            let radius = Corner::Soft(skin.radius.min(24.));
-            pen.plate(
-                whole,
-                radius,
-                (
-                    if skin.dark {
-                        [33, 34, 39]
-                    } else {
-                        [249, 249, 250]
-                    },
-                    1.,
-                ),
-            )?;
-            pen.line(whole, radius, 1., skin.line)?;
-            pen.plate([12., 12., 164., 92.], Corner::Soft(8.), ([17, 18, 21], 1.))?;
-            if let Some(frame) = frame {
-                let k = (164. / frame.width as f32).min(92. / frame.height as f32);
-                let (fw, fh) = (frame.width as f32 * k, frame.height as f32 * k);
-                pen.cover(
-                    frame,
-                    [94. - fw / 2., 58. - fh / 2., fw, fh],
-                    Corner::Round(5.),
-                )?;
-            } else {
-                pen.glyph(
-                    if state == State::Paused {
-                        "pulso-pausa"
-                    } else {
-                        "pulso-pulso"
-                    },
-                    [75., 39., 38., 38.],
-                    ([255; 3], 1.),
-                )?;
+            Panel {
+                skin,
+                cfg,
+                lang,
+                elapsed,
+                take,
+                state,
+                frame,
             }
-            let short = if state == State::Idle {
-                "pulso.mode"
-            } else {
-                state.label()
-            };
-            pen.words(
-                lang.get(short),
-                [188., 9., 156., 20.],
-                Type::new(13., 600),
-                ink,
-            )?;
-            let time = format!(
-                "{:02}:{:02}:{:02}  ·  #{take:03}",
-                elapsed / 3600,
-                elapsed / 60 % 60,
-                elapsed % 60
-            );
-            pen.words(&time, [188., 32., 158., 20.], Type::new(15., 600), ink)?;
-            let profile = format!(
-                "{}p  ·  {} fps",
-                if cfg.qhd { 1440 } else { 1080 },
-                if cfg.fast { 60 } else { 30 }
-            );
-            pen.words(
-                &profile,
-                [12., 105., 164., 19.],
-                Type::new(11., 500).centered(),
-                soft,
-            )?;
-            if cfg.silent {
-                pen.words(
-                    lang.get("pulso.silent"),
-                    [188., 62., 156., 22.],
-                    Type::new(12., 500),
-                    soft,
-                )?;
-            } else {
-                for (i, name) in ["PC", "MIC"].iter().enumerate() {
-                    if i == 1 && !cfg.mic {
-                        continue;
-                    }
-                    let raw = studio::PEAKS[i].swap(0, Ordering::Relaxed);
-                    let db = 20. * (raw.max(1) as f32 / 32768.).log10();
-                    let v = (1. + db / 60.).clamp(0., 1.);
-                    let y = 62. + i as f32 * 27.;
-                    pen.words(name, [188., y, 30., 18.], Type::new(10., 600), soft)?;
-                    pen.plate([220., y + 6., 80., 6.], Corner::Round(3.), (skin.ink, 0.14))?;
-                    if v > 0.02 {
-                        let color = if db > -1. {
-                            [226, 58, 68]
-                        } else if db > -8. {
-                            [213, 151, 50]
-                        } else {
-                            [29, 171, 120]
-                        };
-                        pen.plate([220., y + 6., 80. * v, 6.], Corner::Round(3.), (color, 1.))?;
-                    }
-                    let level = if raw == 0 {
-                        "−∞".into()
-                    } else {
-                        format!("{db:.0}")
-                    };
-                    pen.words(&level, [308., y, 39., 18.], Type::new(11., 500), soft)?;
-                }
-                pen.words("dBFS", [308., 106., 38., 16.], Type::new(9., 400), soft)?;
-            }
-            Ok(())
+            .paint(pen)
         })?;
         let place = [
             left.round() as i32,
@@ -441,3 +348,143 @@ fn sample([w, h]: [u32; 2]) -> Option<Pixels> {
         result
     }
 }
+
+struct Panel<'a> {
+    skin: &'a super::skin::Skin,
+    cfg: &'a crate::config::MediaTools,
+    lang: &'a super::words::Words,
+    elapsed: u64,
+    take: u32,
+    state: State,
+    frame: Option<&'a Pixels>,
+}
+impl Panel<'_> {
+    fn paint(self, pen: &super::paint::Pen) -> Result<()> {
+        let Self {
+            skin,
+            cfg,
+            lang,
+            elapsed,
+            take,
+            state,
+            frame,
+        } = self;
+        let ink = (skin.ink, 1.);
+        let soft = (skin.ink, 0.76);
+        let whole = [0.5, 0.5, 355., 127.];
+        let radius = Corner::Soft(skin.radius.min(24.));
+        pen.plate(
+            whole,
+            radius,
+            (
+                if skin.dark {
+                    [33, 34, 39]
+                } else {
+                    [249, 249, 250]
+                },
+                1.,
+            ),
+        )?;
+        pen.line(whole, radius, 1., skin.line)?;
+        pen.plate([12., 12., 164., 92.], Corner::Soft(8.), ([17, 18, 21], 1.))?;
+        if let Some(frame) = frame {
+            let k = (164. / frame.width as f32).min(92. / frame.height as f32);
+            let (fw, fh) = (frame.width as f32 * k, frame.height as f32 * k);
+            pen.cover(
+                frame,
+                [94. - fw / 2., 58. - fh / 2., fw, fh],
+                Corner::Round(5.),
+            )?;
+        } else {
+            pen.glyph(
+                if state == State::Paused {
+                    "pulso-pausa"
+                } else {
+                    "pulso-pulso"
+                },
+                [75., 39., 38., 38.],
+                ([255; 3], 1.),
+            )?;
+        }
+        let short = if studio::PRACTICE.load(Ordering::Acquire) && state == State::Recording {
+            "pulso.demoLive"
+        } else if state == State::Idle {
+            "pulso.mode"
+        } else {
+            state.label()
+        };
+        pen.words(
+            lang.get(short),
+            [188., 9., 156., 20.],
+            Type::new(13., 600),
+            ink,
+        )?;
+        let time = format!(
+            "{:02}:{:02}:{:02}  ·  #{take:03}",
+            elapsed / 3600,
+            elapsed / 60 % 60,
+            elapsed % 60
+        );
+        pen.words(&time, [188., 32., 158., 20.], Type::new(15., 600), ink)?;
+        let profile = format!(
+            "{}p  ·  {} fps",
+            if cfg.qhd { 1440 } else { 1080 },
+            if cfg.fast { 60 } else { 30 }
+        );
+        pen.words(
+            &profile,
+            [12., 105., 164., 19.],
+            Type::new(11., 500).centered(),
+            soft,
+        )?;
+        if studio::PRACTICE.load(Ordering::Acquire) && state.active() {
+            pen.words(
+                lang.get("pulso.demoSource"),
+                [188., 62., 156., 26.],
+                Type::new(12., 500),
+                soft,
+            )?;
+        } else if cfg.silent {
+            pen.words(
+                lang.get("pulso.silent"),
+                [188., 62., 156., 22.],
+                Type::new(12., 500),
+                soft,
+            )?;
+        } else {
+            for (i, name) in ["PC", "MIC"].iter().enumerate() {
+                if i == 1 && !cfg.mic {
+                    continue;
+                }
+                let raw = studio::PEAKS[i].swap(0, Ordering::Relaxed);
+                let db = 20. * (raw.max(1) as f32 / 32768.).log10();
+                let v = (1. + db / 60.).clamp(0., 1.);
+                let y = 62. + i as f32 * 27.;
+                pen.words(name, [188., y, 30., 18.], Type::new(10., 600), soft)?;
+                pen.plate([220., y + 6., 80., 6.], Corner::Round(3.), (skin.ink, 0.14))?;
+                if v > 0.02 {
+                    let color = if db > -1. {
+                        [226, 58, 68]
+                    } else if db > -8. {
+                        [213, 151, 50]
+                    } else {
+                        [29, 171, 120]
+                    };
+                    pen.plate([220., y + 6., 80. * v, 6.], Corner::Round(3.), (color, 1.))?;
+                }
+                let level = if raw == 0 {
+                    "−∞".into()
+                } else {
+                    format!("{db:.0}")
+                };
+                pen.words(&level, [308., y, 39., 18.], Type::new(11., 500), soft)?;
+            }
+            pen.words("dBFS", [308., 106., 38., 16.], Type::new(9., 400), soft)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "pulso_walkthrough.rs"]
+mod walkthrough;
