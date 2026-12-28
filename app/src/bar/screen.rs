@@ -63,6 +63,7 @@ pub(crate) enum Tell {
     /// The settings, what is pinned or the screens are different.
     Settings,
     Said(News),
+    Studio,
     Found(Picture, Option<Pixels>),
     /// The weather of a place, or that it could not be asked.
     Weather(String, std::result::Result<Weather, ()>),
@@ -581,6 +582,12 @@ impl Stage {
         let (mut again, mut settings) = (false, false);
         for tell in tells {
             match tell {
+                Tell::Studio => {
+                    again = true;
+                    if self.desk.prefs.is_some() {
+                        self.show_prefs(None);
+                    }
+                }
                 Tell::Settings => {
                     self.pictures.retry();
                     settings = true;
@@ -810,7 +817,12 @@ impl Stage {
 
     /// The screen the dock is on: what is free of it, in pixels, and its scale.
     fn screen(&self) -> Option<([f32; 4], f32)> {
-        let monitor = dock_window::pick_monitor()?;
+        let monitor = if super::studio::panel() {
+            win::displays::displays().into_iter().find(|m| !m.primary)
+        } else {
+            None
+        }
+        .or_else(dock_window::pick_monitor)?;
         let (at, size) = (monitor.position(), monitor.size());
         let middle = (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2);
         let (x, y, w, h) = win::work_area_ex(middle.0, middle.1, self.cfg.taskbar_follow)
@@ -856,7 +868,8 @@ impl Stage {
         let (live, pins) = (&self.cfg.notch_live, &self.cfg.pinned);
         let seen = &self.around.readings;
         self.notch.sight.rest = super::rests::rest(live, pins, seen, &self.said_at, language);
-        let tiles = tiles(&self.cfg, &self.around, self.said_at, language);
+        let mut tiles = tiles(&self.cfg, &self.around, self.said_at, language);
+        super::studio::controls(&mut tiles, language);
         self.area = area;
         self.scale_now = scale;
         let lengths: Vec<_> = tiles.iter().map(|tile| tile.length).collect();

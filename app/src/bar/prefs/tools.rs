@@ -92,6 +92,19 @@ pub(super) fn page(to: &mut Build) {
         super::told::empty(to, to.t("plugins.looking"));
         return to.end("");
     };
+    super::studio::switches(to);
+    if (to.on("mediaTools.pulso", false) || to.on("mediaTools.estudio", false))
+        && !known.iter().any(|t| t.id == "ffmpeg" && t.installed)
+    {
+        to.open();
+        to.button(
+            ("FFmpeg", to.t("pulso.needs")),
+            to.t("plugins.turnOn"),
+            Kind::Plain,
+            act("tool-get", "ffmpeg"),
+        );
+        to.end("");
+    }
     let of = |id: &str| known.iter().find(|tool| tool.id == id).cloned();
     for (glyph, title, some) in [
         ("sliders", "plugins.handled", &HANDLED[..]),

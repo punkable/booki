@@ -446,6 +446,7 @@ pub(crate) fn glyph_of(widget: &str) -> &'static str {
         "notes" => "note",
         "clipboard" => "clipboard",
         "focus" => "timer",
+        "pulso" => "camera",
         "collector" => "download",
         "updates" => "refresh",
         "lighting" => "lightbulb",
@@ -1110,6 +1111,14 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             card.body = Body::Lines {
                 value: value.into(),
                 label: on.words.get("w.bluetooth").into(),
+            };
+        }
+        "pulso" => {
+            let current = super::studio::state();
+            card.hint = on.words.get("widget.pulsoDesc").into();
+            card.body = Body::Lines {
+                value: on.words.get(current.label()).into(),
+                label: "Pulso".into(),
             };
         }
         "winsettings" => {

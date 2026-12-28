@@ -558,6 +558,14 @@ impl Stage {
             return;
         };
         self.hint.hide();
+        if let Some(action) = tile
+            .id
+            .strip_prefix(":pulso:")
+            .filter(|_| matches!(tile.face, Face::Action { .. }) && self.pin(&tile.id).is_none())
+        {
+            super::studio::dispatch(action, self.cfg.media_tools.clone());
+            return;
+        }
         if self.picks_for_gallery(at, held) {
             return;
         }
@@ -605,6 +613,13 @@ impl Stage {
                     let keyboard = self.focus.is_some();
                     self.open_flyout(&pin.id, anchor, keyboard);
                 }
+            }
+            "widget" if cards::widget_of(&pin) == "pulso" => {
+                self.open_prefs(Some(if self.cfg.media_tools.pulso {
+                    "pulso"
+                } else {
+                    "plugins"
+                }))
             }
             "widget" => {
                 if self.desk.closed.take().as_ref() == Some(&pin.id) {

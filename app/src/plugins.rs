@@ -89,7 +89,7 @@ pub fn executable(plugin: &Plugin) -> Option<PathBuf> {
 }
 
 /// The copy Booki downloaded and verified into its own folder.
-fn own_executable(plugin: &Plugin) -> Option<PathBuf> {
+pub(crate) fn own_executable(plugin: &Plugin) -> Option<PathBuf> {
     if plugin.external {
         let path = dirs::data_local_dir()?.join("Microsoft/WindowsApps/winget.exe");
         return path.is_file().then_some(path);

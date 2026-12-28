@@ -114,6 +114,8 @@ pub(crate) enum Fact {
     Copy(crate::keeper::How),
     Deleted(Vec<(String, String)>),
     Tools(Vec<tools::Tool>),
+    Endpoints(Vec<(String, String, String)>),
+    Levels(bool, u16),
     /// One of them ended what it was doing, well or not.
     ToolDone(String, Option<String>),
     Recovery(Option<(String, bool)>),
@@ -535,6 +537,7 @@ impl Stage {
                 super::prefs_rules::ask();
             }
             "plugins" => ask_tools(),
+            "pulso" if self.cfg.media_tools.pulso => super::studio::devices(),
             "assistant" => {
                 if let Some(open) = &mut self.desk.prefs {
                     if open.state.written.is_empty() && !self.desk.chat.kept.is_empty() {
@@ -672,6 +675,13 @@ impl Stage {
             Fact::Copy(how) => facts.copy = how,
             Fact::Deleted(all) => facts.deleted = all,
             Fact::Tools(all) => facts.tools = Some(all),
+            Fact::Endpoints(all) => facts.endpoints = all,
+            Fact::Levels(mic, peak) => {
+                if open.state.page != "pulso" {
+                    return;
+                }
+                facts.levels[usize::from(mic)] = peak;
+            }
             Fact::ToolDone(id, why) => {
                 facts.busy.retain(|one| *one != id);
                 facts.trouble.retain(|(one, _)| *one != id);
@@ -2426,6 +2436,28 @@ impl Stage {
             "restore-updates" => {
                 self.set_pref("ignoredUpdates", json!([]));
                 self.keep_prefs();
+            }
+            "media-folder" => {
+                std::thread::spawn(|| {
+                    if let Some(path) = crate::host::pick(true, "Pulso", None) {
+                        know(Fact::Chosen(
+                            "mediaTools.folder",
+                            path.to_string_lossy().into_owned().into(),
+                        ));
+                    }
+                });
+            }
+            "media-pin" => {
+                self.add_pin(new_widget("pulso"));
+                return;
+            }
+            "media-command" => {
+                if about == "START" && !self.arm("media-command", ARMED) {
+                    return self.show_prefs(None);
+                }
+                let opts = serde_json::from_value(self.prefs_now()["mediaTools"].clone())
+                    .unwrap_or_default();
+                super::studio::dispatch(&about, opts);
             }
             "lamps" => drop(spawn(crate::plugin_tools::rgb_open())),
             "clear-clips" => {

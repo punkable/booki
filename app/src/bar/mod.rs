@@ -104,6 +104,8 @@ mod pins;
 mod prefs;
 #[cfg(debug_assertions)]
 mod pretend;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod studio;
 #[cfg(windows)]
 pub(crate) use prefs_stage::NEWS;
 #[cfg(windows)]

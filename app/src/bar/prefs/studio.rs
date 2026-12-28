@@ -1,0 +1,311 @@
+use super::super::sheet::{Act, Kind};
+use super::super::studio::{state, State, EXPORTING};
+use super::{build::Build, Pref};
+use std::sync::atomic::Ordering;
+
+fn call(what: &'static str, id: &str) -> Act {
+    Act::Pref(Pref::Do(what, id.into()))
+}
+
+pub(super) fn switches(to: &mut Build) {
+    to.open();
+    if !state().active() {
+        to.toggle("mediaTools.pulso", false, "Pulso", to.t("widget.pulsoDesc"));
+    }
+    if !EXPORTING.load(Ordering::Relaxed) {
+        to.toggle("mediaTools.estudio", false, "Estudio", to.t("pulso.edit"));
+    }
+    if to.on("mediaTools.pulso", false) {
+        to.leads("Pulso", "", "pulso");
+    }
+    if to.on("mediaTools.estudio", false) {
+        to.leads("Estudio", "", "estudio");
+    }
+    to.end("");
+}
+
+fn devices(to: &mut Build, mic: bool) {
+    let (kind, path, loss, label) = if mic {
+        (
+            "mic",
+            "mediaTools.input",
+            "mediaTools.micLoss",
+            "pulso.input",
+        )
+    } else {
+        (
+            "pc",
+            "mediaTools.output",
+            "mediaTools.pcLoss",
+            "pulso.output",
+        )
+    };
+    let mut all = vec![("".into(), to.t("pulso.default").into())];
+    all.extend(
+        to.state
+            .facts
+            .endpoints
+            .iter()
+            .filter(|(dir, ..)| dir == kind)
+            .map(|(_, id, name)| (serde_json::Value::String(id.clone()), name.clone())),
+    );
+    let now = serde_json::Value::String(to.text(path, "").into());
+    if !all.iter().any(|(id, _)| *id == now) {
+        all.push((now.clone(), to.t("pulso.lost").into()));
+    }
+    to.choose(super::build::Choice { path, now, all }, to.t(label), "");
+    let value = to.text(loss, if mic { "default" } else { "retry" });
+    let all = [
+        ("default", "pulso.default"),
+        ("retry", "pulso.retry"),
+        ("stop", "pulso.stop"),
+    ]
+    .map(|(id, key)| (id.into(), to.t(key).into()))
+    .to_vec();
+    to.choose(
+        super::build::Choice {
+            path: loss,
+            now: value.into(),
+            all,
+        },
+        to.t("pulso.loss"),
+        "",
+    );
+}
+fn meters(to: &mut Build) {
+    for mic in [false, true] {
+        if mic && !to.on("mediaTools.mic", false) {
+            continue;
+        }
+        let peak = to.state.facts.levels[usize::from(mic)];
+        let db = if peak == 0 {
+            "−∞".into()
+        } else {
+            format!("{:.0}", 20. * (peak as f32 / 32768.).log10())
+        };
+        let blocks = ((peak as f32 / 32768.).sqrt() * 16.).round().min(16.) as usize;
+        let line = format!(
+            "{}   {}{}   {} dBFS",
+            if mic { to.t("pulso.input") } else { "PC" },
+            "▰".repeat(blocks),
+            "▱".repeat(16 - blocks),
+            db
+        );
+        to.notice(if peak > 31000 { 2 } else { 0 }, &line, None);
+    }
+}
+fn button(to: &mut Build, key: &str, cmd: &str) {
+    to.button(
+        (to.t(key), ""),
+        to.t(key),
+        Kind::Primary,
+        call("media-command", cmd),
+    );
+}
+pub(super) fn page(to: &mut Build) {
+    let editor = to.state.page == "estudio";
+    let (title, hint, available) = if editor {
+        (
+            "Estudio",
+            "pulso.edit",
+            option_env!("BOOKI_ESTUDIO_SHA256").is_some(),
+        )
+    } else {
+        (
+            "Pulso",
+            "widget.pulsoDesc",
+            option_env!("BOOKI_PULSO_SHA256").is_some(),
+        )
+    };
+    to.title(
+        if editor { "lib:video" } else { "camera" },
+        title,
+        to.t(hint),
+    );
+    let active = state();
+    if !to.on(
+        if editor {
+            "mediaTools.estudio"
+        } else {
+            "mediaTools.pulso"
+        },
+        false,
+    ) && !active.active()
+    {
+        to.open();
+        to.leads(to.t("plugins.title"), "", "plugins");
+        to.end("");
+        return;
+    }
+    if !available {
+        to.notice(0, to.t("pulso.build"), None);
+        return;
+    }
+    if !active.active()
+        && !to
+            .state
+            .facts
+            .tools
+            .iter()
+            .flatten()
+            .any(|t| t.id == "ffmpeg" && t.installed)
+    {
+        to.open();
+        to.leads("FFmpeg", to.t("pulso.needs"), "plugins");
+        to.end("");
+        return;
+    }
+    if editor {
+        if EXPORTING.load(Ordering::Acquire) {
+            to.notice(0, to.t("pulso.wait"), None);
+            return;
+        }
+        to.open();
+        to.toggle("mediaTools.vertical", false, "9:16", "16:9");
+        if to.on("mediaTools.vertical", false) {
+            to.toggle(
+                "mediaTools.crop",
+                false,
+                to.t("pulso.crop"),
+                to.t("pulso.blur"),
+            );
+        }
+        to.toggle("mediaTools.exportQhd", false, "1440p · QHD", "1080p");
+        let effect = to.text("mediaTools.transition", "none");
+        let all = [
+            ("none", "pulso.single"),
+            ("fade", "pulso.fade"),
+            ("dissolve", "pulso.dissolve"),
+            ("slide", "pulso.slide"),
+        ]
+        .map(|(id, key)| (id.into(), to.t(key).into()))
+        .to_vec();
+        to.choose(
+            super::build::Choice {
+                path: "mediaTools.transition",
+                now: effect.into(),
+                all,
+            },
+            to.t("pulso.transition"),
+            "",
+        );
+        if effect != "none" {
+            to.segments(
+                "mediaTools.duration",
+                to.text("mediaTools.duration", "400"),
+                (to.t("pulso.duration"), "30 fps"),
+                &[("200", "0.2 s"), ("400", "0.4 s"), ("800", "0.8 s")],
+            );
+        } else {
+            to.toggle(
+                "mediaTools.overlay",
+                false,
+                to.t("pulso.overlay"),
+                "PNG · JPG · MP4 · MOV",
+            );
+            to.toggle(
+                "mediaTools.music",
+                false,
+                to.t("pulso.music"),
+                "WAV · MP3 · M4A · FLAC · OGG",
+            );
+        }
+        to.toggle("mediaTools.quiet", false, to.t("pulso.quiet"), "");
+        to.end("");
+        to.open();
+        button(to, "pulso.export", "EXPORT");
+        to.end("");
+        return;
+    }
+    if super::super::studio::TESTING.load(Ordering::Acquire) {
+        to.notice(0, to.t("pulso.testing"), None);
+        meters(to);
+        return;
+    }
+    if active == State::Recording && !to.on("mediaTools.silent", false) {
+        meters(to);
+    }
+    if active != State::Idle {
+        to.notice(
+            if active == State::Failed { 3 } else { 0 },
+            to.t(active.label()),
+            None,
+        );
+    }
+    to.open();
+    if !active.active() {
+        to.toggle("mediaTools.fast", false, "60 fps", "30 fps");
+        to.toggle("mediaTools.qhd", false, "1440p · QHD", "1080p");
+        to.toggle("mediaTools.silent", false, to.t("pulso.silent"), "");
+        if !to.on("mediaTools.silent", false) {
+            devices(to, false);
+            to.toggle("mediaTools.mic", false, to.t("pulso.mic"), "WASAPI");
+            if to.on("mediaTools.mic", false) {
+                devices(to, true);
+            }
+            for (key, id) in [
+                ("pulso.refresh", "DEVICES"),
+                ("pulso.levels", "LEVELS"),
+                ("pulso.listen", "LISTEN"),
+            ] {
+                to.button(
+                    (to.t(key), ""),
+                    if id == "DEVICES" { "↻" } else { "4 s" },
+                    Kind::Plain,
+                    call("media-command", id),
+                );
+            }
+        }
+        let folder = to.text("mediaTools.folder", "Videos / Booki");
+        to.button(
+            (to.t("pulso.folder"), folder),
+            "…",
+            Kind::Plain,
+            call("media-folder", ""),
+        );
+        if !to.now["pinned"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|p| p["widget"] == "pulso")
+        {
+            to.button(
+                ("Pulso", ""),
+                to.t("plugins.addDock"),
+                Kind::Plain,
+                call("media-pin", ""),
+            );
+        }
+        to.end("");
+        to.notice(0, to.t("pulso.warn"), None);
+        to.open();
+        button(
+            to,
+            if to.state.armed == Some("media-command") {
+                "pulso.confirm"
+            } else {
+                "pulso.start"
+            },
+            "START",
+        );
+    } else {
+        for (action, key) in [
+            ("PAUSE", "pulso.pause"),
+            (
+                "RESUME",
+                if active == State::Ready {
+                    "pulso.next"
+                } else {
+                    "pulso.resume"
+                },
+            ),
+            ("CUT", "pulso.cut"),
+            ("STOP", "pulso.stop"),
+        ] {
+            if active.accepts(action) {
+                button(to, key, action)
+            }
+        }
+    }
+    to.end("");
+}

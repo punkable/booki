@@ -100,7 +100,7 @@ pub(super) fn look_at_tools() {
                     .collect(),
             }
         };
-        let all: Vec<_> = tools::ids().map(of).collect();
+        let all: Vec<_> = tools::ids().chain(["ffmpeg"]).map(of).collect();
         *TOOLS.lock().unwrap_or_else(|e| e.into_inner()) = Some(all.clone());
         know(Fact::Tools(all));
     });

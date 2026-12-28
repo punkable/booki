@@ -1,0 +1,55 @@
+name: Booki 3 · Pulso and Estudio
+on:
+  push:
+    branches: [feature/3.0]
+permissions:
+  contents: read
+concurrency:
+  group: booki-media-preview
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      BOOKI_EDITION: booki
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: punkable/booki-pulso
+          ref: 905c52174b35a96d514a7200c1155ceeab6c5f38
+          path: companions
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: "1.101.0"
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: |
+            app
+            companions
+          key: media-preview
+      - name: Pin the local test workers
+        shell: pwsh
+        run: |
+          cargo build --manifest-path companions/Cargo.toml --locked --workspace --release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -Type Directory -Path preview/media -Force
+          foreach ($component in 'pulso','estudio') {
+            $file = "companions/target/release/booki-$component.exe"
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+            "BOOKI_$($component.ToUpperInvariant())_SHA256=$hash" >> $env:GITHUB_ENV
+            Copy-Item $file preview/media/
+          }
+      - run: cargo test --locked --manifest-path app/Cargo.toml --lib
+      - run: cargo build --locked --manifest-path app/Cargo.toml --release
+      - run: Copy-Item app/target/release/booki-dock.exe preview/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Booki-3-media-test-x64
+          retention-days: 3
+          path: preview/
+          if-no-files-found: error

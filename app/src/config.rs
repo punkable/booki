@@ -244,6 +244,31 @@ impl Default for ProfileRules {
     }
 }
 
+/// Local opt-ins. Never carried by profiles.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct MediaTools {
+    pub pulso: bool,
+    pub estudio: bool,
+    pub folder: String,
+    pub fast: bool,
+    pub qhd: bool,
+    pub silent: bool,
+    pub mic: bool,
+    pub vertical: bool,
+    pub crop: bool,
+    pub export_qhd: bool,
+    pub input: String,
+    pub output: String,
+    pub mic_loss: String,
+    pub pc_loss: String,
+    pub transition: String,
+    pub duration: String,
+    pub quiet: bool,
+    pub music: bool,
+    pub overlay: bool,
+}
+
 /// Full dock configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -548,6 +573,8 @@ pub struct Config {
     /// Version of the plugin terms (TERMS.md) the person accepted; 0 = none.
     #[serde(default)]
     pub plugin_terms: u32,
+    #[serde(default)]
+    pub media_tools: MediaTools,
     /// Updates the person dismissed, as "package id@version"; a newer
     /// version of the same package shows again.
     #[serde(default)]
@@ -710,6 +737,7 @@ impl Default for Config {
             clipboard_compact: false,
             capture_visible: false,
             plugin_terms: 0,
+            media_tools: MediaTools::default(),
             ignored_updates: Vec::new(),
             looks: Vec::new(),
             backup_folder: String::new(),

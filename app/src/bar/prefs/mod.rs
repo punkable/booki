@@ -15,6 +15,7 @@ pub(crate) mod profiles;
 pub(crate) mod rules;
 pub(crate) mod start;
 mod strip;
+mod studio;
 pub(crate) mod themes;
 pub(crate) mod told;
 pub(crate) mod tools;
@@ -125,6 +126,8 @@ pub(crate) struct Facts {
     /// Programs of others, those at work, and what went wrong with one.
     /// None: it is not known yet what there is.
     pub tools: Option<Vec<tools::Tool>>,
+    pub endpoints: Vec<(String, String, String)>,
+    pub levels: [u16; 2],
     pub busy: Vec<String>,
     pub trouble: Vec<(String, String)>,
     /// The settings could not be read: what happened, and whether nothing is
@@ -307,6 +310,8 @@ const GROUPS: [(&str, &[Page]); 4] = [
             ("assistant", "assist.title", "lib:chat", "#8a55c8"),
             ("rules", "rules.title", "zap", "#c06a2a"),
             ("plugins", "plugins.title", "plugins", "#3a8a4d"),
+            ("pulso", "w.pulso", "camera", "#dc5544"),
+            ("estudio", "pulso.editor", "lib:video", "#0c8387"),
         ],
     ),
     (
@@ -548,7 +553,13 @@ impl Prefs {
         let mut cells = page.cells;
         let field = cells.iter().find(|cell| cell.writes());
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
-        self.side(&mut cells, h, (words, &parts::hidden(&now["parts"])));
+        let mut hidden = parts::hidden(&now["parts"]);
+        for page in ["pulso", "estudio"] {
+            if now["mediaTools"][page] != true || hidden.contains(&"plugins") {
+                hidden.push(page)
+            }
+        }
+        self.side(&mut cells, h, (words, &hidden));
         let sheet = Sheet {
             title: words.get("m.settings").trim_end_matches('…').into(),
             size,
@@ -632,9 +643,13 @@ impl Prefs {
         };
         if query.trim().is_empty() {
             // On a low window they are closer to each other.
-            let low = h < 690.0;
+            let low = h < 730.0;
             // And on a lower one as close as it takes: all of them are there.
-            let many = (all_pages().count() - UNDER.len()) as f32;
+            let many = GROUPS
+                .iter()
+                .flat_map(|(_, pages)| pages.iter())
+                .filter(|(id, ..)| !hidden.contains(id))
+                .count() as f32;
             let parts = GROUPS.iter().filter(|(group, _)| !group.is_empty());
             let room = h - 50.0 - y - parts.count() as f32 * 6.0;
             let step = (room / many).clamp(19.0, 31.0);

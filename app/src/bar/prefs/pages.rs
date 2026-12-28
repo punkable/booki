@@ -46,6 +46,7 @@ pub(super) fn page(to: &mut Build) {
         "profiles" => super::profiles::page(to),
         "rules" => super::rules::page(to),
         "plugins" => super::tools::page(to),
+        "pulso" | "estudio" => super::studio::page(to),
         "mind" => super::mind::page(to),
         "assistant" => super::ask::page(to),
         "about" if to.state.news => super::home::news(to),
