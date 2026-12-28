@@ -674,9 +674,8 @@ mod worker {
                                         "horizontal"
                                     },
                                     if opts.export_qhd { "1440" } else { "1080" },
-                                ])
-                                .status()
-                                .ok()
+                                ]);
+                            crate::assistant::speech::launch(&mut cmd).ok()
                         })
                         .is_some_and(|s| s.success());
                     OPEN.store(false, Ordering::Release);

@@ -12,6 +12,8 @@ pub(crate) mod memory;
 pub(crate) mod moods;
 mod plan;
 #[cfg(any(windows, test))]
+pub(crate) mod speech;
+#[cfg(any(windows, test))]
 pub(crate) mod studio;
 mod tidy;
 

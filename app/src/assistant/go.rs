@@ -87,7 +87,11 @@ fn trouble(status: u16) -> &'static str {
 /// nobody waits for it any more.
 pub(super) type Hears<'a> = &'a mut dyn FnMut(&str) -> bool;
 
-fn send(path: &str, key: Option<&str>, talk: Option<(&str, &Value)>) -> Result<Value, String> {
+pub(super) fn send(
+    path: &str,
+    key: Option<&str>,
+    talk: Option<(&str, &Value)>,
+) -> Result<Value, String> {
     let mut nobody = |_: &str| true;
     match reach(path, key, talk, &mut nobody)? {
         Came::Whole(value) => Ok(value),
@@ -378,7 +382,7 @@ pub(super) fn chat(
 }
 
 /// The text of the answer, whole or in parts.
-fn said(answer: &Value) -> Option<String> {
+pub(super) fn said(answer: &Value) -> Option<String> {
     let content = &answer["choices"][0]["message"]["content"];
     let text = match content {
         Value::Array(parts) => parts
