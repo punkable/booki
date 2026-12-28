@@ -563,7 +563,12 @@ impl Stage {
             .strip_prefix(":pulso:")
             .filter(|_| matches!(tile.face, Face::Action { .. }) && self.pin(&tile.id).is_none())
         {
-            super::studio::dispatch(action, self.cfg.media_tools.clone());
+            if matches!(
+                action,
+                "START" | "SWAP" | "CUT" | "PAUSE" | "RESUME" | "STOP"
+            ) {
+                super::studio::dispatch(action, self.cfg.media_tools.clone());
+            }
             return;
         }
         if self.picks_for_gallery(at, held) {

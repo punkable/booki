@@ -85,7 +85,11 @@ pub(super) fn look_at_tools() {
             let with = plugin.companions.iter().filter_map(|id| plugins::find(id));
             tools::Tool {
                 id: id.into(),
-                installed: now.installed,
+                installed: if id == "ffmpeg" {
+                    plugins::own_executable(plugin).is_some()
+                } else {
+                    now.installed
+                },
                 version: now.version,
                 source: now.source.map(str::to_string),
                 outdated: now.outdated,

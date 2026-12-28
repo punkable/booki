@@ -11,6 +11,8 @@ pub(crate) mod help;
 pub(crate) mod memory;
 pub(crate) mod moods;
 mod plan;
+#[cfg(any(windows, test))]
+pub(crate) mod studio;
 mod tidy;
 
 use crate::{app_shelf, clipboard, config, habits, opencode::UsageWindow, pin_care, util};

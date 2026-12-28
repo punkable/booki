@@ -250,6 +250,7 @@ impl Default for ProfileRules {
 pub struct MediaTools {
     pub pulso: bool,
     pub estudio: bool,
+    pub hide_guide: bool,
     pub folder: String,
     pub fast: bool,
     pub qhd: bool,

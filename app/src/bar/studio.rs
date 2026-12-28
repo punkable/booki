@@ -120,6 +120,15 @@ pub(super) fn controls(tiles: &mut Vec<Tile>, words: &Words) {
     );
 }
 
+#[derive(Clone)]
+pub(super) struct Review {
+    pub source: std::path::PathBuf,
+    #[cfg(windows)]
+    stamp: (u64, std::time::SystemTime),
+    pub cuts: Vec<(u64, u64)>,
+    pub selected: Vec<bool>,
+}
+pub(super) static REVIEW: std::sync::Mutex<Option<Review>> = std::sync::Mutex::new(None);
 #[cfg(windows)]
 mod worker {
     use super::super::{
@@ -316,13 +325,84 @@ mod worker {
             None
         }
     }
-    fn export(opts: config::MediaTools) -> Option<bool> {
+    fn stamp(path: &std::path::Path) -> Option<(u64, std::time::SystemTime)> {
+        let meta = path.metadata().ok()?;
+        Some((meta.len(), meta.modified().ok()?))
+    }
+    fn analyze(input: PathBuf) -> Option<Review> {
+        let initial = stamp(&input)?;
+        let out = program(true)?
+            .arg(&input)
+            .args(["1500", "analyze"])
+            .stdout(Stdio::piped())
+            .output()
+            .ok()?;
+        if !out.status.success() || stamp(&input)? != initial {
+            return None;
+        }
+        let mut cuts = Vec::new();
+        for line in std::str::from_utf8(&out.stdout).ok()?.lines() {
+            let (a, b) = line.split_once('-')?;
+            let (a, b) = (a.parse::<u64>().ok()?, b.parse::<u64>().ok()?);
+            if cuts.len() >= 48 || a >= b || cuts.last().is_some_and(|&(_, end)| a < end) {
+                return None;
+            }
+            cuts.push((a, b));
+        }
+        Some(Review {
+            source: input,
+            stamp: initial,
+            selected: vec![true; cuts.len()],
+            cuts,
+        })
+    }
+    fn review(action: &str) -> Option<()> {
+        let new = if action == "ANALYZE" {
+            let Some(path) = host::pick(
+                false,
+                "Estudio",
+                Some(("Video", &["mp4", "mkv", "mov", "webm"])),
+            ) else {
+                return Some(());
+            };
+            analyze(path)?
+        } else {
+            let mut r = REVIEW.lock().ok()?.clone()?;
+            r.selected = crate::assistant::studio::suggest(&r.cuts)?;
+            r
+        };
+        *REVIEW.lock().ok()? = Some(new);
+        Some(())
+    }
+    fn export(mut opts: config::MediaTools, apply: bool) -> Option<bool> {
         let mut cmd = program(true)?;
-        let input = host::pick(
-            false,
-            "Estudio",
-            Some(("Video", &["mp4", "mkv", "mov", "webm"])),
-        )?;
+        let mut removal = None;
+        let input = if apply {
+            let Some(r) = REVIEW.lock().ok()?.clone() else {
+                return Some(false);
+            };
+            opts.transition.clear();
+            opts.music = false;
+            opts.overlay = false;
+            let spans = r
+                .cuts
+                .iter()
+                .zip(r.selected)
+                .filter(|(_, on)| *on)
+                .map(|((a, b), _)| format!("{a}-{b}"))
+                .collect::<Vec<_>>();
+            if spans.is_empty() {
+                return Some(false);
+            }
+            removal = Some((r.stamp, spans.join(",")));
+            r.source
+        } else {
+            host::pick(
+                false,
+                "Estudio",
+                Some(("Video", &["mp4", "mkv", "mov", "webm"])),
+            )?
+        };
         let joining = matches!(opts.transition.as_str(), "fade" | "slide" | "dissolve");
         let second = if joining {
             Some(host::pick(
@@ -356,7 +436,7 @@ mod worker {
         if output.exists() {
             return Some(false);
         }
-        cmd.arg(input).arg(output).args([
+        cmd.arg(&input).arg(output).args([
             if opts.vertical {
                 if opts.crop {
                     "crop"
@@ -368,6 +448,12 @@ mod worker {
             },
             if opts.export_qhd { "1440" } else { "1080" },
         ]);
+        if let Some((initial, cuts)) = removal {
+            if stamp(&input) != Some(initial) {
+                return Some(false);
+            }
+            cmd.arg("--remove").arg(cuts);
+        }
         if let Some(clip) = second {
             let ms = match opts.duration.as_str() {
                 "200" => "200",
@@ -419,11 +505,38 @@ mod worker {
                 NORMAL.fetch_xor(true, Ordering::Relaxed);
                 tell(Tell::Studio);
             }
-            "EXPORT" if opts.estudio && !EXPORTING.swap(true, Ordering::AcqRel) => {
+            "DISCARD" if opts.estudio && !EXPORTING.load(Ordering::Acquire) => {
+                REVIEW.lock().unwrap_or_else(|e| e.into_inner()).take();
+                tell(Tell::Studio);
+            }
+            id if opts.estudio && id.starts_with("SKIP:") && !EXPORTING.load(Ordering::Acquire) => {
+                if let Some(slot) = REVIEW
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .as_mut()
+                    .and_then(|r| r.selected.get_mut(id[5..].parse::<usize>().ok()?))
+                {
+                    *slot = !*slot;
+                }
+                tell(Tell::Studio);
+            }
+            "ANALYZE" | "ADVISE" if opts.estudio && !EXPORTING.swap(true, Ordering::AcqRel) => {
+                let task = action.to_owned();
+                tell(Tell::Studio);
+                thread::spawn(move || {
+                    if review(&task).is_none() {
+                        notice(false)
+                    }
+                    EXPORTING.store(false, Ordering::Release);
+                    tell(Tell::Studio);
+                });
+            }
+            "EXPORT" | "APPLY" if opts.estudio && !EXPORTING.swap(true, Ordering::AcqRel) => {
+                let apply = action == "APPLY";
                 tell(Tell::Studio);
                 thread::spawn(move || {
                     let audible = !opts.quiet;
-                    let outcome = export(opts);
+                    let outcome = export(opts, apply);
                     EXPORTING.store(false, Ordering::Release);
                     if let Some(ok) = outcome {
                         notice(ok);

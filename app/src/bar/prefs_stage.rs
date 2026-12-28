@@ -2452,6 +2452,9 @@ impl Stage {
                 return;
             }
             "media-command" => {
+                if about == "ADVISE" && !self.arm("opencode-pauses", ARMED) {
+                    return self.show_prefs(None);
+                }
                 if about == "START" && !self.arm("media-command", ARMED) {
                     return self.show_prefs(None);
                 }

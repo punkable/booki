@@ -160,7 +160,11 @@ pub(super) fn page(to: &mut Build) {
             to.notice(0, to.t("pulso.wait"), None);
             return;
         }
+        if !to.on("mediaTools.hideGuide", false) {
+            to.notice(0, to.t("pulso.guide"), None);
+        }
         to.open();
+        to.toggle("mediaTools.hideGuide", false, to.t("pulso.hideGuide"), "");
         to.toggle("mediaTools.vertical", false, "9:16", "16:9");
         if to.on("mediaTools.vertical", false) {
             to.toggle(
@@ -171,6 +175,58 @@ pub(super) fn page(to: &mut Build) {
             );
         }
         to.toggle("mediaTools.exportQhd", false, "1440p · QHD", "1080p");
+        let review = super::super::studio::REVIEW
+            .lock()
+            .ok()
+            .and_then(|r| r.clone());
+        if let Some(r) = review {
+            to.end("");
+            to.notice(
+                0,
+                &r.source.file_name().unwrap_or_default().to_string_lossy(),
+                None,
+            );
+            if r.cuts.is_empty() {
+                to.notice(0, to.t("pulso.empty"), None);
+            }
+            to.open();
+            button(to, "pulso.discard", "DISCARD");
+            if !r.cuts.is_empty() {
+                let confirm = to.state.armed == Some("opencode-pauses");
+                to.button(
+                    ("OpenCode", to.t("pulso.numeric")),
+                    to.t(if confirm {
+                        "pulso.send"
+                    } else {
+                        "pulso.suggest"
+                    }),
+                    Kind::Primary,
+                    call("media-command", "ADVISE"),
+                );
+                if r.selected.contains(&true) {
+                    button(to, "pulso.apply", "APPLY");
+                }
+                let stamp =
+                    |ms: u64| format!("{:02}:{:02}.{:03}", ms / 60000, ms / 1000 % 60, ms % 1000);
+                for (i, (&(a, b), on)) in r.cuts.iter().zip(r.selected).enumerate() {
+                    let label = format!("{} – {}", stamp(a), stamp(b));
+                    to.button(
+                        (&label, ""),
+                        to.t(if on { "pulso.remove" } else { "pulso.keep" }),
+                        Kind::Primary,
+                        call("media-command", &format!("SKIP:{i}")),
+                    );
+                }
+            }
+            to.end("");
+            return;
+        }
+        to.button(
+            (to.t("pulso.pauses"), "≥ 1.5 s · ± 250 ms"),
+            to.t("pulso.scan"),
+            Kind::Primary,
+            call("media-command", "ANALYZE"),
+        );
         let effect = to.text("mediaTools.transition", "none");
         let all = [
             ("none", "pulso.single"),
