@@ -95,9 +95,9 @@ Rust draws all of it straight on Windows: no web page, no browser, no framework 
 
 | | |
 |---|---|
-| Installer | 2.7 MB |
+| Installer | 3.5 MB |
 | Memory at rest | 6.5 MB |
-| Processor at rest | 0.3 % of one core |
+| Processor at rest | 0.2 % of one core |
 
 Measured on a Windows Server 2025 with six pins on the dock, a minute and a half after it began; memory is what Task Manager shows. Right after starting, or with Settings open, it is around 25 MB, and about twice that in Appearance.
 
