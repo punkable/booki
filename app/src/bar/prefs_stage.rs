@@ -537,7 +537,10 @@ impl Stage {
                 super::prefs_rules::ask();
             }
             "plugins" => ask_tools(),
-            "pulso" if self.cfg.media_tools.pulso => super::studio::devices(),
+            "pulso" if self.cfg.media_tools.pulso => {
+                std::thread::spawn(|| know(Fact::Screens(screens())));
+                super::studio::devices()
+            }
             "assistant" => {
                 if let Some(open) = &mut self.desk.prefs {
                     if open.state.written.is_empty() && !self.desk.chat.kept.is_empty() {

@@ -23,7 +23,7 @@ const PICTURE: [f32; 2] = [24.0, 8.0];
 pub(super) struct Hint {
     window: HWND,
     _target: DesktopWindowTarget,
-    visual: SpriteVisual,
+    pub(super) visual: SpriteVisual,
     /// The name, the line under it and the place.
     shown: Option<(String, String, [i32; 4])>,
     /// Where its window is: names move in it.

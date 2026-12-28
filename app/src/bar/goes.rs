@@ -189,6 +189,7 @@ impl Stage {
     pub(super) fn leave_now(&mut self) {
         self.leaves_at = None;
         self.out = false;
+        self.monitor.close();
         self.follow_readings();
         super::OUT.store(false, Ordering::Release);
         self.near = false;
@@ -221,7 +222,14 @@ impl Stage {
                 && !open.panel.is_under(self.bar)
         });
         let out = self.comings.out();
-        let more = [(hers, HERS), (mine, MINE)];
+        let more = [
+            (
+                self.monitor.location == Some(true) && super::studio::panel(),
+                MINE,
+            ),
+            (hers, HERS),
+            (mine, MINE),
+        ];
         let more = more.into_iter().find(|(yes, _)| *yes && out);
         self.comings.keep(more.map(|(_, more)| more), now);
         // Nothing says that another window came to the front.
@@ -294,6 +302,9 @@ impl Stage {
         self.due_flyout(now);
         self.due_menu(now);
         self.hint.due(now);
+        if self.monitor.due.is_some_and(|at| at <= now) {
+            self.sync_monitor()
+        }
         self.tell_name(now);
         self.see_hint(now);
     }
@@ -314,6 +325,7 @@ impl Stage {
             self.desk.fly_waits.map(|(at, _)| at),
             self.desk.menu_waits.as_ref().map(|(at, ..)| *at),
             self.hint.gone_at,
+            self.monitor.due,
             self.comings.next(),
             self.looks_at,
             self.next_later(now),

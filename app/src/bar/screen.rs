@@ -244,6 +244,12 @@ pub(super) fn turn_meanwhile() {
 }
 
 unsafe extern "system" fn message(window: HWND, kind: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if kind == windows::Win32::UI::WindowsAndMessaging::WM_DISPLAYCHANGE
+        && super::studio::panel()
+        && WINDOW.load(Ordering::Acquire) == window.0 as isize
+    {
+        tell(Tell::Studio);
+    }
     DefWindowProcW(window, kind, w, l)
 }
 
@@ -384,6 +390,7 @@ pub(super) struct Stage {
     pub(super) lost: Cell<bool>,
     pub(super) hands: Hands,
     pub(super) hint: Hint,
+    pub(super) monitor: super::monitor::Monitor,
     pub(super) notch: Notch,
     pub(super) desk: Desk,
     pub(super) hint_at: Option<Instant>,
@@ -537,6 +544,7 @@ impl Stage {
             lost: Cell::new(false),
             hands,
             hint,
+            monitor: Default::default(),
             notch,
             desk: Desk::default(),
             hint_at: None,
@@ -583,6 +591,7 @@ impl Stage {
         for tell in tells {
             match tell {
                 Tell::Studio => {
+                    self.monitor.due = None;
                     again = true;
                     if self.desk.prefs.is_some() {
                         self.show_prefs(None);
@@ -816,13 +825,11 @@ impl Stage {
     }
 
     /// The screen the dock is on: what is free of it, in pixels, and its scale.
-    fn screen(&self) -> Option<([f32; 4], f32)> {
-        let monitor = if super::studio::panel() {
-            win::displays::displays().into_iter().find(|m| !m.primary)
-        } else {
-            None
-        }
-        .or_else(dock_window::pick_monitor)?;
+    fn screen(&mut self) -> Option<([f32; 4], f32)> {
+        let monitor = self
+            .monitor
+            .destination()
+            .or_else(dock_window::pick_monitor)?;
         let (at, size) = (monitor.position(), monitor.size());
         let middle = (at.x + size.width as i32 / 2, at.y + size.height as i32 / 2);
         let (x, y, w, h) = win::work_area_ex(middle.0, middle.1, self.cfg.taskbar_follow)
@@ -869,7 +876,12 @@ impl Stage {
         let seen = &self.around.readings;
         self.notch.sight.rest = super::rests::rest(live, pins, seen, &self.said_at, language);
         let mut tiles = tiles(&self.cfg, &self.around, self.said_at, language);
-        super::studio::controls(&mut tiles, language, &self.cfg.media_tools);
+        super::studio::controls(
+            &mut tiles,
+            language,
+            &self.cfg.media_tools,
+            self.monitor.location,
+        );
         self.area = area;
         self.scale_now = scale;
         let lengths: Vec<_> = tiles.iter().map(|tile| tile.length).collect();
@@ -909,7 +921,10 @@ impl Stage {
         } else {
             (was_at[0] - bar[0]) / scale
         };
-        let slides = self.out && !anew && self.world.animations;
+        let slides = self.out
+            && !anew
+            && self.world.animations
+            && shift.abs() < area[if vertical_of(&self.cfg) { 3 } else { 2 }] / scale;
         self.slides = slides.then_some(shift);
         self.scroll_wanted = self.scroll_wanted.min(self.layout.beyond());
         self.scroll = self.scroll.min(self.layout.beyond());
@@ -932,6 +947,7 @@ impl Stage {
         }
         self.place_row();
         self.describe();
+        self.sync_monitor();
     }
 
     /// Readings are taken only while something shows them.
@@ -2153,6 +2169,7 @@ impl Stage {
     }
 
     fn close(&mut self) {
+        self.monitor.close();
         self.shut_prefs();
         WINDOW.store(0, Ordering::Release);
         super::OUT.store(false, Ordering::Release);

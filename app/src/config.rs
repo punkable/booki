@@ -252,6 +252,7 @@ pub struct MediaTools {
     pub estudio: bool,
     pub hide_guide: bool,
     pub monthly: bool,
+    pub no_preview: bool,
     pub folder: String,
     pub fast: bool,
     pub qhd: bool,

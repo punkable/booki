@@ -88,6 +88,10 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 In the Windows test build, enable either add-on in **Settings → Plugins**. Pin **Pulso** once. Toggle its dock mode to prepare a primary screen recording, open **Estudio**, or return to your apps. The widget can show an icon or a wider status card. Recording requires confirmation. Both use the optional FFmpeg package.
 
+With an extended desktop, the monitor arrow moves the controls to the second display. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
+
+Open the timeline in Estudio to move and trim layers, separate audio, adjust gain and listen to a short processed sample. The timeline is currently in Spanish. Export before closing the editor. Project history is held in memory.
+
 [Preview guide and limitations](https://github.com/punkable/booki-pulso/tree/feature/native)
 
 ## Ask Booki

@@ -132,6 +132,8 @@ pub(crate) fn library() -> &'static [&'static str] {
 pub(crate) fn glyph(name: &str) -> Option<&'static str> {
     if let Some(icon) = name.strip_prefix("pulso-") {
         return Some(match icon {
+            "monitor" => include_str!("../../assets/pulso/monitor.svg"),
+            "return" => include_str!("../../assets/pulso/return.svg"),
             "audio" => include_str!("../../assets/pulso/audio.svg"),
             "cortar" => include_str!("../../assets/pulso/cortar.svg"),
             "detener" => include_str!("../../assets/pulso/detener.svg"),

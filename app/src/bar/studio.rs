@@ -70,15 +70,52 @@ impl State {
     }
 }
 pub(super) fn panel() -> bool {
-    state().active() && MODE.load(Ordering::Relaxed)
+    MODE.load(Ordering::Relaxed)
 }
-pub(super) fn controls(tiles: &mut Vec<Tile>, words: &Words, opts: &crate::config::MediaTools) {
+#[derive(Default)]
+pub(super) struct Timing {
+    pub elapsed: std::time::Duration,
+    pub since: Option<std::time::Instant>,
+    pub take: u32,
+}
+impl Timing {
+    fn update(&mut self, next: State, now: std::time::Instant) {
+        if let Some(t) = self.since.take() {
+            self.elapsed += now.saturating_duration_since(t);
+        }
+        match next {
+            Starting => {
+                *self = Self {
+                    take: 1,
+                    ..Default::default()
+                }
+            }
+            Recording => self.since = Some(now),
+            Ready => {
+                self.take += 1;
+                self.elapsed = Default::default();
+            }
+            _ => {}
+        }
+    }
+}
+pub(super) static TIMING: std::sync::LazyLock<std::sync::Mutex<Timing>> =
+    std::sync::LazyLock::new(Default::default);
+pub(super) static PEAKS: [std::sync::atomic::AtomicU16; 2] =
+    [const { std::sync::atomic::AtomicU16::new(0) }; 2];
+
+pub(super) fn controls(
+    tiles: &mut Vec<Tile>,
+    words: &Words,
+    opts: &crate::config::MediaTools,
+    secondary: Option<bool>,
+) {
     let current = state();
     if !current.active() && !opts.pulso && !opts.estudio {
         MODE.store(false, Ordering::Relaxed);
         return;
     }
-    layout_controls(tiles, words, opts, current, MODE.load(Ordering::Relaxed));
+    layout_controls(tiles, words, opts, current, panel(), secondary);
 }
 fn layout_controls(
     tiles: &mut Vec<Tile>,
@@ -86,6 +123,7 @@ fn layout_controls(
     opts: &crate::config::MediaTools,
     current: State,
     mode: bool,
+    secondary: Option<bool>,
 ) {
     let normal = !mode;
     if normal {
@@ -114,7 +152,18 @@ fn layout_controls(
                 cover: None,
             },
             name: words.get(key).into(),
-            detail: words.get(current.label()).into(),
+            detail: words
+                .get(match id {
+                    "CUT" => "pulso.cutHelp",
+                    "PAUSE" => "pulso.pauseHelp",
+                    "STOP" => "pulso.stopHelp",
+                    "MOVE" => "pulso.moveHelp",
+                    "PREPARE" => "pulso.prepareHelp",
+                    "EDITOR" => "pulso.edit",
+                    "SWAP" if mode => "pulso.swapHelp",
+                    _ => current.label(),
+                })
+                .into(),
             running: 0,
             waiting: false,
             count: 0,
@@ -147,6 +196,13 @@ fn layout_controls(
                     id == "STOP",
                 )
             }
+        }
+    }
+    if let (true, Some(away)) = (mode, secondary) {
+        if away {
+            add("MOVE", "pulso.back", "pulso-return", false);
+        } else {
+            add("MOVE", "pulso.move", "pulso-monitor", false);
         }
     }
     add(
@@ -185,6 +241,13 @@ mod worker {
     };
     static INPUT: Mutex<Option<std::process::ChildStdin>> = Mutex::new(None);
     fn change(next: State) {
+        TIMING
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .update(next, std::time::Instant::now());
+        for peak in &PEAKS {
+            peak.store(0, Ordering::Relaxed);
+        }
         if !next.active() {
             MODE.store(false, Ordering::Relaxed);
         }
@@ -273,6 +336,7 @@ mod worker {
     fn level(s: &str) {
         if let Some((source, raw)) = s.split_once(' ') {
             if let Ok(peak) = raw.parse::<u16>() {
+                PEAKS[usize::from(source == "mic")].fetch_max(peak, Ordering::Relaxed);
                 know(Fact::Levels(source == "mic", peak))
             }
         }
@@ -546,6 +610,38 @@ mod worker {
                 MODE.fetch_xor(true, Ordering::Relaxed);
                 tell(Tell::Studio);
             }
+            "TIMELINE" if opts.estudio => {
+                static OPEN: AtomicBool = AtomicBool::new(false);
+                if OPEN.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+                thread::spawn(move || {
+                    let ok = program(true)
+                        .and_then(|mut cmd| {
+                            cmd.args([
+                                "--timeline",
+                                if opts.vertical {
+                                    if opts.crop {
+                                        "crop"
+                                    } else {
+                                        "vertical"
+                                    }
+                                } else {
+                                    "horizontal"
+                                },
+                                if opts.export_qhd { "1440" } else { "1080" },
+                            ])
+                            .status()
+                            .ok()
+                        })
+                        .is_some_and(|s| s.success());
+                    OPEN.store(false, Ordering::Release);
+                    if !ok {
+                        notice(false);
+                    }
+                    tell(Tell::Studio);
+                });
+            }
             "DISCARD" if opts.estudio && !EXPORTING.load(Ordering::Acquire) => {
                 REVIEW.lock().unwrap_or_else(|e| e.into_inner()).take();
                 tell(Tell::Studio);
@@ -622,7 +718,7 @@ mod tests {
         };
         let commands = |state, mode, opts: &crate::config::MediaTools| {
             let mut tiles = Vec::new();
-            layout_controls(&mut tiles, words, opts, state, mode);
+            layout_controls(&mut tiles, words, opts, state, mode, None);
             tiles
                 .into_iter()
                 .map(|t| {
@@ -651,6 +747,47 @@ mod tests {
         opts.pulso = true;
         opts.estudio = false;
         assert_eq!(commands(Idle, true, &opts), ["PREPARE", "SWAP"]);
+    }
+    #[test]
+    fn moving_controls_does_not_change_recording_time() {
+        let now = std::time::Instant::now();
+        let mut t = Timing::default();
+        let at = |s| now + std::time::Duration::from_secs(s);
+        for (state, s) in [
+            (Starting, 0),
+            (Recording, 1),
+            (Saving, 4),
+            (Paused, 5),
+            (Recording, 10),
+            (Saving, 14),
+        ] {
+            t.update(state, at(s));
+        }
+        assert_eq!(t.elapsed.as_secs(), 7);
+        t.update(Ready, at(15));
+        assert_eq!(t.take, 2);
+        assert!(t.elapsed.is_zero());
+        let words = super::super::words::words("es");
+        for (display, icon) in [
+            (None, None),
+            (Some(false), Some("pulso-monitor")),
+            (Some(true), Some("pulso-return")),
+        ] {
+            let mut tiles = vec![];
+            layout_controls(
+                &mut tiles,
+                words,
+                &Default::default(),
+                Recording,
+                true,
+                display,
+            );
+            let found = tiles.iter().find_map(|t| match t.face {
+                Face::Action { glyph, .. } if t.id == ":pulso:MOVE" => Some(glyph),
+                _ => None,
+            });
+            assert_eq!(found, icon);
+        }
     }
     #[test]
     fn dock_states_have_their_own_scalable_marks() {

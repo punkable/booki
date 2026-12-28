@@ -204,6 +204,12 @@ pub(super) fn page(to: &mut Build) {
             to.notice(0, to.t("pulso.guide"), None);
         }
         to.open();
+        to.button(
+            (to.t("pulso.timeline"), "MP4 · MOV · MKV · WEBM"),
+            to.t("pulso.openEditor"),
+            Kind::Primary,
+            call("media-command", "TIMELINE"),
+        );
         pin(to, "pulso");
         to.toggle("mediaTools.hideGuide", false, to.t("pulso.hideGuide"), "");
         to.toggle("mediaTools.vertical", false, "9:16", "16:9");
@@ -337,6 +343,14 @@ pub(super) fn page(to: &mut Build) {
             to.t("gen.captureVisible"),
             to.t("gen.captureVisibleHint"),
         );
+        if to.state.facts.screens.len() > 1 {
+            to.toggle(
+                "mediaTools.noPreview",
+                false,
+                to.t("pulso.noPreview"),
+                to.t("pulso.moveHelp"),
+            );
+        }
         to.toggle("mediaTools.fast", false, "60 fps", "30 fps");
         to.toggle("mediaTools.qhd", false, "1440p · QHD", "1080p");
         to.toggle("mediaTools.silent", false, to.t("pulso.silent"), "");

@@ -564,6 +564,7 @@ impl Stage {
             .filter(|_| matches!(tile.face, Face::Action { .. }) && self.pin(&tile.id).is_none())
         {
             match action {
+                "MOVE" if super::studio::panel() => self.move_monitor(),
                 "PREPARE" if self.cfg.media_tools.pulso => self.open_prefs(Some("pulso")),
                 "EDITOR" if self.cfg.media_tools.estudio => self.open_prefs(Some("estudio")),
                 "SWAP" | "CUT" | "PAUSE" | "RESUME" | "STOP" => {
@@ -936,6 +937,7 @@ impl Stage {
         let tile = &self.shown[at].tile;
         let mut detail = match &tile.face {
             Face::Card(_) | Face::Guess(..) => tile.detail.clone(),
+            Face::Action { .. } if tile.id.starts_with(":pulso:") => tile.detail.clone(),
             Face::Action { lit: true, .. } => tile.detail.clone(),
             _ if tile.waiting => tile.detail.clone(),
             _ => String::new(),

@@ -109,6 +109,8 @@ mod studio;
 #[cfg(windows)]
 pub(crate) use prefs_stage::NEWS;
 #[cfg(windows)]
+mod monitor;
+#[cfg(windows)]
 mod prefs_rules;
 #[cfg(windows)]
 mod prefs_stage;
