@@ -84,10 +84,15 @@ pub(crate) fn is_in(path: &str, folder: &str) -> bool {
 
 /// The files of the clipboard, into this folder: moved if they were cut.
 pub(crate) async fn paste_into(dest: String) -> Result<(), String> {
+    let asked = std::time::Instant::now();
     util::blocking(move || {
         let (mut paths, cut) = win::clipboard_files();
+        let read = asked.elapsed().as_millis();
         if !cut {
-            return win::copy_paths(&paths, &dest);
+            let done = win::copy_paths(&paths, &dest);
+            let (many, all) = (paths.len(), asked.elapsed().as_millis());
+            log::info!("files: {many} pasted, read after {read} ms and there after {all} ms");
+            return done;
         }
         paths.retain(|path| !is_in(path, &dest));
         win::move_paths(&paths, &dest)?;
