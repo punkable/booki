@@ -4,6 +4,8 @@ La base incluye los ajustes de privacidad, automatizaciones, movimiento y materi
 
 ## Cómo se integran
 
+Pulso y Estudio se desarrollan en un segundo repositorio con dos paquetes opcionales. Cada pestaña aparece al activar su componente. Al instalar Pulso, ofrecer Estudio con una casilla desmarcada, su peso de descarga y espacio requerido. La biblioteca pertenece a Pulso. Estudio admite archivos locales y añade superposición por capas, versiones, limpieza asistida, portapapeles y cola de exportación. Recordar el último ajuste por proyecto. Permitir exportar horizontal y vertical en Full HD y QHD, con fondo desenfocado inicial al pasar a vertical. Se excluyen el modo tutorial y los destacados automáticos.
+
 En Ajustes → Complementos, cada ficha muestra espacio, permisos, procedencia y una acción de instalación. Usar el catálogo de app/src/plugins.rs con artefactos propios por arquitectura, versión fija y SHA-256 fijado en la aplicación. Verificar también editor y firma antes de iniciar. Si falta una dependencia, explicarlo y mantener operativo el dock.
 
 Booki dibuja las fichas, paneles y avisos con sus controles nativos. Reutilizar foco, teclado, escalado, cinco idiomas, contraste, transparencia y movimiento reducido. El trabajo pesado vive en procesos Rust independientes que se abren a petición y terminan al cerrar la tarea. Sin servicios residentes. Usar un canal local restringido al usuario y a la sesión, mensajes tipados con versión, tamaño limitado y sin comandos de shell. No incluir rutas privadas, títulos de ventanas, identificadores de dispositivos ni muestras de audio en diagnósticos, perfiles o copias.
@@ -25,7 +27,7 @@ Booki dibuja las fichas, paneles y avisos con sus controles nativos. Reutilizar 
 - [WASAPI loopback](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) recoge lo que suena en una salida concreta. El modo predeterminado cubre esa salida, no todas las aplicaciones dirigidas a otros dispositivos. Añadir una segunda salida explícita y una entrada de micrófono. app/src/win/audio.rs gestiona volumen y app/src/win/capture.rs observa usos de cámara y micrófono. Falta implementar captura de muestras.
 - Mezclar a 48 kHz con limitador, compensación de deriva por dispositivo y reloj común de audio y vídeo. Quitar las pausas de ambos relojes. Si se desconecta una fuente, sustituirla por silencio y avisar. Nunca cambiar de micrófono automáticamente. Detener al cerrar la ventana capturada o bloquear la sesión.
 - Colas acotadas, descarte de fotogramas atrasados y aviso si el equipo no sostiene la frecuencia. Medir fps efectivos. Al perder la GPU o quedar poco espacio, cerrar de forma segura. Probar segmentos recuperables con H.264 y AAC, ensamblar MP4 sin recodificar y conservar los fragmentos hasta validar el resultado. Contabilizar el espacio temporal. No sobrescribir archivos.
-- Dejar para otra fase selección por región, audio por aplicación, pistas separadas, cámara y búfer de últimos segundos. El búfer requeriría consentimiento propio porque mantiene una captura activa.
+- Dejar para otra fase selección por región, audio por aplicación, pistas separadas y cámara.
 
 ## Controladores
 
@@ -78,7 +80,6 @@ Nombre de trabajo para el widget. Un círculo coral dentro de un marco de captur
 | --- | --- | --- |
 | General | H.264 por hardware, MP4, 1080p30 | AAC-LC estéreo a 48 kHz y 192 kb/s. Destino y pausa. |
 | Juego | 60 fps si la prueba lo permite, 1080p o 1440p | Salida del PC, micrófono opcional, marca y fotogramas perdidos. Sin efectos de cursor. |
-| Tutorial | 30 fps, ventana o región | Pistas independientes, marcadores y zoom posterior opcional. |
 | Archivo compacto | AV1 o HEVC por hardware tras validar reproducción | AAC para compatibilidad. Evaluar Opus en MKV si se admite ese contenedor. |
 
 H.265 es HEVC. AV1 puede ahorrar espacio a calidad comparable, pero no garantiza menor uso de GPU ni menor latencia. Detectar codificadores disponibles en cada adaptador, incluidos NVENC, Intel Quick Sync y AMD AMF mediante las interfaces disponibles. Tener decodificación no implica codificación. Verificar el contenedor, el editor de destino y la aceleración real. Medir texto legible, movimiento, tamaño, consumo, latencia y percentil 99 del tiempo por fotograma del juego frente a jugar sin grabar. Evitar AV1 por CPU como cambio automático. Omitir la pista de audio si no se eligieron fuentes.
