@@ -202,3 +202,153 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// What others write is not to be trusted to be well written, and a program
+/// that ends at the first surprise takes the dock with it. These break what is
+/// known to be read in every way they can think of, the same ones each time.
+#[cfg(test)]
+pub(crate) mod batter {
+    use serde_json::{json, Value};
+
+    struct Dice(u64);
+    impl Dice {
+        fn roll(&mut self, sides: usize) -> usize {
+            let mut x = self.0;
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            self.0 = x;
+            (x >> 16) as usize % sides.max(1)
+        }
+    }
+    /// Many more when one looks for trouble: BOOKI_BATTER=100.
+    fn rounds() -> usize {
+        let more = std::env::var("BOOKI_BATTER").ok();
+        400 * more.and_then(|more| more.parse().ok()).unwrap_or(1)
+    }
+    const ODD: [&str; 22] = [
+        "",
+        " ",
+        "\n",
+        "\r\n\r\n",
+        "\0",
+        "\u{feff}",
+        "é",
+        "😀",
+        "👨‍👩‍👧",
+        "ß",
+        "İ",
+        "\u{202e}",
+        "a\u{301}",
+        "99999999999999999999999",
+        "-1",
+        "0",
+        "1e999",
+        "NaN",
+        "\"",
+        "\\",
+        "·",
+        "<",
+    ];
+
+    fn cut(dice: &mut Dice, text: &str) -> usize {
+        let mut at = dice.roll(text.len() + 1);
+        while !text.is_char_boundary(at) {
+            at -= 1;
+        }
+        at
+    }
+    fn broken(dice: &mut Dice, text: &str) -> String {
+        let mut text = text.to_string();
+        for _ in 0..=dice.roll(4) {
+            let (a, b) = (cut(dice, &text), cut(dice, &text));
+            let (a, b) = (a.min(b), a.max(b));
+            match dice.roll(6) {
+                0 => text.truncate(a),
+                1 => text.replace_range(a..b, ""),
+                2 => {
+                    let some = text[a..b].chars().take(60).collect::<String>();
+                    text.insert_str(a, &some);
+                }
+                3 => text = text[a..].to_string(),
+                _ => text.insert_str(a, ODD[dice.roll(ODD.len())]),
+            }
+        }
+        text
+    }
+    pub(crate) fn texts(samples: &[&str], mut read: impl FnMut(&str)) {
+        let mut dice = Dice(0x9E37_79B9_7F4A_7C15);
+        ODD.iter().for_each(|odd| read(odd));
+        for sample in samples {
+            read(sample);
+            (0..rounds()).for_each(|_| read(&broken(&mut dice, sample)));
+        }
+    }
+    pub(crate) fn bytes(samples: &[&[u8]], mut read: impl FnMut(&[u8])) {
+        let mut dice = Dice(0xD1B5_4A32_D192_ED03);
+        for sample in samples {
+            (0..=sample.len().min(600)).for_each(|end| read(&sample[..end]));
+            for _ in 0..rounds() {
+                let mut all = sample.to_vec();
+                for _ in 0..=dice.roll(6) {
+                    if all.is_empty() {
+                        break;
+                    }
+                    let at = dice.roll(all.len());
+                    match dice.roll(5) {
+                        0 => all.truncate(at),
+                        1 => all[at] = 0xff,
+                        2 => all[at] = 0,
+                        3 => all.insert(at, dice.roll(256) as u8),
+                        _ => all[at] = dice.roll(256) as u8,
+                    }
+                }
+                read(&all);
+            }
+        }
+    }
+    fn twist(dice: &mut Dice, value: &mut Value, left: &mut usize) {
+        if *left == 0 {
+            let odd = [
+                Value::Null,
+                json!(true),
+                json!(-1),
+                json!(0),
+                json!(u64::MAX),
+                json!(i64::MIN),
+                json!(1e308),
+                json!(0.5),
+                json!([]),
+                json!({}),
+                json!([null, 3, "x", {}]),
+                json!(ODD[dice.roll(ODD.len())]),
+            ];
+            *value = odd[dice.roll(odd.len())].clone();
+        }
+        *left = left.wrapping_sub(1);
+        match value {
+            Value::Array(all) => all.iter_mut().for_each(|one| twist(dice, one, left)),
+            Value::Object(all) => all.values_mut().for_each(|one| twist(dice, one, left)),
+            _ => {}
+        }
+    }
+    fn size(value: &Value) -> usize {
+        1 + match value {
+            Value::Array(all) => all.iter().map(size).sum::<usize>(),
+            Value::Object(all) => all.values().map(size).sum::<usize>(),
+            _ => 0,
+        }
+    }
+    pub(crate) fn values(sample: &Value, mut read: impl FnMut(&Value)) {
+        let mut dice = Dice(0xA076_1D64_78BD_642F);
+        read(sample);
+        for _ in 0..rounds() {
+            let mut value = sample.clone();
+            for _ in 0..=dice.roll(3) {
+                let mut left = dice.roll(size(&value));
+                twist(&mut dice, &mut value, &mut left);
+            }
+            read(&value);
+        }
+    }
+}

@@ -105,4 +105,14 @@ mod tests {
         assert_eq!(favicon_host("https://bad host"), None);
         assert_eq!(favicon_host(""), None);
     }
+
+    #[test]
+    fn no_link_can_end_the_dock() {
+        let all = [
+            "https://user:p@example.com:8080/a?b#c",
+            "example.com",
+            "http://[::1]/x",
+        ];
+        crate::util::batter::texts(&all, |text| drop(favicon_host(text)));
+    }
 }

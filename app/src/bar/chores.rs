@@ -560,4 +560,11 @@ mod tests {
             assert_eq!(fields[0].name, looks);
         }
     }
+
+    #[test]
+    fn no_task_can_end_the_dock() {
+        crate::util::batter::texts(&["Call Ana 09:30 · 2026-12-28", "7pm", "25:61"], |text| {
+            time_of(text);
+        });
+    }
 }

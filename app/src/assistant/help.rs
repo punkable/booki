@@ -155,4 +155,17 @@ mod tests {
         let asked = crate::host::block_on(help(Part::Clip, "", long));
         assert_eq!(asked, Err("long".into()));
     }
+
+    #[test]
+    fn no_help_can_end_the_dock() {
+        let all = [
+            "```json\n{\"text\": \"é\"}\n``` and {\"b\": 1}",
+            "{{{\"a\":}",
+        ];
+        crate::util::batter::texts(&all, |text| {
+            if let Some(answer) = object(text) {
+                text_of(&answer, "text", 3);
+            }
+        });
+    }
 }

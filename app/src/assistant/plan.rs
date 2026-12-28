@@ -1052,4 +1052,13 @@ mod tests {
             "what is private is not its business"
         );
     }
+
+    #[test]
+    fn no_plan_can_end_the_dock() {
+        let plan = r#"{"say":"Hola \u00e9 \"x\"","moves":[{"id":"a","to":"b"}],"settings":{"iconSize":40},"acts":[{"act":"task","text":"x"}]}"#;
+        crate::util::batter::texts(&[plan], |text| {
+            saying(text);
+            read(text);
+        });
+    }
 }

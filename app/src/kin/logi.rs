@@ -314,4 +314,18 @@ mod tests {
             { "channel": 3, "paired": false, "name": null, "os": null } ] }));
         assert_eq!(all, [(1, "macOS".into(), false), (2, "Work".into(), true)]);
     }
+
+    #[test]
+    fn nothing_it_answers_can_end_the_dock() {
+        use crate::util::batter;
+        let well = r#"{"schema_version":1,"ok":true,"data":{"current":1200}}"#;
+        batter::texts(&[well, "error: x"], |text| drop(answered(text)));
+        let all = json!({ "inventory": "ready", "devices": [{ "id": "a", "name": "MX Master 3S", "kind": "mouse",
+            "online": true, "battery": { "percentage": 72, "level": "good", "status": "discharging" } }],
+            "current": 1200, "supported": [200, 400], "mode": "free", "current_channel": 1,
+            "channels": [{ "channel": 1, "paired": true, "name": "Laptop", "os": "macos" }] });
+        batter::values(&all, |data| {
+            let _ = (devices(data), speed(data), free(data), homes(data));
+        });
+    }
 }

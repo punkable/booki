@@ -324,4 +324,12 @@ mod tests {
         assert!(said.ends_with(r"/D=C:\Users\me\AppData\Local\Booki"));
         assert!(said.starts_with("/S /UPDATE /R "));
     }
+
+    #[test]
+    fn no_list_can_end_the_dock() {
+        let list = r#"{"version":"9.9.9","platforms":{"windows-x86_64":{"url":"https://a/b","signature":"x","size":9}},"news":{"en":{"headline":"é"}}}"#;
+        crate::util::batter::texts(&[list, "1.2.3"], |text| {
+            let _ = (newer(text, "2.0.0"), numbers(text), plain(text));
+        });
+    }
 }

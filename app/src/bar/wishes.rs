@@ -918,4 +918,23 @@ mod tests {
         }
         assert_eq!(when(NOW.ms + 86_400_000, &NOW, words("es")), "Mañana 16:20");
     }
+
+    #[test]
+    fn nothing_that_is_written_can_end_the_dock() {
+        let all = [
+            "mute in 20 min",
+            "gimnasio a las 8:30 mañana",
+            "open Spotify and Word",
+            "tamaño 40",
+        ];
+        let apps = apps();
+        crate::util::batter::texts(&all, |text| {
+            read(text, &NOW, &apps);
+            tunes(text, words("es"));
+            date(text);
+        });
+        let answer = json!({ "do": "remind", "text": "x", "at": "09:30", "date": "2026-12-28", "app": "Word",
+            "minutes": 9, "days": [1], "set": "iconSize", "to": 40 });
+        crate::util::batter::values(&answer, |answer| drop(answered(answer, &NOW, &apps)));
+    }
 }

@@ -730,4 +730,10 @@ mod tests {
         assert!(!other.shut(&file), "of another PC");
         assert_eq!(read_kept(&file, &other), Err(Why::Password));
     }
+
+    #[test]
+    fn no_file_can_end_the_dock() {
+        let file = write(&serde_json::json!({ "a": 1 }), "", [7; 28]).unwrap();
+        crate::util::batter::bytes(&[&file], |all| drop(read(all, "")));
+    }
 }

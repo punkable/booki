@@ -287,4 +287,18 @@ mod tests {
         assert!(summary["today"].is_null());
         assert!(summary["hours"].as_array().unwrap().is_empty());
     }
+
+    #[test]
+    fn no_weather_can_end_the_dock() {
+        let data = serde_json::json!({
+            "current": { "time": "2026-10-10T17:15", "temperature_2m": 21.4, "weather_code": 2, "is_day": 1 },
+            "hourly": { "time": ["2026-10-10T17:00", "2026-10-10T18:00"], "temperature_2m": [21.0, 20.0],
+                "weather_code": [2, 3], "precipitation_probability": [0, 10], "is_day": [1, 1] },
+            "daily": { "time": ["2026-10-10"], "weather_code": [2], "temperature_2m_max": [24.0],
+                "temperature_2m_min": [12.0], "precipitation_probability_max": [10] }
+        });
+        crate::util::batter::values(&data, |data| {
+            drop((super::summarize(data), super::with_today_range(data)));
+        });
+    }
 }

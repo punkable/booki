@@ -136,4 +136,19 @@ mod tests {
         );
         assert_eq!(address_of("8&1a2b3c4&0&LOCALMFG"), None);
     }
+
+    #[test]
+    fn nothing_in_the_air_can_end_the_dock() {
+        let data = [0x07, 0x19, 0x01, 0x30, 0x20, 0x0B, 0x77, 0x8F, 0x10, 0x00];
+        crate::util::batter::bytes(&[&data], |all| {
+            let _ = heard(all);
+        });
+        let names = [
+            "{0000180a}_VID&0001004c_PID&2024",
+            "BTHENUM\\\\DEV_AABBCCDDEEFF\\\\7&1",
+        ];
+        crate::util::batter::texts(&names, |text| {
+            let _ = (model_of(text), address_of(text));
+        });
+    }
 }

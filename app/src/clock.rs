@@ -104,7 +104,7 @@ pub(crate) fn rfc3339_seconds(text: &str) -> Option<i64> {
 pub(crate) fn minutes_of(text: &str) -> Option<u32> {
     let (hours, minutes) = text.split_once(':')?;
     let (hours, minutes): (u32, u32) = (hours.trim().parse().ok()?, minutes.trim().parse().ok()?);
-    (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
+    (hours < 24 && minutes < 60).then(|| hours * 60 + minutes)
 }
 
 #[cfg(test)]
@@ -140,5 +140,12 @@ mod tests {
         assert_eq!(rfc3339_seconds("2000-03-01T00:00:00Z"), Some(951_868_800));
         assert_eq!(rfc3339_seconds("1970-01-01T01:00:00+01:00"), Some(0));
         assert_eq!(rfc3339_seconds("yesterday"), None);
+    }
+
+    #[test]
+    fn no_time_can_end_the_dock() {
+        crate::util::batter::texts(&["2026-12-27T10:00:00.5+02:00", "22:30"], |text| {
+            let _ = (rfc3339_seconds(text), minutes_of(text));
+        });
     }
 }

@@ -481,8 +481,8 @@ impl Clips {
         let key = if done { "clip.copied" } else { "clip.save" };
         let mut face = Face {
             info: match &one.image {
-                // Beside another one there is no room for its size.
-                Some(_) if w < 200.0 && self.minding.is_none() => words.ago(on.1.ms, one.ts as i64),
+                // Beside another one there is only room for when it was.
+                _ if w < 200.0 && self.minding != Some(one.id) => words.ago(on.1.ms, one.ts as i64),
                 _ => self.info(one, &is, on),
             },
             key: words.get(key).into(),

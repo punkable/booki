@@ -233,4 +233,9 @@ mod tests {
         let (port, _told) = feigned(1);
         assert!(put_at(port, Some("Night")).is_err(), "too old for it");
     }
+
+    #[test]
+    fn no_keyboard_can_end_the_dock() {
+        crate::util::batter::bytes(&[&device(5)], |all| drop((lights(all), number(all, 3))));
+    }
 }

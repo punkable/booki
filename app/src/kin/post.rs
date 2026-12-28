@@ -487,4 +487,21 @@ mod tests {
         assert_eq!(said(wrong), Err(Why::No("no such".into())));
         assert_eq!(said("<html>"), Err(Why::Shut));
     }
+
+    #[test]
+    fn no_mail_can_end_the_dock() {
+        let list = "thread 12 · 3 messages, 2 unread · last 2026-12-27T10:00:00Z · has attachments\n\
+            <untrusted_email id=\"thread-12\" field=\"subject\">Re: a &lt;b&gt; &amp;lt; c</untrusted_email>\n\
+            <untrusted_email id=\"thread-12\" field=\"participants\">Ana, Luis</untrusted_email>\n";
+        let full = "stored mail · 900 messages · 1.2 GB\nsender 1 · 312 messages · 48.0 MB\n\
+            <untrusted_email id=\"sender-1\" field=\"from\">\"The Shop\" &lt;News@Shop.example&gt;</untrusted_email>\n";
+        let gone = "batch 4 · 300 messages · 46.0 MB · deleted for good on 2027-01-03T10:00:00Z\n\
+            skipped, protected: 3 answered, 9 recent\n";
+        let well =
+            r#"data: {"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"no"}]}}"#;
+        crate::util::batter::texts(&[list, full, gone, well], |text| {
+            let _ = (threads_of(text), senders_of(text), gone_of(text));
+            let _ = (said(text), pieces(text), bytes(text), plain(text, 5));
+        });
+    }
 }

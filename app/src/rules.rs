@@ -878,4 +878,25 @@ mod tests {
         assert_eq!(ids, ["r9", "r10"]);
         assert_eq!(fresh(&kept), "r11");
     }
+
+    #[test]
+    fn no_rule_can_end_the_dock() {
+        let answer = json!({ "when": "hours", "from": "22:00", "to": "07:00", "days": [1, 2], "battery": 20,
+            "app": "Steam", "open": "Spotify", "quiet": true, "volume": 40, "pause": true, "theme": "dark",
+            "profile": "Play", "lights": "Red", "pointer": 1600, "back": false });
+        let now = clock::Moment {
+            day: 1,
+            minute: 10,
+            date: String::new(),
+        };
+        crate::util::batter::values(&answer, |answer| {
+            missing(answer, &known());
+            clean(answer, "x", &known());
+            if let Some(rule) = Rule::of("r1", answer) {
+                let told = (rule.waits(words("es")), rule.told(words("de")));
+                assert!(!told.0.is_empty() && !told.1.is_empty());
+                holds(&rule, &now, &Signs::default());
+            }
+        });
+    }
 }

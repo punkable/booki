@@ -172,4 +172,22 @@ mod tests {
             "mine"
         );
     }
+
+    #[test]
+    fn no_meeting_can_end_the_dock() {
+        use crate::util::batter;
+        let list = json!([{ "id": "m1", "title": " Weekly  plan ", "started_at": "2026-12-27T10:00:00Z" }]);
+        batter::values(&list, |data| drop(listed(data)));
+        let one = json!({ "note": { "markdown": "mine" }, "summaries": [{ "markdown": "## A\n- [ ] **b**" }],
+            "participants": [{ "display_name": "Ana" }],
+            "action_items": [{ "text": "Send", "status": "open", "completed_at": null }] });
+        batter::values(&one, |data| drop(told(data)));
+        let texts = [
+            r#"{"schema_version":"1","data":[]}"#,
+            "## A\n\n- [ ] **b** [c](d) `e`\n1. f",
+        ];
+        batter::texts(&texts, |text| {
+            drop((answered(text), plainly(text), line(text, 7)))
+        });
+    }
 }

@@ -273,4 +273,19 @@ mod tests {
         assert_eq!(read("4821"), "4821");
         assert_eq!(read("12345678"), "1234 5678");
     }
+
+    #[test]
+    fn no_message_can_end_the_dock() {
+        let all = [
+            "Tu código es 123 456. No lo compartas.",
+            "G-482913 is your verification code",
+            "Your code: AB12-CD34 (expires in 10 min)",
+        ];
+        crate::util::batter::texts(&all, |text| {
+            if let Some(code) = find(text) {
+                read(&code);
+            }
+            read(text);
+        });
+    }
 }

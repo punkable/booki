@@ -693,4 +693,18 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn no_calendar_can_end_the_dock() {
+        let all = [
+            event("DTSTART;TZID=Europe/Madrid:20261228T093000\r\nDURATION:PT1H\r\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,-1WE;COUNT=9\r\nEXDATE:20270101T093000Z\r\n"),
+            event("DTSTART;VALUE=DATE:20261228\r\nDTEND;VALUE=DATE:20261230\r\nRRULE:FREQ=YEARLY;UNTIL=20400101\r\n"),
+        ];
+        let all = all.map(|one| format!("BEGIN:VCALENDAR\r\n{MADRID}{one}END:VCALENDAR\r\n"));
+        crate::util::batter::texts(&[&all[0], &all[1]], |text| {
+            if let Some(calendar) = read(text) {
+                calendar.between([20_800, 20_860], |world| world.saturating_add(60));
+            }
+        });
+    }
 }

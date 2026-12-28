@@ -485,4 +485,12 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn no_list_can_end_the_dock() {
+        let list = format!("Nombre             Id              Versión  Disponible Origen\r\n{}\r\nCursor (User) é    Anysphere.Curs… 3.27.22  3.35.19    winget\r\n漢字アプリ         Some.App        1.0      2.0        winget\r\n", "-".repeat(66));
+        crate::util::batter::texts(&[&list, "  12.0 MB / 48.0 MB", "24%"], |text| {
+            drop((parse_winget(text), part_of(text), plain_name(text)));
+        });
+    }
 }

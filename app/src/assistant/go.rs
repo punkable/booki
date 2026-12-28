@@ -488,4 +488,15 @@ mod tests {
         assert_eq!(used("deepseek-v4-pro", true), "deepseek-v4-pro");
         assert_eq!(used("gone", false), "glm-5.3");
     }
+
+    #[test]
+    fn no_answer_can_end_the_dock() {
+        use crate::util::batter;
+        let quota = json!({ "usage": { "rolling": { "status": "ok", "percent": 30, "resetsAt": "1970-01-01T01:00:00.000Z" } },
+            "data": [{ "id": "a", "pricing": { "input": 1.0 }, "context": 9 }],
+            "choices": [{ "message": { "content": [{ "type": "text", "text": "{" }] } }] });
+        batter::values(&quota, |data| {
+            drop((read_quota(data), read_models(data), said(data)))
+        });
+    }
 }
