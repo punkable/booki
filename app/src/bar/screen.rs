@@ -869,7 +869,7 @@ impl Stage {
         let seen = &self.around.readings;
         self.notch.sight.rest = super::rests::rest(live, pins, seen, &self.said_at, language);
         let mut tiles = tiles(&self.cfg, &self.around, self.said_at, language);
-        super::studio::controls(&mut tiles, language);
+        super::studio::controls(&mut tiles, language, &self.cfg.media_tools);
         self.area = area;
         self.scale_now = scale;
         let lengths: Vec<_> = tiles.iter().map(|tile| tile.length).collect();

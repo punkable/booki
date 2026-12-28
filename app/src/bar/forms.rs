@@ -632,7 +632,8 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const ALL: [&str; 21] = [
+    const ALL: [&str; 22] = [
+        "pulso",
         "clock",
         "calendar",
         "focus",

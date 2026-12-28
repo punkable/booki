@@ -563,11 +563,13 @@ impl Stage {
             .strip_prefix(":pulso:")
             .filter(|_| matches!(tile.face, Face::Action { .. }) && self.pin(&tile.id).is_none())
         {
-            if matches!(
-                action,
-                "START" | "SWAP" | "CUT" | "PAUSE" | "RESUME" | "STOP"
-            ) {
-                super::studio::dispatch(action, self.cfg.media_tools.clone());
+            match action {
+                "PREPARE" if self.cfg.media_tools.pulso => self.open_prefs(Some("pulso")),
+                "EDITOR" if self.cfg.media_tools.estudio => self.open_prefs(Some("estudio")),
+                "SWAP" | "CUT" | "PAUSE" | "RESUME" | "STOP" => {
+                    super::studio::dispatch(action, self.cfg.media_tools.clone())
+                }
+                _ => {}
             }
             return;
         }
@@ -620,11 +622,12 @@ impl Stage {
                 }
             }
             "widget" if cards::widget_of(&pin) == "pulso" => {
-                self.open_prefs(Some(if self.cfg.media_tools.pulso {
-                    "pulso"
+                let opts = &self.cfg.media_tools;
+                if opts.pulso || opts.estudio || super::studio::state().active() {
+                    super::studio::dispatch("SWAP", opts.clone());
                 } else {
-                    "plugins"
-                }))
+                    self.open_prefs(Some("plugins"))
+                }
             }
             "widget" => {
                 if self.desk.closed.take().as_ref() == Some(&pin.id) {

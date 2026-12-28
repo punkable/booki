@@ -1061,6 +1061,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let side = w.min(h) * 0.5;
             pen.glyph(glyph, centered(at, side), mood.ink(0.86))?;
         }
+        Look::Mark("pulso-wordmark", _) => pen.glyph("pulso-wordmark", at, mood.ink(1.0))?,
         Look::Mark(glyph, kind) => {
             let ink = match kind {
                 Kind::Danger => mood.danger(),
@@ -1960,6 +1961,9 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             let dot = centered(place, side - 7.0);
             pen.plate(dot, Corner::Round(dot[2] / 2.0), (*now, 1.0))?;
         }
+        Look::Emblem(glyph, _) if glyph.starts_with("pulso-") => {
+            pen.glyph(glyph, at, mood.ink(1.0))?
+        }
         Look::Emblem(glyph, hue) => {
             let round = Corner::Round(11.0);
             pen.plate(at, round, (*hue, 1.0))?;
@@ -1979,8 +1983,12 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
             light(pen, at, 6.0, mood)?;
             let side = (h - 2.0).min(22.0);
             let tile = [x + 11.0, y + (h - side) / 2.0, side, side];
-            pen.plate(tile, Corner::Round(6.0), (*hue, 1.0))?;
-            pen.glyph(glyph, centered(tile, 13.0), ([255; 3], 1.0))?;
+            if glyph.starts_with("pulso-") {
+                pen.glyph(glyph, tile, mood.ink(1.0))?;
+            } else {
+                pen.plate(tile, Corner::Round(6.0), (*hue, 1.0))?;
+                pen.glyph(glyph, centered(tile, 13.0), ([255; 3], 1.0))?;
+            }
             let words = [x + 43.0, y, w - 50.0, h];
             let weight = if on { 600 } else { 400 };
             pen.words(&cell.name, words, Type::new(13.5, weight), mood.ink(1.0))?;

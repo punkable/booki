@@ -20,7 +20,7 @@ pub(super) enum State {
 }
 use State::*;
 static STATUS: AtomicU8 = AtomicU8::new(0);
-static NORMAL: AtomicBool = AtomicBool::new(false);
+static MODE: AtomicBool = AtomicBool::new(false);
 pub(super) static TESTING: AtomicBool = AtomicBool::new(false);
 pub(super) static EXPORTING: AtomicBool = AtomicBool::new(false);
 pub(super) fn state() -> State {
@@ -37,6 +37,13 @@ pub(super) fn state() -> State {
     ][STATUS.load(Ordering::Acquire) as usize]
 }
 impl State {
+    pub(super) fn glyph(self) -> &'static str {
+        match self {
+            Recording => "pulso-record",
+            Paused => "pulso-pausa",
+            _ => "pulso-pulso",
+        }
+    }
     pub(super) fn active(self) -> bool {
         matches!(self, Starting | Recording | Paused | Saving | Ready)
     }
@@ -63,14 +70,36 @@ impl State {
     }
 }
 pub(super) fn panel() -> bool {
-    state().active() && !NORMAL.load(Ordering::Relaxed)
+    state().active() && MODE.load(Ordering::Relaxed)
 }
-pub(super) fn controls(tiles: &mut Vec<Tile>, words: &Words) {
+pub(super) fn controls(tiles: &mut Vec<Tile>, words: &Words, opts: &crate::config::MediaTools) {
     let current = state();
-    if !current.active() {
+    if !current.active() && !opts.pulso && !opts.estudio {
+        MODE.store(false, Ordering::Relaxed);
         return;
     }
-    let normal = NORMAL.load(Ordering::Relaxed);
+    layout_controls(tiles, words, opts, current, MODE.load(Ordering::Relaxed));
+}
+fn layout_controls(
+    tiles: &mut Vec<Tile>,
+    words: &Words,
+    opts: &crate::config::MediaTools,
+    current: State,
+    mode: bool,
+) {
+    let normal = !mode;
+    if normal {
+        if !current.active() {
+            return;
+        }
+        // A pinned widget already returns to the controls. Only add a fallback when absent.
+        if tiles
+            .iter()
+            .any(|tile| matches!(&tile.face, Face::Card(c) if c.glyph==current.glyph()))
+        {
+            return;
+        }
+    }
     if !normal {
         tiles.clear()
     }
@@ -91,12 +120,20 @@ pub(super) fn controls(tiles: &mut Vec<Tile>, words: &Words) {
             count: 0,
         })
     };
-    if !normal {
+    if mode && !current.active() {
+        if opts.pulso {
+            add("PREPARE", "pulso.prepare", "pulso-record", false);
+        }
+        if opts.estudio {
+            add("EDITOR", "pulso.editor", "pulso-timeline", false);
+        }
+    }
+    if mode && current.active() {
         for (id, key, glyph) in [
-            ("PAUSE", "pulso.pause", "pause"),
-            ("RESUME", "pulso.resume", "play"),
-            ("CUT", "pulso.cut", "check"),
-            ("STOP", "pulso.stop", "power"),
+            ("PAUSE", "pulso.pause", "pulso-pausa"),
+            ("RESUME", "pulso.resume", "pulso-reanudar"),
+            ("CUT", "pulso.cut", "pulso-cortar"),
+            ("STOP", "pulso.stop", "pulso-detener"),
         ] {
             if current.accepts(id) {
                 add(
@@ -115,8 +152,8 @@ pub(super) fn controls(tiles: &mut Vec<Tile>, words: &Words) {
     add(
         "SWAP",
         if normal { current.label() } else { "tab.dock" },
-        if normal { "camera" } else { "grid" },
-        current == Recording,
+        if normal { current.glyph() } else { "dock" },
+        false,
     );
 }
 
@@ -148,6 +185,9 @@ mod worker {
     };
     static INPUT: Mutex<Option<std::process::ChildStdin>> = Mutex::new(None);
     fn change(next: State) {
+        if !next.active() {
+            MODE.store(false, Ordering::Relaxed);
+        }
         STATUS.store(next as u8, Ordering::Release);
         tell(Tell::Studio);
     }
@@ -280,6 +320,7 @@ mod worker {
                     "pc"
                 },
             ])
+            .args(opts.monthly.then_some("--monthly"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -497,12 +538,12 @@ mod worker {
                 });
             }
             "START" if opts.pulso && !current.active() && !TESTING.load(Ordering::Acquire) => {
-                NORMAL.store(false, Ordering::Relaxed);
+                MODE.store(true, Ordering::Relaxed);
                 change(Starting);
                 thread::spawn(move || change(record(opts).unwrap_or(Failed)));
             }
-            "SWAP" if current.active() => {
-                NORMAL.fetch_xor(true, Ordering::Relaxed);
+            "SWAP" if current.active() || opts.pulso || opts.estudio => {
+                MODE.fetch_xor(true, Ordering::Relaxed);
                 tell(Tell::Studio);
             }
             "DISCARD" if opts.estudio && !EXPORTING.load(Ordering::Acquire) => {
@@ -571,6 +612,69 @@ pub(super) use worker::{devices, dispatch};
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn one_widget_switches_modes_without_starting_a_capture() {
+        let words = super::super::words::words("es");
+        let mut opts = crate::config::MediaTools {
+            pulso: true,
+            estudio: true,
+            ..Default::default()
+        };
+        let commands = |state, mode, opts: &crate::config::MediaTools| {
+            let mut tiles = Vec::new();
+            layout_controls(&mut tiles, words, opts, state, mode);
+            tiles
+                .into_iter()
+                .map(|t| {
+                    let Face::Action { glyph, .. } = t.face else {
+                        panic!()
+                    };
+                    assert!(super::super::words::glyph(glyph).is_some());
+                    t.id.trim_start_matches(":pulso:").to_string()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(commands(Idle, false, &opts).is_empty());
+        assert_eq!(commands(Idle, true, &opts), ["PREPARE", "EDITOR", "SWAP"]);
+        assert_eq!(
+            commands(Recording, true, &opts),
+            ["PAUSE", "CUT", "STOP", "SWAP"]
+        );
+        assert_eq!(
+            commands(Paused, true, &opts),
+            ["RESUME", "CUT", "STOP", "SWAP"]
+        );
+        assert_eq!(commands(Ready, true, &opts), ["RESUME", "STOP", "SWAP"]);
+        assert_eq!(commands(Recording, false, &opts), ["SWAP"]);
+        opts.pulso = false;
+        assert_eq!(commands(Idle, true, &opts), ["EDITOR", "SWAP"]);
+        opts.pulso = true;
+        opts.estudio = false;
+        assert_eq!(commands(Idle, true, &opts), ["PREPARE", "SWAP"]);
+    }
+    #[test]
+    fn dock_states_have_their_own_scalable_marks() {
+        let marks = [
+            Idle.glyph(),
+            Recording.glyph(),
+            Paused.glyph(),
+            "pulso-estudio",
+            "pulso-timeline",
+        ];
+        for (i, name) in marks.iter().enumerate() {
+            let svg = super::super::words::glyph(name).unwrap();
+            let (root, _) = svg.split_once('>').unwrap();
+            assert!(
+                root.contains("viewBox=")
+                    && !root.contains(" width=")
+                    && !root.contains(" height="),
+                "{name}"
+            );
+            for prior in &marks[..i] {
+                assert_ne!(Some(svg), super::super::words::glyph(prior));
+            }
+        }
+    }
     #[test]
     fn cuts_wait_for_a_new_take() {
         assert!(!Idle.accepts("RESUME"));

@@ -94,12 +94,48 @@ fn meters(to: &mut Build) {
         to.notice(if peak > 31000 { 2 } else { 0 }, &line, None);
     }
 }
+fn pin(to: &mut Build, widget: &str) {
+    if !to.now["pinned"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|p| p["widget"] == widget)
+    {
+        to.button(
+            (to.words.widget(widget), ""),
+            to.t("plugins.addDock"),
+            Kind::Plain,
+            call("media-pin", widget),
+        );
+    }
+}
 fn button(to: &mut Build, key: &str, cmd: &str) {
-    to.button(
-        (to.t(key), ""),
-        to.t(key),
-        Kind::Primary,
-        call("media-command", cmd),
+    let glyph = match cmd {
+        "START" => "pulso-grabar",
+        "EXPORT" | "APPLY" => "pulso-exportar",
+        "PAUSE" => "pulso-pausa",
+        "RESUME" => "pulso-reanudar",
+        "CUT" => "pulso-cortar",
+        "STOP" => "pulso-detener",
+        _ => "",
+    };
+    let label = to.t(key);
+    let [x, y, w, _] = to.row(52.);
+    let at = [x + 12., y + 9., w - 24., 34.];
+    let look = super::super::sheet::Look::Button {
+        glyph,
+        kind: if cmd == "STOP" {
+            Kind::Danger
+        } else if matches!(cmd, "CUT" | "DISCARD") {
+            Kind::Plain
+        } else {
+            Kind::Primary
+        },
+    };
+    to.push(
+        super::super::sheet::Cell::new(at, look, label)
+            .says(label)
+            .does(call("media-command", cmd)),
     );
 }
 pub(super) fn page(to: &mut Build) {
@@ -118,7 +154,11 @@ pub(super) fn page(to: &mut Build) {
         )
     };
     to.title(
-        if editor { "lib:video" } else { "camera" },
+        if editor {
+            "pulso-estudio"
+        } else {
+            "pulso-pulso"
+        },
         title,
         to.t(hint),
     );
@@ -130,7 +170,7 @@ pub(super) fn page(to: &mut Build) {
             "mediaTools.pulso"
         },
         false,
-    ) && !active.active()
+    ) && (editor || !active.active())
     {
         to.open();
         to.leads(to.t("plugins.title"), "", "plugins");
@@ -141,7 +181,7 @@ pub(super) fn page(to: &mut Build) {
         to.notice(0, to.t("pulso.build"), None);
         return;
     }
-    if !active.active()
+    if (editor || !active.active())
         && !to
             .state
             .facts
@@ -164,6 +204,7 @@ pub(super) fn page(to: &mut Build) {
             to.notice(0, to.t("pulso.guide"), None);
         }
         to.open();
+        pin(to, "pulso");
         to.toggle("mediaTools.hideGuide", false, to.t("pulso.hideGuide"), "");
         to.toggle("mediaTools.vertical", false, "9:16", "16:9");
         if to.on("mediaTools.vertical", false) {
@@ -290,10 +331,17 @@ pub(super) fn page(to: &mut Build) {
     }
     to.open();
     if !active.active() {
+        to.toggle(
+            "captureVisible",
+            false,
+            to.t("gen.captureVisible"),
+            to.t("gen.captureVisibleHint"),
+        );
         to.toggle("mediaTools.fast", false, "60 fps", "30 fps");
         to.toggle("mediaTools.qhd", false, "1440p · QHD", "1080p");
         to.toggle("mediaTools.silent", false, to.t("pulso.silent"), "");
         if !to.on("mediaTools.silent", false) {
+            to.section("pulso-audio", "Audio");
             devices(to, false);
             to.toggle("mediaTools.mic", false, to.t("pulso.mic"), "WASAPI");
             if to.on("mediaTools.mic", false) {
@@ -312,26 +360,26 @@ pub(super) fn page(to: &mut Build) {
                 );
             }
         }
-        let folder = to.text("mediaTools.folder", "Videos / Booki");
+        to.section("folder", to.t("pulso.folder"));
+        to.toggle(
+            "mediaTools.monthly",
+            false,
+            to.t("pulso.monthly"),
+            "YYYY-MM / …",
+        );
+        let folder = to.text("mediaTools.folder", "");
+        let folder = if folder.is_empty() {
+            "Videos / Booki"
+        } else {
+            folder
+        };
         to.button(
             (to.t("pulso.folder"), folder),
             "…",
             Kind::Plain,
             call("media-folder", ""),
         );
-        if !to.now["pinned"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|p| p["widget"] == "pulso")
-        {
-            to.button(
-                ("Pulso", ""),
-                to.t("plugins.addDock"),
-                Kind::Plain,
-                call("media-pin", ""),
-            );
-        }
+        pin(to, "pulso");
         to.end("");
         to.notice(0, to.t("pulso.warn"), None);
         to.open();

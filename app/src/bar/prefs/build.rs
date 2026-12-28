@@ -190,7 +190,15 @@ impl<'a> Build<'a> {
         self.push(Cell::new(tile, Look::Emblem(glyph, hue), ""));
         let (x, wide) = (self.x + 54.0, self.wide - 54.0);
         let name = [x, self.y, wide, 28.0];
-        self.push(Cell::new(name, words(22.0, true, false), title));
+        if glyph == "pulso-pulso" {
+            self.push(Cell::new(
+                [x, self.y, 80., 25.55],
+                Look::Mark("pulso-wordmark", Kind::Plain),
+                title,
+            ));
+        } else {
+            self.push(Cell::new(name, words(22.0, true, false), title));
+        }
         let tall = self.tall(hint, 12.5, wide);
         let under = [x, self.y + 28.0, wide, tall + 2.0];
         self.push(Cell::new(under, words(12.5, false, true), hint));

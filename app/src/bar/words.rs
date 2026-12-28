@@ -130,6 +130,23 @@ pub(crate) fn library() -> &'static [&'static str] {
 
 /// The drawing of a glyph, with `currentColor` where its colour goes.
 pub(crate) fn glyph(name: &str) -> Option<&'static str> {
+    if let Some(icon) = name.strip_prefix("pulso-") {
+        return Some(match icon {
+            "audio" => include_str!("../../assets/pulso/audio.svg"),
+            "cortar" => include_str!("../../assets/pulso/cortar.svg"),
+            "detener" => include_str!("../../assets/pulso/detener.svg"),
+            "estudio" => include_str!("../../assets/pulso/estudio.svg"),
+            "exportar" => include_str!("../../assets/pulso/exportar.svg"),
+            "grabar" => include_str!("../../assets/pulso/grabar.svg"),
+            "record" => include_str!("../../assets/pulso/record.svg"),
+            "pausa" => include_str!("../../assets/pulso/pausa.svg"),
+            "timeline" => include_str!("../../assets/pulso/timeline.svg"),
+            "pulso" => include_str!("../../assets/pulso/pulso.svg"),
+            "reanudar" => include_str!("../../assets/pulso/reanudar.svg"),
+            "wordmark" => include_str!("../../assets/pulso/wordmark.svg"),
+            _ => return None,
+        });
+    }
     static ALL: OnceLock<HashMap<String, String>> = OnceLock::new();
     let all = ALL.get_or_init(|| {
         serde_json::from_str(include_str!("glyphs.json"))

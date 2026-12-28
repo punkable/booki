@@ -446,7 +446,7 @@ pub(crate) fn glyph_of(widget: &str) -> &'static str {
         "notes" => "note",
         "clipboard" => "clipboard",
         "focus" => "timer",
-        "pulso" => "camera",
+        "pulso" => "pulso-pulso",
         "collector" => "download",
         "updates" => "refresh",
         "lighting" => "lightbulb",
@@ -474,6 +474,7 @@ pub(crate) fn accent(widget: &str) -> Rgb {
         "calendar" | "media" | "lighting" => "#e3008c",
         "notes" => "#ffb900",
         "assistant" => "#dfaa75",
+        "pulso" => "#2e5549",
         _ => "#6b6b75",
     };
     parse(hex).unwrap_or(GREY)
@@ -1115,9 +1116,15 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
         }
         "pulso" => {
             let current = super::studio::state();
-            card.hint = on.words.get("widget.pulsoDesc").into();
+            card.glyph = current.glyph();
+            let status = if current == super::studio::State::Idle {
+                "pulso.mode"
+            } else {
+                current.label()
+            };
+            card.hint = format!("Pulso · {}", on.words.get(status));
             card.body = Body::Lines {
-                value: on.words.get(current.label()).into(),
+                value: on.words.get(status).into(),
                 label: "Pulso".into(),
             };
         }

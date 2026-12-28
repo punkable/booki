@@ -26,7 +26,7 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
             "winsettings",
         ],
     ),
-    ("w.media", &["media", "volume"]),
+    ("w.media", &["media", "volume", "pulso"]),
     (
         "design.utilityWidgets",
         &[
@@ -45,7 +45,11 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
     ),
 ];
 /// Words people look for that are not in a widget's name.
-const ALSO: [(&str, &str); 6] = [
+const ALSO: [(&str, &str); 7] = [
+    (
+        "pulso",
+        "grabar pantalla capture screen record video estudio editar export editor",
+    ),
     ("meetings", "anarlog hyprnote reuniones notas transcript"),
     (
         "messages",
@@ -904,7 +908,11 @@ mod tests {
                 .map(|cell| cell.name.clone())
                 .collect()
         };
-        assert_eq!(names(&prefs).len(), 22);
+        assert_eq!(names(&prefs).len(), 23);
+        prefs.written = "pulso".into();
+        assert_eq!(names(&prefs), ["Pulso"]);
+        prefs.written = "editar".into();
+        assert_eq!(names(&prefs), ["Pulso"]);
         prefs.written = "tokens".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();

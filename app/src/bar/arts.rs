@@ -465,6 +465,10 @@ pub(super) fn art(pen: &Pen, art: &Art, at: Box4, look: &Look, inks: &Inks) -> R
 
 /// A round of its colour while it is on.
 fn chip(pen: &Pen, glyph: &str, at: Box4, (tint, on): (Rgb, bool), inks: &Inks) -> Result<()> {
+    // The card already follows the dock's radius, material and custom tint.
+    if glyph.starts_with("pulso-") {
+        return pen.glyph(glyph, centered(at, at[3] * 0.90), inks.ink);
+    }
     let round = Corner::Round(at[3] / 2.0);
     let fill = match (on, inks.solid) {
         (true, false) => (tint, 1.0),

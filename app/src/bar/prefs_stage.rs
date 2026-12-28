@@ -597,7 +597,15 @@ impl Stage {
             // all the same.
             Fact::Site(address, icon, group) => return self.add_site(&address, icon, group),
             Fact::Chosen(path, value) if self.desk.prefs.is_none() => {
-                if crate::settings_file::change_settings(json!({ path: value })).is_err() {
+                let result = if path == "mediaTools.folder" {
+                    crate::config::update_soon(|cfg| {
+                        cfg.media_tools.folder = value.as_str().ok_or("Invalid folder")?.into();
+                        Ok(())
+                    })
+                } else {
+                    crate::settings_file::change_settings(json!({path:value}))
+                };
+                if result.is_err() {
                     super::desk::fail("status.saveError");
                 }
                 return tell(Tell::Settings);
@@ -2448,7 +2456,9 @@ impl Stage {
                 });
             }
             "media-pin" => {
-                self.add_pin(new_widget("pulso"));
+                if about == "pulso" {
+                    self.add_pin(new_widget(&about));
+                }
                 return;
             }
             "media-command" => {

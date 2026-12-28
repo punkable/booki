@@ -135,7 +135,10 @@ pub(super) fn tile(pen: &Pen, tile: &Tile, width: f32, look: &Look) -> Result<()
                 Some((_, Some(pixels))) => pen.icon(&pixels, face, true)?,
                 _ => {
                     let mut ink = look.ink(1.0);
-                    if *lit {
+                    if *glyph == "pulso-detener" {
+                        pen.plate(face, tile_corner(face, look), ([180, 39, 57], 1.0))?;
+                        ink = (WHITE, 1.0);
+                    } else if *lit {
                         pen.plate(face, tile_corner(face, look), (look.skin.accent, 1.0))?;
                         ink = (look.skin.on_accent, 1.0);
                     } else if *plate {

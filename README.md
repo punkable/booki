@@ -79,6 +79,17 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 <p align="center"><sub>One dock, six ways to begin. Then make it yours.</sub></p>
 
+## Pulso and Estudio · Booki 3 preview
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/pulso/firma-oscuro.svg"/>
+  <img src="docs/brand/pulso/firma.svg" width="280" alt="Pulso · Vídeo por Booki"/>
+</picture>
+
+In the Windows test build, enable either add-on in **Settings → Plugins**. Pin **Pulso** once. Toggle its dock mode to prepare a primary screen recording, open **Estudio**, or return to your apps. The widget can show an icon or a wider status card. Recording requires confirmation. Both use the optional FFmpeg package.
+
+[Preview guide and limitations](https://github.com/punkable/booki-pulso/tree/feature/native)
+
 ## Ask Booki
 
 <p align="center"><img src="docs/presentation/clip-assistant.webp" width="900" alt="The Assistant in Settings: Booki listens to &quot;Dark, smaller, and out of my way&quot;, thinks, writes her answer, shows how the dock would be, and does it when Apply is pressed" /></p>

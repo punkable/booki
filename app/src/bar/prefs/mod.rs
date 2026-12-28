@@ -310,8 +310,8 @@ const GROUPS: [(&str, &[Page]); 4] = [
             ("assistant", "assist.title", "lib:chat", "#8a55c8"),
             ("rules", "rules.title", "zap", "#c06a2a"),
             ("plugins", "plugins.title", "plugins", "#3a8a4d"),
-            ("pulso", "w.pulso", "camera", "#dc5544"),
-            ("estudio", "pulso.editor", "lib:video", "#0c8387"),
+            ("pulso", "w.pulso", "pulso-pulso", "#2e5549"),
+            ("estudio", "pulso.editor", "pulso-estudio", "#353343"),
         ],
     ),
     (
@@ -754,6 +754,51 @@ pub(crate) mod tests {
     }
     fn usual() -> Value {
         serde_json::to_value(Config::default()).unwrap()
+    }
+
+    #[test]
+    fn media_pages_share_one_widget_and_fit_small_windows() {
+        let mut now = usual();
+        now["mediaTools"] = json!({"pulso":true,"estudio":true,"mic":true,"vertical":true});
+        for (page, built) in [
+            ("pulso", option_env!("BOOKI_PULSO_SHA256").is_some()),
+            ("estudio", option_env!("BOOKI_ESTUDIO_SHA256").is_some()),
+        ] {
+            let mut prefs = Prefs {
+                page,
+                ..Default::default()
+            };
+            prefs.facts.tools = Some(vec![tools::Tool {
+                id: "ffmpeg".into(),
+                installed: true,
+                ..Default::default()
+            }]);
+            for lang in ["en", "es", "fr", "pt", "de"] {
+                for width in [LEAST[0], 1100.] {
+                    let sheet = drawn(&prefs, &now, width, lang);
+                    let pins: Vec<_> = sheet
+                        .cells
+                        .iter()
+                        .filter_map(|c| match &c.act {
+                            Some(Act::Pref(Pref::Do("media-pin", id))) => Some(id.as_str()),
+                            _ => None,
+                        })
+                        .collect();
+                    if built {
+                        assert_eq!(pins, ["pulso"]);
+                    } else {
+                        assert!(pins.is_empty());
+                    }
+                    for c in &sheet.cells {
+                        let [x, _, w, h] = c.at;
+                        assert!(x >= 0. && x + w <= width + 0.5, "{lang} {page} {:?}", c.at);
+                        if matches!(c.look, Look::Card) {
+                            assert!(h > 0.)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
