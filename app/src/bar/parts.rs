@@ -1216,12 +1216,13 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 let one = pen.wide(&cell.name, Type::new(12.0, 400)) <= w - 12.0
                     || !cell.name.trim().contains([' ', '-']);
                 let room = y + h - top - 4.0;
-                let words = [
-                    x + 5.0,
-                    top,
-                    w - 10.0,
-                    if one { 18.0_f32.min(room) } else { room },
-                ];
+                // The first of two is where the one of the others is, also when
+                // it was thought that there would be two and all of it fits.
+                how.top = !one;
+                let words = match one {
+                    true => [x + 5.0, top, w - 10.0, 18.0_f32.min(room)],
+                    false => [x + 5.0, top + 0.9, w - 10.0, room - 0.9],
+                };
                 pen.words(&cell.name, words, how, mood.ink(1.0))?;
                 if *dots {
                     let dot = [x + w / 2.0 - 5.0, y + h - 4.0, 10.0, 3.0];
