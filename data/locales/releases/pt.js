@@ -1,4 +1,5 @@
 export default {
+  "release270.rests": "Mais leve e mais bem fechado: se ninguém mexe no PC, o Booki também descansa; os arquivos são arrastados como no Explorador; só o seu idioma é lido, e a cópia que o Windows deixa ao decifrar é apagada.",
   "release270.opens": "O Booki abre também em um Windows recém-instalado: não procura mais um arquivo da Microsoft que alguns PCs não têm.",
   "release270.headline": "Ele faz sozinho e deixa tudo como estava",
   "release270.g1": "Regras, com as suas palavras",

@@ -1,4 +1,5 @@
 export default {
+  "release270.rests": "Lighter and better shut: with nobody at the PC Booki rests too, a file is dragged as from Explorer, only the words of your language are read, and the copy that Windows leaves when it deciphers is wiped.",
   "release270.opens": "Booki opens on a freshly installed Windows too: it no longer looks for a Microsoft file that some PCs do not have.",
   "release270.headline": "It does it by itself, and gives it all back",
   "release270.g1": "Rules, in your own words",

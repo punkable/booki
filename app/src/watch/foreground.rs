@@ -14,7 +14,7 @@ const LOOK: Duration = Duration::from_millis(300);
 /// With nobody at the PC for this long there is little to see, and Windows says
 /// when a hand is back: it is only looked at now and then.
 const STILL: Duration = Duration::from_secs(4);
-const SELDOM: Duration = Duration::from_secs(2);
+const SELDOM: Duration = Duration::from_secs(1);
 /// What was just seen is looked at once more before it counts.
 const SURE: Duration = Duration::from_millis(100);
 /// The pointer is looked at this often while pushing the edge brings the dock,

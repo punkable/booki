@@ -1221,7 +1221,7 @@ pub(super) fn cell(pen: &Pen, cell: &Cell, at: Box4, mood: &Mood) -> Result<()> 
                 how.top = !one;
                 let words = match one {
                     true => [x + 5.0, top, w - 10.0, 18.0_f32.min(room)],
-                    false => [x + 5.0, top + 0.9, w - 10.0, room - 0.9],
+                    false => [x + 5.0, top + 1.74, w - 10.0, room - 1.74],
                 };
                 pen.words(&cell.name, words, how, mood.ink(1.0))?;
                 if *dots {

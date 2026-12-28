@@ -1,4 +1,5 @@
 export default {
+  "release270.rests": "Leichter und besser verschlossen: Ist niemand am PC, ruht auch Booki; Dateien zieht man wie im Explorer; nur deine Sprache wird gelesen, und die Kopie, die Windows beim Entschlüsseln hinterlässt, wird gelöscht.",
   "release270.opens": "Booki öffnet sich auch auf einem frisch installierten Windows: Es sucht keine Microsoft-Datei mehr, die manche PCs nicht haben.",
   "release270.headline": "Es macht es von selbst und stellt alles zurück",
   "release270.g1": "Regeln, in deinen Worten",

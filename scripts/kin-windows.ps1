@@ -99,6 +99,27 @@ Use-Booki 'folder' @{} {
   if (($order -join ',') -ne 'Alpha,Beta,Gamma,Page 1.txt') { Trouble "folder: inside it is $($order -join ',')" }
   Say "folder: inside it is $($order -join ', ')"
   if (Get-Process notepad -ErrorAction SilentlyContinue) { Trouble 'folder: a double click opened a file' }
+  # A file dragged to the desktop goes as from Explorer, and stays where it was too.
+  $there = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Page 1.txt'; Remove-Item $there -ErrorAction SilentlyContinue
+  $page = Find-Cell 'Page 1.txt'; $at = $page.Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + $at.Height / 2)); Start-Sleep -Milliseconds 200
+  Do-Mouse 2; Start-Sleep -Milliseconds 80; Point-At 240 330 14; Start-Sleep -Milliseconds 250; Save-Picture 'folder-goes'; Point-At 160 300 8; Start-Sleep -Milliseconds 300; Save-Picture 'folder-lands'; Do-Mouse 4; Start-Sleep -Milliseconds 1500; Save-Picture 'folder-landed'
+  if (-not (Test-Path $there)) { Trouble 'folder: a file dragged to the desktop did not get there' } else { Say 'folder: a file dragged to the desktop is there' }
+  if (-not (Test-Path (Join-Path $set 'Page 1.txt'))) { Trouble 'folder: the dragged file is not where it was' }
+  Remove-Item $there -ErrorAction SilentlyContinue
+}
+# Nobody touches the PC for a while, and Booki rests. The first move of a hand to
+# the edge brings the dock as at any other time.
+Use-Booki 'still' @{ autoHideMode = 'edge'; notchTrigger = 'hover' } {
+  $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $out = { @(Get-Tiles | Where-Object { $_.At.Bottom -le $all.Height + 2 -and $_.At.Height -gt 4 }).Count -gt 0 }
+  foreach ($rest in 1, 12) {
+    Point-At 500 200; Start-Sleep -Seconds 5; Start-Sleep -Seconds $rest; Save-Picture "still-$rest"
+    $one = Get-Process -Id $running.Id; $spent = $one.TotalProcessorTime; Start-Sleep -Seconds 8; $one.Refresh(); $spent = [math]::Round(($one.TotalProcessorTime - $spent).TotalMilliseconds / 8, 2)
+    $watch = [Diagnostics.Stopwatch]::StartNew(); Point-At 512 ($all.Height - 1) 3
+    while ($watch.ElapsedMilliseconds -lt 5000 -and -not (& $out)) { $null = [Booki.Hand]::SetCursorPos(512, $all.Height - 1); Start-Sleep -Milliseconds 15 }
+    $took = $watch.ElapsedMilliseconds; Start-Sleep -Milliseconds 500; Save-Picture "still-back-$rest"; Say "still: $spent ms of the processor each second; the dock is out after $took ms"
+    if ($took -gt 1500) { Trouble "still: after resting, the dock took $took ms" }
+  }
 }
 Use-Booki 'clips' @{ captureVisible = $true } {
   $photo = [System.Drawing.Bitmap]::new(640, 360); $on = [System.Drawing.Graphics]::FromImage($photo); $on.Clear([System.Drawing.Color]::FromArgb(230, 168, 122)); $on.FillEllipse([System.Drawing.Brushes]::White, 420, 60, 110, 110); $on.FillRectangle([System.Drawing.Brushes]::DarkSlateBlue, 0, 240, 640, 120); $on.Dispose()

@@ -10,7 +10,9 @@ $data = Join-Path $env:APPDATA 'Booki Dev'
 $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Booki -Name Hand -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll", EntryPoint = "SetCursorPos")] static extern bool PutPointer(int x, int y); [DllImport("user32.dll", EntryPoint = "mouse_event")] static extern void Feel(uint what, int x, int y, int data, IntPtr more);
+// Windows feels the mouse too, as when a hand moves it: a pointer that is only put elsewhere is no input for it.
+public static bool SetCursorPos(int x, int y) { bool put = PutPointer(x, y); Feel(1, 0, 0, 0, IntPtr.Zero); return put; }
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, int data, IntPtr more);
 [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetFlag(int action, int value, IntPtr on, int flags);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(int action, int value, string text, int flags);
