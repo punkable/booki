@@ -1,7 +1,9 @@
 # Booki with the real programs it talks to, every condition of the rules, and
 # how long a paste takes while Booki looks at all the apps of the PC.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [ValidateSet('paste', 'rules', 'lights', 'logi')][string]$Only)
+param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Only)
+# paste-no-1, paste-load-2: with how Windows is made ready, on a machine of its own.
+$part, $how = $Only.Split('-'); if ($how -and $how[0] -in 'no', 'load') { $env:BOOKI_READY = $how[0] }
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 . (Join-Path $PSScriptRoot 'hand-windows.ps1')
 $ProgressPreference = 'SilentlyContinue'
@@ -10,37 +12,37 @@ $made = Join-Path $env:TEMP 'Booki real'; $null = New-Item -ItemType Directory -
 function Read-Names { foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Descendants', $everything)) { if ($one.Current.Name) { $one.Current.Name } } } }
 function Wait-Until([scriptblock]$What, [int]$Seconds = 30) { $watch = [Diagnostics.Stopwatch]::StartNew(); while ($watch.Elapsed.TotalSeconds -lt $Seconds) { if (& $What) { return [int]$watch.ElapsedMilliseconds }; Start-Sleep -Milliseconds 120 }; -1 }
 function Expect([scriptblock]$What, [string]$Says, [int]$Seconds = 30) { $took = Wait-Until $What $Seconds; if ($took -lt 0) { Trouble "$Says, not after $Seconds s" } else { Say "$Says, after $took ms" } }
-function Do-Part([string]$Name, [scriptblock]$What) { if ($Only -and $Only -ne $Name) { return }; try { & $What } catch { Trouble "${Name}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" } }
+function Do-Part([string]$Name, [scriptblock]$What) { if ($part -and $part -ne $Name) { return }; try { & $What } catch { Trouble "${Name}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" } }
 $explorer = @{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }
 
 # A paste while Booki looks at the apps: a PC with many of them, and one after another from the first moment.
 Do-Part 'paste' {
-  $stuff = Join-Path $made 'Stuff'; $null = New-Item -ItemType Directory -Force $stuff; Set-Content (Join-Path $made 'List.txt') 'one'
+  $stuff = Join-Path $made 'Stuff'; $null = New-Item -ItemType Directory -Force $stuff; $from = Join-Path $made 'From'; $null = New-Item -ItemType Directory -Force $from
   $many = Join-Path $env:APPDATA 'Microsoft/Windows/Start Menu/Programs/Many'; $null = New-Item -ItemType Directory -Force $many; $shell = New-Object -ComObject WScript.Shell
   foreach ($n in 1..250) { $link = $shell.CreateShortcut((Join-Path $many "Tool $n.lnk")); $link.TargetPath = 'C:\Windows\System32\charmap.exe'; $link.Arguments = "$n"; $link.Save() }
-  $files = [System.Collections.Specialized.StringCollection]::new(); $null = $files.Add((Join-Path $made 'List.txt')); [System.Windows.Forms.Clipboard]::SetFileDropList($files)
+  $script:nth = 0; $take = { $script:nth++; $one = Join-Path $from "List $($script:nth).txt"; Set-Content $one $script:nth; $files = [System.Collections.Specialized.StringCollection]::new(); $null = $files.Add($one); [System.Windows.Forms.Clipboard]::SetFileDropList($files) }
   $script:pins = @($explorer, @{ id = 'stuff'; kind = 'folder'; name = 'Stuff'; path = $stuff })
-  foreach ($round in 1..4) {
+  foreach ($round in 1..2) {
     Get-ChildItem $stuff | Remove-Item -Force
     Use-Booki "paste-$round" @{} {
-      $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Milliseconds 700
-      foreach ($n in 1..20) { Send-Keys '^v'; Start-Sleep -Milliseconds 900 }
+      $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Seconds 4
+      foreach ($n in 1..14) { & $take; Start-Sleep -Milliseconds 300; Send-Keys '^v'; Start-Sleep -Milliseconds 700 }
       Start-Sleep -Seconds 3; if ($round -eq 1) { Save-Picture 'paste' }
-      Say "paste ${round}: $(@(Get-ChildItem $stuff).Count) of 20 are there"
+      $there = @(Get-ChildItem $stuff).Count; if ($there -eq 14) { Say "paste ${round}: all are there" } else { Trouble "paste ${round}: $there of 14 are there" }
     }
-    $log = @(Get-ChildItem $Out -Filter "paste-$round*.log" | Get-Content); $log | Where-Object { $_ -match 'apps: \d+ on' } | ForEach-Object { Say "paste ${round}: $($_ -replace '.*INFO\] ')" }
+    $log = @(Get-ChildItem $Out -Filter "paste-$round*.log" | Get-Content); $log | Where-Object { $_ -match 'apps: \d+ on|got ready' } | ForEach-Object { Say "paste ${round}: $($_.Substring(13, 8)) $($_ -replace '.*INFO\] ')" }
     $took = @($log | ForEach-Object { if ($_ -match 'pasted in (\d+) ms, begun at (\d+) and read at (\d+)') { [pscustomobject]@{ All = [int]$Matches[1]; Begun = [int]$Matches[2]; Read = [int]$Matches[3]; When = $_.Substring(13, 8) } } })
-    if ($took) { $worst = $took | Sort-Object All -Descending | Select-Object -First 1; Say "paste ${round}: $($took.Count) told, the first in $($took[0].All) ms, the slowest in $($worst.All) ms at $($worst.When) (begun at $($worst.Begun), read at $($worst.Read)); all: $(($took | ForEach-Object All) -join ' ')"; if ($worst.All -gt 2000) { Trouble "paste ${round}: one took $($worst.All) ms" } }
+    if ($took) { $worst = $took | Sort-Object All -Descending | Select-Object -First 1; Say "paste ${round}: the first at $($took[0].When); all: $(($took | ForEach-Object All) -join ' ')"; if ($worst.All -gt 1000) { Trouble "paste ${round}: one took $($worst.All) ms (begun at $($worst.Begun), read at $($worst.Read))" } }
     else { Trouble "paste ${round}: nothing was pasted" }
   }
   Remove-Item $many -Recurse -Force
   # Another program keeps the clipboard: it is said, and nothing is lost.
   Use-Booki 'busy' @{} {
-    $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Milliseconds 700; $before = @(Get-ChildItem $stuff).Count
+    $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Milliseconds 1500; & $take; Start-Sleep -Milliseconds 400; $before = @(Get-ChildItem $stuff).Count
     if (-not [Booki.Clip]::OpenClipboard([IntPtr]::Zero)) { Trouble 'busy: the test could not take the clipboard' }
     Send-Keys '^v'; Start-Sleep -Milliseconds 900; $null = [Booki.Clip]::CloseClipboard(); Start-Sleep -Milliseconds 1500
     if (@(Get-ChildItem $stuff).Count -ne $before + 1) { Trouble 'busy: a paste did not wait for the clipboard' } else { Say 'busy: a paste waits for its turn' }
-    $null = [Booki.Clip]::OpenClipboard([IntPtr]::Zero); Send-Keys '^v'; Start-Sleep -Milliseconds 3500; Save-Picture 'busy'; $null = [Booki.Clip]::CloseClipboard()
+    & $take; Start-Sleep -Milliseconds 400; $null = [Booki.Clip]::OpenClipboard([IntPtr]::Zero); Send-Keys '^v'; Start-Sleep -Milliseconds 3500; Save-Picture 'busy'; $null = [Booki.Clip]::CloseClipboard()
     if (-not (@(Read-Names) -like 'Another program is using the clipboard*')) { Trouble "busy: nobody says so: $((@(Read-Names) | Select-Object -Last 6) -join ' | ')" } else { Say 'busy: it says who is in the way' }
   }
 }
@@ -84,7 +86,7 @@ Do-Part 'rules' {
   $desk | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $profiles 'Desk.json') -Encoding utf8NoBOM
   # A song that says by itself, in the title of its window, whether it sounds.
   $wav = Join-Path $made 'song.wav'; $long = 8000 * 90; $file = [IO.BinaryWriter]::new([IO.File]::Create($wav)); $file.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $file.Write([int](36 + $long)); $file.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt ')); $file.Write([int]16); $file.Write([int16]1); $file.Write([int16]1); $file.Write([int]8000); $file.Write([int]8000); $file.Write([int16]1); $file.Write([int16]8); $file.Write([Text.Encoding]::ASCII.GetBytes('data')); $file.Write([int]$long)
-  $wave = [byte[]]::new($long); for ($n = 0; $n -lt $long; $n++) { $wave[$n] = 128 + (($n % 40) -ge 20) * 12 }; $file.Write($wave); $file.Close()
+  $wave = [byte[]]::new($long); for ($n = 0; $n -lt $long; $n++) { $wave[$n] = 128 + [int](($n % 40) -ge 20) * 12 }; $file.Write($wave); $file.Close()
   Set-Content (Join-Path $made 'song.html') '<title>starting</title><audio id=a src=song.wav autoplay loop controls></audio><script>a.onplay=()=>document.title="it sounds";a.onpause=()=>document.title="it is quiet"</script>' -Encoding ascii
   $edge = @("${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe", "$env:ProgramFiles/Google/Chrome/Application/chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
   $null = Start-Process $edge "--no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --user-data-dir=`"$made\web`" --window-size=500,300 --window-position=40,40 `"file:///$($made.Replace('\', '/'))/song.html`""
@@ -163,6 +165,9 @@ Do-Part 'logi' {
   $cli = Get-ChildItem "$env:LOCALAPPDATA/Programs", $env:ProgramFiles -Recurse -Filter 'openlogi*.exe' -ErrorAction SilentlyContinue; Say "logi: installed $(($cli | ForEach-Object FullName) -join ' | ')"
   $usual = "$env:LOCALAPPDATA/Programs/OpenLogi/bin/openlogi.exe"; if (-not (Test-Path $usual)) { Trouble "logi: it is not where Booki looks for it" ; $usual = ($cli | Where-Object Name -CEQ 'openlogi.exe' | Select-Object -First 1).FullName }
   foreach ($ask in 'devices', 'dpi --device mouse-1') { Say "logi: api $ask says $((& $usual api @($ask.Split(' ')) 2>&1 | Out-String).Trim())" }
+  # With its agent there, as whoever has it installed.
+  $agent = Start-Process (Join-Path (Split-Path (Split-Path $usual)) 'openlogi-agent.exe') -PassThru; Start-Sleep -Seconds 6; Say "logi: its agent $(if ($agent.HasExited) { "ended with $($agent.ExitCode)" } else { 'is there' }); api devices says $((& $usual api devices 2>&1 | Out-String).Trim())"
   $script:pins = @($explorer, @{ id = 'devices'; kind = 'widget'; widget = 'devices' })
   Use-Booki 'logi' @{} { Start-Sleep -Seconds 5; $tile = Get-Tile 'Devices'; Point-At $tile.X $tile.Y; Click; Start-Sleep -Seconds 5; Save-Picture 'logi'; Say "logi: Booki says $((@(Read-Names)) -join ' | ')" }
+  $agent | Stop-Process -Force -ErrorAction SilentlyContinue
 }

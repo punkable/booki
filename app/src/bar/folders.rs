@@ -294,6 +294,8 @@ impl Stage {
         let Some(flyout) = &mut self.desk.flyout else {
             return;
         };
+        // What is pasted here, or dropped, goes at once from the first time on.
+        crate::win::ready_to_copy();
         let asked = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
         flyout.asked = asked;
         if from == 0 && flyout.files.is_empty() {

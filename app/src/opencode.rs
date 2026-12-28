@@ -187,10 +187,11 @@ pub(crate) fn turn(folders: &[PathBuf], now: i64) -> Option<Turn> {
     rows(folders, TURNS, now - DAY_MS).map(|rows| stand(&rows, now))
 }
 
-/// Its answers since a second: when, tokens and cost.
+/// Its answers since a second: when, tokens and cost. One that failed, or that has
+/// not been said yet, took nothing.
 fn answers(folders: &[PathBuf], since: i64) -> Option<Vec<(i64, u64, u64)>> {
     let read = |row: Vec<Option<i64>>| match row[..] {
-        [Some(at), Some(tokens), Some(cost)] => {
+        [Some(at), Some(tokens), Some(cost)] if tokens > 0 || cost > 0 => {
             Some((at, u64::try_from(tokens).ok()?, u64::try_from(cost).ok()?))
         }
         _ => None,
@@ -415,9 +416,10 @@ mod tests {
         let folders = [folder.join("missing"), folder.clone()];
         assert_eq!(turn(&folders, 500_015_000), Some(Turn::Working));
         assert_eq!(turn(&folders[..1], 500_015_000), None);
-        let all = [(500_001, 4_123, 1_250), (500_010, 0, 0)];
+        // The second has not been said yet.
+        let all = [(500_001, 4_123, 1_250)];
         assert_eq!(answers(&folders, 1).as_deref(), Some(&all[..]));
-        assert_eq!(answers(&folders, 500_005).as_deref(), Some(&all[1..]));
+        assert_eq!(answers(&folders, 500_005), Some(Vec::new()));
         assert_eq!(answers(&folders[..1], 1), None);
         // As it keeps them by message: one that called a tool goes on.
         let older = folder.join("older");

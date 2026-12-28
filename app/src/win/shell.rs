@@ -341,6 +341,60 @@ fn current_wallpaper() -> Option<String> {
     (end > 0).then(|| String::from_utf16_lossy(&buf[..end]))
 }
 
+/// Have Windows load what it copies files with. The first time since the PC was
+/// turned on that takes it some seconds, and whoever pastes would wait for them.
+pub(crate) fn ready_to_copy() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::thread::spawn(|| {
+            #[cfg(debug_assertions)]
+            let how = std::env::var("BOOKI_READY").unwrap_or_default();
+            #[cfg(not(debug_assertions))]
+            let how = "";
+            if how == "no" {
+                return;
+            }
+            let begun = std::time::Instant::now();
+            let done = with_com(|| warm(how != "load"));
+            let long = begun.elapsed().as_millis();
+            log::info!("files: Windows got ready to copy in {long} ms: {done:?}");
+        });
+    });
+}
+fn warm(copies: bool) -> windows::core::Result<()> {
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+    use windows::Win32::UI::Shell::{
+        FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName, FOF_NOCONFIRMATION,
+        FOF_NOERRORUI, FOF_SILENT,
+    };
+    let quietly = FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI;
+    let all: IFileOperation = unsafe { CoCreateInstance(&FileOperation, None, CLSCTX_ALL) }?;
+    unsafe { all.SetOperationFlags(quietly) }?;
+    if !copies {
+        return Ok(());
+    }
+    // Something of its own, of one byte, in the folder of what is for a while.
+    let own = std::env::temp_dir().join(format!("booki-ready-{}", std::process::id()));
+    std::fs::create_dir_all(&own)?;
+    let done = std::fs::write(own.join("a"), b"a").map_err(Into::into);
+    let done = done.and_then(|()| unsafe {
+        let item = |path: &std::path::Path| -> windows::core::Result<IShellItem> {
+            let path = wide(&path.to_string_lossy());
+            SHCreateItemFromParsingName(PCWSTR(path.as_ptr()), None)
+        };
+        let called = wide("b");
+        all.CopyItem(
+            &item(&own.join("a"))?,
+            &item(&own)?,
+            PCWSTR(called.as_ptr()),
+            None,
+        )?;
+        all.PerformOperations()
+    });
+    let _ = std::fs::remove_dir_all(&own);
+    done
+}
+
 /// Move files/folders into a destination folder via the shell (undoable, shows
 /// the native progress/collision dialogs when needed).
 pub(crate) fn move_paths(paths: &[String], dest: &str) -> Result<(), String> {

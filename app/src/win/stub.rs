@@ -178,6 +178,7 @@ pub fn clipboard_files() -> Option<(Vec<String>, bool)> {
     Some((Vec::new(), false))
 }
 pub fn forget_cut_files() {}
+pub fn ready_to_copy() {}
 
 pub fn move_paths(_paths: &[String], _dest: &str) -> Result<(), String> {
     Err("moving files is only available on Windows".into())

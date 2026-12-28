@@ -173,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [paste, rules, lights, logi]
+        part: [paste-1, paste-2, paste-load-1, paste-load-2, paste-no-1, paste-no-2, rules, lights, logi]
     env:
       CARGO_PROFILE_DEV_OPT_LEVEL: "1"
       BOOKI_EDITION: dev
