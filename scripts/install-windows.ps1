@@ -12,6 +12,7 @@ Add-Type -Namespace Booki -Name Win -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr of, IntPtr after, string kind, string title);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint kind, IntPtr w, IntPtr l);
+[DllImport("kernel32.dll")] public static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
 '@
 function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.txt') }
 $script:bad = 0
@@ -34,8 +35,8 @@ Start-Process $old '/S' -Wait; Check "$last is installed" (Test-Path $program); 
 $null = New-Item -ItemType Directory -Force $data
 # Up to 2.0 there was a browser in it, that left its things: who comes from there has them still.
 $null = New-Item -ItemType Directory -Force (Join-Path $webWas 'EBWebView/Default')
-@{ pinned = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' }, @{ id = 'line'; kind = 'separator' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' })
-  theme = 'dark'; iconSize = 44; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $last; settingsRev = 14; language = 'en'; dockEngine = 'rust' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $data 'config.json') -Encoding utf8NoBOM
+$begins = @{ pinned = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' }, @{ id = 'line'; kind = 'separator' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' })
+  theme = 'dark'; iconSize = 44; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $last; settingsRev = 14; language = 'en'; dockEngine = 'rust' } | ConvertTo-Json -Depth 8; Set-Content (Join-Path $data 'config.json') $begins -Encoding utf8NoBOM
 Start-Process $program; Start-Sleep -Seconds 12; Check "$last is open" ((Get-Booki).Count -eq 1); Save-Picture 'old'
 Say "what its browser keeps: $(Test-Path (Join-Path $webWas 'EBWebView'))"
 
@@ -67,8 +68,12 @@ $times = foreach ($n in 1..3) { Get-Booki | Stop-Process -Force; Start-Sleep 2; 
 Say "the dock is there after: $($times -join ', ') ms"
 # What it weighs, as it is published: in sight, with Settings, and after them.
 function Read-Weight { $of = (Get-Booki)[0].Id; $one = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess=$of"; '{0:n1} MB, {1} threads' -f ($one.WorkingSetPrivate / 1MB), $one.ThreadCount }
-Get-Booki | Stop-Process -Force; Start-Sleep 1; Start-Process $program; Start-Sleep -Seconds 25; Say "in sight, just begun: $(Read-Weight)"; Start-Sleep -Seconds 45; Say "in sight, a while later: $(Read-Weight)"; $cpu = (Get-Booki)[0].TotalProcessorTime; Start-Sleep -Seconds 20
-Say "of the processor, at rest: $([Math]::Round(((Get-Booki)[0].TotalProcessorTime - $cpu).TotalMilliseconds / 20, 2)) ms each second"
+Get-Booki | Stop-Process -Force; Start-Sleep 1; Start-Process $program; Start-Sleep -Seconds 25; Say "in sight, just begun: $(Read-Weight)"; Start-Sleep -Seconds 45; Say "in sight, a while later: $(Read-Weight)"
+# Windows adds up a program's time in steps of 15 ms: too coarse for one that rests. The turns of the processor are counted instead.
+function Read-Cycles($Of) { $many = [uint64]0; $null = [Booki.Win]::QueryProcessCycleTime($Of.Handle, [ref]$many); $many }
+$own = Get-Process -Id $PID; $from = Read-Cycles $own; $watch = [Diagnostics.Stopwatch]::StartNew(); while ($watch.ElapsedMilliseconds -lt 700) { }; $turns = ((Read-Cycles $own) - $from) / $watch.Elapsed.TotalMilliseconds
+function Read-Rest([int]$Seconds = 40) { $one = (Get-Booki)[0]; $from = Read-Cycles $one; $watch = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Seconds $Seconds; [Math]::Round(((Read-Cycles $one) - $from) / $turns / $watch.Elapsed.TotalSeconds, 2) }
+Say "of the processor, at rest: $(Read-Rest) ms each second"
 # Settings are opened by pressing its icon again, from the menu of the icon: here, by what a test can reach.
 $log = Join-Path $env:LOCALAPPDATA 'com.booki.dock/logs/Booki.log'; Check 'it writes its log' (Test-Path $log); if (Test-Path $log) { Copy-Item $log (Join-Path $Out 'install.log') }
 
@@ -88,4 +93,13 @@ Start-Process (Join-Path $home1 'uninstall.exe') '/S /DELETEAPPDATA' -Wait; Chec
 $wizard = Start-Process $Setup -PassThru; Start-Sleep -Seconds 3; Save-Picture 'wizard-0'
 foreach ($n in 1..3) { [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 1500; Save-Picture "wizard-$n" }
 Stop-Process -Id $wizard.Id -Force -ErrorAction SilentlyContinue
+# Whether it rests more than those before it: each of the public ones and this, on the same PC, with the same dock and in two turns.
+$before = Get-ChildItem (Join-Path $PSScriptRoot '../docs/releases') -Filter 'v*.md' | ForEach-Object { try { [version]$_.BaseName.TrimStart('v') } catch { } } | Sort-Object -Descending | Select-Object -Skip 1 -First 3 | ForEach-Object { "$_" }
+$these = @(foreach ($one in $before) { $file = Join-Path $env:TEMP "rest-$one.exe"; try { Invoke-WebRequest "https://github.com/punkable/booki/releases/download/v$one/Booki_${one}_x64-setup.exe" -OutFile $file; @{ Name = $one; File = $file } } catch { Say "at rest: $one is not public any more" } }) + @{ Name = 'this one'; File = $Setup }
+$rests = @{}; foreach ($turn in 1..2) { foreach ($one in $these) {
+  Get-Booki | Stop-Process -Force; Start-Sleep 1; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; $null = New-Item -ItemType Directory -Force $data
+  Start-Process $one.File '/S' -Wait; Set-Content (Join-Path $data 'config.json') $begins -Encoding utf8NoBOM; Start-Process $program; Start-Sleep -Seconds 35; if ((Get-Booki).Count -ne 1) { Say "at rest: $($one.Name) is not open"; continue }
+  $rests[$one.Name] = @($rests[$one.Name]) + (Read-Rest 25) } }
+foreach ($one in $these) { Say "at rest, $($one.Name): $(($rests[$one.Name] | Where-Object { $_ }) -join ' and ') ms of the processor each second" }
+Get-Booki | Stop-Process -Force
 Say "the end: $script:bad wrong"; if ($script:bad) { exit 1 }

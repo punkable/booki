@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.7.0/Booki_2.7.0_x64-setup.exe"><b>Download for Windows v2.7.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.7.0/Booki_2.7.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.7.0.md">What's new v2.7.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v2.7.1/Booki_2.7.1_x64-setup.exe"><b>Download for Windows v2.7.1 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v2.7.1/Booki_2.7.1_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v2.7.1.md">What's new v2.7.1</a>
 </p>
 <!-- booki:download:end -->
 
@@ -210,30 +210,21 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.7.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v2.7.1 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.7.0
+## What's new in 2.7.1
 
-It does it by itself, and gives it all back
+It finds what you really have
 
-- Say what you want while you play, while a program is open, at certain hours, with your headphones, with another screen or with little battery. Your OpenCode plan is only used to understand the phrase. You see the rule before you turn it on.
-- Or make it by hand, without AI: notifications, volume, music, theme, profile, lights, speed of the mouse, or a program to open.
-- It works on your PC alone. When it is over all goes back to how it was, also if you turned the PC off in the middle; and “Not now” stops it that time.
-- A photo looks like a photo, a colour like its colour, a link says where it goes. The card says when it is copied, and stays where it was.
-- Pick several with Ctrl and copy them as one, keep one for good with a name, or drag it into another program.
-- Mail: the last of Godwit, in short, with an answer to begin with, and who fills your mail, to clean it with a way back. Booki never sends one.
-- Messages: the last of ZapFast or WhatsApp, from the notices of Windows, only if you turn it on, and never on the disk. Meetings: what came out of them in Anarlog, and its tasks to yours.
-- OpenLogi: the battery and the speed of your Logitech mouse, on the dock. OpenRGB: your lights change without opening its window. The page of plugins has only what gives Booki something.
-- Booki opens on a freshly installed Windows too: it no longer looks for a Microsoft file that some PCs do not have.
-- Lighter and better shut: with nobody at the PC Booki rests too, a file is dragged as from Explorer, only the words of your language are read, and the copy that Windows leaves when it deciphers is wiped.
-- A click on the notch no longer moves the film you are watching: its bar only shows where it is. If you want to move it, choose it in Notch.
-- A double click by habit counts as one, the gestures can be turned off, and you choose what the notch shows when you listen, when you watch and at rest.
-- Folders open whole and in order, with the folders first, and going into one no longer moves things about.
-- Every corner follows how round your dock is, and turns around the same point.
+- The profiles of OpenRGB 1.0 and later are listed again, by the name you gave them, and those of before still are.
+- “While I play” knew only some games by their name. It knows them now by the folder of their shop, and by the list Windows has of what you have played.
+- A rule, an hour or a second screen that put on another profile could not go back if your dock was in none. It is kept first now, as “My dock”.
+- Pasting files waits its turn if another program is using the clipboard, and says so when it does not let go. It used to do nothing.
+- Tried with the real OpenRGB, OpenLogi, Godwit, Anarlog and OpenCode of today. An answer of OpenCode that failed no longer counts as one.
 
-[Full release notes](docs/releases/v2.7.0.md)
+[Full release notes](docs/releases/v2.7.1.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -241,9 +232,9 @@ It does it by itself, and gives it all back
 
 | Version | What changed |
 |---|---|
+| [2.7.0](docs/releases/v2.7.0.md) | It does it by itself, and gives it all back |
 | [2.6.0](docs/releases/v2.6.0.md) | More yours, and each thing in its own way |
 | [2.5.0](docs/releases/v2.5.0.md) | It understands what you want to do |
-| [2.4.0](docs/releases/v2.4.0.md) | Quick, and soft to the eye |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
