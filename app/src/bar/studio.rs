@@ -20,6 +20,7 @@ pub(super) enum State {
 }
 use State::*;
 static STATUS: AtomicU8 = AtomicU8::new(0);
+pub(super) static WINDOW_CAPTURE: AtomicBool = AtomicBool::new(false);
 static MODE: AtomicBool = AtomicBool::new(false);
 pub(super) static TESTING: AtomicBool = AtomicBool::new(false);
 pub(super) static EXPORTING: AtomicBool = AtomicBool::new(false);
@@ -56,6 +57,7 @@ impl State {
             Ready => "pulso.next",
             Saved => "pulso.saved",
             Failed => "pulso.failed",
+            Interrupted if WINDOW_CAPTURE.load(Ordering::Acquire) => "pulso.interrupted",
             Interrupted => "pulso.lost",
         }
     }
@@ -288,7 +290,11 @@ mod worker {
         let mut cmd = binary(editor)?;
         let ffmpeg = plugins::own_executable(plugins::find("ffmpeg")?)?;
         if !editor {
-            cmd.arg("--primary");
+            cmd.arg(if WINDOW_CAPTURE.load(Ordering::Acquire) {
+                "--window"
+            } else {
+                "--primary"
+            });
         }
         cmd.arg(ffmpeg);
         Some(cmd)
@@ -365,6 +371,7 @@ mod worker {
     }
     fn record(opts: config::MediaTools) -> Option<State> {
         let mut cmd = program(false)?;
+        cmd.env("PULSO_ENCODER", &opts.encoder);
         endpoints(&mut cmd, &opts);
         let folder = if opts.folder.is_empty() {
             dirs::video_dir()?.join("Booki")
@@ -396,6 +403,10 @@ mod worker {
             .map_while(Result::ok)
         {
             match line.as_str() {
+                "CANCELLED" => {
+                    saved = Some(Idle);
+                    break;
+                }
                 "RECORDING" => change(Recording),
                 "PAUSED" => change(Paused),
                 "READY" => change(Ready),
@@ -481,6 +492,7 @@ mod worker {
     }
     fn export(mut opts: config::MediaTools, apply: bool) -> Option<bool> {
         let mut cmd = program(true)?;
+        cmd.env("PULSO_ENCODER", &opts.encoder);
         let mut removal = None;
         let input = if apply {
             let Some(r) = REVIEW.lock().ok()?.clone() else {
@@ -601,8 +613,11 @@ mod worker {
                     tell(Tell::Studio);
                 });
             }
-            "START" if opts.pulso && !current.active() && !TESTING.load(Ordering::Acquire) => {
+            "START" | "WINDOW"
+                if opts.pulso && !current.active() && !TESTING.load(Ordering::Acquire) =>
+            {
                 MODE.store(true, Ordering::Relaxed);
+                WINDOW_CAPTURE.store(action == "WINDOW", Ordering::Release);
                 change(Starting);
                 thread::spawn(move || change(record(opts).unwrap_or(Failed)));
             }
@@ -618,21 +633,23 @@ mod worker {
                 thread::spawn(move || {
                     let ok = program(true)
                         .and_then(|mut cmd| {
-                            cmd.args([
-                                "--timeline",
-                                if opts.vertical {
-                                    if opts.crop {
-                                        "crop"
+                            cmd.env("PULSO_ENCODER", &opts.encoder)
+                                .env("PULSO_AUTOSAVE", &opts.autosave)
+                                .args([
+                                    "--timeline",
+                                    if opts.vertical {
+                                        if opts.crop {
+                                            "crop"
+                                        } else {
+                                            "vertical"
+                                        }
                                     } else {
-                                        "vertical"
-                                    }
-                                } else {
-                                    "horizontal"
-                                },
-                                if opts.export_qhd { "1440" } else { "1080" },
-                            ])
-                            .status()
-                            .ok()
+                                        "horizontal"
+                                    },
+                                    if opts.export_qhd { "1440" } else { "1080" },
+                                ])
+                                .status()
+                                .ok()
                         })
                         .is_some_and(|s| s.success());
                     OPEN.store(false, Ordering::Release);

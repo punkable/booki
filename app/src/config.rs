@@ -248,6 +248,8 @@ impl Default for ProfileRules {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MediaTools {
+    pub encoder: String,
+    pub autosave: String,
     pub pulso: bool,
     pub estudio: bool,
     pub hide_guide: bool,

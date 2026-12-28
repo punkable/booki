@@ -124,7 +124,9 @@ impl Stage {
         }
         let state = studio::state();
         let active = state == State::Recording;
-        let preview = active && !self.cfg.media_tools.no_preview;
+        let preview = active
+            && !studio::WINDOW_CAPTURE.load(Ordering::Acquire)
+            && !self.cfg.media_tools.no_preview;
         if !preview {
             self.monitor.sampler = None;
         } else if self.monitor.sampler.is_none() {

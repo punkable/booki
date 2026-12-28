@@ -117,11 +117,11 @@ fn profile_save_now(name: String, overwrite: Option<bool>) -> Result<(), String>
     let mut cfg = config::load();
     cfg.last_profile = name.trim().to_string();
     cfg.auto_saved = true;
-    let text = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
+    let text = profile_store::profile_text(&cfg)?;
     let backup = path.with_extension("bak");
     let previous = config_document::read(&path)
         .ok()
-        .and_then(|value| serde_json::to_string_pretty(&value).ok());
+        .and_then(|value| profile_store::profile_text(&value).ok());
     // A corrupt snapshot must never replace a valid recovery copy.
     if let Some(previous) = previous {
         profile_store::keep_shut(&backup, &previous)?;

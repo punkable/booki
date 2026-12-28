@@ -7,6 +7,26 @@ use std::{
     sync::Mutex,
 };
 
+pub(crate) fn profile_text(cfg: &Config) -> Result<String, String> {
+    let mut doc = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
+    if let Some(obj) = doc.as_object_mut() {
+        obj.remove("mediaTools");
+    }
+    serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())
+}
+#[test]
+fn profile_omits_local_media_choices() {
+    let mut cfg = Config::default();
+    cfg.media_tools.folder = "private-recordings".into();
+    cfg.media_tools.input = "microphone-id".into();
+    let text = profile_text(&cfg).unwrap();
+    assert!(
+        !text.contains("mediaTools")
+            && !text.contains("private-recordings")
+            && !text.contains("microphone-id")
+    );
+    assert!(serde_json::from_str::<Config>(&text).is_ok());
+}
 pub static LOCK: Mutex<()> = Mutex::new(());
 
 /// A profile has a dock, its notes and its tasks: it is kept encrypted.
@@ -85,7 +105,7 @@ pub fn copy(root: &Path, source: &str, destination: &str) -> Result<(), String> 
     }
     let mut document = preview(root, source)?.config;
     document.last_profile = destination.trim().into();
-    let text = serde_json::to_string_pretty(&document).map_err(|e| e.to_string())?;
+    let text = profile_text(&document)?;
     keep_shut(&target.with_extension("bak"), &text)?;
     if let Err(error) = keep_shut(&target, &text) {
         let _ = fs::remove_file(target.with_extension("bak"));
@@ -109,10 +129,11 @@ pub fn keep(root: &Path, live: &Config) -> Result<(), String> {
     }
     let mut next = live.clone();
     next.auto_saved = true;
-    let text = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
+    let text = profile_text(&next)?;
     if let Ok(saved) = config_document::read(&target) {
         let same = |c: &Config| {
             let mut c = c.clone();
+            c.media_tools = Default::default();
             c.revision = 0;
             c.auto_saved = true;
             serde_json::to_value(c).ok()
@@ -124,7 +145,7 @@ pub fn keep(root: &Path, live: &Config) -> Result<(), String> {
             archive(root, &free_name(root, name), &target)?;
         }
         // The last good version, should this write be cut short.
-        let previous = serde_json::to_string_pretty(&saved).map_err(|e| e.to_string())?;
+        let previous = profile_text(&saved)?;
         keep_shut(&target.with_extension("bak"), &previous)?;
     }
     keep_shut(&target, &text)
@@ -283,7 +304,7 @@ pub fn restore(root: &Path, token: &str) -> Result<String, String> {
     let backup = directory.join("profile.bak");
     // Validate before restoring; unreadable archives stay available for recovery.
     let config = config_document::read(&primary).or_else(|_| config_document::read(&backup))?;
-    let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    let text = profile_text(&config)?;
     keep_shut(&destination.with_extension("bak"), &text)?;
     if let Err(error) = keep_shut(&destination, &text) {
         let _ = fs::remove_file(destination.with_extension("bak"));

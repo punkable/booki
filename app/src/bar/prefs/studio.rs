@@ -24,6 +24,27 @@ pub(super) fn switches(to: &mut Build) {
     to.end("");
 }
 
+fn encoder(to: &mut Build) {
+    let now = to.text("mediaTools.encoder", "");
+    let all = [
+        ("", "CPU"),
+        ("auto", "GPU → CPU"),
+        ("nvidia", "NVIDIA NVENC"),
+        ("intel", "Intel Quick Sync"),
+        ("amd", "AMD AMF"),
+    ]
+    .map(|(id, label)| (id.into(), label.to_string()))
+    .to_vec();
+    to.choose(
+        super::build::Choice {
+            path: "mediaTools.encoder",
+            now: now.into(),
+            all,
+        },
+        to.t("pulso.encoder"),
+        to.t("pulso.fallback"),
+    );
+}
 fn devices(to: &mut Build, mic: bool) {
     let (kind, path, loss, label) = if mic {
         (
@@ -111,7 +132,7 @@ fn pin(to: &mut Build, widget: &str) {
 }
 fn button(to: &mut Build, key: &str, cmd: &str) {
     let glyph = match cmd {
-        "START" => "pulso-grabar",
+        "START" | "WINDOW" => "pulso-grabar",
         "EXPORT" | "APPLY" => "pulso-exportar",
         "PAUSE" => "pulso-pausa",
         "RESUME" => "pulso-reanudar",
@@ -211,6 +232,26 @@ pub(super) fn page(to: &mut Build) {
             call("media-command", "TIMELINE"),
         );
         pin(to, "pulso");
+        encoder(to);
+        let now = to.text("mediaTools.autosave", "");
+        let all = [
+            ("", "60 s"),
+            ("15", "15 s"),
+            ("120", "2 min"),
+            ("300", "5 min"),
+            ("off", to.t("pulso.noSave")),
+        ]
+        .map(|(id, label)| (id.into(), label.to_string()))
+        .to_vec();
+        to.choose(
+            super::build::Choice {
+                path: "mediaTools.autosave",
+                now: now.into(),
+                all,
+            },
+            to.t("pulso.autoSave"),
+            to.t("pulso.nextEditor"),
+        );
         to.toggle("mediaTools.hideGuide", false, to.t("pulso.hideGuide"), "");
         to.toggle("mediaTools.vertical", false, "9:16", "16:9");
         if to.on("mediaTools.vertical", false) {
@@ -351,6 +392,7 @@ pub(super) fn page(to: &mut Build) {
                 to.t("pulso.moveHelp"),
             );
         }
+        encoder(to);
         to.toggle("mediaTools.fast", false, "60 fps", "30 fps");
         to.toggle("mediaTools.qhd", false, "1440p · QHD", "1080p");
         to.toggle("mediaTools.silent", false, to.t("pulso.silent"), "");
@@ -394,6 +436,9 @@ pub(super) fn page(to: &mut Build) {
             call("media-folder", ""),
         );
         pin(to, "pulso");
+        to.end("");
+        to.open();
+        button(to, "pulso.window", "WINDOW");
         to.end("");
         to.notice(0, to.t("pulso.warn"), None);
         to.open();
