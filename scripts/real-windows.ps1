@@ -147,10 +147,10 @@ Do-Part 'lights' {
     Use-Booki "lights-$way" @{ rules = $rule } {
       $open = { $tile = Get-Tile 'Light*'; if (-not $tile) { Trouble "lights: nothing on the dock is called so: $((Get-Tiles | ForEach-Object Name) -join ' | ')"; return }; if (-not (Get-Windows 'BookiPanel')) { Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click }; Start-Sleep -Milliseconds 1800 }
       & $open; Save-Picture "lights-$way"; $names = @(Read-Names); foreach ($want in 'Night: red', 'Sea') { if (-not ($names -like "$want*")) { Trouble "lights, ${way}: $want is not there: $($names -join ' | ')" } }
-      Click-Named 'Sea*'; Expect { (& $shines) -eq '0000FF' } "lights, ${way}: the sea is blue" 60; Start-Sleep -Seconds 1; & $open
-      Click-Named 'Turn*off*'; Expect { (& $shines) -eq '000000' } "lights, ${way}: they are out" 60; Start-Sleep -Seconds 1; Send-Keys '{ESC}'
-      $null = Start-Process notepad; Expect { (& $shines) -eq 'FF0000' } "lights, ${way}: with Notepad open they are red" 60
-      Start-Sleep -Seconds 3; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Expect { (& $shines) -eq '000000' } "lights, ${way}: without it they are out again" 60
+      Click-Named 'Night: red*'; Expect { (& $shines) -eq 'FF0000' } "lights, ${way}: the night is red" 30; Start-Sleep -Seconds 1; & $open; Click-Named 'Sea*'; Expect { (& $shines) -eq '0000FF' } "lights, ${way}: the sea is blue" 30; Start-Sleep -Seconds 1; & $open
+      Click-Named 'Lights off'; Expect { (& $shines) -eq '000000' } "lights, ${way}: they are out" 30; Start-Sleep -Seconds 1; Send-Keys '{ESC}'
+      $null = Start-Process notepad; Expect { (& $shines) -eq 'FF0000' } "lights, ${way}: with Notepad open they are red" 30
+      Start-Sleep -Seconds 3; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Expect { (& $shines) -eq '000000' } "lights, ${way}: without it they are out again" 30
     }
     if ($server) { $server | Stop-Process -Force -ErrorAction SilentlyContinue }
   }
