@@ -22,11 +22,13 @@ Do-Part 'paste' {
   foreach ($n in 1..250) { $link = $shell.CreateShortcut((Join-Path $many "Tool $n.lnk")); $link.TargetPath = 'C:\Windows\System32\charmap.exe'; $link.Arguments = "$n"; $link.Save() }
   $script:nth = 0; $take = { $script:nth++; $one = Join-Path $from "List $($script:nth).txt"; Set-Content $one $script:nth; $files = [System.Collections.Specialized.StringCollection]::new(); $null = $files.Add($one); [System.Windows.Forms.Clipboard]::SetFileDropList($files) }
   $script:pins = @($explorer, @{ id = 'stuff'; kind = 'folder'; name = 'Stuff'; path = $stuff })
+  # Who has the processor meanwhile, four times a second.
+  $busy = Join-Path $made 'busy.txt'; Set-Content $busy ''; $looks = Start-Job -ArgumentList $busy { param($Busy) $was = @{}; $cores = [Environment]::ProcessorCount; $clock = [Diagnostics.Stopwatch]::StartNew(); while ($true) { $now = @{}; $since = [Math]::Max(1, $clock.ElapsedMilliseconds); $clock.Restart(); $all = foreach ($one in Get-Process) { $ms = try { $one.TotalProcessorTime.TotalMilliseconds } catch { 0 }; $now[$one.Id] = $ms; if ($was.ContainsKey($one.Id)) { [pscustomobject]@{ Name = $one.ProcessName; Share = [int](($ms - $was[$one.Id]) * 100 / $since / $cores) } } }; $was = $now; $sum = [int]($all | Measure-Object Share -Sum).Sum; Add-Content $Busy "$([DateTime]::Now.ToString('HH:mm:ss.f')) $sum% $(($all | Where-Object Share -GT 2 | Sort-Object Share -Descending | Select-Object -First 4 | ForEach-Object { "$($_.Name) $($_.Share)" }) -join ', ')"; Start-Sleep -Milliseconds 150 } }
   foreach ($round in 1..2) {
     Get-ChildItem $stuff | Remove-Item -Force
     Use-Booki "paste-$round" @{} {
-      $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Seconds 4
-      foreach ($n in 1..14) { & $take; Start-Sleep -Milliseconds 300; Send-Keys '^v'; Start-Sleep -Milliseconds 700 }
+      & $take; $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Milliseconds 700; Send-Keys '^v'; Start-Sleep -Milliseconds 700
+      foreach ($n in 2..14) { & $take; Start-Sleep -Milliseconds 300; Send-Keys '^v'; Start-Sleep -Milliseconds 700 }
       Start-Sleep -Seconds 3; if ($round -eq 1) { Save-Picture 'paste' }
       $there = @(Get-ChildItem $stuff).Count; if ($there -eq 14) { Say "paste ${round}: all are there" } else { Trouble "paste ${round}: $there of 14 are there" }
     }
@@ -35,14 +37,15 @@ Do-Part 'paste' {
     if ($took) { $worst = $took | Sort-Object All -Descending | Select-Object -First 1; Say "paste ${round}: the first at $($took[0].When); all: $(($took | ForEach-Object All) -join ' ')"; if ($worst.All -gt 1000) { Trouble "paste ${round}: one took $($worst.All) ms (begun at $($worst.Begun), read at $($worst.Read))" } }
     else { Trouble "paste ${round}: nothing was pasted" }
   }
-  Remove-Item $many -Recurse -Force
+  $looks | Stop-Job -PassThru | Remove-Job -Force; Copy-Item $busy (Join-Path $Out 'busy.txt'); Remove-Item $many -Recurse -Force
   # Another program keeps the clipboard: it is said, and nothing is lost.
   Use-Booki 'busy' @{} {
     $tile = Get-Tile 'Stuff'; Point-At $tile.X $tile.Y; Start-Sleep -Milliseconds 200; Click; Start-Sleep -Milliseconds 1500; & $take; Start-Sleep -Milliseconds 400; $before = @(Get-ChildItem $stuff).Count
-    if (-not [Booki.Clip]::OpenClipboard([IntPtr]::Zero)) { Trouble 'busy: the test could not take the clipboard' }
-    Send-Keys '^v'; Start-Sleep -Milliseconds 900; $null = [Booki.Clip]::CloseClipboard(); Start-Sleep -Milliseconds 1500
+    # Another program keeps it: 700 ms, and then four seconds.
+    $keep = { param([int]$Ms) $flag = Join-Path $made "kept-$Ms"; Start-Process powershell.exe "-NoProfile -Command Add-Type -Namespace B -Name C -MemberDefinition '[DllImport(\`"user32.dll\`")] public static extern bool OpenClipboard(IntPtr of); [DllImport(\`"user32.dll\`")] public static extern bool CloseClipboard();'; if ([B.C]::OpenClipboard([IntPtr]::Zero)) { Set-Content '$flag' yes; Start-Sleep -Milliseconds $Ms; [B.C]::CloseClipboard() }" -WindowStyle Hidden; if ((Wait-Until { Test-Path $flag } 20) -lt 0) { Trouble 'busy: the test could not take the clipboard' } }
+    & $keep 900; Send-Keys '^v'; Start-Sleep -Milliseconds 400; if (@(Get-ChildItem $stuff).Count -ne $before) { Trouble 'busy: nobody had the clipboard' }; Start-Sleep -Milliseconds 2200
     if (@(Get-ChildItem $stuff).Count -ne $before + 1) { Trouble 'busy: a paste did not wait for the clipboard' } else { Say 'busy: a paste waits for its turn' }
-    & $take; Start-Sleep -Milliseconds 400; $null = [Booki.Clip]::OpenClipboard([IntPtr]::Zero); Send-Keys '^v'; Start-Sleep -Milliseconds 3500; Save-Picture 'busy'; $null = [Booki.Clip]::CloseClipboard()
+    & $take; Start-Sleep -Milliseconds 400; & $keep 5000; Send-Keys '^v'; Start-Sleep -Milliseconds 3200; Save-Picture 'busy'
     if (-not (@(Read-Names) -like 'Another program is using the clipboard*')) { Trouble "busy: nobody says so: $((@(Read-Names) | Select-Object -Last 6) -join ' | ')" } else { Say 'busy: it says who is in the way' }
   }
 }
@@ -71,6 +74,8 @@ public static class Loud {
 '@
 
 # Every condition, each with something of its own to do.
+# A program that is in front for sure: opened and pressed by its title.
+$front = { param([string]$Path) Get-Process charmap, ship, hop -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 700; $one = Start-Process $Path -PassThru; $null = Wait-Until { $one.Refresh(); $one.MainWindowHandle -ne 0 } 15; $at = $Auto::FromHandle($one.MainWindowHandle).Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + 14)); Click; Start-Sleep -Milliseconds 500; $who = Get-Process | Where-Object MainWindowHandle -EQ ([Booki.Hand]::GetForegroundWindow()) | Select-Object -First 1; if ($who.Id -ne $one.Id) { Trouble "game: in front is $($who.ProcessName), and not $Path" }; $one }
 Do-Part 'rules' {
   $script:sounds = [Loud]::Get() -ge 0; Say "sound: $(if ($sounds) { "there is a card, at $([Loud]::Get())" } else { 'there is none here: the volume is not tried' })"; if ($sounds) { [Loud]::Set(80) }
   $signs = Join-Path $made 'signs.json'; Set-Content $signs '{}' -Encoding ascii; $env:BOOKI_SIGNS = $signs; $env:BOOKI_DND = 'off'
@@ -92,7 +97,8 @@ Do-Part 'rules' {
   $null = Start-Process $edge "--no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required --user-data-dir=`"$made\web`" --window-size=500,300 --window-position=40,40 `"file:///$($made.Replace('\', '/'))/song.html`""
   $song = { param([string]$Says) [bool](Get-Process msedge, chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like "$Says*" }) }
   Expect { & $song 'it sounds' } 'rules: a song sounds' 40
-  Use-Booki 'signs' @{ rules = $rules; lastProfile = 'Home' } {
+  # No profile of its own: it has to be there again all the same.
+  Use-Booki 'signs' @{ rules = $rules } {
     Expect { Get-Process charmap -ErrorAction SilentlyContinue } 'hours: what it opens is open'; Save-Picture 'signs-hours'
     Set-Content $signs '{"battery":15}' -Encoding ascii; Expect { (Read-Config).theme -eq 'light' } 'battery: at 15 it is light'; Start-Sleep -Milliseconds 900; Save-Picture 'signs-battery'
     Set-Content $signs '{"battery":15,"charging":true}' -Encoding ascii; Expect { (Read-Config).theme -eq 'dark' } 'battery: it charges, and it is dark again'
@@ -103,22 +109,22 @@ Do-Part 'rules' {
       Set-Content $signs '{}' -Encoding ascii; Start-Sleep -Seconds 8; if ([Math]::Abs([Loud]::Get() - 55) -gt 2) { Trouble "headphones: a volume put by hand was not left alone, but $([Loud]::Get())" } else { Say 'headphones: a volume put by hand is left alone' }
     }
     Set-Content $signs '{"monitors":2}' -Encoding ascii; Expect { (Read-Config).lastProfile -eq 'Desk' } 'monitor: the dock is that of the desk'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor'
-    if (-not (Get-Tile '*otes*')) { Trouble "monitor: the dock is not the other one: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
-    Set-Content $signs '{}' -Encoding ascii; Expect { (Read-Config).lastProfile -eq 'Home' } 'monitor: unplugged, the dock is that of before'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor-back'
+    if (-not (Get-Tile 'Note')) { Trouble "monitor: the dock is not the other one: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
+    Set-Content $signs '{}' -Encoding ascii; Expect { (Read-Config).lastProfile -eq 'My dock' } 'monitor: unplugged, the dock is that of before'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor-back'; if ((Get-Tile 'Note') -or @((Read-Config).pinned).Count -ne 2) { Trouble "monitor: the dock of before did not come back: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
     if (@(Get-Process charmap -ErrorAction SilentlyContinue).Count -ne 1) { Trouble "hours: it is open $(@(Get-Process charmap -ErrorAction SilentlyContinue).Count) times" }
     # What is played: one in the folder of a shop.
-    $game = Join-Path $made 'steamapps/common/Little Ship'; $null = New-Item -ItemType Directory -Force $game; Copy-Item C:/Windows/System32/mspaint.exe, C:/Windows/System32/notepad.exe, C:/Windows/System32/charmap.exe $game -ErrorAction SilentlyContinue
+    $game = 'C:/Booki games/steamapps/common/Little Ship'; $null = New-Item -ItemType Directory -Force $game; Copy-Item C:/Windows/System32/mspaint.exe, C:/Windows/System32/notepad.exe, C:/Windows/System32/charmap.exe $game -ErrorAction SilentlyContinue
     Rename-Item (Join-Path $game 'charmap.exe') 'ship.exe'; if (-not (& $song 'it sounds')) { Trouble 'game: the song did not sound before' }
-    $ship = Start-Process (Join-Path $game 'ship.exe') -PassThru; Start-Sleep -Seconds 1; $null = [Booki.Clip]::SetForegroundWindow($ship.MainWindowHandle)
+    $ship = & $front (Join-Path $game 'ship.exe')
     Expect { & $song 'it is quiet' } 'game: the song stops by itself'; Start-Sleep -Milliseconds 600; Save-Picture 'signs-game'; $ship | Stop-Process -Force
   }
   # One that only Windows knows, by its own list.
-  $hop = Join-Path $made 'hop.exe'; Copy-Item C:/Windows/System32/charmap.exe $hop -Force; $key = 'HKCU:/System/GameConfigStore/Children/0b00c1aa-0000-4000-8000-000000000001'; $null = New-Item -Force $key; $null = New-ItemProperty $key 'MatchedExeFullPath' -Value $hop.ToUpper() -Force
+  $hop = 'C:\Booki games\hop.exe'; Copy-Item C:/Windows/System32/charmap.exe $hop -Force; $key = 'HKCU:/System/GameConfigStore/Children/0b00c1aa-0000-4000-8000-000000000001'; $null = New-Item -Force $key; $null = New-ItemProperty $key 'MatchedExeFullPath' -Value $hop.ToUpper() -Force
   Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process -Force
   Use-Booki 'played' @{ rules = @{ r1 = @{ on = $true; when = 'game'; theme = 'light' } } } {
-    $plain = Start-Process C:/Windows/System32/charmap.exe -PassThru; Start-Sleep -Seconds 1; $null = [Booki.Clip]::SetForegroundWindow($plain.MainWindowHandle); Start-Sleep -Seconds 9
+    $plain = & $front 'C:/Windows/System32/charmap.exe'; Start-Sleep -Seconds 9
     if ((Read-Config).theme -ne 'dark') { Trouble 'game: a program that is not one was taken for it' } else { Say 'game: another program is not one' }; $plain | Stop-Process -Force
-    $ship = Start-Process $hop -PassThru; Start-Sleep -Seconds 1; $null = [Booki.Clip]::SetForegroundWindow($ship.MainWindowHandle)
+    $ship = & $front $hop
     Expect { (Read-Config).theme -eq 'light' } "game: one that is on Windows' own list"; $ship | Stop-Process -Force
   }
   Remove-Item $key -Recurse -Force; Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -128,7 +134,7 @@ Do-Part 'rules' {
 # The real OpenRGB, the one that Booki installs, with lights that go by the network to a listener: what they get is what they would shine with.
 Do-Part 'lights' {
   $one = Get-Content (Join-Path $PSScriptRoot '../data/plugin-catalog.json') | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object id -EQ 'openrgb'
-  $zip = Join-Path $made $one.asset; Invoke-WebRequest $one.url -OutFile $zip -UserAgent 'Mozilla/5.0'; if ((Get-FileHash $zip).Hash -ne $one.sha256) { throw 'OpenRGB is not the one of the catalog' }
+  $zip = Join-Path $made $one.asset; foreach ($try in 1..6) { try { Invoke-WebRequest $one.url -OutFile $zip -UserAgent 'Mozilla/5.0'; break } catch { Say "lights: $($_.Exception.Message)"; Start-Sleep -Seconds 20 } }; if ((Get-FileHash $zip).Hash -ne $one.sha256) { throw 'OpenRGB is not the one of the catalog' }
   Expand-Archive $zip (Join-Path $made 'openrgb') -Force; $exe = Get-ChildItem (Join-Path $made 'openrgb') -Recurse -Filter OpenRGB.exe | Select-Object -First 1; $env:PATH = "$($exe.DirectoryName);$env:PATH"; Say "lights: OpenRGB $($one.tag)"
   $home2 = Join-Path $env:APPDATA 'OpenRGB'; $null = New-Item -ItemType Directory -Force $home2
   @{ E131Devices = @{ devices = @(@{ name = 'Strip'; ip = '127.0.0.1'; num_leds = 4; start_universe = 1; start_channel = 1; keepalive_time = 0; type = 'LINEAR'; rgb_order = 'RGB' }) }; Detectors = @{ initial_detection_delay_ms = 0 } } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $home2 'OpenRGB.json') -Encoding utf8NoBOM

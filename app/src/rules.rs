@@ -519,13 +519,11 @@ fn does(one: &Do) -> Option<Was> {
             Some(Was::Theme(was))
         }
         Do::Profile(name) => {
-            let was = config::snapshot().last_profile.clone();
-            if was == *name {
+            if config::snapshot().last_profile == *name {
                 return None;
             }
             auto_profile::by_hand();
-            crate::profiles::switch_to(name, None).ok()?;
-            Some(Was::Profile(was))
+            crate::profiles::lend(name).ok().map(Was::Profile)
         }
         Do::Lights(name) => {
             let was = crate::plugin_tools::rgb_now().map(out);

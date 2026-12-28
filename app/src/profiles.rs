@@ -134,26 +134,47 @@ fn profile_save_now(name: String, overwrite: Option<bool>) -> Result<(), String>
     Ok(())
 }
 
+/// How the profile is called that is made for a dock that has none.
+fn called(first: &str, all: &[String], other: &str) -> Option<String> {
+    let mut names =
+        std::iter::once(first.to_string()).chain((2..99).map(|nth| format!("{first} {nth}")));
+    names.find(|name| {
+        !name.eq_ignore_ascii_case(other) && !all.iter().any(|one| one.eq_ignore_ascii_case(name))
+    })
+}
+
+/// Where the dock there is stays when `other` is put on: in its own profile, or
+/// in one made for it when it has none, or was deleted while in use. Says which.
+fn stays(other: &str, first: &str) -> Result<String, String> {
+    let (live, all) = (config::load(), names());
+    if all.contains(&live.last_profile) {
+        let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
+        profile_store::keep(&profiles_dir(), &live)?;
+        return Ok(live.last_profile);
+    }
+    let name = called(first, &all, other).ok_or("BOOKI_PROFILE_EXISTS")?;
+    profile_save_now(name.clone(), None)?;
+    Ok(name)
+}
+
 /// Another profile, as the dock is now, and in use: what it was before stays in
 /// its own, that is made if it had none and called `first`. Says which it is.
 pub(crate) fn begin(name: &str, first: &str) -> Result<String, String> {
-    let live = config::load();
-    let free = |name: &str| !names().iter().any(|one| one.eq_ignore_ascii_case(name));
-    if !free(name) {
+    if names().iter().any(|one| one.eq_ignore_ascii_case(name)) {
         return Err("BOOKI_PROFILE_EXISTS".into());
     }
-    let mut before = live.last_profile.clone();
-    if before.is_empty() {
-        let mut all =
-            std::iter::once(first.to_string()).chain((2..99).map(|nth| format!("{first} {nth}")));
-        let there = |one: &String| free(one) && !one.eq_ignore_ascii_case(name);
-        before = all.find(there).ok_or("BOOKI_PROFILE_EXISTS")?;
-        profile_save_now(before.clone(), None)?;
-    } else {
-        let _guard = profile_store::LOCK.lock().map_err(|e| e.to_string())?;
-        profile_store::keep(&profiles_dir(), &live)?;
-    }
+    let before = stays(name, first)?;
     profile_save_now(name.into(), None)?;
+    Ok(before)
+}
+
+/// A profile that is put on by itself: by a rule, at an hour. Nobody chose it,
+/// so there is always one to go back to. Says which.
+pub(crate) fn lend(name: &str) -> Result<String, String> {
+    profile_store::preview(&profiles_dir(), name)?;
+    let first = crate::bar::word(crate::native_text::current(), "prof.first");
+    let before = stays(name, first)?;
+    switch_to(name, None)?;
     Ok(before)
 }
 
@@ -357,6 +378,16 @@ mod tests {
         // Each of them is a setting there is.
         let all = serde_json::to_value(&live).unwrap();
         assert!(PERSONS.iter().all(|key| all.get(key).is_some()));
+    }
+
+    #[test]
+    fn a_dock_without_a_profile_gets_one_with_a_name_that_is_free() {
+        let all = ["my dock".to_string(), "Work".to_string()];
+        assert_eq!(called("My dock", &[], "Work").as_deref(), Some("My dock"));
+        assert_eq!(called("My dock", &all, "").as_deref(), Some("My dock 2"));
+        // Never that of the one that comes.
+        let other = called("My dock", &all, "My dock 2");
+        assert_eq!(other.as_deref(), Some("My dock 3"));
     }
 
     #[test]

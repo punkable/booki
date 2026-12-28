@@ -194,9 +194,8 @@ pub(crate) fn start() {
                     let first = last.is_none();
                     last = Some(want.clone());
                     if let Some((name, why)) = want {
-                        let before = live.last_profile.clone();
-                        let there = name == before;
-                        match (!there).then(|| profiles::switch_to(&name, None)) {
+                        let there = name == live.last_profile;
+                        match (!there).then(|| profiles::lend(&name)) {
                             Some(Err(error)) => {
                                 log::warn!("Automatic profile {name}: {error}");
                                 last = None; // try again on the next look
@@ -204,7 +203,7 @@ pub(crate) fn start() {
                             changed => {
                                 *LAST.lock().unwrap_or_else(|e| e.into_inner()) =
                                     Some((name.clone(), why));
-                                if changed.is_some() && !first {
+                                if let Some(Ok(before)) = changed.filter(|_| !first) {
                                     say(&name, why, &before, rules);
                                 }
                             }
