@@ -54,6 +54,8 @@ Decisiones para revisar juntos: usar 2560 × 1440 como «2K» o añadir 2048 × 
 
 ## Pulso · Grabación desde el dock
 
+Las [decisiones de sesión](pulso-sesion.md) concretan el uso de pausa, corte, repetición y mandos en otro monitor.
+
 Nombre de trabajo para el widget. Un círculo coral dentro de un marco de captura identifica la acción. El contador permanece fijo y cambia a dos barras al pausar. Una transición de 160 ms conserva la posición de los mandos principales. Con movimiento reducido, cambiar de vista al instante. Usar texto e iconos además del color.
 
 **Dos vistas de una sesión**. Al iniciar, el mismo dock puede pasar automáticamente a Mandos. Un botón anclado o un atajo configurable alterna con los pines habituales sin cambiar el foco del juego, rehacer la captura ni reiniciar el contador. Conservar el orden y desplazamiento de los pines. Tiempo, pausa y detener quedan accesibles en ambas vistas. En espacios pequeños, los secundarios pasan a un menú. Permitir ocultar, reordenar y restablecer micrófono, niveles, marca, cámara, carpeta y estadísticas por perfil. No mover detener cuando aparecen alertas. Al finalizar, volver al dock anterior.
@@ -65,8 +67,8 @@ Nombre de trabajo para el widget. Un círculo coral dentro de un marco de captur
 ### Ajustes → Grabación → Archivos
 
 - Selector de carpeta de Windows, abrir carpeta, restablecer y preguntar al terminar. Empezar en la carpeta conocida Vídeos de Windows, subcarpeta Booki. Permitir cambiar destino por sesión. Recordar preferencias locales por perfil, sin sincronizar rutas.
-- Organización plana, por fecha, programa o juego, programa y fecha, o proyecto. Mostrar una ruta de ejemplo actualizada al editar. Por privacidad, usar fecha por defecto y nunca títulos de ventanas, nombres de usuario ni direcciones web. Para organización por programa, mostrar el nombre de aplicación resuelto y permitir un alias.
-- Ejemplo con alias y fecha, Vídeos/Booki/Carreras/2026-12-28/Partida 18-04-09.mp4. Fijar fecha y hora local al empezar, incluso si cruza medianoche. Validar nombres reservados, caracteres, longitud y que los componentes no permitan salir del destino. Crear de forma exclusiva y añadir (2), (3) si hay colisión.
+- Organización por sesión, por fecha, programa o juego, programa y fecha, o proyecto. Mostrar una ruta de ejemplo actualizada al editar. Por privacidad, usar fecha por defecto y nunca títulos de ventanas, nombres de usuario ni direcciones web. Para organización por programa, mostrar el nombre de aplicación resuelto y permitir un alias.
+- Ejemplo con alias y fecha, Vídeos/Booki/Carreras/2026-12-28/Partida 18-04-09/Toma 001.mp4. Fijar fecha y hora local al empezar, incluso si cruza medianoche. Validar nombres reservados, caracteres, longitud y que los componentes no permitan salir del destino. Crear de forma exclusiva y añadir (2), (3) si hay colisión.
 - Comprobar escritura, espacio y disponibilidad antes de iniciar y durante la sesión. Identificar destinos de red o sincronizados cuando sea posible. Si desaparece la unidad o se cancela la exportación, conservar el original recuperable y ofrecer otro destino. Al mover entre unidades, verificar la copia antes de retirar el temporal. No borrar vídeos anteriores para ganar espacio.
 - Separar originales, proyectos editables y exportaciones. La edición produce una copia. Historial local opcional, con acciones separadas para quitar de la lista y borrar del disco. Comprobar permisos denegados, rutas Unicode, unidad extraíble, conflictos simultáneos y disco lleno.
 
@@ -75,7 +77,7 @@ Nombre de trabajo para el widget. Un círculo coral dentro de un marco de captur
 | Perfil | Vídeo | Audio y controles |
 | --- | --- | --- |
 | General | H.264 por hardware, MP4, 1080p30 | AAC-LC estéreo a 48 kHz y 192 kb/s. Destino y pausa. |
-| Juego | 60 fps si la prueba lo permite, 1080p o 1440p | Juego, micrófono opcional, marca y fotogramas perdidos. Sin efectos de cursor. |
+| Juego | 60 fps si la prueba lo permite, 1080p o 1440p | Salida del PC, micrófono opcional, marca y fotogramas perdidos. Sin efectos de cursor. |
 | Tutorial | 30 fps, ventana o región | Pistas independientes, marcadores y zoom posterior opcional. |
 | Archivo compacto | AV1 o HEVC por hardware tras validar reproducción | AAC para compatibilidad. Evaluar Opus en MKV si se admite ese contenedor. |
 
