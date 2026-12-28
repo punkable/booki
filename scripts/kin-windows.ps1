@@ -111,12 +111,12 @@ Use-Booki 'folder' @{} {
 # the edge brings the dock as at any other time.
 Use-Booki 'still' @{ autoHideMode = 'edge'; notchTrigger = 'hover' } {
   $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $out = { @(Get-Tiles | Where-Object { $_.At.Bottom -le $all.Height + 2 -and $_.At.Height -gt 4 }).Count -gt 0 }
+  $seen = { @(Get-Tiles | Where-Object { $_.At.Bottom -le $all.Height + 2 -and $_.At.Height -gt 4 }).Count -gt 0 }
   foreach ($rest in 1, 12) {
     Point-At 500 200; Start-Sleep -Seconds 5; Start-Sleep -Seconds $rest; Save-Picture "still-$rest"
     $one = Get-Process -Id $running.Id; $spent = $one.TotalProcessorTime; Start-Sleep -Seconds 8; $one.Refresh(); $spent = [math]::Round(($one.TotalProcessorTime - $spent).TotalMilliseconds / 8, 2)
     $watch = [Diagnostics.Stopwatch]::StartNew(); Point-At 512 ($all.Height - 1) 3
-    while ($watch.ElapsedMilliseconds -lt 5000 -and -not (& $out)) { $null = [Booki.Hand]::SetCursorPos(512, $all.Height - 1); Start-Sleep -Milliseconds 15 }
+    while ($watch.ElapsedMilliseconds -lt 5000 -and -not (& $seen)) { $null = [Booki.Hand]::SetCursorPos(512, $all.Height - 1); Start-Sleep -Milliseconds 15 }
     $took = $watch.ElapsedMilliseconds; Start-Sleep -Milliseconds 500; Save-Picture "still-back-$rest"; Say "still: $spent ms of the processor each second; the dock is out after $took ms"
     if ($took -gt 1500) { Trouble "still: after resting, the dock took $took ms" }
   }
