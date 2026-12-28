@@ -10,6 +10,8 @@ $made = Join-Path $env:TEMP 'Booki real'; $null = New-Item -ItemType Directory -
 function Read-Names { foreach ($window in Get-Windows 'BookiPanel') { foreach ($one in $window.FindAll('Descendants', $everything)) { if ($one.Current.Name) { $one.Current.Name } } } }
 function Wait-Until([scriptblock]$What, [int]$Seconds = 30) { $watch = [Diagnostics.Stopwatch]::StartNew(); while ($watch.Elapsed.TotalSeconds -lt $Seconds) { if (& $What) { return [int]$watch.ElapsedMilliseconds }; Start-Sleep -Milliseconds 120 }; -1 }
 function Expect([scriptblock]$What, [string]$Says, [int]$Seconds = 30) { $took = Wait-Until $What $Seconds; if ($took -lt 0) { Trouble "$Says, not after $Seconds s" } else { Say "$Says, after $took ms" } }
+# Booki may be reading it at that moment.
+function Put([string]$Path, [string]$Text) { foreach ($try in 1..20) { try { [IO.File]::WriteAllText($Path, $Text); return } catch { Start-Sleep -Milliseconds 60 } }; throw "$Path could not be written" }
 function Do-Part([string]$Name, [scriptblock]$What) { if ($Only -and $Only -ne $Name) { return }; try { & $What } catch { Trouble "${Name}: $_ at line $($_.InvocationInfo.ScriptLineNumber)" } }
 $explorer = @{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }
 
@@ -82,7 +84,7 @@ public static class Loud {
 $front = { param([string]$Path) Get-Process charmap, ship, hop -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 700; $one = Start-Process $Path -PassThru; $null = Wait-Until { $one.Refresh(); $one.MainWindowHandle -ne 0 } 15; $at = $Auto::FromHandle($one.MainWindowHandle).Current.BoundingRectangle; Point-At ([int]($at.X + $at.Width / 2)) ([int]($at.Y + 14)); Click; Start-Sleep -Milliseconds 500; $who = Get-Process | Where-Object MainWindowHandle -EQ ([Booki.Hand]::GetForegroundWindow()) | Select-Object -First 1; if ($who.Id -ne $one.Id) { Trouble "game: in front is $($who.ProcessName), and not $Path" }; $one }
 Do-Part 'rules' {
   $script:sounds = [Loud]::Get() -ge 0; Say "sound: $(if ($sounds) { "there is a card, at $([Loud]::Get())" } else { 'there is none here: the volume is not tried' })"; if ($sounds) { [Loud]::Set(80) }
-  $signs = Join-Path $made 'signs.json'; Set-Content $signs '{}' -Encoding ascii; $env:BOOKI_SIGNS = $signs; $env:BOOKI_DND = 'off'
+  $signs = Join-Path $made 'signs.json'; Put $signs '{}'; $env:BOOKI_SIGNS = $signs; $env:BOOKI_DND = 'off'
   Get-Process notepad, charmap -ErrorAction SilentlyContinue | Stop-Process -Force
   $now = Get-Date; $from = $now.AddMinutes(-2).ToString('HH:mm'); $to = $now.AddHours(2).ToString('HH:mm')
   $script:pins = @($explorer, @{ id = 'clock'; kind = 'widget'; widget = 'clock' })
@@ -104,17 +106,17 @@ Do-Part 'rules' {
   # No profile of its own: it has to be there again all the same.
   Use-Booki 'signs' @{ rules = $rules } {
     Expect { Get-Process charmap -ErrorAction SilentlyContinue } 'hours: what it opens is open'; Save-Picture 'signs-hours'
-    Set-Content $signs '{"battery":15}' -Encoding ascii; Expect { (Read-Config).theme -eq 'light' } 'battery: at 15 it is light'; Start-Sleep -Milliseconds 900; Save-Picture 'signs-battery'
-    Set-Content $signs '{"battery":15,"charging":true}' -Encoding ascii; Expect { (Read-Config).theme -eq 'dark' } 'battery: it charges, and it is dark again'
+    Put $signs '{"battery":15}'; Expect { (Read-Config).theme -eq 'light' } 'battery: at 15 it is light'; Start-Sleep -Milliseconds 900; Save-Picture 'signs-battery'
+    Put $signs '{"battery":15,"charging":true}'; Expect { (Read-Config).theme -eq 'dark' } 'battery: it charges, and it is dark again'
     if ($sounds) {
-      Set-Content $signs '{"headphones":true}' -Encoding ascii; Expect { [Math]::Abs([Loud]::Get() - 30) -le 2 } 'headphones: the volume is 30'; Start-Sleep -Milliseconds 900; Save-Picture 'signs-headphones'
-      Set-Content $signs '{}' -Encoding ascii; Expect { [Math]::Abs([Loud]::Get() - 80) -le 2 } 'headphones: taken off, it is 80 again'
-      Set-Content $signs '{"headphones":true}' -Encoding ascii; $null = Wait-Until { [Math]::Abs([Loud]::Get() - 30) -le 2 }; Start-Sleep -Seconds 1; [Loud]::Set(55); Start-Sleep -Seconds 1
-      Set-Content $signs '{}' -Encoding ascii; Start-Sleep -Seconds 8; if ([Math]::Abs([Loud]::Get() - 55) -gt 2) { Trouble "headphones: a volume put by hand was not left alone, but $([Loud]::Get())" } else { Say 'headphones: a volume put by hand is left alone' }
+      Put $signs '{"headphones":true}'; Expect { [Math]::Abs([Loud]::Get() - 30) -le 2 } 'headphones: the volume is 30'; Start-Sleep -Milliseconds 900; Save-Picture 'signs-headphones'
+      Put $signs '{}'; Expect { [Math]::Abs([Loud]::Get() - 80) -le 2 } 'headphones: taken off, it is 80 again'
+      Put $signs '{"headphones":true}'; $null = Wait-Until { [Math]::Abs([Loud]::Get() - 30) -le 2 }; Start-Sleep -Seconds 1; [Loud]::Set(55); Start-Sleep -Seconds 1
+      Put $signs '{}'; Start-Sleep -Seconds 8; if ([Math]::Abs([Loud]::Get() - 55) -gt 2) { Trouble "headphones: a volume put by hand was not left alone, but $([Loud]::Get())" } else { Say 'headphones: a volume put by hand is left alone' }
     }
-    Set-Content $signs '{"monitors":2}' -Encoding ascii; Expect { (Read-Config).lastProfile -eq 'Desk' } 'monitor: the dock is that of the desk'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor'
+    Put $signs '{"monitors":2}'; Expect { (Read-Config).lastProfile -eq 'Desk' } 'monitor: the dock is that of the desk'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor'
     if (-not (Get-Tile 'Note')) { Trouble "monitor: the dock is not the other one: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
-    Set-Content $signs '{}' -Encoding ascii; Expect { (Read-Config).lastProfile -eq 'My dock' } 'monitor: unplugged, the dock is that of before'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor-back'; if ((Get-Tile 'Note') -or @((Read-Config).pinned).Count -ne 2) { Trouble "monitor: the dock of before did not come back: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
+    Put $signs '{}'; Expect { (Read-Config).lastProfile -eq 'My dock' } 'monitor: unplugged, the dock is that of before'; Start-Sleep -Milliseconds 1500; Save-Picture 'signs-monitor-back'; if ((Get-Tile 'Note') -or @((Read-Config).pinned).Count -ne 2) { Trouble "monitor: the dock of before did not come back: $((Get-Tiles | ForEach-Object Name) -join ' | ')" }
     if (@(Get-Process charmap -ErrorAction SilentlyContinue).Count -ne 1) { Trouble "hours: it is open $(@(Get-Process charmap -ErrorAction SilentlyContinue).Count) times" }
     # What is played: one in the folder of a shop.
     $game = 'C:/Booki games/steamapps/common/Little Ship'; $null = New-Item -ItemType Directory -Force $game

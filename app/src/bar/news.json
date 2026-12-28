@@ -1,6 +1,38 @@
 {
  "en": [
   {
+   "version": "2.7.1",
+   "date": "Dec 28, 2026",
+   "headline": "It finds what you really have",
+   "gains": [
+    [
+     "Your lights, again",
+     "OpenRGB 1.0 keeps its profiles in another way. Booki finds them again, on the dock and in the rules."
+    ],
+    [
+     "When you play, whatever you play",
+     "Games from Steam, Epic, Xbox, GOG and more count, and so do those that Windows knows."
+    ],
+    [
+     "Your dock always comes back",
+     "What puts on another profile by itself keeps yours first, even if it had no name."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Reliability",
+     [
+      "The profiles of OpenRGB 1.0 and later are listed again, by the name you gave them, and those of before still are.",
+      "“While I play” knew only some games by their name. It knows them now by the folder of their shop, and by the list Windows has of what you have played.",
+      "A rule, an hour or a second screen that put on another profile could not go back if your dock was in none. It is kept first now, as “My dock”.",
+      "Pasting files waits its turn if another program is using the clipboard, and says so when it does not let go. It used to do nothing.",
+      "Tried with the real OpenRGB, OpenLogi, Godwit, Anarlog and OpenCode of today. An answer of OpenCode that failed no longer counts as one."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.7.0",
    "date": "Dec 28, 2026",
    "headline": "It does it by itself, and gives it all back",
@@ -188,37 +220,41 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.4.0",
-   "date": "Dec 26, 2026",
-   "headline": "Quick, and soft to the eye",
-   "gains": [],
-   "sections": [
-    [
-     "sparkles",
-     "Animations",
-     [
-      "One way to move, thought through again: what you open comes out of what you touched, it is there in a tenth of a second and its end is soft. Windows itself moves it, so it stays smooth when the PC is busy.",
-      "Animations are a switch now, on or off, in place of three names that were hard to tell apart. Off, things are there or they are not.",
-      "Less waiting everywhere: the dock comes and goes sooner, names appear sooner and glide from icon to icon, and the photos of a folder come several at a time.",
-      "Your changes are kept on another thread: a slow disk no longer holds the dock while you move an icon."
-     ]
-    ],
-    [
-     "check",
-     "Your dock",
-     [
-      "Apps opened from the dock at sign-in no longer run at low priority, closed Store apps show no dot, and dropping a file on an app keeps the options it is opened with.",
-      "Folders leave out what Windows hides, Open with is Windows' own list, and what a password manager copied can be pasted again.",
-      "A repeating reminder that was put off and never answered rings again on its next day, and an update that was downloaded is kept if you leave it for later.",
-      "Settings say things as they are: words that only a programmer would understand are gone, and each option says what it does."
-     ]
-    ]
-   ]
   }
  ],
  "es": [
+  {
+   "version": "2.7.1",
+   "date": "28 dic 2026",
+   "headline": "Encuentra lo que de verdad tienes",
+   "gains": [
+    [
+     "Tus luces, otra vez",
+     "OpenRGB 1.0 guarda sus perfiles de otra manera. Booki los vuelve a encontrar, en el dock y en las reglas."
+    ],
+    [
+     "Cuando juegas, sea lo que sea",
+     "Cuentan los juegos de Steam, Epic, Xbox, GOG y más, y los que Windows conoce."
+    ],
+    [
+     "Tu dock siempre vuelve",
+     "Lo que pone otro perfil por su cuenta guarda antes el tuyo, aunque no tuviera nombre."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Fiabilidad",
+     [
+      "Los perfiles de OpenRGB 1.0 y posteriores vuelven a salir, con el nombre que les diste, y los de antes siguen ahí.",
+      "«Mientras juego» solo conocía algunos juegos por su nombre. Ahora los conoce por la carpeta de su tienda y por la lista que tiene Windows de lo que has jugado.",
+      "Una regla, una hora u otra pantalla que ponían otro perfil no podían volver si tu dock no estaba en ninguno. Ahora se guarda antes, como «Mi dock».",
+      "Pegar archivos espera su turno si otro programa usa el portapapeles, y lo dice si no lo suelta. Antes no hacía nada.",
+      "Probado con los OpenRGB, OpenLogi, Godwit, Anarlog y OpenCode reales de hoy. Una respuesta de OpenCode que falló ya no cuenta como una."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.7.0",
    "date": "28 dic 2026",
@@ -407,37 +443,41 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.4.0",
-   "date": "26 dic 2026",
-   "headline": "Rápido, y suave a la vista",
-   "gains": [],
-   "sections": [
-    [
-     "sparkles",
-     "Animaciones",
-     [
-      "Una sola forma de moverse, pensada de nuevo: lo que abres sale de lo que tocas, está ahí en una décima de segundo y termina con suavidad. Lo mueve el propio Windows, así que sigue fluido aunque el PC esté ocupado.",
-      "Las animaciones son ahora un interruptor, sí o no, en lugar de tres nombres difíciles de distinguir. Sin ellas, las cosas están o no están.",
-      "Menos esperas en todas partes: el dock viene y se va antes, los nombres salen antes y se deslizan de un icono a otro, y las fotos de una carpeta llegan de varias en varias.",
-      "Tus cambios se guardan aparte: un disco lento ya no frena el dock mientras mueves un icono."
-     ]
-    ],
-    [
-     "check",
-     "Tu dock",
-     [
-      "Las apps que abres desde el dock al iniciar sesión ya no van con prioridad baja, las de la Store cerradas no muestran punto, y soltar un archivo en una app respeta las opciones con que se abre.",
-      "Las carpetas dejan fuera lo que Windows oculta, Abrir con es la lista del propio Windows, y lo que copió un gestor de contraseñas se puede volver a pegar.",
-      "Un recordatorio que se repite, si lo pospones y no lo respondes, vuelve a sonar su próximo día; y una actualización ya descargada se conserva si la dejas para luego.",
-      "Ajustes dice las cosas como son: fuera las palabras que solo entiende un programador, y cada opción cuenta lo que hace."
-     ]
-    ]
-   ]
   }
  ],
  "pt": [
+  {
+   "version": "2.7.1",
+   "date": "28 de dez. de 2026",
+   "headline": "Encontra o que você realmente tem",
+   "gains": [
+    [
+     "Suas luzes, de novo",
+     "O OpenRGB 1.0 guarda os perfis de outro jeito. O Booki volta a encontrá-los, no dock e nas regras."
+    ],
+    [
+     "Quando você joga, seja o que for",
+     "Contam os jogos da Steam, Epic, Xbox, GOG e outros, e os que o Windows conhece."
+    ],
+    [
+     "Seu dock sempre volta",
+     "O que troca de perfil sozinho guarda antes o seu, mesmo que não tivesse nome."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Confiabilidade",
+     [
+      "Os perfis do OpenRGB 1.0 e posteriores voltam a aparecer, com o nome que você deu, e os de antes continuam lá.",
+      "“Enquanto jogo” só conhecia alguns jogos pelo nome. Agora os conhece pela pasta da loja e pela lista que o Windows tem do que você jogou.",
+      "Uma regra, um horário ou outra tela que trocavam de perfil não conseguiam voltar se o seu dock não estava em nenhum. Agora ele é guardado antes, como “Meu dock”.",
+      "Colar arquivos espera a vez se outro programa usa a área de transferência, e avisa se ele não a solta. Antes não fazia nada.",
+      "Testado com o OpenRGB, OpenLogi, Godwit, Anarlog e OpenCode reais de hoje. Uma resposta do OpenCode que falhou já não conta."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.7.0",
    "date": "28 de dez. de 2026",
@@ -626,37 +666,41 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.4.0",
-   "date": "26 de dez. de 2026",
-   "headline": "Rápido, e suave aos olhos",
-   "gains": [],
-   "sections": [
-    [
-     "sparkles",
-     "Animações",
-     [
-      "Um só jeito de se mover, pensado de novo: o que você abre sai do que tocou, está ali em um décimo de segundo e termina com suavidade. Quem move é o próprio Windows, então continua fluido mesmo com o PC ocupado.",
-      "As animações agora são uma chave, sim ou não, em vez de três nomes difíceis de distinguir. Sem elas, as coisas estão ou não estão.",
-      "Menos espera em todo lugar: o dock vem e vai mais cedo, os nomes aparecem antes e deslizam de um ícone a outro, e as fotos de uma pasta chegam várias de cada vez.",
-      "Suas mudanças são guardadas à parte: um disco lento não segura mais o dock enquanto você move um ícone."
-     ]
-    ],
-    [
-     "check",
-     "Seu dock",
-     [
-      "Os apps abertos pelo dock ao iniciar a sessão não ficam mais com prioridade baixa, os da Store fechados não mostram ponto, e soltar um arquivo em um app mantém as opções com que ele abre.",
-      "As pastas deixam de fora o que o Windows oculta, Abrir com é a lista do próprio Windows, e o que um gerenciador de senhas copiou pode ser colado de novo.",
-      "Um lembrete que se repete, se você adia e não responde, volta a tocar no próximo dia dele; e uma atualização já baixada fica guardada se você deixar para depois.",
-      "Os Ajustes dizem as coisas como são: saíram as palavras que só um programador entende, e cada opção conta o que faz."
-     ]
-    ]
-   ]
   }
  ],
  "fr": [
+  {
+   "version": "2.7.1",
+   "date": "28 déc. 2026",
+   "headline": "Il trouve ce que vous avez vraiment",
+   "gains": [
+    [
+     "Vos lumières, de nouveau",
+     "OpenRGB 1.0 garde ses profils autrement. Booki les retrouve, sur le dock et dans les règles."
+    ],
+    [
+     "Quand vous jouez, à n’importe quoi",
+     "Les jeux de Steam, Epic, Xbox, GOG et d’autres comptent, et ceux que Windows connaît aussi."
+    ],
+    [
+     "Votre dock revient toujours",
+     "Ce qui met un autre profil tout seul garde d’abord le vôtre, même s’il n’avait pas de nom."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Fiabilité",
+     [
+      "Les profils d’OpenRGB 1.0 et suivants sont de nouveau listés, avec le nom que vous leur avez donné, et ceux d’avant y sont toujours.",
+      "« Pendant que je joue » ne connaissait que quelques jeux par leur nom. Il les connaît maintenant par le dossier de leur boutique et par la liste que Windows garde de ce que vous avez joué.",
+      "Une règle, une heure ou un autre écran qui mettait un autre profil ne pouvait pas revenir si votre dock n’était dans aucun. Il est maintenant gardé d’abord, sous « Mon dock ».",
+      "Coller des fichiers attend son tour si un autre programme utilise le presse-papiers, et le dit s’il ne le lâche pas. Avant, rien ne se passait.",
+      "Essayé avec les vrais OpenRGB, OpenLogi, Godwit, Anarlog et OpenCode d’aujourd’hui. Une réponse d’OpenCode qui a échoué ne compte plus."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.7.0",
    "date": "28 déc. 2026",
@@ -845,37 +889,41 @@
      ]
     ]
    ]
-  },
-  {
-   "version": "2.4.0",
-   "date": "26 déc. 2026",
-   "headline": "Rapide, et doux à l'œil",
-   "gains": [],
-   "sections": [
-    [
-     "sparkles",
-     "Animations",
-     [
-      "Une seule façon de bouger, entièrement repensée : ce que vous ouvrez sort de ce que vous touchez, il est là en un dixième de seconde et finit en douceur. C'est Windows qui le déplace : cela reste fluide même quand le PC est occupé.",
-      "Les animations sont maintenant un simple interrupteur, au lieu de trois noms difficiles à distinguer. Sans elles, les choses sont là ou n'y sont pas.",
-      "Moins d'attente partout : le dock vient et repart plus tôt, les noms apparaissent plus vite et glissent d'une icône à l'autre, et les photos d'un dossier arrivent par plusieurs.",
-      "Vos changements sont enregistrés à part : un disque lent ne retient plus le dock pendant que vous déplacez une icône."
-     ]
-    ],
-    [
-     "check",
-     "Votre dock",
-     [
-      "Les apps ouvertes depuis le dock à l'ouverture de session ne tournent plus en priorité basse, celles du Store fermées n'ont plus de point, et déposer un fichier sur une app garde ses options d'ouverture.",
-      "Les dossiers laissent de côté ce que Windows masque, Ouvrir avec est la liste de Windows, et ce qu'un gestionnaire de mots de passe a copié peut de nouveau être collé.",
-      "Un rappel répété, reporté et resté sans réponse, sonne de nouveau à son prochain jour, et une mise à jour déjà téléchargée est gardée si vous la remettez à plus tard.",
-      "Les Réglages disent les choses telles qu'elles sont : plus de mots que seul un programmeur comprend, et chaque option dit ce qu'elle fait."
-     ]
-    ]
-   ]
   }
  ],
  "de": [
+  {
+   "version": "2.7.1",
+   "date": "28. Dez. 2026",
+   "headline": "Es findet, was du wirklich hast",
+   "gains": [
+    [
+     "Deine Lichter, wieder da",
+     "OpenRGB 1.0 speichert seine Profile anders. Booki findet sie wieder, im Dock und in den Regeln."
+    ],
+    [
+     "Wenn du spielst, egal was",
+     "Spiele von Steam, Epic, Xbox, GOG und mehr zählen, und die, die Windows kennt."
+    ],
+    [
+     "Dein Dock kommt immer zurück",
+     "Was von selbst ein anderes Profil einstellt, sichert vorher deins, auch wenn es keinen Namen hatte."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Zuverlässigkeit",
+     [
+      "Die Profile von OpenRGB 1.0 und neuer werden wieder aufgeführt, mit dem Namen, den du ihnen gegeben hast, und die älteren auch.",
+      "„Während ich spiele“ kannte nur einige Spiele beim Namen. Jetzt erkennt es sie am Ordner ihres Shops und an der Liste, die Windows von deinen Spielen führt.",
+      "Eine Regel, eine Uhrzeit oder ein zweiter Bildschirm, die ein anderes Profil einstellten, konnten nicht zurück, wenn dein Dock in keinem war. Jetzt wird es vorher als „Mein Dock“ gesichert.",
+      "Beim Einfügen von Dateien wartet Booki, wenn ein anderes Programm die Zwischenablage benutzt, und sagt es, wenn es sie nicht freigibt. Vorher geschah nichts.",
+      "Getestet mit den echten heutigen Versionen von OpenRGB, OpenLogi, Godwit, Anarlog und OpenCode. Eine fehlgeschlagene Antwort von OpenCode zählt nicht mehr."
+     ]
+    ]
+   ]
+  },
   {
    "version": "2.7.0",
    "date": "28. Dez. 2026",
@@ -1061,34 +1109,6 @@
       "Aussehen zeigt jede Änderung in der Vorschau und sagt in einer Zeile, was sie tut, auch bei Bewegung.",
       "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen.",
       "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.4.0",
-   "date": "26. Dez. 2026",
-   "headline": "Schnell, und sanft fürs Auge",
-   "gains": [],
-   "sections": [
-    [
-     "sparkles",
-     "Animationen",
-     [
-      "Eine einzige Art, sich zu bewegen, neu durchdacht: Was du öffnest, kommt aus dem, was du berührst, ist in einer Zehntelsekunde da und endet sanft. Windows selbst bewegt es, also bleibt es flüssig, auch wenn der PC beschäftigt ist.",
-      "Animationen sind jetzt ein Schalter, an oder aus, statt dreier Namen, die kaum zu unterscheiden waren. Ohne sie sind die Dinge da oder eben nicht.",
-      "Überall weniger Warten: Das Dock kommt und geht früher, Namen erscheinen eher und gleiten von Symbol zu Symbol, und die Fotos eines Ordners kommen mehrere auf einmal.",
-      "Deine Änderungen werden nebenher gesichert: Eine langsame Festplatte hält das Dock nicht mehr auf, während du ein Symbol verschiebst."
-     ]
-    ],
-    [
-     "check",
-     "Dein Dock",
-     [
-      "Apps, die du bei der Anmeldung über das Dock öffnest, laufen nicht mehr mit niedriger Priorität, geschlossene Store-Apps zeigen keinen Punkt, und eine Datei auf einer App abzulegen behält deren Startoptionen.",
-      "Ordner lassen weg, was Windows versteckt, Öffnen mit ist die Liste von Windows selbst, und was ein Passwortmanager kopiert hat, lässt sich wieder einfügen.",
-      "Eine wiederkehrende Erinnerung, die verschoben und nie beantwortet wurde, meldet sich an ihrem nächsten Tag wieder, und ein geladenes Update bleibt erhalten, wenn du es auf später verschiebst.",
-      "Die Einstellungen sagen, was Sache ist: Wörter, die nur Programmierer verstehen, sind weg, und jede Option sagt, was sie tut."
      ]
     ]
    ]

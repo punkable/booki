@@ -18,11 +18,17 @@ export function formatReleaseDate(text, lang = curLang()) {
 }
 
 /** From 1.0 on. Before that, docs/releases in the repository. */
-export function previousReleases() { return [release260(), release250(), release240(), release231(), release230(), release223(), release222(), release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
+export function previousReleases() { return [release270(), release260(), release250(), release240(), release231(), release230(), release223(), release222(), release220(), release212(), release211(), release210(), release200(), release150(), release140(), release130(), release120(), release110(), release102(), release101(), release100()]; }
 
 /** `gains`: what is won with it, in three things. It is told before the version
     is downloaded, and in a line when it is there. */
 export function currentRelease() {
+  return { version: "2.7.1", date: "2026-12-28", headline: t("release271.headline"),
+    gains: ["g1", "g2", "g3"].map((one) => [t(`release271.${one}`), t(`release271.${one}t`)]), sections: [
+    { icon: "check", title: t("release100.reliabilityTitle"), notes: [t("release271.lights"), t("release271.games"), t("release271.back"), t("release271.paste"), t("release271.real")] },
+  ] };
+}
+function release270() {
   return { version: "2.7.0", date: "2026-12-28", headline: t("release270.headline"),
     gains: ["g1", "g2", "g3"].map((one) => [t(`release270.${one}`), t(`release270.${one}t`)]), sections: [
     { icon: "zap", title: t("rules.title"), notes: [t("release270.says"), t("release270.byhand"), t("release270.back")] },
