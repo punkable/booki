@@ -459,7 +459,7 @@ fn look(rules: &[Rule], played: &mut Option<Instant>) -> Signs {
             _ => None,
         })
         .collect();
-    Signs {
+    let signs = Signs {
         game: played.is_some_and(|at| at.elapsed() < auto_profile::STILL),
         headphones: any(&|when| *when == When::Headphones) && auto_profile::worn(),
         monitors: crate::dock_window::displays().len().max(1),
@@ -467,7 +467,28 @@ fn look(rules: &[Rule], played: &mut Option<Instant>) -> Signs {
             .then(crate::metrics::battery)
             .flatten(),
         open: crate::running::among(&pins),
+    };
+    #[cfg(debug_assertions)]
+    let signs = feigned(signs);
+    signs
+}
+/// What a PC of the tests does not have: something worn, another screen, a
+/// battery. Never in a published Booki.
+#[cfg(debug_assertions)]
+fn feigned(mut signs: Signs) -> Signs {
+    let told = std::env::var_os("BOOKI_SIGNS").and_then(|file| std::fs::read(file).ok());
+    let told = told.and_then(|text| serde_json::from_slice::<Value>(&text).ok());
+    let told = told.unwrap_or_default();
+    if let Some(worn) = told["headphones"].as_bool() {
+        signs.headphones = worn;
     }
+    if let Some(many) = told["monitors"].as_u64() {
+        signs.monitors = many as usize;
+    }
+    if let Some(level) = told["battery"].as_f64() {
+        signs.battery = Some((level as f32, told["charging"] == true));
+    }
+    signs
 }
 
 /// Do it, and say how it was.

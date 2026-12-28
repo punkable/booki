@@ -309,25 +309,33 @@ pub(crate) fn looks_like_creative(title: &str, exe: &str) -> bool {
 }
 
 /// The game itself, not the store. A maximized window is decided separately.
-pub(crate) fn looks_like_game(exe: &str) -> bool {
-    const GAMES: &[&str] = &[
-        "cs2.exe",
-        "dota2.exe",
-        "hl2.exe",
-        "rocketleague.exe",
-        "league of legends.exe",
-        "robloxplayerbeta.exe",
-        "minecraft.windows.exe",
-        "r5apex.exe",
-        "gta5.exe",
-        "eldenring.exe",
-        "cyberpunk2077.exe",
-        "ffxiv_dx11.exe",
-        "overwatch.exe",
-        "wow.exe",
-        "osu!.exe",
-    ];
-    exe.contains("win64-shipping") || GAMES.contains(&exe)
+/// Whether it is a game, remembered for the last that was asked.
+fn plays(path: &str) -> bool {
+    use std::time::{Duration, Instant};
+    static LAST: std::sync::Mutex<Option<(String, bool, Instant)>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((of, is, at)) = last.as_ref() {
+        // Windows may find out only after a while that it is one.
+        if of == path && (*is || at.elapsed() < Duration::from_secs(20)) {
+            return *is;
+        }
+    }
+    let is = crate::games::is_game(path, played);
+    *last = Some((path.into(), is, Instant::now()));
+    is
+}
+/// Windows' own list of the games of this PC: what its Game Bar has seen played.
+fn played(path: &str) -> bool {
+    use super::capture::Key;
+    use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+    let all = Key::open(HKEY_CURRENT_USER, "System\\GameConfigStore\\Children");
+    all.is_some_and(|all| {
+        all.children().iter().any(|one| {
+            let one = all.child(one);
+            let game = one.and_then(|one| one.text("MatchedExeFullPath"));
+            game.is_some_and(|game| game.to_lowercase() == path)
+        })
+    })
 }
 
 pub(crate) fn looks_like_code(exe: &str) -> bool {
@@ -392,7 +400,7 @@ pub(crate) fn foreground_place(notch: isize) -> &'static str {
     if looks_like_code(exe) {
         return "code";
     }
-    if looks_like_game(exe) && !elsewhere {
+    if !elsewhere && plays(&window_path(hwnd)) {
         return "game";
     }
     "desk"
@@ -616,7 +624,7 @@ pub(crate) fn idle_for() -> std::time::Duration {
 
 #[cfg(test)]
 mod video_tests {
-    use super::{looks_like_creative, looks_like_game, looks_like_video};
+    use super::{looks_like_creative, looks_like_video};
 
     #[test]
     fn streaming_titles_and_players_count_spotify_does_not() {
@@ -636,13 +644,9 @@ mod video_tests {
     }
 
     #[test]
-    fn creative_stays_and_a_game_exe_is_a_game() {
+    fn creative_is_known_by_its_title_or_its_program() {
         assert!(looks_like_creative("poster - figma", "chrome.exe"));
         assert!(looks_like_creative("", "blender.exe"));
         assert!(!looks_like_creative("inbox - gmail", "chrome.exe"));
-        assert!(looks_like_game("fortniteclient-win64-shipping.exe"));
-        assert!(looks_like_game("cs2.exe"));
-        assert!(!looks_like_game("steam.exe"));
-        assert!(!looks_like_game("photoshop.exe"));
     }
 }

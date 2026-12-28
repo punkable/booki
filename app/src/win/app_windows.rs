@@ -124,9 +124,14 @@ pub(crate) fn window_scale(hwnd: isize) -> f64 {
     }
 }
 
-/// The program of a window, remembered while it is the same window: the
-/// foreground is looked at several times a second and rarely changes.
+/// The program of a window: its file, in small letters.
 pub(crate) fn window_program(hwnd: HWND) -> String {
+    let path = window_path(hwnd);
+    path.rsplit(['\\', '/']).next().unwrap_or("").into()
+}
+/// Where it is, remembered while it is the same window: the foreground is
+/// looked at several times a second and rarely changes.
+pub(crate) fn window_path(hwnd: HWND) -> String {
     static LAST: std::sync::Mutex<(isize, u32, String)> =
         std::sync::Mutex::new((0, 0, String::new()));
     let mut pid = 0u32;
@@ -134,8 +139,7 @@ pub(crate) fn window_program(hwnd: HWND) -> String {
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if (last.0, last.1) != (hwnd.0 as isize, pid) || last.2.is_empty() {
         let path = unsafe { process_image_path(pid) }.unwrap_or_default();
-        let exe = path.rsplit(['\\', '/']).next().unwrap_or("");
-        *last = (hwnd.0 as isize, pid, exe.to_string());
+        *last = (hwnd.0 as isize, pid, path);
     }
     last.2.clone()
 }

@@ -21,56 +21,55 @@ fn executable(id: &str) -> Result<PathBuf, String> {
     plugins::executable(plugins::find(id).ok_or("unknown plugin")?)
         .ok_or("install the plugin first".into())
 }
-pub async fn plugin_open(id: String, profile: Option<String>) -> Result<(), String> {
-    util::blocking(move || {
-        let path = executable(&id)?;
-        match id.as_str() {
-            "openrgb" => match profile {
-                Some(profile) => {
-                    let file = Path::new(&profile);
-                    if !file.is_absolute()
-                        || !file.is_file()
-                        || file
-                            .extension()
-                            .is_none_or(|ext| !ext.eq_ignore_ascii_case("orp"))
-                    {
-                        return Err("choose an OpenRGB .orp profile".into());
-                    }
-                    capture(&path, &["--profile", &profile], 60).map(|_| ())
-                }
-                None => apps::launch(&path.to_string_lossy(), &["--gui".into()]),
-            },
-            _ => Err("this plugin has no open action".into()),
-        }
+/// Its window, for who wants all of it.
+pub async fn rgb_open() -> Result<(), String> {
+    util::blocking(|| {
+        let path = executable("openrgb")?;
+        apps::launch(&path.to_string_lossy(), &["--gui".into()])
     })
     .await?
 }
 
 // ───────────────────── Lighting (OpenRGB) ─────────────────────
 
-/// The profiles saved in OpenRGB (its .orp files), by name.
+/// The profiles saved in OpenRGB, by name.
 pub async fn rgb_profiles() -> Result<Vec<String>, String> {
     util::blocking(|| {
         executable("openrgb")?;
-        let mut names: Vec<String> = rgb_dirs()
-            .into_iter()
-            .filter_map(|d| std::fs::read_dir(d).ok())
-            .flatten()
-            .flatten()
-            .filter_map(|e| {
-                let path = e.path();
-                let orp = path
-                    .extension()
-                    .is_some_and(|x| x.eq_ignore_ascii_case("orp"));
-                orp.then(|| path.file_stem().map(|s| s.to_string_lossy().into_owned()))
-                    .flatten()
-            })
-            .collect();
+        let mut names: Vec<String> = rgb_dirs().iter().flat_map(|dir| rgb_saved(dir)).collect();
         names.sort_by_key(|n| crate::util::plain(n));
         names.dedup();
         Ok(names)
     })
     .await?
+}
+
+/// What is saved in a folder of OpenRGB. Up to its 0.9 each profile is a file
+/// with its name; from its 1.0 on, one of JSON in a folder of theirs, which says
+/// its name inside: a file cannot be called as anything is.
+fn rgb_saved(dir: &Path) -> Vec<String> {
+    #[derive(serde::Deserialize)]
+    struct Saved {
+        profile_name: String,
+    }
+    /// All the lights of a PC, one by one, are some hundreds of KB.
+    const LARGEST: u64 = 16 * 1024 * 1024;
+    let files = |dir: &Path, kind: &'static str| {
+        let all = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        all.map(|file| file.path()).filter(move |path| {
+            path.extension()
+                .is_some_and(|is| is.eq_ignore_ascii_case(kind))
+        })
+    };
+    let old = files(dir, "orp").filter_map(|path| Some(path.file_stem()?.to_str()?.to_string()));
+    let new = files(&dir.join("profiles"), "json").filter_map(|path| {
+        let mut text = Vec::new();
+        let file = std::fs::File::open(path).ok()?;
+        file.take(LARGEST).read_to_end(&mut text).ok()?;
+        let saved: Saved = serde_json::from_slice(&text).ok()?;
+        Some(saved.profile_name).filter(|name| !name.is_empty())
+    });
+    old.chain(new).collect()
 }
 
 fn rgb_dirs() -> Vec<PathBuf> {
@@ -95,11 +94,8 @@ pub async fn rgb_apply(profile: Option<String>) -> Result<(), String> {
         let told = |name: Option<&str>| crate::kin::lamps::put(name).is_ok();
         match profile {
             Some(name) => {
-                let known = rgb_dirs()
-                    .into_iter()
-                    .any(|d| d.join(format!("{name}.orp")).is_file());
-                if name.contains(['/', '\\', ':']) || !known {
-                    return Err("choose an OpenRGB .orp profile".into());
+                if !rgb_dirs().iter().any(|dir| rgb_saved(dir).contains(&name)) {
+                    return Err("choose an OpenRGB profile".into());
                 }
                 if told(Some(&name)) {
                     Ok(())
@@ -176,6 +172,33 @@ Mozilla Firefox     Mozilla.Firefox          130.0     131.0.2    winget\r\n\
                 && !reserved_name("COMMA.txt")
                 && !reserved_name("console")
         );
+    }
+    #[test]
+    fn the_profiles_of_every_openrgb_are_found_by_the_name_they_have_there() {
+        let dir = std::env::temp_dir().join(format!("booki-rgb-{}", std::process::id()));
+        let new = dir.join("profiles");
+        std::fs::create_dir_all(&new).unwrap();
+        for (file, text) in [
+            ("Old one.orp", "OPENRGB_PROFILE"),
+            // The one that 1.0 left behind when it took it in.
+            ("Night.orp.bak", "OPENRGB_PROFILE"),
+            ("OpenRGB.json", r#"{"Theme":{"theme":"dark"}}"#),
+            (
+                "profiles/Night_ red.json",
+                r#"{"profile_name":"Night: red","controllers":[{"name":"Keys"}]}"#,
+            ),
+            ("profiles/No name.json", r#"{"controllers":[]}"#),
+            ("profiles/Cut short.json", r#"{"profile_name":"Cut"#),
+        ] {
+            std::fs::write(dir.join(file), text).unwrap();
+        }
+        let mut found = super::rgb_saved(&dir);
+        found.sort();
+        assert_eq!(found, ["Night: red", "Old one"]);
+        std::fs::remove_dir_all(&new).unwrap();
+        assert_eq!(super::rgb_saved(&dir), ["Old one"], "one of before its 1.0");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(super::rgb_saved(&dir).is_empty());
     }
     #[test]
     fn progress_lines_give_percent_and_title() {

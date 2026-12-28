@@ -32,7 +32,11 @@ pub(crate) async fn list_installed_apps(refresh: Option<bool>) -> Vec<AppGroup> 
                 return groups.clone();
             }
         }
+        let begun = std::time::Instant::now();
         let groups = scan_installed_apps();
+        let many: usize = groups.iter().map(|group| group.items.len()).sum();
+        let long = begun.elapsed().as_millis();
+        log::info!("apps: {many} on this PC, read in {long} ms");
         *cache = Some((generation, std::time::Instant::now(), groups.clone()));
         groups
     })

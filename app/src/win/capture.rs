@@ -37,6 +37,10 @@ impl Key {
         (result == ERROR_SUCCESS).then_some(Self(key))
     }
 
+    pub(super) fn child(&self, name: &str) -> Option<Self> {
+        Self::open(self.0, name)
+    }
+
     pub(super) fn children(&self) -> Vec<String> {
         let mut out = Vec::new();
         // A key name has at most 255 characters.
@@ -65,7 +69,8 @@ impl Key {
 
     pub(super) fn text(&self, name: &str) -> Option<String> {
         let name = wide(name);
-        let mut data = [0u16; 256];
+        // The longest is a path.
+        let mut data = [0u16; 1024];
         let mut len = std::mem::size_of_val(&data) as u32;
         let result = unsafe {
             RegQueryValueExW(

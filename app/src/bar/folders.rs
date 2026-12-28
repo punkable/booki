@@ -771,7 +771,10 @@ impl Stage {
         let moved = |done: Result<(), String>| {
             let wrong = done.err().map(|error| {
                 log::warn!("bar: files were not moved: {error}");
-                "files.failed"
+                match error.contains("keeps the clipboard") {
+                    true => "files.busy",
+                    false => "files.failed",
+                }
             });
             tell(Tell::Known(Known::Moved(None, wrong)));
         };

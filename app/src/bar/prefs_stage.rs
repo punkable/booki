@@ -1980,7 +1980,7 @@ impl Stage {
                 return self.do_profile(what, about);
             }
             "tool-get" | "tool-gone" | "tool-pin" | "tool-see" | "tool-site" | "tool-page"
-            | "terms-yes" | "terms-no" | "lamps-profile" => return self.do_tool(what, about),
+            | "terms-yes" | "terms-no" => return self.do_tool(what, about),
             what if prefs::rules::DOES.contains(&what) => return self.do_rule(what, about),
             what if prefs::ask::DOES.contains(&what) => {
                 return self.do_talk(what, &about);
@@ -2406,10 +2406,7 @@ impl Stage {
                 self.set_pref("ignoredUpdates", json!([]));
                 self.keep_prefs();
             }
-            "lamps" => drop(spawn(crate::plugin_tools::plugin_open(
-                "openrgb".into(),
-                None,
-            ))),
+            "lamps" => drop(spawn(crate::plugin_tools::rgb_open())),
             "clear-clips" => {
                 if self.arm("clear-clips", ARMED) {
                     spawn(async move {

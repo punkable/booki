@@ -86,17 +86,20 @@ pub(crate) fn is_in(path: &str, folder: &str) -> bool {
 pub(crate) async fn paste_into(dest: String) -> Result<(), String> {
     let asked = std::time::Instant::now();
     util::blocking(move || {
-        let (mut paths, cut) = win::clipboard_files();
+        let begun = asked.elapsed().as_millis();
+        let all = win::clipboard_files();
         let read = asked.elapsed().as_millis();
-        if !cut {
-            let done = win::copy_paths(&paths, &dest);
-            let (many, all) = (paths.len(), asked.elapsed().as_millis());
-            log::info!("files: {many} pasted, read after {read} ms and there after {all} ms");
-            return done;
+        let (mut paths, cut) = all.ok_or("another program keeps the clipboard")?;
+        if cut {
+            paths.retain(|path| !is_in(path, &dest));
+            win::move_paths(&paths, &dest)?;
+            win::forget_cut_files();
+        } else {
+            win::copy_paths(&paths, &dest)?;
         }
-        paths.retain(|path| !is_in(path, &dest));
-        win::move_paths(&paths, &dest)?;
-        win::forget_cut_files();
+        // What is slow is told: large files, or another in its way.
+        let (many, all) = (paths.len(), asked.elapsed().as_millis());
+        log::info!("files: {many} pasted in {all} ms, begun at {begun} and read at {read}");
         Ok(())
     })
     .await?

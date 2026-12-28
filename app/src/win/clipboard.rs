@@ -256,8 +256,9 @@ pub(crate) fn set_clipboard_files(paths: &[String]) -> bool {
     }
 }
 
-/// The files that are on the clipboard, and whether they were cut.
-pub(crate) fn clipboard_files() -> (Vec<String>, bool) {
+/// The files that are on the clipboard, and whether they were cut. None when
+/// another program does not let go of it.
+pub(crate) fn clipboard_files() -> Option<(Vec<String>, bool)> {
     use windows::core::w;
     use windows::Win32::System::DataExchange::{
         CloseClipboard, GetClipboardData, RegisterClipboardFormatW,
@@ -268,8 +269,9 @@ pub(crate) fn clipboard_files() -> (Vec<String>, bool) {
     let mut paths = Vec::new();
     let mut cut = false;
     unsafe {
-        if !open_in_turn() {
-            return (paths, cut);
+        // Nobody looks at the dock while it waits: longer than for a click.
+        if !(0..12).any(|_| open_in_turn()) {
+            return None;
         }
         if let Ok(drop) = GetClipboardData(CF_HDROP.0.into()) {
             let drop = HDROP(drop.0);
@@ -290,7 +292,7 @@ pub(crate) fn clipboard_files() -> (Vec<String>, bool) {
         }
         let _ = CloseClipboard();
     }
-    (paths, cut)
+    Some((paths, cut))
 }
 
 /// What was cut and is somewhere else now cannot be pasted again.

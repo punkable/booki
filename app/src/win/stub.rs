@@ -174,8 +174,8 @@ pub fn media_prev() -> bool {
 pub fn copy_paths(_paths: &[String], _dest: &str) -> Result<(), String> {
     Err("copying files is only available on Windows".into())
 }
-pub fn clipboard_files() -> (Vec<String>, bool) {
-    (Vec::new(), false)
+pub fn clipboard_files() -> Option<(Vec<String>, bool)> {
+    Some((Vec::new(), false))
 }
 pub fn forget_cut_files() {}
 

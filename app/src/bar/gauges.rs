@@ -214,7 +214,7 @@ pub(super) fn plainly(error: &str) -> String {
         ("download failed", "perr.network"),
         ("took too long", "perr.timeout"),
         ("app installer", "perr.appInstaller"),
-        (".orp profile", "perr.profile"),
+        ("openrgb profile", "perr.profile"),
     ];
     let words = words(native_text::current());
     match known.iter().find(|(says, _)| low.contains(says)) {
@@ -1838,7 +1838,7 @@ impl Stage {
             }
             Link::Lamps => {
                 self.close_gauge();
-                spawn(crate::plugin_tools::plugin_open("openrgb".into(), None));
+                spawn(crate::plugin_tools::rgb_open());
                 return;
             }
         }

@@ -236,7 +236,6 @@ fn more(to: &mut Build, tool: &Tool, id: &'static str, name: &str) {
     }
     if id == "openrgb" && tool.installed {
         leads.push((to.t("system.open"), act("lamps", "")));
-        leads.push((to.t("plugins.profile"), act("lamps-profile", "")));
     }
     leads.push((to.t("plugins.source"), act("tool-page", id)));
     let bookis = tool

@@ -164,16 +164,6 @@ const KIN: [(&str, &str, &str); 3] = [
     ("ai", "code", "code"),
     ("chat", "work", "work"),
 ];
-/// Where the shops keep their games.
-const GAMES: [&str; 6] = [
-    "\\steamapps\\",
-    "steam://rungameid",
-    "\\epic games\\",
-    "\\gog galaxy\\games\\",
-    "\\riot games\\",
-    "\\xboxgames\\",
-];
-
 /// Its words, with one space at each side of every one.
 fn spaced(text: &str) -> String {
     let words = text.to_lowercase();
@@ -205,7 +195,9 @@ fn told_by_name(pin: &PinnedApp) -> Option<&'static str> {
         return None;
     }
     let path = pin.path.replace('/', "\\").to_lowercase();
-    if GAMES.iter().any(|place| path.contains(place)) {
+    // One that Steam opens is a link of its own.
+    let mut places = crate::games::PLACES.iter();
+    if path.contains("steam:\\\\rungameid") || places.any(|place| path.contains(place)) {
         return Some("games");
     }
     let (name, file) = (spaced(&pin.name), spaced(file_name(&pin.path)));

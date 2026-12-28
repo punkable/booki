@@ -425,18 +425,6 @@ impl Stage {
                     return self.run(open, Default::default());
                 }
             }
-            "lamps-profile" => {
-                std::thread::spawn(move || {
-                    let kinds = Some(("OpenRGB", &["orp"][..]));
-                    if let Some(path) = crate::host::pick(false, "", kinds) {
-                        let path = Some(path.to_string_lossy().into_owned());
-                        spawn(async move {
-                            let done = crate::plugin_tools::plugin_open("openrgb".into(), path);
-                            know(Fact::ToolDone("openrgb".into(), done.await.err()));
-                        });
-                    }
-                });
-            }
             _ => {}
         }
         self.show_prefs(None);
