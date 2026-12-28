@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Onl
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).Path
-$data = Join-Path $env:APPDATA 'Booki Dev'
+$data = Join-Path $env:APPDATA $TestBooki
 $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Booki -Name Hand -MemberDefinition @'

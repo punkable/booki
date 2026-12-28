@@ -38,7 +38,7 @@ fn keep() {
             .unwrap_or_else(|e| e.into_inner());
         let live = config::snapshot();
         if let Err(error) = profile_store::keep(&profiles::profiles_dir(), &live) {
-            log::warn!("Profile {} not updated: {error}", live.last_profile);
+            log::warn!("Profile not updated: {error}");
         }
     }
     if let Err(error) = copy(&How::Waits) {
@@ -56,6 +56,8 @@ pub(crate) enum How {
     Plain,
     Shut(Lock),
 }
+// Serialise folder and password changes with the delayed backup writer.
+static BACKUP: Mutex<()> = Mutex::new(());
 static HOW: Mutex<Option<How>> = Mutex::new(None);
 
 fn kept() -> PathBuf {
@@ -89,6 +91,7 @@ fn set(new: How) -> Result<(), String> {
 /// Another folder was chosen: what is there may be of another PC, and is not
 /// written over before there is a password.
 pub(crate) fn moved() -> Result<(), String> {
+    let _guard = BACKUP.lock().map_err(|e| e.to_string())?;
     match how() {
         How::Shut(_) => Ok(()),
         _ => set(How::Waits),
@@ -97,15 +100,21 @@ pub(crate) fn moved() -> Result<(), String> {
 
 /// From now on it is shut with this password, and written right now.
 pub(crate) fn lock(password: &str) -> Result<(), String> {
-    let before = how();
-    let lock = Lock::new(password, win::chance()?).ok_or("the password could not be used")?;
     let folder = folder().ok_or("the folder is not there")?;
+    let lock = Lock::new(password, win::chance()?).ok_or("the password could not be used")?;
+    let _guard = BACKUP.lock().map_err(|e| e.to_string())?;
+    if crate::keeper::folder().as_ref() != Some(&folder) {
+        return Err("The backup folder changed".into());
+    }
+    let before = how();
     put_aside(&folder, &lock, &before)?;
     set(How::Shut(lock))?;
-    copy(&before)?;
-    // The one that anybody could read was ours, and there is another now.
+    if let Err(error) = copy_to(&folder, &before) {
+        set(before)?;
+        return Err(error);
+    }
     if before == How::Plain {
-        let _ = std::fs::remove_file(folder.join(PLAIN));
+        snapshot::remove(&folder.join(PLAIN))?;
     }
     Ok(())
 }
@@ -114,14 +123,20 @@ pub(crate) fn lock(password: &str) -> Result<(), String> {
 /// write over.
 fn put_aside(folder: &Path, new: &Lock, before: &How) -> Result<(), String> {
     let there = folder.join(SHUT);
-    let Ok(file) = std::fs::read(&there) else {
-        return Ok(());
+    let file = match std::fs::read(&there) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.to_string()),
     };
     let last = matches!(before, How::Shut(lock) if lock.shut(&file));
     if last || new.shut(&file) {
         return Ok(());
     }
-    std::fs::rename(&there, folder.join(BEFORE)).map_err(|e| e.to_string())
+    let previous = folder.join(BEFORE);
+    if previous.try_exists().map_err(|e| e.to_string())? {
+        return Err("Move the previous backup to a safe place first".into());
+    }
+    std::fs::rename(&there, previous).map_err(|e| e.to_string())
 }
 
 fn folder() -> Option<PathBuf> {
@@ -131,18 +146,21 @@ fn folder() -> Option<PathBuf> {
 
 /// `before`: how the last one was made, if that was changed just now.
 fn copy(before: &How) -> Result<(), String> {
+    let _guard = BACKUP.lock().map_err(|e| e.to_string())?;
     let Some(folder) = folder() else {
         return Ok(());
     };
+    copy_to(&folder, before)
+}
+
+fn copy_to(folder: &Path, before: &How) -> Result<(), String> {
     let live = config::snapshot();
     match how() {
         How::Waits => Ok(()),
-        How::Plain => {
-            let text = serde_json::to_string_pretty(&*live).map_err(|e| e.to_string())?;
-            snapshot::write(&folder.join(PLAIN), &text)
-        }
+        // Leave legacy files intact for recovery, but never append new personal data.
+        How::Plain => Ok(()),
         How::Shut(lock) => {
-            put_aside(&folder, &lock, before)?;
+            put_aside(folder, &lock, before)?;
             let file = carry::copy(&live, &lock, win::chance()?)?;
             snapshot::write_bytes(&folder.join(SHUT), &file)
         }
@@ -193,6 +211,9 @@ mod tests {
         write(&theirs);
         put_aside(&folder, &ours, &How::Waits).unwrap();
         assert!(aside() && !folder.join(SHUT).exists());
+        write(&theirs);
+        assert!(put_aside(&folder, &ours, &How::Waits).is_err());
+        assert!(aside() && folder.join(SHUT).exists());
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

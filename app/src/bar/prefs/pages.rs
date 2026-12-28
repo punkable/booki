@@ -577,30 +577,31 @@ pub(super) fn chosen_apps(
 
 /// The programs in front of which the dock is always away.
 fn exceptions(to: &mut Build) {
-    let kept = at(to.now, "hideForApps").as_array().into_iter().flatten();
-    let kept: Vec<Program> = kept
-        .filter_map(Value::as_str)
-        .map(|exe| {
-            let open = to.state.facts.programs.iter().find(|one| one.id == exe);
-            open.cloned().unwrap_or_else(|| {
-                let name = exe.trim_end_matches(".exe");
-                let mut letters = name.chars();
-                let first = letters.next().into_iter().flat_map(char::to_uppercase);
-                Program {
-                    id: exe.into(),
-                    name: first.chain(letters).collect(),
-                    path: String::new(),
-                }
+    for (key, label, hint) in [
+        ("hideForApps", "beh.apps", "beh.appsHint"),
+        ("alwaysGames", "games.always", "games.hint"),
+        ("neverGames", "games.never", "games.hint"),
+    ] {
+        let kept = at(to.now, key).as_array().into_iter().flatten();
+        let kept: Vec<Program> = kept
+            .filter_map(Value::as_str)
+            .map(|exe| {
+                let open = to.state.facts.programs.iter().find(|one| one.id == exe);
+                open.cloned().unwrap_or_else(|| {
+                    let name = exe.trim_end_matches(".exe");
+                    let mut letters = name.chars();
+                    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+                    Program {
+                        id: exe.into(),
+                        name: first.chain(letters).collect(),
+                        path: String::new(),
+                    }
+                })
             })
-        })
-        .collect();
-    let texts = (
-        "hideForApps",
-        to.t("beh.apps"),
-        to.t("beh.appsHint"),
-        to.t("beh.noApps"),
-    );
-    chosen_apps(to, texts, &kept, &to.state.facts.programs);
+            .collect();
+        let texts = (key, to.t(label), to.t(hint), to.t("beh.noApps"));
+        chosen_apps(to, texts, &kept, &to.state.facts.programs);
+    }
 }
 
 fn notch(to: &mut Build) {

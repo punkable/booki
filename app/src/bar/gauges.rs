@@ -834,7 +834,16 @@ impl Stage {
                 return;
             }
             Clip::Mind(id, mind) => {
-                let Some(text) = gauge.clips.get(id).map(|one| one.text.clone()) else {
+                let Some(text) = gauge
+                    .clips
+                    .get(id)
+                    .filter(|one| {
+                        !one.private
+                            && one.image.is_none()
+                            && crate::clipboard::can_share(id, &one.text)
+                    })
+                    .map(|one| one.text.clone())
+                else {
                     return;
                 };
                 gauge.clips.minding = Some(id);

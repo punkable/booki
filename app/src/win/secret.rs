@@ -79,9 +79,17 @@ pub(crate) fn own_key() -> Option<&'static Secret> {
         // A tool that cleans the Credential Manager would shut the settings for
         // good: beside them there is a copy, locked in the same way.
         if is_missing(&name) {
-            let there = std::fs::read(&copy).ok();
-            if let Some(key) = there.and_then(|shut| unlock(&name, &shut)) {
-                let _ = save(&name, &key);
+            // A busy or unreadable backup must not be replaced with a different key.
+            match std::fs::read(&copy) {
+                Ok(shut) => {
+                    let key = unlock(&name, &shut)?;
+                    save(&name, &key).ok()?;
+                    if is_missing(&name) {
+                        return None;
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return None,
             }
         }
         if is_missing(&name) {

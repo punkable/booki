@@ -1,6 +1,36 @@
 {
  "en": [
   {
+   "version": "2.7.2",
+   "date": "Dec 28, 2026",
+   "headline": "Security fixes and refinements",
+   "gains": [
+    [
+     "Privacy",
+     "Better protection for settings, backups and clipboard data."
+    ],
+    [
+     "Automation",
+     "Rules respect manual changes to mute and mouse sensitivity."
+    ],
+    [
+     "Motion",
+     "Smoother transitions and lighter clipboard previews."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Reliability",
+     [
+      "Better protection for settings, backups and clipboard data.",
+      "Rules respect manual changes to mute and mouse sensitivity.",
+      "Smoother transitions and lighter clipboard previews."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "2.7.1",
    "date": "Dec 28, 2026",
    "headline": "It finds what you really have",
@@ -138,91 +168,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.5.0",
-   "date": "Dec 27, 2026",
-   "headline": "It understands what you want to do",
+   "version": "2.7.2",
+   "date": "28 dic 2026",
+   "headline": "Correcciones y ajustes de seguridad",
    "gains": [
     [
-     "In your words",
-     "Write «mute in 20 min» or «gym at 8» in the launcher, and it is done."
+     "Privacidad",
+     "Mejor protección de la configuración, las copias y el portapapeles."
     ],
     [
-     "At hand",
-     "Your day in one panel, whole folders inside Booki, and a menu for each app."
+     "Automatizaciones",
+     "Las reglas respetan los cambios manuales de silencio y sensibilidad del ratón."
     ],
     [
-     "Calm",
-     "What Booki tells you is joined to what you are using, and any change can be taken back."
+     "Movimiento",
+     "Transiciones más suaves y vistas previas del portapapeles más ligeras."
     ]
    ],
    "sections": [
     [
-     "search",
-     "In your words",
+     "check",
+     "Fiabilidad",
      [
-      "The launcher does what you write: mute, lock, open an app or add a task, now or at an hour. And it changes settings right there.",
-      "Your day, in the clock: today's tasks with their hour, your note, the weather and the calendar. Add something as you would say it.",
-      "Your calendar in Your day: paste its private link once and today's classes and meetings are there, with what is on now. Booki only reads it, and keeps the link encrypted.",
-      "The clipboard knows what each thing is: open or download a link, wear a colour, be reminded of a date.",
-      "With your OpenCode Go plan, it helps there too: phrases of any kind, sum up or translate a text, put several tasks apart. Only when you press it, and it is told what goes."
-     ]
-    ],
-    [
-     "folder",
-     "At hand",
-     [
-      "A folder is whole inside Booki: copy, paste, rename, make a new one, throw away and undo. Files go in by letting them go on its icon, and out by dragging them.",
-      "A right click on an app begins with what you do with it: its windows, its song, its own volume and what you opened lately. The rest is a step away.",
-      "Widgets show their buttons when you come near: start the timer, silence, the next song.",
-      "What Booki tells you is joined to what is open, or said by the notch itself in one line, in a colour that tells what it is.",
-      "If you turn it on, a code to sign in that arrives in a notification is shown to copy with one press. It is read on your PC, and neither saved nor sent."
-     ]
-    ],
-    [
-     "grid",
-     "Groups",
-     [
-      "Groups are clearer: as a mosaic, one app large with the rest beside it, or an icon of their own. Their colour is a veil and no longer covers them.",
-      "They open in a panel with their name and what can be done in words, or with a gesture: press, slide to an app and let go.",
-      "Editing a group shows a few choices and more if you ask, and a right click offers what fits: an app, an app in a group, or the group."
-     ]
-    ],
-    [
-     "clock",
-     "Widgets",
-     [
-      "Widgets, made again: each has several shapes, as hands, rings, a graph or the week, in quiet boxes with the colour in what they tell.",
-      "Right-click a widget to choose its shape over the dock: press one and it changes at once.",
-      "The player, made again: the cover fills its side, gives its colour to the card and is the button. Its bars follow how loud the PC sounds.",
-      "A widget is made longer or shorter by pulling its end, right on the dock."
-     ]
-    ],
-    [
-     "sliders",
-     "Settings",
-     [
-      "Turn off what you don't use of Booki, such as profiles, and it leaves Settings, the menus and the launcher.",
-      "Make the right-click menus yours: what they have, in what order, and things of your own.",
-      "You choose how clever Booki is: Basic, all on your PC, or With AI, with your own OpenCode Go plan. It is one choice for all of Booki, on Home and with a page of its own in Settings.",
-      "Six modes that are ready, with no AI: work, games, in peace, night, larger and smaller. Each can be undone.",
-      "The first start is three steps: your apps, your style, and ready.",
-      "Home has everything at hand: your dock, what Booki can do with it, how it hides, its theme, size and place, and the way back of what you changed. Activity keeps the rest; Dock and Notch show what they will do.",
-      "Buttons, switches and icons of Settings end at the same line on every page, and on a dock at a side each widget fits in its place.",
-      "Profiles say why they are on, and can be put on by a game or your headphones.",
-      "Updating Booki has its own page, and tells you what you gain and each step.",
-      "Apps & widgets offers what you really use and is not on your dock, with its reason and a way to say no; and what is new on this PC, your folders and widgets you don't have yet.",
-      "Dew, a new look if you want it: a clear glass with the colours of your wallpaper very much alive, and a small bounce.",
-      "Appearance plays each change in its viewer and tells in a line what it does, movement too.",
-      "System says at a glance how Booki is, and is in order: language and start, shortcuts, your data and what to do if something goes wrong. Going back to the first settings can be undone.",
-      "The dock no longer leaves while the Assistant is changing it, or you are: it stays until you have seen how it is left."
+      "Mejor protección de la configuración, las copias y el portapapeles.",
+      "Las reglas respetan los cambios manuales de silencio y sensibilidad del ratón.",
+      "Transiciones más suaves y vistas previas del portapapeles más ligeras."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "2.7.1",
    "date": "28 dic 2026",
@@ -361,91 +339,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.5.0",
-   "date": "27 dic 2026",
-   "headline": "Entiende lo que quieres hacer",
+   "version": "2.7.2",
+   "date": "28 de dez. de 2026",
+   "headline": "Correções e ajustes de segurança",
    "gains": [
     [
-     "Con tus palabras",
-     "Escribe «silenciar en 20 min» o «gimnasio a las 8» en el buscador, y queda hecho."
+     "Privacidade",
+     "Mais proteção para configurações, cópias e área de transferência."
     ],
     [
-     "A mano",
-     "Tu día en un panel, las carpetas enteras dentro de Booki y un menú para cada app."
+     "Automação",
+     "As regras respeitam ajustes manuais de mudo e sensibilidade do mouse."
     ],
     [
-     "Con calma",
-     "Lo que Booki te dice sale unido a lo que usas, y cualquier cambio tiene vuelta atrás."
+     "Movimento",
+     "Transições mais suaves e prévias mais leves na área de transferência."
     ]
    ],
    "sections": [
     [
-     "search",
-     "Con tus palabras",
+     "check",
+     "Confiabilidade",
      [
-      "El buscador hace lo que escribes: silenciar, bloquear, abrir una app o añadir una tarea, ahora o a una hora. Y cambia ajustes ahí mismo.",
-      "Tu día, en el reloj: las tareas de hoy con su hora, tu nota, el clima y el calendario. Añade algo tal como lo dirías.",
-      "Tu calendario en Tu día: pega una vez su enlace privado y ahí están las clases y reuniones de hoy, con lo que toca ahora. Booki solo lo lee, y guarda el enlace cifrado.",
-      "El portapapeles sabe qué es cada cosa: abre o descarga un enlace, pon un color en el dock, recuerda una fecha.",
-      "Con tu plan OpenCode Go, ayuda también ahí: frases de todo tipo, resumir o traducir un texto, separar varias tareas. Solo cuando lo pulsas, y te dice qué se envía."
-     ]
-    ],
-    [
-     "folder",
-     "A mano",
-     [
-      "Una carpeta está entera dentro de Booki: copiar, pegar, cambiar nombre, crear otra, tirar y deshacer. Los archivos entran soltándolos en su icono y salen arrastrándolos.",
-      "El clic derecho en una app empieza por lo que haces con ella: sus ventanas, su canción, su propio volumen y lo último que abriste. El resto, a un paso.",
-      "Los widgets enseñan sus botones al acercarte: empezar el temporizador, silenciar, la siguiente canción.",
-      "Lo que Booki te dice sale unido a lo que está abierto, o lo dice el propio notch en una línea, con un color según lo que es.",
-      "Si lo activas, un código para iniciar sesión que llega en una notificación sale para copiarlo con un clic. Se lee en tu PC, y ni se guarda ni se envía."
-     ]
-    ],
-    [
-     "grid",
-     "Grupos",
-     [
-      "Los grupos se entienden mejor: en mosaico, con una app grande y las demás al lado, o con su icono. El color los tiñe y ya no los tapa.",
-      "Se abren en un panel con su nombre y las acciones escritas, o con un gesto: pulsas, deslizas hasta una app y sueltas.",
-      "Al editar un grupo ves pocas opciones, y más si las pides. El clic derecho ofrece lo que toca: una app, una app dentro de un grupo o el grupo."
-     ]
-    ],
-    [
-     "clock",
-     "Widgets",
-     [
-      "Widgets rehechos: cada uno tiene varias formas, como agujas, aros, una gráfica o la semana, en cajas tranquilas con el color en el dato.",
-      "Clic derecho en un widget para elegir su forma encima del dock: pulsa una y cambia al momento.",
-      "El reproductor, rehecho: la portada llena su lado, tiñe la caja y es el botón. Las barritas siguen lo fuerte que suena el PC.",
-      "Un widget se alarga o se acorta tirando de su borde, en el propio dock."
-     ]
-    ],
-    [
-     "sliders",
-     "Ajustes",
-     [
-      "Apaga lo que no uses de Booki, como los perfiles, y desaparece de Ajustes, de los menús y del buscador.",
-      "Haz tuyos los menús del clic derecho: qué tienen, en qué orden, y con cosas tuyas.",
-      "Tú eliges la inteligencia de Booki: Básica, todo en tu PC, o Con IA, con tu propio plan de OpenCode Go. Es una sola elección para todo Booki, en Inicio y con su propia página en Ajustes.",
-      "Seis modos preparados, sin IA: trabajo, juegos, sin molestar, noche, más grande y más pequeño. Todos se deshacen.",
-      "El primer arranque son tres pasos: tus apps, tu estilo y listo.",
-      "Inicio lo tiene todo a mano: tu dock, lo que Booki puede hacer con él, cómo se esconde, su tema, su tamaño y su sitio, y cómo volver a antes. Actividad guarda el resto; Dock y Notch enseñan lo que harán.",
-      "Los botones, interruptores e iconos de Ajustes acaban en la misma línea en todas las páginas, y con el dock a un lado cada widget cabe en su sitio.",
-      "Los perfiles dicen por qué están puestos, y pueden ponerse solos con un juego o con tus auriculares.",
-      "Actualizar Booki tiene su propia página, y te dice qué ganas y cada paso.",
-      "Apps y widgets te propone lo que de verdad usas y no está en tu dock, con su razón y cómo decir que no; y lo nuevo en este PC, tus carpetas y los widgets que aún no tienes.",
-      "Rocío, un aspecto nuevo si lo quieres: un cristal claro con los colores de tu fondo muy vivos, y un pequeño rebote.",
-      "Apariencia enseña cada cambio en la vista de arriba y cuenta en una línea qué hace, también el movimiento.",
-      "Sistema dice de un vistazo cómo está Booki, y va por orden: idioma e inicio, atajos, tus datos y qué hacer si algo va mal. Volver a los ajustes del principio se puede deshacer.",
-      "El dock ya no se va mientras lo cambia el Asistente, o lo cambias tú: se queda hasta que ves cómo queda."
+      "Mais proteção para configurações, cópias e área de transferência.",
+      "As regras respeitam ajustes manuais de mudo e sensibilidade do mouse.",
+      "Transições mais suaves e prévias mais leves na área de transferência."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "2.7.1",
    "date": "28 de dez. de 2026",
@@ -584,91 +510,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.5.0",
-   "date": "27 de dez. de 2026",
-   "headline": "Entende o que você quer fazer",
+   "version": "2.7.2",
+   "date": "28 déc. 2026",
+   "headline": "Correctifs et ajustements de sécurité",
    "gains": [
     [
-     "Com suas palavras",
-     "Escreva «silenciar em 20 min» ou «academia às 8h» na busca, e está feito."
+     "Confidentialité",
+     "Meilleure protection des réglages, des sauvegardes et du presse-papiers."
     ],
     [
-     "À mão",
-     "Seu dia em um painel, as pastas inteiras no Booki e um menu para cada app."
+     "Automatisation",
+     "Les règles respectent les changements manuels de sourdine et de sensibilité de la souris."
     ],
     [
-     "Com calma",
-     "O que o Booki diz aparece junto ao que você usa, e qualquer mudança tem volta."
+     "Mouvement",
+     "Transitions plus douces et aperçus du presse-papiers plus légers."
     ]
    ],
    "sections": [
     [
-     "search",
-     "Com suas palavras",
+     "check",
+     "Fiabilité",
      [
-      "A busca faz o que você escreve: silenciar, bloquear, abrir um app ou adicionar uma tarefa, agora ou em uma hora. E muda configurações ali mesmo.",
-      "Seu dia, no relógio: as tarefas de hoje com hora, sua nota, o clima e o calendário. Adicione algo como você diria.",
-      "Sua agenda em Seu dia: cole uma vez o link privado e ali estão as aulas e reuniões de hoje, com o que acontece agora. O Booki só lê, e guarda o link criptografado.",
-      "A área de transferência sabe o que é cada coisa: abra ou baixe um link, use uma cor, lembre uma data.",
-      "Com seu plano OpenCode Go, ajuda ali também: frases de todo tipo, resumir ou traduzir um texto, separar várias tarefas. Só quando você toca, e diz o que é enviado."
-     ]
-    ],
-    [
-     "folder",
-     "À mão",
-     [
-      "Uma pasta está inteira no Booki: copiar, colar, renomear, criar outra, excluir e desfazer. Os arquivos entram soltando no ícone e saem arrastando.",
-      "O clique direito em um app começa pelo que você faz com ele: janelas, música, volume próprio e o que abriu por último. O resto, a um passo.",
-      "Os widgets mostram seus botões quando você chega perto: iniciar o timer, silenciar, a próxima música.",
-      "O que o Booki diz aparece junto ao que está aberto, ou o próprio notch diz em uma linha, com uma cor conforme o que é.",
-      "Se você ativar, um código de acesso que chega em uma notificação aparece para copiar com um clique. É lido no seu PC, e não é salvo nem enviado."
-     ]
-    ],
-    [
-     "grid",
-     "Grupos",
-     [
-      "Os grupos ficam mais claros: em mosaico, com um app grande e os demais ao lado, ou com seu ícone. A cor os tinge e não os cobre mais.",
-      "Abrem em um painel com o nome e as ações escritas, ou com um gesto: pressione, deslize até um app e solte.",
-      "Ao editar um grupo você vê poucas opções, e mais se pedir. O clique direito oferece o que cabe: um app, um app em um grupo ou o grupo."
-     ]
-    ],
-    [
-     "clock",
-     "Widgets",
-     [
-      "Widgets refeitos: cada um tem várias formas, como ponteiros, anéis, um gráfico ou a semana, em caixas calmas com a cor no dado.",
-      "Clique com o botão direito em um widget para escolher a forma acima do dock: toque em uma e ela muda na hora.",
-      "O tocador, refeito: a capa preenche seu lado, dá cor à caixa e é o botão. As barrinhas seguem o volume do que toca no PC.",
-      "Um widget fica maior ou menor puxando a borda, no próprio dock."
-     ]
-    ],
-    [
-     "sliders",
-     "Ajustes",
-     [
-      "Desligue o que você não usa do Booki, como os perfis, e some dos Ajustes, dos menus e da busca.",
-      "Deixe os menus do botão direito do seu jeito: o que têm, em que ordem, e com coisas suas.",
-      "Você escolhe a inteligência do Booki: Básica, tudo no seu PC, ou Com IA, com seu próprio plano do OpenCode Go. É uma só escolha para todo o Booki, no Início e com página própria nos Ajustes.",
-      "Seis modos prontos, sem IA: trabalho, jogos, sem interrupções, noite, maior e menor. Todos podem ser desfeitos.",
-      "O primeiro início são três passos: seus apps, seu estilo e pronto.",
-      "O Início tem tudo à mão: seu dock, o que o Booki pode fazer com ele, como se esconde, seu tema, tamanho e lugar, e como voltar atrás. A Atividade guarda o resto; Dock e Notch mostram o que farão.",
-      "Botões, chaves e ícones dos Ajustes terminam na mesma linha em todas as páginas, e com o dock de lado cada widget cabe no seu lugar.",
-      "Os perfis dizem por que estão ativos, e podem entrar com um jogo ou seus fones.",
-      "Atualizar o Booki tem página própria, e diz o que você ganha e cada passo.",
-      "Apps e widgets propõe o que você realmente usa e não está no dock, com o motivo e como dizer não; e o que é novo neste PC, suas pastas e os widgets que ainda não tem.",
-      "Orvalho, um visual novo se você quiser: um vidro claro com as cores do seu fundo bem vivas, e um pequeno quique.",
-      "Aparência mostra cada mudança na prévia de cima e conta em uma linha o que faz, também o movimento.",
-      "Sistema diz de relance como está o Booki, e está em ordem: idioma e início, atalhos, seus dados e o que fazer se algo der errado. Voltar aos ajustes iniciais pode ser desfeito.",
-      "O dock não some mais enquanto o Assistente o muda, ou você: fica até você ver como ficou."
+      "Meilleure protection des réglages, des sauvegardes et du presse-papiers.",
+      "Les règles respectent les changements manuels de sourdine et de sensibilité de la souris.",
+      "Transitions plus douces et aperçus du presse-papiers plus légers."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "2.7.1",
    "date": "28 déc. 2026",
@@ -807,91 +681,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.5.0",
-   "date": "27 déc. 2026",
-   "headline": "Il comprend ce que vous voulez faire",
+   "version": "2.7.2",
+   "date": "28. Dez. 2026",
+   "headline": "Fehlerbehebungen und Sicherheitsverbesserungen",
    "gains": [
     [
-     "Avec vos mots",
-     "Écrivez « couper le son dans 20 min » ou « sport à 8 h », et c'est fait."
+     "Datenschutz",
+     "Besserer Schutz für Einstellungen, Sicherungen und die Zwischenablage."
     ],
     [
-     "Sous la main",
-     "Votre journée en un panneau, des dossiers entiers dans Booki et un menu par app."
+     "Automatisierung",
+     "Regeln berücksichtigen manuelle Änderungen an Stummschaltung und Mausempfindlichkeit."
     ],
     [
-     "En douceur",
-     "Ce que Booki vous dit est joint à ce que vous utilisez, et tout changement s'annule."
+     "Bewegung",
+     "Sanftere Übergänge und effizientere Vorschauen in der Zwischenablage."
     ]
    ],
    "sections": [
     [
-     "search",
-     "Avec vos mots",
+     "check",
+     "Zuverlässigkeit",
      [
-      "La recherche fait ce que vous écrivez : couper le son, verrouiller, ouvrir une app ou ajouter une tâche, maintenant ou à une heure. Et elle change des réglages sur place.",
-      "Votre journée, dans l'horloge : les tâches du jour avec leur heure, votre note, la météo et le calendrier. Ajoutez comme vous le diriez.",
-      "Votre agenda dans Votre journée : collez une fois son lien privé et les cours et réunions du jour sont là, avec ce qui est en cours. Booki ne fait que le lire, et garde le lien chiffré.",
-      "Le presse-papiers sait ce qu'est chaque chose : ouvrir ou télécharger un lien, porter une couleur, retenir une date.",
-      "Avec votre offre OpenCode Go, il aide là aussi : toutes sortes de phrases, résumer ou traduire un texte, séparer plusieurs tâches. Seulement si vous appuyez, en disant ce qui part."
-     ]
-    ],
-    [
-     "folder",
-     "Sous la main",
-     [
-      "Un dossier est entier dans Booki : copier, coller, renommer, en créer un, jeter et annuler. Les fichiers entrent en les lâchant sur son icône et sortent en les glissant.",
-      "Le clic droit sur une app commence par ce que vous en faites : ses fenêtres, son titre, son volume et vos derniers fichiers. Le reste est à un pas.",
-      "Les widgets montrent leurs boutons à votre approche : lancer le minuteur, couper le son, titre suivant.",
-      "Ce que Booki vous dit est joint à ce qui est ouvert, ou dit par l'encoche en une ligne, d'une couleur selon ce que c'est.",
-      "Si vous l'activez, un code de connexion reçu en notification s'affiche pour être copié d'un clic. Il est lu sur votre PC, ni gardé ni envoyé."
-     ]
-    ],
-    [
-     "grid",
-     "Groupes",
-     [
-      "Les groupes sont plus clairs : en mosaïque, une app en grand et les autres à côté, ou leur propre icône. La couleur les teinte sans les couvrir.",
-      "Ils s'ouvrent dans un panneau avec leur nom et des actions écrites, ou d'un geste : appuyez, glissez jusqu'à une app, relâchez.",
-      "Modifier un groupe montre peu de choix, et plus sur demande. Le clic droit propose ce qui convient : une app, une app d'un groupe ou le groupe."
-     ]
-    ],
-    [
-     "clock",
-     "Widgets",
-     [
-      "Widgets refaits : chacun a plusieurs formes, comme aiguilles, anneaux, un graphique ou la semaine, dans des cases sobres où la couleur est dans la donnée.",
-      "Clic droit sur un widget pour choisir sa forme au-dessus du dock : touchez-en une et il change aussitôt.",
-      "Le lecteur, refait : la pochette remplit son côté, donne sa couleur à la case et sert de bouton. Ses barres suivent l'intensité du son du PC.",
-      "Un widget s'allonge ou se raccourcit en tirant son bord, sur le dock même."
-     ]
-    ],
-    [
-     "sliders",
-     "Réglages",
-     [
-      "Désactivez ce que vous n'utilisez pas dans Booki, comme les profils : il quitte les réglages, les menus et la recherche.",
-      "Faites vôtres les menus du clic droit : ce qu'ils ont, dans quel ordre, et avec vos propres entrées.",
-      "Vous choisissez l'intelligence de Booki : Basique, tout sur votre PC, ou Avec IA, avec votre propre abonnement OpenCode Go. Un seul choix pour tout Booki, à l'Accueil et avec sa propre page.",
-      "Six modes prêts, sans IA : travail, jeux, au calme, nuit, plus grand et plus petit. Chacun s'annule.",
-      "Le premier démarrage tient en trois étapes : vos apps, votre style, et c'est prêt.",
-      "L'Accueil a tout sous la main : votre dock, ce que Booki peut en faire, comment il se masque, son thème, sa taille et sa place, et le retour en arrière. L'Activité garde le reste ; Dock et Notch montrent ce qu'ils feront.",
-      "Boutons, interrupteurs et icônes des Réglages finissent sur la même ligne à chaque page, et sur un dock de côté chaque widget tient à sa place.",
-      "Les profils disent pourquoi ils sont là, et un jeu ou votre casque peut les mettre.",
-      "La mise à jour de Booki a sa page, et dit ce que vous gagnez et chaque étape.",
-      "Apps et widgets propose ce que vous utilisez vraiment et qui n'est pas dans le dock, avec sa raison et de quoi refuser ; et les nouveautés de ce PC, vos dossiers et les widgets que vous n'avez pas.",
-      "Rosée, un nouveau style si vous le voulez : un verre clair où les couleurs de votre fond sont bien vives, et un petit rebond.",
-      "Apparence montre chaque changement dans l'aperçu et dit en une ligne ce qu'il fait, mouvement compris.",
-      "Système dit d'un coup d'œil comment va Booki, dans l'ordre : langue et démarrage, raccourcis, vos données et quoi faire en cas de problème. Revenir aux réglages d'origine peut s'annuler.",
-      "Le dock ne part plus pendant que l'Assistant le change, ou vous : il reste le temps de voir le résultat."
+      "Besserer Schutz für Einstellungen, Sicherungen und die Zwischenablage.",
+      "Regeln berücksichtigen manuelle Änderungen an Stummschaltung und Mausempfindlichkeit.",
+      "Sanftere Übergänge und effizientere Vorschauen in der Zwischenablage."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "2.7.1",
    "date": "28. Dez. 2026",
@@ -1027,88 +849,6 @@
      [
       "Was Sie öffnen, sagt, woher es kommt: Ein Ordner oder eine Gruppe entfaltet sich aus dem Symbol, ein Menü aus dem Zeiger, und die Suche erscheint an ihrem Platz.",
       "In einen Ordner gehen, zurück oder in einen anderen Monat bewegt nur den Inhalt: vorwärts zur einen, zurück zur anderen Seite. Ein Ordner einer Gruppe öffnet sich im selben Feld, mit Rückweg, und Sie sind dort, wo Sie waren."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.5.0",
-   "date": "27. Dez. 2026",
-   "headline": "Es versteht, was du tun willst",
-   "gains": [
-    [
-     "In deinen Worten",
-     "Schreib «stumm in 20 Min.» oder «Sport um 8 Uhr» in die Suche, und es ist erledigt."
-    ],
-    [
-     "Zur Hand",
-     "Dein Tag in einem Fenster, ganze Ordner in Booki und ein Menü je App."
-    ],
-    [
-     "In Ruhe",
-     "Was Booki sagt, steht bei dem, was du nutzt, und jede Änderung lässt sich zurücknehmen."
-    ]
-   ],
-   "sections": [
-    [
-     "search",
-     "In deinen Worten",
-     [
-      "Die Suche tut, was du schreibst: stumm, sperren, App öffnen oder Aufgabe anlegen, jetzt oder zu einer Uhrzeit. Und sie ändert Einstellungen gleich dort.",
-      "Dein Tag, in der Uhr: heutige Aufgaben mit Uhrzeit, deine Notiz, das Wetter und der Kalender. Füge hinzu, wie du es sagen würdest.",
-      "Dein Kalender in Dein Tag: Füge einmal den privaten Link ein, und Kurse und Termine von heute sind da, samt dem, was gerade läuft. Booki liest nur und verschlüsselt den Link.",
-      "Die Zwischenablage weiß, was etwas ist: Link öffnen oder laden, Farbe übernehmen, an ein Datum erinnern.",
-      "Mit deinem OpenCode-Go-Plan hilft es auch dort: freie Sätze, Texte zusammenfassen oder übersetzen, mehrere Aufgaben trennen. Nur wenn du drückst, und es sagt, was mitgeht."
-     ]
-    ],
-    [
-     "folder",
-     "Zur Hand",
-     [
-      "Ein Ordner ist ganz in Booki: kopieren, einfügen, umbenennen, neu anlegen, löschen und rückgängig machen. Dateien kommen über sein Symbol hinein und per Ziehen heraus.",
-      "Der Rechtsklick auf eine App beginnt mit dem, was du damit tust: Fenster, Titel, eigene Lautstärke und zuletzt Geöffnetes. Der Rest ist einen Schritt entfernt.",
-      "Widgets zeigen ihre Knöpfe, wenn du dich näherst: Timer starten, stumm, nächster Titel.",
-      "Was Booki sagt, steht bei dem, was offen ist, oder die Notch sagt es in einer Zeile, in einer Farbe je nach Art.",
-      "Wenn du es einschaltest, erscheint ein Anmeldecode aus einer Benachrichtigung zum Kopieren mit einem Klick. Er wird auf deinem PC gelesen und weder gespeichert noch gesendet."
-     ]
-    ],
-    [
-     "grid",
-     "Gruppen",
-     [
-      "Gruppen sind klarer: als Mosaik, eine App groß und der Rest daneben, oder mit eigenem Symbol. Die Farbe tönt sie nur noch.",
-      "Sie öffnen sich als Fenster mit Namen und beschrifteten Aktionen, oder mit einer Geste: drücken, zur App ziehen, loslassen.",
-      "Beim Bearbeiten siehst du wenige Optionen und auf Wunsch mehr. Der Rechtsklick bietet, was passt: App, App in einer Gruppe oder Gruppe."
-     ]
-    ],
-    [
-     "clock",
-     "Widgets",
-     [
-      "Widgets neu gemacht: Jedes hat mehrere Formen, etwa Zeiger, Ringe, ein Verlauf oder die Woche, in ruhigen Feldern mit der Farbe im Wert.",
-      "Rechtsklick auf ein Widget, um seine Form über dem Dock zu wählen: antippen, und es ändert sich sofort.",
-      "Der Player, neu gemacht: Das Cover füllt seine Seite, färbt das Feld und ist der Knopf. Die Balken folgen der Lautstärke des PCs.",
-      "Ein Widget wird länger oder kürzer, wenn du an seinem Rand ziehst, direkt im Dock."
-     ]
-    ],
-    [
-     "sliders",
-     "Einstellungen",
-     [
-      "Schalte aus, was du von Booki nicht brauchst, etwa Profile, und es verschwindet aus Einstellungen, Menüs und Suche.",
-      "Mach die Rechtsklick-Menüs zu deinen: was drin ist, in welcher Reihenfolge, und mit Eigenem.",
-      "Du wählst, wie klug Booki ist: Einfach, alles auf deinem PC, oder Mit KI, mit deinem eigenen OpenCode-Go-Plan. Eine Wahl für ganz Booki, auf der Startseite und mit eigener Seite.",
-      "Sechs fertige Modi ohne KI: Arbeit, Spiele, in Ruhe, Nacht, größer und kleiner. Jeder lässt sich rückgängig machen.",
-      "Der erste Start hat drei Schritte: deine Apps, dein Stil, fertig.",
-      "Die Startseite hat alles zur Hand: dein Dock, was Booki damit tun kann, wie es sich ausblendet, Thema, Größe und Ort, und den Weg zurück. Die Aktivität behält den Rest; Dock und Notch zeigen, was sie tun werden.",
-      "Knöpfe, Schalter und Symbole der Einstellungen enden auf jeder Seite an derselben Linie, und am Rand passt jedes Widget an seinen Platz.",
-      "Profile sagen, warum sie an sind, und ein Spiel oder Kopfhörer kann sie einschalten.",
-      "Booki zu aktualisieren hat eine eigene Seite und sagt, was du gewinnst, und jeden Schritt.",
-      "Apps und Widgets schlägt vor, was du wirklich nutzt und nicht im Dock ist, mit Grund und einem Nein; dazu Neues auf diesem PC, deine Ordner und Widgets, die du noch nicht hast.",
-      "Tau, ein neuer Look, wenn du willst: klares Glas mit sehr lebendigen Farben deines Hintergrunds und einem kleinen Federn.",
-      "Aussehen zeigt jede Änderung in der Vorschau und sagt in einer Zeile, was sie tut, auch bei Bewegung.",
-      "System zeigt auf einen Blick, wie es Booki geht, und ist geordnet: Sprache und Start, Tastenkürzel, deine Daten und was bei Problemen hilft. Das Zurücksetzen lässt sich rückgängig machen.",
-      "Das Dock geht nicht mehr weg, während der Assistent es ändert oder du: Es bleibt, bis du das Ergebnis gesehen hast."
      ]
     ]
    ]

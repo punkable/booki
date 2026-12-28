@@ -644,6 +644,14 @@ fn offers(to: &mut Build, pins: &[PinnedApp], query: &str, any: bool) {
         let label = (to.t("apps.web"), site.as_str());
         let add = act("site-add", &site);
         to.button(label, to.t("apps.webAdd"), Kind::Primary, add);
+        if crate::favicon::favicon_host(&site).is_some() {
+            to.button(
+                (to.t("apps.webIcon"), to.t("apps.webGoogle")),
+                to.t("apps.webAdd"),
+                Kind::Plain,
+                act("site-icon", &site),
+            );
+        }
         to.end("");
         return;
     }

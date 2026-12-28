@@ -313,6 +313,10 @@ pub(crate) fn looks_like_creative(title: &str, exe: &str) -> bool {
 fn plays(path: &str) -> bool {
     use std::time::{Duration, Instant};
     static LAST: std::sync::Mutex<Option<(String, bool, Instant)>> = std::sync::Mutex::new(None);
+    let cfg = crate::config::snapshot();
+    if let Some(choice) = crate::games::choice(path, &cfg.always_games, &cfg.never_games) {
+        return choice;
+    }
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((of, is, at)) = last.as_ref() {
         // Windows may find out only after a while that it is one.

@@ -505,6 +505,10 @@ pub struct Config {
     /// Executables the dock always steps aside for while they are in front.
     #[serde(default)]
     pub hide_for_apps: Vec<String>,
+    #[serde(default)]
+    pub always_games: Vec<String>,
+    #[serde(default)]
+    pub never_games: Vec<String>,
     /// Compact density: tighter padding/gaps for small screens.
     #[serde(default)]
     pub compact: bool,
@@ -692,6 +696,8 @@ impl Default for Config {
             notch_music: default_notch_music(),
             reveal_delay: default_reveal_delay(),
             hide_for_apps: Vec::new(),
+            always_games: Vec::new(),
+            never_games: Vec::new(),
             compact: false,
             position_hotkeys: true,
             hotkey_modifier: default_hotkey_modifier(),

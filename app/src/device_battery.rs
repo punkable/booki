@@ -284,12 +284,7 @@ impl Known {
             }
         }
         if device.level != shown {
-            log::info!(
-                "battery {}: {shown} -> {} ({})",
-                device.name,
-                device.level,
-                device.source
-            );
+            log::info!("battery: {shown} -> {} ({})", device.level, device.source);
         }
         device.settled = self.agreed >= AGREE - 1;
         // The name it already has: a card may be waiting for it.

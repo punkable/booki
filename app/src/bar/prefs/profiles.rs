@@ -310,6 +310,9 @@ fn by_itself(to: &mut Build, all: Option<&[Profile]>) {
     for (path, label, hint) in rules {
         let now = to.text(path, "").to_string();
         let mut names = vec![(json!(""), to.t("autoProf.none").to_string())];
+        if path == "profileRules.otherProfile" {
+            names.push((json!(":previous"), to.t("autoProf.previous").to_string()));
+        }
         names.extend(
             all.into_iter()
                 .flatten()

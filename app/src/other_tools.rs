@@ -70,7 +70,7 @@ fn clean() {
     });
     for file in files {
         if let Err(error) = take_out(&file, line.as_deref()) {
-            log::warn!("{} still names Booki: {error}", file.display());
+            log::warn!("Agent settings cleanup failed: {error}");
         }
     }
 }

@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MOST: u64 = 1_000_000;
 
 struct Diary {
-    file: Mutex<Option<File>>,
+    file: Mutex<Option<(File, u64)>>,
 }
 
 fn place() -> Option<PathBuf> {
@@ -19,16 +19,18 @@ fn place() -> Option<PathBuf> {
     Some(folder.join(format!("{}.log", super::NAME)))
 }
 
-fn open() -> Option<File> {
+fn open() -> Option<(File, u64)> {
     let place = place()?;
     if std::fs::metadata(&place).is_ok_and(|file| file.len() > MOST) {
         let _ = std::fs::rename(&place, place.with_extension("old.log"));
     }
-    OpenOptions::new()
+    let file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(place)
-        .ok()
+        .ok()?;
+    let size = file.metadata().ok()?.len();
+    Some((file, size))
 }
 
 /// "[2026-12-24][19:21:45]", in the time of nowhere.
@@ -57,8 +59,14 @@ impl Log for Diary {
         );
         let _ = std::io::stdout().write_all(line.as_bytes());
         let mut file = self.file.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(open) = file.as_mut() {
-            let _ = open.write_all(line.as_bytes());
+        if file.as_ref().is_some_and(|(_, size)| *size > MOST) {
+            drop(file.take());
+            *file = open();
+        }
+        if let Some((out, size)) = file.as_mut() {
+            if *size <= MOST && out.write_all(line.as_bytes()).is_ok() {
+                *size += line.len() as u64;
+            }
         }
     }
     fn flush(&self) {}

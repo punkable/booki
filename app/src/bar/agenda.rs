@@ -57,8 +57,7 @@ impl Book {
     fn keep(&mut self) -> Result<(), &'static str> {
         let all = self.all();
         if all.is_empty() {
-            let _ = std::fs::remove_file(path());
-            return Ok(());
+            return crate::snapshot::remove(&path()).map_err(|_| "agenda.err.kept");
         }
         let bytes = serde_json::to_vec(all).map_err(|_| "agenda.err.kept")?;
         crate::sealed::write(&path(), &bytes).map_err(|error| {
@@ -119,8 +118,11 @@ fn ask(link: &str) -> Result<ics::Calendar, &'static str> {
     })?;
     let mut bytes = Vec::new();
     let body = answer.body_mut().as_reader();
-    let read = body.take(LARGEST).read_to_end(&mut bytes);
+    let read = body.take(LARGEST + 1).read_to_end(&mut bytes);
     read.map_err(|_| "agenda.err.offline")?;
+    if bytes.len() as u64 > LARGEST {
+        return Err("agenda.err.other");
+    }
     ics::read(&String::from_utf8_lossy(&bytes)).ok_or("agenda.err.other")
 }
 
@@ -151,18 +153,37 @@ fn gathered(book: &mut Book) -> Vec<Event> {
 pub(crate) fn look() -> (Vec<Event>, bool) {
     let links: Vec<String> = with(|book| book.all().iter().map(|one| one.link.clone()).collect());
     let mut well = true;
-    for link in links {
-        match ask(&link) {
-            Ok(calendar) => {
-                let events = near(&calendar);
-                with(|book| book.had.insert(link, events));
+    for pair in links.chunks(2) {
+        let current = with(|book| {
+            book.all()
+                .iter()
+                .map(|entry| entry.link.clone())
+                .collect::<Vec<_>>()
+        });
+        std::thread::scope(|scope| {
+            let pending: Vec<_> = pair
+                .iter()
+                .filter(|link| current.contains(link))
+                .map(|link| {
+                    (
+                        link,
+                        scope.spawn(move || ask(link).map(|calendar| near(&calendar))),
+                    )
+                })
+                .collect();
+            for (link, job) in pending {
+                match job.join().unwrap_or(Err("agenda.err.read")) {
+                    Ok(events) => {
+                        with(|book| book.had.insert(link.clone(), events));
+                    }
+                    // What it had before is still the best that is known.
+                    Err(why) => {
+                        log::warn!("calendars: one could not be read ({why})");
+                        well = false;
+                    }
+                }
             }
-            // What it had before is still the best that is known.
-            Err(why) => {
-                log::warn!("calendars: one could not be read ({why})");
-                well = false;
-            }
-        }
+        });
     }
     (with(gathered), well)
 }
@@ -187,13 +208,18 @@ pub(crate) fn add(link: &str) -> Vec<Event> {
             name => name.chars().take(60).collect(),
         };
         with(|book| {
+            let before = book.all().clone();
             book.all().retain(|one| one.link != clean);
             book.all().push(Kept {
                 link: clean.clone(),
                 name,
             });
+            if let Err(why) = book.keep() {
+                book.kept = Some(before);
+                return Err(why);
+            }
             book.had.insert(clean, events);
-            book.keep()
+            Ok(())
         })
     })();
     with(|book| {
@@ -213,8 +239,11 @@ pub(crate) fn hush() {
 pub(crate) fn remove(nth: usize) -> Vec<Event> {
     with(|book| {
         if nth < book.all().len() {
-            book.all().remove(nth);
+            let removed = book.all().remove(nth);
             book.trouble = book.keep().err();
+            if book.trouble.is_some() {
+                book.all().insert(nth, removed);
+            }
         }
         gathered(book)
     })

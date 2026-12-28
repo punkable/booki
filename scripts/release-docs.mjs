@@ -65,6 +65,9 @@ export function checkReleaseDocs() {
 }
 export function validateCaptures(manifest, expected) {
   if (manifest.version !== expected.version || manifest.edition !== "official") throw new Error("Screenshots do not match this version; run npm run release:prepare");
+  for (const [file, digest] of Object.entries(manifest.files ?? {})) {
+    if (!/^docs\/presentation\/[\w-]+\.(jpg|webp|png)$/.test(file) || digest !== expected.hash(file)) throw new Error("Unverified screenshot: " + file);
+  }
   for (const language of ["en"]) for (const name of ["hero", "island", "groups", "widgets", "settings", "dark"]) {
     const path = `docs/presentation/${name}-${language}.jpg`;
     if (!manifest.files?.[path] || manifest.files[path] !== expected.hash(path)) throw new Error(`Unverified screenshot: ${path}`);

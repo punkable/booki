@@ -1,4 +1,11 @@
 export default {
+  "release272.headline": "Correções e ajustes de segurança",
+  "release272.g1": "Privacidade",
+  "release272.g1t": "Mais proteção para configurações, cópias e área de transferência.",
+  "release272.g2": "Automação",
+  "release272.g2t": "As regras respeitam ajustes manuais de mudo e sensibilidade do mouse.",
+  "release272.g3": "Movimento",
+  "release272.g3t": "Transições mais suaves e prévias mais leves na área de transferência.",
   "release271.headline": "Encontra o que você realmente tem",
   "release271.g1": "Suas luzes, de novo",
   "release271.g1t": "O OpenRGB 1.0 guarda os perfis de outro jeito. O Booki volta a encontrá-los, no dock e nas regras.",

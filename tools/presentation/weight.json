@@ -1,7 +1,6 @@
 {
-  "about": "Measured on Windows Server 2025 with scripts/install-windows.ps1 (CI run of 2026-12-24): the released kind of build, installed, a minute and a half after it began, six pins on the dock. Memory is the private working set, what Task Manager shows.",
-  "installerMB": 2.7,
-  "programMB": 6.8,
+  "about": "Measured on Windows Server 2025 with scripts/install-windows.ps1 (CI run of 2026-12-28, Booki 2.7.1): the released kind of build, installed, a minute and a half after it began, six pins on the dock. Memory is the private working set, what Task Manager shows.",
+  "installerMB": 3.5,
   "restMB": 6.5,
-  "idleCpu": 0.3
+  "idleCpu": 0.4
 }

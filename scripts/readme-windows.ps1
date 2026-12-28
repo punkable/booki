@@ -4,6 +4,7 @@
 # -Film: the same desktop, filmed for a video instead (needs ffmpeg).
 param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [switch]$Film, [switch]$Flow, [switch]$Large, [switch]$Moves, [switch]$Looks, [switch]$Pace)
 $ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Run only on an isolated GitHub-hosted Windows runner' }
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path
 $data = Join-Path $env:APPDATA 'Booki'
 $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version

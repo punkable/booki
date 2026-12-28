@@ -167,40 +167,50 @@ pub(crate) fn clip_persist(cfg: &Config) {
     );
 }
 
+fn clear_saved_history() {
+    let path = clip_history_path();
+    let mut failed = false;
+    for file in [
+        path.with_extension("unreadable.dat"),
+        path,
+        clip_legacy_history_path(),
+    ] {
+        failed |= snapshot::remove(&file).is_err();
+    }
+    CLIP_STORAGE_FAILED.store(failed, Ordering::Relaxed);
+    if failed {
+        log::warn!("Clipboard cleanup incomplete");
+    }
+}
+
 /// Encrypt (DPAPI) and write one copy of the history. Only `clip_persist`
 /// calls this, with the persist lock held.
 fn clip_write_disk(hist: &[ClipEntry], cfg: &Config) {
     let path = clip_history_path();
     if !cfg.clipboard_persist {
-        CLIP_STORAGE_FAILED.store(false, Ordering::Relaxed);
-        let _ = fs::remove_file(path);
-        let _ = fs::remove_file(clip_legacy_history_path());
+        clear_saved_history();
         return;
     }
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    let persistable: Vec<ClipEntry> = hist
-        .iter()
-        .filter(|entry| !entry.private)
-        .cloned()
-        .collect();
+    let persistable: Vec<&ClipEntry> = hist.iter().filter(|entry| !entry.private).collect();
     // Nothing left to keep (cleared or last item deleted): remove the file,
     // so a failed encryption can never bring deleted items back.
     if persistable.is_empty() {
-        let _ = fs::remove_file(&path);
-        let _ = fs::remove_file(clip_legacy_history_path());
-        CLIP_STORAGE_FAILED.store(false, Ordering::Relaxed);
+        clear_saved_history();
         return;
     }
-    if let Ok(text) = serde_json::to_vec_pretty(&persistable) {
+    if let Ok(text) = serde_json::to_vec(&persistable) {
         let result = clipboard_storage::payload(&text, win::protect_data(&text), cfg!(windows))
             .map_err(str::to_string)
             .and_then(|payload| snapshot::write_bytes(&path, &payload));
         CLIP_STORAGE_FAILED.store(result.is_err(), Ordering::Relaxed);
         match result {
             Ok(()) => {
-                let _ = fs::remove_file(clip_legacy_history_path());
+                if snapshot::remove(&clip_legacy_history_path()).is_err() {
+                    CLIP_STORAGE_FAILED.store(true, Ordering::Relaxed);
+                }
             }
             Err(error) => log::warn!("Clipboard history could not be saved: {error}"),
         }
@@ -229,8 +239,8 @@ pub(crate) fn clip_apply_config(cfg: &Config) {
 pub(crate) fn clip_load_from_disk() {
     let cfg = config::load();
     if !cfg.clipboard_persist {
-        let _ = fs::remove_file(clip_history_path());
-        let _ = fs::remove_file(clip_legacy_history_path());
+        clear_saved_history();
+        clipboard_images::settle(&HashSet::new(), &HashSet::new());
         return;
     }
     // A file that exists but can't be read now (DPAPI hiccup, mid-write) must
@@ -326,7 +336,7 @@ pub(crate) fn clip_looks_sensitive(text: &str) -> bool {
     ]
     .iter()
     .any(|label| lower.contains(label));
-    has_secret_label && (lower.contains('=') || lower.contains(':')) && trimmed.len() <= 2000
+    has_secret_label && (lower.contains('=') || lower.contains(':'))
 }
 
 /// Add or move to front a piece of clipboard text.
@@ -336,8 +346,8 @@ pub(crate) fn clip_remember(text: &str) {
         return;
     }
     // A key of the Assistant never stays, whatever was chosen for the others.
-    let key = text.trim().starts_with("oc_sk_") && clip_looks_sensitive(text);
-    if key || cfg.clipboard_sensitive_guard && clip_looks_sensitive(text) {
+    let key = text.contains("oc_sk_") && crate::assistant::tells_a_secret(text);
+    if key || cfg.clipboard_sensitive_guard && crate::assistant::tells_a_secret(text) {
         return;
     }
     clip_push(&cfg, text.to_string(), None);
@@ -545,6 +555,14 @@ pub(crate) async fn clipboard_name(id: u64, name: String) {
     })
     .await;
 }
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn can_share(id: u64, text: &str) -> bool {
+    CLIP_HISTORY.lock().is_ok_and(|entries| {
+        entries.iter().any(|entry| {
+            entry.id == id && !entry.private && entry.image.is_none() && entry.text == text
+        })
+    })
+}
 pub(crate) async fn clipboard_private(id: u64, private: bool) {
     clip_edit(move |hist, _| {
         if let Some(entry) = hist.iter_mut().find(|entry| entry.id == id) {
@@ -575,6 +593,10 @@ mod prune_tests {
 
     #[test]
     fn a_key_is_recognised_and_ordinary_text_is_not() {
+        assert!(clip_looks_sensitive(&format!(
+            "{}\npassword: demo",
+            "a ".repeat(1200)
+        )));
         for secret in [
             "oc_sk_an_example_of_a_key",
             "sk-1234567890abcdefghij",

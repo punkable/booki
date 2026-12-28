@@ -1199,7 +1199,7 @@ impl Stage {
                     self.lost.set(true);
                     return;
                 }
-                log::warn!("bar: {} was not drawn: {error}", shown.tile.name);
+                log::warn!("bar: tile was not drawn: {error}");
             }
         }
         if let Err(error) = self.dance(shown, width, &look) {

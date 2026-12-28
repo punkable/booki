@@ -150,12 +150,23 @@ fn plain(name: &str) -> String {
     letters.flat_map(char::to_lowercase).collect()
 }
 
+/// Portable docks include only the public origin. Paths can themselves be invitations.
+fn portable_site(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    if !matches!(scheme, "http" | "https") {
+        return None;
+    }
+    let host = rest.split(['/', '?', '#']).next()?.to_ascii_lowercase();
+    crate::favicon::public_host(&host).then(|| format!("{scheme}://{host}/"))
+}
+
 fn thing(
     pin: &PinnedApp,
     notes: bool,
+    protected: bool,
     target: &dyn Fn(&str) -> String,
     known: &dyn Fn(&str) -> Option<&'static str>,
-) -> Thing {
+) -> Option<Thing> {
     let mut one = Thing {
         kind: pin.kind.clone(),
         name: pin.name.clone(),
@@ -166,7 +177,7 @@ fn thing(
         has: pin
             .children
             .iter()
-            .map(|child| thing(child, notes, target, known))
+            .filter_map(|child| thing(child, notes, protected, target, known))
             .collect(),
         ..Default::default()
     };
@@ -176,7 +187,19 @@ fn thing(
         }
     }
     match pin.kind.as_str() {
-        "app" if pin.path.to_lowercase().starts_with("http") => one.web.clone_from(&pin.path),
+        "app" if pin.path.to_lowercase().starts_with("http") => {
+            if protected {
+                one.web = pin.path.clone();
+            } else {
+                one.web = portable_site(&pin.path)?;
+                one.name = one
+                    .web
+                    .split("://")
+                    .nth(1)?
+                    .trim_end_matches('/')
+                    .to_string();
+            }
+        }
         "app" => match package_id(&pin.path) {
             Some(id) => one.store = id.to_string(),
             None => one.file = file_name(&target(&pin.path)).to_lowercase(),
@@ -184,7 +207,7 @@ fn thing(
         "folder" => one.folder = known(&pin.path).unwrap_or_default().to_string(),
         _ => {}
     }
-    one
+    Some(one)
 }
 
 /// All that goes, said without this PC.
@@ -192,6 +215,7 @@ pub(crate) fn pack(
     cfg: &Config,
     memory: &Memory,
     parts: Parts,
+    protected: bool,
     target: &dyn Fn(&str) -> String,
     known: &dyn Fn(&str) -> Option<&'static str>,
 ) -> Value {
@@ -204,7 +228,7 @@ pub(crate) fn pack(
     if parts.dock {
         let dock = cfg.pinned.iter();
         let dock: Vec<Thing> = dock
-            .map(|pin| thing(pin, parts.notes, target, known))
+            .filter_map(|pin| thing(pin, parts.notes, protected, target, known))
             .collect();
         body.insert("dock".into(), json!(dock));
     }
@@ -556,6 +580,7 @@ mod tests {
             &mine(),
             &Memory::default(),
             parts,
+            false,
             &|path| path.to_string(),
             &known,
         )
@@ -574,6 +599,11 @@ mod tests {
 
     #[test]
     fn nothing_of_this_pc_goes_along() {
+        assert_eq!(
+            portable_site("https://site.org/invite/demo?q=demo#demo").as_deref(),
+            Some("https://site.org/")
+        );
+        assert_eq!(portable_site("https://office.lan/private"), None);
         let text = packed(ALL).to_string();
         for never in [
             "someone",

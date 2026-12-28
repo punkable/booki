@@ -34,6 +34,8 @@ AGENTS.md
 CLAUDE.md
 CLAUDE.local.md
 .agents/
+.codex/
+.cursor/
 .claude/
 docs/HANDOFF.md
 docs/quality/booki-local-audit-*.md

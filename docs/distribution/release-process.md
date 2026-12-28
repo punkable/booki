@@ -2,6 +2,12 @@
 
 No publicar desde Booki Dev: con `BOOKI_EDITION=dev` (o `scripts/package.mjs --dev`) usa identificador, datos e icono propios.
 
+## Revisión antes de subir cambios
+
+Activa los controles locales con `git config --local core.hooksPath .githooks` si el repositorio no usa otros hooks. Revisa el texto de una solicitud de cambios antes de crearla con `node scripts/check-publication.mjs --message archivo.txt`. El control de CI ocurre después de que GitHub recibe el texto. Comprueba también las imágenes y vídeos a simple vista. Los controles automáticos no leen el texto de los píxeles.
+
+Las mediciones con la edición oficial se ejecutan en máquinas desechables de GitHub con `edition: booki`. Los scripts sustituyen la configuración de prueba. No los ejecutes en tu PC de uso diario.
+
 ## Pasos
 
 1. Misma versión en `package.json`, `package-lock.json`, `app/Cargo.toml` y `app/Cargo.lock` (`npm run check:versions`).

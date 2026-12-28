@@ -91,7 +91,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 ## Light on purpose
 
-Rust draws all of it straight on Windows: no web page, no browser, no framework inside. It wakes up when Windows says that something changed, not on a timer, and if the graphics card fails it goes on without it.
+Rust draws all of it straight on Windows: no web page, no browser, no framework inside. It listens for Windows events and checks active rules periodically. If the graphics card fails, it keeps running without it.
 
 | | |
 |---|---|
@@ -99,7 +99,7 @@ Rust draws all of it straight on Windows: no web page, no browser, no framework 
 | Memory at rest | 6.5 MB |
 | Processor at rest | 0.4 % of one core |
 
-Measured on a Windows Server 2025 with six pins on the dock, a minute and a half after it began; memory is what Task Manager shows. Right after starting, or with Settings open, it is around 25 MB, and about twice that in Appearance.
+Measured with Booki 2.7.1 on Windows Server 2025 with six pins on the dock, a minute and a half after it began; memory is what Task Manager shows. Right after starting, or with Settings open, it is around 25 MB, and about twice that in Appearance.
 
 ## Yours, and on your PC
 

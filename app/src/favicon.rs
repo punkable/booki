@@ -14,7 +14,7 @@ pub(crate) async fn fetch_favicon(url: String) -> Option<String> {
 
 /// The host whose favicon a pin should show, or None for anything that is not
 /// a plain http(s) website.
-fn favicon_host(url: &str) -> Option<String> {
+pub(crate) fn favicon_host(url: &str) -> Option<String> {
     let raw = url.trim();
     // Only http(s) website pins — never arbitrary schemes or local paths.
     let without_scheme = if let Some(rest) = raw.strip_prefix("https://") {
@@ -27,7 +27,7 @@ fn favicon_host(url: &str) -> Option<String> {
         return None;
     };
     let host = without_scheme
-        .split('/')
+        .split(['/', '?', '#'])
         .next()
         .unwrap_or("")
         .split('@')
@@ -38,7 +38,7 @@ fn favicon_host(url: &str) -> Option<String> {
         .unwrap_or("")
         .trim_start_matches("www.")
         .to_ascii_lowercase();
-    if host.is_empty() || host.len() > 253 {
+    if !public_host(&host) {
         return None;
     }
     // Hostname labels only (no spaces / path injection into the Google URL).
@@ -56,6 +56,37 @@ fn favicon_host(url: &str) -> Option<String> {
         "youtu.be" => "youtube.com".to_string(),
         _ => host,
     })
+}
+
+pub(crate) fn public_host(host: &str) -> bool {
+    let Some((_, suffix)) = host.rsplit_once('.') else {
+        return false;
+    };
+    host.len() <= 253
+        && suffix.len() >= 2
+        && suffix.bytes().all(|c| c.is_ascii_alphabetic())
+        && !matches!(
+            suffix,
+            "local"
+                | "lan"
+                | "internal"
+                | "intranet"
+                | "localhost"
+                | "home"
+                | "arpa"
+                | "corp"
+                | "private"
+                | "test"
+                | "invalid"
+                | "example"
+        )
+        && host.split('.').all(|s| {
+            !s.is_empty()
+                && s.len() <= 63
+                && !s.starts_with('-')
+                && !s.ends_with('-')
+                && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        })
 }
 
 fn download(host: &str) -> Option<String> {
@@ -104,6 +135,18 @@ mod tests {
         assert_eq!(favicon_host("file:///C:/x"), None);
         assert_eq!(favicon_host("https://bad host"), None);
         assert_eq!(favicon_host(""), None);
+        for site in [
+            "https://portal.intranet.local/x",
+            "http://127.0.0.1",
+            "https://intranet",
+            "https://team.internal",
+        ] {
+            assert_eq!(favicon_host(site), None);
+        }
+        assert_eq!(
+            favicon_host("https://site.org?mail=a@other.example").as_deref(),
+            Some("site.org")
+        );
     }
 
     #[test]

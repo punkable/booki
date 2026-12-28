@@ -341,7 +341,7 @@ fn write_later() {
 /// power cut leaves the old one or the new one, never half of one.
 fn put(config: &Config) -> Result<(), String> {
     let text = serde_json::to_vec(config).map_err(|e| e.to_string())?;
-    let shut = crate::sealed::shut(&text);
+    let shut = crate::sealed::shut(&text)?;
     crate::snapshot::write_bytes(&config_path(), &shut)?;
     // Keep a redundant last-good copy so a later corruption of config.json can be
     // healed on the next load without losing the user's setup. Best-effort.

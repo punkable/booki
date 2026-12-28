@@ -1985,11 +1985,14 @@ impl Stage {
             what if prefs::ask::DOES.contains(&what) => {
                 return self.do_talk(what, &about);
             }
-            "site-add" => {
+            "site-add" | "site-icon" => {
                 if let Some(open) = &mut self.desk.prefs {
                     open.state.written.clear();
                 }
                 let group = self.open_group();
+                if what == "site-add" {
+                    return self.add_site(&about, None, group);
+                }
                 spawn(async move {
                     // Its icon is a nicety: without one it is added all the same.
                     let icon = crate::favicon::fetch_favicon(about.clone()).await;
@@ -2015,14 +2018,25 @@ impl Stage {
                     self.set_pref("appNotices.apps", all.into());
                     self.keep_prefs();
                 }
-                if list == "hideForApps" {
+                if matches!(list, "hideForApps" | "alwaysGames" | "neverGames") {
                     let mut all: Vec<Value> =
                         now[list].take().as_array().cloned().unwrap_or_default();
                     all.retain(|one| one != id);
                     if what == "app-add" {
                         all.push(id.into());
                     }
-                    self.set_pref("hideForApps", all.into());
+                    if list != "hideForApps" && what == "app-add" {
+                        let other = if list == "alwaysGames" {
+                            "neverGames"
+                        } else {
+                            "alwaysGames"
+                        };
+                        if let Some(entries) = now[other].as_array_mut() {
+                            entries.retain(|v| v != id);
+                            self.set_pref(other, json!(entries));
+                        }
+                    }
+                    self.set_pref(list, all.into());
                     self.keep_prefs();
                 }
                 if let Some(open) = &mut self.desk.prefs {

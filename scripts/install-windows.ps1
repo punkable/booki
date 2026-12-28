@@ -5,6 +5,7 @@
 param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar')
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Run only on an isolated GitHub-hosted Windows runner' }
 $null = New-Item -ItemType Directory -Force $Out; $Out = (Resolve-Path $Out).Path; $Setup = (Resolve-Path $Setup).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Booki -Name Win -MemberDefinition @'

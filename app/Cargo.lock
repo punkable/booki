@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "booki-dock"
-version = "2.7.1"
+version = "2.7.2"
 dependencies = [
  "aes-gcm",
  "argon2",

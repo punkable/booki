@@ -5,6 +5,7 @@ on:
     paths-ignore:
       - '**/*.md'
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -87,13 +88,12 @@ jobs:
     timeout-minutes: 40
     # Asked for by hand, to look at: what it finds is read in its results, and
     # is no news for a mail.
-    continue-on-error: true
     env:
       # How quick it is to the eye is measured too: with nothing optimized, most
       # of what is waited for would be the build's.
       CARGO_PROFILE_DEV_OPT_LEVEL: "1"
       # The pictures show Booki itself, not its test edition.
-      BOOKI_EDITION: ${{ inputs.measure != 'readme' && inputs.measure != 'film' && inputs.measure != 'flow' && inputs.measure != 'wide' && inputs.measure != 'moves' && inputs.measure != 'looks' && inputs.measure != 'pace' && 'dev' || '' }}
+      BOOKI_EDITION: ${{ inputs.edition == 'dev' && 'dev' || 'booki' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
@@ -169,14 +169,13 @@ jobs:
     if: inputs.measure == 'real'
     runs-on: windows-2025
     timeout-minutes: 40
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
         part: [paste, rules, lights, logi]
     env:
       CARGO_PROFILE_DEV_OPT_LEVEL: "1"
-      BOOKI_EDITION: dev
+      BOOKI_EDITION: ${{ inputs.edition == 'dev' && 'dev' || 'booki' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable

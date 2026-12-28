@@ -163,6 +163,14 @@ impl Pictures {
         used: &HashSet<Picture>,
     ) {
         self.asked.remove(&picture);
+
+        if matches!(&picture, Picture::Data(s) if s.starts_with("copied:")) {
+            self.known.retain(|item, _| {
+                !matches!(item, Picture::Data(s) if s.starts_with("copied:"))
+                    || used.contains(item)
+                    || *item == picture
+            });
+        }
         self.known.insert(picture, pixels.map(Rc::new));
         if self.known.len() > MOST {
             self.known.retain(|picture, _| used.contains(picture));
@@ -217,7 +225,7 @@ fn read(picture: &Picture) -> Option<Pixels> {
             Some(("desk", file)) => file
                 .rsplit_once('|')
                 .and_then(|(file, _)| crate::wallpaper::copy(file)),
-            Some(("copied", id)) => clipboard_images::thumbnail(id).and_then(|art| decode(&art)),
+            Some(("copied", id)) => return clipboard_images::thumbnail(id).map(Pixels::rgba),
             _ => decode(address),
         },
         // One on a share that is not there would hold up all the others.

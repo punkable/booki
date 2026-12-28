@@ -1,7 +1,7 @@
 //! Pictures in the clipboard history. The list keeps only a name and a size
 //! for each; the pictures live here, as PNG, and on disk only when the person
 //! has the history kept between restarts, protected like the texts.
-use crate::{clipboard_storage, config, snapshot, util, win};
+use crate::{clipboard_storage, config, snapshot, win};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
@@ -56,7 +56,10 @@ fn decode(copied: &Copied) -> Option<image::DynamicImage> {
             let image = image::DynamicImage::from_decoder(decoder).ok()?;
             // Many apps leave the fourth byte at zero, which would read as a
             // picture nobody can see.
-            let empty = image.color().has_alpha() && image.to_rgba8().pixels().all(|p| p.0[3] == 0);
+            let empty = image.color().has_alpha()
+                && image
+                    .as_rgba8()
+                    .is_some_and(|rgba| rgba.pixels().all(|p| p.0[3] == 0));
             Some(if empty {
                 image::DynamicImage::ImageRgb8(image.to_rgb8())
             } else {
@@ -135,8 +138,12 @@ pub(crate) fn settle(named: &HashSet<String>, kept: &HashSet<String>) {
         for entry in entries.flatten() {
             let path = entry.path();
             let id = path.file_stem().and_then(|name| name.to_str());
-            if id.is_some_and(|id| is_id(id) && !kept.contains(id)) {
-                let _ = std::fs::remove_file(path);
+            if id.is_some_and(|id| is_id(id) && !kept.contains(id))
+                && path.extension().is_some_and(|ext| ext == "dat")
+                && snapshot::remove(&path).is_err()
+            {
+                crate::clipboard::CLIP_STORAGE_FAILED
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
             }
         }
     }
@@ -152,21 +159,32 @@ pub(crate) fn settle(named: &HashSet<String>, kept: &HashSet<String>) {
             .map_err(str::to_string)
             .and_then(|payload| snapshot::write_bytes(&file(id), &payload));
         if let Err(error) = saved {
+            crate::clipboard::CLIP_STORAGE_FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
             log::warn!("A clipboard picture could not be saved: {error}");
         }
     }
 }
 
-/// Small enough for the list, as a data URI.
-pub(crate) fn thumbnail(id: &str) -> Option<String> {
+/// One large decode at a time. Hand pixels straight to the renderer.
+pub(crate) fn thumbnail(id: &str) -> Option<image::RgbaImage> {
+    static DECODER: Mutex<()> = Mutex::new(());
+    let _guard = DECODER.lock().ok()?;
     let png = bytes(id)?;
+    let reader =
+        image::ImageReader::with_format(Cursor::new(png.as_slice()), image::ImageFormat::Png);
+    let (w, h) = reader.into_dimensions().ok()?;
+    if u64::from(w) * u64::from(h) > MAX_PIXELS {
+        return None;
+    }
     let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()?;
-    let small = if image.width() > THUMB || image.height() > THUMB {
-        png_of(&image.thumbnail(THUMB, THUMB))?
-    } else {
-        png.to_vec()
-    };
-    Some(util::png_data_uri(&small))
+    Some(
+        if w > THUMB || h > THUMB {
+            image.thumbnail(THUMB, THUMB)
+        } else {
+            image
+        }
+        .into_rgba8(),
+    )
 }
 
 /// A 32-bit bottom-up bitmap for apps that do not read PNG.
@@ -239,9 +257,7 @@ mod tests {
         let b = remember(&Copied::Png(png)).unwrap();
         assert_eq!(a, b);
         assert_eq!((a.width, a.height), (3, 2));
-        assert!(thumbnail(&a.id)
-            .unwrap()
-            .starts_with("data:image/png;base64,"));
+        assert_eq!(thumbnail(&a.id).unwrap().dimensions(), (3, 2));
         assert!(remember(&Copied::Png(b"not a picture".to_vec())).is_none());
         assert!(bytes("../../config").is_none(), "never a path");
     }

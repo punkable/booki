@@ -1655,7 +1655,9 @@ impl Pixels {
 
     /// From a file's bytes (PNG, JPEG, BMP).
     pub(super) fn read(file: &[u8]) -> Option<Self> {
-        let picture = image::load_from_memory(file).ok()?.to_rgba8();
+        Some(Self::rgba(image::load_from_memory(file).ok()?.into_rgba8()))
+    }
+    pub(super) fn rgba(picture: image::RgbaImage) -> Self {
         let (width, height) = picture.dimensions();
         let mut data = picture.into_raw();
         for pixel in data.as_chunks_mut::<4>().0 {
@@ -1664,10 +1666,10 @@ impl Pixels {
                 .map(|part| ((u16::from(part) * alpha + 127) / 255) as u8);
             pixel[..3].copy_from_slice(&[b, g, r]);
         }
-        Some(Self {
+        Self {
             width,
             height,
             data,
-        })
+        }
     }
 }

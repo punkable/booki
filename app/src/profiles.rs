@@ -171,9 +171,17 @@ pub(crate) fn begin(name: &str, first: &str) -> Result<String, String> {
 /// A profile that is put on by itself: by a rule, at an hour. Nobody chose it,
 /// so there is always one to go back to. Says which.
 pub(crate) fn lend(name: &str) -> Result<String, String> {
+    lend_after(name, |_| Ok(()))
+}
+
+pub(crate) fn lend_after(
+    name: &str,
+    save: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<String, String> {
     profile_store::preview(&profiles_dir(), name)?;
     let first = crate::bar::word(crate::native_text::current(), "prof.first");
     let before = stays(name, first)?;
+    save(&before)?;
     switch_to(name, None)?;
     Ok(before)
 }
@@ -212,7 +220,9 @@ pub(crate) async fn profile_apply(
 
 /// About this PC and this person, and not about a way of working: a profile
 /// saved before one of these was changed does not bring back what it was.
-pub(crate) const PERSONS: [&str; 26] = [
+pub(crate) const PERSONS: [&str; 28] = [
+    "alwaysGames",
+    "neverGames",
     "rules",
     "aiHelp",
     "appNotices",

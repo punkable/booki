@@ -327,14 +327,18 @@ static NOW: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 pub(crate) fn runs(id: &str) -> bool {
     NOW.lock().is_ok_and(|now| now.contains(id))
 }
-fn remember(runs: &[Runs]) {
+fn remember(runs: &[Runs]) -> Result<(), String> {
     if runs.is_empty() {
-        let _ = std::fs::remove_file(file());
-        return;
+        return crate::snapshot::remove(&file());
     }
-    let text = serde_json::to_vec(runs).unwrap_or_default();
-    if let Err(error) = crate::sealed::write(&file(), &text) {
-        log::warn!("rules: what is on could not be kept: {error}");
+    let text = serde_json::to_vec(runs).map_err(|e| e.to_string())?;
+    crate::sealed::write(&file(), &text)
+}
+
+fn persist(runs: &[Runs]) {
+    if remember(runs).is_err() {
+        log::warn!("rules: recovery state could not be saved");
+        crate::bar::not_saved();
     }
 }
 
@@ -462,7 +466,7 @@ fn look(rules: &[Rule], played: &mut Option<Instant>) -> Signs {
     let signs = Signs {
         game: played.is_some_and(|at| at.elapsed() < auto_profile::STILL),
         headphones: any(&|when| *when == When::Headphones) && auto_profile::worn(),
-        monitors: crate::dock_window::displays().len().max(1),
+        monitors: auto_profile::monitors(any(&|when| *when == When::Monitor)),
         battery: any(&|when| matches!(when, When::Battery(_)))
             .then(crate::metrics::battery)
             .flatten(),
@@ -492,11 +496,12 @@ fn feigned(mut signs: Signs) -> Signs {
 }
 
 /// Do it, and say how it was.
-fn does(one: &Do) -> Option<Was> {
+fn does(one: &Do, save: &impl Fn(Was) -> Option<()>) -> Option<Was> {
     use crate::host::block_on;
     match one {
         Do::Quiet => {
             let was = crate::dnd::state()?;
+            save(Was::Quiet(was))?;
             if !was {
                 crate::dnd::choose(true).ok()?;
             }
@@ -504,6 +509,7 @@ fn does(one: &Do) -> Option<Was> {
         }
         Do::Volume(level) => {
             let (was, muted) = block_on(crate::media::volume_info())?;
+            save(Was::Volume(was, muted))?;
             block_on(crate::media::volume_set_state(*level, *level == 0)).ok()?;
             Some(Was::Volume(was, muted))
         }
@@ -515,6 +521,7 @@ fn does(one: &Do) -> Option<Was> {
         }
         Do::Theme(theme) => {
             let was = config::snapshot().theme.clone();
+            save(Was::Theme(was.clone()))?;
             wear(theme).ok()?;
             Some(Was::Theme(was))
         }
@@ -523,10 +530,17 @@ fn does(one: &Do) -> Option<Was> {
                 return None;
             }
             auto_profile::by_hand();
-            crate::profiles::lend(name).ok().map(Was::Profile)
+            crate::profiles::lend_after(name, |before| {
+                save(Was::Profile(before.to_string())).ok_or_else(|| "Recovery unavailable".into())
+            })
+            .ok()
+            .map(Was::Profile)
         }
         Do::Lights(name) => {
             let was = crate::plugin_tools::rgb_now().map(out);
+            if let Some(old) = &was {
+                save(Was::Lights(old.clone()))?;
+            }
             lights(name);
             was.map(Was::Lights)
         }
@@ -540,8 +554,11 @@ fn does(one: &Do) -> Option<Was> {
                 let Some(near) = near.filter(|near| **near != now) else {
                     continue;
                 };
-                if crate::kin::logi::set_speed(&one.id, *near).is_ok() {
-                    was.push((one.id, now));
+                was.push((one.id.clone(), now));
+                if save(Was::Pointer(was.clone())).is_none()
+                    || crate::kin::logi::set_speed(&one.id, *near).is_err()
+                {
+                    was.pop();
                 }
             }
             Some(Was::Pointer(was))
@@ -583,6 +600,16 @@ fn lights(name: &str) {
     }
 }
 
+fn restore_audio(before: (u32, bool), set: u32, now: (u32, bool)) -> (u32, bool) {
+    if set.abs_diff(now.0) >= 3 {
+        return now;
+    }
+    (before.0, if now.1 == (set == 0) { before.1 } else { now.1 })
+}
+fn still_applied(now: u32, target: u32, choices: &[u32]) -> bool {
+    choices.iter().min_by_key(|n| n.abs_diff(target)) == Some(&now)
+}
+
 /// As it was, unless somebody changed it since.
 fn undo(was: Was, rule: &Rule) {
     use crate::host::block_on;
@@ -590,28 +617,42 @@ fn undo(was: Was, rule: &Rule) {
     match was {
         Was::Quiet(true) => {}
         Was::Quiet(false) => {
-            if crate::dnd::state() == Some(true) {
-                let _ = crate::dnd::choose(false);
+            if crate::dnd::state() == Some(true) && crate::dnd::choose(false).is_err() {
+                log::warn!("rules: quiet mode restore failed");
             }
         }
         Was::Volume(level, muted) => {
             let now = block_on(crate::media::volume_info());
             // Not every device takes each number.
-            let near = |one: &Do, now: u32| matches!(one, Do::Volume(set) if set.abs_diff(now) < 3);
-            if now.is_some_and(|(now, _)| done(&|one| near(one, now))) {
-                let _ = block_on(crate::media::volume_set_state(level, muted));
+            if let Some((now, silent)) = now {
+                if let Some(Do::Volume(set)) = rule
+                    .does
+                    .iter()
+                    .rev()
+                    .find(|one| matches!(one, Do::Volume(_)))
+                {
+                    let target = restore_audio((level, muted), *set, (now, silent));
+                    if target != (now, silent)
+                        && block_on(crate::media::volume_set_state(target.0, target.1)).is_err()
+                    {
+                        log::warn!("rules: volume restore failed");
+                    }
+                }
             }
         }
         Was::Theme(theme) => {
             let now = config::snapshot().theme.clone();
-            if done(&|one| *one == Do::Theme(now.clone())) {
-                let _ = wear(&theme);
+            if done(&|one| *one == Do::Theme(now.clone())) && wear(&theme).is_err() {
+                log::warn!("rules: theme restore failed");
             }
         }
         Was::Profile(name) => {
             let now = config::snapshot().last_profile.clone();
-            if !name.is_empty() && done(&|one| *one == Do::Profile(now.clone())) {
-                let _ = crate::profiles::switch_to(&name, None);
+            if !name.is_empty()
+                && done(&|one| *one == Do::Profile(now.clone()))
+                && crate::profiles::switch_to(&name, None).is_err()
+            {
+                log::warn!("rules: profile restore failed");
             }
         }
         Was::Lights(name) => {
@@ -621,8 +662,21 @@ fn undo(was: Was, rule: &Rule) {
             }
         }
         Was::Pointer(all) => {
+            let devices = crate::kin::logi::fine();
             for (id, speed) in all {
-                let _ = crate::kin::logi::set_speed(&id, speed);
+                let Some((now, choices)) = devices
+                    .iter()
+                    .find(|d| d.id == id)
+                    .and_then(|d| d.speed.as_ref())
+                else {
+                    continue;
+                };
+                if done(
+                    &|one| matches!(one,Do::Pointer(target) if still_applied(*now,*target,choices)),
+                ) && crate::kin::logi::set_speed(&id, speed).is_err()
+                {
+                    log::warn!("rules: pointer restore failed");
+                }
             }
         }
     }
@@ -631,7 +685,7 @@ fn undo(was: Was, rule: &Rule) {
 /// One is over: what it changed goes back, the last first.
 fn end(runs: &mut Vec<Runs>, at: usize) {
     let run = runs.remove(at);
-    log::info!("rules: {} ended", run.rule.id);
+    log::debug!("rules: ended");
     if run.rule.back {
         for was in handed(run.was, &mut runs[at..]).into_iter().rev() {
             undo(was, &run.rule);
@@ -685,7 +739,7 @@ pub(crate) fn start() {
                 let at = clock::now_ms();
                 if let Some(gone) = runs.iter().position(|run| over(run, at)) {
                     end(&mut runs, gone);
-                    remember(&runs);
+                    persist(&runs);
                     continue;
                 }
                 let (begins, ends) = turns(&rules, &runs, &mut stopped, held);
@@ -700,22 +754,45 @@ pub(crate) fn start() {
                     let looks = |one: &&Do| matches!(one, Do::Profile(_) | Do::Theme(_));
                     let clothes = rule.does.iter().take_while(looks).count();
                     let (clothes, rest) = rule.does.split_at(clothes);
-                    let mut was: Vec<Was> = clothes.iter().filter_map(does).collect();
-                    if !was.is_empty() {
-                        std::thread::sleep(Duration::from_millis(300)); // until it is dressed
-                    }
-                    say(rule);
-                    was.extend(rest.iter().filter_map(does));
-                    log::info!("rules: {} began", rule.id);
-                    runs.push(Runs {
+                    let mut run = Runs {
                         rule: rule.clone(),
-                        was,
+                        was: Vec::new(),
                         since: clock::now_ms(),
-                    });
+                    };
+                    for (index, actions) in [clothes, rest].into_iter().enumerate() {
+                        if index == 1 {
+                            say(rule);
+                        }
+                        for action in actions {
+                            // Persist the undo record before touching Windows. A failed
+                            // checkpoint must leave that setting unchanged.
+                            let save = |old: Was| {
+                                if !rule.back {
+                                    return Some(());
+                                }
+                                let mut pending = run.clone();
+                                pending.was.push(old);
+                                let mut active = runs.clone();
+                                active.push(pending);
+                                if remember(&active).is_err() {
+                                    crate::bar::not_saved();
+                                    return None;
+                                }
+                                Some(())
+                            };
+                            if let Some(old) = does(action, &save) {
+                                run.was.push(old);
+                            }
+                        }
+                        if index == 0 && !run.was.is_empty() {
+                            std::thread::sleep(Duration::from_millis(300));
+                        }
+                    }
+                    runs.push(run);
                 }
             }
             if runs != before {
-                remember(&runs);
+                persist(&runs);
                 tell(&runs);
             }
             let soon = |rule: &Rule| !matches!(rule.when, When::Hours(..) | When::Battery(_));
@@ -869,6 +946,14 @@ mod tests {
         assert!(!over(&later[0], 1_000 + 90 * hour));
     }
 
+    #[test]
+    fn manual_changes_survive_rules() {
+        assert_eq!(restore_audio((70, false), 30, (30, true)), (70, true));
+        assert_eq!(restore_audio((70, false), 30, (45, false)), (45, false));
+        assert_eq!(restore_audio((70, true), 30, (30, false)), (70, true));
+        assert!(!still_applied(1200, 1600, &[800, 1200, 1600]));
+        assert!(still_applied(1600, 1590, &[800, 1200, 1600]));
+    }
     #[test]
     fn it_waits_for_what_it_says() {
         let now = clock::Moment {

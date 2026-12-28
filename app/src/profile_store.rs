@@ -11,7 +11,7 @@ pub static LOCK: Mutex<()> = Mutex::new(());
 
 /// A profile has a dock, its notes and its tasks: it is kept encrypted.
 pub(crate) fn keep_shut(path: &Path, text: &str) -> Result<(), String> {
-    snapshot::write_bytes(path, &sealed::shut(text.as_bytes()))
+    snapshot::write_bytes(path, &sealed::shut(text.as_bytes())?)
 }
 
 /// The ones of a version before 2.2.3, and those that were deleted.
@@ -181,12 +181,12 @@ fn archive(root: &Path, name: &str, source: &Path) -> Result<String, String> {
     fs::create_dir_all(&destination).map_err(|e| e.to_string())?;
     let result = (|| {
         let bytes = config_document::read_bytes(source).map_err(|e| e.to_string())?;
-        snapshot::write_bytes(&destination.join("profile.json"), &sealed::shut(&bytes))?;
+        snapshot::write_bytes(&destination.join("profile.json"), &sealed::shut(&bytes)?)?;
         let backup = source.with_extension("bak");
         if backup.exists() {
             snapshot::write_bytes(
                 &destination.join("profile.bak"),
-                &sealed::shut(&config_document::read_bytes(&backup)?),
+                &sealed::shut(&config_document::read_bytes(&backup)?)?,
             )?;
         }
         let metadata = Deleted {

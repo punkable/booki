@@ -1,6 +1,17 @@
 //! Durable JSON snapshots. A failed write leaves the previous snapshot usable.
 use std::{fs, io::Write, path::Path, sync::Mutex};
-static WRITE_LOCK: Mutex<()> = Mutex::new(());
+// Independent destinations should not wait on a busy sync folder.
+static WRITE_LOCKS: [Mutex<()>; 32] = [const { Mutex::new(()) }; 32];
+
+pub(crate) fn remove(path: &Path) -> Result<(), String> {
+    keep_trying(|| fs::remove_file(path)).or_else(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            Ok(())
+        } else {
+            Err(e.to_string())
+        }
+    })
+}
 
 /// How long each new try waits: a third of a second in all.
 const TRIES: [u64; 6] = [0, 10, 25, 50, 100, 150];
@@ -34,7 +45,11 @@ pub fn write(path: &Path, text: &str) -> Result<(), String> {
 }
 
 pub fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let _guard = WRITE_LOCK.lock().map_err(|e| e.to_string())?;
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    path.to_string_lossy().to_lowercase().hash(&mut hash);
+    let lock = &WRITE_LOCKS[hash.finish() as usize % WRITE_LOCKS.len()];
+    let _guard = lock.lock().map_err(|e| e.to_string())?;
     let parent = path.parent().ok_or("snapshot has no parent")?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     let name = path

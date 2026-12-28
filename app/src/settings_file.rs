@@ -114,7 +114,14 @@ pub(crate) fn carry_out(
     };
     let target = |path: &str| programs::launched(path)[0].clone();
     let memory = assistant::memory::read();
-    let body = carry::pack(&config::snapshot(), &memory, parts, &target, &known);
+    let body = carry::pack(
+        &config::snapshot(),
+        &memory,
+        parts,
+        !word.is_empty(),
+        &target,
+        &known,
+    );
     let file = carry::write(&body, word, win::chance()?)?;
     snapshot::write_bytes(path, &file)
 }

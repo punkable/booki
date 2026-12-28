@@ -80,11 +80,6 @@ pub fn read_image_data_uri(path: &str) -> Option<String> {
     Some(format!("data:{mime};base64,{b64}"))
 }
 
-pub fn png_data_uri(png: &[u8]) -> String {
-    let text = base64::engine::general_purpose::STANDARD.encode(png);
-    format!("data:image/png;base64,{text}")
-}
-
 /// A letter without its accent.
 fn bare(c: char) -> char {
     match c {

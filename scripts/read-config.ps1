@@ -18,7 +18,13 @@ public static byte[] Kept(string name) {
   var one = (Cred)System.Runtime.InteropServices.Marshal.PtrToStructure(found, typeof(Cred)); var bytes = new byte[one.Size]; System.Runtime.InteropServices.Marshal.Copy(one.Data, bytes, 0, one.Size); CredFree(found); return bytes;
 }
 '@
-function Read-Sealed([string]$Path, [string]$Of = 'BookiDev/Files') {
+# Use the official data directory only on a fresh hosted runner.
+$TestBooki = 'Booki Dev'
+if ($env:BOOKI_EDITION -eq 'booki') {
+  if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Official tests need a disposable hosted runner' }
+  $TestBooki = 'Booki'
+}
+function Read-Sealed([string]$Path, [string]$Of = "$($TestBooki.Replace(' ',''))/Files") {
   $all = $null; foreach ($try in 1..5) { try { $all = [IO.File]::ReadAllBytes($Path); break } catch { Start-Sleep -Milliseconds 80 } }
   if (-not $all) { return '' }
   $utf = [Text.Encoding]::UTF8; $mark = $utf.GetBytes("booki-dpapi-v1`n"); $own = $utf.GetBytes('booki2:'); $lock = $utf.GetBytes('booki1:')

@@ -74,10 +74,11 @@ const SHORT: &str =
 
 /// Ask it once. `rules` says what to do and in which shape to answer.
 pub(crate) async fn help(part: Part, rules: &'static str, about: Value) -> Result<Value, String> {
-    if tells_a_secret(&about.to_string()) || about["text"].as_str().is_some_and(tells_a_secret) {
+    let content = about.to_string();
+    if tells_a_secret(&content) || about["text"].as_str().is_some_and(tells_a_secret) {
         return Err("secret".into());
     }
-    if about.to_string().chars().count() > MOST + 1_000 {
+    if content.chars().count() > MOST + 1_000 {
         return Err("long".into());
     }
     util::blocking(move || {
@@ -89,7 +90,7 @@ pub(crate) async fn help(part: Part, rules: &'static str, about: Value) -> Resul
         let model = (cfg.assistant_model.as_str(), cfg.assistant_global);
         let mut messages = vec![
             json!({ "role": "system", "content": format!("{SHORT}{rules}") }),
-            json!({ "role": "user", "content": about.to_string() }),
+            json!({ "role": "user", "content": content }),
         ];
         for again in [false, true] {
             let session = format!("help{}", part.key());

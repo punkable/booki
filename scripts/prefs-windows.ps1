@@ -6,7 +6,7 @@ param([Parameter(Mandatory)][string]$Program, [string]$Out = 'bar', [string]$Onl
 $ErrorActionPreference = 'Stop'
 $null = New-Item -ItemType Directory -Force $Out
 $Out = (Resolve-Path $Out).Path
-$data = Join-Path $env:APPDATA 'Booki Dev'
+$data = Join-Path $env:APPDATA $TestBooki
 $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') | ConvertFrom-Json).version
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Booki -Name Win -MemberDefinition @'
@@ -832,7 +832,7 @@ Stop-Settings 'prefs-beside'
 $env:BOOKI_SLOW = '25'; Start-Settings 'prefs-slow' 'dark' 'home' $true
 # A screen reader asks every window of the program, and the busy one too: this is asked to Windows alone.
 $since = Get-Date; $seen = $false
-while (-not $seen -and ((Get-Date) - $since).TotalSeconds -lt 24) { Start-Sleep -Milliseconds 300; $seen = [Booki.Win]::IsWindowVisible([Booki.Win]::FindWindowW('BookiPanel', 'Booki Dev — Settings')) }
+while (-not $seen -and ((Get-Date) - $since).TotalSeconds -lt 24) { Start-Sleep -Milliseconds 300; $seen = [Booki.Win]::IsWindowVisible([Booki.Win]::FindWindowW('BookiPanel', "$TestBooki — Settings")) }
 Say "with the program busy for 25 s, Settings was there after $([Math]::Round(((Get-Date) - $since).TotalSeconds, 1)) s: $seen"; Start-Sleep -Seconds 2; Save-Screen 'slow'
 Stop-Settings 'prefs-slow'; $env:BOOKI_SLOW = $null
 # As Windows 10 writes it, without the font of Windows 11.

@@ -418,7 +418,7 @@ pub(crate) fn protect_data(data: &[u8]) -> Option<Vec<u8>> {
             let shut = super::shut::shut(data, Some(key.as_bytes()))?;
             Some([OWN, &shut].concat())
         }
-        None => super::shut::shut(data, None),
+        None => None,
     }
 }
 

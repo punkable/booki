@@ -72,6 +72,17 @@ const OTHERS: [&str; 28] = [
 /// What comes with a game and is not it.
 const WITH: [&str; 4] = ["launcher", "crashhandler", "crashreport", "unins"];
 
+#[cfg(any(windows, test))]
+pub(crate) fn choice(path: &str, always: &[String], never: &[String]) -> Option<bool> {
+    let exe = path.rsplit(['/', '\\']).next()?;
+    let selected = |list: &[String]| list.iter().any(|id| id.eq_ignore_ascii_case(exe));
+    if selected(never) {
+        Some(false)
+    } else {
+        selected(always).then_some(true)
+    }
+}
+
 /// Its path is in small letters. `played` says whether Windows has it on its list.
 pub(crate) fn is_game(path: &str, played: impl FnOnce(&str) -> bool) -> bool {
     let path = path.replace('/', "\\");
@@ -80,12 +91,16 @@ pub(crate) fn is_game(path: &str, played: impl FnOnce(&str) -> bool) -> bool {
         return false;
     }
     // How every game made with Unreal is called.
-    if NAMES.contains(&exe) || exe.contains("-shipping") {
+    if WITH.iter().any(|part| exe.contains(part)) || OTHERS.contains(&exe) {
+        return false;
+    }
+    if NAMES.contains(&exe)
+        || exe.ends_with("-win64-shipping.exe")
+        || exe.ends_with("-wingdk-shipping.exe")
+    {
         return true;
     }
-    !OTHERS.contains(&exe)
-        && !WITH.iter().any(|one| exe.contains(one))
-        && (PLACES.iter().any(|place| path.contains(place)) || played(&path))
+    PLACES.iter().any(|place| path.contains(place)) || played(&path)
 }
 
 #[cfg(test)]
@@ -95,6 +110,10 @@ mod tests {
     #[test]
     fn a_game_is_known_by_its_shop_its_name_or_by_windows() {
         let no = |_: &str| false;
+        let list = ["Editor.exe".to_string()];
+        assert_eq!(choice("c:/work/editor.exe", &list, &[]), Some(true));
+        assert_eq!(choice("c:/work/editor.exe", &list, &list), Some(false));
+        assert_eq!(choice("c:/work/other.exe", &list, &[]), None);
         for game in [
             "d:\\steamlibrary\\steamapps\\common\\hades\\x64\\hades.exe",
             "c:\\program files\\epic games\\fortnite\\fortniteclient-win64-shipping.exe",
@@ -109,6 +128,8 @@ mod tests {
             assert!(is_game(game, no), "{game}");
         }
         for other in [
+            "c:/tools/preview-shipping-editor.exe",
+            "c:/tools/launcher-win64-shipping.exe",
             "",
             "c:\\program files (x86)\\steam\\steam.exe",
             "c:\\program files (x86)\\epic games\\launcher\\portal\\epicgameslauncher.exe",

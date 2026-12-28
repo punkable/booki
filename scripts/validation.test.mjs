@@ -103,3 +103,9 @@ test("a sample copied from a real PC is told from a made-up one", () => {
   for (const fine of ["0&001122AABBCC_C00000000", "{0000110b-0000-1000-8000-00805f9b34fb}", "0x6fe69556_704a_47a0_8f24_c28d936fda47",
     "C:/Users/me/Music", "logo@2x.png", "punkable@protonmail.com", "news@shop.example", "a feedbackdeed of words", "1234567890123 tokens"]) assert.deepEqual(privateThings(fine), [], fine);
 });
+
+test("session references are reported without echoing their identifiers", () => {
+  for (const text of ["Claude" + "-Session: demo", "https://claude.ai/" + "code/session_demo", "https://chatgpt.com/" + "c/demo"]) {
+    assert.deepEqual(privateThings(text), ["private session reference"]);
+  }
+});

@@ -1,4 +1,11 @@
 export default {
+  "release272.headline": "Security fixes and refinements",
+  "release272.g1": "Privacy",
+  "release272.g1t": "Better protection for settings, backups and clipboard data.",
+  "release272.g2": "Automation",
+  "release272.g2t": "Rules respect manual changes to mute and mouse sensitivity.",
+  "release272.g3": "Motion",
+  "release272.g3t": "Smoother transitions and lighter clipboard previews.",
   "release271.headline": "It finds what you really have",
   "release271.g1": "Your lights, again",
   "release271.g1t": "OpenRGB 1.0 keeps its profiles in another way. Booki finds them again, on the dock and in the rules.",

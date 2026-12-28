@@ -11,10 +11,10 @@ use std::time::Duration;
 pub(crate) type Box4 = [f32; 4];
 
 /// A panel, a menu or a notice comes out of what was touched, and goes.
-pub(crate) const COMES: Duration = Duration::from_millis(240);
+pub(crate) const COMES: Duration = Duration::from_millis(220);
 pub(crate) const GOES: Duration = Duration::from_millis(110);
 /// The dock out of its edge, and into it.
-pub(crate) const DOCK_COMES: Duration = Duration::from_millis(240);
+pub(crate) const DOCK_COMES: Duration = Duration::from_millis(220);
 pub(crate) const DOCK_GOES: Duration = Duration::from_millis(150);
 /// The dock out of the notch, that is the same body, and into it.
 pub(crate) const FLOWS_OUT: Duration = Duration::from_millis(260);
@@ -22,22 +22,22 @@ pub(crate) const FLOWS_IN: Duration = Duration::from_millis(190);
 /// A name beside the bar: it comes, it goes, and it goes along to the next.
 pub(crate) const NAME_COMES: Duration = Duration::from_millis(90);
 pub(crate) const NAME_GOES: Duration = Duration::from_millis(80);
-pub(crate) const NAME_FOLLOWS: Duration = Duration::from_millis(170);
+pub(crate) const NAME_FOLLOWS: Duration = Duration::from_millis(135);
 /// A hand that rests on something is told its name after this, and the name of
 /// the next thing at once.
 pub(crate) const FIRST_NAME: Duration = Duration::from_millis(220);
-pub(crate) const NEXT_NAME: Duration = Duration::from_millis(30);
+pub(crate) const NEXT_NAME: Duration = Duration::from_millis(20);
 /// The bar makes room for somebody who dictates, and is back.
 pub(crate) const STEPS_ASIDE: Duration = Duration::from_millis(240);
 /// A switch that is turned, a choice that slides to another.
-pub(crate) const TURNS: Duration = Duration::from_millis(160);
+pub(crate) const TURNS: Duration = Duration::from_millis(145);
 
 /// What is open has more to show, and is made larger.
 pub(crate) const WIDENS: Duration = Duration::from_millis(200);
 
 /// How far from its place a panel begins, in units, and how much smaller.
-pub(crate) const RISES: f32 = 12.0;
-pub(crate) const SHRINKS: f32 = 0.1;
+pub(crate) const RISES: f32 = 9.0;
+pub(crate) const SHRINKS: f32 = 0.065;
 
 pub(crate) fn mix(a: f32, b: f32, part: f32) -> f32 {
     a + (b - a) * part
@@ -110,7 +110,7 @@ pub(crate) fn fold(opens: bool, from: [f32; 2], time: f32) -> [f32; 2] {
             mix(from[1], 1.0, smooth(time * long / 0.28)),
         ],
         false => [
-            mix(from[0], 0.55, time * time),
+            mix(from[0], from[0].max(0.55), smooth(time)),
             mix(from[1], 0.0, 1.0 - (1.0 - time).powi(2)),
         ],
     }
@@ -193,6 +193,15 @@ mod tests {
         assert!(ms(330.0) < 0.02);
     }
 
+    #[test]
+    fn closing_during_entry_never_pulls_the_panel_open_again() {
+        for tick in 0..=100 {
+            let start = fold(true, [1., 0.], tick as f32 / 100.);
+            let closing = fold(false, start, 0.4);
+            assert!(closing[0] >= start[0] && closing[1] <= start[1]);
+            assert_eq!(fold(true, closing, 0.), closing);
+        }
+    }
     #[test]
     fn a_box_with_both_and_one_between() {
         let (a, b) = ([0.0, 0.0, 10.0, 10.0], [20.0, 5.0, 10.0, 15.0]);

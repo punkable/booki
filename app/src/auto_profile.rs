@@ -137,17 +137,41 @@ fn wanted(
     Some((why.profile(rules).to_string(), why))
 }
 
+/// Share short-lived readings between the independent profile and rule loops.
+type Reading<T> = Mutex<Option<(Instant, T)>>;
+fn sample<T: Copy>(cache: &Reading<T>, read: impl FnOnce() -> T) -> T {
+    let mut value = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, v)) = *value {
+        if at.elapsed() < Duration::from_millis(750) {
+            return v;
+        }
+    }
+    let v = read();
+    *value = Some((Instant::now(), v));
+    v
+}
+pub(crate) fn monitors(wanted: bool) -> usize {
+    static COUNT: Reading<usize> = Mutex::new(None);
+    if !wanted {
+        return 1;
+    }
+    sample(&COUNT, || crate::dock_window::displays().len().max(1))
+}
 pub(crate) fn plays() -> bool {
     #[cfg(windows)]
     let dock = crate::dock_window::anchor();
     #[cfg(not(windows))]
     let dock = 0;
-    crate::win::foreground_place(dock) == "game"
+    static GAME: Reading<bool> = Mutex::new(None);
+    sample(&GAME, || crate::win::foreground_place(dock) == "game")
 }
 
 pub(crate) fn worn() -> bool {
     #[cfg(windows)]
-    let on = crate::win::headphones_on();
+    let on = {
+        static WORN: Reading<bool> = Mutex::new(None);
+        sample(&WORN, crate::win::headphones_on)
+    };
     #[cfg(not(windows))]
     let on = false;
     on
@@ -171,6 +195,7 @@ pub(crate) fn start() {
     let changes = config::changes();
     crate::util::quietly(move || {
         let mut last: Option<Option<(String, Why)>> = None;
+        let mut previous: Option<String> = None;
         let mut played: Option<Instant> = None;
         loop {
             let live = config::snapshot();
@@ -184,10 +209,13 @@ pub(crate) fn start() {
                     played = Some(Instant::now());
                 }
                 let signs = Signs {
-                    monitors: crate::dock_window::displays().len().max(1),
+                    monitors: monitors(!rules.monitor_profile.is_empty()),
                     game: games && played.is_some_and(|at| at.elapsed() < STILL),
                     headphones: sounds && worn(),
                 };
+                if why(&live.last_profile).is_none() {
+                    previous = None;
+                }
                 let want = wanted(rules, &clock::local_now(), signs, &profiles::names());
                 if last.as_ref() != Some(&want) {
                     // The first look only finds what there was.
@@ -197,21 +225,34 @@ pub(crate) fn start() {
                         let there = name == live.last_profile;
                         match (!there).then(|| profiles::lend(&name)) {
                             Some(Err(error)) => {
-                                log::warn!("Automatic profile {name}: {error}");
+                                log::warn!("Automatic profile: {error}");
                                 last = None; // try again on the next look
                             }
                             changed => {
                                 *LAST.lock().unwrap_or_else(|e| e.into_inner()) =
                                     Some((name.clone(), why));
-                                if let Some(Ok(before)) = changed.filter(|_| !first) {
-                                    say(&name, why, &before, rules);
+                                if let Some(Ok(before)) = changed {
+                                    previous.get_or_insert_with(|| before.clone());
+                                    if !first {
+                                        say(&name, why, &before, rules);
+                                    }
                                 }
+                            }
+                        }
+                    } else if rules.other_profile == ":previous" {
+                        if let Some(before) = previous.as_ref() {
+                            if profiles::switch_to(before, None).is_ok() {
+                                by_hand();
+                                previous = None;
+                            } else {
+                                last = None;
                             }
                         }
                     }
                 }
                 changes.recv_timeout(if games || sounds { SOON } else { LOOK })
             } else {
+                previous = None;
                 last = None;
                 changes.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };

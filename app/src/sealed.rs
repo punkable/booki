@@ -42,19 +42,22 @@ pub(crate) fn open(kept: Vec<u8>) -> Option<Vec<u8>> {
     }
 }
 
-/// The settings, sealed. They are always saved: if Windows cannot encrypt, or
-/// what it gives does not open again, they are kept as they are, for a dock
-/// that is lost is worse than one that can be read.
-pub(crate) fn shut(open: &[u8]) -> Vec<u8> {
+/// Verify before replacing either the settings or their last good copy.
+pub(crate) fn shut(open: &[u8]) -> Result<Vec<u8>, String> {
     let shut = clipboard_storage::payload(open, win::protect_data(open), cfg!(windows));
-    let sure = shut.ok().filter(|shut| {
-        let again = clipboard_storage::open(shut, win::unprotect_data);
-        again.as_deref() == Some(open)
-    });
-    sure.unwrap_or_else(|| {
-        log::warn!("the settings could not be encrypted: they are kept open");
-        open.to_vec()
+    verified(open, shut.ok(), |bytes| {
+        clipboard_storage::open(bytes, win::unprotect_data)
     })
+}
+
+fn verified(
+    open: &[u8],
+    candidate: Option<Vec<u8>>,
+    read: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+) -> Result<Vec<u8>, String> {
+    candidate
+        .filter(|bytes| read(bytes).as_deref() == Some(open))
+        .ok_or_else(|| "Settings protection unavailable".to_string())
 }
 
 /// Seal one that a version before this left open. Who else writes it waits.
@@ -65,8 +68,8 @@ pub(crate) fn seal(path: &Path) {
     if kept.is_empty() || is_sealed(&kept) {
         return;
     }
-    if let Err(error) = snapshot::write_bytes(path, &shut(&kept)) {
-        log::warn!("{} was not encrypted: {error}", path.display());
+    if let Err(error) = shut(&kept).and_then(|bytes| snapshot::write_bytes(path, &bytes)) {
+        log::warn!("Settings migration failed: {error}");
     }
 }
 
@@ -74,7 +77,7 @@ pub(crate) fn seal(path: &Path) {
 /// opened is left beside it: it may be opened another day.
 pub(crate) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if path.exists() && read(path).is_none() {
-        let _ = std::fs::rename(path, path.with_extension("unread"));
+        std::fs::rename(path, path.with_extension("unread")).map_err(|e| e.to_string())?;
     }
     clipboard_storage::payload(bytes, win::protect_data(bytes), cfg!(windows))
         .map_err(|_| "it could not be encrypted".to_string())
@@ -128,6 +131,15 @@ pub(crate) fn seal_folder(folder: &Path) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn failed_protection_never_returns_plain_settings() {
+        assert!(super::verified(b"notes", None, |_| None).is_err());
+        assert!(super::verified(b"notes", Some(vec![1]), |_| Some(vec![2])).is_err());
+        assert_eq!(
+            super::verified(b"notes", Some(vec![1]), |_| Some(b"notes".to_vec())).unwrap(),
+            [1]
+        );
+    }
     #[test]
     fn a_folder_of_settings_is_sealed_and_says_the_same() {
         let folder = std::env::temp_dir().join(format!("booki-seals-{}", std::process::id()));

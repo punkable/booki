@@ -1,6 +1,6 @@
 /* Redacted, local-only publication check. Never print a matched secret. */
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, lstatSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 /* What a sample copied from a real PC would carry. Samples are made up: these
@@ -13,6 +13,7 @@ const OWN_MAIL = /(?:^|@)(?:punkable@protonmail\.com|users\.noreply\.github\.com
 /** The kinds of private things a line carries; never the things themselves. */
 export function privateThings(line) {
   const found = [];
+  if (/(?:claude|codex)-session\s*:|claude\.ai\/(?:code|chat|share)\/[\w-]+|chatgpt\.com\/(?:c|share|codex\/tasks)\/[\w-]+/i.test(line)) found.push("private session reference");
   // A Bluetooth or network address, bare or with separators. The tail of a
   // GUID looks the same but follows a dash (or, in Rust, four digits and "_").
   for (const [, bare, spaced] of line.matchAll(/(?<![0-9a-f-])(?<![0-9a-f]{4}_)(?:([0-9a-f]{12})|((?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}))(?![0-9a-f-])/gi)) {
@@ -37,9 +38,35 @@ function check() {
   const normalized = (text) => text.replaceAll("\\", "/").replace(/\/+/g, "/").toLowerCase();
   const localHomes = [process.env.USERPROFILE, process.env.HOME].filter((home) => home && home.length > 8).map(normalized);
   const findings = [];
+  const review = (source, text) => {
+    for (const line of text.split(/\r?\n/)) {
+      const reasons = privateThings(line).filter(reason => reason !== "address of a device" || !/^[0-9a-f]{12}$/i.test(line.trim()));
+      if (reasons.length || Object.values(patterns).some(pattern => pattern.test(line))) {
+        findings.push(source + " contains private information (redacted)");
+        break;
+      }
+    }
+  };
+  if (process.argv[2] === "--message") review("Proposed message", readFileSync(process.argv[3], "utf8"));
+  if (process.env.GITHUB_EVENT_PATH) {
+    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+    if (event.pull_request) review("Pull request", [event.pull_request.title, event.pull_request.body].join("\n"));
+  }
+  if (process.argv.includes("--history")) {
+    // Start at the last release before this guard was introduced.
+    const messages = execFileSync("git", ["log", "--format=%B%x00", "adf50019caec856c3421700f5e2b5c49a42928b5..HEAD"], { encoding: "utf8" });
+    for (const message of messages.split("\0")) review("Commit", message);
+  }
   for (const file of files) {
     if (forbiddenPath.test(file) || (credentialFile.test(file) && !file.endsWith(".env.example"))) findings.push(`${file}: excluded local or credential file`);
-    if (!/\.(?:js|jsx|mjs|json|md|html|css|rs|toml|yml|yaml|nsh|ps1|py|txt|svg)$/.test(file) || statSync(file).size > 2_000_000) continue;
+    if (!lstatSync(file).isFile()) { findings.push("Non-regular file excluded from publication"); continue; }
+    if (/\.(?:png|jpg|jpeg|webp|mp4|gif|ico|bmp)$/i.test(file)) {
+      const raw = readFileSync(file).toString("latin1");
+      if (raw.includes("Exif\0\0") || /GPSLatitude|GPSLongitude|com\.apple\.quicktime\.location|[a-z]:[\\/]users[\\/]|\/home\/|\/Users\/|claude\.ai\/code\/session_/i.test(raw) ||
+          Object.values(patterns).some(pattern => pattern.test(raw))) findings.push(file + " requires media privacy review");
+      continue;
+    }
+    if (!/\.(?:js|jsx|mjs|json|md|html|css|rs|toml|yml|yaml|nsh|nsi|ps1|py|txt|svg|xml|lock|sh)$/i.test(file)) continue;
     const lines = readFileSync(file, "utf8").split(/\r?\n/);
     for (const [index, line] of lines.entries()) {
       if (localHomes.some((home) => normalized(line).includes(home))) findings.push(`${file}:${index + 1}: personal home path (content redacted)`);

@@ -13,7 +13,14 @@ fn is_ours(name: &str, app: &str) -> bool {
         .and_then(|rest| rest.strip_prefix('-'));
     let version = rest.and_then(|rest| rest.split_once("-updater-"));
     version.is_some_and(|(version, end)| {
-        version.starts_with(|first: char| first.is_ascii_digit()) && !end.is_empty()
+        let mut parts = version.split('.');
+        (0..3).all(|_| {
+            parts
+                .next()
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+        }) && parts.next().is_none()
+            && !end.is_empty()
+            && end.bytes().all(|c| c.is_ascii_alphanumeric())
     })
 }
 
@@ -32,7 +39,21 @@ fn sweep(folder: &Path, app: &str, old: Duration) -> usize {
                 .metadata()
                 .and_then(|about| about.modified())
                 .is_ok_and(|then| then.elapsed().is_ok_and(|age| age >= old))
-            && std::fs::remove_dir_all(entry.path()).is_ok()
+            && {
+                let folder = entry.path();
+                let Some(prefix) = entry
+                    .file_name()
+                    .to_str()
+                    .and_then(|s| s.split_once("-updater-"))
+                    .map(|p| p.0.to_string())
+                else {
+                    return false;
+                };
+                let installer = folder.join(format!("{prefix}-installer.exe"));
+                installer.symlink_metadata().is_ok_and(|m| m.is_file())
+                    && std::fs::remove_file(installer).is_ok()
+                    && std::fs::remove_dir(folder).is_ok()
+            }
     });
     gone.count()
 }
@@ -74,6 +95,7 @@ mod tests {
         for other in [
             "Booki",
             "Booki-notes",
+            "Booki-2-notes-updater-photos",
             "Booki-photos-updater-1",
             "Booki Dev-2.0.1-updater-a",
             "Other-2.0.1-updater-a",
