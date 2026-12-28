@@ -138,6 +138,7 @@ impl Stage {
             }
             "rule-new" => {
                 self.add_rule(json!({ "when": "game", "quiet": true }), false);
+                return self.see_rule();
             }
             "rule-open" => {
                 if let Some(open) = &mut self.desk.prefs {
@@ -240,9 +241,10 @@ impl Stage {
             Some(rule) => {
                 open.state.written.clear();
                 open.state.writing = "search";
-                if !self.add_rule(rule, false) {
-                    self.rule_wrong(super::desk::text("rules.many").into());
+                if self.add_rule(rule, false) {
+                    return self.see_rule();
                 }
+                self.rule_wrong(super::desk::text("rules.many").into());
             }
             None => {
                 let says = text_of(&answer, "no", 200);
@@ -250,6 +252,24 @@ impl Stage {
             }
         }
         self.show_prefs(None);
+    }
+    /// The one that is open, brought into sight.
+    fn see_rule(&mut self) {
+        let words = super::words::words(native_text::current());
+        let all = rules::all(&self.rules_now());
+        if let Some(open) = &mut self.desk.prefs {
+            let id = open.state.rule.as_deref();
+            let one = all.iter().find(|one| Some(&*one.id) == id);
+            let named = |one: &rules::Rule| match one.name.as_str() {
+                "" => one.waits(words),
+                name => name.to_string(),
+            };
+            open.state.sought = one.map(named);
+        }
+        self.show_prefs(Some(true));
+        if let Some(open) = &mut self.desk.prefs {
+            open.state.sought = None;
+        }
     }
     fn rule_wrong(&mut self, says: String) {
         if let Some(open) = &mut self.desk.prefs {

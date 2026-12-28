@@ -303,6 +303,11 @@ fn remembered() -> Vec<Runs> {
     let kept = kept.and_then(|kept| serde_json::from_slice(&kept).ok());
     kept.unwrap_or_default()
 }
+/// Those that are on now, for who looks at them.
+static NOW: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+pub(crate) fn runs(id: &str) -> bool {
+    NOW.lock().is_ok_and(|now| now.contains(id))
+}
 fn remember(runs: &[Runs]) {
     if runs.is_empty() {
         let _ = std::fs::remove_file(file());
@@ -312,6 +317,18 @@ fn remember(runs: &[Runs]) {
     if let Err(error) = crate::sealed::write(&file(), &text) {
         log::warn!("rules: what is on could not be kept: {error}");
     }
+}
+
+/// Who has them in front sees it as it is.
+fn tell(runs: &[Runs]) {
+    let all: BTreeSet<String> = runs.iter().map(|run| run.rule.id.clone()).collect();
+    if let Ok(mut now) = NOW.lock() {
+        if *now == all {
+            return;
+        }
+        *now = all;
+    }
+    crate::bar::look_again();
 }
 
 /// It is of another day: those hours were over while the PC was off.
@@ -458,7 +475,7 @@ fn does(one: &Do) -> Option<Was> {
         }
         Do::Theme(theme) => {
             let was = config::snapshot().theme.clone();
-            config::patch(json!({ "theme": theme })).ok()?;
+            wear(theme).ok()?;
             Some(Was::Theme(was))
         }
         Do::Profile(name) => {
@@ -497,6 +514,19 @@ fn does(one: &Do) -> Option<Was> {
         }
     }
 }
+/// The theme a rule has just put on, not to be told as a change of the person.
+static WORN: Mutex<Option<String>> = Mutex::new(None);
+fn wear(theme: &str) -> Result<config::Config, String> {
+    if let Ok(mut worn) = WORN.lock() {
+        *worn = Some(theme.into());
+    }
+    config::patch(json!({ "theme": theme }))
+}
+pub(crate) fn wore(theme: &str) -> bool {
+    let worn = WORN.lock().ok().and_then(|mut worn| worn.take());
+    worn.as_deref() == Some(theme)
+}
+
 /// How the lights that are out are called here.
 fn out(name: String) -> String {
     if name.is_empty() {
@@ -534,7 +564,7 @@ fn undo(was: Was, rule: &Rule) {
         Was::Theme(theme) => {
             let now = config::snapshot().theme.clone();
             if done(&|one| *one == Do::Theme(now.clone())) {
-                let _ = config::patch(json!({ "theme": theme }));
+                let _ = wear(&theme);
             }
         }
         Was::Profile(name) => {
@@ -578,8 +608,12 @@ fn say(rule: &Rule) {
     } else {
         Vec::new()
     };
-    let note = Note::news("zap", rule.waits(words), buttons).says(rule.told(words));
-    crate::bar::say(note);
+    let (waits, told) = (rule.waits(words), rule.told(words));
+    crate::activity::note("rule", vec![waits.clone()], told.clone(), Vec::new());
+    crate::bar::say(Note {
+        passing: true,
+        ..Note::news("zap", waits, buttons).says(told)
+    });
 }
 
 pub(crate) fn start() {
@@ -601,6 +635,7 @@ pub(crate) fn start() {
             let live = config::snapshot();
             let rules = all(&live.rules).into_iter();
             let rules: Vec<Rule> = rules.filter(|one| one.on && !one.does.is_empty()).collect();
+            tell(&runs);
             let before = runs.clone();
             if !(rules.is_empty() && runs.is_empty()) {
                 let signs = look(&rules, &mut played);
@@ -609,6 +644,7 @@ pub(crate) fn start() {
                 let at = clock::now_ms();
                 if let Some(gone) = runs.iter().position(|run| over(run, at)) {
                     end(&mut runs, gone);
+                    remember(&runs);
                     continue;
                 }
                 let (begins, ends) = turns(&rules, &runs, &mut stopped, held);
@@ -630,6 +666,7 @@ pub(crate) fn start() {
             }
             if runs != before {
                 remember(&runs);
+                tell(&runs);
             }
             let soon = |rule: &Rule| !matches!(rule.when, When::Hours(..) | When::Battery(_));
             let wake = if rules.is_empty() {

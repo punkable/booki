@@ -19,7 +19,7 @@ pub(crate) struct Entry {
     /// When, in milliseconds since 1970.
     #[serde(default)]
     pub at: i64,
-    /// "gone", "updates", "held", "set" or "profile"; Settings write the
+    /// "gone", "updates", "held", "rule", "set" or "profile"; Settings write the
     /// sentence.
     pub kind: String,
     /// The names it is about.

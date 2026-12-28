@@ -183,6 +183,9 @@ fn note(before: &Config, now: &Config) {
     let Some((keys, old, detail)) = differs(&json(before), &json(now)) else {
         return;
     };
+    if keys == ["theme"] && crate::rules::wore(&now.theme) {
+        return; // nobody chose it: the rule is what is told
+    }
     let same = keys.clone();
     activity::write("set", keys, detail, old, move |last, at| {
         joins(last, &same, at)

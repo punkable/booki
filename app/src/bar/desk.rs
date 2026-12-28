@@ -989,7 +989,7 @@ impl Stage {
     }
 
     pub(crate) fn say(&mut self, note: Note) {
-        if note.news && !note.wanted(&self.cfg.notices) {
+        if note.news && !note.wanted(&self.cfg.notices) || note.passing && self.quiet() {
             return;
         }
         let note = self.with_the_last(note);

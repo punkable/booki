@@ -311,6 +311,7 @@ fn known(to: &mut Build, found: &Learned) {
 fn changed(keys: &[String], words: &Words) -> String {
     let of = |key: &String| match key.as_str() {
         "pinned" => "activity.pins",
+        "rules" => "rules.title",
         key => {
             let mut all = super::profiles::LABELS.iter();
             all.find(|(own, _)| *own == key)
@@ -375,6 +376,7 @@ pub(crate) fn deed(one: &crate::activity::Entry, words: &Words, now: i64) -> Dee
             let title = words.with("activity.profile", "name", first);
             ("copy", title, String::new())
         }
+        "rule" => ("zap", first.into(), one.detail.clone()),
         "updates" => {
             let title = words.with("up.found", "n", &one.detail);
             ("refresh", title, String::new())

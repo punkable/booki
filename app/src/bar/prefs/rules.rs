@@ -30,7 +30,12 @@ pub(super) fn page(to: &mut Build) {
     if !all.is_empty() {
         to.section("zap", to.t("rules.yours"));
     }
-    for rule in &all {
+    for (nth, rule) in all.iter().enumerate() {
+        // The first is in the card that the title began.
+        if nth > 0 {
+            to.end("");
+            to.open();
+        }
         one(to, rule);
     }
     to.end("");
@@ -69,7 +74,10 @@ fn say(to: &mut Build) {
         if let Some(wrong) = to.state.rule_wrong.clone() {
             to.notice(1, &wrong, None);
         }
-        for key in ["rules.eg1", "rules.eg2", "rules.eg3"] {
+        // To begin with: who has one knows how it goes.
+        let none = to.now["rules"].as_object().is_none_or(|all| all.is_empty());
+        let all = ["rules.eg1", "rules.eg2", "rules.eg3"];
+        for key in all.into_iter().filter(|_| none) {
             let says = to.t(key);
             let [x, y, w, h] = to.row(38.0);
             let look = Look::Button {
@@ -91,23 +99,27 @@ fn say(to: &mut Build) {
 fn one(to: &mut Build, rule: &Rule) {
     let open = to.state.rule.as_deref() == Some(&*rule.id);
     let (waits, told) = (rule.waits(to.words), rule.told(to.words));
-    let hint = match rule.on {
-        true => told.clone(),
-        false => format!("{} · {told}", to.t("rules.off")),
+    // Without a name of its own, what it waits for is its name.
+    let (label, does) = match rule.name.as_str() {
+        "" => (waits, told.clone()),
+        name => (name.to_string(), format!("{waits}: {told}")),
     };
-    let (label, hint) = match rule.name.as_str() {
-        "" => (waits, hint),
-        name => (name.to_string(), format!("{waits}: {hint}")),
+    let state = match (rule.on, crate::rules::runs(&rule.id)) {
+        (false, _) => "rules.off",
+        (true, true) => "rules.now",
+        _ => "",
     };
-    to.end("");
-    to.open();
+    let hint = match state {
+        "" => does,
+        key => format!("{} · {does}", to.words.get(key)),
+    };
     to.places.push((label.clone(), to.y));
     let under = to.tall(&hint, 12.0, to.wide - 70.0);
     let place = to.row((under + 38.0).max(54.0));
     let head = Cell::new(place, Look::Fold(open), &*label).says(hint);
     to.push(head.does(act("rule-open", &rule.id)));
     if open {
-        form(to, rule, &told);
+        form(to, rule);
     }
 }
 
@@ -124,11 +136,11 @@ fn leaves(to: &Build, path: &'static str, some: Vec<(Value, String)>) -> Choice 
     Choice { path, all, now }
 }
 
-fn form(to: &mut Build, rule: &Rule, told: &str) {
+fn form(to: &mut Build, rule: &Rule) {
     if rule.on {
         to.switch(true, act("rule-on", &rule.id), to.t("rules.isOn"), "");
     } else {
-        let label = (to.t("rules.ready"), told);
+        let label = (to.t("rules.ready"), "");
         to.button(
             label,
             to.t("rules.turnOn"),

@@ -270,6 +270,30 @@ mod tests {
     }
 
     #[test]
+    fn a_rule_is_only_of_what_there_is() {
+        let mut pins = vec![PinnedApp {
+            id: "steam".into(),
+            kind: "app".into(),
+            name: "Steam".into(),
+            path: "C:/Steam/steam.exe".into(),
+            ..Default::default()
+        }];
+        let board = Board::empty();
+        let acts = [
+            json!({ "act": "rule", "name": "quiet with Steam", "when": "app", "app": "steam", "quiet": true }),
+            json!({ "act": "rule", "when": "app", "app": "Nowhere", "quiet": true }),
+            json!({ "act": "rule", "when": "game", "profile": "Nowhere" }),
+        ];
+        let all = apply(&acts, &board, &mut pins, (&NOW, &[]));
+        let [Also::Rule(rule)] = &all[..] else {
+            panic!("{all:?}");
+        };
+        assert_eq!(rule["app"], "C:/Steam/steam.exe");
+        assert_eq!(rule["name"], "quiet with Steam");
+        assert!(rule["on"].is_null(), "it is turned on by who accepts it");
+    }
+
+    #[test]
     fn tasks_and_notes_are_added_and_nothing_written_is_lost() {
         let mut pins: Vec<PinnedApp> = serde_json::from_value(json!([
             { "id": "n", "kind": "widget", "widget": "notes",

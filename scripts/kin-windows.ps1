@@ -38,7 +38,7 @@ Use-Booki 'logi' @{} {
 # at; then it does what it says while Notepad is open, and undoes it after.
 Remove-Item $asked -ErrorAction SilentlyContinue
 $answers = Join-Path $made 'answers.txt'; Set-Content $answers '{"when":"app","app":"notepad","quiet":true,"theme":"light","pointer":1600}' -Encoding ascii
-$env:BOOKI_ANSWERS = $answers; $env:BOOKI_PREFS = 'rules'
+$env:BOOKI_ANSWERS = $answers; $env:BOOKI_PREFS = 'rules'; $env:BOOKI_DND = 'off'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
 $pins = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' })
 Use-Booki 'rules' @{ assistantAi = $true } {
@@ -51,10 +51,11 @@ Use-Booki 'rules' @{ assistantAi = $true } {
   if ((Read-Config).theme -ne 'dark') { Trouble 'rules: one that is off did something' }
   $note | Stop-Process -Force -ErrorAction SilentlyContinue; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
   Click-Named 'Turn it on'; Start-Sleep -Milliseconds 1500; Save-Picture 'rules-on'
+  Point-At 560 400; foreach ($n in 1..12) { Do-Mouse 0x800 -120; Start-Sleep -Milliseconds 40 }; Start-Sleep -Milliseconds 700; Save-Picture 'rules-form'
   Send-Keys '{ESC}'; Start-Sleep -Seconds 5
   $null = Start-Process notepad -PassThru
   foreach ($try in 1..30) { Start-Sleep -Milliseconds 500; if ((Read-Config).theme -eq 'light') { break } }; Start-Sleep -Milliseconds 600; Save-Picture 'rules-begins'
-  Start-Sleep -Seconds 4; $now = Read-Config
+  Start-Sleep -Milliseconds 2500; Save-Picture 'rules-during'; Start-Sleep -Milliseconds 1500; $now = Read-Config
   if ($now.theme -ne 'light') { Trouble "rules: the theme is $($now.theme) while it is open" }
   if (-not (Get-Content $asked | Where-Object { $_ -like '*dpi --device mouse-1 --set 1600 --save*' })) { Trouble 'rules: the mouse was not told 1600' }
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -73,7 +74,7 @@ Use-Booki 'rules' @{ assistantAi = $true } {
   if ((Read-Config).theme -ne 'dark') { Trouble 'rules: after it was turned off, nothing went back' } else { Say 'rules: it goes back even after Booki was shut in the middle' }
   Start-Sleep -Seconds 3; if (Test-Path (Join-Path $data 'rules-on.json')) { Trouble 'rules: something is still on' }
 }
-Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_PREFS
+Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_PREFS, Env:BOOKI_DND
 Remove-Item Env:BOOKI_OPENLOGI
 
 # A folder of the downloads: whole when it opens, each thing in its place, and a

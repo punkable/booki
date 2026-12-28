@@ -79,6 +79,8 @@ pub(crate) struct Note {
     pub urgent: bool,
     /// News, and not the answer to what someone just did.
     pub news: bool,
+    /// It is only of this moment: later it would say what is over.
+    pub passing: bool,
     /// Written in place of the text.
     pub field: Option<String>,
     /// What it is, when that is not told by the rest of it.
