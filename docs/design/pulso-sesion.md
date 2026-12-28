@@ -46,3 +46,13 @@ Aprovechar la cola de eventos de app/src/bar/screen.rs y el registro de atajos s
 | Fallos | Simular pérdida del micrófono, falta de espacio, reinicio del dock, doble pulsación y cierre del juego. Recuperar el último tramo válido sin sobrescribir el original. |
 
 Los objetivos son criterios para un prototipo futuro. Aún no hay mediciones del grabador.
+
+## Segundo monitor y nombres acordados
+
+Un panel compacto se ancla sobre el dock secundario y ajusta su posición al borde, escala y espacio útil. Muestra el encuadre, el tiempo y medidores independientes por fuente, con silencio, pico retenido y aviso de saturación. El nivel procede de las muestras que entran en la mezcla tras aplicar volumen y silencio. Distinguir una señal silenciosa de una fuente desconectada.
+
+Probar una miniatura de 320 × 180 a 10 fps. Reutilizar la textura de captura en GPU y conservar solo el último fotograma disponible. No codificar ni capturar de nuevo para la vista previa. Si la GPU del segundo monitor es distinta, medir las transferencias. Reducir a 5 fps y después ocultar la miniatura antes de tocar la grabación. Mantener niveles y controles. Al pausar, borrar la miniatura. Comparar consumo con panel abierto, cerrado y sin miniatura.
+
+Ejemplo de archivo elegido: Carreras · 2026-12-28 18-04 · Toma 001.mp4. Fijar el nombre al iniciar cada toma con fecha local de inicio y número dentro de la sesión. Al grabar un monitor, identificar el juego en primer plano de ese monitor antes de mostrar los mandos. La clasificación de app/src/games.rs es una pista, no proporciona por sí sola un nombre fiable. Usar nombre verificado del producto o alias explícito. Ante dudas, usar Pantalla. No renombrar al cambiar de aplicación. No incluir títulos, rutas, identificadores de usuario ni nombres de documentos.
+
+Propuesta de biblioteca local: duración útil, resolución, códec efectivo, frecuencias reales por tramo, pistas, marcas, fotogramas perdidos y avisos de audio. No incrustar información privada adicional en el MP4. El nombre del juego será visible al compartir el archivo. Permitir nombres neutros y revisar también el nombre de carpeta.
