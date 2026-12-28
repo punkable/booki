@@ -22,6 +22,8 @@ pub(crate) enum Also {
     Timed(String, Hours),
     /// Who fills the mail, to be ticked and cleaned.
     Mail,
+    /// Something that Booki is to do by itself.
+    Rule(Value),
     /// Programs that may have a newer version; none said, all of them.
     Update(Vec<String>),
     /// Its name, its path and what it is told.
@@ -151,6 +153,16 @@ pub(crate) fn add(act: &Value, pins: &mut Vec<PinnedApp>, now: &Now) {
     task(act, pins, now);
 }
 
+/// The programs of the dock, by their name.
+fn programs(pins: &[PinnedApp]) -> Vec<(String, String)> {
+    let all = pins
+        .iter()
+        .flat_map(|pin| std::iter::once(pin).chain(&pin.children));
+    let all = all.filter(|pin| pin.kind == "app" && !pin.path.is_empty());
+    all.map(|pin| (pin.name.clone(), pin.path.clone()))
+        .collect()
+}
+
 /// Do in these pins what goes in them, and say all of it.
 pub(super) fn apply(
     acts: &[Value],
@@ -168,6 +180,15 @@ pub(super) fn apply(
                 let minutes = act["minutes"].as_f64().filter(|n| n.is_finite())?;
                 home(pins, "focus");
                 Some(Also::Timer((minutes.round() as i64).clamp(1, 180)))
+            }
+            "rule" => {
+                let known = crate::rules::Known {
+                    apps: programs(pins),
+                    profiles: profiles.to_vec(),
+                    lights: Vec::new(),
+                };
+                let said = short(&act["name"], 120).unwrap_or_default();
+                crate::rules::clean(act, &said, &known).map(Also::Rule)
             }
             "cleanMail" => {
                 home(pins, "mail");

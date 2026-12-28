@@ -34,6 +34,46 @@ Use-Booki 'logi' @{} {
   $told = Get-Content $asked; foreach ($want in '*dpi --device mouse-1 --set 1400 --save*', '*smartshift --device mouse-1 --mode free --save*') { if (-not ($told | Where-Object { $_ -like $want })) { Trouble "logi: it was not told $want" } }
   Say "logi: asked $($told.Count) times"
 }
+# A rule said in words: what OpenCode understands is kept off until it is looked
+# at; then it does what it says while Notepad is open, and undoes it after.
+Remove-Item $asked -ErrorAction SilentlyContinue
+$answers = Join-Path $made 'answers.txt'; Set-Content $answers '{"when":"app","app":"notepad","quiet":true,"theme":"light","pointer":1600}' -Encoding ascii
+$env:BOOKI_ANSWERS = $answers; $env:BOOKI_PREFS = 'rules'
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+$pins = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' })
+Use-Booki 'rules' @{ assistantAi = $true } {
+  Start-Sleep -Seconds 3; Save-Picture 'rules'
+  Click-Named 'When I play, no notifications*'; Start-Sleep -Milliseconds 700; Save-Picture 'rules-said'
+  Click-Named 'Make it'; Start-Sleep -Seconds 3; Save-Picture 'rules-made'
+  $rule = (Read-Config).rules.r1; Say "rules: kept $($rule | ConvertTo-Json -Compress)"
+  if ($rule.on -ne $false -or $rule.pointer -ne 1600 -or $rule.app -notlike '*notepad.exe') { Trouble 'rules: it is not kept as it was understood' }
+  $note = Start-Process notepad -PassThru; Start-Sleep -Seconds 7
+  if ((Read-Config).theme -ne 'dark') { Trouble 'rules: one that is off did something' }
+  $note | Stop-Process -Force -ErrorAction SilentlyContinue; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  Click-Named 'Turn it on'; Start-Sleep -Milliseconds 1500; Save-Picture 'rules-on'
+  Send-Keys '{ESC}'; Start-Sleep -Seconds 5
+  $null = Start-Process notepad -PassThru
+  foreach ($try in 1..30) { Start-Sleep -Milliseconds 500; if ((Read-Config).theme -eq 'light') { break } }; Start-Sleep -Milliseconds 600; Save-Picture 'rules-begins'
+  Start-Sleep -Seconds 4; $now = Read-Config
+  if ($now.theme -ne 'light') { Trouble "rules: the theme is $($now.theme) while it is open" }
+  if (-not (Get-Content $asked | Where-Object { $_ -like '*dpi --device mouse-1 --set 1600 --save*' })) { Trouble 'rules: the mouse was not told 1600' }
+  Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  foreach ($try in 1..30) { Start-Sleep -Milliseconds 500; if ((Read-Config).theme -eq 'dark') { break } }; Start-Sleep -Seconds 4; Save-Picture 'rules-ends'
+  if ((Read-Config).theme -ne 'dark') { Trouble 'rules: the theme did not go back' }
+  if (-not (Get-Content $asked | Where-Object { $_ -like '*dpi --device mouse-1 --set 1200 --save*' })) { Trouble 'rules: the mouse did not go back' }
+  Say "rules: $((Get-Content $asked | Where-Object { $_ -like '*--set*' }) -join ' | ')"
+  # Turned off in the middle of it, and Notepad shut meanwhile: it goes back all the same.
+  $null = Start-Process notepad -PassThru
+  foreach ($try in 1..30) { Start-Sleep -Milliseconds 500; if ((Read-Config).theme -eq 'light') { break } }; Start-Sleep -Seconds 4
+  Stop-Process -Id $running.Id -Force; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+  if ((Read-Config).theme -ne 'light') { Trouble 'rules: it did not begin again' }
+  if (-not (Test-Sealed (Join-Path $data 'rules-on.json'))) { Trouble 'rules: what is on is there to be read' }
+  $script:running = Start-Process -FilePath $Program -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $Out 'rules-again.log')
+  foreach ($try in 1..50) { Start-Sleep -Milliseconds 500; if ((Read-Config).theme -eq 'dark') { break } }
+  if ((Read-Config).theme -ne 'dark') { Trouble 'rules: after it was turned off, nothing went back' } else { Say 'rules: it goes back even after Booki was shut in the middle' }
+  Start-Sleep -Seconds 3; if (Test-Path (Join-Path $data 'rules-on.json')) { Trouble 'rules: something is still on' }
+}
+Remove-Item Env:BOOKI_ANSWERS, Env:BOOKI_PREFS
 Remove-Item Env:BOOKI_OPENLOGI
 
 # A folder of the downloads: whole when it opens, each thing in its place, and a
@@ -91,6 +131,8 @@ $form.add_DragEnter({ param($from, $drag) $drag.Effect = 'Copy' })
 $form.add_DragDrop({ param($from, $drag)
   $files = $drag.Data.GetData('FileDrop'); $text = $drag.Data.GetData('UnicodeText')
   if ($files) { Add-Content $Took "file $((Get-Item $files[0]).Length) $($files[0])" } else { Add-Content $Took "text $text" } })
+# The console is minimised, and Windows would do the same with the first window.
+$form.add_Shown({ $form.WindowState = 'Minimized'; $form.WindowState = 'Normal'; $form.Activate() })
 [System.Windows.Forms.Application]::Run($form)
 '@
   $taker = Start-Process pwsh -PassThru -WindowStyle Minimized -ArgumentList '-NoProfile', '-STA', '-File', "`"$script`"", "`"$took`""

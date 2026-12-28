@@ -107,6 +107,8 @@ mod pretend;
 #[cfg(windows)]
 pub(crate) use prefs_stage::NEWS;
 #[cfg(windows)]
+mod prefs_rules;
+#[cfg(windows)]
 mod prefs_stage;
 #[cfg(windows)]
 mod prefs_talk;
@@ -159,7 +161,7 @@ pub(crate) use notes::{Button, Note, Tone};
 pub(crate) use sheet::{Act, Kind};
 pub(crate) use skin::World;
 use std::sync::atomic::{AtomicBool, Ordering};
-pub(crate) use wishes::Later;
+pub(crate) use wishes::{app_named, Later};
 
 /// What the rest of Booki asks of the bar.
 #[derive(Debug)]

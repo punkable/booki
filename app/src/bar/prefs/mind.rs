@@ -131,6 +131,7 @@ fn helps(to: &mut Build) {
             Part::Write => ("aiHelp.write", "help.write", "help.writeHint"),
             Part::Ideas => ("aiHelp.ideas", "help.ideas", "help.ideasHint"),
             Part::Mail => ("aiHelp.mail", "help.mail", "help.mailHint"),
+            Part::Rules => ("aiHelp.rules", "help.rules", "help.rulesHint"),
         };
         to.toggle(path, true, to.t(label), to.t(hint));
     }

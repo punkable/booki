@@ -1567,6 +1567,7 @@ impl Stage {
         match act {
             Act::Clip(clip) => self.use_clip(clip),
             Act::Post(post) => self.use_post(post),
+            Act::RuleStop(id) => crate::rules::stop(id),
             Act::Talks(talk) => self.use_talk(talk),
             Act::New(new) => self.use_fresh(new),
             Act::Focus(window) => {

@@ -553,6 +553,7 @@ impl Stage {
                 }
                 Also::Profile(name) => self.run(Act::Profile(name), Held::default()),
                 Also::Mail => self.clean_mail(),
+                Also::Rule(rule) => self.accept_rule(rule),
                 Also::Timer(minutes) => {
                     let now = super::screen::now();
                     self.change(|pins| {

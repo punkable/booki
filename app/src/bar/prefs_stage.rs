@@ -99,6 +99,10 @@ pub(crate) enum Fact {
     /// A colour of the screen, for the accent or for a pin.
     Colour(String, bool),
     Shelf(prefs::Shelf),
+    /// The profiles of the lights, and whether a mouse can be told its speed.
+    Handles(Option<Vec<String>>, bool),
+    /// What was said to be done by itself, and what OpenCode understood.
+    Ruled(String, Result<Value, String>),
     Ideas(Vec<home::Idea>),
     Summary(crate::rhythms::Summary),
     /// What OpenCode thought of, from that summary.
@@ -322,6 +326,9 @@ impl Stage {
             if open.state.pin.is_some() || open.state.draft.is_some() {
                 now["pin"] = style.unwrap_or_else(|| json!({}));
             }
+            if let Some(id) = &open.state.rule {
+                now["rule"] = now["rules"][id.as_str()].clone();
+            }
         }
         now
     }
@@ -514,6 +521,12 @@ impl Stage {
                 });
             }
             "profiles" => ask_profiles(),
+            "rules" => {
+                ask_profiles();
+                ask_shelf(false);
+                self.ask_ready();
+                super::prefs_rules::ask();
+            }
             "plugins" => ask_tools(),
             "assistant" => {
                 if let Some(open) = &mut self.desk.prefs {
@@ -612,6 +625,8 @@ impl Stage {
             Fact::Senders(all) => facts.senders = all,
             Fact::Colour(colour, own) => return self.wear_colour(&colour, own),
             Fact::Shelf(shelf) => facts.shelf = Some(shelf),
+            Fact::Handles(lights, mice) => (facts.lights, facts.mice) = (lights, mice),
+            Fact::Ruled(text, answer) => return self.ruled(text, answer),
             Fact::Ideas(mut all) => {
                 // What was thought of stays while its page is looked at.
                 let thought = facts.ideas.drain(..).filter(|one| !one.why.is_empty());
@@ -837,6 +852,9 @@ impl Stage {
                             // The key was refused, and is another one now.
                             "key" => self.desk.chat.talk.trouble = None,
                             "agenda" => super::agenda::hush(),
+                            path @ ("rule.name" | "rule.from" | "rule.to") => {
+                                self.write_rule(path, &written);
+                            }
                             path @ ("hours.from" | "hours.to") => {
                                 if let Some(at) = super::chores::time_of(&written) {
                                     let path = match path {
@@ -873,6 +891,7 @@ impl Stage {
                         "city" => self.find_city(),
                         "agenda" => self.do_pref("agenda-add", String::new()),
                         "ask" => self.do_pref("ask", String::new()),
+                        "rule.say" => self.do_pref("rule-say", String::new()),
                         "key" => self.do_pref("key-give", String::new()),
                         "copy.word" => self.do_pref("backup-lock", String::new()),
                         "carry.word"
@@ -1430,6 +1449,12 @@ impl Stage {
         if let Some(key) = path.strip_prefix("pin.") {
             return self.set_style(key, value);
         }
+        if let Some(key) = path.strip_prefix("rule.") {
+            return match key.starts_with('@') {
+                true => self.set_rule_program(key, &value),
+                false => self.set_rule(key, value),
+            };
+        }
         let mut now = self.prefs_now();
         let whole = path.split('.').next().unwrap_or(path);
         build::put(&mut now, path, value);
@@ -1667,6 +1692,11 @@ impl Stage {
                     let kept = kept.and_then(serde_json::Value::as_str).unwrap_or("");
                     open.state.written = kept.into();
                     open.state.heard = "notchLive.rest".into();
+                }
+                if field == "rule.name" {
+                    let id = open.state.rule.as_deref().unwrap_or("");
+                    let name = self.cfg.rules.get(id).and_then(|one| one["name"].as_str());
+                    open.state.written = name.unwrap_or("").into();
                 }
                 if field == "pin.name" {
                     let pin = open.state.subject();
@@ -1951,6 +1981,7 @@ impl Stage {
             }
             "tool-get" | "tool-gone" | "tool-pin" | "tool-see" | "tool-site" | "tool-page"
             | "terms-yes" | "terms-no" | "lamps-profile" => return self.do_tool(what, about),
+            what if prefs::rules::DOES.contains(&what) => return self.do_rule(what, about),
             what if prefs::ask::DOES.contains(&what) => {
                 return self.do_talk(what, &about);
             }

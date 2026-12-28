@@ -129,6 +129,11 @@ fn rgb_file() -> std::path::PathBuf {
     crate::config::config_dir().join("rgb-profile.txt")
 }
 
+/// The profile put on last from Booki; empty: out. None: none was.
+pub(crate) fn rgb_now() -> Option<String> {
+    std::fs::read_to_string(rgb_file()).ok()
+}
+
 /// The profile put on last from Booki, as its card says it.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn rgb_last() -> String {

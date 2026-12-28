@@ -14,7 +14,7 @@ export const SEARCH_INDEX = [
   ["be.taskbarFollow", "dock"],
   ["notices.devices", "notch"], ["notices.updates", "notch"], ["activity.title", "activity"], ["assist.title", "assistant"], ["mind.page", "mind"], ["assist.model", "mind"], ["assist.global", "mind"], ["assist.quota", "mind"], ["assist.sends", "mind"], ["help.title", "mind"], ["learn.on", "learning"], ["learn.next", "learning"], ["learn.week", "learning"], ["look.tiles", "appearance"], ["learn.known", "learning"], ["learn.forget", "learning"],
   ["plugins.title", "plugins"], ["tab.widgets", "widgets"], ["overhaul.appsFolders", "apps"],
-  ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "profiles"], ["sc.positions", "system"], ["faq.link.data", "system"],
+  ["ap.language", "system"], ["be.autostart", "system"], ["sc.toggle", "system"], ["sc.launcher", "system"], ["autoProf.title", "profiles"], ["rules.title", "rules"], ["rules.say", "rules"], ["sc.positions", "system"], ["faq.link.data", "system"],
   ["updates.title", "updates"], ["updates.auto", "updates"], ["updates.past", "updates"], ["tab.profiles", "profiles"], ["ap.backup", "profiles"], ["backup.auto", "profiles"], ["gen.captureVisible", "system"], ["gen.ctxMenu", "system"],
   ["overhaul.diagnostics", "system"], ["faq.title", "about"], ["ab.title", "about"], ["act.reset", "system"],
 ];
@@ -47,6 +47,7 @@ export const SEARCH_ALIASES = {
   "plugins.title": "plugins complementos instalar quitar configurar headsetcontrol audio yt-dlp descargas winget actualizaciones openrgb iluminacion librehardwaremonitor sensores temperaturas",
   "ap.theme": "tema theme claro oscuro light dark modo mode",
   "ap.accent": "color colour acento accent fondo wallpaper pantone paleta palette",
+  "rules.title": "reglas regla automatico automatizar automatizacion rule rules automation cuando when juego game auriculares noche bateria si pasa solo regel regle regra",
   "themes.title": "color colour colores windows barra tareas taskbar fondo pantalla wallpaper acento accent automatico automatic tema theme paleta palette cuentagotas dropper",
   "dock.intensity": "intensidad solidez opacity opacidad translucidez translucency translucent mica acrylic material cristal vidrio glass",
   "surface.color": "color cristal tint tinta fondo glass tint surface background barra tareas taskbar wallpaper",

@@ -196,6 +196,8 @@ pub(crate) fn put_on(mut cfg: Config) -> Result<Config, String> {
     let live = config::load();
     cfg.profile_rules = live.profile_rules;
     cfg.app_notices = live.app_notices;
+    // One that somebody else wrote could open programs here.
+    cfg.rules = live.rules;
     cfg.last_profile = live.last_profile;
     cfg.backup_folder = live.backup_folder;
     apply_config_snapshot(cfg)

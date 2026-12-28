@@ -111,7 +111,7 @@ $titles = @{ home = 'Home'; apps = 'Apps & folders'; widgets = 'Widgets'; dock =
 $script:shut = 0
 $names = Get-Content (Join-Path $PSScriptRoot '../app/src/bar/words.json') -Raw | ConvertFrom-Json -AsHashtable
 $text = $names['en']['text']
-$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; mind = 'mind.page'; assistant = 'assist.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; updates = 'updates.title'; system = 'overhaul.system'; about = 'ab.title' }
+$keys = @{ home = 'overhaul.home'; apps = 'overhaul.appsFolders'; widgets = 'tab.widgets'; dock = 'tab.dock'; notch = 'notch.section'; appearance = 'tab.appearance'; profiles = 'tab.profiles'; mind = 'mind.page'; assistant = 'assist.title'; rules = 'rules.title'; activity = 'activity.title'; learning = 'learn.title'; plugins = 'plugins.title'; updates = 'updates.title'; system = 'overhaul.system'; about = 'ab.title' }
 foreach ($page in @($keys.Keys)) { $titles[$page] = $text[$keys[$page]] }
 $titles['widgets'] = $text['strip.widgetsMore']
 

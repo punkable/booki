@@ -79,6 +79,7 @@ mod recent_files;
 mod recovery;
 mod reminders;
 mod rhythms;
+mod rules;
 mod running;
 mod sealed;
 mod sensors;
@@ -246,6 +247,7 @@ fn begin() {
     #[cfg(windows)]
     capture_use::start();
     auto_profile::start();
+    rules::start();
     history::start();
     running::start();
     bar::begin();

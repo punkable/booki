@@ -6,7 +6,7 @@ use std::path::Path;
 
 /// The files that tell something of the person. The settings, with the dock,
 /// the notes and the tasks, are sealed by who writes them.
-const PERSONAL: [&str; 13] = [
+const PERSONAL: [&str; 14] = [
     "activity.json",
     "app-usage.json",
     "assistant-before.json",
@@ -15,6 +15,7 @@ const PERSONAL: [&str; 13] = [
     "file-tray.json",
     "foresight.json",
     "habits.json",
+    "rules-on.json",
     "launcher-picks.json",
     "notch-manners.json",
     "opencode-plan.json",

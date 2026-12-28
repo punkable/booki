@@ -12,7 +12,7 @@ const LOOK: Duration = Duration::from_secs(30);
 /// A game and the headphones are not waited for as long as an hour is.
 const SOON: Duration = Duration::from_secs(4);
 /// Looking at something else for a while is still playing.
-const STILL: Duration = Duration::from_secs(90);
+pub(crate) const STILL: Duration = Duration::from_secs(90);
 
 /// Why a profile is put on by itself.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,7 +96,12 @@ fn in_schedule(rules: &ProfileRules, now: &Moment) -> bool {
     ) else {
         return false;
     };
-    let on = |day: u8| rules.schedule_days.contains(&day);
+    between(from, to, &rules.schedule_days, now)
+}
+
+/// Between two times, in minutes, of the days it begins on.
+pub(crate) fn between(from: u32, to: u32, days: &[u8], now: &Moment) -> bool {
+    let on = |day: u8| days.contains(&day);
     if from < to {
         on(now.day) && (from..to).contains(&now.minute)
     } else if from == to {
@@ -132,7 +137,7 @@ fn wanted(
     Some((why.profile(rules).to_string(), why))
 }
 
-fn plays() -> bool {
+pub(crate) fn plays() -> bool {
     #[cfg(windows)]
     let dock = crate::dock_window::anchor();
     #[cfg(not(windows))]
@@ -140,7 +145,7 @@ fn plays() -> bool {
     crate::win::foreground_place(dock) == "game"
 }
 
-fn worn() -> bool {
+pub(crate) fn worn() -> bool {
     #[cfg(windows)]
     let on = crate::win::headphones_on();
     #[cfg(not(windows))]

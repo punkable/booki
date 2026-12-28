@@ -492,6 +492,9 @@ pub struct Config {
     /// What the mouse does on the dock besides pressing: each gesture → bool.
     #[serde(default)]
     pub gestures: serde_json::Map<String, serde_json::Value>,
+    /// What Booki does by itself when something happens (rules.rs).
+    #[serde(default)]
+    pub rules: serde_json::Map<String, serde_json::Value>,
     /// Music in the notch: "brief" (a few seconds per track) or "playing"
     /// (the whole time something plays).
     #[serde(default = "default_notch_music")]
@@ -685,6 +688,7 @@ impl Default for Config {
             notch_agents: true,
             notch_live: serde_json::Map::new(),
             gestures: serde_json::Map::new(),
+            rules: serde_json::Map::new(),
             notch_music: default_notch_music(),
             reveal_delay: default_reveal_delay(),
             hide_for_apps: Vec::new(),

@@ -24,9 +24,11 @@ pub(crate) enum Part {
     Ideas,
     /// A mail that is open, or who fills the mail.
     Mail,
+    /// What is to be done by itself, in their words.
+    Rules,
 }
 impl Part {
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Search,
         Self::Write,
         Self::Clip,
@@ -34,6 +36,7 @@ impl Part {
         Self::Files,
         Self::Ideas,
         Self::Mail,
+        Self::Rules,
     ];
     /// Its name in the settings (`aiHelp.search`).
     pub(crate) fn key(self) -> &'static str {
@@ -45,6 +48,7 @@ impl Part {
             Self::Write => "write",
             Self::Ideas => "ideas",
             Self::Mail => "mail",
+            Self::Rules => "rules",
         }
     }
 }

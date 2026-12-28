@@ -116,6 +116,14 @@ fn look() -> Open {
     let pins = owners(&app_pins(&config::snapshot().pinned), &windows);
     Open { windows, pins }
 }
+/// Those of these that have a window now, by their id.
+pub(crate) fn among(pins: &[PinnedApp]) -> std::collections::BTreeSet<String> {
+    if pins.is_empty() {
+        return Default::default();
+    }
+    let all = owners(&app_pins(pins), &win::list_windows());
+    all.into_keys().collect()
+}
 pub(crate) async fn open_apps() -> Open {
     crate::util::blocking(look).await.unwrap_or_default()
 }

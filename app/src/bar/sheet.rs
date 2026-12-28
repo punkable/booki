@@ -89,6 +89,8 @@ pub(crate) enum Act {
     Task(String, String, bool),
     /// What another app said.
     OpenNotice(String, u32),
+    /// A rule is not for this time.
+    RuleStop(String),
     AskEmptyBin,
     /// More colours, or more drawings, to choose from.
     Unfold(&'static str),

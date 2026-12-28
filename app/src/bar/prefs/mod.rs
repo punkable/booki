@@ -12,6 +12,7 @@ pub(crate) mod mind;
 mod pages;
 pub(crate) mod parts;
 pub(crate) mod profiles;
+pub(crate) mod rules;
 pub(crate) mod start;
 mod strip;
 pub(crate) mod themes;
@@ -114,6 +115,10 @@ pub(crate) struct Facts {
     /// What it took before this window was open, in megabytes.
     pub rest: Option<u64>,
     pub profiles: Option<Vec<profiles::Profile>>,
+    /// The profiles of the lights, with OpenRGB; and a mouse whose speed can be
+    /// told, with OpenLogi.
+    pub lights: Option<Vec<String>>,
+    pub mice: bool,
     pub copy: crate::keeper::How,
     /// Profiles that were deleted: what brings them back, and their name.
     pub deleted: Vec<(String, String)>,
@@ -204,6 +209,11 @@ pub(crate) struct Prefs {
     /// The profile that is being named.
     pub about: String,
     pub review: Option<profiles::Review>,
+    /// The rule that is open, whether what was said is being understood, and
+    /// why it was not.
+    pub rule: Option<String>,
+    pub rule_thinks: bool,
+    pub rule_wrong: Option<String>,
     /// Something waits for a yes: installing one of the plugins, or "far".
     pub asks: Option<String>,
     pub talk: ask::Talk,
@@ -265,6 +275,9 @@ impl Default for Prefs {
             heard: "notchLive.song".into(),
             about: String::new(),
             review: None,
+            rule: None,
+            rule_thinks: false,
+            rule_wrong: None,
             asks: None,
             talk: ask::Talk::default(),
             carry: carry::Carry::default(),
@@ -292,6 +305,7 @@ const GROUPS: [(&str, &[Page]); 4] = [
         &[
             ("mind", "mind.page", "sparkles", "#a97a08"),
             ("assistant", "assist.title", "lib:chat", "#8a55c8"),
+            ("rules", "rules.title", "zap", "#c06a2a"),
             ("plugins", "plugins.title", "plugins", "#3a8a4d"),
         ],
     ),

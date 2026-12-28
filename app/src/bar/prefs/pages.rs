@@ -44,6 +44,7 @@ pub(super) fn page(to: &mut Build) {
         "parts" => super::parts::page(to),
         "menus" => super::parts::menus(to),
         "profiles" => super::profiles::page(to),
+        "rules" => super::rules::page(to),
         "plugins" => super::tools::page(to),
         "mind" => super::mind::page(to),
         "assistant" => super::ask::page(to),

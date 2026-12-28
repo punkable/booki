@@ -953,6 +953,13 @@ fn brings(to: &Build, one: &Also) -> (&'static str, String) {
         Also::Note(text) => ("note", "assist.do.note", text.clone()),
         Also::Timer(minutes) => ("timer", "assist.do.timer", minutes.to_string()),
         Also::Mail => ("mail", "assist.do.mail", String::new()),
+        Also::Rule(rule) => {
+            let Some(rule) = crate::rules::Rule::of("new", rule) else {
+                return ("zap", String::new());
+            };
+            let (waits, told) = (rule.waits(to.words), rule.told(to.words));
+            return ("zap", format!("{waits}: {told}"));
+        }
         Also::Profile(name) => ("copy", "assist.do.profile", name.clone()),
         Also::Born(name, None) => ("copy", "assist.do.born", name.clone()),
         Also::Born(name, Some(at)) => {
