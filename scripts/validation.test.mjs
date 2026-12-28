@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { privateThings } from "./check-publication.mjs";
+import { lacks } from "./needs.mjs";
 import { releaseVisibility } from "./release-visibility.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "prepare-release.mjs");
@@ -69,6 +70,14 @@ test("bundle validation asks for the installer and refuses one of another editio
     rmSync(join(folder, `Booki_${version}_x64-setup.exe`));
     assert.throws(check, /Missing x64/);
   } finally { cleanup(dir); }
+});
+
+test("a program that a new Windows cannot open is not packed", () => {
+  const program = (...names) => Buffer.from(["MZ", "kernel32.dll", ...names, "\u00ff"].join("\0"), "latin1");
+  assert.deepEqual(lacks(program("VCRUNTIME140.dll", "vcruntime140_1.dll", "VCRUNTIME140.dll")), ["vcruntime140.dll", "vcruntime140_1.dll"]);
+  assert.deepEqual(lacks(program("MSVCP140.dll")), ["msvcp140.dll"]);
+  assert.deepEqual(lacks(program("ntdll.dll", "api-ms-win-core-synch-l1-2-0.dll")), []);
+  assert.match(readFileSync(new URL("../.cargo/config.toml", import.meta.url), "utf8"), /\+crt-static/);
 });
 
 test("the newest three versions stay public and older ones are withdrawn", () => {

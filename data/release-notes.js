@@ -28,7 +28,7 @@ export function currentRelease() {
     { icon: "zap", title: t("rules.title"), notes: [t("release270.says"), t("release270.byhand"), t("release270.back")] },
     { icon: "clipboard", title: t("w.clipboard"), notes: [t("release270.cards"), t("release270.keeps")] },
     { icon: "grid", title: t("release270.programs"), notes: [t("release270.mail"), t("release270.chats"), t("release270.mice")] },
-    { icon: "shield", title: t("release270.calm"), notes: [t("release270.film"), t("release270.gestures"), t("release270.folders"), t("release270.corners")] },
+    { icon: "shield", title: t("release270.calm"), notes: [t("release270.opens"), t("release270.film"), t("release270.gestures"), t("release270.folders"), t("release270.corners")] },
   ] };
 }
 function release260() {

@@ -11,6 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { opensAnywhere } from "./needs.mjs";
 
 // The installer's maker calls this with the uninstaller it has just made: it is
 // taken out to be signed, or the signed one is put in its place.
@@ -42,6 +43,7 @@ if (!option("--seal")) {
   }
   const made = join(process.env.CARGO_TARGET_DIR || join("app", "target"), target, "release");
   const program = from ? join(from, "booki-dock.exe") : resolve(made, "booki-dock.exe");
+  opensAnywhere(program);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   const defines = { NAME: name, ID: id, KEYS: keys, VERSION: version, PROGRAM: program, ICONS: resolve("app", icons), OUT: out, SIZE: Math.ceil(statSync(program).size / 1024) + 200 };

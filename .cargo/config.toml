@@ -1,0 +1,4 @@
+# All that Booki needs is inside the program. Without this it looks for
+# VCRUNTIME140.dll, which a new Windows does not have, and does not even open.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

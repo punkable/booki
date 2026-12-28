@@ -1,4 +1,5 @@
 export default {
+  "release270.opens": "O Booki abre também em um Windows recém-instalado: não procura mais um arquivo da Microsoft que alguns PCs não têm.",
   "release270.headline": "Ele faz sozinho e deixa tudo como estava",
   "release270.g1": "Regras, com as suas palavras",
   "release270.g1t": "“Quando eu jogar, sem avisos e o mouse a 1600.” Diga uma vez; ao terminar, tudo volta.",

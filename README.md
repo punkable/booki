@@ -226,6 +226,7 @@ It does it by itself, and gives it all back
 - Mail: the last of Godwit, in short, with an answer to begin with, and who fills your mail, to clean it with a way back. Booki never sends one.
 - Messages: the last of ZapFast or WhatsApp, from the notices of Windows, only if you turn it on, and never on the disk. Meetings: what came out of them in Anarlog, and its tasks to yours.
 - OpenLogi: the battery and the speed of your Logitech mouse, on the dock. OpenRGB: your lights change without opening its window. The page of plugins has only what gives Booki something.
+- Booki opens on a freshly installed Windows too: it no longer looks for a Microsoft file that some PCs do not have.
 - A click on the notch no longer moves the film you are watching: its bar only shows where it is. If you want to move it, choose it in Notch.
 - A double click by habit counts as one, the gestures can be turned off, and you choose what the notch shows when you listen, when you watch and at rest.
 - Folders open whole and in order, with the folders first, and going into one no longer moves things about.
