@@ -163,19 +163,12 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
 }
 pub(super) fn page(to: &mut Build) {
     let editor = to.state.page == "estudio";
-    let (title, hint, available) = if editor {
-        (
-            "Estudio",
-            "pulso.edit",
-            option_env!("BOOKI_ESTUDIO_SHA256").is_some(),
-        )
+    let (title, hint) = if editor {
+        ("Estudio", "pulso.edit")
     } else {
-        (
-            "Pulso",
-            "widget.pulsoDesc",
-            option_env!("BOOKI_PULSO_SHA256").is_some(),
-        )
+        ("Pulso", "widget.pulsoDesc")
     };
+    let installed = crate::media_update::status(editor);
     to.title(
         if editor {
             "pulso-estudio"
@@ -200,8 +193,47 @@ pub(super) fn page(to: &mut Build) {
         to.end("");
         return;
     }
-    if !available {
-        to.notice(0, to.t("pulso.build"), None);
+    if !active.active() && !EXPORTING.load(Ordering::Acquire) {
+        to.open();
+        if crate::media_update::busy() {
+            to.notice(0, to.t("pulso.wait"), None);
+        } else {
+            let label = installed
+                .version
+                .as_ref()
+                .map_or_else(|| title.to_string(), |v| format!("{title}  ·  {v}"));
+            to.button(
+                (&label, to.t("media.hint")),
+                to.t(if installed.version.is_some() {
+                    "media.update"
+                } else {
+                    "media.install"
+                }),
+                Kind::Plain,
+                call(
+                    "media-command",
+                    if editor {
+                        "UPDATE-ESTUDIO"
+                    } else {
+                        "UPDATE-PULSO"
+                    },
+                ),
+            );
+            if installed.rollback {
+                to.button(
+                    (to.t("media.previous"), ""),
+                    to.t("media.restore"),
+                    Kind::Plain,
+                    call(
+                        "media-command",
+                        if editor { "BACK-ESTUDIO" } else { "BACK-PULSO" },
+                    ),
+                );
+            }
+        }
+        to.end("");
+    }
+    if installed.version.is_none() {
         return;
     }
     if (editor || !active.active())

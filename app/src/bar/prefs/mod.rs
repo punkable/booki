@@ -761,8 +761,14 @@ pub(crate) mod tests {
         let mut now = usual();
         now["mediaTools"] = json!({"pulso":true,"estudio":true,"mic":true,"vertical":true});
         for (page, built) in [
-            ("pulso", option_env!("BOOKI_PULSO_SHA256").is_some()),
-            ("estudio", option_env!("BOOKI_ESTUDIO_SHA256").is_some()),
+            (
+                "pulso",
+                crate::media_update::status(false).version.is_some(),
+            ),
+            (
+                "estudio",
+                crate::media_update::status(true).version.is_some(),
+            ),
         ] {
             let mut prefs = Prefs {
                 page,

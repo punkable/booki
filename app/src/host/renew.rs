@@ -152,6 +152,9 @@ fn plain(text: &str) -> Result<String, String> {
 pub(crate) fn is_ours(one: &Newer, file: &[u8]) -> Result<(), String> {
     check(file, &one.signature, KEY)
 }
+pub(crate) fn verify_component(file: &[u8], signature: &str) -> Result<(), String> {
+    check(file, signature, KEY)
+}
 fn check(file: &[u8], signature: &str, key: &str) -> Result<(), String> {
     let key = PublicKey::decode(&plain(key)?).map_err(|e| e.to_string())?;
     let signature = Signature::decode(&plain(signature)?).map_err(|e| e.to_string())?;

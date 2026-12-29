@@ -233,7 +233,7 @@ mod worker {
     };
     use super::*;
     use crate::{config, host, plugins};
-    use sha2::{Digest, Sha256};
+
     use std::{
         io::{BufRead, BufReader, Write},
         os::windows::process::CommandExt,
@@ -264,21 +264,8 @@ mod worker {
         ));
     }
     fn binary(editor: bool) -> Option<Command> {
-        // Preview builds embed the exact hashes of their two sibling binaries.
-        // Never resolve a worker from PATH, an imported profile or a project.
-        let (name, expected) = if editor {
-            ("booki-estudio.exe", option_env!("BOOKI_ESTUDIO_SHA256")?)
-        } else {
-            ("booki-pulso.exe", option_env!("BOOKI_PULSO_SHA256")?)
-        };
-        let dir = std::env::current_exe().ok()?.parent()?.join("media");
-        let path = dir.join(name);
-        let mut hash = Sha256::new();
-        std::io::copy(&mut std::fs::File::open(&path).ok()?, &mut hash).ok()?;
-        if !format!("{:x}", hash.finalize()).eq_ignore_ascii_case(expected) {
-            return None;
-        }
-
+        let path = crate::media_update::executable(editor)?;
+        let dir = path.parent()?.to_path_buf();
         let mut cmd = Command::new(path);
         cmd.creation_flags(0x08000000)
             .current_dir(dir)
@@ -610,6 +597,21 @@ mod worker {
     pub(in crate::bar) fn dispatch(action: &str, opts: config::MediaTools) {
         let current = state();
         match action {
+            "UPDATE-PULSO" | "UPDATE-ESTUDIO" | "BACK-PULSO" | "BACK-ESTUDIO" => {
+                let editor = action.ends_with("ESTUDIO");
+                if current.active()
+                    || TESTING.load(Ordering::Acquire)
+                    || EXPORTING.load(Ordering::Acquire)
+                {
+                    know(Fact::Told(0, "media.busy"));
+                    return;
+                }
+                crate::media_update::start(editor, action.starts_with("BACK-"), |ok, key| {
+                    know(Fact::Told(if ok { 1 } else { 3 }, key));
+                    tell(Tell::Studio);
+                });
+                tell(Tell::Studio);
+            }
             "DEVICES" => devices(),
             "LEVELS" | "LISTEN"
                 if opts.pulso

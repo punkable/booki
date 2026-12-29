@@ -56,6 +56,7 @@ mod leftovers;
 mod look;
 mod make_room;
 mod media;
+mod media_update;
 mod metrics;
 mod native_text;
 mod notch_manners;
