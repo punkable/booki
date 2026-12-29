@@ -1,4 +1,11 @@
 export default {
+  "release302.headline": "Enregistrement et mises à jour",
+  "release302.g1": "Dossier de secours",
+  "release302.g1t": "Si Vidéos est indisponible, Pulso vous avertit et utilise Booki Recordings dans votre dossier personnel. Les dossiers personnalisés sont conservés.",
+  "release302.g2": "Depuis le dock",
+  "release302.g2t": "Ouvrez le dossier après la prise ou choisissez-en un autre en cas d’erreur d’écriture.",
+  "release302.g3": "Modules",
+  "release302.g3t": "La mise à jour de Booki inclut Pulso et Estudio si les modules sont installés et activés. Vous pouvez choisir le mode manuel.",
   "release301.headline": "Enregistrer depuis le dock",
   "release301.g1": "Plein écran",
   "release301.g1t": "Le bouton rouge de Pulso permet de filmer l’écran principal ou de choisir une fenêtre sans ouvrir les réglages.",

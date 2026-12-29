@@ -367,6 +367,50 @@ fn change(editor: bool, rollback: bool) -> Result<&'static str> {
     }
     Ok("media.done")
 }
+pub(crate) fn upgrading(previous: &str, current: &str) -> bool {
+    matches!((version(previous), version(current)), (Some(a), Some(b)) if a < b)
+}
+
+fn eligible(
+    opts: &crate::config::MediaTools,
+    editor: bool,
+    current: Option<Version>,
+    previous: Option<Version>,
+) -> bool {
+    let active = if editor { opts.estudio } else { opts.pulso };
+    // A newer previous slot means the user deliberately rolled back.
+    active && !opts.manual_updates && current.is_some_and(|v| previous.is_none_or(|old| old <= v))
+}
+
+fn invalidate(editor: bool) {
+    if let Some(info) = INFO.get() {
+        info.lock().unwrap_or_else(|e| e.into_inner())[editor as usize] = None;
+    }
+}
+
+// Called from a background thread only after Booki itself advances. Each signed
+// slot remains launchable until the new binary has passed its protocol probe.
+pub(crate) fn sync_installed(editor: bool, opts: &crate::config::MediaTools) -> Result<bool> {
+    if BUSY.swap(true, Ordering::AcqRel) {
+        return Err("media.busy");
+    }
+    let result = (|| {
+        let dir = root(editor).ok_or("media.write")?;
+        let slots = load(&dir)?;
+        let read = |slot: &Signed| slot.read(editor).map(|(_, v)| v);
+        let current = slots.current.as_ref().map(read).transpose()?;
+        let previous = slots.previous.as_ref().map(read).transpose()?;
+        if !eligible(opts, editor, current, previous) {
+            return Ok(false);
+        }
+        let changed = change(editor, false)? == "media.done";
+        invalidate(editor);
+        Ok(changed)
+    })();
+    BUSY.store(false, Ordering::Release);
+    result
+}
+
 pub(crate) fn start(
     editor: bool,
     rollback: bool,
@@ -377,9 +421,7 @@ pub(crate) fn start(
     }
     std::thread::spawn(move || {
         let result = change(editor, rollback);
-        if let Some(info) = INFO.get() {
-            info.lock().unwrap_or_else(|e| e.into_inner())[editor as usize] = None;
-        }
+        invalidate(editor);
         BUSY.store(false, Ordering::Release);
         match result {
             Ok(msg) => done(true, msg),
@@ -390,6 +432,27 @@ pub(crate) fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_upgrade_enabled_installed_components_on_a_new_booki() {
+        assert!(upgrading("3.0.1", "3.0.2"));
+        assert!(!upgrading("", "3.0.2"));
+        assert!(!upgrading("3.0.2", "3.0.2"));
+        assert!(!upgrading("3.0.2", "3.0.1"));
+        let v = Some([0, 1, 1]);
+        let mut opts = crate::config::MediaTools {
+            pulso: true,
+            ..Default::default()
+        };
+        assert!(eligible(&opts, false, v, None));
+        assert!(!eligible(&opts, true, v, None));
+        assert!(!eligible(&opts, false, None, None));
+        assert!(!eligible(&opts, false, v, Some([0, 1, 2])));
+        opts.estudio = true;
+        assert!(eligible(&opts, true, v, Some([0, 1, 0])));
+        opts.manual_updates = true;
+        assert!(!eligible(&opts, true, v, None));
+    }
+
     #[test]
     fn selects_a_public_tag_and_prefers_stable_to_early_access() {
         let alpha = br#"[{"draft":false,"prerelease":true,"tag_name":"v0.1.0"},

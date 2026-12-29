@@ -15,6 +15,14 @@ pub(super) fn switches(to: &mut Build) {
     if !EXPORTING.load(Ordering::Relaxed) {
         to.toggle("mediaTools.estudio", false, "Estudio", to.t("pulso.edit"));
     }
+    if to.on("mediaTools.pulso", false) || to.on("mediaTools.estudio", false) {
+        to.toggle(
+            "mediaTools.manualUpdates",
+            false,
+            to.t("media.manual"),
+            to.t("media.automatic"),
+        );
+    }
     if to.on("mediaTools.pulso", false) {
         to.leads("Pulso", "", "pulso");
     }
@@ -434,6 +442,14 @@ pub(super) fn page(to: &mut Build) {
             Kind::Plain,
             call("media-command", "PRACTICE"),
         );
+        if active == State::Saved {
+            to.button(
+                (to.t("pulso.openFolder"), "MP4"),
+                to.t("m.open"),
+                Kind::Plain,
+                call("media-command", "OPEN-TAKES"),
+            );
+        }
         if active == State::Saved && to.on("mediaTools.estudio", false) {
             to.button(
                 (to.t("pulso.takes"), "MP4"),
@@ -490,17 +506,35 @@ pub(super) fn page(to: &mut Build) {
             "YYYY-MM / …",
         );
         let folder = to.text("mediaTools.folder", "");
-        let folder = if folder.is_empty() {
-            "Videos / Booki"
-        } else {
-            folder
-        };
+        let custom = !folder.is_empty();
+        let folder =
+            if folder.is_empty() && super::super::studio::LOCAL_TAKES.load(Ordering::Acquire) {
+                "Booki Recordings"
+            } else if folder.is_empty() {
+                "Videos / Booki"
+            } else {
+                folder
+            };
         to.button(
             (to.t("pulso.folder"), folder),
             "…",
             Kind::Plain,
             call("media-folder", ""),
         );
+        to.button(
+            (to.t("pulso.checkFolder"), ""),
+            to.t("pulso.try"),
+            Kind::Plain,
+            call("media-command", "CHECK-DEST"),
+        );
+        if custom {
+            to.button(
+                (to.t("pulso.useDefault"), "Videos / Booki"),
+                to.t("pulso.resetFolder"),
+                Kind::Plain,
+                call("media-default-folder", ""),
+            );
+        }
         pin(to, "pulso");
     } else {
         for (action, key) in [

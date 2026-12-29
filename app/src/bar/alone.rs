@@ -151,6 +151,9 @@ fn welcome() {
     if cfg.seen_version == version {
         return;
     }
+    if crate::media_update::upgrading(&cfg.seen_version, version) {
+        super::studio::sync_installed();
+    }
     save(|cfg| cfg.seen_version = version.into());
     // Said beside the dock: a window nobody asked for is in the way.
     let news = Act::Settings(Some(super::NEWS.into()));

@@ -1,6 +1,36 @@
 {
  "en": [
   {
+   "version": "3.0.2",
+   "date": "Dec 29, 2026",
+   "headline": "Recording and update fixes",
+   "gains": [
+    [
+     "Backup folder",
+     "If Videos is unavailable, Pulso notifies you and uses Booki Recordings in your home folder. Custom destinations stay unchanged."
+    ],
+    [
+     "From the dock",
+     "Open the folder after recording or choose another if writing fails."
+    ],
+    [
+     "Add-ons",
+     "Updating Booki also updates Pulso and Estudio when installed and enabled. Manual updates remain available."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Reliability",
+     [
+      "If Videos is unavailable, Pulso notifies you and uses Booki Recordings in your home folder. Custom destinations stay unchanged.",
+      "Open the folder after recording or choose another if writing fails.",
+      "Updating Booki also updates Pulso and Estudio when installed and enabled. Manual updates remain available."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "3.0.1",
    "date": "Dec 29, 2026",
    "headline": "Record from the dock",
@@ -91,68 +121,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.7.0",
-   "date": "Dec 28, 2026",
-   "headline": "It does it by itself, and gives it all back",
+   "version": "3.0.2",
+   "date": "29 dic 2026",
+   "headline": "Mejoras de grabación y actualizaciones",
    "gains": [
     [
-     "Rules, in your own words",
-     "“When I play, no notifications and the mouse at 1600.” Say it once; when you stop, everything goes back."
+     "Carpeta alternativa",
+     "Si Vídeos no permite guardar, Pulso avisa y usa Booki Recordings en tu carpeta de usuario. Se respetan los destinos personalizados."
     ],
     [
-     "A clipboard you can see",
-     "Each thing is a card: one click copies it, several go as one, and any can be dragged out."
+     "Desde el dock",
+     "Abre la carpeta al terminar una toma o elige otra si falla la escritura."
     ],
     [
-     "Mail, messages and meetings",
-     "Three new widgets, for who uses Godwit, ZapFast or Anarlog."
+     "Complementos",
+     "Al actualizar Booki, Pulso y Estudio se actualizan si ya están instalados y activos. Puedes elegir el modo manual."
     ]
    ],
    "sections": [
     [
-     "zap",
-     "Rules",
+     "check",
+     "Fiabilidad",
      [
-      "Say what you want while you play, while a program is open, at certain hours, with your headphones, with another screen or with little battery. Your OpenCode plan is only used to understand the phrase. You see the rule before you turn it on.",
-      "Or make it by hand, without AI: notifications, volume, music, theme, profile, lights, speed of the mouse, or a program to open.",
-      "It works on your PC alone. When it is over all goes back to how it was, also if you turned the PC off in the middle; and “Not now” stops it that time."
-     ]
-    ],
-    [
-     "clipboard",
-     "Clipboard",
-     [
-      "A photo looks like a photo, a colour like its colour, a link says where it goes. The card says when it is copied, and stays where it was.",
-      "Pick several with Ctrl and copy them as one, keep one for good with a name, or drag it into another program."
-     ]
-    ],
-    [
-     "grid",
-     "Programs you already have",
-     [
-      "Mail: the last of Godwit, in short, with an answer to begin with, and who fills your mail, to clean it with a way back. Booki never sends one.",
-      "Messages: the last of ZapFast or WhatsApp, from the notices of Windows, only if you turn it on, and never on the disk. Meetings: what came out of them in Anarlog, and its tasks to yours.",
-      "OpenLogi: the battery and the speed of your Logitech mouse, on the dock. OpenRGB: your lights change without opening its window. The page of plugins has only what gives Booki something."
-     ]
-    ],
-    [
-     "shield",
-     "Nothing by accident",
-     [
-      "Booki opens on a freshly installed Windows too: it no longer looks for a Microsoft file that some PCs do not have.",
-      "Lighter and better shut: with nobody at the PC Booki rests too, a file is dragged as from Explorer, only the words of your language are read, and the copy that Windows leaves when it deciphers is wiped.",
-      "A click on the notch no longer moves the film you are watching: its bar only shows where it is. If you want to move it, choose it in Notch.",
-      "A double click by habit counts as one, the gestures can be turned off, and you choose what the notch shows when you listen, when you watch and at rest.",
-      "Folders open whole and in order, with the folders first, and going into one no longer moves things about.",
-      "Every corner follows how round your dock is, and turns around the same point."
+      "Si Vídeos no permite guardar, Pulso avisa y usa Booki Recordings en tu carpeta de usuario. Se respetan los destinos personalizados.",
+      "Abre la carpeta al terminar una toma o elige otra si falla la escritura.",
+      "Al actualizar Booki, Pulso y Estudio se actualizan si ya están instalados y activos. Puedes elegir el modo manual."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "3.0.1",
    "date": "29 dic 2026",
@@ -244,68 +245,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.7.0",
-   "date": "28 dic 2026",
-   "headline": "Lo hace solo, y lo deja como estaba",
+   "version": "3.0.2",
+   "date": "29 de dez. de 2026",
+   "headline": "Melhorias na gravação e nas atualizações",
    "gains": [
     [
-     "Reglas, con tus palabras",
-     "«Cuando juegue, sin avisos y el ratón a 1600». Lo dices una vez; al terminar, todo vuelve."
+     "Pasta alternativa",
+     "Se Vídeos não permitir a gravação, o Pulso avisa e usa Booki Recordings na pasta do usuário. Pastas personalizadas são respeitadas."
     ],
     [
-     "Un portapapeles que se ve",
-     "Cada cosa es una tarjeta: un clic la copia, varias van como una, y cualquiera se arrastra fuera."
+     "Pelo dock",
+     "Abra a pasta após gravar ou escolha outra em caso de erro de escrita."
     ],
     [
-     "Correo, mensajes y reuniones",
-     "Tres widgets nuevos, para quien usa Godwit, ZapFast o Anarlog."
+     "Complementos",
+     "Ao atualizar o Booki, o Pulso e o Estudio também são atualizados se estiverem instalados e ativos. Você pode optar pelo modo manual."
     ]
    ],
    "sections": [
     [
-     "zap",
-     "Reglas",
+     "check",
+     "Confiabilidade",
      [
-      "Di qué quieres mientras juegas, con un programa abierto, a ciertas horas, con los auriculares, con otra pantalla o con poca batería. Tu plan de OpenCode solo se usa para entender la frase. Ves la regla antes de activarla.",
-      "O hazla a mano, sin IA: avisos, volumen, música, tema, perfil, luces, velocidad del ratón o un programa que abrir.",
-      "Funciona solo en tu PC. Al terminar todo vuelve como estaba, también si apagaste el PC a la mitad; y «Ahora no» la para esa vez."
-     ]
-    ],
-    [
-     "clipboard",
-     "Portapapeles",
-     [
-      "Una foto se ve como foto, un color con su color y un enlace dice a dónde va. La tarjeta avisa cuando está copiada y se queda en su sitio.",
-      "Elige varias con Ctrl y cópialas como una, guarda una para siempre con un nombre, o arrástrala a otro programa."
-     ]
-    ],
-    [
-     "grid",
-     "Programas que ya tienes",
-     [
-      "Correo: lo último de Godwit, resumido, con una respuesta para empezar y quién te llena el correo, para limpiarlo con vuelta atrás. Booki nunca envía ninguno.",
-      "Mensajes: lo último de ZapFast o WhatsApp, desde los avisos de Windows, solo si lo activas y nunca en el disco. Reuniones: lo que salió de ellas en Anarlog, y sus tareas a las tuyas.",
-      "OpenLogi: la batería y la velocidad de tu ratón Logitech, en el dock. OpenRGB: tus luces cambian sin abrir su ventana. La página de complementos solo tiene lo que aporta algo a Booki."
-     ]
-    ],
-    [
-     "shield",
-     "Nada sin querer",
-     [
-      "Booki se abre también en un Windows recién instalado: ya no busca un archivo de Microsoft que algunos PC no tienen.",
-      "Más ligero y mejor cerrado: si nadie toca el PC, Booki también descansa; los archivos se arrastran como en el Explorador; solo se lee tu idioma, y la copia que Windows deja al descifrar se borra.",
-      "Un clic en el notch ya no mueve la película que ves: su barra solo enseña por dónde va. Si quieres moverla, elígelo en Notch.",
-      "Un doble clic por costumbre cuenta como uno, los gestos se pueden apagar, y eliges qué enseña el notch cuando escuchas, cuando ves algo y en reposo.",
-      "Las carpetas se abren enteras y en orden, con las subcarpetas delante, y al entrar en una ya no bailan las cosas.",
-      "Todas las esquinas siguen lo redondo que es tu dock y giran sobre el mismo punto."
+      "Se Vídeos não permitir a gravação, o Pulso avisa e usa Booki Recordings na pasta do usuário. Pastas personalizadas são respeitadas.",
+      "Abra a pasta após gravar ou escolha outra em caso de erro de escrita.",
+      "Ao atualizar o Booki, o Pulso e o Estudio também são atualizados se estiverem instalados e ativos. Você pode optar pelo modo manual."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "3.0.1",
    "date": "29 de dez. de 2026",
@@ -397,68 +369,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.7.0",
-   "date": "28 de dez. de 2026",
-   "headline": "Ele faz sozinho e deixa tudo como estava",
+   "version": "3.0.2",
+   "date": "29 déc. 2026",
+   "headline": "Enregistrement et mises à jour",
    "gains": [
     [
-     "Regras, com as suas palavras",
-     "“Quando eu jogar, sem avisos e o mouse a 1600.” Diga uma vez; ao terminar, tudo volta."
+     "Dossier de secours",
+     "Si Vidéos est indisponible, Pulso vous avertit et utilise Booki Recordings dans votre dossier personnel. Les dossiers personnalisés sont conservés."
     ],
     [
-     "Uma área de transferência que se vê",
-     "Cada coisa é um cartão: um clique copia, várias vão como uma, e qualquer uma pode ser arrastada para fora."
+     "Depuis le dock",
+     "Ouvrez le dossier après la prise ou choisissez-en un autre en cas d’erreur d’écriture."
     ],
     [
-     "E-mail, mensagens e reuniões",
-     "Três widgets novos, para quem usa Godwit, ZapFast ou Anarlog."
+     "Modules",
+     "La mise à jour de Booki inclut Pulso et Estudio si les modules sont installés et activés. Vous pouvez choisir le mode manuel."
     ]
    ],
    "sections": [
     [
-     "zap",
-     "Regras",
+     "check",
+     "Fiabilité",
      [
-      "Diga o que você quer enquanto joga, com um programa aberto, em certos horários, com os fones, com outra tela ou com pouca bateria. Seu plano do OpenCode só é usado para entender a frase. Você vê a regra antes de ativá-la.",
-      "Ou faça à mão, sem IA: avisos, volume, música, tema, perfil, luzes, velocidade do mouse ou um programa para abrir.",
-      "Funciona só no seu PC. Ao terminar tudo volta como estava, mesmo se você desligou o PC no meio; e “Agora não” a para daquela vez."
-     ]
-    ],
-    [
-     "clipboard",
-     "Área de transferência",
-     [
-      "Uma foto parece uma foto, uma cor tem a sua cor, e um link diz para onde vai. O cartão avisa quando foi copiado e fica no lugar.",
-      "Escolha várias com Ctrl e copie como uma, guarde uma para sempre com um nome ou arraste-a para outro programa."
-     ]
-    ],
-    [
-     "grid",
-     "Programas que você já tem",
-     [
-      "E-mail: o mais recente do Godwit, resumido, com uma resposta para começar e quem enche a sua caixa, para limpar e poder desfazer. O Booki nunca envia nenhum.",
-      "Mensagens: o mais recente do ZapFast ou WhatsApp, pelos avisos do Windows, só se você ativar e nunca no disco. Reuniões: o que saiu delas no Anarlog, e as tarefas para as suas.",
-      "OpenLogi: a bateria e a velocidade do seu mouse Logitech, no dock. OpenRGB: suas luzes mudam sem abrir a janela dele. A página de complementos só tem o que acrescenta algo ao Booki."
-     ]
-    ],
-    [
-     "shield",
-     "Nada sem querer",
-     [
-      "O Booki abre também em um Windows recém-instalado: não procura mais um arquivo da Microsoft que alguns PCs não têm.",
-      "Mais leve e mais bem fechado: se ninguém mexe no PC, o Booki também descansa; os arquivos são arrastados como no Explorador; só o seu idioma é lido, e a cópia que o Windows deixa ao decifrar é apagada.",
-      "Um clique no notch não move mais o filme que você vê: a barra só mostra onde está. Se quiser movê-lo, escolha em Notch.",
-      "Um duplo clique por hábito conta como um, os gestos podem ser desligados, e você escolhe o que o notch mostra quando ouve, quando assiste e em repouso.",
-      "As pastas abrem inteiras e em ordem, com as subpastas primeiro, e ao entrar em uma nada mais dança.",
-      "Todos os cantos seguem o quanto o seu dock é arredondado e giram sobre o mesmo ponto."
+      "Si Vidéos est indisponible, Pulso vous avertit et utilise Booki Recordings dans votre dossier personnel. Les dossiers personnalisés sont conservés.",
+      "Ouvrez le dossier après la prise ou choisissez-en un autre en cas d’erreur d’écriture.",
+      "La mise à jour de Booki inclut Pulso et Estudio si les modules sont installés et activés. Vous pouvez choisir le mode manuel."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "3.0.1",
    "date": "29 déc. 2026",
@@ -550,68 +493,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.7.0",
-   "date": "28 déc. 2026",
-   "headline": "Il le fait seul, puis remet tout en place",
+   "version": "3.0.2",
+   "date": "29. Dez. 2026",
+   "headline": "Aufnahme und Updates verbessert",
    "gains": [
     [
-     "Des règles, avec vos mots",
-     "« Quand je joue, pas de notifications et la souris à 1600. » Dites-le une fois ; ensuite, tout revient."
+     "Ersatzordner",
+     "Wenn Videos nicht beschreibbar ist, meldet Pulso den Wechsel zu Booki Recordings im Benutzerordner. Eigene Ziele bleiben erhalten."
     ],
     [
-     "Un presse-papiers qui se voit",
-     "Chaque chose est une carte : un clic la copie, plusieurs vont ensemble, et chacune se glisse ailleurs."
+     "Im Dock",
+     "Nach der Aufnahme den Ordner öffnen oder bei einem Schreibfehler einen anderen wählen."
     ],
     [
-     "Mails, messages et réunions",
-     "Trois nouveaux widgets, pour qui utilise Godwit, ZapFast ou Anarlog."
+     "Erweiterungen",
+     "Booki aktualisiert auch Pulso und Estudio, sofern sie installiert und aktiviert sind. Manuelle Updates bleiben möglich."
     ]
    ],
    "sections": [
     [
-     "zap",
-     "Règles",
+     "check",
+     "Zuverlässigkeit",
      [
-      "Dites ce que vous voulez quand vous jouez, quand un logiciel est ouvert, à certaines heures, avec le casque, avec un autre écran ou batterie faible. Votre forfait OpenCode ne sert qu'à comprendre la phrase. Vous voyez la règle avant de l'activer.",
-      "Ou faites-la à la main, sans IA : notifications, volume, musique, thème, profil, lumières, vitesse de la souris ou un logiciel à ouvrir.",
-      "Tout se passe sur votre PC. À la fin, tout redevient comme avant, même si vous avez éteint le PC entre-temps ; et « Pas maintenant » l'arrête pour cette fois."
-     ]
-    ],
-    [
-     "clipboard",
-     "Presse-papiers",
-     [
-      "Une photo ressemble à une photo, une couleur à sa couleur, un lien dit où il va. La carte dit quand elle est copiée et reste à sa place.",
-      "Choisissez-en plusieurs avec Ctrl et copiez-les ensemble, gardez-en une avec un nom, ou glissez-la dans un autre logiciel."
-     ]
-    ],
-    [
-     "grid",
-     "Des logiciels que vous avez déjà",
-     [
-      "Mail : les derniers de Godwit, en bref, avec un début de réponse et qui remplit votre boîte, pour la nettoyer avec retour en arrière. Booki n'en envoie jamais.",
-      "Messages : les derniers de ZapFast ou WhatsApp, depuis les notifications de Windows, seulement si vous l'activez et jamais sur le disque. Réunions : ce qu'il en est sorti dans Anarlog, et leurs tâches avec les vôtres.",
-      "OpenLogi : la batterie et la vitesse de votre souris Logitech, sur le dock. OpenRGB : vos lumières changent sans ouvrir sa fenêtre. La page des extensions n'a que ce qui apporte quelque chose à Booki."
-     ]
-    ],
-    [
-     "shield",
-     "Rien par accident",
-     [
-      "Booki s'ouvre aussi sur un Windows tout juste installé : il ne cherche plus un fichier de Microsoft que certains PC n'ont pas.",
-      "Plus léger et mieux fermé : si personne ne touche au PC, Booki se repose aussi ; un fichier se glisse comme dans l'Explorateur ; seule votre langue est lue, et la copie que Windows laisse en déchiffrant est effacée.",
-      "Un clic sur le notch ne déplace plus le film que vous regardez : sa barre montre seulement où il en est. Pour le déplacer, choisissez-le dans Notch.",
-      "Un double clic par habitude compte pour un, les gestes peuvent être désactivés, et vous choisissez ce que montre le notch quand vous écoutez, regardez ou au repos.",
-      "Les dossiers s'ouvrent entiers et en ordre, les sous-dossiers d'abord, et rien ne bouge plus quand on y entre.",
-      "Chaque coin suit l'arrondi de votre dock et tourne autour du même point."
+      "Wenn Videos nicht beschreibbar ist, meldet Pulso den Wechsel zu Booki Recordings im Benutzerordner. Eigene Ziele bleiben erhalten.",
+      "Nach der Aufnahme den Ordner öffnen oder bei einem Schreibfehler einen anderen wählen.",
+      "Booki aktualisiert auch Pulso und Estudio, sofern sie installiert und aktiviert sind. Manuelle Updates bleiben möglich."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "3.0.1",
    "date": "29. Dez. 2026",
@@ -700,65 +614,6 @@
       "Eine Regel, eine Uhrzeit oder ein zweiter Bildschirm, die ein anderes Profil einstellten, konnten nicht zurück, wenn dein Dock in keinem war. Jetzt wird es vorher als „Mein Dock“ gesichert.",
       "Beim Einfügen von Dateien wartet Booki, wenn ein anderes Programm die Zwischenablage benutzt, und sagt es, wenn es sie nicht freigibt. Vorher geschah nichts.",
       "Getestet mit den echten heutigen Versionen von OpenRGB, OpenLogi, Godwit, Anarlog und OpenCode. Eine fehlgeschlagene Antwort von OpenCode zählt nicht mehr."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.7.0",
-   "date": "28. Dez. 2026",
-   "headline": "Es macht es von selbst und stellt alles zurück",
-   "gains": [
-    [
-     "Regeln, in deinen Worten",
-     "„Wenn ich spiele, keine Meldungen und die Maus auf 1600.“ Einmal sagen; danach ist alles wie vorher."
-    ],
-    [
-     "Eine Zwischenablage zum Ansehen",
-     "Alles ist eine Karte: Ein Klick kopiert sie, mehrere gehen zusammen, und jede lässt sich hinausziehen."
-    ],
-    [
-     "Mails, Nachrichten und Meetings",
-     "Drei neue Widgets für alle, die Godwit, ZapFast oder Anarlog nutzen."
-    ]
-   ],
-   "sections": [
-    [
-     "zap",
-     "Regeln",
-     [
-      "Sag, was gelten soll, während du spielst, ein Programm offen ist, zu bestimmten Zeiten, mit Kopfhörern, mit weiterem Bildschirm oder bei wenig Akku. Dein OpenCode-Tarif wird nur gebraucht, um den Satz zu verstehen. Du siehst die Regel, bevor du sie einschaltest.",
-      "Oder mach sie von Hand, ohne KI: Meldungen, Lautstärke, Musik, Design, Profil, Lichter, Mausgeschwindigkeit oder ein Programm, das sich öffnet.",
-      "Es läuft nur auf deinem PC. Danach ist alles wie vorher, auch wenn du den PC mittendrin ausgeschaltet hast; und „Jetzt nicht“ stoppt sie für dieses Mal."
-     ]
-    ],
-    [
-     "clipboard",
-     "Zwischenablage",
-     [
-      "Ein Foto sieht aus wie ein Foto, eine Farbe hat ihre Farbe, ein Link sagt, wohin er führt. Die Karte zeigt, wenn sie kopiert ist, und bleibt an ihrem Platz.",
-      "Wähle mehrere mit Strg und kopiere sie zusammen, behalte eine mit einem Namen, oder zieh sie in ein anderes Programm."
-     ]
-    ],
-    [
-     "grid",
-     "Programme, die du schon hast",
-     [
-      "Mail: das Neueste aus Godwit, kurz gefasst, mit einem Antwortentwurf und wer dein Postfach füllt, zum Aufräumen mit Rückweg. Booki verschickt nie etwas.",
-      "Nachrichten: das Neueste aus ZapFast oder WhatsApp, aus den Windows-Meldungen, nur wenn du es einschaltest und nie auf der Platte. Meetings: was in Anarlog herauskam, und die Aufgaben zu deinen.",
-      "OpenLogi: Akku und Geschwindigkeit deiner Logitech-Maus im Dock. OpenRGB: Deine Lichter wechseln, ohne sein Fenster zu öffnen. Die Seite der Erweiterungen zeigt nur, was Booki etwas bringt."
-     ]
-    ],
-    [
-     "shield",
-     "Nichts aus Versehen",
-     [
-      "Booki öffnet sich auch auf einem frisch installierten Windows: Es sucht keine Microsoft-Datei mehr, die manche PCs nicht haben.",
-      "Leichter und besser verschlossen: Ist niemand am PC, ruht auch Booki; Dateien zieht man wie im Explorer; nur deine Sprache wird gelesen, und die Kopie, die Windows beim Entschlüsseln hinterlässt, wird gelöscht.",
-      "Ein Klick auf das Notch verschiebt deinen Film nicht mehr: Der Balken zeigt nur, wo er ist. Wenn du ihn bewegen willst, stell es unter Notch ein.",
-      "Ein Doppelklick aus Gewohnheit zählt als einer, die Gesten lassen sich ausschalten, und du wählst, was das Notch beim Hören, beim Ansehen und in Ruhe zeigt.",
-      "Ordner öffnen sich ganz und in Ordnung, Unterordner zuerst, und beim Hineingehen springt nichts mehr.",
-      "Jede Ecke folgt der Rundung deines Docks und dreht um denselben Punkt."
      ]
     ]
    ]

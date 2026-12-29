@@ -64,6 +64,17 @@ struct Edited {
     name: Option<String>,
 }
 
+pub(super) fn choose_takes() {
+    std::thread::spawn(|| {
+        if let Some(path) = crate::host::pick(true, "Pulso", None) {
+            know(Fact::Chosen(
+                "mediaTools.folder",
+                path.to_string_lossy().into_owned().into(),
+            ));
+        }
+    });
+}
+
 impl Open {
     pub(super) fn next(&self) -> Option<Instant> {
         let caret = self.panel.next();
@@ -2448,16 +2459,10 @@ impl Stage {
                 self.set_pref("ignoredUpdates", json!([]));
                 self.keep_prefs();
             }
-            "media-folder" => {
-                std::thread::spawn(|| {
-                    if let Some(path) = crate::host::pick(true, "Pulso", None) {
-                        know(Fact::Chosen(
-                            "mediaTools.folder",
-                            path.to_string_lossy().into_owned().into(),
-                        ));
-                    }
-                });
+            "media-default-folder" => {
+                know(Fact::Chosen("mediaTools.folder", json!("")));
             }
+            "media-folder" => choose_takes(),
             "media-pin" => {
                 if about == "pulso" {
                     self.add_pin(new_widget(&about));

@@ -1,4 +1,11 @@
 export default {
+  "release302.headline": "Melhorias na gravação e nas atualizações",
+  "release302.g1": "Pasta alternativa",
+  "release302.g1t": "Se Vídeos não permitir a gravação, o Pulso avisa e usa Booki Recordings na pasta do usuário. Pastas personalizadas são respeitadas.",
+  "release302.g2": "Pelo dock",
+  "release302.g2t": "Abra a pasta após gravar ou escolha outra em caso de erro de escrita.",
+  "release302.g3": "Complementos",
+  "release302.g3t": "Ao atualizar o Booki, o Pulso e o Estudio também são atualizados se estiverem instalados e ativos. Você pode optar pelo modo manual.",
   "release301.headline": "Grave pelo dock",
   "release301.g1": "Tela inteira",
   "release301.g1t": "Use o botão vermelho do Pulso para gravar a tela principal ou escolher uma janela sem abrir os ajustes.",

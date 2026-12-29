@@ -1,4 +1,4 @@
-BOOKI 3.0.1  ·  PULSO Y ESTUDIO 0.1.1 ALFA
+BOOKI 3.0.2  ·  PULSO Y ESTUDIO 0.1.2 ALFA
 Windows x64 y ARM64
 
 Si ya tienes Booki, usa Ajustes → Actualizar Booki. Conserva tu instalación
@@ -12,7 +12,9 @@ Activar los complementos
 1. En Ajustes → Complementos activa Pulso, Estudio o ambos.
 2. Abre la pestaña de cada complemento activado y pulsa Instalar.
 3. Instala FFmpeg desde el catálogo cuando Booki lo solicite.
-4. Usa Actualizar en cada pestaña para obtener las nuevas versiones.
+4. Al actualizar Booki se actualizan también los complementos instalados y
+   activos, salvo si elegiste una versión anterior. Para hacerlo por tu
+   cuenta activa Actualizar complementos manualmente en Complementos.
    Booki comprueba la firma del manifiesto y la huella del ejecutable.
    Las descargas son públicas y no requieren cuenta de GitHub.
 
@@ -20,7 +22,11 @@ Grabar
 En el dock pulsa Pulso → círculo rojo → Grabar pantalla completa (principal).
 El menú indica qué audio se grabará. Para grabar una aplicación usa Elegir
 ventana o juego. El segundo monitor solo desplaza los mandos.
-Si falla el inicio, puedes probar Pantalla sin audio a 1080p y 30 fps con CPU
+En Ajustes → Pulso → Carpeta puedes probar la escritura sin grabar nada.
+Si Vídeos no admite escritura, Pulso avisa y usa Booki Recordings en tu
+carpeta de usuario. Si elegiste una carpeta propia, Pulso la respeta.
+Tras un error de escritura puedes elegir otra desde el círculo rojo.
+Ante otros fallos puedes probar Pantalla sin audio a 1080p y 30 fps con CPU
 desde el círculo rojo. Se aplica solo a esa sesión.
 
 Para practicar, usa Ensayar con Pulso. Crea medios de prueba sin grabar el

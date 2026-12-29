@@ -57,6 +57,8 @@ pub(crate) enum Act {
     RecordScreen,
     RecordWindow,
     RecordSilent,
+    OpenTakes,
+    ChooseTakes,
     Dictate,
     /// Something to do with the update of Booki itself.
     Renew(Renew),

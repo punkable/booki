@@ -1,4 +1,11 @@
 export default {
+  "release302.headline": "Recording and update fixes",
+  "release302.g1": "Backup folder",
+  "release302.g1t": "If Videos is unavailable, Pulso notifies you and uses Booki Recordings in your home folder. Custom destinations stay unchanged.",
+  "release302.g2": "From the dock",
+  "release302.g2t": "Open the folder after recording or choose another if writing fails.",
+  "release302.g3": "Add-ons",
+  "release302.g3t": "Updating Booki also updates Pulso and Estudio when installed and enabled. Manual updates remain available.",
   "release301.headline": "Record from the dock",
   "release301.g1": "Full screen",
   "release301.g1t": "Use the red button in Pulso to record the main screen or choose a window without opening Settings.",

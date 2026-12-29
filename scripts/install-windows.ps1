@@ -2,7 +2,7 @@
 # and updated as its own updater does it, then weighed, called again, and taken
 # off. Leaves what it saw in bar/did.txt.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar', [switch]$UpgradeOnly)
+param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar', [switch]$UpgradeOnly, [switch]$CheckMedia)
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Run only on an isolated GitHub-hosted Windows runner' }
@@ -31,14 +31,36 @@ function Wait-For([scriptblock]$What, [int]$Seconds = 30) { $since = Get-Date; w
 function Read-Config { Read-Sealed (Join-Path $data 'config.json') 'Booki/Files' | ConvertFrom-Json }
 
 # The published one, as anybody has it.
-$last = if ($UpgradeOnly) { '3.0.0' } else { (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v') }; Say "the last one published is $last"
+$last = if ($UpgradeOnly) { '3.0.1' } else { (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v') }; Say "the last one published is $last"
 $old = Join-Path $env:TEMP 'old-setup.exe'; Invoke-WebRequest "https://github.com/punkable/booki/releases/download/v$last/Booki_${last}_x64-setup.exe" -OutFile $old
-if ($UpgradeOnly -and (Get-FileHash $old).Hash -ne '0466e6c0e92c8dd4a91a415dfea5c636756ce7374d300a2febd49afd2c44bca0') { throw 'Unexpected 3.0.0 installer' }
+if ($UpgradeOnly -and (Get-FileHash $old).Hash -ne 'a1ad5e38a96041ce5402635f4dfb0ab06766bb0ae8cd965b680881ed41089499') { throw 'Unexpected 3.0.1 installer' }
 Start-Process $old '/S' -Wait; Check "$last is installed" (Test-Path $program); $was = (Get-FileHash $program).Hash; $webWas = Join-Path $env:LOCALAPPDATA 'com.booki.dock'
 $null = New-Item -ItemType Directory -Force $data
 # Up to 2.0 there was a browser in it, that left its things: who comes from there has them still.
 $null = New-Item -ItemType Directory -Force (Join-Path $webWas 'EBWebView/Default')
-$begins = @{ pinned = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' }, @{ id = 'line'; kind = 'separator' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' })
+# Seed the public signed alpha in a disposable profile. Booki must verify
+# each manifest and fetch the update by itself on first launch after upgrade.
+if ($CheckMedia) {
+  if (-not $UpgradeOnly) { throw 'Requires the isolated upgrade test' }
+  foreach ($product in 'pulso','estudio') {
+    $root = Join-Path $home1 "plugins/$product"
+    if (Test-Path $root) { throw 'Expected an empty plugin profile' }
+    $base = "https://github.com/punkable/booki-pulso/releases/download/v0.1.0/booki-$product-windows-x64"
+    Invoke-WebRequest "${base}-v1.json" -OutFile (Join-Path $Out "$product.json")
+    Invoke-WebRequest "${base}-v1.json.sig" -OutFile (Join-Path $Out "$product.sig")
+    $body = [IO.File]::ReadAllText((Join-Path $Out "$product.json"))
+    $signature = [IO.File]::ReadAllText((Join-Path $Out "$product.sig"))
+    $info = $body | ConvertFrom-Json
+    if ($info.version -ne '0.1.0' -or $info.sha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Unexpected test manifest' }
+    $dir = Join-Path $root $info.sha256
+    $null = New-Item -ItemType Directory -Force $dir
+    $exe = Join-Path $dir "booki-$product-windows-x64.exe"
+    Invoke-WebRequest "$base.exe" -OutFile $exe
+    if ((Get-FileHash $exe).Hash -ne $info.sha256) { throw 'Unexpected test executable' }
+    @{ current = @{ body = $body; signature = $signature }; previous = $null } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $root 'installed.json') -Encoding utf8NoBOM
+  }
+}
+$begins = @{ mediaTools = @{ pulso = [bool]$CheckMedia; estudio = [bool]$CheckMedia; fast = $true }; pinned = @(@{ id = 'explorer'; kind = 'app'; name = 'Explorer'; path = 'C:/Windows/explorer.exe' }, @{ id = 'notepad'; kind = 'app'; name = 'Notepad'; path = 'C:/Windows/System32/notepad.exe' }, @{ id = 'paint'; kind = 'app'; name = 'Paint'; path = 'C:/Windows/System32/mspaint.exe' }, @{ id = 'line'; kind = 'separator' }, @{ id = 'clock'; kind = 'widget'; widget = 'clock' }, @{ id = 'system'; kind = 'widget'; widget = 'system' })
   theme = 'dark'; iconSize = 44; autoHideMode = 'off'; captureVisible = $true; onboarded = $true; seenVersion = $last; settingsRev = 14; language = 'en'; dockEngine = 'rust' } | ConvertTo-Json -Depth 8; Set-Content (Join-Path $data 'config.json') $begins -Encoding utf8NoBOM
 Start-Process $program; Start-Sleep -Seconds 12; Check "$last is open" ((Get-Booki).Count -eq 1); Save-Picture 'old'
 Say "what its browser keeps: $(Test-Path (Join-Path $webWas 'EBWebView'))"
@@ -71,6 +93,20 @@ if ($UpgradeOnly) {
   Check 'no separate alpha installation' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Booki Alpha/booki-dock.exe')))
   Check 'no separate alpha settings' (-not (Test-Path (Join-Path $env:APPDATA 'Booki Alpha/config.json')))
   Check 'no media executable bundled' (-not (Test-Path (Join-Path $home1 'media/*.exe')))
+  if ($CheckMedia) {
+    Check 'media preferences survived' ($now.mediaTools.pulso -and $now.mediaTools.estudio -and $now.mediaTools.fast)
+    foreach ($product in 'pulso','estudio') {
+      $root = Join-Path $home1 "plugins/$product"
+      $slot = Join-Path $root 'installed.json'
+      Check "automatic signed update for $product" (Wait-For {
+        $slots = Get-Content -Raw $slot | ConvertFrom-Json
+        $info = $slots.current.body | ConvertFrom-Json
+        if ($info.version -eq '0.1.0' -or $info.sha256 -cnotmatch '^[a-f0-9]{64}$') { return $false }
+        $exe = Join-Path $root "$($info.sha256)/booki-$product-windows-x64.exe"
+        ((Get-FileHash $exe).Hash -eq $info.sha256) -and (($slots.previous.body | ConvertFrom-Json).version -eq '0.1.0')
+      } 90)
+    }
+  }
   if ($script:bad) { throw 'Upgrade checks failed' }
   return
 }

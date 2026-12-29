@@ -1,4 +1,11 @@
 export default {
+  "release302.headline": "Aufnahme und Updates verbessert",
+  "release302.g1": "Ersatzordner",
+  "release302.g1t": "Wenn Videos nicht beschreibbar ist, meldet Pulso den Wechsel zu Booki Recordings im Benutzerordner. Eigene Ziele bleiben erhalten.",
+  "release302.g2": "Im Dock",
+  "release302.g2t": "Nach der Aufnahme den Ordner öffnen oder bei einem Schreibfehler einen anderen wählen.",
+  "release302.g3": "Erweiterungen",
+  "release302.g3t": "Booki aktualisiert auch Pulso und Estudio, sofern sie installiert und aktiviert sind. Manuelle Updates bleiben möglich.",
   "release301.headline": "Aufnahme direkt im Dock",
   "release301.g1": "Vollbild",
   "release301.g1t": "Über die rote Taste in Pulso den Hauptbildschirm aufnehmen oder ein Fenster wählen, ohne die Einstellungen zu öffnen.",

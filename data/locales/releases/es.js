@@ -1,4 +1,11 @@
 export default {
+  "release302.headline": "Mejoras de grabación y actualizaciones",
+  "release302.g1": "Carpeta alternativa",
+  "release302.g1t": "Si Vídeos no permite guardar, Pulso avisa y usa Booki Recordings en tu carpeta de usuario. Se respetan los destinos personalizados.",
+  "release302.g2": "Desde el dock",
+  "release302.g2t": "Abre la carpeta al terminar una toma o elige otra si falla la escritura.",
+  "release302.g3": "Complementos",
+  "release302.g3t": "Al actualizar Booki, Pulso y Estudio se actualizan si ya están instalados y activos. Puedes elegir el modo manual.",
   "release301.headline": "Graba desde el dock",
   "release301.g1": "Pantalla completa",
   "release301.g1t": "El círculo rojo de Pulso permite grabar la pantalla principal o elegir una ventana sin abrir Ajustes.",
