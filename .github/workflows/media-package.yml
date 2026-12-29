@@ -40,12 +40,19 @@ jobs:
       - run: cargo test --locked --workspace
       - run: cargo build --locked --workspace --release --target x86_64-pc-windows-msvc
       - run: cargo build --locked --workspace --release --target aarch64-pc-windows-msvc
-      - shell: pwsh
+      - name: Check the Windows GUI processes using redirected pipes
+        shell: bash
+        env:
+          EXPECTED: ${{ steps.inspect.outputs.version }}
         run: |
-          foreach ($name in 'pulso','estudio') {
-            $v = & "target/x86_64-pc-windows-msvc/release/booki-$name.exe" --booki-protocol
-            if ($LASTEXITCODE -ne 0 -or $v -ne "booki-$name 1 ${{ steps.inspect.outputs.version }}") { throw 'Wrong worker protocol' }
-          }
+          python - <<'PYTHON'
+          import os, subprocess
+          for product in ("booki-pulso", "booki-estudio"):
+              path = f"target/x86_64-pc-windows-msvc/release/{product}.exe"
+              reply = subprocess.check_output([path, "--booki-protocol"], text=True, timeout=5)
+              if reply.strip() != f"{product} 1 {os.environ['EXPECTED']}":
+                  raise SystemExit("Unexpected protocol")
+          PYTHON
       - uses: actions/upload-artifact@v7
         with:
           name: unsigned-media
