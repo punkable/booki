@@ -2,7 +2,14 @@ fn main() {
     println!("cargo:rerun-if-env-changed=BOOKI_EDITION");
     println!("cargo::rustc-check-cfg=cfg(booki_dev)");
     let dev = std::env::var("BOOKI_EDITION").ok().as_deref() == Some("dev");
-    if dev {
+    println!("cargo::rustc-check-cfg=cfg(booki_alpha)");
+    let alpha = std::env::var("BOOKI_EDITION").as_deref() == Ok("alpha");
+    if alpha {
+        println!("cargo:rustc-cfg=booki_alpha");
+        println!("cargo:rustc-env=BOOKI_ID=com.booki.dock.alpha");
+        println!("cargo:rustc-env=BOOKI_DATA=Booki Alpha");
+        println!("cargo:rustc-env=BOOKI_RUN=Booki Alpha");
+    } else if dev {
         println!("cargo:rustc-cfg=booki_dev");
         println!("cargo:rustc-env=BOOKI_ID=com.booki.dock.dev");
         println!("cargo:rustc-env=BOOKI_DATA=Booki Dev");
@@ -13,13 +20,15 @@ fn main() {
         println!("cargo:rustc-env=BOOKI_RUN=Booki");
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        resources(dev);
+        resources(dev, alpha);
     }
 }
 
 /// What Windows shows of the program: its icon, what it is and what it asks for.
-fn resources(dev: bool) {
-    let (name, icons) = if dev {
+fn resources(dev: bool, alpha: bool) {
+    let (name, icons) = if alpha {
+        ("Booki Alpha", "icons")
+    } else if dev {
         ("Booki Dev", "icons-dev")
     } else {
         ("Booki", "icons")

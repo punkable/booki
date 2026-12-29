@@ -40,3 +40,18 @@ CLAUDE.local.md
 docs/HANDOFF.md
 docs/quality/booki-local-audit-*.md
 /.claude/worktrees/
+
+# Local media projects and alpha builds
+*.pulso
+*.peaks
+*.pcm
+*.pfx
+*.p12
+*.pem
+*.key
+*.pdb
+.env.*
+!.env.example
+/proxies/
+/recovery/
+/recordings/

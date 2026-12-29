@@ -27,6 +27,9 @@ fn kept() -> Option<PathBuf> {
 
 /// Once: afterwards there is nothing of it to look for.
 pub(crate) fn once() {
+    if cfg!(booki_alpha) {
+        return;
+    }
     crate::util::quietly(|| {
         let there = |folder: &PathBuf| folder.is_dir();
         if let Some(folder) = kept().filter(there) {
@@ -39,6 +42,9 @@ pub(crate) fn once() {
 }
 
 fn clean() {
+    if cfg!(booki_alpha) {
+        return;
+    }
     let home = dirs::home_dir();
     let own = |name: &str| {
         std::env::var(name)

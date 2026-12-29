@@ -136,6 +136,9 @@ pub(crate) fn look() -> Result<Option<Newer>, String> {
         let own = std::env::var("BOOKI_UPDATE_FROM").unwrap_or_else(|_| "0.0.1".into());
         return newer(list.trim_start_matches('\u{feff}'), &own);
     }
+    if cfg!(booki_alpha) {
+        return Ok(None);
+    }
     let answer = agent(Duration::from_secs(20)).get(LIST).call();
     let mut answer = answer.map_err(|e| e.to_string())?;
     let list = answer.body_mut().with_config().limit(1024 * 1024);

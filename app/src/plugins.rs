@@ -73,7 +73,7 @@ fn located(plugin: &Plugin) -> Option<(PathBuf, &'static str)> {
     if own.join(&plugin.exe).is_file() {
         return Some((own.join(&plugin.exe), "booki"));
     }
-    if env!("BOOKI_DATA") != "Booki" {
+    if cfg!(booki_dev) {
         let shared = local.join("Booki").join("plugins").join(&plugin.id);
         if shared.join(&plugin.exe).is_file() {
             return Some((shared.join(&plugin.exe), "shared"));

@@ -1,0 +1,49 @@
+BOOKI 3.0.0 ALFA  ·  PULSO Y ESTUDIO 0.1.0
+Windows x64
+
+Esta compilación es para pruebas. Conserva tus originales y guarda versiones
+de tus proyectos. Puede haber cambios de formato antes de la versión estable.
+
+Primer inicio
+1. Cierra cualquier otra versión de Booki desde la bandeja.
+2. Extrae el ZIP entero en una carpeta nueva. Deja media junto a booki-dock.exe.
+3. Abre booki-dock.exe. Si Windows muestra una advertencia, comprueba el origen
+   de la descarga y su huella antes de decidir si confías en ella.
+4. En Ajustes → Complementos activa Pulso, Estudio o ambos. Instala FFmpeg desde
+   el catálogo de Booki. Se necesita internet para esta descarga.
+5. Los dos complementos ya vienen incluidos. No necesitas pulsar Actualizar.
+   El canal estable de complementos requiere publicaciones firmadas.
+
+Grabar
+En Pulso empieza con Ensayar con Pulso. Crea medios de prueba sin grabar el
+escritorio ni el micrófono. Para una toma real revisa la fuente, el sonido,
+los avisos, la carpeta de destino y la privacidad de la pantalla. El sonido
+del PC puede incluir todas las aplicaciones. La miniatura del panel de mandos
+muestra la pantalla principal. Desactívala si enseñas el monitor secundario.
+Añade Pulso al dock una vez. El widget alterna entre las aplicaciones y los
+mandos. El segundo monitor requiere un escritorio extendido.
+
+Editar
+En Estudio pulsa Abrir editor. Usa Ctrl+I para importar o Ctrl+O para abrir un
+proyecto. F11 ocupa el monitor. Espacio reproduce y las flechas avanzan por
+fotogramas. Abre Mezcla con A. El balance y el volumen afectan a toda la pista.
+Añade puntos a la curva de un clip con clic. Arrástralos para ajustar y quítalos
+con clic derecho. M silencia al exportar. S aísla solo durante la escucha.
+En Proxies puedes preparar copias ligeras. Al exportar se leen los originales.
+Usa Guardar como para conservar un proyecto y Exportar MP4 para crear el vídeo.
+
+Datos y salida
+El perfil de la alfa utiliza carpetas Booki Alpha en los directorios de datos
+locales y de configuración de Windows. La carpeta inicial de grabaciones es
+Vídeos → Booki Alpha. Cerrar la aplicación y retirar la carpeta extraída conserva
+tus proyectos y grabaciones. Si activaste el inicio automático, desactívalo
+antes de retirar la carpeta. Usa Espacio y Proxies para limpiar las cachés.
+No compartas tu perfil, claves, registros completos, rutas ni medios privados.
+Un .pulso puede incluir rutas, subtítulos y referencias a medios locales.
+Transcribir con OpenCode envía el audio que confirmas. Es opcional.
+
+Soporte
+https://github.com/punkable/booki-pulso/issues
+Indica la compilación, versión de Windows, GPU, escala de pantalla y pasos con
+medios de prueba. Revisa cualquier captura antes de publicarla. No incluyas
+información sensible en informes públicos.

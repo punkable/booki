@@ -267,6 +267,10 @@ mod worker {
         let path = crate::media_update::executable(editor)?;
         let dir = path.parent()?.to_path_buf();
         let mut cmd = Command::new(path);
+        cmd.env_remove("BOOKI_MEDIA_ALPHA");
+        if cfg!(booki_alpha) {
+            cmd.env("BOOKI_MEDIA_ALPHA", "1");
+        }
         cmd.creation_flags(0x08000000)
             .current_dir(dir)
             .stdin(Stdio::null())
@@ -376,7 +380,11 @@ mod worker {
         cmd.env("PULSO_ENCODER", &opts.encoder);
         endpoints(&mut cmd, &opts);
         let folder = if opts.folder.is_empty() {
-            dirs::video_dir()?.join("Booki")
+            dirs::video_dir()?.join(if cfg!(booki_alpha) {
+                "Booki Alpha"
+            } else {
+                "Booki"
+            })
         } else {
             PathBuf::from(opts.folder)
         };
@@ -653,7 +661,13 @@ mod worker {
                     let ok = program(true)
                         .and_then(|mut cmd| {
                             let library = if opts.folder.is_empty() {
-                                dirs::video_dir().map(|dir| dir.join("Booki"))
+                                dirs::video_dir().map(|dir| {
+                                    dir.join(if cfg!(booki_alpha) {
+                                        "Booki Alpha"
+                                    } else {
+                                        "Booki"
+                                    })
+                                })
                             } else {
                                 Some(PathBuf::from(&opts.folder))
                             };

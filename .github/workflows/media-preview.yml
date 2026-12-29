@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     env:
-      BOOKI_EDITION: booki
+      BOOKI_EDITION: alpha
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: 676af8d4f4b699960848f282696cbf05be3d3eba
+          ref: 8816158a73ae79c9badbdb4562c2e04cc033ad04
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
@@ -66,11 +66,32 @@ jobs:
           }
       - run: cargo build --locked --manifest-path app/Cargo.toml --release
       - run: Copy-Item app/target/release/booki-dock.exe preview/
+      - name: Verify alpha package and include only public instructions and notices
+        shell: pwsh
+        run: |
+          python companions/tests/publication.py preview/booki-dock.exe preview/media/booki-estudio.exe preview/media/booki-pulso.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item docs/distribution/ALFA.txt preview/LEEME.txt
+          Copy-Item LICENSE preview/LICENSE-Booki.txt
+          Copy-Item companions/ui/fonts/OFL.txt preview/LICENSE-Inter.txt
+          Copy-Item assets/licenses/fluent-system-icons.txt preview/LICENSE-Fluent.txt
+          Copy-Item docs/THIRD-PARTY.md preview/THIRD-PARTY.md
+          $manifest = foreach ($file in 'booki-dock.exe','media/booki-pulso.exe','media/booki-estudio.exe') {
+            $hash = (Get-FileHash "preview/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $file"
+          }
+          $manifest | Set-Content -Encoding ascii preview/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
           name: Booki-3-media-test-x64
-          retention-days: 3
+          retention-days: 30
           path: |
+            preview/LEEME.txt
+            preview/SHA256SUMS.txt
+            preview/LICENSE-Booki.txt
+            preview/LICENSE-Inter.txt
+            preview/LICENSE-Fluent.txt
+            preview/THIRD-PARTY.md
             preview/booki-dock.exe
             preview/media/booki-pulso.exe
             preview/media/booki-estudio.exe

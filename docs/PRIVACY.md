@@ -37,3 +37,11 @@ The short of it: no account, no telemetry, no cloud of ours. And what Booki lear
 - Clipboard history is local, including the pictures you copy (up to 96 MB; **Keep images** turns them off). Restart persistence is off by default; when enabled, it is protected for your Windows user and can expire.
 - Compatible captures hide the dock by default. Enable **Visible in captures** in Settings when recording it.
 - Uninstall preserves settings unless you select **Delete app data**. Normal uninstall removes the startup entry and Explorer shell actions.
+
+## Pulso and Estudio alpha
+
+The Windows x64 alpha uses separate Booki Alpha settings, plugin folders, OpenCode Go credential and editor cache. Windows devices, files you select, installed applications and system settings belong to the same Windows account. Close the other dock before testing.
+
+Recording desktop audio can capture other applications. The optional control panel thumbnail samples the primary screen. Check the recording source and display before sharing a screen. Recording, mixing, proxy creation, audio alignment and rendering work locally. Installing FFmpeg or checking for updates requires a network connection. OpenCode transcription sends confirmed audio to the configured service.
+
+Project files can contain absolute paths, text, effect settings and source references. Recovery copies, waveforms and optional video proxies remain in local storage. Treat these as private media. Use the editor storage and proxy controls to clear caches. Share a reviewed export instead of a project when you only want to distribute the finished video.

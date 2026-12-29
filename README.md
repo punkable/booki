@@ -79,7 +79,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 <p align="center"><sub>One dock, six ways to begin. Then make it yours.</sub></p>
 
-## Pulso and Estudio · Booki 3 preview
+## Pulso and Estudio · Booki 3 alpha
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/pulso/firma-oscuro.svg"/>
@@ -90,7 +90,9 @@ In the Windows test build, enable either add-on in **Settings → Plugins**. Pin
 
 With an extended desktop, the monitor arrow moves the controls to the second display. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
 
-Open the timeline in Estudio to move and trim layers, separate audio, adjust gain and listen to a short processed sample. The timeline is currently in Spanish. Export before closing the editor. Project history is held in memory.
+The [Windows x64 alpha](https://github.com/punkable/booki/actions/workflows/media-preview.yml?query=branch%3Afeature%2F3.0) uses its own Booki Alpha profile. Sign in to GitHub, open the latest successful run and download **Booki-3-media-test-x64** under Artifacts. Extract the whole archive into a new folder. Close the stable dock before launching the alpha. [Guía de la alfa en español](docs/distribution/ALFA.txt).
+
+In Estudio, open **Mezcla** to balance tracks, automate volume and monitor stereo output. **Proxies** creates local preview copies. Exports use the originals. Use **Guardar como** to save a project with references to its sources. The timeline is currently in Spanish.
 
 [Preview guide and limitations](https://github.com/punkable/booki-pulso/tree/feature/native)
 

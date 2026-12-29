@@ -15,7 +15,9 @@ const PREFERRED: [&str; 3] = ["glm-5.3", "glm-5.3-flash", "kimi-k3.1-pro"];
 /// only for who has accepted it here, and allowed "Global" in OpenCode too.
 const FAR: [&str; 2] = ["deepseek", "longcat"];
 
-#[cfg(all(windows, not(booki_dev)))]
+#[cfg(all(windows, booki_alpha))]
+const NAME: &str = "BookiAlpha/OpenCodeGo";
+#[cfg(all(windows, not(any(booki_alpha, booki_dev))))]
 const NAME: &str = "Booki/OpenCodeGo";
 #[cfg(all(windows, booki_dev))]
 const NAME: &str = "BookiDev/OpenCodeGo";
