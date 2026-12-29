@@ -88,11 +88,13 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 Already using Booki? Update it in **Settings → Update Booki**. Your existing installation keeps its profile. In **Settings → Plugins**, enable Pulso, Estudio or both. Open each enabled tab and choose **Install**. Booki verifies the signed manifest and the downloaded file before launching it. Both add-ons use FFmpeg from the catalogue.
 
-Pin **Pulso** once. Press the red button and choose **Record full screen (primary)** or **Choose window or game**. The menu shows your audio sources and quality before you start. Moving controls to a second monitor keeps the main screen as the recording source.
+Pin **Pulso** once. Press the red button and choose **Record full screen (primary)** or **Choose window or game**. The menu shows your audio sources and quality before you start.
 
-With an extended desktop, the monitor arrow moves the controls to the second display. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
+In Booki 3.0.2, use **Test folder** in Pulso settings to check write access without recording. If the default Videos folder is unavailable, Pulso can save to **Booki Recordings** in your home folder and tells you when it does. If you chose a custom folder, you can choose another from the red button after a write error. After recording, use **Open recordings folder** from the same button.
 
-The [public alpha packages](https://github.com/punkable/booki-pulso/releases) work with Booki 3 on x64 and ARM64. The add-ons update independently of Booki. No GitHub account is required. [Guía en español](docs/distribution/ALFA.txt).
+With an extended desktop, the monitor arrow moves the controls to the second display while the primary screen stays selected. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
+
+The [public alpha packages](https://github.com/punkable/booki-pulso/releases) work with Booki 3 on x64 and ARM64. Starting with Booki 3.0.2, updating the dock also checks for signed updates to installed and enabled add-ons. If you restored an earlier version, Booki keeps it. Choose **Update add-ons manually** in Plugins to opt out. You can still update either add-on from its tab between dock releases. No GitHub account is required. [Guía en español](docs/distribution/ALFA.txt).
 
 In Estudio, drag videos, audio or photos from Explorer. Use **Croma** to remove green or **Color** to add a solid background. Open **Mezcla** to balance tracks, automate volume and monitor stereo output. **Proxies** creates local preview copies. Exports use the originals. Use **Guardar como** to save a project with references to its sources. The timeline is currently in Spanish.
 
