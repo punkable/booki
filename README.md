@@ -225,21 +225,19 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v2.7.1 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Branch preview based on v3.0.0, with example icons and data. Includes unpublished changes; downloads point to the stable release.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 2.7.1
+## What's new in 3.0.0
 
-It finds what you really have
+Security fixes and refinements
 
-- The profiles of OpenRGB 1.0 and later are listed again, by the name you gave them, and those of before still are.
-- “While I play” knew only some games by their name. It knows them now by the folder of their shop, and by the list Windows has of what you have played.
-- A rule, an hour or a second screen that put on another profile could not go back if your dock was in none. It is kept first now, as “My dock”.
-- Pasting files waits its turn if another program is using the clipboard, and says so when it does not let go. It used to do nothing.
-- Tried with the real OpenRGB, OpenLogi, Godwit, Anarlog and OpenCode of today. An answer of OpenCode that failed no longer counts as one.
+- Better protection for settings, backups and clipboard data.
+- Rules respect manual changes to mute and mouse sensitivity.
+- Smoother transitions and lighter clipboard previews.
 
-[Full release notes](docs/releases/v2.7.1.md)
+[Full release notes](docs/releases/v3.0.0.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -247,9 +245,9 @@ It finds what you really have
 
 | Version | What changed |
 |---|---|
+| [2.7.1](docs/releases/v2.7.1.md) | It finds what you really have |
 | [2.7.0](docs/releases/v2.7.0.md) | It does it by itself, and gives it all back |
 | [2.6.0](docs/releases/v2.6.0.md) | More yours, and each thing in its own way |
-| [2.5.0](docs/releases/v2.5.0.md) | It understands what you want to do |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
