@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v3.0.0/Booki_3.0.0_x64-setup.exe"><b>Download for Windows v3.0.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v3.0.0/Booki_3.0.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v3.0.0.md">What's new v3.0.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v3.0.1/Booki_3.0.1_x64-setup.exe"><b>Download for Windows v3.0.1 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v3.0.1/Booki_3.0.1_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v3.0.1.md">What's new v3.0.1</a>
 </p>
 <!-- booki:download:end -->
 
@@ -229,19 +229,19 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v3.0.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v3.0.1 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 3.0.0
+## What's new in 3.0.1
 
-Security fixes and refinements
+Record from the dock
 
-- Better protection for settings, backups and clipboard data.
-- Rules respect manual changes to mute and mouse sensitivity.
-- Smoother transitions and lighter clipboard previews.
+- Use the red button in Pulso to record the main screen or choose a window without opening Settings.
+- The menu shows resolution, frame rate and audio sources.
+- With Pulso 0.1.1, alerts distinguish capture, audio and saving problems.
 
-[Full release notes](docs/releases/v3.0.0.md)
+[Full release notes](docs/releases/v3.0.1.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -249,9 +249,9 @@ Security fixes and refinements
 
 | Version | What changed |
 |---|---|
+| [3.0.0](docs/releases/v3.0.0.md) | Security fixes and refinements |
 | [2.7.1](docs/releases/v2.7.1.md) | It finds what you really have |
 | [2.7.0](docs/releases/v2.7.0.md) | It does it by itself, and gives it all back |
-| [2.6.0](docs/releases/v2.6.0.md) | More yours, and each thing in its own way |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->
