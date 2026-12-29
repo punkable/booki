@@ -1106,3 +1106,95 @@ mod tests {
         assert!(!Recording.accepts("RESUME"));
     }
 }
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "disposable Windows runner only"]
+fn dock_public_capture_011() {
+    use std::time::{Duration, Instant};
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert_eq!(env!("BOOKI_DATA"), "Booki");
+    crate::media_update::install_pulso_for_ci();
+    let tool = crate::plugins::find("ffmpeg").unwrap();
+    assert!(crate::plugins::own_executable(tool).is_none());
+    crate::plugins::install(tool).expect("catalog install");
+    let probe = crate::plugins::own_executable(tool)
+        .unwrap()
+        .with_file_name("ffprobe.exe");
+    let wait = |wanted| {
+        let start = Instant::now();
+        while state() != wanted {
+            assert!(
+                (state() != Failed || wanted == Failed)
+                    && start.elapsed() < Duration::from_secs(50),
+                "state {:?} code {}",
+                state(),
+                state().label()
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let blocked = dirs::video_dir().unwrap().join("Booki");
+    std::fs::create_dir_all(blocked.parent().unwrap()).unwrap();
+    std::fs::File::create_new(&blocked).unwrap();
+    let custom = crate::config::MediaTools {
+        pulso: true,
+        folder: blocked.to_string_lossy().into_owned(),
+        ..Default::default()
+    };
+    dispatch("START", custom);
+    wait(Failed);
+    assert_eq!(state().label(), "pulso.destination");
+    assert!(!dirs::home_dir().unwrap().join("Booki Recordings").exists());
+    super::menu::tests::recovery_image("pulso-folder.png", super::sheet::Act::ChooseTakes).unwrap();
+    for (action, silent) in [("PRACTICE", true), ("START", true), ("START", false)] {
+        let opts = crate::config::MediaTools {
+            pulso: true,
+            silent,
+            ..Default::default()
+        };
+        let root = dirs::home_dir().unwrap().join("Booki Recordings");
+        assert!(!root.exists());
+        println!("Starting {action} with silent={silent}");
+        dispatch(action, opts.clone());
+        wait(Recording);
+        std::thread::sleep(Duration::from_secs(2));
+        dispatch("STOP", opts);
+        wait(Saved);
+        assert!(LOCAL_TAKES.load(Ordering::Acquire));
+        if !silent {
+            super::menu::tests::recovery_image("pulso-saved.png", super::sheet::Act::OpenTakes)
+                .unwrap();
+        }
+        let sessions = std::fs::read_dir(&root).unwrap().collect::<Vec<_>>();
+        assert_eq!(sessions.len(), 1);
+        let session = sessions[0].as_ref().unwrap().path();
+        let files = std::fs::read_dir(&session).unwrap().collect::<Vec<_>>();
+        assert_eq!(files.len(), 1);
+        let file = files[0].as_ref().unwrap().path();
+        assert_eq!(file.extension().and_then(|x| x.to_str()), Some("mp4"));
+        let info = std::process::Command::new(&probe)
+            .args(["-v", "quiet", "-show_streams", "-of", "json"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        let data: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
+        let streams = data["streams"].as_array().unwrap();
+        assert!(streams
+            .iter()
+            .any(|v| v["codec_type"] == "video" && v["height"] == 1080));
+        assert_eq!(
+            streams.iter().any(|v| v["codec_type"] == "audio"),
+            !silent || action == "PRACTICE"
+        );
+        std::fs::remove_file(file).unwrap();
+        std::fs::remove_dir(session).unwrap();
+        std::fs::remove_dir(root).unwrap();
+        println!("Verified {action} with silent={silent} using installed public components");
+    }
+    assert!(blocked.is_file());
+    std::fs::remove_file(blocked).unwrap();
+}

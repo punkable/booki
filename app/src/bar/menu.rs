@@ -1150,7 +1150,7 @@ pub(crate) fn place(menu: &Menu) -> super::walks::Place {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::words::words;
     use super::*;
 
@@ -1246,6 +1246,54 @@ mod tests {
             &data,
             360,
             210,
+            image::ColorType::Rgba8,
+        )
+        .unwrap();
+        Ok(())
+    }
+    #[cfg(windows)]
+    pub(in crate::bar) fn recovery_image(file: &str, focus: Act) -> windows::core::Result<()> {
+        use crate::bar::{paint, parts, skin};
+        let mut cfg = cfg(json!([]));
+        cfg.media_tools.pulso = true;
+        cfg.theme = "dark".into();
+        let mut skin = skin::skin(&cfg, &Default::default(), 12);
+        skin.fill = ([32; 3], 1.);
+        let data = paint::snapshot(360, 260, |pen| {
+            let measure = |t: &str, size, weight| pen.wide(t, paint::Type::new(size, weight));
+            let sheet =
+                measured(Menu::Pulso, &cfg, json!({}), None, words("es"), &measure).unwrap();
+            assert!(sheet.cells.iter().any(|v| v.act.as_ref() == Some(&focus)));
+            let [w, h] = sheet.size;
+            assert!(w <= 360. && h <= 260.);
+            let (x, y) = ((360. - w) * 0.5, (260. - h) * 0.5);
+            pen.plate([x, y, w, h], paint::Corner::Round(12.), skin.fill)?;
+            for cell in &sheet.cells {
+                let [cx, cy, cw, ch] = cell.at;
+                let mood = parts::Mood {
+                    skin: &skin,
+                    find: &|_| None,
+                    over: cell.act == Some(focus.clone()),
+                    pressed: false,
+                    focus: false,
+                    grow: 0.,
+                    turn: 1.,
+                    slides: None,
+                    field: None,
+                    hint: &sheet.hint,
+                    caret: false,
+                    shift: 0.,
+                    nested: None,
+                };
+                parts::cell(pen, cell, [x + cx, y + cy, cw, ch], &mood)?;
+            }
+            Ok(())
+        })?;
+        image::save_buffer(
+            std::env::temp_dir().join(file),
+            &data,
+            360,
+            260,
             image::ColorType::Rgba8,
         )
         .unwrap();
