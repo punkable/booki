@@ -14,6 +14,10 @@ on:
         type: choice
         options: [booki, dev]
         default: booki
+      readme_run:
+        description: Optional successful capture run from this branch for rebuilding README images
+        type: string
+        default: ''
       measure:
         description: Look at the bar drawn by Rust on a real Windows, or weigh Booki Dev too
         type: choice
@@ -83,7 +87,7 @@ jobs:
           if-no-files-found: error
   bar:
     name: The bar drawn by Rust, in pictures
-    if: inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'prefs' || inputs.measure == 'strip' || inputs.measure == 'renew' || inputs.measure == 'says' || inputs.measure == 'smart' || inputs.measure == 'ideas' || inputs.measure == 'shapes' || inputs.measure == 'dew' || inputs.measure == 'stress' || inputs.measure == 'kin' || inputs.measure == 'wild' || inputs.measure == 'readme' || (inputs.measure == 'film' || inputs.measure == 'flow' || inputs.measure == 'wide' || inputs.measure == 'moves' || inputs.measure == 'looks' || inputs.measure == 'pace')
+    if: (inputs.measure != 'readme' || inputs.readme_run == '') && (inputs.measure == 'bar' || inputs.measure == 'panels' || inputs.measure == 'prefs' || inputs.measure == 'strip' || inputs.measure == 'renew' || inputs.measure == 'says' || inputs.measure == 'smart' || inputs.measure == 'ideas' || inputs.measure == 'shapes' || inputs.measure == 'dew' || inputs.measure == 'stress' || inputs.measure == 'kin' || inputs.measure == 'wild' || inputs.measure == 'readme' || (inputs.measure == 'film' || inputs.measure == 'flow' || inputs.measure == 'wide' || inputs.measure == 'moves' || inputs.measure == 'looks' || inputs.measure == 'pace'))
     runs-on: windows-2025
     timeout-minutes: 40
     # Asked for by hand, to look at: what it finds is read in its results, and
@@ -230,3 +234,58 @@ jobs:
           path: |
             bar/
             app/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+  presentation:
+    name: Prepare the README from Windows captures
+    needs: bar
+    if: >-
+      always() && !cancelled() && inputs.measure == 'readme' && inputs.edition == 'booki' &&
+      (needs.bar.result == 'success' || inputs.readme_run != '')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check the selected Windows run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.readme_run }}
+        run: |
+          set -eu
+          if [ -n "$SOURCE" ]; then
+            [[ "$SOURCE" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE" |
+              jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+                .head_repository.full_name == $repo and .head_branch == $branch and
+                .path == ".github/workflows/build-windows.yml" and
+                .event == "workflow_dispatch" and .conclusion == "success"'
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: bar
+          run-id: ${{ inputs.readme_run || github.run_id }}
+          github-token: ${{ github.token }}
+          path: captures
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+      - run: npm ci --ignore-scripts
+      - name: Frame and encode the Windows captures
+        run: |
+          set -eu
+          python3 -m venv .venv
+          .venv/bin/pip install Pillow
+          .venv/bin/python tools/presentation/clips.py captures
+          CHROMIUM=$(command -v google-chrome) node tools/presentation/pictures.mjs captures
+      - uses: actions/upload-artifact@v7
+        with:
+          name: booki-presentation
+          retention-days: 5
+          path: |
+            docs/presentation/*.jpg
+            docs/presentation/*.webp
+            docs/presentation/release-captures.json
+          if-no-files-found: error
