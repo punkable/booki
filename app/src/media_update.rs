@@ -367,6 +367,50 @@ fn change(editor: bool, rollback: bool) -> Result<&'static str> {
     }
     Ok("media.done")
 }
+pub(crate) fn upgrading(previous: &str, current: &str) -> bool {
+    matches!((version(previous), version(current)), (Some(a), Some(b)) if a < b)
+}
+
+fn eligible(
+    opts: &crate::config::MediaTools,
+    editor: bool,
+    current: Option<Version>,
+    previous: Option<Version>,
+) -> bool {
+    let active = if editor { opts.estudio } else { opts.pulso };
+    // A newer previous slot means the user deliberately rolled back.
+    active && !opts.manual_updates && current.is_some_and(|v| previous.is_none_or(|old| old <= v))
+}
+
+fn invalidate(editor: bool) {
+    if let Some(info) = INFO.get() {
+        info.lock().unwrap_or_else(|e| e.into_inner())[editor as usize] = None;
+    }
+}
+
+// Called from a background thread only after Booki itself advances. Each signed
+// slot remains launchable until the new binary has passed its protocol probe.
+pub(crate) fn sync_installed(editor: bool, opts: &crate::config::MediaTools) -> Result<bool> {
+    if BUSY.swap(true, Ordering::AcqRel) {
+        return Err("media.busy");
+    }
+    let result = (|| {
+        let dir = root(editor).ok_or("media.write")?;
+        let slots = load(&dir)?;
+        let read = |slot: &Signed| slot.read(editor).map(|(_, v)| v);
+        let current = slots.current.as_ref().map(read).transpose()?;
+        let previous = slots.previous.as_ref().map(read).transpose()?;
+        if !eligible(opts, editor, current, previous) {
+            return Ok(false);
+        }
+        let changed = change(editor, false)? == "media.done";
+        invalidate(editor);
+        Ok(changed)
+    })();
+    BUSY.store(false, Ordering::Release);
+    result
+}
+
 pub(crate) fn start(
     editor: bool,
     rollback: bool,
@@ -377,9 +421,7 @@ pub(crate) fn start(
     }
     std::thread::spawn(move || {
         let result = change(editor, rollback);
-        if let Some(info) = INFO.get() {
-            info.lock().unwrap_or_else(|e| e.into_inner())[editor as usize] = None;
-        }
+        invalidate(editor);
         BUSY.store(false, Ordering::Release);
         match result {
             Ok(msg) => done(true, msg),
@@ -390,6 +432,27 @@ pub(crate) fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_upgrade_enabled_installed_components_on_a_new_booki() {
+        assert!(upgrading("3.0.1", "3.0.2"));
+        assert!(!upgrading("", "3.0.2"));
+        assert!(!upgrading("3.0.2", "3.0.2"));
+        assert!(!upgrading("3.0.2", "3.0.1"));
+        let v = Some([0, 1, 1]);
+        let mut opts = crate::config::MediaTools {
+            pulso: true,
+            ..Default::default()
+        };
+        assert!(eligible(&opts, false, v, None));
+        assert!(!eligible(&opts, true, v, None));
+        assert!(!eligible(&opts, false, None, None));
+        assert!(!eligible(&opts, false, v, Some([0, 1, 2])));
+        opts.estudio = true;
+        assert!(eligible(&opts, true, v, Some([0, 1, 0])));
+        opts.manual_updates = true;
+        assert!(!eligible(&opts, true, v, None));
+    }
+
     #[test]
     fn selects_a_public_tag_and_prefers_stable_to_early_access() {
         let alpha = br#"[{"draft":false,"prerelease":true,"tag_name":"v0.1.0"},
@@ -439,5 +502,69 @@ mod tests {
             signature: "aW52YWxpZA==".into(),
         };
         assert!(forged.read(true).is_err());
+    }
+}
+
+#[cfg(all(test, windows))]
+pub(crate) fn install_pulso_for_ci() {
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert_eq!(env!("BOOKI_DATA"), "Booki");
+    for editor in [false, true] {
+        let dir = root(editor).unwrap();
+        assert!(!dir.exists() && pinned(editor).is_none() && executable(editor).is_none());
+        let url = format!(
+            "{BASE}/download/v0.1.0/booki-{}-windows-{TARGET}-v1.json",
+            id(editor)
+        );
+        let initial = Signed {
+            body: String::from_utf8(get(&url, 4096).unwrap()).unwrap(),
+            signature: String::from_utf8(get(&format!("{url}.sig"), 4096).unwrap()).unwrap(),
+        };
+        let (old, _) = initial.read(editor).unwrap();
+        assert_eq!(old.version, "0.1.0");
+        let bytes = get(
+            &format!("{BASE}/download/v0.1.0/{}", old.filename()),
+            old.size,
+        )
+        .unwrap();
+        assert!(old.matches(&bytes));
+        let original = old.path(&dir);
+        crate::snapshot::write_bytes(&original, &bytes).unwrap();
+        probe(&original, &old).unwrap();
+        save(
+            &dir,
+            &Slots {
+                current: Some(initial),
+                previous: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(executable(editor).unwrap(), original);
+        assert_eq!(sync_installed(editor, &Default::default()), Ok(false));
+        let opts = crate::config::MediaTools {
+            pulso: true,
+            estudio: true,
+            ..Default::default()
+        };
+        assert_eq!(sync_installed(editor, &opts), Ok(true));
+        let selected = executable(editor).unwrap();
+        let manifest = load(&dir).unwrap().current.unwrap().read(editor).unwrap().0;
+        assert_eq!(manifest.version, "0.1.1");
+        assert_eq!(manifest.arch, TARGET);
+        assert_eq!(manifest.path(&dir), selected);
+        probe(&selected, &manifest).unwrap();
+        assert_eq!(change(editor, false), Ok("media.current"));
+        assert_eq!(change(editor, true), Ok("media.done"));
+        assert_eq!(executable(editor).unwrap(), original);
+        assert_eq!(sync_installed(editor, &opts), Ok(false));
+        assert_eq!(change(editor, true), Ok("media.done"));
+        assert_eq!(executable(editor).unwrap(), selected);
+        println!(
+            "Updated and restored {} {} on {}",
+            manifest.product, manifest.version, TARGET
+        );
     }
 }

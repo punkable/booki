@@ -1565,6 +1565,7 @@ impl Stage {
         self.close_menu();
         let now = Instant::now();
         match act {
+            Act::OpenTakes => super::studio::dispatch("OPEN-TAKES", self.cfg.media_tools.clone()),
             Act::RecordScreen | Act::RecordWindow | Act::RecordSilent => {
                 if let Some(skin) = self.skin.as_ref() {
                     super::studio::appearance(skin, self.world.animations);

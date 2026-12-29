@@ -571,6 +571,9 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
             ));
             all.push(row("pulso-grabar", text("pulso.start"), Act::RecordScreen));
             all.push(row("app", text("pulso.window"), Act::RecordWindow));
+            if super::studio::state() == super::studio::State::Saved {
+                all.push(row("folder", text("pulso.openFolder"), Act::OpenTakes));
+            }
             if super::studio::state() == super::studio::State::Failed {
                 all.push(row(
                     "pulso-grabar",

@@ -24,6 +24,7 @@ static FAILURE: std::sync::Mutex<&'static str> = std::sync::Mutex::new("pulso.st
 // The worker can only select a translated message. Never display process output.
 fn failure_key(line: &str, started: bool) -> &'static str {
     match line {
+        "ERROR FOLDER" if started => "pulso.saveError",
         "ERROR FOLDER" => "pulso.destination",
         "ERROR DISPLAY" => "pulso.displayError",
         "ERROR WINDOW" => "pulso.interrupted",
@@ -241,6 +242,49 @@ pub(super) struct Review {
     pub selected: Vec<bool>,
 }
 pub(super) static REVIEW: std::sync::Mutex<Option<Review>> = std::sync::Mutex::new(None);
+pub(super) static LOCAL_TAKES: AtomicBool = AtomicBool::new(false);
+
+fn recording_dirs(custom: &str) -> (Option<std::path::PathBuf>, Option<std::path::PathBuf>) {
+    if !custom.is_empty() {
+        return (Some(custom.into()), None);
+    }
+    let primary = dirs::video_dir().map(|dir| dir.join(env!("BOOKI_DATA")));
+    // Outside the installation and caches. Never silently change a custom destination.
+    let local = dirs::home_dir().map(|dir| dir.join(format!("{} Recordings", env!("BOOKI_DATA"))));
+    (primary, local)
+}
+
+fn writable(path: &std::path::Path) -> bool {
+    use std::io::Write;
+    if !path.is_absolute() || std::fs::create_dir_all(path).is_err() {
+        return false;
+    }
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let test = path.join(format!(".pulso-{}-{unique}.tmp", std::process::id()));
+    let Ok(mut file) = std::fs::File::create_new(&test) else {
+        return false;
+    };
+    let ok = file.write_all(&[0]).is_ok();
+    drop(file);
+    std::fs::remove_file(test).is_ok() && ok
+}
+
+fn choose_destination(
+    primary: Option<&std::path::Path>,
+    local: Option<&std::path::Path>,
+) -> Result<(std::path::PathBuf, bool), &'static str> {
+    if let Some(folder) = primary.filter(|p| writable(p)) {
+        return Ok((folder.into(), false));
+    }
+    local
+        .filter(|p| writable(p))
+        .map(|p| (p.into(), true))
+        .ok_or("pulso.destination")
+}
+
 #[cfg(windows)]
 mod worker {
     use super::super::{
@@ -400,21 +444,29 @@ mod worker {
         child.wait().ok()?.success().then_some(())
     }
     fn record(opts: config::MediaTools) -> Result<State, &'static str> {
+        let (primary, local) = recording_dirs(&opts.folder);
+        let (folder, fallback) = choose_destination(primary.as_deref(), local.as_deref())?;
+        let result = record_at(&opts, folder, fallback);
+        // No new picker and no replay after a frame was acknowledged.
+        if result == Err("pulso.destination")
+            && !fallback
+            && !WINDOW_CAPTURE.load(Ordering::Acquire)
+        {
+            if let Some(other) = local.filter(|p| writable(p)) {
+                return record_at(&opts, other, true);
+            }
+        }
+        result
+    }
+    fn record_at(
+        opts: &config::MediaTools,
+        folder: PathBuf,
+        fallback: bool,
+    ) -> Result<State, &'static str> {
         let mut cmd = prepare(false)?;
         cmd.env("PULSO_ENCODER", &opts.encoder)
             .env("PULSO_STATUS_V1", "1");
-        endpoints(&mut cmd, &opts);
-        let folder = if opts.folder.is_empty() {
-            dirs::video_dir()
-                .ok_or("pulso.destination")?
-                .join(if cfg!(booki_alpha) {
-                    "Booki Alpha"
-                } else {
-                    "Booki"
-                })
-        } else {
-            PathBuf::from(opts.folder)
-        };
+        endpoints(&mut cmd, opts);
         let mut child = cmd
             .arg(folder)
             .args([
@@ -447,6 +499,12 @@ mod worker {
                     break;
                 }
                 "RECORDING" => {
+                    if !started {
+                        LOCAL_TAKES.store(fallback, Ordering::Release);
+                        if fallback {
+                            super::super::desk::pulso_notice("pulso.localTakes");
+                        }
+                    }
                     started = true;
                     change(Recording);
                 }
@@ -637,6 +695,47 @@ mod worker {
         }
         Some(cmd.status().is_ok_and(|s| s.success()))
     }
+    pub(in crate::bar) fn sync_installed() {
+        thread::spawn(|| {
+            let mut updated = false;
+            let mut failed = false;
+            for editor in [false, true] {
+                let mut retries = 0;
+                loop {
+                    let cfg = config::snapshot();
+                    let opts = &cfg.media_tools;
+                    if opts.manual_updates || !(if editor { opts.estudio } else { opts.pulso }) {
+                        break;
+                    }
+                    if state().active()
+                        || TESTING.load(Ordering::Acquire)
+                        || EXPORTING.load(Ordering::Acquire)
+                        || crate::media_update::busy()
+                    {
+                        thread::sleep(std::time::Duration::from_secs(5));
+                        continue;
+                    }
+                    match crate::media_update::sync_installed(editor, opts) {
+                        Ok(changed) => updated |= changed,
+                        Err("media.busy") => continue,
+                        Err("media.network") if retries == 0 => {
+                            retries += 1;
+                            thread::sleep(std::time::Duration::from_secs(30));
+                            continue;
+                        }
+                        Err(_) => failed = true,
+                    }
+                    tell(Tell::Studio);
+                    break;
+                }
+            }
+            if failed {
+                super::super::desk::fail("media.autoFailed");
+            } else if updated {
+                super::super::desk::pulso_notice("media.autoDone");
+            }
+        });
+    }
     pub(in crate::bar) fn dispatch(action: &str, opts: config::MediaTools) {
         let current = state();
         match action {
@@ -654,6 +753,22 @@ mod worker {
                     tell(Tell::Studio);
                 });
                 tell(Tell::Studio);
+            }
+            "OPEN-TAKES" if opts.pulso => {
+                thread::spawn(move || {
+                    let (primary, local) = recording_dirs(&opts.folder);
+                    let path = if opts.folder.is_empty() && LOCAL_TAKES.load(Ordering::Acquire) {
+                        local
+                    } else {
+                        primary.filter(|p| p.is_dir()).or(local)
+                    };
+                    let ok = path
+                        .filter(|p| p.is_absolute() && p.is_dir())
+                        .is_some_and(|p| crate::apps::launch(&p.to_string_lossy(), &[]).is_ok());
+                    if !ok {
+                        super::super::desk::fail("pulso.destination");
+                    }
+                });
             }
             "DEVICES" => devices(),
             "LEVELS" | "LISTEN"
@@ -704,18 +819,30 @@ mod worker {
                 thread::spawn(move || {
                     let ok = program(true)
                         .and_then(|mut cmd| {
-                            let library = if opts.folder.is_empty() {
-                                dirs::video_dir().map(|dir| {
-                                    dir.join(if cfg!(booki_alpha) {
-                                        "Booki Alpha"
-                                    } else {
-                                        "Booki"
-                                    })
-                                })
+                            let (primary, local) = recording_dirs(&opts.folder);
+                            cmd.env_remove("PULSO_LIBRARY")
+                                .env_remove("PULSO_LIBRARY_ALT");
+                            let (library, other) = if primary.is_none()
+                                || (local.is_some() && LOCAL_TAKES.load(Ordering::Acquire))
+                            {
+                                (local, primary)
                             } else {
-                                Some(PathBuf::from(&opts.folder))
+                                (primary, local)
                             };
-                            cmd.env_remove("PULSO_LIBRARY");
+                            if let Some(path) = other {
+                                cmd.env("PULSO_LIBRARY_ALT", path);
+                            }
+                            for (key, exe) in [
+                                ("PULSO_DOCK_BYTES", std::env::current_exe().ok()),
+                                ("PULSO_WORKER_BYTES", crate::media_update::executable(false)),
+                            ] {
+                                cmd.env_remove(key);
+                                if let Some(size) =
+                                    exe.and_then(|p| p.metadata().ok()).map(|m| m.len())
+                                {
+                                    cmd.env(key, size.to_string());
+                                }
+                            }
                             cmd.env("PULSO_SHOW_TAKES", if show_takes { "1" } else { "0" });
                             if let Some(path) = library {
                                 cmd.env("PULSO_LIBRARY", path);
@@ -806,7 +933,7 @@ mod worker {
     }
 }
 #[cfg(windows)]
-pub(super) use worker::{appearance, devices, dispatch};
+pub(super) use worker::{appearance, devices, dispatch, sync_installed};
 
 #[cfg(test)]
 mod tests {
@@ -916,6 +1043,36 @@ mod tests {
         }
     }
     #[test]
+    fn missing_or_blocked_video_directory_recovers_only_for_the_default() {
+        let dir = std::env::temp_dir().join(format!("pulso-folder-test-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let blocked = dir.join("blocked");
+        let local = dir.join("local");
+        std::fs::write(&blocked, b"intact").unwrap();
+        assert_eq!(
+            choose_destination(Some(&blocked), Some(&local)),
+            Ok((local.clone(), true))
+        );
+        assert_eq!(
+            choose_destination(None, Some(&local)),
+            Ok((local.clone(), true))
+        );
+        assert_eq!(
+            choose_destination(Some(&local), None),
+            Ok((local.clone(), false))
+        );
+        assert_eq!(
+            choose_destination(Some(&blocked), None),
+            Err("pulso.destination")
+        );
+        assert_eq!(failure_key("ERROR FOLDER", true), "pulso.saveError");
+        assert!(recording_dirs("custom").1.is_none());
+        assert_eq!(std::fs::read(&blocked).unwrap(), b"intact");
+        std::fs::remove_file(blocked).unwrap();
+        std::fs::remove_dir(local).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+    #[test]
     fn errors_are_specific_and_never_echo_process_output() {
         assert_eq!(failure_key("ERROR", false), "pulso.startError");
         assert_eq!(failure_key("ERROR", true), "pulso.saveError");
@@ -933,4 +1090,81 @@ mod tests {
         assert!(!Saving.accepts("PAUSE"));
         assert!(!Recording.accepts("RESUME"));
     }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "disposable Windows runner only"]
+fn dock_public_capture_011() {
+    use std::time::{Duration, Instant};
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert_eq!(env!("BOOKI_DATA"), "Booki");
+    crate::media_update::install_pulso_for_ci();
+    let tool = crate::plugins::find("ffmpeg").unwrap();
+    assert!(crate::plugins::own_executable(tool).is_none());
+    crate::plugins::install(tool).expect("catalog install");
+    let probe = crate::plugins::own_executable(tool)
+        .unwrap()
+        .with_file_name("ffprobe.exe");
+    let wait = |wanted| {
+        let start = Instant::now();
+        while state() != wanted {
+            assert!(
+                state() != Failed && start.elapsed() < Duration::from_secs(50),
+                "state {:?} code {}",
+                state(),
+                state().label()
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let blocked = dirs::video_dir().unwrap().join("Booki");
+    std::fs::create_dir_all(blocked.parent().unwrap()).unwrap();
+    std::fs::File::create_new(&blocked).unwrap();
+    for (action, silent) in [("PRACTICE", true), ("START", true), ("START", false)] {
+        let opts = crate::config::MediaTools {
+            pulso: true,
+            silent,
+            ..Default::default()
+        };
+        let root = dirs::home_dir().unwrap().join("Booki Recordings");
+        assert!(!root.exists());
+        println!("Starting {action} with silent={silent}");
+        dispatch(action, opts.clone());
+        wait(Recording);
+        std::thread::sleep(Duration::from_secs(2));
+        dispatch("STOP", opts);
+        wait(Saved);
+        assert!(LOCAL_TAKES.load(Ordering::Acquire));
+        let sessions = std::fs::read_dir(&root).unwrap().collect::<Vec<_>>();
+        assert_eq!(sessions.len(), 1);
+        let session = sessions[0].as_ref().unwrap().path();
+        let files = std::fs::read_dir(&session).unwrap().collect::<Vec<_>>();
+        assert_eq!(files.len(), 1);
+        let file = files[0].as_ref().unwrap().path();
+        assert_eq!(file.extension().and_then(|x| x.to_str()), Some("mp4"));
+        let info = std::process::Command::new(&probe)
+            .args(["-v", "quiet", "-show_streams", "-of", "json"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        let data: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
+        let streams = data["streams"].as_array().unwrap();
+        assert!(streams
+            .iter()
+            .any(|v| v["codec_type"] == "video" && v["height"] == 1080));
+        assert_eq!(
+            streams.iter().any(|v| v["codec_type"] == "audio"),
+            !silent || action == "PRACTICE"
+        );
+        std::fs::remove_file(file).unwrap();
+        std::fs::remove_dir(session).unwrap();
+        std::fs::remove_dir(root).unwrap();
+        println!("Verified {action} with silent={silent} using installed public components");
+    }
+    assert!(blocked.is_file());
+    std::fs::remove_file(blocked).unwrap();
 }
