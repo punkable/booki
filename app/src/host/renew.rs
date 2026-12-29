@@ -339,3 +339,15 @@ mod tests {
         });
     }
 }
+
+#[cfg(test)]
+#[test]
+fn check_public_301() {
+    assert_eq!(env!("CARGO_PKG_VERSION"), "3.0.0");
+    assert!(std::env::var_os("BOOKI_UPDATE_LIST").is_none());
+    let update = look().unwrap().expect("update available");
+    assert_eq!(update.version, "3.0.1");
+    let bytes = bring(&update, |_, _| true).expect("download");
+    is_ours(&update, &bytes).expect("signature");
+    assert_eq!(bytes.len() as u64, update.size);
+}
