@@ -1,0 +1,26 @@
+name: Confirm published update on a clean Windows PC
+on:
+  push:
+    branches: [release/check-published-3.0.1]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 1ef347d1c9d29f50b01c7924d96be1e2a5506bff
+          persist-credentials: false
+      - shell: pwsh
+        name: Fetch and verify the current public installer
+        run: |
+          $feed = Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json'
+          if ($feed.version -ne '3.0.1') { throw 'Unexpected current version' }
+          $url = $feed.platforms.'windows-x86_64'.url
+          if ($url -cne 'https://github.com/punkable/booki/releases/download/v3.0.1/Booki_3.0.1_x64-setup.exe') { throw 'Unexpected download' }
+          $setup = Join-Path $env:RUNNER_TEMP 'Booki_3.0.1_x64-setup.exe'
+          Invoke-WebRequest $url -OutFile $setup
+          if ((Get-FileHash $setup).Hash -ne 'a1ad5e38a96041ce5402635f4dfb0ab06766bb0ae8cd965b680881ed41089499') { throw 'Unexpected installer' }
+          ./scripts/install-windows.ps1 -Setup $setup -UpgradeOnly
