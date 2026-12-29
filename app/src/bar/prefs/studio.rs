@@ -134,7 +134,8 @@ fn pin(to: &mut Build, widget: &str) {
 }
 fn button(to: &mut Build, key: &str, cmd: &str) {
     let glyph = match cmd {
-        "START" | "WINDOW" => "pulso-grabar",
+        "START" => "pulso-grabar",
+        "WINDOW" => "app",
         "EXPORT" | "APPLY" => "pulso-exportar",
         "PAUSE" => "pulso-pausa",
         "RESUME" => "pulso-reanudar",
@@ -149,7 +150,7 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
         glyph,
         kind: if cmd == "STOP" {
             Kind::Danger
-        } else if matches!(cmd, "CUT" | "DISCARD") {
+        } else if matches!(cmd, "CUT" | "DISCARD" | "WINDOW") {
             Kind::Plain
         } else {
             Kind::Primary
@@ -414,6 +415,19 @@ pub(super) fn page(to: &mut Build) {
     }
     to.open();
     if !active.active() {
+        button(
+            to,
+            if to.state.armed == Some("media-command") {
+                "pulso.confirm"
+            } else {
+                "pulso.start"
+            },
+            "START",
+        );
+        button(to, "pulso.window", "WINDOW");
+        to.end("");
+        to.notice(0, to.t("pulso.warn"), None);
+        to.open();
         to.button(
             (to.t("pulso.practice"), to.t("pulso.demoInfo")),
             to.t("pulso.try"),
@@ -488,21 +502,6 @@ pub(super) fn page(to: &mut Build) {
             call("media-folder", ""),
         );
         pin(to, "pulso");
-        to.end("");
-        to.open();
-        button(to, "pulso.window", "WINDOW");
-        to.end("");
-        to.notice(0, to.t("pulso.warn"), None);
-        to.open();
-        button(
-            to,
-            if to.state.armed == Some("media-command") {
-                "pulso.confirm"
-            } else {
-                "pulso.start"
-            },
-            "START",
-        );
     } else {
         for (action, key) in [
             ("PAUSE", "pulso.pause"),

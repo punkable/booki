@@ -1,4 +1,11 @@
 export default {
+  "release301.headline": "Record from the dock",
+  "release301.g1": "Full screen",
+  "release301.g1t": "Use the red button in Pulso to record the main screen or choose a window without opening Settings.",
+  "release301.g2": "Before recording",
+  "release301.g2t": "The menu shows resolution, frame rate and audio sources.",
+  "release301.g3": "Recovery",
+  "release301.g3t": "With Pulso 0.1.1, alerts distinguish capture, audio and saving problems.",
   "release300.headline": "Security fixes and refinements",
   "release300.g1": "Privacy",
   "release300.g1t": "Better protection for settings, backups and clipboard data.",

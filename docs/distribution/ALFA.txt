@@ -1,4 +1,4 @@
-BOOKI 3.0.0  ·  PULSO Y ESTUDIO 0.1.0 ALFA
+BOOKI 3.0.1  ·  PULSO Y ESTUDIO 0.1.1 ALFA
 Windows x64 y ARM64
 
 Si ya tienes Booki, usa Ajustes → Actualizar Booki. Conserva tu instalación
@@ -17,7 +17,13 @@ Activar los complementos
    Las descargas son públicas y no requieren cuenta de GitHub.
 
 Grabar
-En Pulso empieza con Ensayar con Pulso. Crea medios de prueba sin grabar el
+En el dock pulsa Pulso → círculo rojo → Grabar pantalla completa (principal).
+El menú indica qué audio se grabará. Para grabar una aplicación usa Elegir
+ventana o juego. El segundo monitor solo desplaza los mandos.
+Si falla el inicio, puedes probar Pantalla sin audio a 1080p y 30 fps con CPU
+desde el círculo rojo. Se aplica solo a esa sesión.
+
+Para practicar, usa Ensayar con Pulso. Crea medios de prueba sin grabar el
 escritorio ni el micrófono. Para una toma real revisa la fuente, el sonido,
 los avisos, la carpeta de destino y la privacidad de la pantalla. El sonido
 del PC puede incluir todas las aplicaciones. La miniatura del panel de mandos

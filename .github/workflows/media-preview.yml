@@ -35,6 +35,15 @@ jobs:
           ./scripts/install-windows.ps1 -Setup $file.FullName -UpgradeOnly
       - run: cargo test --locked --manifest-path app/Cargo.toml --lib
       - run: cargo test --locked --manifest-path app/Cargo.toml --lib pulso_ -- --ignored
+        env:
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pulso-menu
+          path: ${{ runner.temp }}/pulso-menu.png
+          retention-days: 3
+          if-no-files-found: error
   components:
     runs-on: windows-2025
     timeout-minutes: 25
@@ -45,7 +54,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: 443c193938b46ca0ecd92f7d02af1e4b90348364
+          ref: 4e97303681080ec600766a0021d41d911b02bfed
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249

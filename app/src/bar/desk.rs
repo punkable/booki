@@ -1565,6 +1565,25 @@ impl Stage {
         self.close_menu();
         let now = Instant::now();
         match act {
+            Act::RecordScreen | Act::RecordWindow | Act::RecordSilent => {
+                if let Some(skin) = self.skin.as_ref() {
+                    super::studio::appearance(skin, self.world.animations);
+                }
+                let mut opts = self.cfg.media_tools.clone();
+                if act == Act::RecordSilent {
+                    opts.mic = false;
+                    opts.silent = true;
+                    opts.fast = false;
+                    opts.qhd = false;
+                    opts.encoder.clear();
+                }
+                let source = if act == Act::RecordWindow {
+                    "WINDOW"
+                } else {
+                    "START"
+                };
+                super::studio::dispatch(source, opts);
+            }
             Act::Clip(clip) => self.use_clip(clip),
             Act::Post(post) => self.use_post(post),
             Act::RuleStop(id) => crate::rules::stop(id),
@@ -1804,6 +1823,10 @@ impl Stage {
             }
         }
     }
+}
+
+pub(super) fn pulso_notice(key: &str) {
+    tell(Tell::Note(Box::new(Note::done("pulso-pulso", text(key)))));
 }
 
 /// Something failed away from the bar's thread.

@@ -88,7 +88,7 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 Already using Booki? Update it in **Settings → Update Booki**. Your existing installation keeps its profile. In **Settings → Plugins**, enable Pulso, Estudio or both. Open each enabled tab and choose **Install**. Booki verifies the signed manifest and the downloaded file before launching it. Both add-ons use FFmpeg from the catalogue.
 
-Pin **Pulso** once. Switch the dock to recording controls to prepare a primary screen or window recording, open **Estudio**, or return to your apps. Recording requires confirmation.
+Pin **Pulso** once. Press the red button and choose **Record full screen (primary)** or **Choose window or game**. The menu shows your audio sources and quality before you start. Moving controls to a second monitor keeps the main screen as the recording source.
 
 With an extended desktop, the monitor arrow moves the controls to the second display. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
 

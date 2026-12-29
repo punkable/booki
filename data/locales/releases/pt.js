@@ -1,4 +1,11 @@
 export default {
+  "release301.headline": "Grave pelo dock",
+  "release301.g1": "Tela inteira",
+  "release301.g1t": "Use o botão vermelho do Pulso para gravar a tela principal ou escolher uma janela sem abrir os ajustes.",
+  "release301.g2": "Antes de gravar",
+  "release301.g2t": "O menu mostra a resolução, a taxa de quadros e as fontes de áudio.",
+  "release301.g3": "Recuperação",
+  "release301.g3t": "Com o Pulso 0.1.1, os avisos distinguem falhas de captura, áudio e salvamento.",
   "release300.headline": "Correções e ajustes de segurança",
   "release300.g1": "Privacidade",
   "release300.g1t": "Mais proteção para configurações, cópias e área de transferência.",

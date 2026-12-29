@@ -60,7 +60,7 @@ fn pulso_controls_preview() -> Result<()> {
         (
             Idle,
             "Entra en Pulso",
-            "Pulsa el capibara del dock. El círculo rojo abre los ajustes.",
+            "Pulsa el capibara del dock. El círculo rojo ofrece pantalla o ventana.",
             "PREPARE",
             0,
             1,

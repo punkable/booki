@@ -1,4 +1,11 @@
 export default {
+  "release301.headline": "Graba desde el dock",
+  "release301.g1": "Pantalla completa",
+  "release301.g1t": "El círculo rojo de Pulso permite grabar la pantalla principal o elegir una ventana sin abrir Ajustes.",
+  "release301.g2": "Antes de grabar",
+  "release301.g2t": "El menú muestra la resolución, los fps y las fuentes de audio.",
+  "release301.g3": "Recuperación",
+  "release301.g3t": "Con Pulso 0.1.1 los avisos distinguen problemas de captura, audio y guardado.",
   "release300.headline": "Correcciones y ajustes de seguridad",
   "release300.g1": "Privacidad",
   "release300.g1t": "Mejor protección de la configuración, las copias y el portapapeles.",

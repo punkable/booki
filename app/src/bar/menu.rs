@@ -551,6 +551,40 @@ fn items(which: &Menu, on: &Around) -> Option<Vec<Item>> {
         Menu::More(id) if id.is_empty() => return Some(laid(None, on, Where::More)),
         Menu::More(id) => return Some(laid(Some(pin(id)?), on, Where::More)),
         Menu::Dock => return Some(laid(None, on, Where::Front)),
+        Menu::Pulso => {
+            let opts = &on.cfg.media_tools;
+            if !opts.pulso || super::studio::state().active() {
+                return None;
+            }
+            let audio = text(if opts.silent {
+                "pulso.silent"
+            } else if opts.mic {
+                "pulso.mix"
+            } else {
+                "pulso.output"
+            });
+            let height = if opts.qhd { 1440 } else { 1080 };
+            let rate = if opts.fast { 60 } else { 30 };
+            all.push(Item::Head(
+                "Pulso".into(),
+                format!("{height}p · {rate} fps · {audio}"),
+            ));
+            all.push(row("pulso-grabar", text("pulso.start"), Act::RecordScreen));
+            all.push(row("app", text("pulso.window"), Act::RecordWindow));
+            if super::studio::state() == super::studio::State::Failed {
+                all.push(row(
+                    "pulso-grabar",
+                    text("pulso.safeScreen"),
+                    Act::RecordSilent,
+                ));
+            }
+            all.push(Item::Line);
+            all.push(row(
+                "settings",
+                text("m.settings"),
+                Act::Settings(Some("pulso".into())),
+            ));
+        }
         Menu::Windows(id) => {
             let pin = pin(id)?;
             let windows = on.open.of(pin);
@@ -1125,13 +1159,24 @@ mod tests {
         open: Value,
         recents: Option<&[(String, String, bool)]>,
     ) -> Option<Sheet> {
-        let (world, open) = (World::default(), serde_json::from_value(open).unwrap());
         let measure = |text: &str, size: f32, _: i32| text.chars().count() as f32 * size * 0.5;
+        measured(which, cfg, open, recents, words("en"), &measure)
+    }
+
+    fn measured(
+        which: Menu,
+        cfg: &Config,
+        open: Value,
+        recents: Option<&[(String, String, bool)]>,
+        words: &Words,
+        measure: &dyn Fn(&str, f32, i32) -> f32,
+    ) -> Option<Sheet> {
+        let (world, open) = (World::default(), serde_json::from_value(open).unwrap());
         let around = Around {
             cfg,
             world: &world,
             open: &open,
-            words: words("en"),
+            words,
             blip: false,
             hex: None,
             recents,
@@ -1145,10 +1190,59 @@ mod tests {
             guess: None,
             plays: None,
             sound: None,
-            measure: &measure,
+            measure,
             least: 0.0,
         };
         menu(&which, &around, 600.0)
+    }
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires Direct2D with WARP"]
+    fn pulso_menu_preview() -> windows::core::Result<()> {
+        use crate::bar::{paint, parts, skin};
+        let mut cfg = cfg(json!([]));
+        cfg.media_tools.pulso = true;
+        cfg.theme = "dark".into();
+        let mut skin = skin::skin(&cfg, &Default::default(), 12);
+        skin.fill = ([32; 3], 1.);
+        let data = paint::snapshot(360, 210, |pen| {
+            let measure = |t: &str, size, weight| pen.wide(t, paint::Type::new(size, weight));
+            let sheet =
+                measured(Menu::Pulso, &cfg, json!({}), None, words("es"), &measure).unwrap();
+            let [w, h] = sheet.size;
+            assert!(w <= 360. && h <= 210.);
+            let (x, y) = ((360. - w) * 0.5, (210. - h) * 0.5);
+            pen.plate([x, y, w, h], paint::Corner::Round(12.), skin.fill)?;
+            for cell in &sheet.cells {
+                let [cx, cy, cw, ch] = cell.at;
+                let mood = parts::Mood {
+                    skin: &skin,
+                    find: &|_| None,
+                    over: cell.act == Some(Act::RecordScreen),
+                    pressed: false,
+                    focus: false,
+                    grow: 0.,
+                    turn: 1.,
+                    slides: None,
+                    field: None,
+                    hint: &sheet.hint,
+                    caret: false,
+                    shift: 0.,
+                    nested: None,
+                };
+                parts::cell(pen, cell, [x + cx, y + cy, cw, ch], &mood)?;
+            }
+            Ok(())
+        })?;
+        image::save_buffer(
+            std::env::temp_dir().join("pulso-menu.png"),
+            &data,
+            360,
+            210,
+            image::ColorType::Rgba8,
+        )
+        .unwrap();
+        Ok(())
     }
     fn says(sheet: &Sheet) -> Vec<&str> {
         sheet
@@ -1162,6 +1256,27 @@ mod tests {
                 }
             })
             .collect()
+    }
+
+    #[test]
+    fn pulso_offers_primary_before_the_window_picker_and_settings() {
+        let mut cfg = cfg(json!([]));
+        assert!(sheet(Menu::Pulso, &cfg, json!({}), None).is_none());
+        cfg.media_tools.pulso = true;
+        cfg.media_tools.mic = true;
+        let menu = sheet(Menu::Pulso, &cfg, json!({}), None).unwrap();
+        assert!(menu.cells[0].detail.contains(words("en").get("pulso.mix")));
+        assert_eq!(menu.cells[1].act, Some(Act::RecordScreen));
+        assert_eq!(menu.cells[2].act, Some(Act::RecordWindow));
+        assert_eq!(
+            menu.cells.last().unwrap().act,
+            Some(Act::Settings(Some("pulso".into())))
+        );
+        cfg.media_tools.silent = true;
+        let menu = sheet(Menu::Pulso, &cfg, json!({}), None).unwrap();
+        assert!(menu.cells[0]
+            .detail
+            .contains(words("en").get("pulso.silent")));
     }
 
     #[test]

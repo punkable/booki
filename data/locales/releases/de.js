@@ -1,4 +1,11 @@
 export default {
+  "release301.headline": "Aufnahme direkt im Dock",
+  "release301.g1": "Vollbild",
+  "release301.g1t": "Über die rote Taste in Pulso den Hauptbildschirm aufnehmen oder ein Fenster wählen, ohne die Einstellungen zu öffnen.",
+  "release301.g2": "Vor der Aufnahme",
+  "release301.g2t": "Das Menü zeigt Auflösung, Bildrate und Audioquellen.",
+  "release301.g3": "Fehlerbehebung",
+  "release301.g3t": "Mit Pulso 0.1.1 unterscheiden die Hinweise Probleme bei Aufnahme, Ton und Speichern.",
   "release300.headline": "Fehlerbehebungen und Sicherheitsverbesserungen",
   "release300.g1": "Datenschutz",
   "release300.g1t": "Besserer Schutz für Einstellungen, Sicherungen und die Zwischenablage.",

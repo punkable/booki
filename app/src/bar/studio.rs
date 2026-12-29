@@ -19,6 +19,22 @@ pub(super) enum State {
     Interrupted,
 }
 use State::*;
+static FAILURE: std::sync::Mutex<&'static str> = std::sync::Mutex::new("pulso.startError");
+
+// The worker can only select a translated message. Never display process output.
+fn failure_key(line: &str, started: bool) -> &'static str {
+    match line {
+        "ERROR FOLDER" => "pulso.destination",
+        "ERROR DISPLAY" => "pulso.displayError",
+        "ERROR WINDOW" => "pulso.interrupted",
+        "ERROR AUDIO" => "pulso.audioError",
+        "ERROR ENCODER" => "pulso.encodeError",
+        "ERROR FFMPEG" => "pulso.needs",
+        "ERROR SAVE" => "pulso.saveError",
+        _ if started => "pulso.saveError",
+        _ => "pulso.startError",
+    }
+}
 static STATUS: AtomicU8 = AtomicU8::new(0);
 pub(super) static WINDOW_CAPTURE: AtomicBool = AtomicBool::new(false);
 pub(super) static PRACTICE: AtomicBool = AtomicBool::new(false);
@@ -57,7 +73,7 @@ impl State {
             Paused => "pulso.paused",
             Ready => "pulso.next",
             Saved => "pulso.saved",
-            Failed => "pulso.failed",
+            Failed => *FAILURE.lock().unwrap_or_else(|e| e.into_inner()),
             Interrupted if WINDOW_CAPTURE.load(Ordering::Acquire) => "pulso.interrupted",
             Interrupted => "pulso.lost",
         }
@@ -251,7 +267,7 @@ mod worker {
         for peak in &PEAKS {
             peak.store(0, Ordering::Relaxed);
         }
-        if !next.active() {
+        if matches!(next, Saved | Interrupted) {
             MODE.store(false, Ordering::Relaxed);
         }
         STATUS.store(next as u8, Ordering::Release);
@@ -290,9 +306,17 @@ mod worker {
     }
     static LOOK: Mutex<String> = Mutex::new(String::new());
     fn program(editor: bool) -> Option<Command> {
-        let mut cmd = binary(editor)?;
-        cmd.env("PULSO_LOOK", LOOK.lock().ok()?.as_str());
-        let ffmpeg = plugins::own_executable(plugins::find("ffmpeg")?)?;
+        prepare(editor).ok()
+    }
+    fn prepare(editor: bool) -> Result<Command, &'static str> {
+        let mut cmd = binary(editor).ok_or("pulso.worker")?;
+        cmd.env(
+            "PULSO_LOOK",
+            LOOK.lock().unwrap_or_else(|e| e.into_inner()).as_str(),
+        );
+        let ffmpeg = plugins::find("ffmpeg")
+            .and_then(plugins::own_executable)
+            .ok_or("pulso.needs")?;
         if !editor {
             cmd.arg(if PRACTICE.load(Ordering::Acquire) {
                 "--practice"
@@ -303,7 +327,7 @@ mod worker {
             });
         }
         cmd.arg(ffmpeg);
-        Some(cmd)
+        Ok(cmd)
     }
     pub(in crate::bar) fn devices() {
         thread::spawn(|| {
@@ -375,16 +399,19 @@ mod worker {
         }
         child.wait().ok()?.success().then_some(())
     }
-    fn record(opts: config::MediaTools) -> Option<State> {
-        let mut cmd = program(false)?;
-        cmd.env("PULSO_ENCODER", &opts.encoder);
+    fn record(opts: config::MediaTools) -> Result<State, &'static str> {
+        let mut cmd = prepare(false)?;
+        cmd.env("PULSO_ENCODER", &opts.encoder)
+            .env("PULSO_STATUS_V1", "1");
         endpoints(&mut cmd, &opts);
         let folder = if opts.folder.is_empty() {
-            dirs::video_dir()?.join(if cfg!(booki_alpha) {
-                "Booki Alpha"
-            } else {
-                "Booki"
-            })
+            dirs::video_dir()
+                .ok_or("pulso.destination")?
+                .join(if cfg!(booki_alpha) {
+                    "Booki Alpha"
+                } else {
+                    "Booki"
+                })
         } else {
             PathBuf::from(opts.folder)
         };
@@ -405,10 +432,12 @@ mod worker {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .ok()?;
-        *INPUT.lock().ok()? = child.stdin.take();
+            .map_err(|_| "pulso.worker")?;
+        *INPUT.lock().unwrap_or_else(|e| e.into_inner()) = child.stdin.take();
         let mut saved = None;
-        for line in BufReader::new(child.stdout.take()?)
+        let mut started = false;
+        let mut failure = None;
+        for line in BufReader::new(child.stdout.take().ok_or("pulso.worker")?)
             .lines()
             .map_while(Result::ok)
         {
@@ -417,7 +446,11 @@ mod worker {
                     saved = Some(Idle);
                     break;
                 }
-                "RECORDING" => change(Recording),
+                "RECORDING" => {
+                    started = true;
+                    change(Recording);
+                }
+                "CPU" => super::super::desk::pulso_notice("pulso.cpuFallback"),
                 "PAUSED" => change(Paused),
                 "READY" => change(Ready),
                 s if s.starts_with("LEVEL ") => level(&s[6..]),
@@ -438,18 +471,20 @@ mod worker {
                     saved = Some(Saved);
                     break;
                 }
-                _ => break,
+                _ => {
+                    failure = Some(failure_key(&line, started));
+                    break;
+                }
             }
         }
-        INPUT.lock().ok()?.take();
+        INPUT.lock().unwrap_or_else(|e| e.into_inner()).take();
         if saved.is_none() {
             let _ = child.kill();
         }
-        if child.wait().ok()?.success() {
-            saved
-        } else {
-            None
-        }
+        let success = child.wait().is_ok_and(|s| s.success());
+        saved
+            .filter(|_| success)
+            .ok_or_else(|| failure.unwrap_or_else(|| failure_key("", started)))
     }
     fn stamp(path: &std::path::Path) -> Option<(u64, std::time::SystemTime)> {
         let meta = path.metadata().ok()?;
@@ -638,14 +673,23 @@ mod worker {
                     tell(Tell::Studio);
                 });
             }
-            "START" | "WINDOW" | "PRACTICE"
-                if opts.pulso && !current.active() && !TESTING.load(Ordering::Acquire) =>
-            {
+            "START" | "WINDOW" | "PRACTICE" if opts.pulso && !current.active() => {
+                if TESTING.load(Ordering::Acquire) || crate::media_update::busy() {
+                    super::super::desk::pulso_notice("media.busy");
+                    return;
+                }
                 PRACTICE.store(action == "PRACTICE", Ordering::Release);
                 MODE.store(true, Ordering::Relaxed);
                 WINDOW_CAPTURE.store(action == "WINDOW", Ordering::Release);
                 change(Starting);
-                thread::spawn(move || change(record(opts).unwrap_or(Failed)));
+                thread::spawn(move || match record(opts) {
+                    Ok(next) => change(next),
+                    Err(key) => {
+                        *FAILURE.lock().unwrap_or_else(|e| e.into_inner()) = key;
+                        change(Failed);
+                        super::super::desk::fail(key);
+                    }
+                });
             }
             "SWAP" if current.active() || opts.pulso || opts.estudio => {
                 MODE.fetch_xor(true, Ordering::Relaxed);
@@ -870,6 +914,15 @@ mod tests {
                 assert_ne!(Some(svg), super::super::words::glyph(prior));
             }
         }
+    }
+    #[test]
+    fn errors_are_specific_and_never_echo_process_output() {
+        assert_eq!(failure_key("ERROR", false), "pulso.startError");
+        assert_eq!(failure_key("ERROR", true), "pulso.saveError");
+        assert_eq!(failure_key("ERROR AUDIO", false), "pulso.audioError");
+        assert_eq!(failure_key("ERROR DISPLAY", false), "pulso.displayError");
+        assert_eq!(failure_key("ERROR FOLDER", false), "pulso.destination");
+        assert_eq!(failure_key("ERROR private path", false), "pulso.startError");
     }
     #[test]
     fn cuts_wait_for_a_new_take() {

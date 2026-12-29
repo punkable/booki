@@ -54,6 +54,9 @@ pub(crate) enum Act {
     CopySecret(String),
     OpenWith(String),
     Blip(Vec<String>, Option<String>),
+    RecordScreen,
+    RecordWindow,
+    RecordSilent,
     Dictate,
     /// Something to do with the update of Booki itself.
     Renew(Renew),
@@ -238,6 +241,7 @@ pub(crate) enum Menu {
     Customize(String),
     Organize(String),
     Dock,
+    Pulso,
     DockOrganize,
     DockStyle,
     Profiles,

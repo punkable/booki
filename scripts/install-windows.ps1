@@ -31,9 +31,9 @@ function Wait-For([scriptblock]$What, [int]$Seconds = 30) { $since = Get-Date; w
 function Read-Config { Read-Sealed (Join-Path $data 'config.json') 'Booki/Files' | ConvertFrom-Json }
 
 # The published one, as anybody has it.
-$last = if ($UpgradeOnly) { '2.7.1' } else { (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v') }; Say "the last one published is $last"
+$last = if ($UpgradeOnly) { '3.0.0' } else { (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v') }; Say "the last one published is $last"
 $old = Join-Path $env:TEMP 'old-setup.exe'; Invoke-WebRequest "https://github.com/punkable/booki/releases/download/v$last/Booki_${last}_x64-setup.exe" -OutFile $old
-if ($UpgradeOnly -and (Get-FileHash $old).Hash -ne 'bf3af9cae5f8e89dc9d9203026790f14af882ef6c603811cd93bb299ddcb3960') { throw 'Unexpected 2.7.1 installer' }
+if ($UpgradeOnly -and (Get-FileHash $old).Hash -ne '0466e6c0e92c8dd4a91a415dfea5c636756ce7374d300a2febd49afd2c44bca0') { throw 'Unexpected 3.0.0 installer' }
 Start-Process $old '/S' -Wait; Check "$last is installed" (Test-Path $program); $was = (Get-FileHash $program).Hash; $webWas = Join-Path $env:LOCALAPPDATA 'com.booki.dock'
 $null = New-Item -ItemType Directory -Force $data
 # Up to 2.0 there was a browser in it, that left its things: who comes from there has them still.

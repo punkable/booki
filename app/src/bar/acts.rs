@@ -565,7 +565,10 @@ impl Stage {
         {
             match action {
                 "MOVE" if super::studio::panel() => self.move_monitor(),
-                "PREPARE" if self.cfg.media_tools.pulso => self.open_prefs(Some("pulso")),
+                "PREPARE" if self.cfg.media_tools.pulso => {
+                    let anchor = self.beside_tile(Some(at));
+                    self.open_menu(Menu::Pulso, anchor, false);
+                }
                 "EDITOR" if self.cfg.media_tools.estudio => self.open_prefs(Some("estudio")),
                 "SWAP" | "CUT" | "PAUSE" | "RESUME" | "STOP" => {
                     super::studio::dispatch(action, self.cfg.media_tools.clone())

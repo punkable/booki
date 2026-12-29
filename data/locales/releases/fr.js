@@ -1,4 +1,11 @@
 export default {
+  "release301.headline": "Enregistrer depuis le dock",
+  "release301.g1": "Plein écran",
+  "release301.g1t": "Le bouton rouge de Pulso permet de filmer l’écran principal ou de choisir une fenêtre sans ouvrir les réglages.",
+  "release301.g2": "Avant la capture",
+  "release301.g2t": "Le menu indique la résolution, la cadence et les sources audio.",
+  "release301.g3": "Récupération",
+  "release301.g3t": "Avec Pulso 0.1.1, les alertes distinguent les problèmes de capture, de son et de sauvegarde.",
   "release300.headline": "Correctifs et ajustements de sécurité",
   "release300.g1": "Confidentialité",
   "release300.g1t": "Meilleure protection des réglages, des sauvegardes et du presse-papiers.",

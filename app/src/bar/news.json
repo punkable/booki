@@ -1,6 +1,36 @@
 {
  "en": [
   {
+   "version": "3.0.1",
+   "date": "Dec 29, 2026",
+   "headline": "Record from the dock",
+   "gains": [
+    [
+     "Full screen",
+     "Use the red button in Pulso to record the main screen or choose a window without opening Settings."
+    ],
+    [
+     "Before recording",
+     "The menu shows resolution, frame rate and audio sources."
+    ],
+    [
+     "Recovery",
+     "With Pulso 0.1.1, alerts distinguish capture, audio and saving problems."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Reliability",
+     [
+      "Use the red button in Pulso to record the main screen or choose a window without opening Settings.",
+      "The menu shows resolution, frame rate and audio sources.",
+      "With Pulso 0.1.1, alerts distinguish capture, audio and saving problems."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "3.0.0",
    "date": "Dec 29, 2026",
    "headline": "Security fixes and refinements",
@@ -120,57 +150,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.6.0",
-   "date": "Dec 27, 2026",
-   "headline": "More yours, and each thing in its own way",
+   "version": "3.0.1",
+   "date": "29 dic 2026",
+   "headline": "Graba desde el dock",
    "gains": [
     [
-     "Ideas of your own",
-     "From your days and hours: a dock for your mornings, or an app that deserves to be in sight."
+     "Pantalla completa",
+     "El círculo rojo de Pulso permite grabar la pantalla principal o elegir una ventana sin abrir Ajustes."
     ],
     [
-     "A messy folder, in order",
-     "By type, by month or by its names. You see it before, nothing is deleted, and it can be undone."
+     "Antes de grabar",
+     "El menú muestra la resolución, los fps y las fuentes de audio."
     ],
     [
-     "Each thing moves in its way",
-     "A folder unfolds from its icon, and as you go through it only what is inside moves."
+     "Recuperación",
+     "Con Pulso 0.1.1 los avisos distinguen problemas de captura, audio y guardado."
     ]
    ],
    "sections": [
     [
-     "lightbulb",
-     "For you",
+     "check",
+     "Fiabilidad",
      [
-      "Home gives you ideas from how you use your PC, with their numbers: a dock with only the apps of your mornings at those hours, one you open every day and is inside a group, or two that you open one after the other and are far apart. Say no to one and it does not come back.",
-      "With your OpenCode Go plan it can think of more for you. Before asking you read the whole list of what goes: your apps, on how many days and at what hours.",
-      "Write it for me: type “reply yes, but better on Thursday” in the launcher and the text is there to copy. Then shorter, more formal or in another language. Only what you type goes to OpenCode."
-     ]
-    ],
-    [
-     "folder",
-     "Folders",
-     [
-      "Put a messy folder in order, by type or by month, all on your PC. You see what would go where, leave out what you want, and only then it is done. It deletes nothing, writes over nothing, and can be undone, also another day.",
-      "With your OpenCode plan it also goes by what the names say: bills, a course, a trip, with clearer names if you want them. Only the names go, and you read them before.",
-      "Folders of Windows, of programs and of projects are left alone, and so are downloads on their way.",
-      "A folder shows all it has: from 81 things on, the rest was not seen."
-     ]
-    ],
-    [
-     "sparkles",
-     "Animations",
-     [
-      "What you open says where it comes from: a folder or a group unfolds from its icon, a menu from where you point, and the launcher settles where it is.",
-      "Going into a folder, back, or to another month moves only what is inside: forward one way, back the other. A folder of a group opens in the same panel, with the way back, and one is where one was."
+      "El círculo rojo de Pulso permite grabar la pantalla principal o elegir una ventana sin abrir Ajustes.",
+      "El menú muestra la resolución, los fps y las fuentes de audio.",
+      "Con Pulso 0.1.1 los avisos distinguen problemas de captura, audio y guardado."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "3.0.0",
    "date": "29 dic 2026",
@@ -291,57 +303,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.6.0",
-   "date": "27 dic 2026",
-   "headline": "Más tuyo, y cada cosa a su manera",
+   "version": "3.0.1",
+   "date": "29 de dez. de 2026",
+   "headline": "Grave pelo dock",
    "gains": [
     [
-     "Ideas solo tuyas",
-     "De tus días y tus horas: un dock para tus mañanas, o una app que merece estar a la vista."
+     "Tela inteira",
+     "Use o botão vermelho do Pulso para gravar a tela principal ou escolher uma janela sem abrir os ajustes."
     ],
     [
-     "Una carpeta revuelta, en orden",
-     "Por tipo, por mes o por sus nombres. Lo ves antes, no se borra nada y se puede deshacer."
+     "Antes de gravar",
+     "O menu mostra a resolução, a taxa de quadros e as fontes de áudio."
     ],
     [
-     "Cada cosa se mueve a su manera",
-     "Una carpeta se despliega desde su icono, y al recorrerla solo se mueve lo de dentro."
+     "Recuperação",
+     "Com o Pulso 0.1.1, os avisos distinguem falhas de captura, áudio e salvamento."
     ]
    ],
    "sections": [
     [
-     "lightbulb",
-     "Para ti",
+     "check",
+     "Confiabilidade",
      [
-      "Inicio te da ideas según cómo usas tu PC, con sus números: un dock solo con las apps de tus mañanas a esas horas, una que abres a diario y está dentro de un grupo, o dos que abres seguidas y están lejos. Si dices que no a una, no vuelve.",
-      "Con tu plan de OpenCode Go puede pensar más ideas para ti. Antes de preguntar lees la lista completa de lo que se envía: tus apps, cuántos días y a qué horas.",
-      "Escribe por mí: pon «responde que sí, pero mejor el jueves» en el buscador y ahí tienes el texto para copiar. Luego, más corto, más formal o en inglés. A OpenCode solo va lo que escribes."
-     ]
-    ],
-    [
-     "folder",
-     "Carpetas",
-     [
-      "Ordena una carpeta revuelta, por tipo o por mes, todo en tu PC. Ves qué iría a dónde, quitas lo que no quieras y solo entonces se hace. No borra ni pisa nada, y se deshace, también otro día.",
-      "Con tu plan de OpenCode va también por lo que dicen los nombres: facturas, una asignatura, un viaje, con nombres más claros si quieres. Solo van los nombres, y los lees antes.",
-      "Las carpetas de Windows, de programas y de proyectos no se tocan, ni las descargas a medias.",
-      "Una carpeta enseña todo lo que tiene: a partir de 81 elementos, el resto no se veía."
-     ]
-    ],
-    [
-     "sparkles",
-     "Animaciones",
-     [
-      "Lo que abres dice de dónde sale: una carpeta o un grupo se despliega desde su icono, un menú desde donde pulsas, y el buscador aparece en su sitio.",
-      "Entrar en una carpeta, volver o cambiar de mes mueve solo lo de dentro: hacia un lado al avanzar y hacia el otro al volver. Una carpeta de un grupo se abre en el mismo panel, con la vuelta, y sigues donde estabas."
+      "Use o botão vermelho do Pulso para gravar a tela principal ou escolher uma janela sem abrir os ajustes.",
+      "O menu mostra a resolução, a taxa de quadros e as fontes de áudio.",
+      "Com o Pulso 0.1.1, os avisos distinguem falhas de captura, áudio e salvamento."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "3.0.0",
    "date": "29 de dez. de 2026",
@@ -462,57 +456,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.6.0",
-   "date": "27 de dez. de 2026",
-   "headline": "Mais seu, e cada coisa à sua maneira",
+   "version": "3.0.1",
+   "date": "29 déc. 2026",
+   "headline": "Enregistrer depuis le dock",
    "gains": [
     [
-     "Ideias só suas",
-     "Dos seus dias e horas: um dock para as suas manhãs, ou uma app que merece estar à vista."
+     "Plein écran",
+     "Le bouton rouge de Pulso permet de filmer l’écran principal ou de choisir une fenêtre sans ouvrir les réglages."
     ],
     [
-     "Uma pasta desarrumada, em ordem",
-     "Por tipo, por mês ou pelos nomes. Você vê antes, nada se apaga e pode desfazer."
+     "Avant la capture",
+     "Le menu indique la résolution, la cadence et les sources audio."
     ],
     [
-     "Cada coisa se move à sua maneira",
-     "Uma pasta desdobra-se do seu ícone, e ao percorrê-la só se move o que está dentro."
+     "Récupération",
+     "Avec Pulso 0.1.1, les alertes distinguent les problèmes de capture, de son et de sauvegarde."
     ]
    ],
    "sections": [
     [
-     "lightbulb",
-     "Para você",
+     "check",
+     "Fiabilité",
      [
-      "O Início dá-lhe ideias conforme usa o PC, com os seus números: um dock só com as apps das suas manhãs a essas horas, uma que abre todos os dias e está num grupo, ou duas que abre seguidas e estão longe. Se disser não a uma, não volta.",
-      "Com o seu plano do OpenCode Go pode pensar em mais ideias para você. Antes de perguntar, lê a lista completa do que vai: as suas apps, em quantos dias e a que horas.",
-      "Escreva por mim: digite «responda que sim, mas melhor na quinta» na pesquisa e aí tem o texto para copiar. Depois, mais curto, mais formal ou em inglês. Ao OpenCode só vai o que você escreve."
-     ]
-    ],
-    [
-     "folder",
-     "Pastas",
-     [
-      "Organize uma pasta desarrumada, por tipo ou por mês, tudo no seu PC. Vê o que iria para onde, tira o que não quiser e só então se faz. Não apaga nem substitui nada, e desfaz-se, também noutro dia.",
-      "Com o seu plano do OpenCode vai também pelo que dizem os nomes: faturas, uma disciplina, uma viagem, com nomes mais claros se quiser. Só vão os nomes, e lê-os antes.",
-      "As pastas do Windows, de programas e de projetos não se tocam, nem os downloads a meio.",
-      "Uma pasta mostra tudo o que tem: a partir de 81 itens, o resto não se via."
-     ]
-    ],
-    [
-     "sparkles",
-     "Animações",
-     [
-      "O que abre diz de onde vem: uma pasta ou um grupo desdobra-se do seu ícone, um menu de onde aponta, e a pesquisa aparece no seu lugar.",
-      "Entrar numa pasta, voltar ou mudar de mês move só o que está dentro: para um lado ao avançar e para o outro ao voltar. Uma pasta de um grupo abre no mesmo painel, com o caminho de volta, e continua onde estava."
+      "Le bouton rouge de Pulso permet de filmer l’écran principal ou de choisir une fenêtre sans ouvrir les réglages.",
+      "Le menu indique la résolution, la cadence et les sources audio.",
+      "Avec Pulso 0.1.1, les alertes distinguent les problèmes de capture, de son et de sauvegarde."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "3.0.0",
    "date": "29 déc. 2026",
@@ -633,57 +609,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.6.0",
-   "date": "27 déc. 2026",
-   "headline": "Plus à vous, et chaque chose à sa façon",
+   "version": "3.0.1",
+   "date": "29. Dez. 2026",
+   "headline": "Aufnahme direkt im Dock",
    "gains": [
     [
-     "Des idées rien qu’à vous",
-     "D’après vos jours et vos heures : un dock pour vos matinées, ou une app qui mérite d’être en vue."
+     "Vollbild",
+     "Über die rote Taste in Pulso den Hauptbildschirm aufnehmen oder ein Fenster wählen, ohne die Einstellungen zu öffnen."
     ],
     [
-     "Un dossier en désordre, rangé",
-     "Par type, par mois ou d’après les noms. Vous le voyez avant, rien n’est supprimé et tout s’annule."
+     "Vor der Aufnahme",
+     "Das Menü zeigt Auflösung, Bildrate und Audioquellen."
     ],
     [
-     "Chaque chose bouge à sa façon",
-     "Un dossier se déplie depuis son icône, et seul son contenu bouge quand vous le parcourez."
+     "Fehlerbehebung",
+     "Mit Pulso 0.1.1 unterscheiden die Hinweise Probleme bei Aufnahme, Ton und Speichern."
     ]
    ],
    "sections": [
     [
-     "lightbulb",
-     "Pour vous",
+     "check",
+     "Zuverlässigkeit",
      [
-      "Accueil vous donne des idées d’après votre usage, chiffres à l’appui : un dock avec les seules apps de vos matinées à ces heures, une que vous ouvrez chaque jour et qui est dans un groupe, ou deux que vous ouvrez à la suite et qui sont éloignées. Dites non à une idée et elle ne revient pas.",
-      "Avec votre forfait OpenCode Go, il peut en imaginer d’autres. Avant de demander, vous lisez toute la liste de ce qui part : vos apps, sur combien de jours et à quelles heures.",
-      "Écris pour moi : tapez « réponds oui, mais plutôt jeudi » dans la recherche et le texte est prêt à copier. Ensuite, plus court, plus formel ou en anglais. Seul ce que vous tapez va à OpenCode."
-     ]
-    ],
-    [
-     "folder",
-     "Dossiers",
-     [
-      "Rangez un dossier en désordre, par type ou par mois, tout sur votre PC. Vous voyez ce qui irait où, vous écartez ce que vous voulez, et alors seulement c’est fait. Rien n’est supprimé ni écrasé, et tout s’annule, même un autre jour.",
-      "Avec votre forfait OpenCode, il suit aussi ce que disent les noms : factures, un cours, un voyage, avec des noms plus clairs si vous voulez. Seuls les noms partent, et vous les lisez avant.",
-      "Les dossiers de Windows, des programmes et des projets ne sont pas touchés, ni les téléchargements en cours.",
-      "Un dossier montre tout ce qu’il a : au-delà de 81 éléments, le reste ne se voyait pas."
-     ]
-    ],
-    [
-     "sparkles",
-     "Animations",
-     [
-      "Ce que vous ouvrez dit d’où il vient : un dossier ou un groupe se déplie depuis son icône, un menu depuis votre pointeur, et la recherche apparaît à sa place.",
-      "Entrer dans un dossier, revenir ou changer de mois ne bouge que le contenu : d’un côté pour avancer, de l’autre pour revenir. Un dossier d’un groupe s’ouvre dans le même panneau, avec le retour, et vous êtes là où vous étiez."
+      "Über die rote Taste in Pulso den Hauptbildschirm aufnehmen oder ein Fenster wählen, ohne die Einstellungen zu öffnen.",
+      "Das Menü zeigt Auflösung, Bildrate und Audioquellen.",
+      "Mit Pulso 0.1.1 unterscheiden die Hinweise Probleme bei Aufnahme, Ton und Speichern."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "3.0.0",
    "date": "29. Dez. 2026",
@@ -801,54 +759,6 @@
       "Ein Doppelklick aus Gewohnheit zählt als einer, die Gesten lassen sich ausschalten, und du wählst, was das Notch beim Hören, beim Ansehen und in Ruhe zeigt.",
       "Ordner öffnen sich ganz und in Ordnung, Unterordner zuerst, und beim Hineingehen springt nichts mehr.",
       "Jede Ecke folgt der Rundung deines Docks und dreht um denselben Punkt."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.6.0",
-   "date": "27. Dez. 2026",
-   "headline": "Mehr Ihres, und jedes Ding auf seine Art",
-   "gains": [
-    [
-     "Ideen nur für Sie",
-     "Aus Ihren Tagen und Stunden: ein Dock für Ihre Vormittage oder eine App, die in Sicht gehört."
-    ],
-    [
-     "Ein wirrer Ordner, aufgeräumt",
-     "Nach Art, Monat oder Namen. Sie sehen es vorher, nichts wird gelöscht, und alles geht zurück."
-    ],
-    [
-     "Jedes bewegt sich auf seine Art",
-     "Ein Ordner entfaltet sich aus seinem Symbol, und beim Durchgehen bewegt sich nur sein Inhalt."
-    ]
-   ],
-   "sections": [
-    [
-     "lightbulb",
-     "Für Sie",
-     [
-      "Start gibt Ihnen Ideen aus Ihrer Nutzung, mit Zahlen: ein Dock nur mit den Apps Ihrer Vormittage zu diesen Stunden, eine, die Sie täglich öffnen und die in einer Gruppe steckt, oder zwei, die Sie nacheinander öffnen und die weit auseinanderliegen. Sagen Sie zu einer Nein, kommt sie nicht wieder.",
-      "Mit Ihrem OpenCode-Go-Tarif kann es sich mehr überlegen. Vor dem Fragen lesen Sie die ganze Liste dessen, was gesendet wird: Ihre Apps, an wie vielen Tagen und zu welchen Stunden.",
-      "Schreib für mich: Tippen Sie „antworte ja, aber lieber Donnerstag“ in die Suche, und der Text steht zum Kopieren bereit. Danach kürzer, förmlicher oder auf Englisch. An OpenCode geht nur, was Sie tippen."
-     ]
-    ],
-    [
-     "folder",
-     "Ordner",
-     [
-      "Räumen Sie einen wirren Ordner auf, nach Art oder Monat, alles auf Ihrem PC. Sie sehen, was wohin käme, lassen weg, was Sie wollen, und erst dann geschieht es. Nichts wird gelöscht oder überschrieben, und alles geht zurück, auch an einem anderen Tag.",
-      "Mit Ihrem OpenCode-Tarif geht es auch nach den Namen: Rechnungen, ein Kurs, eine Reise, auf Wunsch mit klareren Namen. Nur die Namen gehen, und Sie lesen sie vorher.",
-      "Ordner von Windows, Programmen und Projekten bleiben unberührt, ebenso laufende Downloads.",
-      "Ein Ordner zeigt alles, was er hat: Ab 81 Einträgen war der Rest nicht zu sehen."
-     ]
-    ],
-    [
-     "sparkles",
-     "Animationen",
-     [
-      "Was Sie öffnen, sagt, woher es kommt: Ein Ordner oder eine Gruppe entfaltet sich aus dem Symbol, ein Menü aus dem Zeiger, und die Suche erscheint an ihrem Platz.",
-      "In einen Ordner gehen, zurück oder in einen anderen Monat bewegt nur den Inhalt: vorwärts zur einen, zurück zur anderen Seite. Ein Ordner einer Gruppe öffnet sich im selben Feld, mit Rückweg, und Sie sind dort, wo Sie waren."
      ]
     ]
    ]
