@@ -30,7 +30,7 @@ for (const [platform, arch] of [['windows-x86_64', 'x64'], ['windows-aarch64', '
   const encoded = readFileSync(join(out, `${name}.sig`), 'utf8').trim();
   if (entry.signature !== encoded) throw new Error(`Manifest signature differs: ${platform}`);
   const bytes = readFileSync(join(out, name));
-  verifyUpdate(bytes, encoded, platform);
+  verifyUpdate(bytes, encoded, name);
   // NSIS uses an x86 bootstrap executable even for x64/ARM64 payloads.
   // Its PE header cannot prove the architecture of the embedded application.
   const pe = bytes.readUInt32LE(0x3c);

@@ -25,3 +25,20 @@ node scripts/audit-release.mjs /absolute/path/to/release-audit
 This downloads the public assets, checks GitHub hashes, verifies updater signatures using Booki's configured public key, and validates the manifest and installer containers. It does not verify Windows runtime behavior or Authenticode.
 
 Releases are built from version tags through [release.yml](../.github/workflows/release.yml). Publishing requires the complete signed updater asset set and matching versions. The workflow uploads and re-downloads the draft assets for integrity checks before publication. The two previous versions stay public so you can go back: uninstall the current one first, your settings are kept.
+
+## Booki 3 and the optional media alpha
+
+Build the normal Booki installer for existing users. Pulso and Estudio install on demand in the current Booki profile. The [Windows upgrade test](../.github/workflows/media-preview.yml) exercises the update from 2.7.1 with synthetic settings. It does not distribute a second dock.
+
+The media repository uses public GitHub prereleases for 0.x. A release carries both components for x64 and ARM64. Each executable has a manifest and a detached signature. The host checks the signature, product, architecture, version, protocol, minimum host version, file size, SHA-256 and startup handshake. It downloads only from a versioned GitHub release path. A stable release takes precedence over previews.
+
+1. Review both source trees, check the Windows jobs, and match the media commit to the tested revision. Integrate reviewed changes on the two main branches before signing.
+2. Run [Prepare signed media components](../.github/workflows/media-package.yml) on Booki main with the full reviewed media commit. Keep the signing key in Actions. Check the artifact digest and extract the signed files into a new empty directory outside both checkouts.
+3. With the clean media checkout at the reviewed commit beside Booki, use the commands below from the Booki repository. The draft command checks the twelve files, uploads a prerelease draft and downloads it for comparison. The publish command makes the checked draft public. Run it only with release approval.
+4. Run the normal Booki release workflow for the matching version. Validate the two installers, updater feed and signatures with `node scripts/audit-release.mjs <empty-directory>`. Check the normal update and both optional installs on a clean Windows machine. Do not include private app data in release assets or issue reports.
+
+```sh
+node scripts/publish-media.mjs draft "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMMIT"
+node scripts/publish-media.mjs publish "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMMIT"
+node scripts/publish-media.mjs audit "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMMIT"
+```
