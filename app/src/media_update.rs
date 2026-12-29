@@ -441,3 +441,62 @@ mod tests {
         assert!(forged.read(true).is_err());
     }
 }
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "runs only in an isolated GitHub-hosted Windows profile"]
+fn public_upgrade_011() {
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert_eq!(env!("BOOKI_DATA"), "Booki");
+    for editor in [false, true] {
+        let dir = root(editor).unwrap();
+        assert!(!dir.exists() && pinned(editor).is_none() && executable(editor).is_none());
+        let url = format!(
+            "{BASE}/download/v0.1.0/booki-{}-windows-{TARGET}-v1.json",
+            id(editor)
+        );
+        let initial = Signed {
+            body: String::from_utf8(get(&url, 4096).unwrap()).unwrap(),
+            signature: String::from_utf8(get(&format!("{url}.sig"), 4096).unwrap()).unwrap(),
+        };
+        let (old, _) = initial.read(editor).unwrap();
+        assert_eq!(old.version, "0.1.0");
+        let bytes = get(
+            &format!("{BASE}/download/v0.1.0/{}", old.filename()),
+            old.size,
+        )
+        .unwrap();
+        assert!(old.matches(&bytes));
+        let original = old.path(&dir);
+        crate::snapshot::write_bytes(&original, &bytes).unwrap();
+        probe(&original, &old).unwrap();
+        save(
+            &dir,
+            &Slots {
+                current: Some(initial),
+                previous: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(executable(editor).unwrap(), original);
+        assert_eq!(change(editor, false), Ok("media.done"));
+        let selected = executable(editor).unwrap();
+        let manifest = load(&dir).unwrap().current.unwrap().read(editor).unwrap().0;
+        assert_eq!(manifest.version, "0.1.1");
+        assert_eq!(manifest.arch, TARGET);
+        assert_eq!(manifest.path(&dir), selected);
+        probe(&selected, &manifest).unwrap();
+        assert_eq!(change(editor, false), Ok("media.current"));
+        assert_eq!(change(editor, true), Ok("media.done"));
+        assert_eq!(executable(editor).unwrap(), original);
+        assert_eq!(change(editor, true), Ok("media.done"));
+        assert_eq!(executable(editor).unwrap(), selected);
+        println!(
+            "Updated and restored {} {} on {}",
+            manifest.product, manifest.version, TARGET
+        );
+    }
+}
