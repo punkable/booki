@@ -272,6 +272,31 @@ fn probe(path: &Path, m: &Manifest) -> Result<()> {
     let _ = child.wait();
     Err(INVALID)
 }
+// GitHub's /latest endpoint excludes prereleases. Discover public 0.x alphas
+// separately. Never follow an asset URL or accept an executable from this list.
+// Download a matching manifest and signature from the same immutable tag.
+fn public_tag(body: &[u8]) -> Result<String> {
+    #[derive(Deserialize)]
+    struct Release {
+        tag_name: String,
+        draft: bool,
+        prerelease: bool,
+    }
+    let releases: Vec<Release> = serde_json::from_slice(body).map_err(|_| INVALID)?;
+    releases
+        .into_iter()
+        .filter_map(|release| {
+            let v = version(release.tag_name.strip_prefix('v')?)?;
+            if release.draft || v == [0; 3] || (release.prerelease && v[0] != 0) {
+                return None;
+            }
+            Some((!release.prerelease, v, release.tag_name))
+        })
+        .max()
+        .map(|(_, _, tag)| tag)
+        .ok_or("media.network")
+}
+
 fn change(editor: bool, rollback: bool) -> Result<&'static str> {
     let dir = root(editor).ok_or("media.write")?;
     let mut slots = load(&dir)?;
@@ -283,8 +308,12 @@ fn change(editor: bool, rollback: bool) -> Result<&'static str> {
         save(&dir, &slots)?;
         return Ok("media.done");
     }
+    let tag = public_tag(&get(
+        "https://api.github.com/repos/punkable/booki-pulso/releases?per_page=10",
+        1024 * 1024,
+    )?)?;
     let url = format!(
-        "{BASE}/latest/download/booki-{}-windows-{TARGET}-v1.json",
+        "{BASE}/download/{tag}/booki-{}-windows-{TARGET}-v1.json",
         id(editor)
     );
     let signed = Signed {
@@ -292,6 +321,9 @@ fn change(editor: bool, rollback: bool) -> Result<&'static str> {
         signature: String::from_utf8(get(&format!("{url}.sig"), 4096)?).map_err(|_| INVALID)?,
     };
     let (m, v) = signed.read(editor)?;
+    if tag != format!("v{}", m.version) {
+        return Err(INVALID);
+    }
     for slot in slots.current.iter().chain(&slots.previous) {
         let (old, number) = slot.read(editor)?;
         if number > v || number == v && old.sha256 != m.sha256 {
@@ -358,6 +390,25 @@ pub(crate) fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn selects_a_public_tag_and_prefers_stable_to_early_access() {
+        let alpha = br#"[{"draft":false,"prerelease":true,"tag_name":"v0.1.0"},
+        {"draft":false,"prerelease":true,"tag_name":"v0.10.0"},
+        {"draft":false,"prerelease":true,"tag_name":"v0.9.0"},
+        {"draft":true,"prerelease":false,"tag_name":"v3.0.0"},
+        {"draft":false,"prerelease":false,"tag_name":"v0.10.0/other"}]"#;
+        assert_eq!(public_tag(alpha).unwrap(), "v0.10.0");
+        assert_eq!(
+            public_tag(
+                br#"[{"draft":false,"prerelease":true,"tag_name":"v2.0.0"},
+        {"draft":false,"prerelease":false,"tag_name":"v1.0.0"}]"#
+            )
+            .unwrap(),
+            "v1.0.0"
+        );
+        assert!(public_tag(b"[]").is_err());
+        assert!(public_tag(b"{}").is_err());
+    }
     #[test]
     fn binds_version_product_protocol_and_content() {
         let mut m = Manifest {

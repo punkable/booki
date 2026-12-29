@@ -1077,7 +1077,7 @@ export default {
   "media.busy": "Finish the media task before updating.",
   "media.current": "Already up to date.",
   "media.done": "Verified. Reopen the add-on to use this version.",
-  "media.hint": "Download the signed version from GitHub. Applies on next launch.",
+  "media.hint": "Optional alpha from GitHub. Booki checks the signature before installing.",
   "media.incompatible": "This version requires a Booki update.",
   "media.install": "Install",
   "media.invalid": "Verification failed. The current version is unchanged.",

@@ -2,7 +2,7 @@
 # and updated as its own updater does it, then weighed, called again, and taken
 # off. Leaves what it saw in bar/did.txt.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar')
+param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'bar', [switch]$UpgradeOnly)
 . (Join-Path $PSScriptRoot 'read-config.ps1')
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Run only on an isolated GitHub-hosted Windows runner' }
@@ -19,6 +19,7 @@ function Say([string]$What) { $What | Tee-Object -Append (Join-Path $Out 'did.tx
 $script:bad = 0
 function Check([string]$What, [bool]$Right, [string]$Saw = '') { if (-not $Right) { $script:bad++; "$What $Saw" | Out-File -Append (Join-Path $Out 'trouble.txt') }; Say "$(if ($Right) { 'ok ' } else { 'BAD' }) $What $Saw" }
 function Save-Picture([string]$Label) {
+  if ($UpgradeOnly) { return }
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $image = [System.Drawing.Bitmap]::new($area.Width, $area.Height); $on = [System.Drawing.Graphics]::FromImage($image)
   $on.CopyFromScreen(0, 0, 0, 0, $image.Size); $image.Save((Join-Path $Out "$Label.png")); $on.Dispose(); $image.Dispose()
 }
@@ -30,8 +31,9 @@ function Wait-For([scriptblock]$What, [int]$Seconds = 30) { $since = Get-Date; w
 function Read-Config { Read-Sealed (Join-Path $data 'config.json') 'Booki/Files' | ConvertFrom-Json }
 
 # The published one, as anybody has it.
-$last = (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v'); Say "the last one published is $last"
+$last = if ($UpgradeOnly) { '2.7.1' } else { (Invoke-RestMethod 'https://github.com/punkable/booki/releases/latest/download/latest.json').version.TrimStart('v') }; Say "the last one published is $last"
 $old = Join-Path $env:TEMP 'old-setup.exe'; Invoke-WebRequest "https://github.com/punkable/booki/releases/download/v$last/Booki_${last}_x64-setup.exe" -OutFile $old
+if ($UpgradeOnly -and (Get-FileHash $old).Hash -ne 'bf3af9cae5f8e89dc9d9203026790f14af882ef6c603811cd93bb299ddcb3960') { throw 'Unexpected 2.7.1 installer' }
 Start-Process $old '/S' -Wait; Check "$last is installed" (Test-Path $program); $was = (Get-FileHash $program).Hash; $webWas = Join-Path $env:LOCALAPPDATA 'com.booki.dock'
 $null = New-Item -ItemType Directory -Force $data
 # Up to 2.0 there was a browser in it, that left its things: who comes from there has them still.
@@ -62,6 +64,16 @@ function Find-Panel { $one = [IntPtr]::Zero; do { $one = [Booki.Win]::FindWindow
 # Explorer begins again: the icon by the clock comes back, and Booki goes on.
 Stop-Process -Name explorer -Force; Start-Sleep -Seconds 8; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 5 }
 Check 'it goes on after Explorer' ((Get-Booki).Count -eq 1); Save-Picture 'explorer'
+
+if ($UpgradeOnly) {
+  $expected = (Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
+  Check 'the same installer entry has the new version' ((Get-ItemProperty $listed).DisplayVersion -eq $expected)
+  Check 'no separate alpha installation' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Booki Alpha/booki-dock.exe')))
+  Check 'no separate alpha settings' (-not (Test-Path (Join-Path $env:APPDATA 'Booki Alpha/config.json')))
+  Check 'no media executable bundled' (-not (Test-Path (Join-Path $home1 'media/*.exe')))
+  if ($script:bad) { throw 'Upgrade checks failed' }
+  return
+}
 
 # From the double click to the dock in sight.
 $times = foreach ($n in 1..3) { Get-Booki | Stop-Process -Force; Start-Sleep 2; $watch = [Diagnostics.Stopwatch]::StartNew(); Start-Process $program

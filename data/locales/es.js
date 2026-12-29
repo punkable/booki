@@ -1077,7 +1077,7 @@ export default {
   "media.busy": "Termina la tarea multimedia antes de actualizar.",
   "media.current": "Ya tienes la última versión.",
   "media.done": "Versión verificada. Se usará al volver a abrir el complemento.",
-  "media.hint": "Descargar la versión firmada desde GitHub. Se aplica al volver a abrir.",
+  "media.hint": "Alfa opcional de GitHub. Booki verifica la firma antes de instalar.",
   "media.incompatible": "Esta versión requiere actualizar Booki.",
   "media.install": "Instalar",
   "media.invalid": "No se pudo verificar el complemento. Se conserva la versión actual.",

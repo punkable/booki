@@ -1077,7 +1077,7 @@ export default {
   "media.busy": "Beende vor dem Update die Medienaufgabe.",
   "media.current": "Bereits aktuell.",
   "media.done": "Geprüft. Öffne die Erweiterung erneut.",
-  "media.hint": "Signierte Version von GitHub laden. Gilt ab dem nächsten Start.",
+  "media.hint": "Optionale Alpha von GitHub. Booki prüft die Signatur vor der Installation.",
   "media.incompatible": "Diese Version benötigt ein Booki-Update.",
   "media.install": "Installieren",
   "media.invalid": "Prüfung fehlgeschlagen. Die aktuelle Version bleibt erhalten.",

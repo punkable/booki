@@ -1,22 +1,43 @@
-name: Booki 3 · Pulso and Estudio
+name: Booki 3 · Upgrade and optional components
 on:
   push:
     branches: [feature/3.0]
     paths-ignore:
       - '**/*.md'
       - 'docs/presentation/**'
-      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: booki-media-preview
-  cancel-in-progress: true
 jobs:
-  windows:
+  upgrade:
     runs-on: windows-2025
-    timeout-minutes: 45
-    env:
-      BOOKI_EDITION: alpha
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: "1.101.0"
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: app
+          key: install
+      - shell: pwsh
+        run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { choco install nsis -y --no-progress }
+      - run: node scripts/package.mjs --target x86_64-pc-windows-msvc
+      - run: node scripts/check-bundles.mjs x64
+      - name: Upgrade the existing dock in its original profile
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem app/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          ./scripts/install-windows.ps1 -Setup $file.FullName -UpgradeOnly
+      - run: cargo test --locked --manifest-path app/Cargo.toml --lib
+      - run: cargo test --locked --manifest-path app/Cargo.toml --lib pulso_ -- --ignored
+  components:
+    runs-on: windows-2025
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,75 +45,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: 5a61177e240479419864c10954f5ff767b9024c3
+          ref: 08e3c5015960042942856f18abd25786b79b1f13
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
         with:
           toolchain: "1.101.0"
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
-        with:
-          workspaces: |
-            app
-            companions
-          key: media-preview
-      - name: Pin the local test workers
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+      - run: cargo build --manifest-path companions/Cargo.toml --locked --workspace --release --target x86_64-pc-windows-msvc
+      - run: cargo build --manifest-path companions/Cargo.toml --locked --workspace --release --target aarch64-pc-windows-msvc
+      - name: Inspect binaries and prepare unsigned test manifests
         shell: pwsh
         run: |
-          cargo build --manifest-path companions/Cargo.toml --locked --workspace --release
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          New-Item -Type Directory -Path preview/media -Force
           $version = python -c 'import tomllib;print(tomllib.load(open("companions/Cargo.toml","rb"))["workspace"]["package"]["version"])'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          foreach ($component in 'pulso','estudio') {
-            $file = "companions/target/release/booki-$component.exe"
-            ./scripts/check-media-protocol.ps1 -File $file -Component $component -Version $version
-            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
-            "BOOKI_$($component.ToUpperInvariant())_SHA256=$hash" >> $env:GITHUB_ENV
-            Copy-Item $file preview/media/
-          }
-      - run: cargo test --locked --manifest-path app/Cargo.toml --lib
-      - name: Exercise Pulso dock and second display with synthetic data
-        shell: pwsh
-        run: |
-          cargo test --locked --manifest-path app/Cargo.toml --lib pulso_ -- --ignored
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          foreach ($step in 0..10) {
-            $file = Join-Path ([IO.Path]::GetTempPath()) "pulso-step-$step.png"
-            $png = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
-            for ($i = 0; $i -lt $png.Length; $i += 6000) {
-              Write-Output "DEMO-$step-$($png.Substring($i,[Math]::Min(6000,$png.Length-$i)))"
+          foreach ($arch in 'x64','arm64') {
+            $target = if ($arch -eq 'x64') { 'x86_64' } else { 'aarch64' }
+            $dir = "companions/target/$target-pc-windows-msvc/release"
+            python companions/tests/publication.py "$dir/booki-pulso.exe" "$dir/booki-estudio.exe"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            node scripts/media-package.mjs "$dir" "$version" "$arch" --preview
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ($arch -eq 'x64') {
+              foreach ($component in 'pulso','estudio') {
+                ./scripts/check-media-protocol.ps1 -File "$dir/booki-$component.exe" -Component $component -Version $version
+              }
             }
           }
-      - run: cargo build --locked --manifest-path app/Cargo.toml --release
-      - run: Copy-Item app/target/release/booki-dock.exe preview/
-      - name: Verify alpha package and include only public instructions and notices
-        shell: pwsh
-        run: |
-          python companions/tests/publication.py preview/booki-dock.exe preview/media/booki-estudio.exe preview/media/booki-pulso.exe
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item docs/distribution/ALFA.txt preview/LEEME.txt
-          Copy-Item LICENSE preview/LICENSE-Booki.txt
-          Copy-Item companions/ui/fonts/OFL.txt preview/LICENSE-Inter.txt
-          Copy-Item assets/licenses/fluent-system-icons.txt preview/LICENSE-Fluent.txt
-          Copy-Item docs/THIRD-PARTY.md preview/THIRD-PARTY.md
-          $manifest = foreach ($file in 'booki-dock.exe','media/booki-pulso.exe','media/booki-estudio.exe') {
-            $hash = (Get-FileHash "preview/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $file"
-          }
-          $manifest | Set-Content -Encoding ascii preview/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Booki-3-media-test-x64
-          retention-days: 30
-          path: |
-            preview/LEEME.txt
-            preview/SHA256SUMS.txt
-            preview/LICENSE-Booki.txt
-            preview/LICENSE-Inter.txt
-            preview/LICENSE-Fluent.txt
-            preview/THIRD-PARTY.md
-            preview/booki-dock.exe
-            preview/media/booki-pulso.exe
-            preview/media/booki-estudio.exe
-          if-no-files-found: error

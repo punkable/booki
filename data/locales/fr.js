@@ -1077,7 +1077,7 @@ export default {
   "media.busy": "Terminez la tâche multimédia avant la mise à jour.",
   "media.current": "La version est à jour.",
   "media.done": "Version vérifiée. Rouvrez le module pour l’utiliser.",
-  "media.hint": "Télécharger la version signée depuis GitHub. Active au prochain lancement.",
+  "media.hint": "Alpha facultative sur GitHub. Booki vérifie la signature avant installation.",
   "media.incompatible": "Cette version nécessite une mise à jour de Booki.",
   "media.install": "Installer",
   "media.invalid": "Échec de vérification. La version actuelle est conservée.",
