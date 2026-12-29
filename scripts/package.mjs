@@ -44,6 +44,7 @@ if (!option("--seal")) {
   const made = join(process.env.CARGO_TARGET_DIR || join("app", "target"), target, "release");
   const program = from ? join(from, "booki-dock.exe") : resolve(made, "booki-dock.exe");
   opensAnywhere(program);
+  run(process.execPath, ["scripts/check-binary.mjs", program]);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   const defines = { NAME: name, ID: id, KEYS: keys, VERSION: version, PROGRAM: program, ICONS: resolve("app", icons), OUT: out, SIZE: Math.ceil(statSync(program).size / 1024) + 200 };

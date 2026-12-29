@@ -37,9 +37,13 @@ jobs:
         with:
           toolchain: "1.101.0"
           targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+      - run: python tests/publication.py
       - run: cargo test --locked --workspace
       - run: cargo build --locked --workspace --release --target x86_64-pc-windows-msvc
       - run: cargo build --locked --workspace --release --target aarch64-pc-windows-msvc
+      - name: Check both architectures for private material
+        shell: bash
+        run: python tests/publication.py target/*-pc-windows-msvc/release/booki-{pulso,estudio}.exe
       - name: Check the Windows GUI processes using redirected pipes
         shell: bash
         env:
@@ -89,6 +93,8 @@ jobs:
           mkdir dist/signed-media
           cp dist/media/*/release/booki-*-windows-* dist/signed-media/
           test "$(find dist/signed-media -type f | wc -l)" -eq 12
+      - name: Verify all signed manifests and executables before upload
+        run: node scripts/verify-distribution.mjs media dist/signed-media "${{ needs.build.outputs.version }}"
       - uses: actions/upload-artifact@v7
         with:
           name: media-v${{ needs.build.outputs.version }}

@@ -109,3 +109,15 @@ test("session references are reported without echoing their identifiers", () => 
     assert.deepEqual(privateThings(text), ["private session reference"]);
   }
 });
+
+import { checkBinary } from "./check-binary.mjs";
+test("binary checks reject embedded tokens, private paths and sessions without echoing values", () => {
+  for (const encoding of ["utf8", "utf16le"]) {
+    for (const sample of ["sk-" + "z".repeat(48), "ghp_" + "a".repeat(39),
+      "C:" + "/Users/" + "placeholder/Documents", "https://claude" + ".ai/code/" + "example"]) {
+      const data = Buffer.concat([Buffer.from([0]), Buffer.from(sample, encoding)]);
+      assert.throws(() => checkBinary(data), { message: "Private material in binary. Match withheld." });
+    }
+  }
+  assert.doesNotThrow(() => checkBinary(Buffer.from("task-" + "field".repeat(12))));
+});

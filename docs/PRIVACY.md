@@ -40,7 +40,7 @@ The short of it: no account, no telemetry, no cloud of ours. And what Booki lear
 
 ## Pulso and Estudio alpha
 
-The Windows x64 alpha uses separate Booki Alpha settings, plugin folders, OpenCode Go credential and editor cache. Windows devices, files you select, installed applications and system settings belong to the same Windows account. Close the other dock before testing.
+Pulso and Estudio are optional additions to your existing Booki installation. Activating an add-on uses your current profile. Installing or checking for an update contacts the public GitHub API and downloads release files. Booki verifies the manifest signature and checks the executable before use. Project files, recordings and preferences stay separate from the downloaded programs.
 
 Recording desktop audio can capture other applications. The optional control panel thumbnail samples the primary screen. Check the recording source and display before sharing a screen. Recording, mixing, proxy creation, audio alignment and rendering work locally. Installing FFmpeg or checking for updates requires a network connection. OpenCode transcription sends confirmed audio to the configured service.
 

@@ -16,7 +16,8 @@ if (!process.env.GH_TOKEN) throw new Error("GH_TOKEN required.");
 const source = join("dist", "release-assets");
 const files = readdirSync(source);
 const expected = ["latest.json", `Booki_${version}_x64-setup.exe`, `Booki_${version}_x64-setup.exe.sig`, `Booki_${version}_arm64-setup.exe`, `Booki_${version}_arm64-setup.exe.sig`];
-if (expected.some((name) => !files.includes(name))) throw new Error("Release asset set incomplete.");
+if (files.length !== expected.length || expected.some((name) => !files.includes(name))) throw new Error("Release asset set incomplete.");
+execFileSync(process.execPath, ["scripts/verify-distribution.mjs", "booki", source, version], { stdio: "inherit" });
 const notesPath = join("docs", "releases", `${tag}.md`);
 const gh = (...args) => execFileSync("gh", [...args, "--repo", repo], { encoding: "utf8" }).trim();
 try {
@@ -28,6 +29,8 @@ try {
   gh("release", "create", tag, "--verify-tag", "--draft", "--title", `Booki ${tag}`, ...notesArgs);
 }
 if (existsSync(notesPath)) gh("release", "edit", tag, "--notes-file", notesPath);
+const draft = JSON.parse(gh("release", "view", tag, "--json", "assets,isDraft"));
+if (!draft.isDraft || draft.assets.some(asset => !expected.includes(asset.name))) throw new Error("Unexpected public or mixed release");
 gh("release", "upload", tag, ...expected.map((name) => join(source, name)), "--clobber");
 const verifyDir = join("dist", "release-verify");
 mkdirSync(verifyDir, { recursive: true });
@@ -36,6 +39,7 @@ const hash = (file) => createHash("sha256").update(readFileSync(file)).digest("h
 for (const name of expected) {
   if (hash(join(source, name)) !== hash(join(verifyDir, name))) throw new Error(`Downloaded asset differs: ${name}`);
 }
+execFileSync(process.execPath, ["scripts/verify-distribution.mjs", "booki", verifyDir, version], { stdio: "inherit" });
 gh("release", "edit", tag, "--draft=false", "--latest");
 if (JSON.parse(gh("release", "view", tag, "--json", "isDraft")).isDraft) throw new Error(`${tag} is still a draft.`);
 const api = (...args) => execFileSync("gh", ["api", ...args], { encoding: "utf8" }).trim();

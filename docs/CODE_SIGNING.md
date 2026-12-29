@@ -8,7 +8,7 @@
 
 - Only from the source in this repository, on machines of GitHub, by [release.yml](../.github/workflows/release.yml), which anybody can read.
 - Only from what is on `main`, and after all the checks pass.
-- Only Booki's own files are signed: the program, its uninstaller and the installers. Plugins are programs of other people: they are not in the installer, and Booki signs none of them.
+- Only Booki's own files are signed: the program, its uninstaller and the installers. Third-party tools remain separate. For Booki’s own optional Pulso and Estudio add-ons, a separate workflow signs update manifests that bind the exact executable, version, protocol and architecture. This signature is for Booki’s verifier and does not provide a Windows publisher certificate.
 - Each release is approved by hand by an approver.
 
 ## Who does what

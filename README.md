@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v2.7.1/Booki_2.7.1_x64-setup.exe"><b>Download for Windows v2.7.1 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v2.7.1/Booki_2.7.1_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v2.7.1.md">What's new v2.7.1</a>
+  <a href="https://github.com/punkable/booki/releases/download/v3.0.0/Booki_3.0.0_x64-setup.exe"><b>Download for Windows v3.0.0 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v3.0.0/Booki_3.0.0_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v3.0.0.md">What's new v3.0.0</a>
 </p>
 <!-- booki:download:end -->
 
@@ -79,22 +79,24 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 <p align="center"><sub>One dock, six ways to begin. Then make it yours.</sub></p>
 
-## Pulso and Estudio · Booki 3 alpha
+## Pulso and Estudio · Optional alpha add-ons
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/pulso/firma-oscuro.svg"/>
   <img src="docs/brand/pulso/firma.svg" width="280" alt="Pulso · Vídeo por Booki"/>
 </picture>
 
-In the Windows test build, enable either add-on in **Settings → Plugins**. Pin **Pulso** once. Toggle its dock mode to prepare a primary screen recording, open **Estudio**, or return to your apps. The widget can show an icon or a wider status card. Recording requires confirmation. Both use the optional FFmpeg package.
+Already using Booki? Update it in **Settings → Update Booki**. Your existing installation keeps its profile. In **Settings → Plugins**, enable Pulso, Estudio or both. Open each enabled tab and choose **Install**. Booki verifies the signed manifest and the downloaded file before launching it. Both add-ons use FFmpeg from the catalogue.
+
+Pin **Pulso** once. Switch the dock to recording controls to prepare a primary screen or window recording, open **Estudio**, or return to your apps. Recording requires confirmation.
 
 With an extended desktop, the monitor arrow moves the controls to the second display. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
 
-The [Windows x64 alpha](https://github.com/punkable/booki/actions/workflows/media-preview.yml?query=branch%3Afeature%2F3.0) uses its own Booki Alpha profile. Sign in to GitHub, open the latest successful run and download **Booki-3-media-test-x64** under Artifacts. Extract the whole archive into a new folder. Close the stable dock before launching the alpha. [Guía de la alfa en español](docs/distribution/ALFA.txt).
+The [public alpha packages](https://github.com/punkable/booki-pulso/releases) work with Booki 3 on x64 and ARM64. The add-ons update independently of Booki. No GitHub account is required. [Guía en español](docs/distribution/ALFA.txt).
 
-In Estudio, open **Mezcla** to balance tracks, automate volume and monitor stereo output. **Proxies** creates local preview copies. Exports use the originals. Use **Guardar como** to save a project with references to its sources. The timeline is currently in Spanish.
+In Estudio, drag videos, audio or photos from Explorer. Use **Croma** to remove green or **Color** to add a solid background. Open **Mezcla** to balance tracks, automate volume and monitor stereo output. **Proxies** creates local preview copies. Exports use the originals. Use **Guardar como** to save a project with references to its sources. The timeline is currently in Spanish.
 
-[Preview guide and limitations](https://github.com/punkable/booki-pulso/tree/feature/native)
+[Editing guide and limitations](https://github.com/punkable/booki-pulso)
 
 ## Ask Booki
 
@@ -227,7 +229,7 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Branch preview based on v3.0.0, with example icons and data. Includes unpublished changes; downloads point to the stable release.</sub></p>
+<p align="center"><sub>Photographs of Booki v3.0.0 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
