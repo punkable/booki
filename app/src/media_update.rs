@@ -441,3 +441,35 @@ mod tests {
         assert!(forged.read(true).is_err());
     }
 }
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "live public release check on an empty GitHub-hosted runner"]
+fn public_installation_010() {
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert_eq!(env!("BOOKI_DATA"), "Booki");
+    for editor in [false, true] {
+        let dir = root(editor).unwrap();
+        assert!(!dir.exists() && pinned(editor).is_none() && executable(editor).is_none());
+        assert_eq!(change(editor, false), Ok("media.done"));
+        let selected = executable(editor).expect("signed component is ready");
+        assert!(selected.starts_with(&dir));
+        let manifest = load(&dir).unwrap().current.unwrap().read(editor).unwrap().0;
+        assert_eq!(manifest.version, "0.1.0");
+        assert_eq!(manifest.arch, TARGET);
+        assert_eq!(manifest.path(&dir), selected);
+        probe(&selected, &manifest).unwrap();
+        assert_eq!(change(editor, false), Ok("media.current"));
+        assert_eq!(executable(editor), Some(selected));
+        if !editor {
+            assert!(executable(true).is_none());
+        }
+        println!(
+            "Installed and reopened {} {} on {}",
+            manifest.product, manifest.version, TARGET
+        );
+    }
+}
