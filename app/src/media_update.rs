@@ -441,3 +441,14 @@ mod tests {
         assert!(forged.read(true).is_err());
     }
 }
+
+#[cfg(all(test, windows))]
+pub(crate) fn install_pulso_for_ci() {
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert!(executable(false).is_none());
+    assert_eq!(change(false, false), Ok("media.done"));
+    assert_eq!(status(false).version.as_deref(), Some("0.1.1"));
+}
