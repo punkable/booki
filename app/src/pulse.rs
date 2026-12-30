@@ -248,6 +248,9 @@ pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send 
     std::thread::spawn(move || {
         let launch = || -> Option<()> {
             let path = crate::media_update::voice_pack::worker(local_profile(&opts))?;
+            if STOP.load(Ordering::Acquire) {
+                return Some(());
+            }
             let mut child = Command::new(&path)
                 .arg("--preview")
                 .current_dir(path.parent()?)
@@ -292,6 +295,7 @@ pub(crate) fn sources() -> Vec<(String, String, String)> {
     let Some(path) = crate::media_update::pulse_worker() else {
         return vec![];
     };
+    RESULTS.lock().unwrap_or_else(|e| e.into_inner())[8] = None;
     crate::media_update::voice_pack::discover();
     // Inventory is read-only. The local voice model is loaded only on request.
     let route = run("audio");

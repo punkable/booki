@@ -38,7 +38,13 @@ The short of it: no account, no telemetry, no cloud of ours. And what Booki lear
 - Compatible captures hide the dock by default. Enable **Visible in captures** in Settings when recording it.
 - Uninstall preserves settings unless you select **Delete app data**. Normal uninstall removes the startup entry and Explorer shell actions.
 
-## Pulso and Estudio alpha
+## Pulse on Windows 11 x64
+
+Opening Pulse after enabling the add-on contacts GitHub to fetch the verified light engine if needed. The advanced voice package and camera models download separately. The local microphone list is used for source selection. Opening the panel starts with sensors off. Processing runs locally. Using the virtual camera or routing audio to a virtual cable makes the processed signal available to other apps. Check their permissions and sharing settings.
+
+If you select a physical camera in another app, that app gets the device output directly. Pulse cannot mask that stream. The WhatsApp help command opens Windows camera settings. Changing a device effect there can affect other apps.
+
+## Pulso and Estudio alpha on older versions and ARM64
 
 Pulso and Estudio are optional additions to your existing Booki installation. Activating an add-on uses your current profile. Installing or checking for an update contacts the public GitHub API and downloads release files. Booki verifies the manifest signature and checks the executable before use. Project files, recordings and preferences stay separate from the downloaded programs.
 

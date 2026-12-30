@@ -86,13 +86,18 @@ pub(super) fn page(to: &mut Build) {
     if let Some(id) = to.state.asks.clone() {
         terms(to, &id);
     }
+    if crate::pulse::AVAILABLE {
+        super::studio::switches(to);
+    }
     // Nothing is said of any of them that would have to be taken back.
     let Some(known) = to.state.facts.tools.clone() else {
         to.open();
         super::told::empty(to, to.t("plugins.looking"));
         return to.end("");
     };
-    super::studio::switches(to);
+    if !crate::pulse::AVAILABLE {
+        super::studio::switches(to);
+    }
     if !crate::pulse::AVAILABLE
         && (to.on("mediaTools.pulso", false) || to.on("mediaTools.estudio", false))
         && !known.iter().any(|t| t.id == "ffmpeg" && t.installed)

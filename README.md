@@ -79,24 +79,15 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 <p align="center"><sub>One dock, six ways to begin. Then make it yours.</sub></p>
 
-## Pulso and Estudio · Optional alpha add-ons
+## Pulse · Camera and microphone for calls
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/pulso/firma-oscuro.svg"/>
-  <img src="docs/brand/pulso/firma.svg" width="280" alt="Pulso · Vídeo por Booki"/>
-</picture>
+On Windows 11 x64, update your existing dock in **Settings → Update Booki**. Turn on **Pulse** in **Settings → Plugins**, open the Pulse tab and select **Open Pulse**. You can pin the control to your dock. Booki downloads and verifies [Pulse 1.0.0](https://github.com/punkable/booki-pulso/releases/tag/pulse-v1.0.0) on demand. The camera and microphone start off.
 
-Already using Booki? Update it in **Settings → Update Booki**. Your existing installation keeps its profile. In **Settings → Plugins**, enable Pulso, Estudio or both. Open each enabled tab and choose **Install**. Booki verifies the signed manifest and the downloaded file before launching it. Both add-ons use FFmpeg from the catalogue.
+- Preview background blur or a green background in private. Enable the virtual camera once, select Pulse in a compatible app and share the processed view when ready.
+- If WhatsApp lists only your physical webcam, open **Dispositivos → WhatsApp solo muestra mi webcam…** in Pulse. Use the camera's own blur setting if available and check the result before turning on video. The physical webcam does not carry Pulse effects.
+- Check microphone levels and try local noise reduction. Advanced voice is optional. Sending processed voice to another app requires a virtual audio device such as standard VB-CABLE.
 
-Pin **Pulso** once. Press the red button and choose **Record full screen (primary)** or **Choose window or game**. The menu shows your audio sources and quality before you start. Moving controls to a second monitor keeps the main screen as the recording source.
-
-With an extended desktop, the monitor arrow moves the controls to the second display. The panel shows the active take, elapsed time, capture profile, and audio levels. Its optional live thumbnail samples the primary screen during recording. Hover over a control to see its action.
-
-The [public alpha packages](https://github.com/punkable/booki-pulso/releases) work with Booki 3 on x64 and ARM64. The add-ons update independently of Booki. No GitHub account is required. [Guía en español](docs/distribution/ALFA.txt).
-
-In Estudio, drag videos, audio or photos from Explorer. Use **Croma** to remove green or **Color** to add a solid background. Open **Mezcla** to balance tracks, automate volume and monitor stereo output. **Proxies** creates local preview copies. Exports use the originals. Use **Guardar como** to save a project with references to its sources. The timeline is currently in Spanish.
-
-[Editing guide and limitations](https://github.com/punkable/booki-pulso)
+Pulse replaces the Pulso and Estudio controls on x64. Existing projects and recordings stay on disk. ARM64 retains the [earlier recording and editing tools](docs/distribution/ALFA.txt).
 
 ## Ask Booki
 

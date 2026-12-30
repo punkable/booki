@@ -28,7 +28,7 @@ Releases are built from version tags through [release.yml](../.github/workflows/
 
 ## Booki 3 and the optional media alpha
 
-Build the normal Booki installer for existing users. Pulso and Estudio install on demand in the current Booki profile. The [Windows upgrade test](../.github/workflows/media-preview.yml) exercises the update from 2.7.1 with synthetic settings. It does not distribute a second dock.
+Build the normal Booki installer for existing users. The legacy ARM64 tools install on demand in the current Booki profile. The [Windows upgrade test](../.github/workflows/media-preview.yml) exercises the update from 2.7.1 with synthetic settings. It does not distribute a second dock.
 
 The media repository uses public GitHub prereleases for 0.x. A release carries both components for x64 and ARM64. Each executable has a manifest and a detached signature. The host checks the signature, product, architecture, version, protocol, minimum host version, file size, SHA-256 and startup handshake. It downloads only from a versioned GitHub release path. A stable release takes precedence over previews.
 
@@ -43,13 +43,13 @@ node scripts/publish-media.mjs publish "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_CO
 node scripts/publish-media.mjs audit "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMMIT"
 ```
 
-## Pulse preview on Windows 11 x64
+## Pulse on Windows 11 x64
 
-The integration branch pins [Pulse Ligero](https://github.com/punkable/booki-pulso/tree/684b938cc823747012fe5c325fd9e5ac8b6fd920). Build that revision using its default `build-camera.ps1`. Set `BOOKI_PULSE_SHA256` to the SHA-256 of that reviewed executable when compiling Booki, and put the same executable in `media/booki-pulse.exe` next to the dock. The stable build leaves this opt-in unset. The preview workflow is manual.
+Booki 3.1 pins [Pulse 1.0.0](https://github.com/punkable/booki-pulso/tree/a6c39c0a790152865471923cb92e35cf4d84fc40). Opening Pulse after enabling it downloads the light engine in a background thread. The manual Windows test workflow can instead set BOOKI_PULSE_SHA256 at build time and place the matching executable under media/booki-pulse.exe.
 
-Enable Pulse under Plugins. A private mic check, light noise suppression and the optional camera all work without a virtual audio driver. The two advanced voice profiles appear after downloading [Advanced voice](https://github.com/punkable/booki-pulso/releases/tag/pulse-voice-preview-1) in Pulse settings or importing the original ZIP under advanced settings. Choose the profile before opening Pulse. To remove the optional executable, select Light, close the panel and use Remove filters under advanced settings. This leaves the camera models, driver and personal preferences alone.
+Enable Pulse under Plugins. A private mic check, light noise suppression and the optional camera all work without a virtual audio driver. The two advanced voice profiles appear after downloading [Advanced voice](https://github.com/punkable/booki-pulso/releases/tag/pulse-v1.0.0) in Pulse settings or importing the original ZIP under advanced settings. Choose the profile before opening Pulse. To remove the optional executable, select Light, close the panel and use Remove filters under advanced settings. This leaves the camera models, driver and personal preferences alone.
 
-The optional ZIP contains the full preview worker with DeepFilterNet3. Booki checks the exact package size and digest, streams one fixed entry to a temporary file, validates it and replaces the cached worker atomically. Each launch verifies the selected executable again. The cache is under the local application's `plugins/pulse/voice` directory. An advanced profile with a missing or invalid worker requires a verified download or an explicit switch to Light. The release tag stays outside the version namespace of the legacy recorder and editor.
+The optional Completo ZIP contains the full worker with DeepFilterNet3. Booki checks the exact package size and digest, streams one fixed entry to a temporary file, validates it and replaces the cached worker atomically. Each launch verifies the selected executable again. The cache is under the local application's `plugins/pulse/engines` directory. An advanced profile with a missing or invalid worker requires a verified download or an explicit switch to Light. The release tag stays outside the version namespace of the legacy recorder and editor.
 
 Test the network and local import separately. The latter takes the original ZIP via `PULSE_TEST_ARCHIVE`. Neither test starts the executable or activates sensors.
 

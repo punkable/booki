@@ -211,10 +211,18 @@ fn pulse_settings(to: &mut Build) {
     if !all.iter().any(|(v, _)| *v == now) {
         all.push((now.clone(), to.t("pulso.lost").into()));
     }
+    let loading = voice_pack::LIGHT_LOADING.load(Ordering::Acquire);
     if crate::pulse::PANEL.load(Ordering::Acquire) {
         to.open();
         to.button(
-            ("Pulse", to.t("pulse.cameraWait")),
+            (
+                "Pulse",
+                to.t(if loading {
+                    "pulse.loading"
+                } else {
+                    "pulse.cameraWait"
+                }),
+            ),
             to.t("pulse.openPanel"),
             Kind::Primary,
             action("show"),
@@ -229,19 +237,28 @@ fn pulse_settings(to: &mut Build) {
         return;
     }
     if !active {
+        let retry = !loading && !advanced && voice_pack::LIGHT_FAILED.load(Ordering::Acquire);
         to.open();
         to.button(
             (
                 to.t("pulse.lab"),
-                to.t(if r[8] == Some(Failed) {
+                to.t(if loading && !advanced {
+                    "pulse.loading"
+                } else if retry {
+                    "pulse.connection"
+                } else if r[8] == Some(Failed) {
                     "pulse.failed"
                 } else {
                     "pulse.info"
                 }),
             ),
-            to.t("pulse.openPanel"),
+            to.t(if retry {
+                "pulse.retry"
+            } else {
+                "pulse.openPanel"
+            }),
             Kind::Primary,
-            action("preview"),
+            action(if retry { "refresh" } else { "preview" }),
         );
         to.end("");
     }

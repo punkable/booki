@@ -13,7 +13,6 @@ use std::{
     },
     time::Duration,
 };
-#[cfg(any(windows, test))]
 pub(crate) mod voice_pack;
 const BASE: &str = "https://github.com/punkable/booki-pulso/releases";
 const MAX: u64 = 32 * 1024 * 1024;
@@ -137,7 +136,6 @@ fn checked(path: &Path, sha: &str) -> Option<PathBuf> {
     checked_limit(path, sha, MAX)
 }
 // Only the compiled-in, hash-pinned live companion carries offline speech weights.
-#[cfg(any(windows, test))]
 const PULSE_LIMIT: u64 = 48 * 1024 * 1024;
 fn checked_limit(path: &Path, sha: &str, limit: u64) -> Option<PathBuf> {
     let file = fs::File::open(path).ok()?;
@@ -154,7 +152,12 @@ fn checked_limit(path: &Path, sha: &str, limit: u64) -> Option<PathBuf> {
 }
 #[cfg(windows)]
 pub(crate) fn pulse_worker() -> Option<PathBuf> {
-    let hash = option_env!("BOOKI_PULSE_SHA256")?;
+    if !crate::pulse::AVAILABLE {
+        return None;
+    }
+    let Some(hash) = option_env!("BOOKI_PULSE_SHA256") else {
+        return voice_pack::light_worker();
+    };
     let bin = std::env::current_exe()
         .ok()?
         .parent()?
