@@ -792,7 +792,8 @@ pub(crate) mod tests {
                     matches!(&c.act, Some(Act::Pref(Pref::Do("pulse-test", cmd))) if cmd == expected)
                 })
                 };
-                assert!(has("refresh"));
+                assert!(has("refresh") && has("preview"));
+                assert!(!has("mic") && !has("afx"));
                 assert!(!has("meter") && !has("start"));
                 prefs.facts.endpoints = vec![("3".into(), "b".repeat(64), "USB microphone".into())];
             }
@@ -809,7 +810,7 @@ pub(crate) mod tests {
                         .collect();
                     if crate::pulse::PREVIEW {
                         assert_eq!(pins, ["pulso"]);
-                        for expected in ["meter", "mic"] {
+                        for expected in ["meter", "preview"] {
                             assert!(sheet.cells.iter().any(|c|matches!(&c.act,Some(Act::Pref(Pref::Do("pulse-test",cmd))) if cmd==expected)));
                         }
                         assert!(!sheet.cells.iter().any(|c| matches!(

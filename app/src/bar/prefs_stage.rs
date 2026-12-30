@@ -2528,8 +2528,9 @@ impl Stage {
                             opts.pulse_input.clone();
                     }
                     let result = configured(&about, &opts, || tell(Tell::Studio));
-                    let route = (about == "mic" && matches!(result, Outcome::Passed(_)))
-                        .then(|| run("audio"));
+                    let route = (about == "install-cable"
+                        || (about == "mic" && matches!(result, Outcome::Passed(_))))
+                    .then(|| run("audio"));
                     let mut results = RESULTS.lock().unwrap_or_else(|e| e.into_inner());
                     results[i] = Some(result);
                     if let Some(route) = route {

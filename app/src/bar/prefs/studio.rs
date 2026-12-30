@@ -171,7 +171,7 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
             .does(call("media-command", cmd)),
     );
 }
-fn diagnostic(to: &mut Build) {
+fn pulse_settings(to: &mut Build) {
     use super::build::Choice;
     use crate::pulse::{Outcome::*, PEAK_INPUT, RESULTS, RUNNING, TESTING, VOICE};
     to.title("pulso-pulso", "Pulse", to.t("pulse.welcome"));
@@ -208,8 +208,8 @@ fn diagnostic(to: &mut Build) {
     if crate::pulse::PANEL.load(Ordering::Acquire) {
         to.open();
         to.button(
-            ("Pulse", to.t("pulse.info")),
-            to.t("pulso.stop"),
+            ("Pulse", to.t("pulse.cameraWait")),
+            to.t("pulse.closePanel"),
             Kind::Danger,
             action("stop"),
         );
@@ -227,7 +227,7 @@ fn diagnostic(to: &mut Build) {
                     "pulse.info"
                 }),
             ),
-            to.t("appNotice.open"),
+            to.t("pulse.openPanel"),
             Kind::Primary,
             action("preview"),
         );
@@ -304,40 +304,33 @@ fn diagnostic(to: &mut Build) {
         to.choose(
             Choice {
                 path: "mediaTools.pulseDenoise",
-                now: to.text("mediaTools.pulseDenoise", "light").into(),
+                now: match to.text("mediaTools.pulseDenoise", "light") {
+                    chosen @ ("balanced" | "strong") => chosen,
+                    _ => "light",
+                }
+                .into(),
                 all,
             },
             to.t("pulse.voice"),
-            "",
+            to.t("pulse.voiceHint"),
         );
     }
     to.end("");
     if !active {
         to.section("shield", to.t("pulse.connect"));
-        let status = match r[0] {
-            Some(Passed(_)) => to.t("pulse.passed"),
-            Some(_) => to.t("pulse.failed"),
-            _ => to.t("pulse.verifyHint"),
-        };
-        to.button(
-            ("RNNoise · DeepFilterNet3", status),
-            to.t(if busy { "pulso.wait" } else { "plugins.review" }),
-            Kind::Plain,
-            action("mic"),
-        );
-        if matches!(r[0], Some(Passed(_))) {
+        {
             let ready = matches!(r[3], Some(CableReady(_)));
             let cable = matches!(r[3], Some(CableMissing | Downloaded));
             let confirm = to.state.armed == Some("install-cable");
             let (hint, key, cmd) = if ready {
-                ("pulse.outputHint", "appNotice.open", "cable-mic")
+                ("pulse.outputHint", "pulse.properties", "cable-mic")
             } else if cable {
                 (
                     "pulse.pack",
                     if confirm {
                         "pulse.confirm"
                     } else {
-                        "pulse.install"
+                        "pulse.addCable"
                     },
                     "install-cable",
                 )
@@ -349,8 +342,8 @@ fn diagnostic(to: &mut Build) {
                         Some(CableUnknown) => "pulse.unknown",
                         _ => "pulse.inspect",
                     },
-                    "plugins.review",
-                    "audio",
+                    "pulse.devices",
+                    "cable-list",
                 )
             };
             to.button(
@@ -359,7 +352,7 @@ fn diagnostic(to: &mut Build) {
                 Kind::Plain,
                 action(cmd),
             );
-            if cable {
+            if cable && confirm {
                 to.notice(0, to.t("pulse.impact"), None);
             }
             if ready && !missing {
@@ -391,6 +384,7 @@ fn diagnostic(to: &mut Build) {
                 Unsupported => "pulse.unsupported",
                 Recheck => "pulse.recheck",
                 DownloadFailed => "perr.verify",
+                Failed => "pulse.failed",
                 _ => "pulse.setupError",
             };
             to.notice(0, to.t(key), None);
@@ -415,7 +409,7 @@ fn diagnostic(to: &mut Build) {
                     Some(Missing) => "pulse.afx",
                     Some(Passed(_)) => "pulse.passed",
                     Some(_) => "pulse.failed",
-                    None => "pulse.verifyHint",
+                    None => "pulse.afx",
                 }
             };
             to.button(
@@ -425,7 +419,7 @@ fn diagnostic(to: &mut Build) {
                 } else if install {
                     "pulse.install"
                 } else {
-                    "plugins.review"
+                    "pulse.detectAfx"
                 }),
                 Kind::Plain,
                 action(if install { "install-voice" } else { "afx" }),
@@ -440,7 +434,7 @@ fn diagnostic(to: &mut Build) {
             };
             to.button(
                 ("VB-CABLE", to.t(hint)),
-                to.t("plugins.review"),
+                to.t("pulse.detectCable"),
                 Kind::Plain,
                 action("audio"),
             );
@@ -472,11 +466,10 @@ fn diagnostic(to: &mut Build) {
     to.open();
     pin(to, "pulso");
     to.end("");
-    to.notice(0, to.t("pulse.cameraWait"), None);
 }
 pub(super) fn page(to: &mut Build) {
     if crate::pulse::PREVIEW {
-        return diagnostic(to);
+        return pulse_settings(to);
     }
     let editor = to.state.page == "estudio";
     let (title, hint) = if editor {

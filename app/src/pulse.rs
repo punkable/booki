@@ -232,6 +232,9 @@ pub(crate) fn sources() -> Vec<(String, String, String)> {
     let Some(path) = crate::media_update::pulse_worker() else {
         return vec![];
     };
+    // Inventory is read-only. The local voice model is loaded only on request.
+    let route = run("audio");
+    RESULTS.lock().unwrap_or_else(|e| e.into_inner())[3] = Some(route);
     let out = Command::new(&path)
         .arg("--local-inputs")
         .current_dir(path.parent().unwrap())
@@ -267,6 +270,13 @@ pub(crate) fn configured(
     let attempt = || -> Option<Outcome> {
         let slot = index(effect)?;
         if slot == 5 {
+            if effect == "install-cable" {
+                let check = configured("mic", opts, || {});
+                RESULTS.lock().unwrap_or_else(|e| e.into_inner())[0] = Some(check);
+                if !matches!(check, Outcome::Passed(_)) {
+                    return Some(Outcome::Failed);
+                }
+            }
             return Some(crate::pulse_install::install(effect == "install-cable"));
         }
         if effect == "start" {
