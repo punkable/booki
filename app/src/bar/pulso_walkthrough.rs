@@ -361,6 +361,36 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
         },
         ..Default::default()
     };
+    // Start the verified executable through the real dock entry point. Never
+    // activate its camera, microphone or output buttons on the hosted machine.
+    {
+        use std::sync::atomic::Ordering;
+        use std::time::{Duration, Instant};
+        use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert!(pulse::preview(cfg.media_tools.clone(), move || {
+            let _ = tx.send(());
+        }));
+        assert!(!pulse::preview(cfg.media_tools.clone(), || {}));
+        let start = Instant::now();
+        let visible = loop {
+            if let Ok(hwnd) = unsafe { FindWindowW(windows::core::w!("BookiPulseLive"), None) } {
+                if unsafe { IsWindowVisible(hwnd) }.as_bool() {
+                    break true;
+                }
+            }
+            if start.elapsed() > Duration::from_secs(25) || !pulse::PANEL.load(Ordering::Acquire) {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        pulse::STOP.store(true, Ordering::Release);
+        rx.recv_timeout(Duration::from_secs(8))
+            .expect("the dock must stop Pulse");
+        assert!(visible && !pulse::PANEL.load(Ordering::Acquire));
+        assert!(!pulse::RUNNING.load(Ordering::Acquire));
+        assert!(pulse::RESULTS.lock().unwrap()[8].is_none());
+    }
     let mut skin = skin::skin(&cfg, &Default::default(), 12);
     skin.fill = ([32; 3], 1.);
     let now = serde_json::to_value(cfg).unwrap();
