@@ -419,7 +419,7 @@ pub(crate) fn find(query: &str, words: &Words) -> Vec<(String, &'static str)> {
     // Pulse belongs to Booki even when the third-party catalogue is hidden.
     if crate::pulse::AVAILABLE {
         let aliases = plain(&format!(
-            "pulse pulso whatsapp webcam usb camera kamera microphone microfono mikrofon \
+            "pulse pulso whatsapp webcam usb camera camara kamera microphone microfono mikrofon \
              blur desenfoque fondo ruido broadcast {} {}",
             words.get("pulse.lab"),
             words.get("pulse.welcome")
@@ -800,9 +800,12 @@ pub(crate) mod tests {
             };
             let sheet = drawn(&prefs, &now, LEAST[0], lang);
             for query in ["Pulse", "pulso", "WhatsApp", "webcam", "cámara"] {
-                assert!(find(query, words(lang))
-                    .iter()
-                    .any(|(_, page)| *page == "pulso"));
+                assert!(
+                    find(query, words(lang))
+                        .iter()
+                        .any(|(_, page)| *page == "pulso"),
+                    "query {query} in {lang}"
+                );
             }
             assert!(sheet
                 .cells
