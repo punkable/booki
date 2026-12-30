@@ -785,6 +785,17 @@ pub(crate) mod tests {
                 installed: true,
                 ..Default::default()
             }]);
+            if crate::pulse::PREVIEW {
+                let empty = drawn(&prefs, &now, LEAST[0], "es");
+                let has = |expected: &str| {
+                    empty.cells.iter().any(|c| {
+                    matches!(&c.act, Some(Act::Pref(Pref::Do("pulse-test", cmd))) if cmd == expected)
+                })
+                };
+                assert!(has("refresh"));
+                assert!(!has("meter") && !has("start"));
+                prefs.facts.endpoints = vec![("3".into(), "b".repeat(64), "USB microphone".into())];
+            }
             for lang in ["en", "es", "fr", "pt", "de"] {
                 for width in [LEAST[0], 1100.] {
                     let sheet = drawn(&prefs, &now, width, lang);
