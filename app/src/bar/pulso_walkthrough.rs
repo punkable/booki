@@ -375,10 +375,11 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
     prefs.open.insert("pulse-advanced");
     prefs.facts.endpoints = vec![("3".into(), "a".repeat(64), "USB Microphone".into())];
     let fixture = prefs::tests::drawn(&prefs, &now, 1120., "es");
-    settings_png(&fixture, 0., &skin, "pulse-audio-layout.png")?;
+    settings_png(&fixture, fixture.beyond(), &skin, "pulse-audio-layout.png")?;
     prefs.open.remove("pulse-advanced");
     pulse::RESULTS.lock().unwrap()[0] = Some(pulse::Outcome::Passed(180));
     pulse::RESULTS.lock().unwrap()[4] = Some(pulse::Outcome::Meter(7812));
+    *pulse::PEAK_INPUT.lock().unwrap() = "a".repeat(64);
     let ready = prefs::tests::drawn(&prefs, &now, 1120., "es");
     settings_png(&ready, 0., &skin, "pulse-voice-layout.png")?;
     // Verify the fixed package against the live vendor source and reuse the cache.

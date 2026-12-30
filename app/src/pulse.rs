@@ -95,6 +95,24 @@ pub(crate) static TESTING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 pub(crate) static PEAK_INPUT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
+/// Resolve a Windows role to one visible endpoint per session. Never switch
+/// the device underneath a confirmed microphone test or transmission.
+pub(crate) fn resolve_input<'a>(
+    entries: &'a [(String, String, String)],
+    choice: &str,
+) -> Option<(&'a str, &'a str)> {
+    let mut found = entries.iter().filter(|(flags, id, _)| match choice {
+        "" => matches!(flags.as_str(), "1" | "3"),
+        "communications" => matches!(flags.as_str(), "2" | "3"),
+        fixed => fixed == id,
+    });
+    let (_, id, label) = found.next()?;
+    found
+        .next()
+        .is_none()
+        .then_some((id.as_str(), label.as_str()))
+}
+
 fn inputs(text: &str) -> Vec<(String, String, String)> {
     text.lines()
         .take(128)
@@ -299,6 +317,25 @@ fn voice(opts: &crate::config::MediaTools, notify: impl Fn()) -> Option<Outcome>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resolve_only_a_unique_visible_microphone() {
+        let a = "a".repeat(64);
+        let b = "b".repeat(64);
+        let mut list = vec![
+            ("1".into(), a.clone(), "USB".into()),
+            ("2".into(), b.clone(), "Headset".into()),
+        ];
+        assert_eq!(resolve_input(&list, ""), Some((a.as_str(), "USB")));
+        assert_eq!(
+            resolve_input(&list, "communications"),
+            Some((b.as_str(), "Headset"))
+        );
+        assert_eq!(resolve_input(&list, &b), Some((b.as_str(), "Headset")));
+        assert_eq!(resolve_input(&list, &"e".repeat(64)), None);
+        list[0].0 = "3".into();
+        assert_eq!(resolve_input(&list, "communications"), None);
+        assert_eq!(resolve_input(&[], ""), None);
+    }
     #[test]
     fn diagnostic_response_exposes_only_a_number_or_a_closed_code() {
         let line = "ACTIVE PRIVATE_KIB 2100 WORKING_KIB 8193 PEAK_WORKING_KIB 9012\nOK\n";

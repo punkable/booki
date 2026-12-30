@@ -186,27 +186,23 @@ fn diagnostic(to: &mut Build) {
     let active = VOICE.load(Ordering::Acquire);
     let action = |id| call("pulse-test", id);
     let opts = &to.state.facts.endpoints;
-    let role = |key, flag: u8| {
-        let title = to.t(key);
-        opts.iter()
-            .find(|(f, ..)| f.parse::<u8>().is_ok_and(|n| n & flag != 0))
-            .map_or_else(
-                || title.to_string(),
-                |(_, _, label)| format!("{title} · {label}"),
-            )
-    };
     let input = to.text("mediaTools.pulseInput", "");
+    let resolved = crate::pulse::resolve_input(opts, input);
+    let source = resolved.map_or_else(
+        || to.t("pulso.lost").to_string(),
+        |(_, label)| format!("{label}  ·  {}", to.t("pulse.prefer")),
+    );
     let mut all = vec![
-        ("".into(), role("pulso.default", 1)),
-        ("communications".into(), role("pulse.comms", 2)),
+        ("".into(), to.t("pulso.default").to_owned()),
+        ("communications".into(), to.t("pulse.comms").to_owned()),
     ];
     all.extend(
         opts.iter()
             .map(|(_, id, name)| (serde_json::Value::String(id.clone()), name.clone())),
     );
     let now = serde_json::Value::String(input.into());
-    let missing = !all.iter().any(|(v, _)| *v == now);
-    if missing {
+    let missing = resolved.is_none();
+    if !all.iter().any(|(v, _)| *v == now) {
         all.push((now.clone(), to.t("pulso.lost").into()));
     }
     to.section("pulso-audio", to.t("pulse.input"));
@@ -230,13 +226,15 @@ fn diagnostic(to: &mut Build) {
                 all,
             },
             to.t("pulse.source"),
-            to.t("pulse.prefer"),
+            &source,
         );
         let status = if TESTING.load(Ordering::Acquire) {
             to.t("pulse.speak").into()
         } else if missing {
             to.t("pulso.lost").into()
-        } else if *PEAK_INPUT.lock().unwrap_or_else(|e| e.into_inner()) == input {
+        } else if resolved
+            .is_some_and(|(id, _)| *PEAK_INPUT.lock().unwrap_or_else(|e| e.into_inner()) == id)
+        {
             match r[4] {
                 Some(Meter(0)) => to.t("pulse.silent").to_owned(),
                 Some(Meter(peak)) => format!(
@@ -258,9 +256,15 @@ fn diagnostic(to: &mut Build) {
         };
         to.button(
             (to.t("pulse.level"), &status),
-            to.t(if busy { "pulso.wait" } else { "pulse.test" }),
+            to.t(if busy {
+                "pulso.wait"
+            } else if missing {
+                "pulse.refresh"
+            } else {
+                "pulse.test"
+            }),
             Kind::Plain,
-            action("meter"),
+            action(if missing { "refresh" } else { "meter" }),
         );
         let all = [
             ("light", "pulse.light"),

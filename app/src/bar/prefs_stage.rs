@@ -2473,7 +2473,7 @@ impl Stage {
                     STOP.store(true, Ordering::Release);
                     return;
                 }
-                let opts: crate::config::MediaTools =
+                let mut opts: crate::config::MediaTools =
                     serde_json::from_value(self.prefs_now()["mediaTools"].clone())
                         .unwrap_or_default();
                 if !opts.pulse || RUNNING.load(Ordering::Acquire) {
@@ -2486,6 +2486,19 @@ impl Stage {
                 let Some(i) = index(&about) else {
                     return;
                 };
+                if matches!(about.as_str(), "meter" | "start") {
+                    let Some(open) = self.desk.prefs.as_ref() else {
+                        return;
+                    };
+                    let Some((id, _)) =
+                        resolve_input(&open.state.facts.endpoints, &opts.pulse_input)
+                    else {
+                        std::thread::spawn(|| know(Fact::Endpoints(sources())));
+                        return;
+                    };
+                    // Persist the preference, pass only the selected endpoint to the worker.
+                    opts.pulse_input = id.to_owned();
+                }
                 let confirm = match about.as_str() {
                     "install-voice" => Some("install-voice"),
                     "install-cable" => Some("install-cable"),
