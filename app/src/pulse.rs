@@ -261,17 +261,11 @@ pub(crate) fn configured(
     opts: &crate::config::MediaTools,
     notify: impl Fn(),
 ) -> Outcome {
-    use std::{
-        io::Read,
-        os::windows::process::CommandExt,
-        process::{Command, Stdio},
-        time::{Duration, Instant},
-    };
     let attempt = || -> Option<Outcome> {
         let slot = index(effect)?;
         if slot == 5 {
             if effect == "install-cable" {
-                let check = configured("mic", opts, || {});
+                let check = probe("mic", opts, index("mic")?).unwrap_or(Outcome::Failed);
                 RESULTS.lock().unwrap_or_else(|e| e.into_inner())[0] = Some(check);
                 if !matches!(check, Outcome::Passed(_)) {
                     return Some(Outcome::Failed);
@@ -300,68 +294,79 @@ pub(crate) fn configured(
                 Outcome::DownloadFailed
             });
         }
-        let args: &[&str] = match effect {
-            "mic" => &["--probe-local"],
-            "afx" => &["--probe", "mic"],
-            "audio" => &["--audio-plan"],
-            "meter" => &["--test-input"],
-            "cable-mic" => &["--cable-settings", "mic"],
-            "cable-send" => &["--cable-settings", "send"],
-            "cable-extra" => &["--cable-settings", "extra"],
-            "cable-list" => &["--cable-settings", "list"],
-            _ => &["--probe", effect],
-        };
-        let path = crate::media_update::pulse_worker()?;
-        let mut task = Command::new(&path)
-            .args(args)
-            .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
-            .env("BOOKI_PULSE_DENOISE", local_profile(opts))
-            .current_dir(path.parent()?)
-            .creation_flags(0x08000000)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok()?;
-        let begin = Instant::now();
-        loop {
-            match task.try_wait() {
-                Ok(Some(status)) => {
-                    let mut out = String::new();
-                    task.stdout
-                        .take()?
-                        .take(1024)
-                        .read_to_string(&mut out)
-                        .ok()?;
-                    if effect == "meter" {
-                        let peak = out.trim().strip_prefix("PEAK ")?.parse::<u32>().ok()?;
-                        return (status.success() && peak <= 32768).then_some(Outcome::Meter(peak));
-                    }
-                    if effect == "audio" {
-                        return Some(plan(status.success(), &out));
-                    }
-                    if slot == 3 {
-                        return Some(if status.success() && out.trim() == "OPENED" {
-                            run("audio")
-                        } else {
-                            Outcome::CableUnknown
-                        });
-                    }
-                    return Some(parse(status.success(), &out));
-                }
-                Ok(None) if begin.elapsed() < Duration::from_secs(45) => {
-                    std::thread::sleep(Duration::from_millis(50))
-                }
-                _ => {
-                    let _ = task.kill();
-                    let _ = task.wait();
-                    return None;
-                }
-            }
-        }
+        probe(effect, opts, slot)
     };
     attempt().unwrap_or(Outcome::Failed)
 }
+#[cfg(windows)]
+fn probe(effect: &str, opts: &crate::config::MediaTools, slot: usize) -> Option<Outcome> {
+    use std::{
+        io::Read,
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+        time::{Duration, Instant},
+    };
+    let args: &[&str] = match effect {
+        "mic" => &["--probe-local"],
+        "afx" => &["--probe", "mic"],
+        "audio" => &["--audio-plan"],
+        "meter" => &["--test-input"],
+        "cable-mic" => &["--cable-settings", "mic"],
+        "cable-send" => &["--cable-settings", "send"],
+        "cable-extra" => &["--cable-settings", "extra"],
+        "cable-list" => &["--cable-settings", "list"],
+        _ => &["--probe", effect],
+    };
+    let path = crate::media_update::pulse_worker()?;
+    let mut task = Command::new(&path)
+        .args(args)
+        .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
+        .env("BOOKI_PULSE_DENOISE", local_profile(opts))
+        .current_dir(path.parent()?)
+        .creation_flags(0x08000000)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let begin = Instant::now();
+    loop {
+        match task.try_wait() {
+            Ok(Some(status)) => {
+                let mut out = String::new();
+                task.stdout
+                    .take()?
+                    .take(1024)
+                    .read_to_string(&mut out)
+                    .ok()?;
+                if effect == "meter" {
+                    let peak = out.trim().strip_prefix("PEAK ")?.parse::<u32>().ok()?;
+                    return (status.success() && peak <= 32768).then_some(Outcome::Meter(peak));
+                }
+                if effect == "audio" {
+                    return Some(plan(status.success(), &out));
+                }
+                if slot == 3 {
+                    return Some(if status.success() && out.trim() == "OPENED" {
+                        run("audio")
+                    } else {
+                        Outcome::CableUnknown
+                    });
+                }
+                return Some(parse(status.success(), &out));
+            }
+            Ok(None) if begin.elapsed() < Duration::from_secs(45) => {
+                std::thread::sleep(Duration::from_millis(50))
+            }
+            _ => {
+                let _ = task.kill();
+                let _ = task.wait();
+                return None;
+            }
+        }
+    }
+}
+
 #[cfg(windows)]
 fn voice(opts: &crate::config::MediaTools, notify: impl Fn()) -> Option<Outcome> {
     use std::{

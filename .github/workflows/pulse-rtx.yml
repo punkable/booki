@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   preview:
     runs-on: windows-2025
@@ -32,6 +33,19 @@ jobs:
           workspaces: companions
           key: pulse-dependencies
           cache-bin: false
+      # Prefer the exact live binary tested by Pulse. When the short-lived
+      # artifact expires or cross-repository reads are unavailable, compile
+      # the same revision from the source checkout above.
+      - name: Fetch the pinned Pulse smoke-test artifact if available
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP pulse-live.zip
+          gh api repos/punkable/booki-pulso/actions/artifacts/18249696170/zip > $zip
+          if ($LASTEXITCODE) { Write-Host 'Building from the pinned sources'; exit 0 }
+          if ((Get-FileHash $zip).Hash -ne '24fbcdb7e9af6bd9baa3a4727a7469ba0baf0cf111c8fa1a0e36f8f23058e54d') { throw 'Unexpected Pulse archive' }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP pulse-live)
       - name: Test the pinned worker and the native settings surface
         shell: pwsh
         run: |
@@ -39,9 +53,14 @@ jobs:
           $env:CARGO_PROFILE_RELEASE_LTO = 'false'
           $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '64'
           $env:CARGO_PROFILE_RELEASE_OPT_LEVEL = '2'
-          cargo build --locked --release --features quality --manifest-path companions/Cargo.toml
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $worker = (Resolve-Path companions/target/release/booki-pulse.exe).Path
+          $worker = Join-Path $env:RUNNER_TEMP pulse-live/target/release/booki-pulse.exe
+          if (Test-Path $worker) {
+            if ((Get-FileHash $worker).Hash -ne 'a4813a938c55e4c1a006274e4ee054478d1d62d6ec692dee978bc952582c247f') { throw 'Unexpected Pulse binary' }
+          } else {
+            cargo build --locked --release --features quality --manifest-path companions/Cargo.toml
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $worker = (Resolve-Path companions/target/release/booki-pulse.exe).Path
+          }
           Push-Location companions
           python tests/publication.py $worker
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
