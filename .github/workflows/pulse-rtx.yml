@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: 33168fa15504518a3c143095d9d58c0a69b42605
+          ref: 14e84accb9ddb4d00133402acd3e2a429a253f2a
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
@@ -49,11 +49,14 @@ jobs:
           & $test pulse_pinned_worker_is_isolated --ignored
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item (Join-Path ([IO.Path]::GetTempPath()) pulse-settings.png) .
+          Copy-Item (Join-Path ([IO.Path]::GetTempPath()) pulse-audio-layout.png) .
           & $test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         with:
           name: pulse-settings
-          path: pulse-settings.png
+          path: |
+            pulse-settings.png
+            pulse-audio-layout.png
           retention-days: 3
           if-no-files-found: error

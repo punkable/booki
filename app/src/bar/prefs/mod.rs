@@ -807,7 +807,7 @@ pub(crate) mod tests {
                                     Some(Act::Pref(Pref::Do("pulse-test", _)))
                                 ))
                                 .count(),
-                            3
+                            4
                         );
                         assert!(!sheet.cells.iter().any(|c| matches!(
                             c.act,

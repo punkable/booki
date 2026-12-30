@@ -216,6 +216,33 @@ pub(crate) fn status(editor: bool) -> Status {
         })
         .clone()
 }
+/// Stage only the original, immutable package verified by the Windows job.
+/// No installer is extracted, executed or elevated by this preview.
+#[cfg(windows)]
+pub(crate) fn prepare_cable() -> Option<PathBuf> {
+    const URL: &str = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip";
+    const SHA: &str = "bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90";
+    const SIZE: u64 = 1_324_680;
+    if !cfg!(target_arch = "x86_64") {
+        return None;
+    }
+    let dir = dirs::cache_dir()?
+        .join(env!("BOOKI_DATA"))
+        .join("plugins")
+        .join("pulse")
+        .join("packages");
+    let path = dir.join("VBCABLE_Driver_Pack46.zip");
+    if let Some(cached) = checked(&path, SHA) {
+        return Some(cached);
+    }
+    let data = get(URL, SIZE).ok()?;
+    if data.len() as u64 != SIZE || format!("{:x}", Sha256::digest(&data)) != SHA {
+        return None;
+    }
+    fs::create_dir_all(dir).ok()?;
+    crate::snapshot::write_bytes(&path, &data).ok()?;
+    checked(&path, SHA)
+}
 fn get(url: &str, max: u64) -> Result<Vec<u8>> {
     let agent = crate::reach::agent(
         ureq::Agent::config_builder()

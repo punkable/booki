@@ -182,6 +182,74 @@ fn diagnostic(to: &mut Build) {
     }
     to.notice(0, to.t("pulse.synthetic"), None);
     let results = *RESULTS.lock().unwrap_or_else(|e| e.into_inner());
+    let route = results[3];
+    let hint = match route {
+        None => "pulse.inspect",
+        Some(Outcome::CableMissing) => "pulse.absent",
+        Some(Outcome::NoEngine) => "pulse.afx",
+        Some(Outcome::CableReady(_)) => "pulse.ready",
+        Some(Outcome::CableReview) => "pulse.review",
+        Some(Outcome::CableDefault) => "pulse.default",
+        Some(Outcome::Downloaded) => "pulse.staged",
+        Some(Outcome::DownloadFailed) => "perr.verify",
+        _ => "pulse.unknown",
+    };
+    to.open();
+    to.button(
+        ("VB-CABLE", to.t(hint)),
+        to.t("plugins.review"),
+        Kind::Plain,
+        call("pulse-test", "audio"),
+    );
+    if let Some(Outcome::CableReady(extra)) = route {
+        for (name, subtitle, command) in [
+            ("CABLE Output", "pulse.renameMic", "cable-mic"),
+            ("CABLE Input", "pulse.renameSend", "cable-send"),
+            ("CABLE In 16 Ch", "pulse.disableExtra", "cable-extra"),
+        ] {
+            if extra || command != "cable-extra" {
+                to.button(
+                    (name, to.t(subtitle)),
+                    to.t("appNotice.open"),
+                    Kind::Plain,
+                    call("pulse-test", command),
+                );
+            }
+        }
+    }
+    if matches!(
+        route,
+        Some(Outcome::CableReview | Outcome::CableDefault | Outcome::CableReady(false))
+    ) {
+        to.button(
+            (to.t("pulse.devices"), ""),
+            to.t("appNotice.open"),
+            Kind::Plain,
+            call("pulse-test", "cable-list"),
+        );
+    }
+    if matches!(route, Some(Outcome::CableMissing | Outcome::DownloadFailed))
+        && matches!(results[0], Some(Outcome::Passed(_)))
+    {
+        to.button(
+            ("VB-CABLE · 1,3 MB", to.t("pulse.pack")),
+            to.t("pulse.prepare"),
+            Kind::Plain,
+            call("pulse-test", "prepare"),
+        );
+    }
+    to.end("");
+    if matches!(
+        route,
+        Some(
+            Outcome::NoEngine
+                | Outcome::CableMissing
+                | Outcome::Downloaded
+                | Outcome::DownloadFailed
+        )
+    ) {
+        to.notice(0, to.t("pulse.impact"), None);
+    }
     to.open();
     for (name, title, format) in [
         ("mic", "pulse.voice", "NVIDIA Audio Effects · 48 kHz"),
@@ -193,7 +261,7 @@ fn diagnostic(to: &mut Build) {
             None => format.to_owned(),
             Some(Outcome::Passed(mib)) => format!("{} · RAM {mib} MiB", to.t("pulse.passed")),
             Some(Outcome::Missing) => to.t("pulse.missing").to_owned(),
-            Some(Outcome::Failed) => to.t("pulse.failed").to_owned(),
+            Some(_) => to.t("pulse.failed").to_owned(),
         };
         to.button(
             (to.t(title), &hint),

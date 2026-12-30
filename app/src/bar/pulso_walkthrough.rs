@@ -339,6 +339,13 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
     );
     assert!(crate::media_update::pulse_worker().is_some());
     assert_eq!(pulse::run("START"), pulse::Outcome::Failed);
+    assert_eq!(pulse::run("prepare"), pulse::Outcome::Failed);
+    let route = pulse::run("audio");
+    assert!(matches!(
+        route,
+        pulse::Outcome::NoEngine | pulse::Outcome::CableUnknown
+    ));
+    pulse::RESULTS.lock().unwrap()[3] = Some(route);
     for effect in ["mic", "green", "blur"] {
         let result = pulse::run(effect);
         assert_eq!(result, pulse::Outcome::Missing);
@@ -361,5 +368,16 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
         ..Default::default()
     };
     let sheet = prefs::tests::drawn(&prefs, &now, 1120., "es");
-    settings_png(&sheet, 0., &skin, "pulse-settings.png")
+    settings_png(&sheet, 0., &skin, "pulse-settings.png")?;
+    // A layout fixture only. Never install an audio device on a hosted runner.
+    pulse::RESULTS.lock().unwrap()[3] = Some(pulse::Outcome::CableReady(true));
+    let fixture = prefs::tests::drawn(&prefs, &now, 1120., "es");
+    settings_png(&fixture, 0., &skin, "pulse-audio-layout.png")?;
+    // Verify the fixed package against the live vendor source and reuse the cache.
+    let archive = crate::media_update::prepare_cable().expect("verified driver package");
+    assert_eq!(
+        crate::media_update::prepare_cable().as_ref(),
+        Some(&archive)
+    );
+    Ok(())
 }

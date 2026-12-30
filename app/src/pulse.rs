@@ -7,9 +7,23 @@ pub(crate) enum Outcome {
     Passed(u64),
     Missing,
     Failed,
+    CableMissing,
+    CableReady(bool),
+    CableDefault,
+    CableReview,
+    CableUnknown,
+    NoEngine,
+    Downloaded,
+    DownloadFailed,
 }
 pub(crate) fn index(effect: &str) -> Option<usize> {
-    ["mic", "green", "blur"].iter().position(|&s| s == effect)
+    match effect {
+        "mic" => Some(0),
+        "green" => Some(1),
+        "blur" => Some(2),
+        "audio" | "cable-mic" | "cable-send" | "cable-extra" | "cable-list" | "prepare" => Some(3),
+        _ => None,
+    }
 }
 #[cfg(any(windows, test))]
 fn parse(ok: bool, stdout: &str) -> Outcome {
@@ -39,8 +53,28 @@ fn parse(ok: bool, stdout: &str) -> Outcome {
     }
     Outcome::Failed
 }
-pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 3]> =
-    std::sync::Mutex::new([None; 3]);
+#[cfg(any(windows, test))]
+fn plan(ok: bool, text: &str) -> Outcome {
+    use Outcome::*;
+    if !ok {
+        return CableUnknown;
+    }
+    let lines: Vec<_> = text.lines().collect();
+    match lines.as_slice() {
+        ["CABLE_ROUTE ABSENT", "ADAPTERS 0 PLAYBACK 0 RECORDING 0", "AFX PRESENT"] => CableMissing,
+        ["CABLE_ROUTE ABSENT", "ADAPTERS 0 PLAYBACK 0 RECORDING 0", "AFX MISSING"] => NoEngine,
+        ["CABLE_ROUTE READY", counts, "AFX PRESENT" | "AFX MISSING"] => match *counts {
+            "ADAPTERS 1 PLAYBACK 2 RECORDING 1" => CableReady(true),
+            "ADAPTERS 1 PLAYBACK 1 RECORDING 1" => CableReady(false),
+            _ => CableUnknown,
+        },
+        ["CABLE_ROUTE DEFAULT", _, _] => CableDefault,
+        ["CABLE_ROUTE REVIEW", _, _] => CableReview,
+        _ => CableUnknown,
+    }
+}
+pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 4]> =
+    std::sync::Mutex::new([None; 4]);
 pub(crate) static RUNNING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -53,10 +87,33 @@ pub(crate) fn run(effect: &str) -> Outcome {
         time::{Duration, Instant},
     };
     let attempt = || -> Option<Outcome> {
-        index(effect)?;
+        let slot = index(effect)?;
+        if effect == "prepare" {
+            let may_download = matches!(RESULTS.lock().ok()?[0], Some(Outcome::Passed(_)));
+            if !may_download {
+                return None;
+            }
+            let current = run("audio");
+            if current != Outcome::CableMissing {
+                return Some(current);
+            }
+            return Some(if crate::media_update::prepare_cable().is_some() {
+                Outcome::Downloaded
+            } else {
+                Outcome::DownloadFailed
+            });
+        }
+        let args: &[&str] = match effect {
+            "audio" => &["--audio-plan"],
+            "cable-mic" => &["--cable-settings", "mic"],
+            "cable-send" => &["--cable-settings", "send"],
+            "cable-extra" => &["--cable-settings", "extra"],
+            "cable-list" => &["--cable-settings", "list"],
+            _ => &["--probe", effect],
+        };
         let path = crate::media_update::pulse_worker()?;
         let mut task = Command::new(&path)
-            .args(["--probe", effect])
+            .args(args)
             .current_dir(path.parent()?)
             .creation_flags(0x08000000)
             .stdin(Stdio::null())
@@ -74,6 +131,16 @@ pub(crate) fn run(effect: &str) -> Outcome {
                         .take(1024)
                         .read_to_string(&mut out)
                         .ok()?;
+                    if effect == "audio" {
+                        return Some(plan(status.success(), &out));
+                    }
+                    if slot == 3 {
+                        return Some(if status.success() && out.trim() == "OPENED" {
+                            run("audio")
+                        } else {
+                            Outcome::CableUnknown
+                        });
+                    }
                     return Some(parse(status.success(), &out));
                 }
                 Ok(None) if begin.elapsed() < Duration::from_secs(45) => {
@@ -101,6 +168,29 @@ mod tests {
         assert_eq!(parse(true, "PRIVATE DATA\nOK"), Outcome::Failed);
         assert_eq!(index("START"), None);
         assert_eq!(index("EDITOR"), None);
+    }
+    #[test]
+    fn no_download_on_missing_engine_ambiguous_or_stale_report() {
+        let absent = "CABLE_ROUTE ABSENT\nADAPTERS 0 PLAYBACK 0 RECORDING 0\nAFX PRESENT";
+        assert_eq!(plan(true, absent), Outcome::CableMissing);
+        assert_eq!(
+            plan(true, &absent.replace("PRESENT", "MISSING")),
+            Outcome::NoEngine
+        );
+        assert_eq!(
+            plan(true, &absent.replace("ADAPTERS 0", "ADAPTERS 1")),
+            Outcome::CableUnknown
+        );
+        assert_eq!(plan(false, absent), Outcome::CableUnknown);
+        assert_eq!(
+            plan(
+                true,
+                "CABLE_ROUTE READY\nADAPTERS 1 PLAYBACK 2 RECORDING 1\nAFX PRESENT"
+            ),
+            Outcome::CableReady(true)
+        );
+        assert_eq!(index("install"), None);
+        assert_eq!(index("cable-file"), None);
     }
     #[test]
     fn old_media_preferences_do_not_enable_pulse() {
