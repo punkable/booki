@@ -261,15 +261,15 @@ fn pulse_settings(to: &mut Build) {
         to.button(
             (
                 to.t("pulse.lab"),
-                to.t(if loading && !advanced {
-                    "pulse.loading"
+                if loading && !advanced {
+                    to.t("pulse.loading")
                 } else if retry {
-                    "pulse.connection"
+                    to.t("pulse.connection")
                 } else if r[8] == Some(Failed) {
-                    "pulse.failed"
+                    to.t("pulse.failed")
                 } else {
-                    "pulse.info"
-                }),
+                    ""
+                },
             ),
             to.t(if retry {
                 "pulse.retry"
