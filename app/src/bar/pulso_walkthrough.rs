@@ -231,7 +231,7 @@ fn pulso_controls_preview() -> Result<()> {
 #[test]
 #[ignore = "synthetic settings in the pinned Windows preview build"]
 fn pulso_settings_preview() -> Result<()> {
-    use crate::bar::{parts, prefs};
+    use crate::bar::prefs;
     let cfg = crate::config::Config {
         theme: "dark".into(),
         surface_style: "solid".into(),
@@ -277,43 +277,89 @@ fn pulso_settings_preview() -> Result<()> {
         prefs.page = page;
         let sheet = prefs::tests::drawn(&prefs, &now, 1120., "es");
         let scroll = if down { sheet.beyond() } else { 0. };
-        let data = paint::snapshot(1120, 760, |pen| {
-            pen.plate([0., 0., 1120., 760.], Corner::Round(0.), skin.fill)?;
-            let mood = parts::Mood {
-                skin: &skin,
-                find: &|_| None,
-                over: false,
-                pressed: false,
-                focus: false,
-                grow: 0.,
-                turn: 1.,
-                slides: None,
-                field: None,
-                hint: &sheet.hint,
-                caret: false,
-                shift: 0.,
-                nested: None,
-            };
-            for cell in &sheet.cells {
-                let at = sheet.seen(cell, scroll);
-                if cell.fixed {
-                    parts::cell(pen, cell, at, &mood)?;
-                } else if at[1] + at[3] > sheet.view[0] && at[1] < 760. {
-                    pen.clipped([0., sheet.view[0], 1120., sheet.view[1]], |p| {
-                        parts::cell(p, cell, at, &mood)
-                    })?;
-                }
-            }
-            Ok(())
-        })?;
-        image::save_buffer(
-            std::env::temp_dir().join(format!("pulso-step-{step}.png")),
-            &data,
-            1120,
-            760,
-            image::ColorType::Rgba8,
-        )
-        .unwrap();
+        settings_png(&sheet, scroll, &skin, &format!("pulso-step-{step}.png"))?;
     }
     Ok(())
+}
+
+fn settings_png(
+    sheet: &crate::bar::sheet::Sheet,
+    scroll: f32,
+    skin: &skin::Skin,
+    name: &str,
+) -> Result<()> {
+    use crate::bar::parts;
+    let data = paint::snapshot(1120, 760, |pen| {
+        pen.plate([0., 0., 1120., 760.], Corner::Round(0.), skin.fill)?;
+        let mood = parts::Mood {
+            skin,
+            find: &|_| None,
+            over: false,
+            pressed: false,
+            focus: false,
+            grow: 0.,
+            turn: 1.,
+            slides: None,
+            field: None,
+            hint: &sheet.hint,
+            caret: false,
+            shift: 0.,
+            nested: None,
+        };
+        for cell in &sheet.cells {
+            let at = sheet.seen(cell, scroll);
+            if cell.fixed {
+                parts::cell(pen, cell, at, &mood)?;
+            } else if at[1] + at[3] > sheet.view[0] && at[1] < 760. {
+                pen.clipped([0., sheet.view[0], 1120., sheet.view[1]], |p| {
+                    parts::cell(p, cell, at, &mood)
+                })?;
+            }
+        }
+        Ok(())
+    })?;
+    image::save_buffer(
+        std::env::temp_dir().join(name),
+        &data,
+        1120,
+        760,
+        image::ColorType::Rgba8,
+    )
+    .unwrap();
+    Ok(())
+}
+
+#[test]
+#[ignore = "hosted Windows with pinned diagnostic and no NVIDIA SDKs"]
+fn pulse_pinned_worker_is_isolated() -> Result<()> {
+    use crate::{bar::prefs, pulse};
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+        Ok("github-hosted")
+    );
+    assert!(crate::media_update::pulse_worker().is_some());
+    assert_eq!(pulse::run("START"), pulse::Outcome::Failed);
+    for effect in ["mic", "green", "blur"] {
+        let result = pulse::run(effect);
+        assert_eq!(result, pulse::Outcome::Missing);
+        pulse::RESULTS.lock().unwrap()[pulse::index(effect).unwrap()] = Some(result);
+    }
+    let cfg = crate::config::Config {
+        theme: "dark".into(),
+        surface_style: "solid".into(),
+        media_tools: crate::config::MediaTools {
+            pulse: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let mut skin = skin::skin(&cfg, &Default::default(), 12);
+    skin.fill = ([32; 3], 1.);
+    let now = serde_json::to_value(cfg).unwrap();
+    let prefs = prefs::Prefs {
+        page: "pulso",
+        ..Default::default()
+    };
+    let sheet = prefs::tests::drawn(&prefs, &now, 1120., "es");
+    settings_png(&sheet, 0., &skin, "pulse-settings.png")
 }

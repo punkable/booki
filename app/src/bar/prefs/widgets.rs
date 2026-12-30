@@ -48,7 +48,11 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
 const ALSO: [(&str, &str); 7] = [
     (
         "pulso",
-        "grabar pantalla capture screen record video estudio editar export editor",
+        if crate::pulse::PREVIEW {
+            "pulso voice microphone camera webcam ruido ruido fondo micrófono nvidia"
+        } else {
+            "grabar pantalla capture screen record video estudio editar export editor"
+        },
     ),
     ("meetings", "anarlog hyprnote reuniones notas transcript"),
     (
@@ -910,9 +914,19 @@ mod tests {
         };
         assert_eq!(names(&prefs).len(), 23);
         prefs.written = "pulso".into();
-        assert_eq!(names(&prefs), ["Pulso"]);
-        prefs.written = "editar".into();
-        assert_eq!(names(&prefs), ["Pulso"]);
+        let name = if crate::pulse::PREVIEW {
+            "Pulse"
+        } else {
+            "Pulso"
+        };
+        assert_eq!(names(&prefs), [name]);
+        prefs.written = if crate::pulse::PREVIEW {
+            "webcam"
+        } else {
+            "editar"
+        }
+        .into();
+        assert_eq!(names(&prefs), [name]);
         prefs.written = "tokens".into();
         assert_eq!(names(&prefs).len(), 1);
         prefs.written = "zzz".into();

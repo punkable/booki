@@ -8,6 +8,15 @@ fn call(what: &'static str, id: &str) -> Act {
 }
 
 pub(super) fn switches(to: &mut Build) {
+    if crate::pulse::PREVIEW {
+        to.open();
+        to.toggle("mediaTools.pulse", false, "Pulse", to.t("pulse.info"));
+        if to.on("mediaTools.pulse", false) {
+            to.leads("Pulse", to.t("pulse.lab"), "pulso");
+        }
+        to.end("");
+        return;
+    }
     to.open();
     if !state().active() {
         to.toggle("mediaTools.pulso", false, "Pulso", to.t("widget.pulsoDesc"));
@@ -162,7 +171,50 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
             .does(call("media-command", cmd)),
     );
 }
+fn diagnostic(to: &mut Build) {
+    use crate::pulse::{Outcome, RESULTS, RUNNING};
+    to.title("pulso-pulso", "Pulse", to.t("pulse.info"));
+    if !to.on("mediaTools.pulse", false) {
+        to.open();
+        to.leads(to.t("plugins.title"), "", "plugins");
+        to.end("");
+        return;
+    }
+    to.notice(0, to.t("pulse.synthetic"), None);
+    let results = *RESULTS.lock().unwrap_or_else(|e| e.into_inner());
+    to.open();
+    for (name, title, format) in [
+        ("mic", "pulse.voice", "NVIDIA Audio Effects · 48 kHz"),
+        ("green", "pulse.green", "NVIDIA Video Effects · 720p"),
+        ("blur", "pulse.blur", "NVIDIA Video Effects · 720p"),
+    ] {
+        let i = crate::pulse::index(name).unwrap();
+        let hint = match results[i] {
+            None => format.to_owned(),
+            Some(Outcome::Passed(mib)) => format!("{} · RAM {mib} MiB", to.t("pulse.passed")),
+            Some(Outcome::Missing) => to.t("pulse.missing").to_owned(),
+            Some(Outcome::Failed) => to.t("pulse.failed").to_owned(),
+        };
+        to.button(
+            (to.t(title), &hint),
+            to.t(if RUNNING.load(Ordering::Acquire) {
+                "pulso.wait"
+            } else {
+                "pulso.try"
+            }),
+            Kind::Plain,
+            call("pulse-test", name),
+        );
+    }
+    to.end("");
+    to.open();
+    pin(to, "pulso");
+    to.end("");
+}
 pub(super) fn page(to: &mut Build) {
+    if crate::pulse::PREVIEW {
+        return diagnostic(to);
+    }
     let editor = to.state.page == "estudio";
     let (title, hint) = if editor {
         ("Estudio", "pulso.edit")

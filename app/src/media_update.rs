@@ -142,6 +142,16 @@ fn checked(path: &Path, sha: &str) -> Option<PathBuf> {
         .eq_ignore_ascii_case(sha)
         .then(|| path.to_owned())
 }
+#[cfg(windows)]
+pub(crate) fn pulse_worker() -> Option<PathBuf> {
+    let hash = option_env!("BOOKI_PULSE_SHA256")?;
+    let bin = std::env::current_exe()
+        .ok()?
+        .parent()?
+        .join("media")
+        .join("booki-pulse.exe");
+    checked(&bin, hash)
+}
 fn resolve(slot: &Signed, dir: &Path, editor: bool) -> Option<PathBuf> {
     let (manifest, _) = slot.read(editor).ok()?;
     checked(&manifest.path(dir), &manifest.sha256)

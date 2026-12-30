@@ -93,7 +93,8 @@ pub(super) fn page(to: &mut Build) {
         return to.end("");
     };
     super::studio::switches(to);
-    if (to.on("mediaTools.pulso", false) || to.on("mediaTools.estudio", false))
+    if !crate::pulse::PREVIEW
+        && (to.on("mediaTools.pulso", false) || to.on("mediaTools.estudio", false))
         && !known.iter().any(|t| t.id == "ffmpeg" && t.installed)
     {
         to.open();

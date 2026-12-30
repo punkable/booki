@@ -537,7 +537,7 @@ impl Stage {
                 super::prefs_rules::ask();
             }
             "plugins" => ask_tools(),
-            "pulso" if self.cfg.media_tools.pulso => {
+            "pulso" if !crate::pulse::PREVIEW && self.cfg.media_tools.pulso => {
                 std::thread::spawn(|| know(Fact::Screens(screens())));
                 super::studio::devices()
             }
@@ -2464,7 +2464,26 @@ impl Stage {
                 }
                 return;
             }
-            "media-command" => {
+            "pulse-test" if crate::pulse::PREVIEW => {
+                let Some(i) = crate::pulse::index(&about) else {
+                    return;
+                };
+                if self.prefs_now()["mediaTools"]["pulse"] != true
+                    || crate::pulse::RUNNING.swap(true, Ordering::AcqRel)
+                {
+                    return;
+                }
+                std::thread::spawn(move || {
+                    let result = crate::pulse::run(&about);
+                    crate::pulse::RESULTS
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())[i] = Some(result);
+                    crate::pulse::RUNNING.store(false, Ordering::Release);
+                    tell(Tell::Studio);
+                });
+                tell(Tell::Studio);
+            }
+            "media-command" if !crate::pulse::PREVIEW => {
                 if about == "ADVISE" && !self.arm("opencode-pauses", ARMED) {
                     return self.show_prefs(None);
                 }

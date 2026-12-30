@@ -638,6 +638,9 @@ mod worker {
         Some(cmd.status().is_ok_and(|s| s.success()))
     }
     pub(in crate::bar) fn dispatch(action: &str, opts: config::MediaTools) {
+        if crate::pulse::PREVIEW {
+            return;
+        }
         let current = state();
         match action {
             "UPDATE-PULSO" | "UPDATE-ESTUDIO" | "BACK-PULSO" | "BACK-ESTUDIO" => {

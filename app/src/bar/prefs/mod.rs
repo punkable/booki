@@ -555,7 +555,12 @@ impl Prefs {
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
         let mut hidden = parts::hidden(&now["parts"]);
         for page in ["pulso", "estudio"] {
-            if now["mediaTools"][page] != true || hidden.contains(&"plugins") {
+            let enabled = if crate::pulse::PREVIEW {
+                page == "pulso" && now["mediaTools"]["pulse"] == true
+            } else {
+                now["mediaTools"][page] == true
+            };
+            if !enabled || hidden.contains(&"plugins") {
                 hidden.push(page)
             }
         }
@@ -759,7 +764,8 @@ pub(crate) mod tests {
     #[test]
     fn media_pages_share_one_widget_and_fit_small_windows() {
         let mut now = usual();
-        now["mediaTools"] = json!({"pulso":true,"estudio":true,"mic":true,"vertical":true});
+        now["mediaTools"] =
+            json!({"pulso":true,"estudio":true,"mic":true,"vertical":true,"pulse":true});
         for (page, built) in [
             (
                 "pulso",
@@ -790,7 +796,24 @@ pub(crate) mod tests {
                             _ => None,
                         })
                         .collect();
-                    if built {
+                    if crate::pulse::PREVIEW {
+                        assert_eq!(pins, ["pulso"]);
+                        assert_eq!(
+                            sheet
+                                .cells
+                                .iter()
+                                .filter(|c| matches!(
+                                    c.act,
+                                    Some(Act::Pref(Pref::Do("pulse-test", _)))
+                                ))
+                                .count(),
+                            3
+                        );
+                        assert!(!sheet.cells.iter().any(|c| matches!(
+                            c.act,
+                            Some(Act::Pref(Pref::Do("media-command", _)))
+                        )));
+                    } else if built {
                         assert_eq!(pins, ["pulso"]);
                     } else {
                         assert!(pins.is_empty());

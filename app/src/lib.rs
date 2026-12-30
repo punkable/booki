@@ -74,6 +74,7 @@ mod plugins;
 mod profile_store;
 mod profiles;
 mod programs;
+mod pulse;
 mod quick_actions;
 mod reach;
 mod readings;

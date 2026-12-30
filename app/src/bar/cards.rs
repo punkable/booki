@@ -1122,10 +1122,16 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             } else {
                 current.label()
             };
-            card.hint = format!("Pulso · {}", on.words.get(status));
+            let status = if crate::pulse::PREVIEW {
+                "pulse.lab"
+            } else {
+                status
+            };
+            let title = on.words.get("w.pulso");
+            card.hint = format!("{title} · {}", on.words.get(status));
             card.body = Body::Lines {
                 value: on.words.get(status).into(),
-                label: "Pulso".into(),
+                label: title.into(),
             };
         }
         "winsettings" => {

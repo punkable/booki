@@ -627,7 +627,9 @@ impl Stage {
             }
             "widget" if cards::widget_of(&pin) == "pulso" => {
                 let opts = &self.cfg.media_tools;
-                if opts.pulso || opts.estudio || super::studio::state().active() {
+                if crate::pulse::PREVIEW {
+                    self.open_prefs(Some(if opts.pulse { "pulso" } else { "plugins" }));
+                } else if opts.pulso || opts.estudio || super::studio::state().active() {
                     super::studio::dispatch("SWAP", opts.clone());
                 } else {
                     self.open_prefs(Some("plugins"))

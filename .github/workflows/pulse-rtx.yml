@@ -1,0 +1,59 @@
+name: Pulse integration on Windows
+on:
+  push:
+    branches: [feature/pulse-rtx]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: punkable/booki-pulso
+          ref: 33168fa15504518a3c143095d9d58c0a69b42605
+          path: companions
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: "1.101.0"
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          workspaces: app
+          key: install
+          save-if: false
+      - name: Test the pinned worker and the native settings surface
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --locked --release --manifest-path companions/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $worker = (Resolve-Path companions/target/release/booki-pulse.exe).Path
+          Push-Location companions
+          python tests/publication.py $worker
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          $env:BOOKI_PULSE_SHA256 = (Get-FileHash $worker).Hash
+          $test = cargo test --manifest-path app/Cargo.toml --lib --locked --no-run --message-format=json-render-diagnostics |
+            ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.reason -eq 'compiler-artifact' -and $_.profile.test -and $_.executable -and $_.target.name -eq 'booki_dock_lib' } |
+            Select-Object -Last 1 -ExpandProperty executable
+          if ($LASTEXITCODE -or !$test) { throw 'Could not build dock tests' }
+          $dir = New-Item -Force -ItemType Directory (Join-Path (Split-Path $test) media)
+          Copy-Item $worker $dir.FullName
+          & $test pulse_pinned_worker_is_isolated --ignored
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item (Join-Path ([IO.Path]::GetTempPath()) pulse-settings.png) .
+          & $test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pulse-settings
+          path: pulse-settings.png
+          retention-days: 3
+          if-no-files-found: error
