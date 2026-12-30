@@ -75,6 +75,8 @@ mod profile_store;
 mod profiles;
 mod programs;
 mod pulse;
+#[cfg(windows)]
+mod pulse_install;
 mod quick_actions;
 mod reach;
 mod readings;

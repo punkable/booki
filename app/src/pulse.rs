@@ -14,6 +14,14 @@ pub(crate) enum Outcome {
     CableUnknown,
     NoEngine,
     Downloaded,
+    Meter(u32),
+    Unsupported,
+    Cancelled,
+    InstallFailed,
+    Restart,
+    Recheck,
+    Live,
+    Stopped,
     DownloadFailed,
 }
 pub(crate) fn index(effect: &str) -> Option<usize> {
@@ -22,6 +30,9 @@ pub(crate) fn index(effect: &str) -> Option<usize> {
         "green" => Some(1),
         "blur" => Some(2),
         "audio" | "cable-mic" | "cable-send" | "cable-extra" | "cable-list" | "prepare" => Some(3),
+        "meter" => Some(4),
+        "install-voice" | "install-cable" => Some(5),
+        "start" => Some(6),
         _ => None,
     }
 }
@@ -73,13 +84,71 @@ fn plan(ok: bool, text: &str) -> Outcome {
         _ => CableUnknown,
     }
 }
-pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 4]> =
-    std::sync::Mutex::new([None; 4]);
+pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 7]> =
+    std::sync::Mutex::new([None; 7]);
 pub(crate) static RUNNING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+pub(crate) static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(crate) static VOICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(crate) static TESTING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+pub(crate) static PEAK_INPUT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn inputs(text: &str) -> Vec<(String, String, String)> {
+    text.lines()
+        .take(128)
+        .filter_map(|line| {
+            let mut fields = line.split('\t');
+            let (flags, id, name) = (fields.next()?, fields.next()?, fields.next()?);
+            if !matches!(flags, "0" | "1" | "2" | "3")
+                || id.len() != 64
+                || !id.bytes().all(|b| b.is_ascii_hexdigit())
+                || name.is_empty()
+                || name.chars().any(char::is_control)
+                || fields.next().is_some()
+            {
+                return None;
+            }
+            Some((flags.to_owned(), id.into(), name.chars().take(90).collect()))
+        })
+        .collect()
+}
+#[cfg(windows)]
+pub(crate) fn sources() -> Vec<(String, String, String)> {
+    use std::{
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+    };
+    let Some(path) = crate::media_update::pulse_worker() else {
+        return vec![];
+    };
+    let out = Command::new(&path)
+        .arg("--local-inputs")
+        .current_dir(path.parent().unwrap())
+        .creation_flags(0x08000000)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output();
+    match out {
+        Ok(out) if out.status.success() && out.stdout.len() <= 65536 => {
+            inputs(&String::from_utf8_lossy(&out.stdout))
+        }
+        _ => vec![],
+    }
+}
+
 #[cfg(windows)]
 pub(crate) fn run(effect: &str) -> Outcome {
+    configured(effect, &crate::config::MediaTools::default(), || {})
+}
+
+#[cfg(windows)]
+pub(crate) fn configured(
+    effect: &str,
+    opts: &crate::config::MediaTools,
+    notify: impl Fn(),
+) -> Outcome {
     use std::{
         io::Read,
         os::windows::process::CommandExt,
@@ -88,6 +157,15 @@ pub(crate) fn run(effect: &str) -> Outcome {
     };
     let attempt = || -> Option<Outcome> {
         let slot = index(effect)?;
+        if slot == 5 {
+            return Some(crate::pulse_install::install(effect == "install-cable"));
+        }
+        if effect == "start" {
+            if !matches!(run("audio"), Outcome::CableReady(_)) {
+                return None;
+            }
+            return voice(opts, notify);
+        }
         if effect == "prepare" {
             let may_download = matches!(RESULTS.lock().ok()?[0], Some(Outcome::Passed(_)));
             if !may_download {
@@ -105,6 +183,7 @@ pub(crate) fn run(effect: &str) -> Outcome {
         }
         let args: &[&str] = match effect {
             "audio" => &["--audio-plan"],
+            "meter" => &["--test-input"],
             "cable-mic" => &["--cable-settings", "mic"],
             "cable-send" => &["--cable-settings", "send"],
             "cable-extra" => &["--cable-settings", "extra"],
@@ -114,6 +193,8 @@ pub(crate) fn run(effect: &str) -> Outcome {
         let path = crate::media_update::pulse_worker()?;
         let mut task = Command::new(&path)
             .args(args)
+            .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
+            .env("BOOKI_PULSE_DENOISE", &opts.pulse_denoise)
             .current_dir(path.parent()?)
             .creation_flags(0x08000000)
             .stdin(Stdio::null())
@@ -131,6 +212,10 @@ pub(crate) fn run(effect: &str) -> Outcome {
                         .take(1024)
                         .read_to_string(&mut out)
                         .ok()?;
+                    if effect == "meter" {
+                        let peak = out.trim().strip_prefix("PEAK ")?.parse::<u32>().ok()?;
+                        return (status.success() && peak <= 32768).then_some(Outcome::Meter(peak));
+                    }
                     if effect == "audio" {
                         return Some(plan(status.success(), &out));
                     }
@@ -155,6 +240,61 @@ pub(crate) fn run(effect: &str) -> Outcome {
         }
     };
     attempt().unwrap_or(Outcome::Failed)
+}
+#[cfg(windows)]
+fn voice(opts: &crate::config::MediaTools, notify: impl Fn()) -> Option<Outcome> {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+        sync::atomic::Ordering,
+        time::{Duration, Instant},
+    };
+    let path = crate::media_update::pulse_worker()?;
+    let mut child = Command::new(&path)
+        .arg("--dock-voice")
+        .current_dir(path.parent()?)
+        .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
+        .env("BOOKI_PULSE_DENOISE", &opts.pulse_denoise)
+        .creation_flags(0x08000000)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let out = child.stdout.take()?;
+    let ready = std::thread::spawn(move || {
+        let mut line = String::new();
+        BufReader::new(out).read_line(&mut line).is_ok() && line.trim() == "ACTIVE"
+    });
+    let result = (|| {
+        child.stdin.as_mut()?.write_all(b"START 1\n").ok()?;
+        let begin = Instant::now();
+        let mut reader = Some(ready);
+        loop {
+            if STOP.load(Ordering::Acquire) {
+                return Some(Outcome::Stopped);
+            }
+            if child.try_wait().ok()?.is_some() {
+                return None;
+            }
+            if reader.as_ref().is_some_and(|r| r.is_finished()) {
+                if !reader.take()?.join().ok()? {
+                    return None;
+                }
+                RESULTS.lock().ok()?[6] = Some(Outcome::Live);
+                notify();
+            }
+            if reader.is_some() && begin.elapsed() > Duration::from_secs(45) {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(80));
+        }
+    })();
+    drop(child.stdin.take());
+    let _ = child.kill();
+    let _ = child.wait();
+    result
 }
 #[cfg(test)]
 mod tests {
@@ -191,6 +331,16 @@ mod tests {
         );
         assert_eq!(index("install"), None);
         assert_eq!(index("cable-file"), None);
+    }
+    #[test]
+    fn local_device_list_rejects_invalid_fields() {
+        let id = "1".repeat(64);
+        assert_eq!(
+            inputs(&format!(
+                "1\t{id}\tUSB mic\n3\tbad\tname\n2\t{id}\tmic\tbad"
+            )),
+            vec![("1".into(), id, "USB mic".into())]
+        );
     }
     #[test]
     fn old_media_preferences_do_not_enable_pulse() {

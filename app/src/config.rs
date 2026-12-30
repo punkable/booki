@@ -249,6 +249,8 @@ impl Default for ProfileRules {
 #[serde(default, rename_all = "camelCase")]
 pub struct MediaTools {
     pub pulse: bool,
+    pub pulse_input: String,
+    pub pulse_denoise: String,
     pub encoder: String,
     pub autosave: String,
     pub pulso: bool,

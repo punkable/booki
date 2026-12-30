@@ -67,7 +67,7 @@ mod app_windows;
 #[cfg(windows)]
 mod apps;
 #[cfg(windows)]
-mod audio;
+pub(crate) mod audio;
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]

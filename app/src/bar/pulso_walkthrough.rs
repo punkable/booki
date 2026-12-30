@@ -371,8 +371,16 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
     settings_png(&sheet, 0., &skin, "pulse-settings.png")?;
     // A layout fixture only. Never install an audio device on a hosted runner.
     pulse::RESULTS.lock().unwrap()[3] = Some(pulse::Outcome::CableReady(true));
+    let mut prefs = prefs;
+    prefs.open.insert("pulse-advanced");
+    prefs.facts.endpoints = vec![("3".into(), "a".repeat(64), "USB Microphone".into())];
     let fixture = prefs::tests::drawn(&prefs, &now, 1120., "es");
     settings_png(&fixture, 0., &skin, "pulse-audio-layout.png")?;
+    prefs.open.remove("pulse-advanced");
+    pulse::RESULTS.lock().unwrap()[0] = Some(pulse::Outcome::Passed(180));
+    pulse::RESULTS.lock().unwrap()[4] = Some(pulse::Outcome::Meter(7812));
+    let ready = prefs::tests::drawn(&prefs, &now, 1120., "es");
+    settings_png(&ready, 0., &skin, "pulse-voice-layout.png")?;
     // Verify the fixed package against the live vendor source and reuse the cache.
     let archive = crate::media_update::prepare_cable().expect("verified driver package");
     assert_eq!(

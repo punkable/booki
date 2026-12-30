@@ -172,112 +172,268 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
     );
 }
 fn diagnostic(to: &mut Build) {
-    use crate::pulse::{Outcome, RESULTS, RUNNING};
-    to.title("pulso-pulso", "Pulse", to.t("pulse.info"));
+    use super::build::Choice;
+    use crate::pulse::{Outcome::*, PEAK_INPUT, RESULTS, RUNNING, TESTING, VOICE};
+    to.title("pulso-pulso", "Pulse", to.t("pulse.welcome"));
     if !to.on("mediaTools.pulse", false) {
         to.open();
         to.leads(to.t("plugins.title"), "", "plugins");
         to.end("");
         return;
     }
-    to.notice(0, to.t("pulse.synthetic"), None);
-    let results = *RESULTS.lock().unwrap_or_else(|e| e.into_inner());
-    let route = results[3];
-    let hint = match route {
-        None => "pulse.inspect",
-        Some(Outcome::CableMissing) => "pulse.absent",
-        Some(Outcome::NoEngine) => "pulse.afx",
-        Some(Outcome::CableReady(_)) => "pulse.ready",
-        Some(Outcome::CableReview) => "pulse.review",
-        Some(Outcome::CableDefault) => "pulse.default",
-        Some(Outcome::Downloaded) => "pulse.staged",
-        Some(Outcome::DownloadFailed) => "perr.verify",
-        _ => "pulse.unknown",
+    let r = *RESULTS.lock().unwrap_or_else(|e| e.into_inner());
+    let busy = RUNNING.load(Ordering::Acquire);
+    let active = VOICE.load(Ordering::Acquire);
+    let action = |id| call("pulse-test", id);
+    let opts = &to.state.facts.endpoints;
+    let role = |key, flag: u8| {
+        let title = to.t(key);
+        opts.iter()
+            .find(|(f, ..)| f.parse::<u8>().is_ok_and(|n| n & flag != 0))
+            .map_or_else(
+                || title.to_string(),
+                |(_, _, label)| format!("{title} · {label}"),
+            )
     };
-    to.open();
-    to.button(
-        ("VB-CABLE", to.t(hint)),
-        to.t("plugins.review"),
-        Kind::Plain,
-        call("pulse-test", "audio"),
+    let input = to.text("mediaTools.pulseInput", "");
+    let mut all = vec![
+        ("".into(), role("pulso.default", 1)),
+        ("communications".into(), role("pulse.comms", 2)),
+    ];
+    all.extend(
+        opts.iter()
+            .map(|(_, id, name)| (serde_json::Value::String(id.clone()), name.clone())),
     );
-    if let Some(Outcome::CableReady(extra)) = route {
-        for (name, subtitle, command) in [
-            ("CABLE Output", "pulse.renameMic", "cable-mic"),
-            ("CABLE Input", "pulse.renameSend", "cable-send"),
-            ("CABLE In 16 Ch", "pulse.disableExtra", "cable-extra"),
-        ] {
-            if extra || command != "cable-extra" {
+    let now = serde_json::Value::String(input.into());
+    let missing = !all.iter().any(|(v, _)| *v == now);
+    if missing {
+        all.push((now.clone(), to.t("pulso.lost").into()));
+    }
+    to.section("pulso-audio", to.t("pulse.input"));
+    if active {
+        let live = if r[6] == Some(Live) {
+            "pulse.live"
+        } else {
+            "pulso.wait"
+        };
+        to.button(
+            (to.t(live), to.t("pulse.share")),
+            to.t("pulso.stop"),
+            Kind::Danger,
+            action("stop"),
+        );
+    } else {
+        to.choose(
+            Choice {
+                path: "mediaTools.pulseInput",
+                now,
+                all,
+            },
+            to.t("pulse.source"),
+            to.t("pulse.prefer"),
+        );
+        let status = if TESTING.load(Ordering::Acquire) {
+            to.t("pulse.speak").into()
+        } else if missing {
+            to.t("pulso.lost").into()
+        } else if *PEAK_INPUT.lock().unwrap_or_else(|e| e.into_inner()) == input {
+            match r[4] {
+                Some(Meter(0)) => to.t("pulse.silent").to_owned(),
+                Some(Meter(peak)) => format!(
+                    "{:.1} dBFS  ·  {}",
+                    20. * (peak as f32 / 32768.).log10(),
+                    to.t(if peak >= 32000 {
+                        "pulse.clip"
+                    } else if peak < 330 {
+                        "pulse.low"
+                    } else {
+                        "pulse.heard"
+                    })
+                ),
+                Some(_) => to.t("pulse.meterError").into(),
+                None => to.t("pulse.meterNote").into(),
+            }
+        } else {
+            to.t("pulse.meterNote").into()
+        };
+        to.button(
+            (to.t("pulse.level"), &status),
+            to.t(if busy { "pulso.wait" } else { "pulse.test" }),
+            Kind::Plain,
+            action("meter"),
+        );
+        let all = [
+            ("light", "pulse.light"),
+            ("balanced", "pulse.normal"),
+            ("strong", "pulse.strong"),
+        ]
+        .map(|(id, key)| (id.into(), to.t(key).to_owned()))
+        .to_vec();
+        to.choose(
+            Choice {
+                path: "mediaTools.pulseDenoise",
+                now: to.text("mediaTools.pulseDenoise", "balanced").into(),
+                all,
+            },
+            to.t("pulse.voice"),
+            "",
+        );
+    }
+    to.end("");
+    if !active {
+        to.section("shield", to.t("pulse.connect"));
+        let status = match r[0] {
+            Some(Passed(mib)) => format!("{} · {mib} MiB", to.t("pulse.passed")),
+            Some(Missing) => to.t("pulse.afx").into(),
+            Some(_) => to.t("pulse.failed").into(),
+            None if r[3] == Some(NoEngine) => to.t("pulse.afx").into(),
+            _ => to.t("pulse.verifyHint").into(),
+        };
+        let install = matches!(r[0], Some(Missing)) || (r[0].is_none() && r[3] == Some(NoEngine));
+        let confirmed = to.state.armed == Some("install-voice");
+        let hint = if confirmed {
+            to.t("pulse.afxUac")
+        } else {
+            &status
+        };
+        to.button(
+            ("NVIDIA Audio Effects", hint),
+            to.t(if busy {
+                "pulso.wait"
+            } else if confirmed {
+                "pulse.confirm"
+            } else if install {
+                "pulse.install"
+            } else {
+                "plugins.review"
+            }),
+            Kind::Primary,
+            action(if install { "install-voice" } else { "mic" }),
+        );
+        if matches!(r[0], Some(Passed(_))) {
+            let ready = matches!(r[3], Some(CableReady(_)));
+            let cable = matches!(r[3], Some(CableMissing | Downloaded));
+            let confirm = to.state.armed == Some("install-cable");
+            let (hint, key, cmd) = if ready {
+                ("pulse.outputHint", "appNotice.open", "cable-mic")
+            } else if cable {
+                (
+                    "pulse.pack",
+                    if confirm {
+                        "pulse.confirm"
+                    } else {
+                        "pulse.install"
+                    },
+                    "install-cable",
+                )
+            } else {
+                (
+                    match r[3] {
+                        Some(CableDefault) => "pulse.default",
+                        Some(CableReview) => "pulse.review",
+                        Some(CableUnknown) => "pulse.unknown",
+                        _ => "pulse.inspect",
+                    },
+                    "plugins.review",
+                    "audio",
+                )
+            };
+            to.button(
+                (to.t("pulse.output"), to.t(hint)),
+                to.t(if busy { "pulso.wait" } else { key }),
+                Kind::Plain,
+                action(cmd),
+            );
+            if cable {
+                to.notice(0, to.t("pulse.impact"), None);
+            }
+            if ready && !missing {
+                let armed = to.state.armed == Some("start-voice");
+                let detail = if armed {
+                    "pulse.share"
+                } else if r[6] == Some(Failed) {
+                    "pulse.meterError"
+                } else {
+                    "pulse.directHint"
+                };
                 to.button(
-                    (name, to.t(subtitle)),
-                    to.t("appNotice.open"),
-                    Kind::Plain,
-                    call("pulse-test", command),
+                    (to.t("pulse.direct"), to.t(detail)),
+                    to.t(if armed {
+                        "pulse.confirm"
+                    } else {
+                        "pulse.enable"
+                    }),
+                    Kind::Primary,
+                    action("start"),
                 );
             }
         }
+        to.end("");
+        if let Some(result) = r[5] {
+            let key = match result {
+                Restart => "pulse.restart",
+                Cancelled => "pulse.cancelled",
+                Unsupported => "pulse.unsupported",
+                Recheck => "pulse.recheck",
+                DownloadFailed => "perr.verify",
+                _ => "pulse.setupError",
+            };
+            to.notice(0, to.t(key), None);
+        }
+        if to.fold(
+            "pulse-advanced",
+            to.t("pulse.audioTools"),
+            to.t("pulse.expert"),
+        ) {
+            to.button(
+                (to.t("pulse.source"), ""),
+                to.t("pulse.refresh"),
+                Kind::Plain,
+                action("refresh"),
+            );
+            let hint = match r[3] {
+                Some(CableReady(_)) => "pulse.ready",
+                Some(CableReview) => "pulse.review",
+                Some(CableDefault) => "pulse.default",
+                Some(CableUnknown) => "pulse.unknown",
+                Some(NoEngine | CableMissing) => "pulse.absent",
+                _ => "pulse.inspect",
+            };
+            to.button(
+                ("VB-CABLE", to.t(hint)),
+                to.t("plugins.review"),
+                Kind::Plain,
+                action("audio"),
+            );
+            if let Some(CableReady(extra)) = r[3] {
+                for (name, subtitle, cmd) in [
+                    ("CABLE Output", "pulse.renameMic", "cable-mic"),
+                    ("CABLE Input", "pulse.renameSend", "cable-send"),
+                    ("CABLE In 16 Ch", "pulse.disableExtra", "cable-extra"),
+                ] {
+                    if extra || cmd != "cable-extra" {
+                        to.button(
+                            (name, to.t(subtitle)),
+                            to.t("appNotice.open"),
+                            Kind::Plain,
+                            action(cmd),
+                        );
+                    }
+                }
+            }
+            to.button(
+                (to.t("pulse.devices"), ""),
+                to.t("appNotice.open"),
+                Kind::Plain,
+                action("cable-list"),
+            );
+        }
+        to.end("");
     }
-    if matches!(
-        route,
-        Some(Outcome::CableReview | Outcome::CableDefault | Outcome::CableReady(false))
-    ) {
-        to.button(
-            (to.t("pulse.devices"), ""),
-            to.t("appNotice.open"),
-            Kind::Plain,
-            call("pulse-test", "cable-list"),
-        );
-    }
-    if matches!(route, Some(Outcome::CableMissing | Outcome::DownloadFailed))
-        && matches!(results[0], Some(Outcome::Passed(_)))
-    {
-        to.button(
-            ("VB-CABLE · 1,3 MB", to.t("pulse.pack")),
-            to.t("pulse.prepare"),
-            Kind::Plain,
-            call("pulse-test", "prepare"),
-        );
-    }
-    to.end("");
-    if matches!(
-        route,
-        Some(
-            Outcome::NoEngine
-                | Outcome::CableMissing
-                | Outcome::Downloaded
-                | Outcome::DownloadFailed
-        )
-    ) {
-        to.notice(0, to.t("pulse.impact"), None);
-    }
-    to.open();
-    for (name, title, format) in [
-        ("mic", "pulse.voice", "NVIDIA Audio Effects · 48 kHz"),
-        ("green", "pulse.green", "NVIDIA Video Effects · 720p"),
-        ("blur", "pulse.blur", "NVIDIA Video Effects · 720p"),
-    ] {
-        let i = crate::pulse::index(name).unwrap();
-        let hint = match results[i] {
-            None => format.to_owned(),
-            Some(Outcome::Passed(mib)) => format!("{} · RAM {mib} MiB", to.t("pulse.passed")),
-            Some(Outcome::Missing) => to.t("pulse.missing").to_owned(),
-            Some(_) => to.t("pulse.failed").to_owned(),
-        };
-        to.button(
-            (to.t(title), &hint),
-            to.t(if RUNNING.load(Ordering::Acquire) {
-                "pulso.wait"
-            } else {
-                "pulso.try"
-            }),
-            Kind::Plain,
-            call("pulse-test", name),
-        );
-    }
-    to.end("");
     to.open();
     pin(to, "pulso");
     to.end("");
+    to.notice(0, to.t("pulse.cameraWait"), None);
 }
 pub(super) fn page(to: &mut Build) {
     if crate::pulse::PREVIEW {

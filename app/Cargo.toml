@@ -77,6 +77,7 @@ features = [
     # The key of the assistant (win/secret.rs).
     "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
+    "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",

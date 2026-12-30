@@ -537,6 +537,9 @@ impl Stage {
                 super::prefs_rules::ask();
             }
             "plugins" => ask_tools(),
+            "pulso" if crate::pulse::PREVIEW && self.prefs_now()["mediaTools"]["pulse"] == true => {
+                std::thread::spawn(|| know(Fact::Endpoints(crate::pulse::sources())));
+            }
             "pulso" if !crate::pulse::PREVIEW && self.cfg.media_tools.pulso => {
                 std::thread::spawn(|| know(Fact::Screens(screens())));
                 super::studio::devices()
@@ -2465,20 +2468,60 @@ impl Stage {
                 return;
             }
             "pulse-test" if crate::pulse::PREVIEW => {
-                let Some(i) = crate::pulse::index(&about) else {
-                    return;
-                };
-                if self.prefs_now()["mediaTools"]["pulse"] != true
-                    || crate::pulse::RUNNING.swap(true, Ordering::AcqRel)
-                {
+                use crate::pulse::*;
+                if about == "stop" {
+                    STOP.store(true, Ordering::Release);
                     return;
                 }
+                let opts: crate::config::MediaTools =
+                    serde_json::from_value(self.prefs_now()["mediaTools"].clone())
+                        .unwrap_or_default();
+                if !opts.pulse || RUNNING.load(Ordering::Acquire) {
+                    return;
+                }
+                if about == "refresh" {
+                    std::thread::spawn(|| know(Fact::Endpoints(sources())));
+                    return;
+                }
+                let Some(i) = index(&about) else {
+                    return;
+                };
+                let confirm = match about.as_str() {
+                    "install-voice" => Some("install-voice"),
+                    "install-cable" => Some("install-cable"),
+                    "start" => Some("start-voice"),
+                    _ => None,
+                };
+                if let Some(action) = confirm {
+                    if !self.arm(action, Duration::from_secs(15)) {
+                        return self.show_prefs(None);
+                    }
+                }
+                if RUNNING.swap(true, Ordering::AcqRel) {
+                    return;
+                }
+                STOP.store(false, Ordering::Release);
+                VOICE.store(about == "start", Ordering::Release);
+                TESTING.store(about == "meter", Ordering::Release);
                 std::thread::spawn(move || {
-                    let result = crate::pulse::run(&about);
-                    crate::pulse::RESULTS
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())[i] = Some(result);
-                    crate::pulse::RUNNING.store(false, Ordering::Release);
+                    if about == "meter" {
+                        *PEAK_INPUT.lock().unwrap_or_else(|e| e.into_inner()) =
+                            opts.pulse_input.clone();
+                    }
+                    let result = configured(&about, &opts, || tell(Tell::Studio));
+                    let mut results = RESULTS.lock().unwrap_or_else(|e| e.into_inner());
+                    results[i] = Some(result);
+                    if i == 5 {
+                        results[0] = None;
+                        results[3] = None;
+                    }
+                    if about == "audio" {
+                        results[5] = None;
+                    }
+                    drop(results);
+                    VOICE.store(false, Ordering::Release);
+                    TESTING.store(false, Ordering::Release);
+                    RUNNING.store(false, Ordering::Release);
                     tell(Tell::Studio);
                 });
                 tell(Tell::Studio);

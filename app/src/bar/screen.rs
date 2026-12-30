@@ -862,7 +862,15 @@ impl Stage {
             return;
         }
         self.stale = false;
-        self.cfg = config::snapshot().as_ref().clone();
+        let next = config::snapshot().as_ref().clone();
+        if crate::pulse::PREVIEW
+            && (!next.media_tools.pulse
+                || self.cfg.media_tools.pulse_input != next.media_tools.pulse_input
+                || self.cfg.media_tools.pulse_denoise != next.media_tools.pulse_denoise)
+        {
+            crate::pulse::STOP.store(true, std::sync::atomic::Ordering::Release);
+        }
+        self.cfg = next;
         self.world.follow(self.cfg.animations);
         self.hint.calm = !self.world.animations;
         self.notch.sight.follow(&self.cfg);

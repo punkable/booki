@@ -798,17 +798,9 @@ pub(crate) mod tests {
                         .collect();
                     if crate::pulse::PREVIEW {
                         assert_eq!(pins, ["pulso"]);
-                        assert_eq!(
-                            sheet
-                                .cells
-                                .iter()
-                                .filter(|c| matches!(
-                                    c.act,
-                                    Some(Act::Pref(Pref::Do("pulse-test", _)))
-                                ))
-                                .count(),
-                            4
-                        );
+                        for expected in ["meter", "mic"] {
+                            assert!(sheet.cells.iter().any(|c|matches!(&c.act,Some(Act::Pref(Pref::Do("pulse-test",cmd))) if cmd==expected)));
+                        }
                         assert!(!sheet.cells.iter().any(|c| matches!(
                             c.act,
                             Some(Act::Pref(Pref::Do("media-command", _)))
