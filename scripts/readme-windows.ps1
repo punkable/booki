@@ -363,6 +363,10 @@ foreach ($one in @(@('light', 'day'), @('dark', 'night'))) {
     Send-Keys '^% '; Start-Sleep -Milliseconds 900; Send-Keys '15{%} of 80'; Start-Sleep -Milliseconds 700; Save-Picture "launcher-$tone"; $null = Save-Place "launcher-$tone" 200; Send-Keys '{ESC}'
   }
 }
+# A clean and an upgraded x64 profile. No physical camera or microphone is started.
+Use-Ground 'night'
+Use-Booki 'pulse-off-es' @{ language = 'es'; parts = @{ plugins = $false }; mediaTools = @{ pulso = $true; estudio = $true } } 'pulso' $null
+Use-Booki 'pulse-on-es' @{ language = 'es'; mediaTools = @{ pulse = $true } } 'pulso' $null
 # One dock, six styles, short enough for the largest: those of Settings, as `styles()` in prefs/look.rs has them.
 Use-Ground 'day'
 foreach ($look in @(@{ n = 'booki'; surfaceStyle = 'ink'; spacing = 8 }, @{ n = 'windows'; surfaceStyle = 'ink'; surfaceColor = 'accent'; colorSource = 'windows'; iconSize = 40; spacing = 4; cornerRadius = 8 }, @{ n = 'desk'; surfaceStyle = 'solid'; surfaceColor = 'wallpaper'; colorSource = 'wallpaper'; spacing = 8; cornerRadius = 18 },

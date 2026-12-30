@@ -114,6 +114,7 @@ pub(crate) enum Fact {
     Copy(crate::keeper::How),
     Deleted(Vec<(String, String)>),
     Tools(Vec<tools::Tool>),
+    CameraModels(Vec<String>),
     Endpoints(Vec<(String, String, String)>),
     Levels(bool, u16),
     /// One of them ended what it was doing, well or not.
@@ -691,6 +692,7 @@ impl Stage {
             Fact::Copy(how) => facts.copy = how,
             Fact::Deleted(all) => facts.deleted = all,
             Fact::Tools(all) => facts.tools = Some(all),
+            Fact::CameraModels(models) => facts.camera_models = Some(models),
             Fact::Endpoints(all) => facts.endpoints = all,
             Fact::Levels(mic, peak) => {
                 if open.state.page != "pulso" {
@@ -1651,6 +1653,9 @@ impl Stage {
                 self.keep_prefs();
                 self.close_menu();
                 match path {
+                    "mediaTools.pulse" if crate::pulse::AVAILABLE && self.cfg.media_tools.pulse => {
+                        return self.go_to("pulso");
+                    }
                     "positionHotkeys" => self.give_keys(),
                     "notchMode" | "monitor" => self.show_notch_place(),
                     _ => {}
@@ -2468,6 +2473,9 @@ impl Stage {
                     self.add_pin(new_widget(&about));
                 }
                 return;
+            }
+            "pulse-camera" if crate::pulse::AVAILABLE && about == "usb" => {
+                std::thread::spawn(|| know(Fact::CameraModels(crate::pulse::camera_models())));
             }
             "pulse-test" if crate::pulse::AVAILABLE => {
                 use crate::pulse::*;

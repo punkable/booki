@@ -1,4 +1,11 @@
 export default {
+  "release311.headline": "Pulse in den Einstellungen",
+  "release311.g1": "Direktzugriff",
+  "release311.g1t": "Aktiviere Pulse auf x64 unter Einstellungen → Pulse oder suche nach Pulse oder Webcam.",
+  "release311.g2": "USB-Kamera",
+  "release311.g2t": "Erkenne das USB-Modell ohne Kamerazugriff oder Anzeige der Seriennummer.",
+  "release311.g3": "Bereinigung",
+  "release311.g3t": "Auf x64 entfernt Booki geprüfte alte Programmdateien von Pulso und Estudio. Deine Dateien bleiben erhalten.",
   "release310.headline": "Pulse für Videoanrufe",
   "release310.g1": "Kamera und Stimme",
   "release310.g1t": "Aktiviere Pulse unter Plugins für Hintergrundunschärfe, Greenscreen und Rauschunterdrückung unter Windows 11 x64.",

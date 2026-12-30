@@ -126,6 +126,7 @@ pub(crate) struct Facts {
     /// Programs of others, those at work, and what went wrong with one.
     /// None: it is not known yet what there is.
     pub tools: Option<Vec<tools::Tool>>,
+    pub camera_models: Option<Vec<String>>,
     pub endpoints: Vec<(String, String, String)>,
     pub levels: [u16; 2],
     pub busy: Vec<String>,
@@ -351,6 +352,7 @@ fn all_pages() -> impl Iterator<Item = &'static Page> {
 /// The page a name stands for now; older builds had others.
 pub(crate) fn page_of(name: &str) -> Option<&'static str> {
     let name = match name {
+        "pulse" | "estudio" if crate::pulse::AVAILABLE => "pulso",
         "autohide" => "dock",
         "general" | "shortcuts" => "system",
         "faq" => "about",
@@ -414,6 +416,29 @@ pub(crate) fn find(query: &str, words: &Words) -> Vec<(String, &'static str)> {
         return Vec::new();
     }
     let mut found: Vec<(i32, &str, &'static str)> = Vec::new();
+    // Pulse belongs to Booki even when the third-party catalogue is hidden.
+    if crate::pulse::AVAILABLE {
+        let aliases = plain(&format!(
+            "pulse pulso whatsapp webcam usb camera kamera microphone microfono mikrofon \
+             blur desenfoque fondo ruido broadcast {} {}",
+            words.get("pulse.lab"),
+            words.get("pulse.welcome")
+        ));
+        if terms
+            .iter()
+            .all(|term| aliases.split_whitespace().any(|s| s.starts_with(term)))
+        {
+            found.push((
+                if query == "pulse" || query == "pulso" {
+                    400
+                } else {
+                    120
+                },
+                "Pulse",
+                "pulso",
+            ));
+        }
+    }
     for (key, page, more) in &sought().index {
         let Some((id, title, ..)) = all_pages().find(|(id, ..)| id == page) else {
             continue;
@@ -554,14 +579,13 @@ impl Prefs {
         let field = cells.iter().find(|cell| cell.writes());
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
         let mut hidden = parts::hidden(&now["parts"]);
-        for page in ["pulso", "estudio"] {
-            let enabled = if crate::pulse::AVAILABLE {
-                page == "pulso" && now["mediaTools"]["pulse"] == true
-            } else {
-                now["mediaTools"][page] == true
-            };
-            if !enabled || hidden.contains(&"plugins") {
-                hidden.push(page)
+        if crate::pulse::AVAILABLE {
+            hidden.push("estudio");
+        } else {
+            for page in ["pulso", "estudio"] {
+                if now["mediaTools"][page] != true || hidden.contains(&"plugins") {
+                    hidden.push(page);
+                }
             }
         }
         self.side(&mut cells, h, (words, &hidden));
@@ -761,6 +785,46 @@ pub(crate) mod tests {
         serde_json::to_value(Config::default()).unwrap()
     }
 
+    #[test]
+    fn pulse_is_visible_and_searchable_before_install_even_with_plugins_hidden() {
+        if !crate::pulse::AVAILABLE {
+            return;
+        }
+        let mut now = usual();
+        now["parts"] = json!({"plugins":false});
+        now["mediaTools"] = json!({"pulso":true,"estudio":true});
+        for lang in ["es", "en", "de", "fr", "pt"] {
+            let prefs = Prefs {
+                page: "pulso",
+                ..Default::default()
+            };
+            let sheet = drawn(&prefs, &now, LEAST[0], lang);
+            for query in ["Pulse", "pulso", "WhatsApp", "webcam", "cámara"] {
+                assert!(find(query, words(lang))
+                    .iter()
+                    .any(|(_, page)| *page == "pulso"));
+            }
+            assert!(sheet
+                .cells
+                .iter()
+                .any(|c| matches!(c.act, Some(Act::Pref(Pref::Go("pulso"))))));
+            assert!(!sheet
+                .cells
+                .iter()
+                .any(|c| matches!(c.act, Some(Act::Pref(Pref::Go("estudio" | "plugins"))))));
+            assert!(sheet.cells.iter().any(
+                |c| matches!(&c.act,Some(Act::Pref(Pref::Set("mediaTools.pulse",v))) if *v==true)
+            ));
+            assert!(sheet
+                .cells
+                .iter()
+                .any(|c| matches!(c.act, Some(Act::Pref(Pref::Do("pulse-camera", _))))));
+            assert!(!sheet
+                .cells
+                .iter()
+                .any(|c| matches!(c.act, Some(Act::Pref(Pref::Do("pulse-test", _))))));
+        }
+    }
     #[test]
     fn media_pages_share_one_widget_and_fit_small_windows() {
         let mut now = usual();

@@ -167,6 +167,12 @@ jobs:
         with:
           name: bar
           path: bar/
+      - uses: actions/upload-artifact@v7
+        if: inputs.measure == 'readme'
+        with:
+          name: pulse-settings
+          path: bar/pulse-*-es.png
+          retention-days: 5
   # The programs of others for real, and what needs a machine of its own.
   real:
     name: With the real programs (${{ matrix.part }})

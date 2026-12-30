@@ -11,9 +11,9 @@ Made in Rust, under 10 MB of memory at rest. Free, open source, no account.</p>
 
 <!-- booki:download:start -->
 <p align="center">
-  <a href="https://github.com/punkable/booki/releases/download/v3.1.0/Booki_3.1.0_x64-setup.exe"><b>Download for Windows v3.1.0 (x64)</b></a> ·
-  <a href="https://github.com/punkable/booki/releases/download/v3.1.0/Booki_3.1.0_arm64-setup.exe">ARM64</a> ·
-  <a href="docs/releases/v3.1.0.md">What's new v3.1.0</a>
+  <a href="https://github.com/punkable/booki/releases/download/v3.1.1/Booki_3.1.1_x64-setup.exe"><b>Download for Windows v3.1.1 (x64)</b></a> ·
+  <a href="https://github.com/punkable/booki/releases/download/v3.1.1/Booki_3.1.1_arm64-setup.exe">ARM64</a> ·
+  <a href="docs/releases/v3.1.1.md">What's new v3.1.1</a>
 </p>
 <!-- booki:download:end -->
 
@@ -81,13 +81,13 @@ It learns what you open and when, and suggests it, without a word leaving your P
 
 ## Pulse · Camera and microphone for calls
 
-On Windows 11 x64, update your existing dock in **Settings → Update Booki**. Turn on **Pulse** in **Settings → Plugins**, open the Pulse tab and select **Open Pulse**. You can pin the control to your dock. Booki downloads and verifies [Pulse 1.0.0](https://github.com/punkable/booki-pulso/releases/tag/pulse-v1.0.0) on demand. The camera and microphone start off.
+On Windows 11 x64, update your existing dock in **Settings → Update Booki**. Open **Settings → Pulse**, switch it on and select **Open Pulse**. This page stays visible even with Plugins hidden. You can pin the control to your dock. Booki downloads and verifies [Pulse 1.0.0](https://github.com/punkable/booki-pulso/releases/tag/pulse-v1.0.0) on demand. The camera and microphone start off.
 
 - Preview background blur or a green background in private. Enable the virtual camera once, select Pulse in a compatible app and share the processed view when ready.
 - If WhatsApp lists only your physical webcam, open **Dispositivos → WhatsApp solo muestra mi webcam…** in Pulse. Use the camera's own blur setting if available and check the result before turning on video. The physical webcam does not carry Pulse effects.
 - Check microphone levels and try local noise reduction. Advanced voice is optional. Sending processed voice to another app requires a virtual audio device such as standard VB-CABLE.
 
-Pulse replaces the Pulso and Estudio controls on x64. Existing projects and recordings stay on disk. ARM64 retains the [earlier recording and editing tools](docs/distribution/ALFA.txt).
+Pulse replaces the Pulso and Estudio controls on x64. At startup Booki retires verified managed x64 copies of Pulso and Estudio 0.1.0 and 0.1.1. Existing projects and recordings stay on disk. ARM64 retains the [earlier recording and editing tools](docs/distribution/ALFA.txt).
 
 ## Ask Booki
 
@@ -220,19 +220,19 @@ The optional **OpenCode widget** shows what is left of your OpenCode Go plan, wh
 </details>
 
 <!-- booki:media:start -->
-<p align="center"><sub>Photographs of Booki v3.1.0 on Windows, with made-up notes, tasks and readings.</sub></p>
+<p align="center"><sub>Photographs of Booki v3.1.1 on Windows, with made-up notes, tasks and readings.</sub></p>
 <!-- booki:media:end -->
 
 <!-- booki:news:start -->
-## What's new in 3.1.0
+## What's new in 3.1.1
 
-Pulse for calls
+Find Pulse in Settings
 
-- Enable Pulse in Plugins to blur your background, use a green screen or reduce microphone noise on Windows 11 x64.
-- Camera and microphone start off. Check effects before sharing.
-- Pulse replaces the Pulso and Estudio controls on x64. Your files are preserved.
+- On x64, open Settings → Pulse to enable it. You can also search for Pulse or webcam.
+- Identify your USB camera without activating it or displaying its serial number.
+- On x64, Booki removes verified legacy Pulso and Estudio executables. Your files are preserved.
 
-[Full release notes](docs/releases/v3.1.0.md)
+[Full release notes](docs/releases/v3.1.1.md)
 <!-- booki:news:end -->
 
 <!-- booki:history:start -->
@@ -240,9 +240,9 @@ Pulse for calls
 
 | Version | What changed |
 |---|---|
+| [3.1.0](docs/releases/v3.1.0.md) | Pulse for calls |
 | [3.0.1](docs/releases/v3.0.1.md) | Record from the dock |
 | [3.0.0](docs/releases/v3.0.0.md) | Security fixes and refinements |
-| [2.7.1](docs/releases/v2.7.1.md) | It finds what you really have |
 
 [All published releases](https://github.com/punkable/booki/releases)
 <!-- booki:history:end -->

@@ -286,6 +286,44 @@ pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send 
     true
 }
 
+/// Keep only the USB vendor and product, never the serial or interface path.
+fn usb_model(path: &str) -> Option<String> {
+    let lower = path.to_ascii_lowercase();
+    let model = lower.strip_prefix(r"\\?\usb#vid_")?.split('#').next()?;
+    let (vendor, product) = model.split_once("&pid_")?;
+    let product = product.split('&').next()?;
+    if [vendor, product]
+        .iter()
+        .all(|s| s.len() == 4 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        Some(format!(
+            "VID {} · PID {}",
+            vendor.to_ascii_uppercase(),
+            product.to_ascii_uppercase()
+        ))
+    } else {
+        None
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn camera_models() -> Vec<String> {
+    use windows::Devices::Enumeration::{DeviceClass, DeviceInformation};
+    let _runtime = crate::win::MediaRuntime::new();
+    // Enumerate video interfaces without activating a stream or downloading Pulse.
+    let Ok(devices) = DeviceInformation::FindAllAsyncDeviceClass(DeviceClass::VideoCapture)
+        .and_then(|op| op.join())
+    else {
+        return Vec::new();
+    };
+    let mut out: Vec<_> = (0..devices.Size().unwrap_or(0).min(64))
+        .filter_map(|i| usb_model(&devices.GetAt(i).ok()?.Id().ok()?.to_string_lossy()))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
 #[cfg(windows)]
 pub(crate) fn sources() -> Vec<(String, String, String)> {
     use std::{
@@ -500,6 +538,21 @@ fn voice(opts: &crate::config::MediaTools, notify: impl Fn()) -> Option<Outcome>
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn camera_model_never_exposes_serial_or_virtual_device_paths() {
+        assert_eq!(
+            super::usb_model(r"\\?\USB#VID_a123&PID_45b7&MI_00#private#suffix").as_deref(),
+            Some("VID A123 · PID 45B7")
+        );
+        for path in [
+            r"\\?\SWD#vid_beef&pid_1234#test",
+            r"\\?\usb#vid_beef&pid_1234hidden",
+            r"\\?\usb#vid_beez&pid_1234#test",
+            "",
+        ] {
+            assert_eq!(super::usb_model(path), None);
+        }
+    }
     use super::*;
     #[test]
     fn resolve_only_a_unique_visible_microphone() {

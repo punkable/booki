@@ -1,4 +1,11 @@
 export default {
+  "release311.headline": "Pulse nos ajustes",
+  "release311.g1": "Acesso direto",
+  "release311.g1t": "Em x64, abra Ajustes → Pulse para ativá-lo ou busque Pulse ou webcam.",
+  "release311.g2": "Câmera USB",
+  "release311.g2t": "Identifique a câmera USB sem ligá-la nem mostrar o número de série.",
+  "release311.g3": "Limpeza",
+  "release311.g3t": "Em x64, o Booki remove os executáveis antigos verificados do Pulso e Estudio. Seus arquivos são preservados.",
   "release310.headline": "Pulse para chamadas",
   "release310.g1": "Câmera e voz",
   "release310.g1t": "Ative o Pulse em Complementos para desfocar o fundo, usar fundo verde ou reduzir o ruído do microfone no Windows 11 x64.",

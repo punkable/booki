@@ -130,7 +130,7 @@ pub(super) fn controls(
     secondary: Option<bool>,
 ) {
     let current = state();
-    if !current.active() && !opts.pulso && !opts.estudio {
+    if crate::pulse::AVAILABLE || (!current.active() && !opts.pulso && !opts.estudio) {
         MODE.store(false, Ordering::Relaxed);
         return;
     }

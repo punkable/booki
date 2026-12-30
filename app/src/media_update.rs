@@ -13,6 +13,7 @@ use std::{
     },
     time::Duration,
 };
+pub(crate) mod retire;
 pub(crate) mod voice_pack;
 const BASE: &str = "https://github.com/punkable/booki-pulso/releases";
 const MAX: u64 = 32 * 1024 * 1024;

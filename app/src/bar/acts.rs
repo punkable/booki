@@ -631,7 +631,7 @@ impl Stage {
                     if !crate::pulse::show_panel()
                         && !crate::pulse::preview(opts.clone(), || tell(Tell::Studio))
                     {
-                        self.open_prefs(Some(if opts.pulse { "pulso" } else { "plugins" }));
+                        self.open_prefs(Some("pulso"));
                     }
                 } else if opts.pulso || opts.estudio || super::studio::state().active() {
                     super::studio::dispatch("SWAP", opts.clone());

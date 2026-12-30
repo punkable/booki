@@ -225,6 +225,7 @@ fn begin() {
     dock_window::start_monitor_follow();
     opencode::start();
     other_tools::once();
+    media_update::retire::start();
     #[cfg(windows)]
     signals::start();
     clipboard::start();

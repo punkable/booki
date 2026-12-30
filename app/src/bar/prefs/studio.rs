@@ -171,15 +171,34 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
             .does(call("media-command", cmd)),
     );
 }
+fn camera_model(to: &mut Build) {
+    let models = to.state.facts.camera_models.as_deref();
+    let detail = match models {
+        None => to.t("pulse.usbHint").to_owned(),
+        Some([]) => to.t("pulse.usbNone").to_owned(),
+        Some(ids) => ids.join("  ·  "),
+    };
+    to.open();
+    to.button(
+        (to.t("pulse.usb"), &detail),
+        to.t("pulse.identify"),
+        Kind::Plain,
+        call("pulse-camera", "usb"),
+    );
+    to.end("");
+}
+
 fn pulse_settings(to: &mut Build) {
     use super::build::Choice;
     use crate::media_update::voice_pack;
     use crate::pulse::{Outcome::*, PEAK_INPUT, RESULTS, RUNNING, TESTING, VOICE};
     to.title("pulso-pulso", "Pulse", to.t("pulse.welcome"));
-    if !to.on("mediaTools.pulse", false) {
-        to.open();
-        to.leads(to.t("plugins.title"), "", "plugins");
-        to.end("");
+    let enabled = to.on("mediaTools.pulse", false);
+    to.open();
+    to.toggle("mediaTools.pulse", false, "Pulse", to.t("pulse.info"));
+    to.end("");
+    if !enabled {
+        camera_model(to);
         return;
     }
     let r = *RESULTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -262,6 +281,7 @@ fn pulse_settings(to: &mut Build) {
         );
         to.end("");
     }
+    camera_model(to);
     to.section("pulso-audio", to.t("pulse.input"));
     if active {
         let live = if r[6] == Some(Live) {

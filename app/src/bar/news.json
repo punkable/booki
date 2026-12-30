@@ -1,6 +1,36 @@
 {
  "en": [
   {
+   "version": "3.1.1",
+   "date": "Dec 30, 2026",
+   "headline": "Find Pulse in Settings",
+   "gains": [
+    [
+     "Direct access",
+     "On x64, open Settings → Pulse to enable it. You can also search for Pulse or webcam."
+    ],
+    [
+     "USB camera",
+     "Identify your USB camera without activating it or displaying its serial number."
+    ],
+    [
+     "Cleanup",
+     "On x64, Booki removes verified legacy Pulso and Estudio executables. Your files are preserved."
+    ]
+   ],
+   "sections": [
+    [
+     "check",
+     "Reliability",
+     [
+      "On x64, open Settings → Pulse to enable it. You can also search for Pulse or webcam.",
+      "Identify your USB camera without activating it or displaying its serial number.",
+      "On x64, Booki removes verified legacy Pulso and Estudio executables. Your files are preserved."
+     ]
+    ]
+   ]
+  },
+  {
    "version": "3.1.0",
    "date": "Dec 30, 2026",
    "headline": "Pulse for calls",
@@ -89,41 +119,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "es": [
   {
-   "version": "2.7.1",
-   "date": "Dec 28, 2026",
-   "headline": "It finds what you really have",
+   "version": "3.1.1",
+   "date": "30 dic 2026",
+   "headline": "Pulse a la vista en Ajustes",
    "gains": [
     [
-     "Your lights, again",
-     "OpenRGB 1.0 keeps its profiles in another way. Booki finds them again, on the dock and in the rules."
+     "Acceso directo",
+     "En x64, abre Ajustes → Pulse para activarlo. También puedes buscar Pulse o webcam."
     ],
     [
-     "When you play, whatever you play",
-     "Games from Steam, Epic, Xbox, GOG and more count, and so do those that Windows knows."
+     "Cámara USB",
+     "Identifica el modelo USB sin encender la cámara ni mostrar su número de serie."
     ],
     [
-     "Your dock always comes back",
-     "What puts on another profile by itself keeps yours first, even if it had no name."
+     "Limpieza",
+     "En x64, Booki retira los ejecutables antiguos verificados de Pulso y Estudio. Tus archivos se conservan."
     ]
    ],
    "sections": [
     [
      "check",
-     "Reliability",
+     "Fiabilidad",
      [
-      "The profiles of OpenRGB 1.0 and later are listed again, by the name you gave them, and those of before still are.",
-      "“While I play” knew only some games by their name. It knows them now by the folder of their shop, and by the list Windows has of what you have played.",
-      "A rule, an hour or a second screen that put on another profile could not go back if your dock was in none. It is kept first now, as “My dock”.",
-      "Pasting files waits its turn if another program is using the clipboard, and says so when it does not let go. It used to do nothing.",
-      "Tried with the real OpenRGB, OpenLogi, Godwit, Anarlog and OpenCode of today. An answer of OpenCode that failed no longer counts as one."
+      "En x64, abre Ajustes → Pulse para activarlo. También puedes buscar Pulse o webcam.",
+      "Identifica el modelo USB sin encender la cámara ni mostrar su número de serie.",
+      "En x64, Booki retira los ejecutables antiguos verificados de Pulso y Estudio. Tus archivos se conservan."
      ]
     ]
    ]
-  }
- ],
- "es": [
+  },
   {
    "version": "3.1.0",
    "date": "30 dic 2026",
@@ -213,41 +241,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "pt": [
   {
-   "version": "2.7.1",
-   "date": "28 dic 2026",
-   "headline": "Encuentra lo que de verdad tienes",
+   "version": "3.1.1",
+   "date": "30 de dez. de 2026",
+   "headline": "Pulse nos ajustes",
    "gains": [
     [
-     "Tus luces, otra vez",
-     "OpenRGB 1.0 guarda sus perfiles de otra manera. Booki los vuelve a encontrar, en el dock y en las reglas."
+     "Acesso direto",
+     "Em x64, abra Ajustes → Pulse para ativá-lo ou busque Pulse ou webcam."
     ],
     [
-     "Cuando juegas, sea lo que sea",
-     "Cuentan los juegos de Steam, Epic, Xbox, GOG y más, y los que Windows conoce."
+     "Câmera USB",
+     "Identifique a câmera USB sem ligá-la nem mostrar o número de série."
     ],
     [
-     "Tu dock siempre vuelve",
-     "Lo que pone otro perfil por su cuenta guarda antes el tuyo, aunque no tuviera nombre."
+     "Limpeza",
+     "Em x64, o Booki remove os executáveis antigos verificados do Pulso e Estudio. Seus arquivos são preservados."
     ]
    ],
    "sections": [
     [
      "check",
-     "Fiabilidad",
+     "Confiabilidade",
      [
-      "Los perfiles de OpenRGB 1.0 y posteriores vuelven a salir, con el nombre que les diste, y los de antes siguen ahí.",
-      "«Mientras juego» solo conocía algunos juegos por su nombre. Ahora los conoce por la carpeta de su tienda y por la lista que tiene Windows de lo que has jugado.",
-      "Una regla, una hora u otra pantalla que ponían otro perfil no podían volver si tu dock no estaba en ninguno. Ahora se guarda antes, como «Mi dock».",
-      "Pegar archivos espera su turno si otro programa usa el portapapeles, y lo dice si no lo suelta. Antes no hacía nada.",
-      "Probado con los OpenRGB, OpenLogi, Godwit, Anarlog y OpenCode reales de hoy. Una respuesta de OpenCode que falló ya no cuenta como una."
+      "Em x64, abra Ajustes → Pulse para ativá-lo ou busque Pulse ou webcam.",
+      "Identifique a câmera USB sem ligá-la nem mostrar o número de série.",
+      "Em x64, o Booki remove os executáveis antigos verificados do Pulso e Estudio. Seus arquivos são preservados."
      ]
     ]
    ]
-  }
- ],
- "pt": [
+  },
   {
    "version": "3.1.0",
    "date": "30 de dez. de 2026",
@@ -337,41 +363,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "fr": [
   {
-   "version": "2.7.1",
-   "date": "28 de dez. de 2026",
-   "headline": "Encontra o que você realmente tem",
+   "version": "3.1.1",
+   "date": "30 déc. 2026",
+   "headline": "Pulse dans les paramètres",
    "gains": [
     [
-     "Suas luzes, de novo",
-     "O OpenRGB 1.0 guarda os perfis de outro jeito. O Booki volta a encontrá-los, no dock e nas regras."
+     "Accès direct",
+     "Sur x64, ouvrez Paramètres → Pulse pour l’activer ou recherchez Pulse ou webcam."
     ],
     [
-     "Quando você joga, seja o que for",
-     "Contam os jogos da Steam, Epic, Xbox, GOG e outros, e os que o Windows conhece."
+     "Caméra USB",
+     "Identifiez la caméra USB sans l’activer ni afficher son numéro de série."
     ],
     [
-     "Seu dock sempre volta",
-     "O que troca de perfil sozinho guarda antes o seu, mesmo que não tivesse nome."
+     "Nettoyage",
+     "Sur x64, Booki supprime les anciens exécutables vérifiés de Pulso et Estudio. Vos fichiers sont conservés."
     ]
    ],
    "sections": [
     [
      "check",
-     "Confiabilidade",
+     "Fiabilité",
      [
-      "Os perfis do OpenRGB 1.0 e posteriores voltam a aparecer, com o nome que você deu, e os de antes continuam lá.",
-      "“Enquanto jogo” só conhecia alguns jogos pelo nome. Agora os conhece pela pasta da loja e pela lista que o Windows tem do que você jogou.",
-      "Uma regra, um horário ou outra tela que trocavam de perfil não conseguiam voltar se o seu dock não estava em nenhum. Agora ele é guardado antes, como “Meu dock”.",
-      "Colar arquivos espera a vez se outro programa usa a área de transferência, e avisa se ele não a solta. Antes não fazia nada.",
-      "Testado com o OpenRGB, OpenLogi, Godwit, Anarlog e OpenCode reais de hoje. Uma resposta do OpenCode que falhou já não conta."
+      "Sur x64, ouvrez Paramètres → Pulse pour l’activer ou recherchez Pulse ou webcam.",
+      "Identifiez la caméra USB sans l’activer ni afficher son numéro de série.",
+      "Sur x64, Booki supprime les anciens exécutables vérifiés de Pulso et Estudio. Vos fichiers sont conservés."
      ]
     ]
    ]
-  }
- ],
- "fr": [
+  },
   {
    "version": "3.1.0",
    "date": "30 déc. 2026",
@@ -461,41 +485,39 @@
      ]
     ]
    ]
-  },
+  }
+ ],
+ "de": [
   {
-   "version": "2.7.1",
-   "date": "28 déc. 2026",
-   "headline": "Il trouve ce que vous avez vraiment",
+   "version": "3.1.1",
+   "date": "30. Dez. 2026",
+   "headline": "Pulse in den Einstellungen",
    "gains": [
     [
-     "Vos lumières, de nouveau",
-     "OpenRGB 1.0 garde ses profils autrement. Booki les retrouve, sur le dock et dans les règles."
+     "Direktzugriff",
+     "Aktiviere Pulse auf x64 unter Einstellungen → Pulse oder suche nach Pulse oder Webcam."
     ],
     [
-     "Quand vous jouez, à n’importe quoi",
-     "Les jeux de Steam, Epic, Xbox, GOG et d’autres comptent, et ceux que Windows connaît aussi."
+     "USB-Kamera",
+     "Erkenne das USB-Modell ohne Kamerazugriff oder Anzeige der Seriennummer."
     ],
     [
-     "Votre dock revient toujours",
-     "Ce qui met un autre profil tout seul garde d’abord le vôtre, même s’il n’avait pas de nom."
+     "Bereinigung",
+     "Auf x64 entfernt Booki geprüfte alte Programmdateien von Pulso und Estudio. Deine Dateien bleiben erhalten."
     ]
    ],
    "sections": [
     [
      "check",
-     "Fiabilité",
+     "Zuverlässigkeit",
      [
-      "Les profils d’OpenRGB 1.0 et suivants sont de nouveau listés, avec le nom que vous leur avez donné, et ceux d’avant y sont toujours.",
-      "« Pendant que je joue » ne connaissait que quelques jeux par leur nom. Il les connaît maintenant par le dossier de leur boutique et par la liste que Windows garde de ce que vous avez joué.",
-      "Une règle, une heure ou un autre écran qui mettait un autre profil ne pouvait pas revenir si votre dock n’était dans aucun. Il est maintenant gardé d’abord, sous « Mon dock ».",
-      "Coller des fichiers attend son tour si un autre programme utilise le presse-papiers, et le dit s’il ne le lâche pas. Avant, rien ne se passait.",
-      "Essayé avec les vrais OpenRGB, OpenLogi, Godwit, Anarlog et OpenCode d’aujourd’hui. Une réponse d’OpenCode qui a échoué ne compte plus."
+      "Aktiviere Pulse auf x64 unter Einstellungen → Pulse oder suche nach Pulse oder Webcam.",
+      "Erkenne das USB-Modell ohne Kamerazugriff oder Anzeige der Seriennummer.",
+      "Auf x64 entfernt Booki geprüfte alte Programmdateien von Pulso und Estudio. Deine Dateien bleiben erhalten."
      ]
     ]
    ]
-  }
- ],
- "de": [
+  },
   {
    "version": "3.1.0",
    "date": "30. Dez. 2026",
@@ -582,38 +604,6 @@
       "Besserer Schutz für Einstellungen, Sicherungen und die Zwischenablage.",
       "Regeln berücksichtigen manuelle Änderungen an Stummschaltung und Mausempfindlichkeit.",
       "Sanftere Übergänge und effizientere Vorschauen in der Zwischenablage."
-     ]
-    ]
-   ]
-  },
-  {
-   "version": "2.7.1",
-   "date": "28. Dez. 2026",
-   "headline": "Es findet, was du wirklich hast",
-   "gains": [
-    [
-     "Deine Lichter, wieder da",
-     "OpenRGB 1.0 speichert seine Profile anders. Booki findet sie wieder, im Dock und in den Regeln."
-    ],
-    [
-     "Wenn du spielst, egal was",
-     "Spiele von Steam, Epic, Xbox, GOG und mehr zählen, und die, die Windows kennt."
-    ],
-    [
-     "Dein Dock kommt immer zurück",
-     "Was von selbst ein anderes Profil einstellt, sichert vorher deins, auch wenn es keinen Namen hatte."
-    ]
-   ],
-   "sections": [
-    [
-     "check",
-     "Zuverlässigkeit",
-     [
-      "Die Profile von OpenRGB 1.0 und neuer werden wieder aufgeführt, mit dem Namen, den du ihnen gegeben hast, und die älteren auch.",
-      "„Während ich spiele“ kannte nur einige Spiele beim Namen. Jetzt erkennt es sie am Ordner ihres Shops und an der Liste, die Windows von deinen Spielen führt.",
-      "Eine Regel, eine Uhrzeit oder ein zweiter Bildschirm, die ein anderes Profil einstellten, konnten nicht zurück, wenn dein Dock in keinem war. Jetzt wird es vorher als „Mein Dock“ gesichert.",
-      "Beim Einfügen von Dateien wartet Booki, wenn ein anderes Programm die Zwischenablage benutzt, und sagt es, wenn es sie nicht freigibt. Vorher geschah nichts.",
-      "Getestet mit den echten heutigen Versionen von OpenRGB, OpenLogi, Godwit, Anarlog und OpenCode. Eine fehlgeschlagene Antwort von OpenCode zählt nicht mehr."
      ]
     ]
    ]
