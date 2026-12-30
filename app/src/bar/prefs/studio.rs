@@ -173,6 +173,7 @@ fn button(to: &mut Build, key: &str, cmd: &str) {
 }
 fn pulse_settings(to: &mut Build) {
     use super::build::Choice;
+    use crate::media_update::voice_pack;
     use crate::pulse::{Outcome::*, PEAK_INPUT, RESULTS, RUNNING, TESTING, VOICE};
     to.title("pulso-pulso", "Pulse", to.t("pulse.welcome"));
     if !to.on("mediaTools.pulse", false) {
@@ -183,6 +184,11 @@ fn pulse_settings(to: &mut Build) {
     }
     let r = *RESULTS.lock().unwrap_or_else(|e| e.into_inner());
     let busy = RUNNING.load(Ordering::Acquire);
+    let installed = voice_pack::READY.load(Ordering::Acquire);
+    let advanced = matches!(
+        to.text("mediaTools.pulseDenoise", "light"),
+        "balanced" | "strong"
+    );
     let active = VOICE.load(Ordering::Acquire);
     let action = |id| call("pulse-test", id);
     let opts = &to.state.facts.endpoints;
@@ -300,36 +306,68 @@ fn pulse_settings(to: &mut Build) {
             Kind::Plain,
             action(if missing { "refresh" } else { "meter" }),
         );
-        let all = [
-            ("light", "pulse.light"),
-            ("balanced", "pulse.normal"),
-            ("strong", "pulse.strong"),
-        ]
-        .map(|(id, key)| (id.into(), to.t(key).to_owned()))
-        .to_vec();
-        to.choose(
-            Choice {
-                path: "mediaTools.pulseDenoise",
-                now: match to.text("mediaTools.pulseDenoise", "light") {
-                    chosen @ ("balanced" | "strong") => chosen,
-                    _ => "light",
-                }
-                .into(),
-                all,
-            },
-            to.t("pulse.voice"),
-            to.t("pulse.voiceHint"),
-        );
+        if installed {
+            let all = [
+                ("light", "pulse.light"),
+                ("balanced", "pulse.normal"),
+                ("strong", "pulse.strong"),
+            ]
+            .map(|(id, key)| (id.into(), to.t(key).to_owned()))
+            .to_vec();
+            to.choose(
+                Choice {
+                    path: "mediaTools.pulseDenoise",
+                    now: to.text("mediaTools.pulseDenoise", "light").into(),
+                    all,
+                },
+                to.t("pulse.voice"),
+                to.t("pulse.voiceHint"),
+            );
+        } else {
+            to.button(
+                (
+                    to.t("pulse.voice"),
+                    to.t(if advanced {
+                        "pulse.needPack"
+                    } else {
+                        "pulse.lightHint"
+                    }),
+                ),
+                to.t(if voice_pack::BUSY.load(Ordering::Acquire) {
+                    "pulso.wait"
+                } else {
+                    "pulse.getPack"
+                }),
+                Kind::Plain,
+                action("voice-download"),
+            );
+            if advanced {
+                to.button(
+                    (to.t("pulse.light"), ""),
+                    to.t("pulse.useLight"),
+                    Kind::Plain,
+                    action("voice-light"),
+                );
+            }
+        }
+        if voice_pack::FAILED.load(Ordering::Acquire) {
+            to.notice(0, to.t("pulse.packFailed"), None);
+        }
     }
     to.end("");
     if !active {
         to.section("shield", to.t("pulse.connect"));
         {
             let ready = matches!(r[3], Some(CableReady(_)));
-            let cable = matches!(r[3], Some(CableMissing | Downloaded));
+            let cable = matches!(r[3], Some(CableMissing | Downloaded))
+                && !crate::pulse::CABLE_RESTART.load(Ordering::Acquire);
             let confirm = to.state.armed == Some("install-cable");
             let (hint, key, cmd) = if ready {
                 ("pulse.outputHint", "pulse.properties", "cable-mic")
+            } else if r[3].is_none() || matches!(r[3], Some(CableUnknown | Failed)) {
+                ("pulse.inspect", "pulse.detectCable", "audio")
+            } else if !cable && matches!(r[3], Some(CableMissing | Downloaded)) {
+                ("pulse.restart", "pulse.detectCable", "audio")
             } else if cable {
                 (
                     "pulse.pack",
@@ -406,6 +444,27 @@ fn pulse_settings(to: &mut Build) {
                 Kind::Plain,
                 action("refresh"),
             );
+            if !installed {
+                to.button(
+                    (to.t("pulse.voicePack"), to.t("pulse.offlinePack")),
+                    to.t("pulse.importPack"),
+                    Kind::Plain,
+                    action("voice-import"),
+                );
+            } else if !advanced {
+                to.button(
+                    (to.t("pulse.voicePack"), to.t("pulse.removeHint")),
+                    to.t(if to.state.armed == Some("voice-remove") {
+                        "pulse.confirm"
+                    } else {
+                        "pulse.removePack"
+                    }),
+                    Kind::Danger,
+                    action("voice-remove"),
+                );
+            } else {
+                to.notice(0, to.t("pulse.switchHint"), None);
+            }
             let install = r[7] == Some(Missing);
             let confirmed = to.state.armed == Some("install-voice");
             let hint = if confirmed {

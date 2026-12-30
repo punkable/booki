@@ -13,6 +13,8 @@ use std::{
     },
     time::Duration,
 };
+#[cfg(any(windows, test))]
+pub(crate) mod voice_pack;
 const BASE: &str = "https://github.com/punkable/booki-pulso/releases";
 const MAX: u64 = 32 * 1024 * 1024;
 const TARGET: &str = if cfg!(target_arch = "aarch64") {
@@ -258,12 +260,23 @@ fn get(url: &str, max: u64) -> Result<Vec<u8>> {
             .timeout_global(Some(Duration::from_secs(120)))
             .build(),
     );
+    fetch(url, max, agent)
+}
+fn fetch(url: &str, max: u64, agent: ureq::Agent) -> Result<Vec<u8>> {
     let mut response = agent
         .get(url)
         .header("User-Agent", "Booki")
         .call()
         .map_err(|_| "media.network")?;
-    let mut bytes = Vec::new();
+    // Avoid doubling the buffer near the end of large optional downloads.
+    let capacity = response
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|&n| n <= max)
+        .unwrap_or(0);
+    let mut bytes = Vec::with_capacity(capacity as usize);
     response
         .body_mut()
         .as_reader()

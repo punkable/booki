@@ -2483,6 +2483,34 @@ impl Stage {
                 if !opts.pulse || RUNNING.load(Ordering::Acquire) {
                     return;
                 }
+                if about == "voice-light" {
+                    self.set_pref("mediaTools.pulseDenoise", "light".into());
+                    self.keep_prefs();
+                    return self.show_prefs(None);
+                }
+                if matches!(
+                    about.as_str(),
+                    "voice-download" | "voice-import" | "voice-remove"
+                ) {
+                    use crate::media_update::voice_pack;
+                    if about == "voice-remove"
+                        && (matches!(opts.pulse_denoise.as_str(), "balanced" | "strong")
+                            || !self.arm("voice-remove", Duration::from_secs(15)))
+                    {
+                        return self.show_prefs(None);
+                    }
+                    if RUNNING.swap(true, Ordering::AcqRel) {
+                        return;
+                    }
+                    voice_pack::BUSY.store(true, Ordering::Release);
+                    voice_pack::FAILED.store(false, Ordering::Release);
+                    std::thread::spawn(move || {
+                        voice_pack::change(&about);
+                        RUNNING.store(false, Ordering::Release);
+                        tell(Tell::Studio);
+                    });
+                    return tell(Tell::Studio);
+                }
                 if about == "preview" {
                     if preview(opts, || tell(Tell::Studio)) {
                         tell(Tell::Studio);
@@ -2540,9 +2568,8 @@ impl Stage {
                     if let Some(route) = route {
                         results[3] = Some(route);
                     }
-                    if i == 5 {
+                    if about == "install-voice" {
                         results[7] = None;
-                        results[3] = None;
                     }
                     if about == "audio" {
                         results[5] = None;

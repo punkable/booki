@@ -42,3 +42,19 @@ node scripts/publish-media.mjs draft "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMM
 node scripts/publish-media.mjs publish "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMMIT"
 node scripts/publish-media.mjs audit "$SIGNED_DIR" "$MEDIA_VERSION" "$MEDIA_COMMIT"
 ```
+
+## Pulse preview on Windows 11 x64
+
+The integration branch pins [Pulse Ligero](https://github.com/punkable/booki-pulso/tree/684b938cc823747012fe5c325fd9e5ac8b6fd920). Build that revision using its default `build-camera.ps1`. Set `BOOKI_PULSE_SHA256` to the SHA-256 of that reviewed executable when compiling Booki, and put the same executable in `media/booki-pulse.exe` next to the dock. The stable build leaves this opt-in unset. The preview workflow is manual.
+
+Enable Pulse under Plugins. A private mic check, light noise suppression and the optional camera all work without a virtual audio driver. The two advanced voice profiles appear after downloading [Advanced voice](https://github.com/punkable/booki-pulso/releases/tag/pulse-voice-preview-1) in Pulse settings or importing the original ZIP under advanced settings. Choose the profile before opening Pulse. To remove the optional executable, select Light, close the panel and use Remove filters under advanced settings. This leaves the camera models, driver and personal preferences alone.
+
+The optional ZIP contains the full preview worker with DeepFilterNet3. Booki checks the exact package size and digest, streams one fixed entry to a temporary file, validates it and replaces the cached worker atomically. Each launch verifies the selected executable again. The cache is under the local application's `plugins/pulse/voice` directory. An advanced profile with a missing or invalid worker requires a verified download or an explicit switch to Light. The release tag stays outside the version namespace of the legacy recorder and editor.
+
+Test the network and local import separately. The latter takes the original ZIP via `PULSE_TEST_ARCHIVE`. Neither test starts the executable or activates sensors.
+
+```sh
+cargo test --manifest-path app/Cargo.toml --lib voice_pack
+cargo test --manifest-path app/Cargo.toml --lib downloads_the_exact_public_voice_archive -- --ignored
+cargo test --manifest-path app/Cargo.toml --lib installs_exact_release_offline -- --ignored
+```

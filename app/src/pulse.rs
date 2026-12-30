@@ -89,6 +89,10 @@ pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 9]> =
 pub(crate) static RUNNING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+// Remember a completed driver install even if a rescan still reports
+// no endpoints. Rechecking or switching pages must never offer a second copy.
+pub(crate) static CABLE_RESTART: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 pub(crate) static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) static VOICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) static TESTING: std::sync::atomic::AtomicBool =
@@ -243,7 +247,7 @@ pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send 
     PANEL.store(true, Ordering::Release);
     std::thread::spawn(move || {
         let launch = || -> Option<()> {
-            let path = crate::media_update::pulse_worker()?;
+            let path = crate::media_update::voice_pack::worker(local_profile(&opts))?;
             let mut child = Command::new(&path)
                 .arg("--preview")
                 .current_dir(path.parent()?)
@@ -288,6 +292,7 @@ pub(crate) fn sources() -> Vec<(String, String, String)> {
     let Some(path) = crate::media_update::pulse_worker() else {
         return vec![];
     };
+    crate::media_update::voice_pack::discover();
     // Inventory is read-only. The local voice model is loaded only on request.
     let route = run("audio");
     RESULTS.lock().unwrap_or_else(|e| e.into_inner())[3] = Some(route);
@@ -321,13 +326,20 @@ pub(crate) fn configured(
         let slot = index(effect)?;
         if slot == 5 {
             if effect == "install-cable" {
+                if CABLE_RESTART.load(std::sync::atomic::Ordering::Acquire) {
+                    return Some(Outcome::Restart);
+                }
                 let check = probe("mic", opts, index("mic")?).unwrap_or(Outcome::Failed);
                 RESULTS.lock().unwrap_or_else(|e| e.into_inner())[0] = Some(check);
                 if !matches!(check, Outcome::Passed(_)) {
                     return Some(Outcome::Failed);
                 }
             }
-            return Some(crate::pulse_install::install(effect == "install-cable"));
+            let outcome = crate::pulse_install::install(effect == "install-cable");
+            if effect == "install-cable" && outcome == Outcome::Restart {
+                CABLE_RESTART.store(true, std::sync::atomic::Ordering::Release);
+            }
+            return Some(outcome);
         }
         if effect == "start" {
             if !matches!(run("audio"), Outcome::CableReady(_)) {
@@ -373,7 +385,11 @@ fn probe(effect: &str, opts: &crate::config::MediaTools, slot: usize) -> Option<
         "cable-list" => &["--cable-settings", "list"],
         _ => &["--probe", effect],
     };
-    let path = crate::media_update::pulse_worker()?;
+    let path = if effect == "mic" {
+        crate::media_update::voice_pack::worker(local_profile(opts))?
+    } else {
+        crate::media_update::pulse_worker()?
+    };
     let mut task = Command::new(&path)
         .args(args)
         .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
@@ -432,7 +448,7 @@ fn voice(opts: &crate::config::MediaTools, notify: impl Fn()) -> Option<Outcome>
         sync::atomic::Ordering,
         time::{Duration, Instant},
     };
-    let path = crate::media_update::pulse_worker()?;
+    let path = crate::media_update::voice_pack::worker(local_profile(opts))?;
     let mut child = Command::new(&path)
         .arg("--dock-voice")
         .current_dir(path.parent()?)
