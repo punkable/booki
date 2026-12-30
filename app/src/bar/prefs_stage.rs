@@ -2469,6 +2469,10 @@ impl Stage {
             }
             "pulse-test" if crate::pulse::PREVIEW => {
                 use crate::pulse::*;
+                if about == "show" {
+                    show_panel();
+                    return;
+                }
                 if about == "stop" {
                     STOP.store(true, Ordering::Release);
                     return;

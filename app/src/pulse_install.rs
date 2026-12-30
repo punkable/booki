@@ -9,22 +9,27 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
+#[cfg(not(test))]
 use windows::{
-    core::{w, PCWSTR},
+    core::w,
     Win32::{
-        Foundation::{CloseHandle, HANDLE, HWND, WAIT_OBJECT_0},
-        Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW},
-        Security::WinTrust::*,
-        System::{
-            Com::CoCreateGuid,
-            Threading::{GetExitCodeProcess, WaitForSingleObject},
-        },
+        Foundation::{CloseHandle, WAIT_OBJECT_0},
+        System::Threading::{GetExitCodeProcess, WaitForSingleObject},
         UI::{
             Shell::{
                 ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
             },
             WindowsAndMessaging::SW_SHOWNORMAL,
         },
+    },
+};
+use windows::{
+    core::PCWSTR,
+    Win32::{
+        Foundation::{HANDLE, HWND},
+        Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW},
+        Security::WinTrust::*,
+        System::Com::CoCreateGuid,
     },
 };
 const AFX_URL:&str="https://international.download.nvidia.com/Windows/broadcast/sdk/AFX/2025-01-21_NVIDIA_AFX_SDK_Win_v1.6.1.2-GA_Ada.exe";

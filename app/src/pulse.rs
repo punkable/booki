@@ -141,6 +141,60 @@ fn local_profile(opts: &crate::config::MediaTools) -> &str {
     }
 }
 #[cfg(windows)]
+static PANEL_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Restore only the panel launched by this dock. A window title or class
+/// alone can't establish that it belongs to the verified companion.
+#[cfg(windows)]
+pub(crate) fn show_panel() -> bool {
+    use std::sync::atomic::Ordering::Acquire;
+    use windows::{
+        core::BOOL,
+        Win32::{
+            Foundation::{FALSE, HWND, LPARAM, TRUE},
+            UI::WindowsAndMessaging::{
+                EnumWindows, GetClassNameW, GetWindowThreadProcessId, IsIconic,
+                SetForegroundWindow, ShowWindowAsync, SW_RESTORE,
+            },
+        },
+    };
+    if !PANEL.load(Acquire) || STOP.load(Acquire) {
+        return false;
+    }
+    let pid = PANEL_PID.load(Acquire);
+    if pid == 0 {
+        return true;
+    }
+    unsafe extern "system" fn restore(window: HWND, target: LPARAM) -> BOOL {
+        unsafe {
+            let mut owner = 0;
+            GetWindowThreadProcessId(window, Some(&mut owner));
+            if owner != target.0 as u32 || owner != PANEL_PID.load(Acquire) {
+                return TRUE;
+            }
+            let mut name = [0u16; 64];
+            let n = GetClassNameW(window, &mut name);
+            if n > 0
+                && name[..n as usize]
+                    .iter()
+                    .copied()
+                    .eq("BookiPulseLive".encode_utf16())
+            {
+                if IsIconic(window).as_bool() {
+                    let _ = ShowWindowAsync(window, SW_RESTORE);
+                }
+                let _ = SetForegroundWindow(window);
+                return FALSE;
+            }
+        }
+        TRUE
+    }
+    unsafe {
+        let _ = EnumWindows(Some(restore), LPARAM(pid as isize));
+    }
+    true
+}
+#[cfg(windows)]
 fn close_panel(child: &mut std::process::Child) {
     use windows::{
         core::BOOL,
@@ -201,6 +255,7 @@ pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send 
                 .creation_flags(0x08000000)
                 .spawn()
                 .ok()?;
+            PANEL_PID.store(child.id(), Ordering::Release);
             loop {
                 match child.try_wait() {
                     Ok(Some(code)) => return code.success().then_some(()),
@@ -215,6 +270,7 @@ pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send 
             }
         };
         let failed = launch().is_none();
+        PANEL_PID.store(0, Ordering::Release);
         RESULTS.lock().unwrap_or_else(|e| e.into_inner())[8] = failed.then_some(Outcome::Failed);
         PANEL.store(false, Ordering::Release);
         RUNNING.store(false, Ordering::Release);

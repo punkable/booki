@@ -628,7 +628,9 @@ impl Stage {
             "widget" if cards::widget_of(&pin) == "pulso" => {
                 let opts = &self.cfg.media_tools;
                 if crate::pulse::PREVIEW {
-                    if !crate::pulse::preview(opts.clone(), || tell(Tell::Studio)) {
+                    if !crate::pulse::show_panel()
+                        && !crate::pulse::preview(opts.clone(), || tell(Tell::Studio))
+                    {
                         self.open_prefs(Some(if opts.pulse { "pulso" } else { "plugins" }));
                     }
                 } else if opts.pulso || opts.estudio || super::studio::state().active() {

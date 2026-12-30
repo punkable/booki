@@ -376,7 +376,18 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
         let visible = loop {
             if let Ok(hwnd) = unsafe { FindWindowW(windows::core::w!("BookiPulseLive"), None) } {
                 if unsafe { IsWindowVisible(hwnd) }.as_bool() {
-                    break true;
+                    use windows::Win32::UI::WindowsAndMessaging::{
+                        IsIconic, ShowWindow, SW_MINIMIZE,
+                    };
+                    unsafe {
+                        let _ = ShowWindow(hwnd, SW_MINIMIZE);
+                    }
+                    assert!(pulse::show_panel());
+                    let until = Instant::now() + Duration::from_secs(3);
+                    while Instant::now() < until && unsafe { IsIconic(hwnd) }.as_bool() {
+                        std::thread::sleep(Duration::from_millis(30));
+                    }
+                    break !unsafe { IsIconic(hwnd) }.as_bool();
                 }
             }
             if start.elapsed() > Duration::from_secs(25) || !pulse::PANEL.load(Ordering::Acquire) {

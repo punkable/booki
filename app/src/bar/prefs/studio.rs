@@ -209,7 +209,13 @@ fn pulse_settings(to: &mut Build) {
         to.open();
         to.button(
             ("Pulse", to.t("pulse.cameraWait")),
-            to.t("pulse.closePanel"),
+            to.t("pulse.openPanel"),
+            Kind::Primary,
+            action("show"),
+        );
+        to.button(
+            (to.t("pulse.closePanel"), ""),
+            to.t("pulso.stop"),
             Kind::Danger,
             action("stop"),
         );
