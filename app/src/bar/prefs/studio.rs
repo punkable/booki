@@ -205,6 +205,34 @@ fn diagnostic(to: &mut Build) {
     if !all.iter().any(|(v, _)| *v == now) {
         all.push((now.clone(), to.t("pulso.lost").into()));
     }
+    if crate::pulse::PANEL.load(Ordering::Acquire) {
+        to.open();
+        to.button(
+            ("Pulse", to.t("pulse.info")),
+            to.t("pulso.stop"),
+            Kind::Danger,
+            action("stop"),
+        );
+        to.end("");
+        return;
+    }
+    if !active {
+        to.open();
+        to.button(
+            (
+                to.t("pulse.lab"),
+                to.t(if r[8] == Some(Failed) {
+                    "pulse.failed"
+                } else {
+                    "pulse.info"
+                }),
+            ),
+            to.t("appNotice.open"),
+            Kind::Primary,
+            action("preview"),
+        );
+        to.end("");
+    }
     to.section("pulso-audio", to.t("pulse.input"));
     if active {
         let live = if r[6] == Some(Live) {
@@ -276,7 +304,7 @@ fn diagnostic(to: &mut Build) {
         to.choose(
             Choice {
                 path: "mediaTools.pulseDenoise",
-                now: to.text("mediaTools.pulseDenoise", "balanced").into(),
+                now: to.text("mediaTools.pulseDenoise", "light").into(),
                 all,
             },
             to.t("pulse.voice"),
@@ -287,32 +315,15 @@ fn diagnostic(to: &mut Build) {
     if !active {
         to.section("shield", to.t("pulse.connect"));
         let status = match r[0] {
-            Some(Passed(mib)) => format!("{} · {mib} MiB", to.t("pulse.passed")),
-            Some(Missing) => to.t("pulse.afx").into(),
-            Some(_) => to.t("pulse.failed").into(),
-            None if r[3] == Some(NoEngine) => to.t("pulse.afx").into(),
-            _ => to.t("pulse.verifyHint").into(),
-        };
-        let install = matches!(r[0], Some(Missing)) || (r[0].is_none() && r[3] == Some(NoEngine));
-        let confirmed = to.state.armed == Some("install-voice");
-        let hint = if confirmed {
-            to.t("pulse.afxUac")
-        } else {
-            &status
+            Some(Passed(_)) => to.t("pulse.passed"),
+            Some(_) => to.t("pulse.failed"),
+            _ => to.t("pulse.verifyHint"),
         };
         to.button(
-            ("NVIDIA Audio Effects", hint),
-            to.t(if busy {
-                "pulso.wait"
-            } else if confirmed {
-                "pulse.confirm"
-            } else if install {
-                "pulse.install"
-            } else {
-                "plugins.review"
-            }),
-            Kind::Primary,
-            action(if install { "install-voice" } else { "mic" }),
+            ("RNNoise · DeepFilterNet3", status),
+            to.t(if busy { "pulso.wait" } else { "plugins.review" }),
+            Kind::Plain,
+            action("mic"),
         );
         if matches!(r[0], Some(Passed(_))) {
             let ready = matches!(r[3], Some(CableReady(_)));
@@ -395,12 +406,36 @@ fn diagnostic(to: &mut Build) {
                 Kind::Plain,
                 action("refresh"),
             );
+            let install = r[7] == Some(Missing);
+            let confirmed = to.state.armed == Some("install-voice");
+            let hint = if confirmed {
+                "pulse.afxUac"
+            } else {
+                match r[7] {
+                    Some(Missing) => "pulse.afx",
+                    Some(Passed(_)) => "pulse.passed",
+                    Some(_) => "pulse.failed",
+                    None => "pulse.verifyHint",
+                }
+            };
+            to.button(
+                ("NVIDIA Audio Effects", to.t(hint)),
+                to.t(if confirmed {
+                    "pulse.confirm"
+                } else if install {
+                    "pulse.install"
+                } else {
+                    "plugins.review"
+                }),
+                Kind::Plain,
+                action(if install { "install-voice" } else { "afx" }),
+            );
             let hint = match r[3] {
                 Some(CableReady(_)) => "pulse.ready",
                 Some(CableReview) => "pulse.review",
                 Some(CableDefault) => "pulse.default",
                 Some(CableUnknown) => "pulse.unknown",
-                Some(NoEngine | CableMissing) => "pulse.absent",
+                Some(CableMissing) => "pulse.absent",
                 _ => "pulse.inspect",
             };
             to.button(

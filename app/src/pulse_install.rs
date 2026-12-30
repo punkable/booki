@@ -259,7 +259,7 @@ impl Package {
     }
 }
 pub(crate) fn install(cable: bool) -> Outcome {
-    if !cfg!(target_arch = "x86_64") || !ada() {
+    if !cfg!(target_arch = "x86_64") || (!cable && !ada()) {
         return Outcome::Unsupported;
     }
     let allowed = || {
@@ -271,7 +271,7 @@ pub(crate) fn install(cable: bool) -> Outcome {
                 Some(Outcome::Passed(_))
             ) && crate::pulse::run("audio") == Outcome::CableMissing
         } else {
-            crate::pulse::run("mic") == Outcome::Missing
+            crate::pulse::run("afx") == Outcome::Missing
         }
     };
     if !allowed() {

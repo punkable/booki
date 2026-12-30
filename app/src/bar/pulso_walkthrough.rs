@@ -343,10 +343,11 @@ fn pulse_pinned_worker_is_isolated() -> Result<()> {
     let route = pulse::run("audio");
     assert!(matches!(
         route,
-        pulse::Outcome::NoEngine | pulse::Outcome::CableUnknown
+        pulse::Outcome::CableMissing | pulse::Outcome::CableUnknown
     ));
     pulse::RESULTS.lock().unwrap()[3] = Some(route);
-    for effect in ["mic", "green", "blur"] {
+    assert!(matches!(pulse::run("mic"), pulse::Outcome::Passed(_)));
+    for effect in ["afx", "green", "blur"] {
         let result = pulse::run(effect);
         assert_eq!(result, pulse::Outcome::Missing);
         pulse::RESULTS.lock().unwrap()[pulse::index(effect).unwrap()] = Some(result);

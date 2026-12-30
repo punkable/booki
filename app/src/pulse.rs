@@ -12,7 +12,6 @@ pub(crate) enum Outcome {
     CableDefault,
     CableReview,
     CableUnknown,
-    NoEngine,
     Downloaded,
     Meter(u32),
     Unsupported,
@@ -27,6 +26,7 @@ pub(crate) enum Outcome {
 pub(crate) fn index(effect: &str) -> Option<usize> {
     match effect {
         "mic" => Some(0),
+        "afx" => Some(7),
         "green" => Some(1),
         "blur" => Some(2),
         "audio" | "cable-mic" | "cable-send" | "cable-extra" | "cable-list" | "prepare" => Some(3),
@@ -73,7 +73,7 @@ fn plan(ok: bool, text: &str) -> Outcome {
     let lines: Vec<_> = text.lines().collect();
     match lines.as_slice() {
         ["CABLE_ROUTE ABSENT", "ADAPTERS 0 PLAYBACK 0 RECORDING 0", "AFX PRESENT"] => CableMissing,
-        ["CABLE_ROUTE ABSENT", "ADAPTERS 0 PLAYBACK 0 RECORDING 0", "AFX MISSING"] => NoEngine,
+        ["CABLE_ROUTE ABSENT", "ADAPTERS 0 PLAYBACK 0 RECORDING 0", "AFX MISSING"] => CableMissing,
         ["CABLE_ROUTE READY", counts, "AFX PRESENT" | "AFX MISSING"] => match *counts {
             "ADAPTERS 1 PLAYBACK 2 RECORDING 1" => CableReady(true),
             "ADAPTERS 1 PLAYBACK 1 RECORDING 1" => CableReady(false),
@@ -84,8 +84,8 @@ fn plan(ok: bool, text: &str) -> Outcome {
         _ => CableUnknown,
     }
 }
-pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 7]> =
-    std::sync::Mutex::new([None; 7]);
+pub(crate) static RESULTS: std::sync::Mutex<[Option<Outcome>; 9]> =
+    std::sync::Mutex::new([None; 9]);
 pub(crate) static RUNNING: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -132,6 +132,64 @@ fn inputs(text: &str) -> Vec<(String, String, String)> {
         })
         .collect()
 }
+pub(crate) static PANEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(windows)]
+fn local_profile(opts: &crate::config::MediaTools) -> &str {
+    match opts.pulse_denoise.as_str() {
+        "" => "light",
+        s => s,
+    }
+}
+#[cfg(windows)]
+pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send + 'static) -> bool {
+    use std::{
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+        sync::atomic::Ordering,
+        time::Duration,
+    };
+    if !opts.pulse || RUNNING.swap(true, Ordering::AcqRel) {
+        return false;
+    }
+    STOP.store(false, Ordering::Release);
+    PANEL.store(true, Ordering::Release);
+    std::thread::spawn(move || {
+        let launch = || -> Option<()> {
+            let path = crate::media_update::pulse_worker()?;
+            let mut child = Command::new(&path)
+                .arg("--preview")
+                .current_dir(path.parent()?)
+                .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
+                .env("BOOKI_PULSE_DENOISE", local_profile(&opts))
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(0x08000000)
+                .spawn()
+                .ok()?;
+            loop {
+                match child.try_wait() {
+                    Ok(Some(code)) => return code.success().then_some(()),
+                    Ok(None) if !STOP.load(Ordering::Acquire) => {
+                        std::thread::sleep(Duration::from_millis(180))
+                    }
+                    _ => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Some(());
+                    }
+                }
+            }
+        };
+        let failed = launch().is_none();
+        RESULTS.lock().unwrap_or_else(|e| e.into_inner())[8] = failed.then_some(Outcome::Failed);
+        PANEL.store(false, Ordering::Release);
+        RUNNING.store(false, Ordering::Release);
+        notify();
+    });
+    true
+}
+
 #[cfg(windows)]
 pub(crate) fn sources() -> Vec<(String, String, String)> {
     use std::{
@@ -200,6 +258,8 @@ pub(crate) fn configured(
             });
         }
         let args: &[&str] = match effect {
+            "mic" => &["--probe-local"],
+            "afx" => &["--probe", "mic"],
             "audio" => &["--audio-plan"],
             "meter" => &["--test-input"],
             "cable-mic" => &["--cable-settings", "mic"],
@@ -212,7 +272,7 @@ pub(crate) fn configured(
         let mut task = Command::new(&path)
             .args(args)
             .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
-            .env("BOOKI_PULSE_DENOISE", &opts.pulse_denoise)
+            .env("BOOKI_PULSE_DENOISE", local_profile(opts))
             .current_dir(path.parent()?)
             .creation_flags(0x08000000)
             .stdin(Stdio::null())
@@ -273,7 +333,7 @@ fn voice(opts: &crate::config::MediaTools, notify: impl Fn()) -> Option<Outcome>
         .arg("--dock-voice")
         .current_dir(path.parent()?)
         .env("BOOKI_PULSE_INPUT", &opts.pulse_input)
-        .env("BOOKI_PULSE_DENOISE", &opts.pulse_denoise)
+        .env("BOOKI_PULSE_DENOISE", local_profile(opts))
         .creation_flags(0x08000000)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -347,12 +407,12 @@ mod tests {
         assert_eq!(index("EDITOR"), None);
     }
     #[test]
-    fn no_download_on_missing_engine_ambiguous_or_stale_report() {
+    fn cable_inventory_is_independent_of_nvidia_and_rejects_ambiguous_reports() {
         let absent = "CABLE_ROUTE ABSENT\nADAPTERS 0 PLAYBACK 0 RECORDING 0\nAFX PRESENT";
         assert_eq!(plan(true, absent), Outcome::CableMissing);
         assert_eq!(
             plan(true, &absent.replace("PRESENT", "MISSING")),
-            Outcome::NoEngine
+            Outcome::CableMissing
         );
         assert_eq!(
             plan(true, &absent.replace("ADAPTERS 0", "ADAPTERS 1")),

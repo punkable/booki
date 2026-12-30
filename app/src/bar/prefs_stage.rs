@@ -2479,6 +2479,12 @@ impl Stage {
                 if !opts.pulse || RUNNING.load(Ordering::Acquire) {
                     return;
                 }
+                if about == "preview" {
+                    if preview(opts, || tell(Tell::Studio)) {
+                        tell(Tell::Studio);
+                    }
+                    return;
+                }
                 if about == "refresh" {
                     std::thread::spawn(|| know(Fact::Endpoints(sources())));
                     return;
@@ -2522,10 +2528,15 @@ impl Stage {
                             opts.pulse_input.clone();
                     }
                     let result = configured(&about, &opts, || tell(Tell::Studio));
+                    let route = (about == "mic" && matches!(result, Outcome::Passed(_)))
+                        .then(|| run("audio"));
                     let mut results = RESULTS.lock().unwrap_or_else(|e| e.into_inner());
                     results[i] = Some(result);
+                    if let Some(route) = route {
+                        results[3] = Some(route);
+                    }
                     if i == 5 {
-                        results[0] = None;
+                        results[7] = None;
                         results[3] = None;
                     }
                     if about == "audio" {

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: punkable/booki-pulso
-          ref: 74c2d24fb2fe1772eb3ba4ceda8099c4cb93a6b9
+          ref: 08494394fe5f36be6712436dd17f9ea4f992fa98
           path: companions
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
@@ -31,7 +31,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          cargo build --locked --release --features vb-cable --manifest-path companions/Cargo.toml
+          $env:CARGO_PROFILE_RELEASE_LTO = 'false'
+          $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '64'
+          $env:CARGO_PROFILE_RELEASE_OPT_LEVEL = '2'
+          cargo build --locked --release --features quality --manifest-path companions/Cargo.toml
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $worker = (Resolve-Path companions/target/release/booki-pulse.exe).Path
           Push-Location companions
