@@ -2015,7 +2015,7 @@ export default {
   "pulse.audioTools": "Périphériques et réglages avancés",
   "pulse.expert": "Actualiser les micros, renommer et vérifier les sorties Windows.",
   "pulse.refresh": "Actualiser",
-  "pulse.cameraWait": "La caméra reste dans Pulse. Choisissez CABLE Output dans votre application pour partager la voix.",
+  "pulse.cameraWait": "Pour partager depuis Pulse, sélectionnez OBS Virtual Camera ou CABLE Output dans votre application.",
   "pulse.lab": "Caméra et microphone",
   "pulse.info": "Aperçu privé. Activez chaque appareil à votre rythme.",
   "pulse.voice": "Réduction du bruit",

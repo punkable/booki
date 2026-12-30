@@ -2015,7 +2015,7 @@ export default {
   "pulse.audioTools": "Dispositivos e ajustes avançados",
   "pulse.expert": "Atualize microfones, renomeie e revise as saídas do Windows.",
   "pulse.refresh": "Atualizar lista",
-  "pulse.cameraWait": "A câmera fica no Pulse. Para compartilhar voz, escolha CABLE Output no seu app.",
+  "pulse.cameraWait": "Ao compartilhar pelo Pulse, escolha OBS Virtual Camera ou CABLE Output no seu app.",
   "pulse.lab": "Câmera e microfone",
   "pulse.info": "Prévia privada. Ative cada dispositivo quando quiser.",
   "pulse.voice": "Supressão de ruído",
