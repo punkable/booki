@@ -1,7 +1,10 @@
 name: Pulse integration on Windows
 on:
+  # Explicit request only. Until this file is on the default branch,
+  # set .github/verify/pulse to the revision being tested in a separate commit.
   push:
     branches: [feature/pulse-rtx]
+    paths: [".github/verify/pulse"]
   workflow_dispatch:
 permissions:
   contents: read
