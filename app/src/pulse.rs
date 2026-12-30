@@ -141,6 +141,40 @@ fn local_profile(opts: &crate::config::MediaTools) -> &str {
     }
 }
 #[cfg(windows)]
+fn close_panel(child: &mut std::process::Child) {
+    use windows::{
+        core::BOOL,
+        Win32::{
+            Foundation::{HWND, LPARAM, TRUE, WPARAM},
+            UI::WindowsAndMessaging::{
+                EnumWindows, GetWindowThreadProcessId, PostMessageW, WM_CLOSE,
+            },
+        },
+    };
+    unsafe extern "system" fn close(hwnd: HWND, target: LPARAM) -> BOOL {
+        let mut pid = 0;
+        unsafe {
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid != 0 && pid == target.0 as u32 {
+                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            }
+        }
+        TRUE
+    }
+    // Allow Pulse to clear shared frames and release the camera before a forced exit.
+    unsafe {
+        let _ = EnumWindows(Some(close), LPARAM(child.id() as isize));
+    }
+    for _ in 0..20 {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+#[cfg(windows)]
 pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send + 'static) -> bool {
     use std::{
         os::windows::process::CommandExt,
@@ -174,8 +208,7 @@ pub(crate) fn preview(opts: crate::config::MediaTools, notify: impl Fn() + Send 
                         std::thread::sleep(Duration::from_millis(180))
                     }
                     _ => {
-                        let _ = child.kill();
-                        let _ = child.wait();
+                        close_panel(&mut child);
                         return Some(());
                     }
                 }

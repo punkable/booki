@@ -132,12 +132,20 @@ fn save(dir: &Path, slots: &Slots) -> Result<()> {
     crate::snapshot::write_bytes(&dir.join("installed.json"), &body).map_err(|_| "media.write")
 }
 fn checked(path: &Path, sha: &str) -> Option<PathBuf> {
-    let mut file = fs::File::open(path).ok()?;
-    if file.metadata().ok()?.len() > MAX {
+    checked_limit(path, sha, MAX)
+}
+// Only the compiled-in, hash-pinned live companion carries offline speech weights.
+#[cfg(any(windows, test))]
+const PULSE_LIMIT: u64 = 48 * 1024 * 1024;
+fn checked_limit(path: &Path, sha: &str, limit: u64) -> Option<PathBuf> {
+    let file = fs::File::open(path).ok()?;
+    if file.metadata().ok()?.len() > limit {
         return None;
     }
     let mut hash = Sha256::new();
-    std::io::copy(&mut file, &mut hash).ok()?;
+    if std::io::copy(&mut file.take(limit + 1), &mut hash).ok()? > limit {
+        return None;
+    }
     format!("{:x}", hash.finalize())
         .eq_ignore_ascii_case(sha)
         .then(|| path.to_owned())
@@ -150,7 +158,7 @@ pub(crate) fn pulse_worker() -> Option<PathBuf> {
         .parent()?
         .join("media")
         .join("booki-pulse.exe");
-    checked(&bin, hash)
+    checked_limit(&bin, hash, PULSE_LIMIT)
 }
 fn resolve(slot: &Signed, dir: &Path, editor: bool) -> Option<PathBuf> {
     let (manifest, _) = slot.read(editor).ok()?;
@@ -427,6 +435,20 @@ pub(crate) fn start(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn live_audio_weights_do_not_change_the_update_limit() {
+        assert_eq!(MAX, 32 * 1024 * 1024);
+        assert_eq!(PULSE_LIMIT, 48 * 1024 * 1024);
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let bytes = fs::read(&path).unwrap();
+        let hash = format!("{:x}", Sha256::digest(&bytes));
+        assert_eq!(
+            checked_limit(&path, &hash, bytes.len() as u64),
+            Some(path.clone())
+        );
+        assert_eq!(checked_limit(&path, &hash, bytes.len() as u64 - 1), None);
+        assert_eq!(checked_limit(&path, &"0".repeat(64), PULSE_LIMIT), None);
+    }
     #[test]
     fn selects_a_public_tag_and_prefers_stable_to_early_access() {
         let alpha = br#"[{"draft":false,"prerelease":true,"tag_name":"v0.1.0"},
