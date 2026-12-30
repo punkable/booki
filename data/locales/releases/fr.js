@@ -1,4 +1,11 @@
 export default {
+  "release310.headline": "Pulse pour les appels",
+  "release310.g1": "Caméra et voix",
+  "release310.g1t": "Activez Pulse dans les extensions pour flouter le fond, utiliser un fond vert ou réduire le bruit du micro sur Windows 11 x64.",
+  "release310.g2": "Confidentialité",
+  "release310.g2t": "La caméra et le micro démarrent éteints. Vérifiez les effets avant de partager.",
+  "release310.g3": "Depuis le dock",
+  "release310.g3t": "Pulse remplace les commandes de Pulso et Estudio sur x64. Vos fichiers sont conservés.",
   "release301.headline": "Enregistrer depuis le dock",
   "release301.g1": "Plein écran",
   "release301.g1t": "Le bouton rouge de Pulso permet de filmer l’écran principal ou de choisir une fenêtre sans ouvrir les réglages.",

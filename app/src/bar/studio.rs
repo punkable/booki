@@ -638,7 +638,7 @@ mod worker {
         Some(cmd.status().is_ok_and(|s| s.success()))
     }
     pub(in crate::bar) fn dispatch(action: &str, opts: config::MediaTools) {
-        if crate::pulse::PREVIEW {
+        if crate::pulse::AVAILABLE {
             return;
         }
         let current = state();

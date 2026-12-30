@@ -1,4 +1,11 @@
 export default {
+  "release310.headline": "Pulse para chamadas",
+  "release310.g1": "Câmera e voz",
+  "release310.g1t": "Ative o Pulse em Complementos para desfocar o fundo, usar fundo verde ou reduzir o ruído do microfone no Windows 11 x64.",
+  "release310.g2": "Privacidade",
+  "release310.g2t": "Câmera e microfone começam desligados. Confira os efeitos antes de compartilhar.",
+  "release310.g3": "Pelo dock",
+  "release310.g3t": "Pulse substitui os controles de Pulso e Estudio em x64. Seus arquivos são mantidos.",
   "release301.headline": "Grave pelo dock",
   "release301.g1": "Tela inteira",
   "release301.g1t": "Use o botão vermelho do Pulso para gravar a tela principal ou escolher uma janela sem abrir os ajustes.",

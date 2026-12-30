@@ -555,7 +555,7 @@ impl Prefs {
         let cells_hint = field.map_or(String::new(), |cell| cell.name.clone());
         let mut hidden = parts::hidden(&now["parts"]);
         for page in ["pulso", "estudio"] {
-            let enabled = if crate::pulse::PREVIEW {
+            let enabled = if crate::pulse::AVAILABLE {
                 page == "pulso" && now["mediaTools"]["pulse"] == true
             } else {
                 now["mediaTools"][page] == true
@@ -785,7 +785,7 @@ pub(crate) mod tests {
                 installed: true,
                 ..Default::default()
             }]);
-            if crate::pulse::PREVIEW {
+            if crate::pulse::AVAILABLE {
                 let empty = drawn(&prefs, &now, LEAST[0], "es");
                 let has = |expected: &str| {
                     empty.cells.iter().any(|c| {
@@ -808,7 +808,7 @@ pub(crate) mod tests {
                             _ => None,
                         })
                         .collect();
-                    if crate::pulse::PREVIEW {
+                    if crate::pulse::AVAILABLE {
                         assert_eq!(pins, ["pulso"]);
                         for expected in ["meter", "preview"] {
                             assert!(sheet.cells.iter().any(|c|matches!(&c.act,Some(Act::Pref(Pref::Do("pulse-test",cmd))) if cmd==expected)));

@@ -2034,7 +2034,7 @@ export default {
   "pulse.detectCable": "Détecter VB-CABLE",
   "pulse.voiceHint": "Choisissez Léger pour les appels ou Intense dans le bruit.",
   "pulse.lab": "Caméra et microphone",
-  "pulse.info": "Testez votre voix et partagez la caméra Pulse avec un fond flou ou vert.",
+  "pulse.info": "Caméra et voix pour les appels. Téléchargement initial de 3,1 Mo à la première ouverture. Windows 11 x64.",
   "pulse.voice": "Réduction du bruit",
   "pulse.passed": "Test terminé",
   "pulse.failed": "Moteur indisponible. Vérifiez l’installation de Pulse.",

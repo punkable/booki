@@ -8,7 +8,7 @@ fn call(what: &'static str, id: &str) -> Act {
 }
 
 pub(super) fn switches(to: &mut Build) {
-    if crate::pulse::PREVIEW {
+    if crate::pulse::AVAILABLE {
         to.open();
         to.toggle("mediaTools.pulse", false, "Pulse", to.t("pulse.info"));
         if to.on("mediaTools.pulse", false) {
@@ -533,7 +533,7 @@ fn pulse_settings(to: &mut Build) {
     to.end("");
 }
 pub(super) fn page(to: &mut Build) {
-    if crate::pulse::PREVIEW {
+    if crate::pulse::AVAILABLE {
         return pulse_settings(to);
     }
     let editor = to.state.page == "estudio";

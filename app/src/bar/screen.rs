@@ -863,7 +863,7 @@ impl Stage {
         }
         self.stale = false;
         let next = config::snapshot().as_ref().clone();
-        if crate::pulse::PREVIEW
+        if crate::pulse::AVAILABLE
             && (!next.media_tools.pulse
                 || self.cfg.media_tools.pulse_input != next.media_tools.pulse_input
                 || self.cfg.media_tools.pulse_denoise != next.media_tools.pulse_denoise)

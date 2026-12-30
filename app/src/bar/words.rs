@@ -159,7 +159,7 @@ pub(crate) fn glyph(name: &str) -> Option<&'static str> {
 
 impl Words {
     pub(crate) fn get(&self, key: &str) -> &str {
-        if crate::pulse::PREVIEW {
+        if crate::pulse::AVAILABLE {
             match key {
                 "w.pulso" => return "Pulse",
                 "widget.pulsoDesc" => return self.get("pulse.info"),
@@ -180,7 +180,7 @@ impl Words {
     /// The name of a kind of widget. One that a newer Booki left in a profile
     /// has none here, and is told by its own.
     pub(crate) fn widget<'a>(&'a self, kind: &'a str) -> &'a str {
-        if crate::pulse::PREVIEW && kind == "pulso" {
+        if crate::pulse::AVAILABLE && kind == "pulso" {
             return "Pulse";
         }
         self.text

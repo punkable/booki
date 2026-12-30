@@ -2034,7 +2034,7 @@ export default {
   "pulse.detectCable": "VB-CABLE suchen",
   "pulse.voiceHint": "Leicht für Anrufe, Stark bei lauten Hintergrundgeräuschen.",
   "pulse.lab": "Kamera und Mikrofon",
-  "pulse.info": "Teste deine Stimme und teile die Pulse-Kamera mit unscharfem oder grünem Hintergrund.",
+  "pulse.info": "Kamera und Stimme für Anrufe. Beim ersten Öffnen werden 3,1 MB geladen. Windows 11 x64.",
   "pulse.voice": "Rauschunterdrückung",
   "pulse.passed": "Test abgeschlossen",
   "pulse.failed": "Modul nicht verfügbar. Pulse-Installation prüfen.",

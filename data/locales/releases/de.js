@@ -1,4 +1,11 @@
 export default {
+  "release310.headline": "Pulse für Videoanrufe",
+  "release310.g1": "Kamera und Stimme",
+  "release310.g1t": "Aktiviere Pulse unter Plugins für Hintergrundunschärfe, Greenscreen und Rauschunterdrückung unter Windows 11 x64.",
+  "release310.g2": "Datenschutz",
+  "release310.g2t": "Kamera und Mikrofon sind anfangs aus. Prüfe die Effekte vor dem Teilen.",
+  "release310.g3": "Im Dock",
+  "release310.g3t": "Pulse ersetzt die Steuerung von Pulso und Estudio auf x64. Deine Dateien bleiben erhalten.",
   "release301.headline": "Aufnahme direkt im Dock",
   "release301.g1": "Vollbild",
   "release301.g1t": "Über die rote Taste in Pulso den Hauptbildschirm aufnehmen oder ein Fenster wählen, ohne die Einstellungen zu öffnen.",

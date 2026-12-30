@@ -1,6 +1,6 @@
 //! Protocol 2 is deliberately separate from the old recorder and editor.
-//! A preview build accepts only the worker pinned at compile time.
-pub(crate) const PREVIEW: bool = option_env!("BOOKI_PULSE_SHA256").is_some();
+//! Pulse is available on x64. The older ARM64 tools retain their existing workflow.
+pub(crate) const AVAILABLE: bool = cfg!(target_arch = "x86_64");
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {

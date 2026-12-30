@@ -1,4 +1,11 @@
 export default {
+  "release310.headline": "Pulse for calls",
+  "release310.g1": "Camera and voice",
+  "release310.g1t": "Enable Pulse in Plugins to blur your background, use a green screen or reduce microphone noise on Windows 11 x64.",
+  "release310.g2": "Privacy",
+  "release310.g2t": "Camera and microphone start off. Check effects before sharing.",
+  "release310.g3": "From the dock",
+  "release310.g3t": "Pulse replaces the Pulso and Estudio controls on x64. Your files are preserved.",
   "release301.headline": "Record from the dock",
   "release301.g1": "Full screen",
   "release301.g1t": "Use the red button in Pulso to record the main screen or choose a window without opening Settings.",

@@ -48,7 +48,7 @@ pub(super) const SHELVES: [(&str, &[&str]); 4] = [
 const ALSO: [(&str, &str); 7] = [
     (
         "pulso",
-        if crate::pulse::PREVIEW {
+        if crate::pulse::AVAILABLE {
             "pulso voice microphone camera webcam ruido ruido fondo micrófono nvidia"
         } else {
             "grabar pantalla capture screen record video estudio editar export editor"
@@ -914,13 +914,13 @@ mod tests {
         };
         assert_eq!(names(&prefs).len(), 23);
         prefs.written = "pulso".into();
-        let name = if crate::pulse::PREVIEW {
+        let name = if crate::pulse::AVAILABLE {
             "Pulse"
         } else {
             "Pulso"
         };
         assert_eq!(names(&prefs), [name]);
-        prefs.written = if crate::pulse::PREVIEW {
+        prefs.written = if crate::pulse::AVAILABLE {
             "webcam"
         } else {
             "editar"

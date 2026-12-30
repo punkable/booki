@@ -1122,7 +1122,7 @@ pub(crate) fn card(pin: &PinnedApp, on: &Sight) -> Card {
             } else {
                 current.label()
             };
-            let status = if crate::pulse::PREVIEW {
+            let status = if crate::pulse::AVAILABLE {
                 "pulse.lab"
             } else {
                 status

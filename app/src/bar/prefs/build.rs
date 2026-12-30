@@ -190,7 +190,7 @@ impl<'a> Build<'a> {
         self.push(Cell::new(tile, Look::Emblem(glyph, hue), ""));
         let (x, wide) = (self.x + 54.0, self.wide - 54.0);
         let name = [x, self.y, wide, 28.0];
-        if glyph == "pulso-pulso" && !crate::pulse::PREVIEW {
+        if glyph == "pulso-pulso" && !crate::pulse::AVAILABLE {
             self.push(Cell::new(
                 [x, self.y, 80., 25.55],
                 Look::Mark("pulso-wordmark", Kind::Plain),

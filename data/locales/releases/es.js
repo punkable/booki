@@ -1,4 +1,11 @@
 export default {
+  "release310.headline": "Pulse para videollamadas",
+  "release310.g1": "Cámara y voz",
+  "release310.g1t": "Activa Pulse en Complementos para probar el fondo difuso o verde y reducir el ruido del micrófono en Windows 11 x64.",
+  "release310.g2": "Privacidad",
+  "release310.g2t": "La cámara y el micrófono comienzan apagados. Comprueba los efectos antes de compartirlos.",
+  "release310.g3": "Desde el dock",
+  "release310.g3t": "Pulse reemplaza los controles de Pulso y Estudio en x64. Tus archivos se conservan.",
   "release301.headline": "Graba desde el dock",
   "release301.g1": "Pantalla completa",
   "release301.g1t": "El círculo rojo de Pulso permite grabar la pantalla principal o elegir una ventana sin abrir Ajustes.",

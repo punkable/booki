@@ -627,7 +627,7 @@ impl Stage {
             }
             "widget" if cards::widget_of(&pin) == "pulso" => {
                 let opts = &self.cfg.media_tools;
-                if crate::pulse::PREVIEW {
+                if crate::pulse::AVAILABLE {
                     if !crate::pulse::show_panel()
                         && !crate::pulse::preview(opts.clone(), || tell(Tell::Studio))
                     {
